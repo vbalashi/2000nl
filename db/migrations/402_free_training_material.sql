@@ -41,7 +41,7 @@ AS $$
     SELECT 1 FROM private.active_word_entries entry
     LEFT JOIN public.dictionaries dictionary ON dictionary.id = entry.dictionary_id
     CROSS JOIN entitlement
-    WHERE entry.id = p_entry_id AND p_mode IN ('browse', 'train')
+    WHERE entry.id = p_entry_id AND p_mode IN ('browse','train')
       AND (entitlement.collection IS NULL OR EXISTS (
         SELECT 1 FROM private.free_training_entries_v1(p_user_id, entitlement.collection, p_entry_id)
       ))

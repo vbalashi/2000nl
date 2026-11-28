@@ -541,7 +541,7 @@
     {
       "migrationId": 402,
       "file": "db/migrations/402_free_training_material.sql",
-      "sha256": "d875ea844a8c4b0468f23869a93d6b3d5767e9e5e09f69c94385d19df7355f88"
+      "sha256": "d2646c6ef8d2c437adb8c313890b1c9ab140fdea1a0dffff6dffe7c83fe9604b"
     }
   ],
   "postflightProbe": "db/deploy-contract/postflight-402.sql",
