@@ -50,7 +50,7 @@ AS $$
         WHEN dictionary.kind = 'user' THEN dictionary.owner_user_id = p_user_id
           OR private.can_read_shared_author_entry_v1(p_user_id, entry.id)
         WHEN p_mode = 'browse' THEN public.can_browse_dictionary(p_user_id, entry.dictionary_id)
-        WHEN p_mode = 'train' THEN public.can_access_dictionary(p_user_id, entry.dictionary_id, 'read')
+        WHEN p_mode='train' THEN public.can_access_dictionary(p_user_id, entry.dictionary_id, 'read')
         ELSE false
       END
   )
