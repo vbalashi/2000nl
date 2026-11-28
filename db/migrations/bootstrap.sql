@@ -106,3 +106,4 @@
 \i db/migrations/399_assistant_reply_feedback.sql
 \i db/migrations/400_assistant_feedback_chat_history.sql
 \i db/migrations/401_assistant_allowances.sql
+\i db/migrations/402_free_training_material.sql

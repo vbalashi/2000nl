@@ -1849,7 +1849,12 @@
       "loading": "Laden…",
       "retry": "Opnieuw proberen",
       "more": "Meer tonen",
-      "type": "Brontype"
+      "type": "Brontype",
+      "myMeanings": "Mijn betekenissen",
+      "freeTrainingMaterial": "Met Free kun je Dilum 100 en je eigen betekenissen oefenen.",
+      "freeCollectionExcluded": "Betekenissen in deze collectie buiten Free: {count}.",
+      "freeMeaningUnavailable": "Deze betekenis valt buiten Dilum 100. Met Premium kun je deze oefenen.",
+      "meaningAvailabilityError": "De toegang tot de training kon niet worden gecontroleerd. Probeer het opnieuw."
     },
     "trainingScenarios": {
       "idioms": "Uitdrukkingen",

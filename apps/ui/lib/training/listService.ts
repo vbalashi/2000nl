@@ -211,10 +211,11 @@ export async function fetchAvailableDictionarySourcesStrict(
   params: {
     userId: string;
     languageCode: string;
+    trainingOnly?: boolean;
   },
   signal?: AbortSignal,
 ): Promise<AvailableDictionarySource[]> {
-  const request = supabase.rpc("get_available_dictionary_sources", {
+  const request = supabase.rpc(params.trainingOnly ? "get_training_dictionary_sources_v1" : "get_available_dictionary_sources", {
     p_user_id: params.userId,
     p_language_code: params.languageCode,
   });
@@ -230,6 +231,7 @@ export async function fetchAvailableDictionarySourcesStrict(
 export async function fetchAvailableDictionarySources(params: {
   userId: string;
   languageCode: string;
+  trainingOnly?: boolean;
 }): Promise<AvailableDictionarySource[]> {
   try {
     return await fetchAvailableDictionarySourcesStrict(params);

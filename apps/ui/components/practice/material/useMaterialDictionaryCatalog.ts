@@ -7,6 +7,7 @@ import type { AvailableDictionarySource } from "@/lib/types";
 export function useMaterialDictionaryCatalog(
   userId: string,
   languageCodes: string[],
+  trainingOnly = false,
 ) {
   const key = JSON.stringify([userId, languageCodes]);
   const [attempt, setAttempt] = useState(0);
@@ -23,7 +24,7 @@ export function useMaterialDictionaryCatalog(
       codes.map((languageCode) =>
         withPreferenceDeadline((signal) =>
           fetchAvailableDictionarySourcesStrict(
-            { userId: owner, languageCode },
+            { userId: owner, languageCode, ...(trainingOnly ? { trainingOnly: true } : {}) },
             signal,
           ),
         ),
@@ -39,7 +40,7 @@ export function useMaterialDictionaryCatalog(
     return () => {
       cancelled = true;
     };
-  }, [key, attempt]);
+  }, [key, attempt, trainingOnly]);
   return {
     ...(state.key === key
       ? state

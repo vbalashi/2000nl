@@ -2063,5 +2063,10 @@
   "ui.settings.premiumOffer.benefitFuture": {"source":"New Premium features as they launch","translationHash":"59b290771c3eebf38f4fda29db7e800c0fdafba43763e3c46907ad1aa9636dcf"},
   "ui.settings.premiumOffer.benefitTranslations": {"source":"AI-assisted translations in two languages at once","translationHash":"a7253a576cea83a1678934c29a8d826b156a3506c7315b3ba7754b8e661f20ff"},
   "ui.settings.premiumOffer.benefitDevices": {"source":"Automatic sync across phones, tablets and computers","translationHash":"e74ff70c2346bddee68885fb535e60c864ea263dedf4b2ea62b0ad16923bf29f"},
-  "ui.navigation.portraitRequired": {"source":"Turn your phone upright to continue.","translationHash":"5b5653d765f3647873ed3e998efb870be3a2d1cba8ee386cb02edb3fdad51a0c"}
+  "ui.navigation.portraitRequired": {"source":"Turn your phone upright to continue.","translationHash":"5b5653d765f3647873ed3e998efb870be3a2d1cba8ee386cb02edb3fdad51a0c"},
+  "features.sourcePicker.myMeanings": {"source":"My meanings","translationHash":"9586bc37fe83946cba5667343c84f8528773f8768a4ec4e50b75efa08b860a91"},
+  "features.sourcePicker.freeTrainingMaterial": {"source":"Free training includes Dilum 100 and your own meanings.","translationHash":"ef9df35b0fb98a4bf7a9ed7c2ebf07b577ab1e5f1a27a9cc4198ca2fa6453d18"},
+  "features.sourcePicker.freeCollectionExcluded": {"source":"Meanings skipped on Free in this collection: {count}.","translationHash":"3633e74b3533d096426be1877995fec42925501d785eb8de86015d0f8a4fff3e"},
+  "features.sourcePicker.freeMeaningUnavailable": {"source":"This meaning is outside Dilum 100. You can train it with Premium.","translationHash":"bd63356a57f38604bb2f6958d089658f2dc97a392987485275e22c31ecd324be"},
+  "features.sourcePicker.meaningAvailabilityError": {"source":"Training access could not be checked. Try again.","translationHash":"141592c192b81971b4005d4dd0d5766806ce03f16b3c7aa81c9734527adaf820"}
 }

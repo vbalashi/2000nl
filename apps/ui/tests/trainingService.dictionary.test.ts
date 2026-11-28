@@ -102,43 +102,18 @@ describe("trainingService dictionary lookup", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  test("fetchTrainingWordById uses the platform fetch-entry action when a user id is provided", async () => {
+  test("fetchTrainingWordById requires the training-specific projection", async () => {
     const { fetchTrainingWordById } = await importService();
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        ok: true,
-        action: "fetch-entry",
-        entry: {
-          ...row,
-          dictionary_id: "dict-1",
-          language_code: "nl",
-          raw: { meanings: [{ definition: "Een gebouw" }] },
-          meanings_count: 2,
-        },
-      }),
-    });
-    vi.stubGlobal("fetch", fetchMock);
+    rpc.mockResolvedValueOnce({ data: {
+      ...row, dictionary_id: "dict-1", language_code: "nl",
+      raw: { meanings: [{ definition: "Een gebouw" }] }, meanings_count: 2,
+    }, error: null }).mockResolvedValueOnce({ data: null, error: null });
 
     await expect(fetchTrainingWordById("word-1", "user-1")).resolves.toEqual(
-      expect.objectContaining({
-        id: "word-1",
-        dictionary_id: "dict-1",
-        language_code: "nl",
-        meanings_count: 2,
-      }),
+      expect.objectContaining({ id: "word-1", dictionary_id: "dict-1", meanings_count: 2 }),
     );
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/platform/v1/actions",
-      expect.objectContaining({
-        method: "POST",
-        body: JSON.stringify({
-          action: "fetch-entry",
-          entryId: "word-1",
-        }),
-      }),
-    );
-    expect(rpc).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("read_training_override_entry_v1", { p_entry_id: "word-1" });
+    await expect(fetchTrainingWordById("word-2", "user-1")).resolves.toBeNull();
     expect(from).not.toHaveBeenCalled();
   });
 
@@ -227,6 +202,10 @@ describe("trainingService dictionary lookup", () => {
       error: null,
     });
 
+    rpc.mockResolvedValueOnce({ data: {
+      ...row, dictionary_id: "dict-1", language_code: "nl", raw: { meanings: [{ definition: "Een gebouw" }] },
+    }, error: null });
+
     const word = await fetchTrainingWordByLookup("huis", "user-1");
 
     expect(word).toEqual(
@@ -237,10 +216,11 @@ describe("trainingService dictionary lookup", () => {
         headword: "huis",
       }),
     );
-    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledTimes(2);
     expect(rpc).toHaveBeenCalledWith("fetch_dictionary_entry_gated", {
       p_headword: "huis",
     });
+    expect(rpc).toHaveBeenCalledWith("read_training_override_entry_v1", { p_entry_id: "word-1" });
     expect(from).not.toHaveBeenCalled();
   });
 
