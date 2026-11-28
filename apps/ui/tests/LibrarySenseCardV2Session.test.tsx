@@ -58,6 +58,8 @@ const fetchGroup = vi.fn();
 const fetchCrossReferenceTarget = vi.fn();
 const requestTranslation = vi.fn();
 const performAction = vi.fn();
+const isOutsideFree = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/training/dictionaryService", () => ({ isMeaningOutsideFreeTraining: isOutsideFree }));
 const queueDiagnosticReport = vi.fn();
 const freezeSnapshot = vi.fn((input: unknown) => input);
 const fetchMemberships = vi.fn();
@@ -342,6 +344,7 @@ describe("LibrarySenseCardV2Session", () => {
     expect(performAction).not.toHaveBeenCalled();
   });
   beforeEach(() => {
+    isOutsideFree.mockReset().mockResolvedValue(false);
     Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value() { this.setAttribute("open", ""); } });
     Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value() { this.removeAttribute("open"); } });
     fetchGroup.mockReset();
@@ -363,6 +366,17 @@ describe("LibrarySenseCardV2Session", () => {
     });
     queueDiagnosticReport.mockResolvedValue({ state: "sent" });
     fetchMemberships.mockResolvedValue(new Map());
+  });
+
+  test("Learn explains why a meaning outside Dilum 100 cannot enter the Free study queue", async () => {
+    isOutsideFree.mockResolvedValue(true);
+    render(<LibrarySenseCardV2Session entryId={financeEntry.entryId} headword="bank" cardTypeId="word-to-definition"
+      contentLanguageCode="nl" translationTargetLanguageCode={null} interfaceLanguage="en"/>);
+    const card = await screen.findByTestId(`library-sense-card-${financeEntry.entryId}`);
+    fireEvent.click(within(card).getByRole("button", { name: "Learn" }));
+    expect(await screen.findByText("This meaning is outside Dilum 100. You can train it with Premium.")).toBeInTheDocument();
+    expect(isOutsideFree).toHaveBeenCalledWith(financeEntry.entryId);
+    expect(performAction).not.toHaveBeenCalled();
   });
 
   test("Learn opens rating on demand; a saved grade replaces the four buttons", async()=>{
@@ -1288,13 +1302,15 @@ describe("LibrarySenseCardV2Session", () => {
     render(<SelectionHarness />);
     await screen.findByText("first action meaning");
     fireEvent.click(screen.getByRole("button", { name: "Learn" }));
+    await waitFor(() => expect(performAction).toHaveBeenCalledTimes(1));
     fireEvent.click(
       screen.getByRole("button", { name: "Select second action meaning" }),
     );
     await screen.findByText("second action meaning");
     const learnButton = screen.getByRole("button", { name: "Learn" });
     fireEvent.click(learnButton);
-    await waitFor(() => expect(learnButton).toBeDisabled());
+    await waitFor(() => expect(performAction).toHaveBeenCalledTimes(2));
+    expect(learnButton).toBeDisabled();
 
     actionA.reject(new Error("stale action failed"));
     await act(async () => {

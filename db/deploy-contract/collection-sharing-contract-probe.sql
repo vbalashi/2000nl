@@ -192,9 +192,9 @@ BEGIN
  definition:=pg_catalog.pg_get_functiondef('public.get_word_list_summary(uuid,uuid,text)'::regprocedure);
  IF strpos(definition,'private.get_word_list_summary_owner_base_v1')=0
   OR (strpos(definition,'private.live_collection_sharing_subscriptions_v1')=0 AND strpos(definition,'private.live_collection_access_paths_v1')=0 AND strpos(definition,'private.collection_access_paths_for_user_v1')=0)
-  OR strpos(definition,'private.entry_access_v1(p_user_id,entry.id,''train'')')=0
+  OR definition !~ 'private[.]entry_access_v1[(]p_user_id,entry.id,''(train|collection)''[)]'
   OR strpos(definition,'''ownership'',''received'',''editable'',false')=0 THEN
-  RAISE EXCEPTION 'db-contract-gate: received summary train authority/edit isolation changed'; END IF;
+  RAISE EXCEPTION 'db-contract-gate: received summary authority/edit isolation changed'; END IF;
  definition:=pg_catalog.pg_get_functiondef('private.training_collection_catalog_cohort_v1(uuid,text,text,uuid,text,integer,uuid[])'::regprocedure);
  IF (strpos(definition,'private.live_collection_sharing_subscriptions_v1')=0
      AND strpos(definition,'private.collection_access_paths_for_user_v1(p_user_id)')=0 AND strpos(definition,'private.live_collection_access_paths_v1')=0)

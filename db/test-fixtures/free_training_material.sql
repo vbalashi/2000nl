@@ -31,7 +31,12 @@ BEGIN
   own_entry := public.create_user_dictionary_entry(learner,NULL,'{"languageCode":"nl","headword":"own-entry","definition":"Personal meaning"}');
   SELECT dictionary_id INTO own_dictionary FROM public.word_entries WHERE id=own_entry;
   INSERT INTO public.user_word_lists(user_id,language_code,name) VALUES (learner,'nl','Mixed') RETURNING id INTO mixed;
-  INSERT INTO public.user_word_list_items(list_id,word_id) VALUES (mixed,included),(mixed,outside),(mixed,own_entry);
+  PERFORM public.add_entry_to_user_list(learner,mixed,included);
+  PERFORM public.add_entry_to_user_list(learner,mixed,outside);
+  PERFORM public.add_entry_to_user_list(learner,mixed,own_entry);
+  IF strpos(public.get_user_list_memberships_for_entries(learner,ARRAY[outside])::text,mixed::text)=0 THEN
+    RAISE EXCEPTION 'Membership read omitted a meaning outside Free training';
+  END IF;
 
   IF NOT private.entry_access_v1(learner,outside,'browse') OR private.entry_access_v1(learner,outside,'train') THEN
     RAISE EXCEPTION 'Browse and training access must differ for editorial content outside the starter';

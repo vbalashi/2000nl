@@ -39,6 +39,7 @@ import {OnboardingProvider,OnboardingSettings} from "@/components/onboarding/Onb
 import {tourCopy,tourFlows,type TourTopic} from "@/lib/onboarding/model";
 import { supabase } from "@/lib/supabaseClient";
 import { trainingDebug } from "@/lib/trainingDebug";
+import { isMeaningOutsideFreeTraining } from "@/lib/training/dictionaryService";
 import {
   createTrainingScenarioCatalog,
   fetchAvailableDictionarySources,
@@ -1119,9 +1120,13 @@ function TrainingScreenContent({
     async (wordId: string) => {
       if (!user?.id) return false;
       setWordTrainingNotice(undefined);
-      const { data, error } = await supabase.rpc("is_meaning_outside_free_training_v1", { p_entry_id: wordId });
-      if (error || data === true) {
-        setWordTrainingNotice({owner: user.id, reason: error ? "error" : "free"});
+      try {
+        if (await isMeaningOutsideFreeTraining(wordId)) {
+          setWordTrainingNotice({ owner: user.id, reason: "free" });
+          return false;
+        }
+      } catch {
+        setWordTrainingNotice({ owner: user.id, reason: "error" });
         return false;
       }
       requestNextCardOverride(wordId);

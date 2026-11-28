@@ -21,6 +21,8 @@ import {
 } from "@/lib/platform/platformV2LibraryClient";
 import { resolvePlatformV2Audio } from "@/lib/platform/platformV2TrainingClient";
 import { performPlatformV2LibraryAction } from "@/lib/platform/platformV2TrainingActionClient";
+import { isMeaningOutsideFreeTraining } from "@/lib/training/dictionaryService";
+import { localizedField } from "@/lib/i18n/catalog";
 import {
   addWordsToUserList,
   createUserList,
@@ -542,6 +544,14 @@ function SenseCardV2Session({
     );
     setError(null);
     try {
+      if (capability.actionId === "start-learning") {
+        const outsideFree = await isMeaningOutsideFreeTraining(capability.target.entryId);
+        if (!isCurrentAction()) return;
+        if (outsideFree) {
+          setError(localizedField("sourcePicker", "freeMeaningUnavailable")[interfaceLanguage]);
+          return;
+        }
+      }
       const result = await performPlatformV2LibraryAction(capability);
       if (!isCurrentAction()) return;
       unverifiedActionIdentity.current = expectedDetailIdentity;
