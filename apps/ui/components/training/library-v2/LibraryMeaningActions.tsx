@@ -3,7 +3,7 @@ import { getInterfaceCatalog, localizedField } from "@/lib/i18n/catalog";
 
 import React from "react";
 import { RatingControls, type Rating } from "@/components/practice/RatingControls";
-import { Check, ChevronDown, Flag, List, MoreHorizontal, ChartNoAxesColumn, LockKeyhole, Plus, Minus, Pencil, Archive, Copy, StickyNote } from "lucide-react";
+import { Check, ChevronDown, Flag, List, MoreHorizontal, ChartNoAxesColumn, LockKeyhole, Plus, Minus, Pencil, Archive, Copy, StickyNote, Play } from "lucide-react";
 import { ActionMenu, type ActionMenuItem } from "@/components/practice/ui/ActionMenu";
 import { getUiMessages } from "@/lib/uiMessages";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
@@ -14,7 +14,7 @@ import { independentEntryCopyText } from "@/lib/platform/independentEntryCopyTex
 import s from "@/components/practice/article/articleActions.module.css";
 
 /** Presentation adapter; authoritative capabilities and callbacks stay with the owner. */
-export function LibraryMeaningActions({ meaning, language, busy, collectionCount, currentCollection, recentCollections, onAction, onCollections, onReport, onExclude, onEditPersonal, onArchive, onCopy, onEditNote, exclusionDisabled, onProgress, onResume, activeTraining = false, headwordTrainingBlocked = false, reviewButton = true, savedReview }: {
+export function LibraryMeaningActions({ meaning, language, busy, collectionCount, currentCollection, recentCollections, onAction, onCollections, onTrainNext, onReport, onExclude, onEditPersonal, onArchive, onCopy, onEditNote, exclusionDisabled, onProgress, onResume, activeTraining = false, headwordTrainingBlocked = false, reviewButton = true, savedReview }: {
   activeTraining?: boolean;
   headwordTrainingBlocked?: boolean;
   reviewButton?: boolean;
@@ -51,6 +51,11 @@ export function LibraryMeaningActions({ meaning, language, busy, collectionCount
   const primary = meaning.undoKnown ?? meaning.startLearning;
   const blocked = Boolean(meaning.meaningProgress?.exclusionId || meaning.meaningProgress?.directions.some(d=>d.knownMarkId) || meaning.undoKnown);
   const items: ActionMenuItem[] = [];
+  if (onTrainNext && !activeTraining) items.push({
+    id: "train-next", label: labels.trainNext, icon: <Play size={15} aria-hidden="true"/>,
+    disabled: busy,
+    onSelect: () => { close(); onTrainNext(); },
+  });
   if(onProgress)items.push({id:"progress",label:getUiMessages(language).learningProgress.title,icon:<ChartNoAxesColumn size={15} aria-hidden="true"/>,onSelect:()=>{close();onProgress();}});
   if (onExclude) items.push({id:"exclude",label:getUiMessages(language).trainingSession.exclusion.headwordLabel,description:activeTraining ? protectionCopy.actionHint : headwordTrainingBlocked ? protectionCopy.headwordHint : getUiMessages(language).trainingSession.exclusion.headwordHelp,icon:<Check size={15} aria-hidden="true"/>,disabled:busy || exclusionDisabled || activeTraining || headwordTrainingBlocked,
     onSelect:()=>{if(activeTraining || headwordTrainingBlocked)return;close();onExclude();}});
