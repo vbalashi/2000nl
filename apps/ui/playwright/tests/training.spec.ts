@@ -188,7 +188,13 @@ const restHandler = async (route: any) => {
     return;
   }
 
-  if (pathname.endsWith("/rpc/get_available_dictionary_sources")) {
+  if (pathname.endsWith("/rpc/get_enabled_curated_training_list_ids_v1")) {
+    await route.fulfill({ json: [{ id: "list-1" }] });
+    return;
+  }
+
+  if (pathname.endsWith("/rpc/get_available_dictionary_sources") ||
+      pathname.endsWith("/rpc/get_training_dictionary_sources_v1")) {
     const body = request.postDataJSON?.() ?? {};
     const languageCode = body.p_language_code ?? "nl";
     await route.fulfill({

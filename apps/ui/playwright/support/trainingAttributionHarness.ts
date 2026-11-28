@@ -923,7 +923,12 @@ export async function setupAuthenticatedTrainingAttributionPage(
       );
       return;
     }
-    if (pathname.endsWith("/rpc/get_available_dictionary_sources")) {
+    if (pathname.endsWith("/rpc/get_enabled_curated_training_list_ids_v1")) {
+      await fulfillJson(route, [{ id: wordListSummary(accountLanguageCode).id }], "training-lists");
+      return;
+    }
+    if (pathname.endsWith("/rpc/get_available_dictionary_sources") ||
+        pathname.endsWith("/rpc/get_training_dictionary_sources_v1")) {
       await fulfillJson(route, [], "dictionary-sources");
       return;
     }
