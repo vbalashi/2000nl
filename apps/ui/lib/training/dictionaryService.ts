@@ -106,6 +106,12 @@ export const copyEntryToUserDictionary = async (params: {
   return body.copiedEntryId;
 };
 
+export const isMeaningOutsideFreeTraining = async (entryId: string): Promise<boolean> => {
+  const { data, error } = await supabase.rpc("is_meaning_outside_free_training_v1", { p_entry_id: entryId });
+  if (error) throw error;
+  return data === true;
+};
+
 export const fetchTrainingWordById = async (
   id: string,
   userId?: string,
