@@ -662,6 +662,10 @@ vi.mock("@/lib/platform/platformV2LibraryClient", () => ({
 
 vi.mock("@/lib/supabaseClient", () => ({
   supabase: {
+    rpc: vi.fn((name: string) => {
+      if (name !== "is_meaning_outside_free_training_v1") throw new Error(`Unexpected RPC: ${name}`);
+      return Promise.resolve({ data: false, error: null });
+    }),
     auth: {
       onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
       getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
