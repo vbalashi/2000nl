@@ -550,6 +550,15 @@ export function ApprovedTrainingBuilder(p: Props) {
           </div>
         )}
       </div>
+      {p.availability?.status === "ready" && p.availability.value.freeMaterialLimited && (
+        <p className={s.notice} role="status">
+          {p.availability.value.collectionMeaningsOutsideFree
+            ? formatUiMessage(localizedField("sourcePicker", "freeCollectionExcluded")[p.interfaceLanguage], {
+                count: new Intl.NumberFormat(p.interfaceLanguage).format(p.availability.value.collectionMeaningsOutsideFree),
+              })
+            : localizedField("sourcePicker", "freeTrainingMaterial")[p.interfaceLanguage]}
+        </p>
+      )}
       <footer className={s.footer}>
         <div>
           <button

@@ -1849,7 +1849,12 @@
       "loading": "Loading…",
       "retry": "Retry",
       "more": "Show more",
-      "type": "Source type"
+      "type": "Source type",
+      "myMeanings": "My meanings",
+      "freeTrainingMaterial": "Free training includes Dilum 100 and your own meanings.",
+      "freeCollectionExcluded": "Meanings skipped on Free in this collection: {count}.",
+      "freeMeaningUnavailable": "This meaning is outside Dilum 100. You can train it with Premium.",
+      "meaningAvailabilityError": "Training access could not be checked. Try again."
     },
     "trainingScenarios": {
       "idioms": "Idioms",

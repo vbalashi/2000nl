@@ -21,6 +21,9 @@ for (const language of ["en","nl","ru"] as const) test(`${language}: Learn is pr
   fireEvent.click(flag);expect(report).toHaveBeenCalledOnce();expect(action).not.toHaveBeenCalled();expect(more).toHaveFocus();
   fireEvent.click(more);fireEvent.click(screen.getByRole("menuitem",{name:platformV2Message(language,meaning.markKnown!.messageKey)}));
   expect(action).toHaveBeenCalledWith(meaning.markKnown);expect(report).toHaveBeenCalledOnce();
+  action.mockClear();fireEvent.click(more);
+  fireEvent.click(screen.getByRole("menuitem",{name:getUiMessages(language).library.trainNext}));
+  expect(train).toHaveBeenCalledOnce();expect(action).not.toHaveBeenCalled();expect(more).toHaveFocus();
 });
 
 test("busy blocks primary and menu mutations",()=>{

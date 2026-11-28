@@ -51,6 +51,7 @@ type Props = {
   onReloadLists: () => Promise<void>;
   onOpenListMembership?: (membership: EntryLearningListMembership) => void;
   onTrainSelection?:(selection:import("@/lib/vocabulary/libraryTrainingHandoff").LibraryTrainingHandoff)=>void;
+  trainingNotice?: string;
   onTrainWord?: (wordId: string) => void;
 };
 
@@ -71,6 +72,7 @@ function LibraryDestinationSession({
   onReloadLists,
   onOpenListMembership,
   onTrainWord,onTrainSelection,
+  trainingNotice,
   meaningIntent,
   premiumOfferOpen,
   onExplorePremium,
@@ -156,6 +158,7 @@ function LibraryDestinationSession({
             setDestination("words");
           }}/>
         </div>}
+        {destination === "words" && trainingNotice && <p role="status" className="px-3 py-2">{trainingNotice}</p>}
         <div className={destination === "words" ? "min-h-0 flex-1 overflow-hidden" : "hidden"}>
           {hasOpened || open ? (
             <DictionarySearchTab

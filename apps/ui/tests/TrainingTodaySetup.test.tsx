@@ -8,7 +8,7 @@ import {
 import type { TrainingSetupsDocument, TrainingSetupsSnapshot } from "@/lib/training/setups/model";
 const { enabledCuratedIds } = vi.hoisted(() => ({ enabledCuratedIds: vi.fn(async () => ["nt2", "mixed"]) }));
 vi.mock("@/lib/training/material/curatedTraining", () => ({fetchEnabledCuratedTrainingListIds: enabledCuratedIds}));
-const { availabilityRequests, availabilityCounts } = vi.hoisted(() => ({ availabilityRequests: vi.fn(), availabilityCounts: {dueToday:8,totalReviews:120,newCards:20} }));
+const { availabilityRequests, availabilityCounts } = vi.hoisted(() => ({ availabilityRequests: vi.fn(), availabilityCounts: {dueToday:8,totalReviews:120,newCards:20,freeMaterialLimited:false,collectionMeaningsOutsideFree:0,totalMeanings:undefined as number|undefined} }));
 vi.mock("@/lib/training/availability/useTrainingAvailability",()=>({useTrainingAvailability:(input: { enabled: boolean })=>{availabilityRequests(input);return {status:"ready",value:{...availabilityCounts,studyDay:"2026-10-03",timezone:"Europe/Amsterdam",asOf:"2026-10-03T10:00:00Z"},refreshing:false,refreshFailed:false,reload:vi.fn()};}}));
 const { accounts, saveFailure } = vi.hoisted(() => ({ accounts: new Map<string, TrainingSetupsSnapshot>(), saveFailure: { enabled: false } }));
 vi.mock("@/lib/training/setups/client", () => ({
@@ -26,7 +26,7 @@ const dialogPrototype=HTMLDialogElement.prototype;
 const showModalDescriptor=Object.getOwnPropertyDescriptor(dialogPrototype,"showModal"),closeDescriptor=Object.getOwnPropertyDescriptor(dialogPrototype,"close");
 beforeAll(()=>{Object.defineProperties(dialogPrototype,{showModal:{configurable:true,value(){this.setAttribute("open","");}},close:{configurable:true,value(){this.removeAttribute("open");}}});});
 afterAll(()=>{if(showModalDescriptor)Object.defineProperty(dialogPrototype,"showModal",showModalDescriptor);else Reflect.deleteProperty(dialogPrototype,"showModal");if(closeDescriptor)Object.defineProperty(dialogPrototype,"close",closeDescriptor);else Reflect.deleteProperty(dialogPrototype,"close");});
-beforeEach(() => {HTMLElement.prototype.scrollIntoView=vi.fn();accounts.clear();saveFailure.enabled=false;Object.assign(availabilityCounts,{dueToday:8,totalReviews:120,newCards:20});availabilityRequests.mockClear();vi.stubGlobal("matchMedia",vi.fn(()=>({matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()})));});
+beforeEach(() => {HTMLElement.prototype.scrollIntoView=vi.fn();accounts.clear();saveFailure.enabled=false;Object.assign(availabilityCounts,{dueToday:8,totalReviews:120,newCards:20,freeMaterialLimited:false,collectionMeaningsOutsideFree:0,totalMeanings:undefined});availabilityRequests.mockClear();vi.stubGlobal("matchMedia",vi.fn(()=>({matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()})));});
 const seedAccount = (userId: string, trainings: unknown[]) => accounts.set(userId, { revision: 0, document: { schemaVersion: 1, trainings: trainings.map((item: any) => ({ ...item, languageCode: "nl" })), mainTrainingId: null } });
 
 const initialDraft: TrainingSetupDraft = {
@@ -902,4 +902,21 @@ test('pending starter prevents an unsaved builder start while leaving Save avail
  await waitFor(()=>expect(start).toBeDisabled());
  expect(screen.getByRole('button',{name:'Save training'})).toBeEnabled();
  fireEvent.click(start);expect(onStart).not.toHaveBeenCalled();
+});
+
+test.each([0, 2])("Free explains skipped collection material before Start (%i available)", async totalMeanings => {
+  Object.assign(availabilityCounts, { freeMaterialLimited: true, collectionMeaningsOutsideFree: 3, totalMeanings });
+  const onStart = vi.fn();
+  const mixed = { value: "user:mixed", label: "My mixed collection" };
+  render(<TrainingTodaySetup {...baseProps} userId="free-mixed" trainingLanguageCode="nl" onStart={onStart}
+    lists={[mixed]} initialDraft={{...initialDraft, listValue: mixed.value}} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
+  expect(await screen.findByText("Meanings skipped on Free in this collection: 3.")).toBeVisible();
+  const start = screen.getByRole("button", { name: "Start training" });
+  if (totalMeanings === 0) {
+    expect(start).toBeDisabled();
+  } else {
+    fireEvent.click(start);
+    expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ listValue: mixed.value }));
+  }
 });

@@ -52,6 +52,11 @@ vi.mock("@/lib/training/setups/client", () => ({
     return { kind: "saved", snapshot };
   }),
 }));
+vi.mock("@/lib/training/material/curatedTraining", () => ({
+  fetchEnabledCuratedTrainingListIds: vi.fn().mockResolvedValue([
+    "list-1", "list-active", "list-secondary", "list-dictionary",
+  ]),
+}));
 vi.mock("@/lib/training/material/client", () => ({
   fetchAccountMaterialPreferences: vi.fn().mockResolvedValue({ revision: 0, document: { schemaVersion: 1, learningLanguages: [], disabledDictionaryIds: [] } }),
   saveAccountMaterialPreferences: vi.fn(),

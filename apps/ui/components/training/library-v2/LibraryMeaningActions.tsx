@@ -3,7 +3,7 @@ import { getInterfaceCatalog, localizedField } from "@/lib/i18n/catalog";
 
 import React from "react";
 import { RatingControls, type Rating } from "@/components/practice/RatingControls";
-import { Check, ChevronDown, Flag, List, MoreHorizontal, ChartNoAxesColumn, LockKeyhole, Plus, Minus, Pencil, Archive, Copy, StickyNote } from "lucide-react";
+import { Check, ChevronDown, Flag, List, MoreHorizontal, ChartNoAxesColumn, LockKeyhole, Plus, Minus, Pencil, Archive, Copy, StickyNote, Play } from "lucide-react";
 import { ActionMenu, type ActionMenuItem } from "@/components/practice/ui/ActionMenu";
 import { getUiMessages } from "@/lib/uiMessages";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
@@ -14,7 +14,7 @@ import { independentEntryCopyText } from "@/lib/platform/independentEntryCopyTex
 import s from "@/components/practice/article/articleActions.module.css";
 
 /** Presentation adapter; authoritative capabilities and callbacks stay with the owner. */
-export function LibraryMeaningActions({ meaning, language, busy, collectionCount, currentCollection, recentCollections, onAction, onCollections, onReport, onExclude, onEditPersonal, onArchive, onCopy, onEditNote, exclusionDisabled, onProgress, onResume, activeTraining = false, headwordTrainingBlocked = false, reviewButton = true, savedReview }: {
+export function LibraryMeaningActions({ meaning, language, busy, collectionCount, currentCollection, recentCollections, onAction, onCollections, onTrainNext, onReport, onExclude, onEditPersonal, onArchive, onCopy, onEditNote, exclusionDisabled, onProgress, onResume, activeTraining = false, headwordTrainingBlocked = false, reviewButton = true, savedReview }: {
   activeTraining?: boolean;
   headwordTrainingBlocked?: boolean;
   reviewButton?: boolean;
@@ -56,6 +56,11 @@ export function LibraryMeaningActions({ meaning, language, busy, collectionCount
     onSelect:()=>{if(activeTraining || headwordTrainingBlocked)return;close();onExclude();}});
   if (meaning.markKnown) items.push({id:"known",label:t(meaning.markKnown.messageKey),description:activeTraining ? protectionCopy.actionHint : getUiMessages(language).cardActions.knownHelp,icon:<Check size={15} aria-hidden="true"/>,disabled:busy || activeTraining,
     onSelect:()=>{if(activeTraining)return;close();onAction(meaning.markKnown!);}});
+  if (onTrainNext && !activeTraining) items.push({
+    id: "train-next", label: labels.trainNext, icon: <Play size={15} aria-hidden="true"/>,
+    disabled: busy,
+    onSelect: () => { close(); onTrainNext(); },
+  });
   if (onReport) items.push({id:"report",label:t("senseCard.report"),icon:<Flag size={15} aria-hidden="true"/>,disabled:busy,
     onSelect:()=>{close();onReport();}});
   if(onEditNote)items.push({id:'own-note',label:localizedField("meaningActions", "personalNote")[language],icon:<StickyNote size={15} aria-hidden="true"/>,disabled:busy,onSelect:()=>{close();onEditNote();}});

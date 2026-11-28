@@ -110,7 +110,9 @@ export const fetchTrainingWordById = async (
   id: string,
   userId?: string,
 ): Promise<TrainingWord | null> => {
-  const entry = await fetchDictionaryEntryById(id, userId);
+  if (!userId) return null;
+  const { data, error } = await supabase.rpc("read_training_override_entry_v1", { p_entry_id: id });
+  const entry = error ? null : mapDictionaryLookupPayload(data);
   if (!entry) {
     return null;
   }
@@ -138,34 +140,11 @@ export const fetchTrainingWordByLookup = async (
     return null;
   }
 
-  if (UUID_PATTERN.test(normalized)) {
-    const byId = await fetchTrainingWordById(normalized, userId);
-    if (byId) {
-      return byId;
-    }
-  }
+  if (!userId) return null;
+  if (UUID_PATTERN.test(normalized)) return fetchTrainingWordById(normalized, userId);
 
-  if (userId) {
-    const entry = await fetchDictionaryEntry(normalized, userId);
-    if (!entry) {
-      return null;
-    }
-
-    return {
-      id: entry.id,
-      ...(entry.dictionary_id ? { dictionary_id: entry.dictionary_id } : {}),
-      ...(entry.language_code ? { language_code: entry.language_code } : {}),
-      headword: entry.headword,
-      part_of_speech: entry.part_of_speech ?? undefined,
-      gender: entry.gender ?? undefined,
-      raw: normalizeRaw(entry.raw),
-      is_nt2_2000: entry.is_nt2_2000,
-      meanings_count: entry.meanings_count,
-      isFirstEncounter: false,
-    };
-  }
-
-  return null;
+  const entry = await fetchDictionaryEntry(normalized, userId);
+  return entry ? fetchTrainingWordById(entry.id, userId) : null;
 };
 
 export const fetchDictionaryEntry = async (

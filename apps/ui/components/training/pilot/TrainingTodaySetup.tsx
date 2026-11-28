@@ -169,7 +169,7 @@ export function TrainingTodaySetup({
   const trainingLanguageCode=editorLanguage?.owner===userId?editorLanguage?.code??actualTrainingLanguage:actualTrainingLanguage;
   const foreignLanguage=Boolean(trainingLanguageCode&&trainingLanguageCode!==actualTrainingLanguage);
   const [queuedLanguageStart,setQueuedLanguageStart]=useState<{owner:string|undefined;language:string;draft:TrainingSetupDraft;name?:string;options?:import("./useTrainingPilotController").TrainingStartOptions}|null>(null);
-  const editorCatalog=useTrainingEditorMaterial(userId,foreignLanguage?trainingLanguageCode??null:null);
+  const editorCatalog=useTrainingEditorMaterial(userId,foreignLanguage?trainingLanguageCode??null:null, interfaceLanguage);
   const selectedMaterial = useNewTrainingMaterial({
     languageCode: trainingLanguageCode, interfaceLanguage,
     languages: readableLanguageOptions, lists: foreignLanguage?editorCatalog.lists:readableLists, dictionaries:foreignLanguage?editorCatalog.dictionaries:readableDictionaries,
@@ -238,6 +238,10 @@ export function TrainingTodaySetup({
     // Recipe identity already tracks saved setup changes; renames and main-selection
     // writes do not change the candidate pool. Material and learning revisions do.
     refresh:JSON.stringify([accountMaterial?.snapshot?.revision,ownedSession?.id,ownedSession?.completed,stats.reviewCardsDone,stats.newCardsToday,translationTargetLanguageCode])});
+  const excludedFromFree = availabilityResult.status === "ready"
+    ? availabilityResult.value.collectionMeaningsOutsideFree ?? 0 : 0;
+  const emptyFreeCollection = excludedFromFree > 0 && availabilityResult.status === "ready"
+    && availabilityResult.value.totalMeanings === 0;
   const availability = availabilityRecipe ? {trainingId:selectedTrainingId??"current-setup",status:availabilityResult.status === "ready"?"ready" as const:availabilityResult.status === "error"?"error" as const:"loading" as const,
     dueToday:availabilityResult.status === "ready"?availabilityResult.value.dueToday:null,
     totalReviews:availabilityResult.status === "ready"?availabilityResult.value.totalReviews:null,
@@ -532,7 +536,7 @@ export function TrainingTodaySetup({
     deletionChangesMain={Boolean(editingTraining && account.snapshot.document.mainTrainingId===editingTraining.id && account.snapshot.document.trainings.length>1)} deleteDisabled={account.pending||account.status!=="ready"}
     onBeginSave={()=>setPresetMessage("")} onStart={()=>void requestStart(draft,trainingName??draft.librarySelection?.labelName,editingTraining&&!hasUnsavedTrainingChanges(editingTraining,{name:trainingName??selectedList??"",languageCode:trainingLanguageCode??"nl",draft})?{trainingId:editingTraining.id}:undefined)} canSave={canSaveAccount}
     saveDisabled={account.status!=="ready"||account.pending||!draftScenarioSupported||!draftMaterialAvailable||trainingLanguageLoading||Boolean(pendingLanguage)}
-    startDisabled={(account.snapshot.starterStatus==="pending" && (!editingTraining || hasUnsavedTrainingChanges(editingTraining,{name:trainingName??selectedList??"",languageCode:trainingLanguageCode??"nl",draft})))||Boolean(queuedLanguageStart)||!canSaveAccount||account.status!=="ready"||account.pending||isTrainingSetupPaused(draft)||startPending||scenarioLoading||startBlocked||!material.currentLanguageAllowed||!draftScenarioSupported||!draftMaterialAvailable||trainingLanguageLoading||Boolean(pendingLanguage)}
+    startDisabled={emptyFreeCollection||(account.snapshot.starterStatus==="pending" && (!editingTraining || hasUnsavedTrainingChanges(editingTraining,{name:trainingName??selectedList??"",languageCode:trainingLanguageCode??"nl",draft})))||Boolean(queuedLanguageStart)||!canSaveAccount||account.status!=="ready"||account.pending||isTrainingSetupPaused(draft)||startPending||scenarioLoading||startBlocked||!material.currentLanguageAllowed||!draftScenarioSupported||!draftMaterialAvailable||trainingLanguageLoading||Boolean(pendingLanguage)}
     saveLabel={editingPresetId?(localizedField("trainingSetup", "saveChanges"))[interfaceLanguage]:accountCopy.save} startLabel={material.status==="loading"||scenarioLoading?t.loading:!draftScenarioSupported?t.chooseGoal:!draftMaterialAvailable&&!sourceReferenceBlocked?t.materialUnavailable:(localizedField("trainingSetup", "start"))[interfaceLanguage]}
     saveNotice={presetMessage} notice={<>
       {status === "error" && <p role="alert">{localizedField("trainingSetup", "languageMaterialError")[interfaceLanguage]} <button type="button" onClick={onRetry}>{localizedField("trainingSetup", "retry")[interfaceLanguage]}</button></p>}

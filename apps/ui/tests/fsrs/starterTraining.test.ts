@@ -1,5 +1,6 @@
 import {afterAll,beforeAll,describe,expect,test} from 'vitest';
 import {randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {Pool,type PoolClient} from 'pg';
 import {getDbUrl,runMigrations,withTransaction} from './dbTestUtils';
 const url=getDbUrl();
@@ -15,6 +16,16 @@ const settings=async(c:PoolClient,id:string)=>(await c.query('select training_se
 const state=async(c:PoolClient,id:string)=>(await c.query('select status,last_failure from private.starter_training_initializations where user_id=$1',[id])).rows[0];
 describe.skipIf(!url)('new learner starter training',()=>{
  const pool=new Pool({connectionString:url});beforeAll(()=>runMigrations(pool),120000);afterAll(()=>pool.end());
+ test('applies the Free material boundary to availability, collection start and issuance', async () => {
+  const client=await pool.connect();
+  try {
+   await client.query(readFileSync(new URL('../../../../db/test-fixtures/free_training_material.sql',import.meta.url),'utf8'));
+  } finally {
+   await client.query('ROLLBACK');
+   client.release();
+  }
+ });
+
  test('persists one main recipe, survives reload and deletion',()=>withTransaction(pool,async c=>{
   const {list}=await configured(c),id=await account(c);
   expect(await state(c,id)).toEqual({status:'pending',last_failure:null});

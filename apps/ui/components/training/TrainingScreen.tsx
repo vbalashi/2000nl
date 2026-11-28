@@ -491,6 +491,7 @@ function TrainingScreenContent({
     setDictionaryCatalog({ key, sources: [], status: "pending" });
     void fetchAvailableDictionarySources({
       userId: user.id,
+      trainingOnly: true,
       languageCode: currentTrainingLanguage,
     }).then((sources) => {
       if (!cancelled) setDictionaryCatalog({ key, sources, status: "ready" });
@@ -1113,16 +1114,25 @@ function TrainingScreenContent({
     };
   }, [themePreference]);
 
+  const [wordTrainingNotice, setWordTrainingNotice] = useState<{owner: string; reason: "free" | "error"}>();
   const handleTrainWord = useCallback(
-    (wordId: string) => {
+    async (wordId: string) => {
+      if (!user?.id) return false;
+      setWordTrainingNotice(undefined);
+      const { data, error } = await supabase.rpc("is_meaning_outside_free_training_v1", { p_entry_id: wordId });
+      if (error || data === true) {
+        setWordTrainingNotice({owner: user.id, reason: error ? "error" : "free"});
+        return false;
+      }
       requestNextCardOverride(wordId);
       void loadNextWord({
         excludeWordIds: [currentWord?.id].filter((x): x is string =>
           Boolean(x),
         ),
       });
+      return true;
     },
-    [currentWord?.id, loadNextWord, requestNextCardOverride],
+    [currentWord?.id, loadNextWord, requestNextCardOverride, user?.id],
   );
 
   useEffect(() => {
@@ -1554,7 +1564,10 @@ function TrainingScreenContent({
     label: source.label,
   }));
   const dictionaryOptions = dictionaryCatalog.key === `${user?.id}:${currentTrainingLanguage}`
-    ? dictionaryCatalog.sources.map((source) => ({ value: source.id, label: source.name }))
+    ? dictionaryCatalog.sources.map((source) => ({
+      value: source.id,
+      label: source.kind === "user" ? localizedField("sourcePicker", "myMeanings")[onboardingLang] : source.name,
+    }))
     : [];
   const dictionariesLoading = dictionaryCatalog.key !== `${user?.id}:${currentTrainingLanguage}` ||
     dictionaryCatalog.status === "pending";
@@ -2570,9 +2583,12 @@ function TrainingScreenContent({
         lists={readableLists}
         activeList={activeList ?? null}
         onReloadLists={handleListsUpdated}
+        trainingNotice={wordTrainingNotice?.owner === user.id ? localizedField("sourcePicker",
+          wordTrainingNotice.reason === "free" ? "freeMeaningUnavailable" : "meaningAvailabilityError")[onboardingLang] : undefined}
         onTrainWord={(wordId) => {
-          handleTrainWord(wordId);
-          onRequestDestination("training");
+          void handleTrainWord(wordId).then(started => {
+            if (started) onRequestDestination("training");
+          });
         }}
       />
       <StatisticsDestination

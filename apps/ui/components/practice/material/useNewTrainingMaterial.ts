@@ -17,7 +17,7 @@ export function useNewTrainingMaterial(input: {
 }) {
   const account = useAccountMaterial();
   const document = account?.snapshot?.document;
-  const needsCuratedCheck = Boolean(account && document?.disabledDictionaryIds.length && input.languageCode && input.lists.some(item => item.value.startsWith("curated:")));
+  const needsCuratedCheck = Boolean(account && document && input.languageCode && input.lists.some(item => item.value.startsWith("curated:")));
   const requestKey = needsCuratedCheck ? JSON.stringify([account?.userId, account?.snapshot?.revision, input.languageCode, document?.disabledDictionaryIds]) : "";
   const [curated, setCurated] = useState<{key: string; ids: string[]; status: "ready" | "error"}>();
   const [attempt, setAttempt] = useState(0);

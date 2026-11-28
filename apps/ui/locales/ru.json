@@ -1849,7 +1849,12 @@
       "loading": "Загрузка…",
       "retry": "Повторить",
       "more": "Показать ещё",
-      "type": "Тип источника"
+      "type": "Тип источника",
+      "myMeanings": "Мои значения",
+      "freeTrainingMaterial": "На Free можно тренировать Dilum 100 и свои значения.",
+      "freeCollectionExcluded": "Значений в этой коллекции вне тарифа Free: {count}.",
+      "freeMeaningUnavailable": "Это значение не входит в Dilum 100. Его можно тренировать с Premium.",
+      "meaningAvailabilityError": "Не удалось проверить доступ к тренировке. Попробуйте ещё раз."
     },
     "trainingScenarios": {
       "idioms": "Идиомы",

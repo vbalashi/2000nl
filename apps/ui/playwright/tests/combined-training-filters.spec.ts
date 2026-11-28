@@ -4,7 +4,7 @@ import {setupAuthenticatedTrainingAttributionPage} from '../support/trainingAttr
 for(const width of [320,390,1280])test(`combined compact frequency choices persist and remain usable at ${width}px`,async({page},info)=>{
  await page.setViewportSize({width,height:844});
  await setupAuthenticatedTrainingAttributionPage(page,0,{devTestLogin:false,visualProfile:'answer',settingsOverrides:{preferences:{onboardingLanguage:'en'}}});
- await page.route('**/rest/v1/rpc/get_available_dictionary_sources',route=>route.fulfill({json:[{id:'77700000-0000-4000-8000-000000000001',language_code:'nl',slug:'combined-fixture',name:'Fixture dictionary',kind:'curated',entry_count:100}]}));
+ await page.route('**/rest/v1/rpc/get_training_dictionary_sources_v1',route=>route.fulfill({json:[{id:'77700000-0000-4000-8000-000000000001',language_code:'nl',slug:'combined-fixture',name:'Fixture dictionary',kind:'curated',entry_count:100}]}));
  const draft={family:'meaning',scenarioId:'understanding',modes:['word-to-definition','definition-to-word'],cardFilter:'both',listValue:'',materialMode:'all-dictionaries',newReviewRatio:2,dateWindow:'all',sourceValue:'all',sessionSize:10,vocabulary:{mode:'frequency',profile:'spoken',from:1,to:100,meanings:'all',materialKinds:[]}};
  let snapshot={revision:1,starterStatus:'complete',document:{schemaVersion:1,mainTrainingId:'combined',trainings:[{id:'combined',name:'Combined release',languageCode:'nl',draft}]}};
  const requests:typeof draft[]=[];
