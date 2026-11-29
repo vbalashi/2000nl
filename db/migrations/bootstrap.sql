@@ -108,3 +108,4 @@
 \i db/migrations/401_assistant_allowances.sql
 \i db/migrations/402_free_training_material.sql
 \i db/migrations/403_free_collection_membership.sql
+\i db/migrations/404_paddle_live_billing.sql

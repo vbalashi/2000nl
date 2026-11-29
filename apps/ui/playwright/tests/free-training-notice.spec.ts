@@ -15,6 +15,17 @@ test("a mobile Free learner can dismiss the collection notice or open Premium", 
     route.request().postDataJSON().p_list_type === "user"
       ? route.fulfill({ json: [{ id, name: "Mixed collection", language_code: "nl", user_word_list_items: [{ count: 2 }] }] })
       : route.fallback());
+  const trainingCollection = { id, name: "Mixed collection", ownership: "owned", availableItemCount: 2 };
+  await page.route("**/api/library/collections/training-catalog*", route => {
+    if (route.request().method() === "POST") {
+      const { collectionIds } = route.request().postDataJSON();
+      return route.fulfill({ json: { collections: collectionIds.includes(id) ? [trainingCollection] : [] } });
+    }
+    const { searchParams } = new URL(route.request().url());
+    return route.fulfill({
+      json: { collections: searchParams.get("ownership") === "received" ? [] : [trainingCollection], nextCursor: null },
+    });
+  });
   await page.route("**/api/library/collection-labels", route => route.fulfill({
     json: { revision: 0, labels: [], assignments: [] },
   }));

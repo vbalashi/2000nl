@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Check, X } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { SandboxPlanCheckout, type SandboxCheckoutClient } from "@/components/billing/SandboxPlanCheckout";
+import { fetchBillingMode, type BillingMode } from "@/lib/billing/fetchBillingMode";
 import { LegalLinks } from "@/components/legal/LegalLinks";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import theme from "@/components/practice/ui/practiceTheme.module.css";
@@ -12,7 +13,7 @@ import s from "./premiumOffer.module.css";
 
 type Entry = { entry: "legacy" } | { entry: "onboarding" | "settings" | "assistant" | "dictation" | "personalMeanings" | "training"; onDismiss: () => void };
 
-export function PremiumOffer({ language, checkoutClient, previewColourMode, ...entry }: { language: string; checkoutClient?: SandboxCheckoutClient; previewColourMode?: "light" | "dark" } & Entry) {
+export function PremiumOffer({ language, checkoutClient, checkoutMode, previewColourMode, ...entry }: { language: string; checkoutClient?: SandboxCheckoutClient; checkoutMode?: BillingMode; previewColourMode?: "light" | "dark" } & Entry) {
   const catalog = getInterfaceCatalog(language);
   const copy = catalog.ui.settings.premiumOffer;
   const benefits = [copy.benefitAssistant, copy.benefitTranslations, copy.benefitMeanings, copy.benefitDevices, copy.benefitFuture];
@@ -20,6 +21,15 @@ export function PremiumOffer({ language, checkoutClient, previewColourMode, ...e
   const title = useRef<HTMLHeadingElement>(null);
   const inApp = entry.entry !== "legacy";
   const [dismissLocked, setDismissLocked] = useState(false);
+  const [detectedMode, setDetectedMode] = useState<BillingMode | null>(checkoutMode ?? (checkoutClient ? "sandbox" : null));
+  useEffect(() => {
+    if (checkoutMode || checkoutClient) return;
+    const controller = new AbortController();
+    void fetchBillingMode(controller.signal).then(mode => {
+      if (!controller.signal.aborted) setDetectedMode(mode ?? "sandbox");
+    }).catch(() => { if (!controller.signal.aborted) setDetectedMode("sandbox"); });
+    return () => controller.abort();
+  }, [checkoutMode, checkoutClient]);
   const dismissLock = useRef(false);
   const reportDismissLock = useCallback((locked: boolean) => {
     dismissLock.current = locked;
@@ -74,13 +84,13 @@ export function PremiumOffer({ language, checkoutClient, previewColourMode, ...e
             </div>
           </div>
           <div className={s.purchase}>
-            <SandboxPlanCheckout language={language} client={checkoutClient} onDismissLockChange={reportDismissLock} freeAction={entry.entry === "onboarding" && (
+            {detectedMode && <SandboxPlanCheckout language={language} client={checkoutClient} mode={checkoutMode ?? detectedMode} onDismissLockChange={reportDismissLock} freeAction={entry.entry === "onboarding" && (
               <div className={s.freeDock}>
                 <button type="button" className={s.continueFree} onClick={dismiss} disabled={dismissLocked}>
                   {copy.continueFree}<ArrowRight size={17} aria-hidden="true" />
                 </button>
               </div>
-            )} />
+            )} />}
           </div>
         </div>
         <footer className={s.legal}><LegalLinks /></footer>
