@@ -6,6 +6,9 @@ import { getUiMessages } from "@/lib/uiMessages";
 import { fetchSandboxCatalog } from "@/lib/billing/fetchSandboxCatalog";
 import { prepareSandboxOffer, type SandboxCheckoutSummary } from "@/lib/billing/paddleSandboxClient";
 import { getSandboxCheckoutStatus, startSandboxCheckout } from "@/lib/billing/sandboxTransactionClient";
+import { fetchLiveCatalog } from "@/lib/billing/fetchLiveCatalog";
+import { prepareLiveOffer } from "@/lib/billing/paddleLiveClient";
+import { abandonLiveCheckout, cancelPendingLiveCheckout, getLiveCheckoutStatus, startLiveCheckout } from "@/lib/billing/liveTransactionClient";
 import s from "./sandboxPlanCheckout.module.css";
 
 type Plan = "month" | "year";
@@ -13,9 +16,11 @@ type Offer = Awaited<ReturnType<typeof prepareSandboxOffer>>;
 type CheckoutPhase = "selectable" | "pending" | "completed";
 type CheckoutTransaction = Awaited<ReturnType<typeof startSandboxCheckout>>;
 export type SandboxCheckoutClient = {
-  prepare(signal: AbortSignal): Promise<{ offer: Offer; checkoutReady: boolean; fulfillment: boolean } | null>;
+  prepare(signal: AbortSignal): Promise<{ offer: Offer; checkoutReady: boolean; fulfillment: boolean; sandbox?: true } | null>;
   start: typeof startSandboxCheckout;
   status: typeof getSandboxCheckoutStatus;
+  abandon?: typeof abandonLiveCheckout;
+  cancelPending?: typeof cancelPendingLiveCheckout;
 };
 
 const paddleClient: SandboxCheckoutClient = {
@@ -28,12 +33,26 @@ const paddleClient: SandboxCheckoutClient = {
   status: getSandboxCheckoutStatus,
 };
 
-export function SandboxPlanCheckout({ language, freeAction, client = paddleClient, onDismissLockChange }: {
+const liveClient: SandboxCheckoutClient = {
+  async prepare(signal) {
+    const catalog = await fetchLiveCatalog(signal);
+    if (signal.aborted) return null;
+    return { offer: await prepareLiveOffer(catalog), checkoutReady: catalog.checkoutReady, fulfillment: catalog.fulfillment, sandbox: catalog.sandbox };
+  },
+  start: startLiveCheckout,
+  status: getLiveCheckoutStatus,
+  abandon: abandonLiveCheckout,
+  cancelPending: cancelPendingLiveCheckout,
+};
+
+export function SandboxPlanCheckout({ language, freeAction, client, mode = "sandbox", onDismissLockChange }: {
   language: string;
   freeAction?: ReactNode;
   client?: SandboxCheckoutClient;
+  mode?: "sandbox" | "live";
   onDismissLockChange?: (locked: boolean) => void;
 }) {
+  const checkoutClient = client ?? (mode === "live" ? liveClient : paddleClient);
   const planGroup = useId();
   const frameClass = `paddle-frame-${planGroup.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -47,8 +66,10 @@ export function SandboxPlanCheckout({ language, freeAction, client = paddleClien
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [checkoutReady, setCheckoutReady] = useState(false);
+  const [rehearsal, setRehearsal] = useState(false);
   const [fulfillment, setFulfillment] = useState(false);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [recoveryNotice, setRecoveryNotice] = useState<"liveRecoveryDone" | "liveRecoveryPending" | "liveRecoveryError" | null>(null);
   const [transaction, setTransaction] = useState<CheckoutTransaction | null>(null);
   const [summary, setSummary] = useState<SandboxCheckoutSummary | null>(null);
   const [phase, setPhase] = useState<CheckoutPhase>("selectable");
@@ -58,6 +79,7 @@ export function SandboxPlanCheckout({ language, freeAction, client = paddleClien
   const mounted = useRef(false);
   const checkoutSession = useRef<ReturnType<Offer["open"]> | null>(null);
   const statusVerified = useRef(false);
+  const abandonRequested = useRef(false);
   const awaitingVerification = Boolean(transaction) && (phase !== "selectable" || frameClosed) &&
     paymentStatus !== "completed" && paymentStatus !== "canceled";
 
@@ -73,18 +95,19 @@ export function SandboxPlanCheckout({ language, freeAction, client = paddleClien
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
-      const prepared = await client.prepare(controller.signal);
+      const prepared = await checkoutClient.prepare(controller.signal);
       if (!controller.signal.aborted && prepared) {
         setOffer(prepared.offer);
         setCheckoutReady(prepared.checkoutReady);
         setFulfillment(prepared.fulfillment);
+        setRehearsal(prepared.sandbox === true);
       }
     }
     void load().catch(() => {
       if (!controller.signal.aborted) setFailed(true);
     });
     return () => controller.abort();
-  }, [attempt, client]);
+  }, [attempt, checkoutClient]);
 
   useEffect(() => {
     if (!offer || !region.current || !transaction) return;
@@ -114,9 +137,25 @@ export function SandboxPlanCheckout({ language, freeAction, client = paddleClien
         onClose: abandoned => {
           clearTimeout(timeout);
           if (abandoned) {
-            restoreFocus.current = true;
-            setTransaction(null);
-            setPaymentStatus(null);
+            if (!checkoutClient.abandon) {
+              restoreFocus.current = true;
+              setTransaction(null);
+              setPaymentStatus(null);
+            } else {
+              onDismissLockChange?.(true);
+              abandonRequested.current = true;
+              setFrameClosed(true);
+              setCheckoutBusy(true);
+              void checkoutClient.abandon(transaction.receipt).then(status => {
+                if (!mounted.current) return;
+                if (status === "canceled") {
+                  restoreFocus.current = true;
+                  setTransaction(null);
+                  setPaymentStatus(null);
+                } else setPaymentStatus("pending");
+              }).catch(() => { if (mounted.current) setPaymentStatus("statusError"); })
+                .finally(() => { if (mounted.current) setCheckoutBusy(false); });
+            }
           } else {
             if (!statusVerified.current) onDismissLockChange?.(true);
             setFrameClosed(true);
@@ -138,7 +177,7 @@ export function SandboxPlanCheckout({ language, freeAction, client = paddleClien
       checkoutSession.current?.dispose();
       checkoutSession.current = null;
     };
-  }, [frameClass, offer, onDismissLockChange, transaction]);
+  }, [checkoutClient, frameClass, offer, onDismissLockChange, transaction]);
 
   useEffect(() => {
     if (!transaction && restoreFocus.current) {
@@ -147,14 +186,34 @@ export function SandboxPlanCheckout({ language, freeAction, client = paddleClien
     }
   }, [transaction]);
 
+  async function cancelPendingCheckout() {
+    if (!checkoutClient.cancelPending || busy.current) return;
+    busy.current = true;
+    setCheckoutBusy(true);
+    setRecoveryNotice(null);
+    try {
+      const status = await checkoutClient.cancelPending();
+      if (!mounted.current) return;
+      setRecoveryNotice(status === "pending" ? "liveRecoveryPending" : "liveRecoveryDone");
+      if (status !== "pending") setFailed(false);
+    } catch {
+      if (mounted.current) setRecoveryNotice("liveRecoveryError");
+    } finally {
+      busy.current = false;
+      if (mounted.current) setCheckoutBusy(false);
+    }
+  }
+
   async function startCheckout() {
     if (!offer || !checkoutReady || busy.current || transaction) return;
     busy.current = true;
     setCheckoutBusy(true);
+    setRecoveryNotice(null);
     try {
-      const next = await client.start(plan);
+      const next = await checkoutClient.start(plan);
       if (!mounted.current) return;
       statusVerified.current = false;
+      abandonRequested.current = false;
       setSummary(null);
       setPhase("selectable");
       setFrameClosed(false);
@@ -173,7 +232,10 @@ export function SandboxPlanCheckout({ language, freeAction, client = paddleClien
     busy.current = true;
     setCheckoutBusy(true);
     try {
-      const status = await client.status(transaction.receipt);
+      let status = abandonRequested.current && checkoutClient.abandon
+        ? await checkoutClient.abandon(transaction.receipt)
+        : await checkoutClient.status(transaction.receipt);
+      if (status === "canceled" && checkoutClient.abandon && !abandonRequested.current) status = await checkoutClient.abandon(transaction.receipt);
       if (mounted.current) {
         statusVerified.current = status === "completed" || status === "canceled";
         setPaymentStatus(status);
@@ -189,8 +251,11 @@ export function SandboxPlanCheckout({ language, freeAction, client = paddleClien
   const terms = copy[plan === "month" ? "monthlyTerms" : "yearlyTerms"];
   const formatAmount = summary && new Intl.NumberFormat(language, { style: "currency", currency: summary.currency, currencyDisplay: "code" });
   const showFrame = !frameClosed && paymentStatus !== "completed" && paymentStatus !== "canceled";
-  const notice = failed ? copy.unavailable : paymentStatus ? copy[paymentStatus === "completed" && fulfillment ? "confirmedWithFulfillment" : paymentStatus] :
-    !offer ? copy.loading : checkoutReady ? copy[fulfillment ? "sandboxEnabled" : "sandbox"] : copy.checkoutNotConfigured;
+  const notice = mode === "live"
+    ? failed ? copy.liveUnavailable : paymentStatus === "completed" ? copy.liveCompleted : paymentStatus === "canceled" ? copy.liveCanceled :
+      paymentStatus ? copy[paymentStatus] : !offer ? copy.loading : checkoutReady ? copy.liveReady : copy.liveNotConfigured
+    : failed ? copy.unavailable : paymentStatus ? copy[paymentStatus === "completed" && fulfillment ? "confirmedWithFulfillment" : paymentStatus] :
+      !offer ? copy.loading : checkoutReady ? copy[fulfillment ? "sandboxEnabled" : "sandbox"] : copy.checkoutNotConfigured;
 
   return (
     <section ref={region} className={s.offer} data-checkout-active={transaction ? "true" : undefined}>
@@ -223,13 +288,13 @@ export function SandboxPlanCheckout({ language, freeAction, client = paddleClien
             <div className={`${s.checkoutFrame} ${frameClass}`} data-ready={summary ? "true" : undefined} />
           </div>}
           {awaitingVerification && (frameClosed || phase === "completed" || paymentStatus != null) &&
-            <button type="button" className={s.primary} disabled={checkoutBusy} onClick={refreshPayment}>{copy.checkPayment}</button>}
+            <button type="button" className={s.primary} disabled={checkoutBusy} onClick={refreshPayment}>{mode === "live" ? copy.liveCheckPayment : copy.checkPayment}</button>}
           {paymentStatus === "canceled" && <button type="button" className={s.secondary} disabled={checkoutBusy}
             onClick={() => {
               restoreFocus.current = true;
               setTransaction(null);
               setPaymentStatus(null);
-            }}>{copy.newCheckout}</button>}
+            }}>{mode === "live" ? copy.liveNewCheckout : copy.newCheckout}</button>}
         </>
       ) : (
         <>
@@ -248,10 +313,14 @@ export function SandboxPlanCheckout({ language, freeAction, client = paddleClien
           </fieldset>
           <p className={s.terms}>{terms}</p>
           <button ref={checkoutButton} type="button" className={s.primary}
-            disabled={!offer || !checkoutReady || failed || checkoutBusy} onClick={startCheckout}>{copy.checkout}</button>
+            disabled={!offer || !checkoutReady || failed || checkoutBusy} onClick={startCheckout}>{mode === "live" ? copy.liveCheckout : copy.checkout}</button>
+          {mode === "live" && checkoutClient.cancelPending && <button type="button" className={s.secondary}
+            disabled={checkoutBusy} onClick={cancelPendingCheckout}>{copy.liveRecoveryAction}</button>}
+          {recoveryNotice && <p role="status">{copy[recoveryNotice]}</p>}
           {freeAction}
         </>
       )}
+      {rehearsal && <p className={s.notice}>{copy.sandboxEnabled}</p>}
       <p className={s.notice} role="status">{notice}</p>
       {failed && <button type="button" className={s.secondary} onClick={() => {
         setFailed(false);

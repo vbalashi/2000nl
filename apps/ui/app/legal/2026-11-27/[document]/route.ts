@@ -1,13 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { managedTermsEnabled } from "@/lib/legal/managedTerms";
+import { publicLegalEnabled } from "@/lib/legal/managedTerms";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ document: string }> }) {
   const { document } = await params;
   const directory = process.env.DILUM_SERVICE_TERMS_DIR;
-  if (!directory || !managedTermsEnabled() || !["terms.html", "privacy.html"].includes(document)) {
+  if (!directory || !publicLegalEnabled() || !["terms.html", "privacy.html"].includes(document)) {
     return new Response(null, { status: 404 });
   }
   try {

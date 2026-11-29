@@ -9,6 +9,8 @@ import { startTrainingDiagnostics } from "@/lib/diagnostics/client";
 import { authenticatedJsonHeaders } from "@/lib/platform/platformV2Http";
 import { PremiumOffer } from "@/components/billing/PremiumOffer";
 import { fetchSandboxCatalog } from "@/lib/billing/fetchSandboxCatalog";
+import { fetchLiveCatalog } from "@/lib/billing/fetchLiveCatalog";
+import { fetchBillingMode } from "@/lib/billing/fetchBillingMode";
 import type { SandboxAccess } from "@/lib/billing/paddleSandboxAccess";
 import {CollectionSelectionContext} from '@/components/library/sharing/CollectionSelectionContext';
 import {canonicalDraft as canonicalEmptyTrainingDraft} from "@/lib/training/setups/model";
@@ -2235,13 +2237,14 @@ function TrainingScreenContent({
     const controller = new AbortController();
     async function checkOffer() {
       try {
-        const catalog = await fetchSandboxCatalog(controller.signal);
+        const mode = await fetchBillingMode(controller.signal) ?? "sandbox";
+        const catalog = await (mode === "live" ? fetchLiveCatalog(controller.signal) : fetchSandboxCatalog(controller.signal));
         if (!catalog.checkoutReady || controller.signal.aborted) return;
         const options = {
           headers: await authenticatedJsonHeaders(user.id), signal: controller.signal, cache: "no-store" as const,
         };
         const [response, assistant] = await Promise.all([
-          fetch("/api/billing/sandbox/access", options),
+          fetch(`/api/billing/${mode}/access`, options),
           fetch("/api/library/card-assistant", options).catch(() => null),
         ]);
         if (!response.ok) return;
