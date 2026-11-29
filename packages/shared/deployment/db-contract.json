@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "contractId": "2000nl-db-404",
+  "contractId": "2000nl-db-405",
   "rollout": {
     "status": "hold",
-    "coordinationIssue": 229,
-    "requiredMigrationId": 404
+    "coordinationIssue": 8,
+    "requiredMigrationId": 405
   },
   "baseline": {
     "migrationId": 287,
@@ -552,11 +552,16 @@
       "migrationId": 404,
       "file": "db/migrations/404_paddle_live_billing.sql",
       "sha256": "2d08e5eb816c4c5a4d67e7faad9581ec208244466b6fc37bfb83df01ae469c63"
+    },
+    {
+      "migrationId": 405,
+      "file": "db/migrations/405_learner_configuration.sql",
+      "sha256": "98d108d926e0406275a430fca4c61034b76b55bd287a4256c06bb47f3d84029b"
     }
   ],
-  "postflightProbe": "db/deploy-contract/postflight-404.sql",
+  "postflightProbe": "db/deploy-contract/postflight-405.sql",
   "readOnlyPostflightProbe": {
-    "file": "db/deploy-contract/read-only-postflight-404.sql",
-    "sha256": "0bd4c502682714a5c4834313e00e0bbc8a5a8f9a0dff4303d434d90e62f5eb48"
+    "file": "db/deploy-contract/read-only-postflight-405.sql",
+    "sha256": "87e2483bc3a01cceab8fa0e2b338d8813b1f6599f6d86bb276db147085cac5a6"
   }
 }

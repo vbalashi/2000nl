@@ -24,6 +24,8 @@ import { getUiMessages } from "@/lib/uiMessages";
 import { applyResolvedTheme } from "@/lib/preferences/resolvedTheme";
 import {TrainingStartupGate} from "./pilot/TrainingStartupGate";
 import practiceTheme from "@/components/practice/ui/practiceTheme.module.css";
+import { LearningLanguageWelcome } from "@/components/onboarding/LearningLanguageWelcome";
+import { TrainingQuestionFeatureProvider, useLearnerConfiguration } from "@/lib/preferences/learnerConfiguration";
 import { AccountMaterialProvider, useAccountMaterial } from "@/components/practice/material/AccountMaterialProvider";
 import { AccountPresentationReady } from "@/components/practice/ui/AccountPresentationReady";
 import { AccountCardSpacingProvider } from "@/components/practice/ui/AccountCardSpacingProvider";
@@ -289,6 +291,7 @@ function TrainingScreenContent({
   const [sessionReplacementWarning, setSessionReplacementWarning] =
     useState(false);
   const accountMaterial = useAccountMaterial();
+  const learnerConfiguration = useLearnerConfiguration(user.id);
   const [homeStartupSettled, setHomeStartupSettled] = useState(false);
   const handleHomeStartupReady = useCallback(() => setHomeStartupSettled(true), []);
   const [openTrainingEditor, setOpenTrainingEditor] = useState(false);
@@ -2294,9 +2297,18 @@ function TrainingScreenContent({
     if(['collections','stats'].includes(topic)&&step===0)setOnboardingSearch({key:crypto.randomUUID(),query:currentWord?.headword??(currentTrainingLanguage==='nl'?'bank':'')});
   };
   const pauseOnboarding=()=>{setOnboardingNavigation(value=>value+1);setOnboardingSection('onboarding');onRequestDestination('settings');};
+  const firstRunAvailable = !initialPreferences.preferences.onboardingCompleted &&
+    sessionResumeResolved && !invitationCode && !hasResumableSession && !runSelection &&
+    !navigationBlocked && !wordId && accountMaterial?.status !== "loading";
+  const trainingStartupVisible = !trainingTodaySetupEnabled || destination !== "training" ||
+    (homeStartupSettled && trainingPilot.status !== "preparing" && trainingPilot.status !== "error");
+  const languageChoices = learnerConfiguration.learningLanguageChoices;
+  const hasTrainingMaterial = accountMaterial?.status === "ready" &&
+    accountMaterial.catalog.some(item => item.code === currentTrainingLanguage);
   return (
+    <TrainingQuestionFeatureProvider value={learnerConfiguration.trainingQuestionReminder}>
     <OnboardingProvider key={user.id} userId={user.id} language={onboardingLang}
-      autoStart={!initialPreferences.preferences.onboardingCompleted && (!trainingTodaySetupEnabled || homeStartupSettled) && sessionResumeResolved && !invitationCode && !hasResumableSession && !navigationBlocked}
+      autoStart={learnerConfiguration.ready && !languageChoices && firstRunAvailable && trainingStartupVisible && hasTrainingMaterial}
       port={{prepare:prepareOnboarding,pause:pauseOnboarding,canNavigate:!navigationBlocked&&!navigationGuardBlocked,destination,isPrepared:(topic,step)=>destination===onboardingDestination(topic,step),interrupted:(topic,step)=>destination==='settings'&&onboardingDestination(topic,step)!=='settings',completeCore:finishCoreOnboarding,enter:(topic,step)=>{if(topic==='appearance'&&step===1){setOpenTrainingEditor(false);trainingPilot.returnToToday();onRequestDestination('training');}}}}>
     <CollectionSelectionContext.Provider value={{userId:user.id,languageCode:currentTrainingLanguage,onTrainingResolved:(ids,rows)=>rememberTrainingReferences(ids,rows.map(row=>({id:row.id,name:row.name,type:'user',ownership:row.ownership,item_count:row.availableItemCount,available_item_count:row.availableItemCount})))}}>
     <CardTranslationLanguagesProvider ownerId={user.id} primary={translationLang} secondary={secondaryTranslationLang}>
@@ -2656,8 +2668,25 @@ function TrainingScreenContent({
     {premiumOpen && <PremiumOffer language={onboardingLang} entry={premiumEntry} onDismiss={() => setPremiumEntry(null)} />}
     </AppReleaseContext.Provider>
     </TrainingStartupGate>
+      {languageChoices && firstRunAvailable && (
+        <LearningLanguageWelcome language={onboardingLang} options={languageChoices}
+          onConfirm={async codes => {
+            if (await learnerConfiguration.confirmLanguages(codes)) {
+              const first = languageChoices.find(option => codes.includes(option.code));
+              if (first) {
+                if (first.code !== setupTrainingLanguage) handleTrainingLanguageChange(first.code);
+                if (accountMaterial?.status === "ready" &&
+                    !accountMaterial.catalog.some(item => item.code === first.code)) {
+                  onRequestDestination("library");
+                }
+              }
+            }
+            accountMaterial?.reload();
+          }} />
+      )}
     </CardTranslationLanguagesProvider>
     </CollectionSelectionContext.Provider>
     </OnboardingProvider>
+    </TrainingQuestionFeatureProvider>
   );
 }

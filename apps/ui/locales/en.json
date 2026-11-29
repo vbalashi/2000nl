@@ -1305,6 +1305,13 @@
       "failed": "Could not update this collection. Review it and try again.",
       "storage": "Could not save the confirmation on this device. Try again.",
       "pending": "The result is not available yet. Check again before retrying."
+    },
+    "learningLanguageWelcome": {
+      "title": "Which languages do you want to learn?",
+      "description": "Choose one or more languages. Later, you can add or pause languages under Settings → Languages.",
+      "error": "We couldn’t save your languages. Try again.",
+      "confirm": "Continue",
+      "saving": "Saving…"
     }
   },
   "wordDetails": {

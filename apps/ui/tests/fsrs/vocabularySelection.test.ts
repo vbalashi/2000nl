@@ -154,6 +154,8 @@ describe.skipIf(!url)("real vocabulary selection",()=>{
  test("collection handoff retains Library language even when collection primary language differs",()=>withTransaction(pool,async c=>{
   const {user,entries}=await fixture(c);
   await c.query("insert into languages(code,name) values('en','English') on conflict do nothing");
+  await c.query(`update user_settings set material_preferences=jsonb_set(
+    material_preferences, '{learningLanguages,1,paused}', 'false') where user_id=$1`,[user]);
   const dictionary=(await c.query(`insert into dictionaries(language_code,slug,name,kind,visibility,owner_user_id,schema_key,schema_version) values('en',$1,'English personal','user','private',$2,'user-entry-v1',1) returning id`,[`english-${randomUUID()}`,user])).rows[0].id;
   const english=(await c.query(`insert into word_entries(dictionary_id,language_code,headword,part_of_speech,management_kind,raw) values($1,'en','englishfixture','noun','user','{"meanings":[{"definition":"An English fixture."}]}') returning id`,[dictionary])).rows[0].id;
   const list=(await c.query("insert into user_word_lists(user_id,name,language_code,primary_language_code) values($1,'Mixed fixture','nl','nl') returning id",[user])).rows[0].id;

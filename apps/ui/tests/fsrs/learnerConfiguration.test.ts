@@ -1,0 +1,133 @@
+import { randomUUID } from "node:crypto";
+import { Pool, type PoolClient } from "pg";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { getDbUrl, runMigrations, seedAuthSession, withTransaction } from "./dbTestUtils";
+
+const url = getDbUrl();
+async function register(db: PoolClient) {
+  const id = randomUUID();
+  await db.query("insert into auth.users(id,email) values($1,$2)", [id, `${id}@test.local`]);
+  return id;
+}
+async function identify(db: PoolClient, id: string) {
+  await db.query("select set_config('request.jwt.claim.sub',$1,true)", [id]);
+  await seedAuthSession(db, id);
+}
+async function read(db: PoolClient) {
+  return (await db.query("select public.read_learner_configuration_v1() as value")).rows[0].value;
+}
+async function settings(db: PoolClient, id: string) {
+  const { rows } = await db.query(`select language_code, material_preferences, material_preferences_revision,
+    training_translation_swipe_enabled, training_audio_swipe_enabled, training_show_question_on_answer
+    from public.user_settings where user_id=$1`, [id]);
+  return rows[0];
+}
+
+describe.skipIf(!url)("learner configuration", () => {
+  const pool = new Pool({ connectionString: url });
+  beforeAll(() => runMigrations(pool), 120_000);
+  afterAll(() => pool.end());
+
+  test("snapshots registration defaults and saves the language choice only once", () =>
+    withTransaction(pool, async db => {
+      const first = await register(db);
+      const seeded = await settings(db, first);
+      expect(seeded).toMatchObject({
+        language_code: "nl", training_translation_swipe_enabled: true,
+        training_audio_swipe_enabled: true, training_show_question_on_answer: false,
+        material_preferences: { learningLanguages: [{ code: "nl", paused: false }, { code: "en", paused: true }] },
+      });
+
+      await db.query(`update private.new_learner_defaults set primary_language='en',
+        translation_swipe=false, offer_language_choice=false,
+        material_preferences='{"schemaVersion":1,"learningLanguages":[{"code":"en","paused":false}],"disabledDictionaryIds":[]}'
+        where singleton`);
+      const second = await register(db);
+      expect(await settings(db, second)).toMatchObject({ language_code: "en", training_translation_swipe_enabled: false });
+      expect(await settings(db, first)).toEqual(seeded);
+
+      await identify(db, first);
+      await db.query("set local role authenticated");
+      expect(await read(db)).toEqual({
+        trainingQuestionReminder: false,
+        learningLanguageChoices: seeded.material_preferences.learningLanguages,
+      });
+      await db.query("savepoint invalid_selection");
+      await expect(db.query("select public.choose_initial_learning_languages_v1(array['de'])")).rejects.toMatchObject({ code: "22023" });
+      await db.query("rollback to savepoint invalid_selection");
+      const choose = (codes: string[]) => db.query("select public.choose_initial_learning_languages_v1($1) as result", [codes]);
+      expect((await choose(["en"])).rows[0].result).toBe("saved");
+      expect((await choose(["nl"])).rows[0].result).toBe("superseded");
+      expect((await read(db)).learningLanguageChoices).toBeNull();
+      await db.query("reset role");
+      await identify(db, second);
+      await db.query("set local role authenticated");
+      expect((await read(db)).learningLanguageChoices).toBeNull();
+      await db.query("reset role");
+      expect(await settings(db, first)).toMatchObject({
+        language_code: "en", material_preferences_revision: 1,
+        material_preferences: { learningLanguages: [{ code: "nl", paused: true }, { code: "en", paused: false }] },
+      });
+    }));
+
+  test("a saved material revision takes precedence over the welcome choice", () =>
+    withTransaction(pool, async db => {
+      const id = await register(db);
+      // The plain Postgres test shim does not grant the Supabase Auth schema by default.
+      await db.query("grant usage on schema auth to authenticated");
+      await identify(db, id);
+      await db.query("set local role authenticated");
+      const document = { schemaVersion: 1, learningLanguages: [{ code: "de", paused: false }], disabledDictionaryIds: [] };
+      await db.query("select public.save_account_material_preferences_v1(0,$1)", [document]);
+      expect((await read(db)).learningLanguageChoices).toBeNull();
+      expect((await db.query("select public.choose_initial_learning_languages_v1(array['nl']) as result")).rows[0].result).toBe("superseded");
+      await db.query("reset role");
+      expect((await settings(db, id)).material_preferences).toEqual(document);
+    }));
+
+  test("switches a live feature between off, an account or group, and everyone", () =>
+    withTransaction(pool, async db => {
+      const direct = await register(db);
+      const member = await register(db);
+      const other = await register(db);
+      const { rows: [{ id: group }] } = await db.query(
+        "insert into public.dictionary_access_groups(key,name) values($1,'Fixture testers') returning id",
+        [`fixture-${randomUUID()}`],
+      );
+      const feature = "training_question_reminder";
+      await db.query("insert into private.learner_feature_groups values($1,$2)", [feature, group]);
+      await db.query("insert into private.learner_feature_users values($1,$2)", [feature, direct]);
+      await db.query("insert into public.dictionary_access_group_members(group_id,user_id) values($1,$2)", [group, member]);
+
+      async function effective(id: string) {
+        await identify(db, id);
+        await db.query("set local role authenticated");
+        const result = await read(db);
+        await db.query("reset role");
+        expect(Object.keys(result).sort()).toEqual(["learningLanguageChoices", "trainingQuestionReminder"]);
+        return result.trainingQuestionReminder;
+      }
+      async function mode(value: string) {
+        await db.query("update private.learner_feature_flags set mode=$1 where key=$2", [value, feature]);
+      }
+
+      expect(await effective(direct)).toBe(false);
+      await mode("targeted");
+      expect(await effective(direct)).toBe(true);
+      expect(await effective(member)).toBe(true);
+      expect(await effective(other)).toBe(false);
+      await db.query("delete from public.dictionary_access_group_members where group_id=$1", [group]);
+      expect(await effective(member)).toBe(false);
+      await mode("all");
+      expect(await effective(other)).toBe(true);
+      await mode("off");
+      expect(await effective(other)).toBe(false);
+      await db.query("delete from auth.sessions where user_id=$1", [other]);
+      await db.query("set local role authenticated");
+      await db.query("savepoint stale_session");
+      await expect(read(db)).rejects.toMatchObject({ code: "42501" });
+      await db.query("rollback to savepoint stale_session");
+      await db.query("set local role anon");
+      await expect(read(db)).rejects.toMatchObject({ code: "42501" });
+    }));
+});

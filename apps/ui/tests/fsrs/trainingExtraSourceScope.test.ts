@@ -272,7 +272,7 @@ async function sourceEntries(
           ...startFilter,
           materialSelection: {
             schemaVersion: 1,
-            allowedLanguageCodes: null,
+            allowedLanguageCodes: ["nl"],
             disabledDictionaryIds: [],
           },
           dictionaryScope: {

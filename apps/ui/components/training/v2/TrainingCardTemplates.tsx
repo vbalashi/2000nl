@@ -1,4 +1,6 @@
 "use client";
+
+import { useTrainingQuestionFeature } from "@/lib/preferences/learnerConfiguration";
 import React from "react";
 import {useAdditionalCardTranslation} from "@/components/practice/article/AdditionalCardTranslation";
 import { useTrainingFaceFit } from "../useTrainingFaceFit";
@@ -80,6 +82,7 @@ export function TrainingCardShell({
   children: React.ReactNode;
 }) {
   const {preferences} = useTrainingInteractions();
+  const showQuestionFeature = useTrainingQuestionFeature();
   const shell = React.useRef<HTMLElement>(null);
   const previousReading = React.useRef<HTMLElement | null>(null);
   const compact = useCompactAnswerReading(() => {
@@ -93,7 +96,7 @@ export function TrainingCardShell({
     const next = shell.current?.querySelector<HTMLElement>('[data-testid="training-answer-scroll"]');
     if (next !== previous) next?.focus({preventScroll:true});
   }, [compact]);
-  const reminder = answerVisible && question && preferences.showQuestionOnAnswer ? <TrainingQuestionReminder {...question} /> : null;
+  const reminder = showQuestionFeature && answerVisible && question && preferences.showQuestionOnAnswer ? <TrainingQuestionReminder {...question} /> : null;
   return (
     <article
       ref={shell}

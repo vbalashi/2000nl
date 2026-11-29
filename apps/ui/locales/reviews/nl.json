@@ -2089,5 +2089,10 @@
   "ui.settings.premiumOffer.liveRecoveryPending": {"source":"Your previous checkout is still being processed. Please wait before trying again.","translationHash":"b8e69778014b584c6a9e6c3b3755586cf1a752336ec5a63594341591df3d1ac1"},
   "ui.settings.premiumOffer.liveRecoveryError": {"source":"Could not check the previous checkout. Try again.","translationHash":"a7aee5ebf66de98c2faefa23e079e6968b2661b26e10c034f4301010b938ce64"},
   "features.sourcePicker.freeTrainingPremium": {"source":"Explore {premium}","translationHash":"6b43dd2db3f836484a49f846957cfb92a62f0d2c74deba020bf983d79559186e"},
-  "features.libraryOrganization.byPublisher": {"source":"by {publisher}","translationHash":"7151cdd053726146c1b800d0cb3a646097abd48566d4792eaaed7a2685f7e80f"}
+  "features.libraryOrganization.byPublisher": {"source":"by {publisher}","translationHash":"7151cdd053726146c1b800d0cb3a646097abd48566d4792eaaed7a2685f7e80f"},
+  "ui.learningLanguageWelcome.title": {"source":"Which languages do you want to learn?","translationHash":"0e4c9438a88ac5ee8166b934a94be2293a99ef3491342b9fc38ee522bae3480d"},
+  "ui.learningLanguageWelcome.description": {"source":"Choose one or more languages. Later, you can add or pause languages under Settings → Languages.","translationHash":"ffd6f6e0b24b651c613498f9b36b264239adc2f83728dc6ffc8b86664a40f905"},
+  "ui.learningLanguageWelcome.error": {"source":"We couldn’t save your languages. Try again.","translationHash":"dfd541e8ed3f948f9703ea4f9ea26328d2f0bf8258c1823b5e4f191713cd8d63"},
+  "ui.learningLanguageWelcome.confirm": {"source":"Continue","translationHash":"65c330af1b84261608c3ec35db7c60e576e9ad706a39af9676750c5154113f35"},
+  "ui.learningLanguageWelcome.saving": {"source":"Saving…","translationHash":"75f1f38e8d4cdb9e49e6b93d0de8a621565e9010fa0cafa82ddff974563d56c9"}
 }

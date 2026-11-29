@@ -1,3 +1,4 @@
+import { TrainingQuestionFeatureProvider } from "@/lib/preferences/learnerConfiguration";
 import React from "react";
 import {TrainingInteractionPreferencesProvider,defaultTrainingInteractions} from "@/components/practice/ui/TrainingInteractionPreferences";
 import {TrainingCardAnswerHeader} from "@/components/training/v2/TrainingCardTemplates";
@@ -951,6 +952,17 @@ test('disabling question reminder preserves the answer card',()=>{
  const model=buildTrainingSenseCardModel({group:singleSenseGroup,entry:singleSenseEntry,interfaceLanguage:'en'});
  render(<TrainingInteractionPreferencesProvider userId="test" initial={{...defaultTrainingInteractions,showQuestionOnAnswer:false}}><TrainingSenseCardStage model={model} mode="word-to-definition" interfaceLanguage="en" onAction={vi.fn()}/></TrainingInteractionPreferencesProvider>);
  fireEvent.click(screen.getByRole('button',{name:'Show answer'}));
+ expect(screen.queryByTestId('training-question-reminder')).toBeNull();
+ expect(screen.getByTestId('training-answer-scroll')).toBeInTheDocument();
+});
+
+test('live rollout removes a visible question reminder without resetting the card',()=>{
+ const model=buildTrainingSenseCardModel({group:singleSenseGroup,entry:singleSenseEntry,interfaceLanguage:'en'});
+ const renderCard=(enabled:boolean)=><TrainingQuestionFeatureProvider value={enabled}><TrainingSenseCardStage model={model} mode="word-to-definition" interfaceLanguage="en" onAction={vi.fn()}/></TrainingQuestionFeatureProvider>;
+ const view=render(renderCard(true));
+ fireEvent.click(screen.getByRole('button',{name:'Show answer'}));
+ expect(screen.getByTestId('training-question-reminder')).toBeInTheDocument();
+ view.rerender(renderCard(false));
  expect(screen.queryByTestId('training-question-reminder')).toBeNull();
  expect(screen.getByTestId('training-answer-scroll')).toBeInTheDocument();
 });
