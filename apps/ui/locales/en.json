@@ -1398,7 +1398,8 @@
       "labelsFor": "Labels for “{name}”",
       "noLabelsFound": "No matching labels",
       "received": "From another author",
-      "sharedByYou": "Shared by you"
+      "sharedByYou": "Shared by you",
+      "byPublisher": "by {publisher}"
     },
     "localRecovery": {
       "retry": "Retry",
@@ -1851,10 +1852,11 @@
       "more": "Show more",
       "type": "Source type",
       "myMeanings": "My meanings",
-      "freeTrainingMaterial": "Free training includes Dilum 100 and your own meanings.",
-      "freeCollectionExcluded": "Meanings skipped on Free in this collection: {count}.",
+      "freeTrainingMaterial": "With {free}, you can train meanings from Dilum 100 and your own meanings.",
+      "freeCollectionExcluded": "{meanings} will be skipped in this collection.",
       "freeMeaningUnavailable": "This meaning is outside Dilum 100. You can train it with Premium.",
-      "meaningAvailabilityError": "Training access could not be checked. Try again."
+      "meaningAvailabilityError": "Training access could not be checked. Try again.",
+      "freeTrainingPremium": "Explore {premium}"
     },
     "trainingScenarios": {
       "idioms": "Idioms",

@@ -248,3 +248,22 @@
 .receivedGroups{padding:2px}
 
 .sharedGroups{min-width:0}
+
+.collection .editorialName {
+  display: flex;
+  max-inline-size: 100%;
+  gap: 0;
+  white-space: nowrap;
+}
+
+.editorialTitle {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.editorialByline {
+  flex: none;
+  white-space: pre;
+  color: var(--practice-text-muted);
+}

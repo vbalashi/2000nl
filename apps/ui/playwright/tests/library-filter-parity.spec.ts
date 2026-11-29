@@ -7,6 +7,7 @@ for(const width of [320,390,1280])test(`Library compact filters preview, cancel 
  await setupAuthenticatedTrainingAttributionPage(page,0,{devTestLogin:false,visualProfile:'answer',settingsOverrides:{preferences:{onboardingLanguage:'en'}}});
  await page.route('**/rest/v1/rpc/get_available_dictionary_sources',route=>route.fulfill({json:[{id:'77700000-0000-4000-8000-000000000001',language_code:'nl',slug:'parity-fixture',name:'Fixture dictionary',kind:'curated',entry_count:100}]}));
  const requests:Record<string,any>[]=[];
+ await page.route('**/api/library/collection-labels',route=>route.fulfill({json:{revision:0,labels:[],assignments:[]}}));
  await page.route('**/api/library/search',async route=>{
   const body=route.request().postDataJSON();requests.push(body);
   await route.fulfill({json:{contractVersion:'platform-lookup-v2',query:body.query??'',request:{contentLanguageCode:body.contentLanguageCode,translationTargetLanguageCode:body.translationTargetLanguageCode,cardTypeId:body.cardTypeId,intent:body.intent},groups:[],page:{selectedTierComplete:true,nextGroupCursor:null},librarySearch:{totalGroups:73,totalMeanings:191,matchingEntryIds:[],unavailableEntryCount:0}}});
@@ -33,7 +34,28 @@ for(const width of [320,390,1280])test(`Library compact filters preview, cancel 
   await page.getByRole('menu',{name:'Noun article'}).getByRole('menuitem',{name:'het',exact:true}).click();
   await expect.poll(()=>requests.filter(r=>r.countOnly).at(-1)?.filters).toMatchObject({parts:['noun'],article:'het',vocabulary:{mode:'frequency',profile:'written',from:1,to:300,meanings:5}});
  };
- await open();const before=requests.filter(r=>!r.countOnly).length;
+ const initialDialog=await open();
+ await initialDialog.getByRole('button',{name:/^Source/}).click();
+ const toggle=initialDialog.getByRole('button',{name:'Search sources',exact:true});
+ const types=initialDialog.getByRole('group',{name:'Source type',exact:true});
+ await expect(types).toBeVisible();
+ const typeBox=(await types.boundingBox())!;
+ await toggle.click();
+ const search=initialDialog.getByRole('textbox',{name:'Search sources',exact:true});
+ await expect(search).toBeFocused();
+ expect(await types.boundingBox()).toEqual(typeBox);
+ const searchBox=(await search.boundingBox())!;
+ expect(searchBox.y).toBeGreaterThan(typeBox.y+typeBox.height);
+ expect(searchBox.width).toBeGreaterThan(typeBox.width);
+ await page.screenshot({path:info.outputPath('library-source-search.png'),style:'nextjs-portal { display: none; }'});
+ await search.fill('Fixture');
+ await expect(initialDialog.getByRole('button',{name:'Fixture dictionary',exact:true})).toBeVisible();
+ await search.press('Escape');
+ await expect(toggle).toBeFocused();
+ await expect(initialDialog).toBeVisible();
+ await expect(search).toHaveCount(0);
+ await expect(initialDialog.getByRole('button',{name:'All dictionaries',exact:true})).toBeVisible();
+ const before=requests.filter(r=>!r.countOnly).length;
  await choose();await page.getByRole('dialog',{name:'Library filters'}).getByRole('button',{name:'Cancel',exact:true}).click();
  expect(requests.filter(r=>!r.countOnly)).toHaveLength(before);
  const dialog=await open();await expect(dialog.getByRole('button',{name:'All words',exact:true})).toHaveAttribute('aria-pressed','true');

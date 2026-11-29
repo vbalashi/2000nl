@@ -10,7 +10,7 @@ import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import theme from "@/components/practice/ui/practiceTheme.module.css";
 import s from "./premiumOffer.module.css";
 
-type Entry = { entry: "legacy" } | { entry: "onboarding" | "settings" | "assistant" | "dictation" | "personalMeanings"; onDismiss: () => void };
+type Entry = { entry: "legacy" } | { entry: "onboarding" | "settings" | "assistant" | "dictation" | "personalMeanings" | "training"; onDismiss: () => void };
 
 export function PremiumOffer({ language, checkoutClient, previewColourMode, ...entry }: { language: string; checkoutClient?: SandboxCheckoutClient; previewColourMode?: "light" | "dark" } & Entry) {
   const catalog = getInterfaceCatalog(language);
@@ -28,7 +28,7 @@ export function PremiumOffer({ language, checkoutClient, previewColourMode, ...e
   const dismiss = () => {
     if (inApp && !dismissLock.current) entry.onDismiss();
   };
-  const canClose = entry.entry === "settings" || entry.entry === "assistant" || entry.entry === "dictation" || entry.entry === "personalMeanings";
+  const canClose = entry.entry === "settings" || entry.entry === "assistant" || entry.entry === "dictation" || entry.entry === "personalMeanings" || entry.entry === "training";
 
   useEffect(() => {
     if (inApp) title.current?.focus({ preventScroll: true });

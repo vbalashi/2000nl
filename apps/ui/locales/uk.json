@@ -1398,7 +1398,8 @@
       "labelsFor": "Мітки для «{name}»",
       "noLabelsFound": "Відповідних міток не знайдено",
       "received": "Від іншого автора",
-      "sharedByYou": "Ви поділилися"
+      "sharedByYou": "Ви поділилися",
+      "byPublisher": "від {publisher}"
     },
     "localRecovery": {
       "retry": "Повторити",
@@ -1851,10 +1852,11 @@
       "more": "Показати ще",
       "type": "Тип джерела",
       "myMeanings": "Мої значення",
-      "freeTrainingMaterial": "На Free можна тренувати Dilum 100 і власні значення.",
-      "freeCollectionExcluded": "Значень у цій колекції поза тарифом Free: {count}.",
+      "freeTrainingMaterial": "На тарифі «{free}» можна тренувати значення з Dilum 100 і власні значення.",
+      "freeCollectionExcluded": "Пропущено {meanings} з колекції.",
       "freeMeaningUnavailable": "Це значення не входить до Dilum 100. Його можна тренувати з Premium.",
-      "meaningAvailabilityError": "Не вдалося перевірити доступ до тренування. Спробуйте ще раз."
+      "meaningAvailabilityError": "Не вдалося перевірити доступ до тренування. Спробуйте ще раз.",
+      "freeTrainingPremium": "Переглянути {premium}"
     },
     "trainingScenarios": {
       "idioms": "Ідіоми",

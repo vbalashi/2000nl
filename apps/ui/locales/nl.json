@@ -1398,7 +1398,8 @@
       "labelsFor": "Labels voor ‘{name}’",
       "noLabelsFound": "Geen overeenkomende labels",
       "received": "Van een andere auteur",
-      "sharedByYou": "Door jou gedeeld"
+      "sharedByYou": "Door jou gedeeld",
+      "byPublisher": "door {publisher}"
     },
     "localRecovery": {
       "retry": "Opnieuw proberen",
@@ -1851,10 +1852,11 @@
       "more": "Meer tonen",
       "type": "Brontype",
       "myMeanings": "Mijn betekenissen",
-      "freeTrainingMaterial": "Met Free kun je Dilum 100 en je eigen betekenissen oefenen.",
-      "freeCollectionExcluded": "Betekenissen in deze collectie buiten Free: {count}.",
+      "freeTrainingMaterial": "Met {free} kun je betekenissen uit Dilum 100 en je eigen betekenissen oefenen.",
+      "freeCollectionExcluded": "Overgeslagen in deze collectie: {meanings}.",
       "freeMeaningUnavailable": "Deze betekenis valt buiten Dilum 100. Met Premium kun je deze oefenen.",
-      "meaningAvailabilityError": "De toegang tot de training kon niet worden gecontroleerd. Probeer het opnieuw."
+      "meaningAvailabilityError": "De toegang tot de training kon niet worden gecontroleerd. Probeer het opnieuw.",
+      "freeTrainingPremium": "Bekijk {premium}"
     },
     "trainingScenarios": {
       "idioms": "Uitdrukkingen",

@@ -2226,7 +2226,7 @@ function TrainingScreenContent({
         : null;
   const appRelease = useAppRelease(user.id, navigationBlocked || (hasResumableSession && v2SessionLayoutVisible) || trainingPilot.status === "preparing", onboardingLang);
   const studyTimeEnabled = destination === "training" && !detailsOpen && !showHotkeys && !showLanguageSelection && !navigationBlocked && !loadingWord && !sessionAuthorityChecking;
-  const [premiumEntry, setPremiumEntry] = useState<"checking" | "onboarding" | "settings" | "assistant" | "dictation" | "personalMeanings" | null>(null);
+  const [premiumEntry, setPremiumEntry] = useState<"checking" | "onboarding" | "settings" | "assistant" | "dictation" | "personalMeanings" | "training" | null>(null);
   const sawOnboardingOffer = useRef(false);
   const premiumOpener = useRef<HTMLElement | null>(null);
 
@@ -2260,7 +2260,7 @@ function TrainingScreenContent({
     return () => controller.abort();
   }, [premiumEntry, user.id]);
 
-  const premiumOpen = premiumEntry === "onboarding" || premiumEntry === "settings" || premiumEntry === "assistant" || premiumEntry === "dictation" || premiumEntry === "personalMeanings";
+  const premiumOpen = premiumEntry === "onboarding" || premiumEntry === "settings" || premiumEntry === "assistant" || premiumEntry === "dictation" || premiumEntry === "personalMeanings" || premiumEntry === "training";
   useEffect(() => {
     if (!premiumOpen) {
       premiumOpener.current?.focus({ preventScroll: true });
@@ -2367,6 +2367,10 @@ function TrainingScreenContent({
                   trainingPilot.scenarioLoading ||
                   trainingPilot.startPending))
             }
+            onExplorePremium={opener => {
+              premiumOpener.current = opener;
+              setPremiumEntry("training");
+            }}
             onRetryStats={() => void loadStats(undefined, "RETRY")}
             onRetryCard={() => void trainingPilot.retry()}
             scenarios={trainingPilot.scenarioOptions}

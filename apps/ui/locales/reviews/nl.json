@@ -2065,8 +2065,10 @@
   "ui.settings.premiumOffer.benefitDevices": {"source":"Automatic sync across phones, tablets and computers","translationHash":"a205b791ddcb3d95c3f4efa1795d87f0a85d3c68a062a3e9081f62c625e77168"},
   "ui.navigation.portraitRequired": {"source":"Turn your phone upright to continue.","translationHash":"b3d63e87a01514a852fd1ef209c359666255d509d502174beeb3ffb1b80404a3"},
   "features.sourcePicker.myMeanings": {"source":"My meanings","translationHash":"7cd34860d69365b7162494661fd7c5b62b9bf11ca65521d458b984507b6e0744"},
-  "features.sourcePicker.freeTrainingMaterial": {"source":"Free training includes Dilum 100 and your own meanings.","translationHash":"be19c39fc976d7f9579bc414df629efe1b63cd1c14e7af348b3da3cc65333304"},
-  "features.sourcePicker.freeCollectionExcluded": {"source":"Meanings skipped on Free in this collection: {count}.","translationHash":"3c6b832e2712257a08f17f5d1dc60590b8099774fba2f69368fe61159215fb11"},
+  "features.sourcePicker.freeTrainingMaterial": {"source":"With {free}, you can train meanings from Dilum 100 and your own meanings.","translationHash":"8ac0341f9f2764ea617c5ee40827dc3ef1bc234c5b1e518867df6f8b8bd371d9"},
+  "features.sourcePicker.freeCollectionExcluded": {"source":"{meanings} will be skipped in this collection.","translationHash":"86712c2aca1bccda378490fd987e64231369fdcf128fbd94178fdf0959efe9d0"},
   "features.sourcePicker.freeMeaningUnavailable": {"source":"This meaning is outside Dilum 100. You can train it with Premium.","translationHash":"477194eb75d04d2433c137c594b811e32510bb3fadbe4590d6d716ff11c72023"},
-  "features.sourcePicker.meaningAvailabilityError": {"source":"Training access could not be checked. Try again.","translationHash":"f3f116903da1e47db947e348d1ca4bcc24bdb122907dfe51223e36cba5e938f7"}
+  "features.sourcePicker.meaningAvailabilityError": {"source":"Training access could not be checked. Try again.","translationHash":"f3f116903da1e47db947e348d1ca4bcc24bdb122907dfe51223e36cba5e938f7"},
+  "features.libraryOrganization.byPublisher": {"source":"by {publisher}","translationHash":"7151cdd053726146c1b800d0cb3a646097abd48566d4792eaaed7a2685f7e80f"},
+  "features.sourcePicker.freeTrainingPremium": {"source":"Explore {premium}","translationHash":"6b43dd2db3f836484a49f846957cfb92a62f0d2c74deba020bf983d79559186e"}
 }

@@ -21,7 +21,7 @@ type Field="name"|"description"|keyof CollectionSourceDetails;
 type Draft={key:Field;value:string;original:string;revision:string};
 const sourceFields=["materialKind","originKind","materialTitle","creatorName","url","fileName","publishedOn"] as const;
 function safeLink(value:string|null){if(!value)return null;try{const url=new URL(value);return ['http:','https:'].includes(url.protocol)?url.href:null;}catch{return null;}}
-export function CollectionDetailsPanel({details,labelNames,locale,isShared,isReceived=false,onClose,onLabels,onOpen,onSave,saving=false,error,onRetry}:{details:CollectionDetails;labelNames:string[];locale:OnboardingLanguage;isShared:boolean;isReceived?:boolean;onClose:()=>void;onLabels:()=>void;onOpen:()=>void;onSave?:(patch:CollectionDetailsPatch,revision:string)=>Promise<boolean>;saving?:boolean;error?:string|null;onRetry?:()=>Promise<string|null>}){
+export function CollectionDetailsPanel({details,publisher,labelNames,locale,isShared,isReceived=false,onClose,onLabels,onOpen,onSave,saving=false,error,onRetry}:{details:CollectionDetails;publisher?:string;labelNames:string[];locale:OnboardingLanguage;isShared:boolean;isReceived?:boolean;onClose:()=>void;onLabels?:()=>void;onOpen:()=>void;onSave?:(patch:CollectionDetailsPatch,revision:string)=>Promise<boolean>;saving?:boolean;error?:string|null;onRetry?:()=>Promise<string|null>}){
  const t=organizationCopy(locale),copy=localizedSection("collectionDetails")[locale];
  const [draft,setDraft]=useState<Draft|null>(null),saveLock=useRef(false),[urlIssue,setUrlIssue]=useState(false),hintId=useId();
  const label=(key:Field)=>key==='name'?copy.collectionName:copy[key];
@@ -63,14 +63,14 @@ export function CollectionDetailsPanel({details,labelNames,locale,isShared,isRec
   if(key==='url'&&safeLink(text))return <a href={safeLink(text)!} target="_blank" rel="noreferrer">{text}</a>;
   return text;
  };
- const access=isReceived?t.received:isShared?t.sharedByYou:t.private;
+ const access=publisher?t.collections:isReceived?t.received:isShared?t.sharedByYou:t.private;
  return <section className={`${s.editor} ${s.collectionDetails}`}>
   <div className={s.detailHeading}><header><div className={s.detailTitle}><CollectionAccessIcon shared={isShared} received={isReceived} label={access}/>{draft?.key==='name'?editor('name'):<><h2>{details.name}</h2>{edit('name')}</>}</div><IconAction label={t.close} onClick={onClose}><X size={20}/></IconAction></header>
-   <div className={s.detailSummary}>{details.itemCount!==null&&<span>{formatUiCount(locale,details.itemCount,t,"meaning")}</span>}{!details.capabilities.canEditDetails&&<>{details.itemCount!==null&&<span aria-hidden="true">·</span>}<span className={s.readOnlyBadge}><LockKeyhole size={13} aria-hidden="true"/>{copy.readOnlyLabel}<SettingsHelp label={copy.readOnlyLabel} text={copy.readOnly}/></span></>}</div>
+   <div className={s.detailSummary}>{publisher && <span>{formatMessage(t.byPublisher,{publisher})}</span>}{publisher && details.itemCount !== null && <span aria-hidden="true">·</span>}{details.itemCount!==null&&<span>{formatUiCount(locale,details.itemCount,t,"meaning")}</span>}{!publisher&&!details.capabilities.canEditDetails&&<>{details.itemCount!==null&&<span aria-hidden="true">·</span>}<span className={s.readOnlyBadge}><LockKeyhole size={13} aria-hidden="true"/>{copy.readOnlyLabel}<SettingsHelp label={copy.readOnlyLabel} text={copy.readOnly}/></span></>}</div>
   </div>
-  <dl className={s.detailFields}><div><dt>{copy.description}</dt><dd>{draft?.key==='description'?editor('description'):<div className={s.fieldValue}><span>{value('description')}</span>{edit('description')}</div>}</dd></div></dl>
-  <section className={s.detailSection}><h3>{copy.source}</h3><dl className={s.detailFields}>{sourceFields.map(key=><div key={key}><dt>{label(key)}{key==='materialTitle'&&<SettingsHelp label={copy.materialTitle} text={copy.materialTitleHelp}/>}</dt><dd>{draft?.key===key?editor(key):<div className={s.fieldValue}><span>{value(key)}</span>{edit(key)}</div>}</dd></div>)}</dl></section>
-  <section className={s.detailSection}><h3>{t.labels}</h3><div className={s.detailLabels}>{labelNames.length?labelNames.map(name=><span key={name}><Folder size={13} aria-hidden="true"/>{name}</span>):<p>{t.noLabels}</p>}</div></section>
+  {(details.description || !publisher) && <dl className={s.detailFields}><div><dt>{copy.description}</dt><dd>{draft?.key==='description'?editor('description'):<div className={s.fieldValue}><span>{value('description')}</span>{edit('description')}</div>}</dd></div></dl>}
+  {details.sourceStatus !== "not-supported" && <section className={s.detailSection}><h3>{copy.source}</h3><dl className={s.detailFields}>{sourceFields.map(key=><div key={key}><dt>{label(key)}{key==='materialTitle'&&<SettingsHelp label={copy.materialTitle} text={copy.materialTitleHelp}/>}</dt><dd>{draft?.key===key?editor(key):<div className={s.fieldValue}><span>{value(key)}</span>{edit(key)}</div>}</dd></div>)}</dl></section>}
+  {!publisher && <section className={s.detailSection}><h3>{t.labels}</h3><div className={s.detailLabels}>{labelNames.length?labelNames.map(name=><span key={name}><Folder size={13} aria-hidden="true"/>{name}</span>):<p>{t.noLabels}</p>}</div></section>}
   <footer className={s.detailActions}>{details.capabilities.canEditLabels&&<ActionButton type="button" onClick={onLabels} disabled={Boolean(draft)}><Tags size={16} aria-hidden="true"/>{t.assign}</ActionButton>}<ActionButton variant="primary" type="button" onClick={onOpen} disabled={Boolean(draft)}><List size={16} aria-hidden="true"/>{t.open}</ActionButton></footer>
  </section>;
 }

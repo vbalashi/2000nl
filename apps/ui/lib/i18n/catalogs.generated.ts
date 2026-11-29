@@ -5,5 +5,5 @@ import nl from "@/locales/nl.json";
 import uk from "@/locales/uk.json";
 import type { InterfaceLanguage } from "./registry";
 export type MessageCatalog = typeof en;
-export const interfaceCatalogContract = "eecc8062ec5ea9d7e4d7cea0d848e2fdca126bf6ba7319a50d6e87e687cd51f8";
+export const interfaceCatalogContract = "a21ed6fda819e4d3f64833e3b836cc368c11ae6dad26d63f120917c49b267a27";
 export const interfaceCatalogs = { en, ru, nl, uk } satisfies Record<InterfaceLanguage, MessageCatalog>;
