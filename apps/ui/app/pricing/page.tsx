@@ -16,11 +16,12 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
   const copy = snapshot.catalogs[locale].ui.settings.premiumOffer;
   const legal = snapshot.catalogs[locale].features.serviceTerms;
   const available = Boolean(process.env.DEPLOYMENT_ENV === "production" && managedTermsEnabled() && readLiveCatalog(process.env) && readLiveTransactionConfig(process.env) && readLiveWebhookConfig(process.env));
-  return <main className={`${theme.theme} ${s.page}`} lang={locale}>
+  return <main className={`${theme.theme} ${s.page}`} data-colour-mode="app" lang={locale}>
     <div className={s.content}>
       <Link href="/">2000nl</Link>
       <h1>{copy.publicPricingTitle}</h1>
       <p>{copy.publicPricingIntro}</p>
+      <p>{copy.benefits}</p>
       <div className={s.plans}>
         <section><h2>{copy.month}</h2><p>{copy.publicMonthlyPrice}</p><p>{copy.monthlyTerms}</p></section>
         <section><h2>{copy.year}</h2><p>{copy.publicAnnualPrice}</p><p>{copy.yearlyTerms}</p></section>
