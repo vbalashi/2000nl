@@ -5,6 +5,7 @@ import type { AdmissionState } from "@/lib/admission/contract";
 import { PendingAdmission } from "@/components/admission/PendingAdmission";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabaseClient";
 import { AuthScreen } from "@/components/auth/AuthScreen";
@@ -27,7 +28,7 @@ import type { TrainingStartupSnapshot } from "@/lib/training/trainingStartupSnap
 
 import {readAcceptJournal,tabAcceptStore} from '@/lib/collections/sharing/acceptJournal';
 import {forgetShareInvitation,readPendingShareInvitation,rememberAccountSharePreview,readAccountSharePreview,forgetAccountSharePreview} from '@/lib/collections/sharing/shareInvitationIntake';
-export default function HomePage({invitationCode}:{invitationCode?:string|null}={}) {
+export default function HomePage({invitationCode, publicLinks}: {invitationCode?: string | null; publicLinks?: ReactNode} = {}) {
   const [admission, setAdmission] = useState<AdmissionState | null>(null);
   const [pendingInvitation,setPendingInvitation]=useState<string|null>(process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED==='true'?invitationCode??null:null);
   useEffect(()=>{if(process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED!=='true')return;try{setPendingInvitation(invitationCode===undefined?readPendingShareInvitation(window.sessionStorage):invitationCode);}catch{}},[invitationCode]);
@@ -176,20 +177,21 @@ export default function HomePage({invitationCode}:{invitationCode?:string|null}=
   }, [browserLanguageResolved, loadSession]);
 
   if (bootstrapStatus !== "ready") {
-    return (
+    return (<>
       <TrainingBootstrapShell
         interfaceLanguage={interfaceLanguage}
         interfaceLanguageReady={interfaceLanguageReady}
         status={bootstrapStatus}
         onRetry={() => loadSession(createTrainingTransitionId())}
       />
-    );
+      {publicLinks}
+    </>);
   }
 
   if (user && admission && admission.status !== "approved") return <PendingAdmission state={admission} language={interfaceLanguage} onRetry={() => loadSession(createTrainingTransitionId())} onSignOut={() => { void supabase.auth.signOut().then(() => loadSession(createTrainingTransitionId())); }} />;
 
   if (!user || !startupSnapshot) {
-    return <AuthScreen />;
+    return <AuthScreen footer={publicLinks} />;
   }
 
   return (

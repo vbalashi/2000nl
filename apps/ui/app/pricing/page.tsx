@@ -21,6 +21,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
       <Link href="/">2000nl</Link>
       <h1>{copy.publicPricingTitle}</h1>
       <p>{copy.publicPricingIntro}</p>
+      <p>{copy.benefits}</p>
       <div className={s.plans}>
         <section><h2>{copy.month}</h2><p>{copy.publicMonthlyPrice}</p><p>{copy.monthlyTerms}</p></section>
         <section><h2>{copy.year}</h2><p>{copy.publicAnnualPrice}</p><p>{copy.yearlyTerms}</p></section>
