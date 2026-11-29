@@ -228,6 +228,7 @@ export async function setupAuthenticatedTrainingAttributionPage(
     sessionOutcomes?: Array<"statement-timeout" | "card" | "empty">;
     /** One valid deterministic state used only for visual QA. */
     visualProfile?: TrainingVisualState;
+    definitionText?: string;
     /** Account appearance/reading preferences for layout acceptance, never production defaults. */
     settingsOverrides?: Record<string, unknown>;
     /** Diagnostic reporting validates dictionary entry UUIDs before transport. */
@@ -291,7 +292,7 @@ export async function setupAuthenticatedTrainingAttributionPage(
   let pendingActionReceipt: Record<string, unknown> | null = null;
   const splitDelayMs = injectedDelayMs > 0 ? Math.ceil(injectedDelayMs * 0.55) : 0;
   const visualBundle = options.visualProfile
-    ? buildTrainingVisualFixtureBundle(options.visualProfile, entries, { diagnosticReportReady: options.useUuidEntryIds })
+    ? buildTrainingVisualFixtureBundle(options.visualProfile, entries, { diagnosticReportReady: options.useUuidEntryIds, definitionText: options.definitionText })
     : null;
   const visualFixture = visualBundle && options.sessionPlannedTotal !== undefined
     ? { ...visualBundle, plan: { ...visualBundle.plan, plannedNew: options.sessionPlannedTotal, plannedReview: 0, plannedTotal: options.sessionPlannedTotal } }
@@ -904,6 +905,10 @@ export async function setupAuthenticatedTrainingAttributionPage(
         body.p_list_type === "user" ? [] : [wordListSummary(accountLanguageCode)],
         "lists",
       );
+      return;
+    }
+    if (pathname.endsWith("/rpc/read_learner_configuration_v1")) {
+      await fulfillJson(route, { trainingQuestionReminder: false, learningLanguageChoices: null }, "learner-configuration");
       return;
     }
     if (pathname.endsWith("/rpc/get_available_learning_languages")) {

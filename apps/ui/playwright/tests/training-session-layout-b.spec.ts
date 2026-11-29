@@ -7,6 +7,7 @@ async function startFixture(
   page: Page,
   profile: "answer" | "long-idiom" | "recoverable-error" = "answer",
   progress: "dots" | "wave" | "off" = "dots",
+  definitionText?: string,
 ) {
   // Fail closed outside deterministic transport handlers; never use a real account/DB.
   await page.route("**/*", (route) => {
@@ -19,6 +20,7 @@ async function startFixture(
   });
   await setupAuthenticatedTrainingAttributionPage(page, 0, {
     visualProfile: profile,
+    definitionText,
     sessionPlannedTotal: 15,
     settingsOverrides: { training_progress_animation: progress, training_grade_swipe_enabled: true, training_animation_enabled: true },
   });
@@ -110,7 +112,9 @@ for (const viewport of [
 ]) test(`long reading keeps actions pinned on ${viewport.name} screens`, async ({ page }, testInfo) => {
   await page.setViewportSize({width:viewport.width,height:viewport.height});
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-  await startFixture(page, "long-idiom");
+  await startFixture(page, "long-idiom", "dots",
+    "Vereist of gewenst voor een bepaald doel. Iets is nodig als je het moet gebruiken om verder te kunnen. " +
+    "Hoeveel tijd, materiaal of hulp nodig is, hangt af van de taak en de omstandigheden.");
   const stage = page.getByTestId("training-sense-card-stage");
   await stage.getByRole("button", { name: "Antwoord tonen" }).click();
   await stage.getByRole("button", { name: "Vertalen", exact: true }).click();
@@ -118,7 +122,10 @@ for (const viewport of [
   const dock = stage.getByTestId("training-sense-card-dock");
   const scroll = stage.getByTestId("training-answer-scroll");
   const [wordBefore,dockBefore] = await Promise.all([word.boundingBox(),dock.boundingBox()]);
-  await stage.getByRole("button", { name: "Meer kaartinhoud tonen" }).click();
+  await expect(stage.getByTestId("training-question-reminder")).toHaveCount(0);
+  const scrollMore = stage.getByRole("button", { name: "Meer kaartinhoud tonen" });
+  await expect(scrollMore).toBeVisible();
+  await scrollMore.click();
   await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBeGreaterThan(10);
   const wordAfter = await word.boundingBox();
   if (viewport.wordPinned) expect(wordAfter).toEqual(wordBefore);
