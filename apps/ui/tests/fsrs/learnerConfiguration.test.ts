@@ -131,3 +131,46 @@ describe.skipIf(!url)("learner configuration", () => {
       await expect(read(db)).rejects.toMatchObject({ code: "42501" });
     }));
 });
+
+describe.skipIf(!url)("Paddle Live checkout admission", () => {
+  const pool = new Pool({ connectionString: url });
+  beforeAll(() => runMigrations(pool), 120_000);
+  afterAll(() => pool.end());
+
+  test("defaults to off and controls reservations with the effective audience", () =>
+    withTransaction(pool, async db => {
+      const pilot = await register(db);
+      const other = await register(db);
+      const price = "pri_" + "a".repeat(26);
+      const flag = "paddle_live_checkout";
+      const asService = async (id: string) => {
+        await db.query("set local role service_role");
+        const enabled = await db.query("select public.read_paddle_live_checkout_enabled_v1($1) as value", [id]);
+        const claim = await db.query("select public.claim_enabled_paddle_live_checkout_v1($1,$2,'month',$3) as value", [id, randomUUID(), price]);
+        await db.query("reset role");
+        return [enabled.rows[0].value, claim.rows[0].value.status];
+      };
+      expect(await asService(pilot)).toEqual([false, "disabled"]);
+      expect(await db.query("select 1 from private.paddle_live_checkout_reservations where user_id=$1", [pilot]))
+        .toMatchObject({ rowCount: 0 });
+
+      await db.query("insert into private.learner_feature_users values($1,$2)", [flag, pilot]);
+      await db.query("update private.learner_feature_flags set mode='targeted' where key=$1", [flag]);
+      expect(await asService(pilot)).toEqual([true, "claimed"]);
+      expect(await asService(other)).toEqual([false, "disabled"]);
+
+      await db.query("update private.learner_feature_flags set mode='all' where key=$1", [flag]);
+      expect(await asService(other)).toEqual([true, "claimed"]);
+      await db.query("update private.learner_feature_flags set mode='off' where key=$1", [flag]);
+      expect(await asService(pilot)).toEqual([false, "disabled"]);
+      expect(await db.query("select 1 from private.paddle_live_checkout_reservations where user_id=$1", [pilot]))
+        .toMatchObject({ rowCount: 1 });
+
+      const { rows: [acl] } = await db.query(`
+        select has_function_privilege('authenticated', 'public.read_paddle_live_checkout_enabled_v1(uuid)', 'EXECUTE') as read,
+               has_function_privilege('anon', 'public.claim_enabled_paddle_live_checkout_v1(uuid,uuid,text,text)', 'EXECUTE') as claim,
+               has_table_privilege('service_role', 'private.learner_feature_flags', 'UPDATE') as write
+      `);
+      expect(acl).toEqual({ read: false, claim: false, write: false });
+    }));
+});

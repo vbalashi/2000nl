@@ -110,3 +110,4 @@
 \i db/migrations/403_free_collection_membership.sql
 \i db/migrations/404_paddle_live_billing.sql
 \i db/migrations/405_learner_configuration.sql
+\i db/migrations/406_live_checkout_switch.sql

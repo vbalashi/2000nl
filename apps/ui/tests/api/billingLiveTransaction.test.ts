@@ -11,7 +11,9 @@ vi.mock("@/lib/platform/serverSupabase", () => ({
   getPlatformServiceSupabase: () => ({ supabase: { rpc } }),
   jsonNoStore: (payload: unknown, status = 200) => Response.json(payload, { status }),
 }));
+import { GET as getCatalog } from "@/app/api/billing/live/route";
 import { POST } from "@/app/api/billing/live/transaction/route";
+const liveClaim = "claim_enabled_paddle_live_checkout_v1";
 const month = "pri_" + "a".repeat(26);
 const year = "pri_" + "b".repeat(26);
 const txn = "txn_" + "t".repeat(26);
@@ -24,12 +26,11 @@ beforeEach(() => {
   accessRpc.mockReset().mockResolvedValue({ data: { active: false }, error: null });
   termsEnabled.mockReset().mockReturnValue(true);
   accepted.mockReset().mockReturnValue(true);
-  rpc.mockReset().mockImplementation(async (name: string) => name === "claim_paddle_live_checkout"
+  rpc.mockReset().mockImplementation(async (name: string) => (name === liveClaim || name === "claim_paddle_live_checkout")
     ? { data: { status: "claimed" }, error: null } : { error: null });
   api.mockReset();
   vi.stubGlobal("fetch", api);
   vi.stubEnv("DEPLOYMENT_ENV", "production");
-  vi.stubEnv("PADDLE_LIVE_CHECKOUT_ENABLED", "true");
   vi.stubEnv("PADDLE_LIVE_FULFILLMENT_ENABLED", "true");
   vi.stubEnv("PADDLE_LIVE_WEBHOOK_SECRET", "pdl_ntfset_" + "s".repeat(30));
   vi.stubEnv("PADDLE_LIVE_CLIENT_TOKEN", "live_fixture");
@@ -56,12 +57,46 @@ describe("live checkout binding", () => {
     expect((await POST(request({ plan: "month" }))).status).toBe(404);
     expect(api).not.toHaveBeenCalled();
     auth.mockResolvedValue({ user: { id: qaUser }, supabase: { rpc: accessRpc } });
+    const catalog = await getCatalog(new Request("http://localhost/api/billing/live"));
+    expect(catalog.status).toBe(200);
+    expect(await catalog.json()).toMatchObject({ checkoutReady: true, sandbox: true });
+    expect(rpc).not.toHaveBeenCalled();
     api.mockResolvedValueOnce(Response.json({ data: { id: txn, status: "draft" } }));
     expect((await POST(request({ plan: "month" }))).status).toBe(201);
     expect(api.mock.calls[0][0]).toBe("https://sandbox-api.paddle.com/transactions");
+    expect(rpc).toHaveBeenCalledWith("claim_paddle_live_checkout", expect.objectContaining({ p_user: qaUser }));
+    expect(rpc).not.toHaveBeenCalledWith(liveClaim, expect.anything());
     vi.stubEnv("PADDLE_SANDBOX_API_KEY", "pdl_live_apikey_fixture");
     expect((await POST(request({ plan: "month" }))).status).toBe(404);
     expect(api).toHaveBeenCalledTimes(1);
+  });
+  it("reads the purchase switch for the signed-in account on every catalog request", async () => {
+    const userId = crypto.randomUUID();
+    auth.mockResolvedValue({ user: { id: userId }, supabase: { rpc: accessRpc } });
+    const catalogRequest = () => new Request("http://localhost/api/billing/live");
+    rpc.mockResolvedValueOnce({ data: false, error: null });
+    expect((await getCatalog(catalogRequest())).status).toBe(404);
+    rpc.mockResolvedValueOnce({ data: true, error: null });
+    const open = await getCatalog(catalogRequest());
+    expect(open.status).toBe(200);
+    expect(await open.json()).toMatchObject({ checkoutReady: true, prices: { month, year } });
+    rpc.mockResolvedValueOnce({ data: null, error: { message: "unavailable" } });
+    expect((await getCatalog(catalogRequest())).status).toBe(503);
+    expect(rpc).toHaveBeenNthCalledWith(2, "read_paddle_live_checkout_enabled_v1", { p_user: userId });
+    expect(api).not.toHaveBeenCalled();
+  });
+  it("refuses a purchase after the switch closes even if a catalog was already loaded", async () => {
+    rpc.mockResolvedValueOnce({ data: true, error: null });
+    expect((await getCatalog(new Request("http://localhost/api/billing/live"))).status).toBe(200);
+    rpc.mockResolvedValueOnce({ data: { status: "disabled" }, error: null });
+    expect((await POST(request({ plan: "month" }))).status).toBe(404);
+    expect(api).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalledWith("bind_paddle_live_checkout", expect.anything());
+  });
+  it("refuses a purchase when the guarded claim RPC is unavailable", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { message: "unavailable" } });
+    expect((await POST(request({ plan: "year" }))).status).toBe(503);
+    expect(api).not.toHaveBeenCalled();
   });
   it("never creates a live transaction without webhook fulfillment", async () => {
     vi.stubEnv("PADDLE_LIVE_FULFILLMENT_ENABLED", "false");
@@ -83,12 +118,13 @@ describe("live checkout binding", () => {
     expect(api.mock.calls[0][0]).toBe("https://api.paddle.com/transactions");
     const payload = JSON.parse(api.mock.calls[0][1].body);
     expect(payload).toEqual({ items: [{ price_id: month, quantity: 1 }], collection_mode: "automatic", custom_data: { checkout_claim: expect.any(String) } });
+    expect(rpc).toHaveBeenCalledWith(liveClaim, expect.objectContaining({ p_user: userId }));
     expect(rpc).toHaveBeenCalledWith("bind_paddle_live_checkout", {
       p_transaction: txn, p_user: userId, p_claim: payload.custom_data.checkout_claim,
     });
   });
   it("does not return a transaction if its ownership cannot be persisted", async () => {
-    rpc.mockImplementation(async (name: string) => name === "claim_paddle_live_checkout"
+    rpc.mockImplementation(async (name: string) => name === liveClaim
       ? { data: { status: "claimed" }, error: null } : { error: { message: "private" } });
     api.mockResolvedValueOnce(Response.json({ data: { id: txn, status: "draft" } }));
     const result = await POST(request({ plan: "year" }));
@@ -139,25 +175,25 @@ describe("live checkout binding", () => {
     expect(await response.json()).toEqual({ transactionId: txn, receipt: expect.any(String) });
     expect(api.mock.calls[0][0]).toBe("https://api.paddle.com/transactions/" + txn);
   });
-  it("cancels only a verified owned draft and releases its reservation even with checkout disabled", async () => {
-    rpc.mockImplementation(async (name: string) => name === "claim_paddle_live_checkout"
+  it("cancels only a verified owned draft and releases its reservation without consulting checkout admission", async () => {
+    rpc.mockImplementation(async (name: string) => name === liveClaim
       ? { data: { status: "claimed" }, error: null }
       : name === "release_canceled_paddle_live_checkout" ? { data: true, error: null } : { error: null });
     api.mockResolvedValueOnce(Response.json({ data: { id: txn, status: "draft" } }));
     const created = await POST(request({ plan: "month" }));
     const { receipt } = await created.json();
-    vi.stubEnv("PADDLE_LIVE_CHECKOUT_ENABLED", "false");
+    rpc.mockClear();
     vi.stubEnv("PADDLE_LIVE_MONTHLY_PRICE_ID", "pri_" + "c".repeat(26));
     api.mockResolvedValueOnce(Response.json({ data: { id: txn, status: "draft", collection_mode: "automatic", items: [{ price: { id: month }, quantity: 1 }] } }));
     api.mockResolvedValueOnce(Response.json({ data: { id: txn, status: "canceled" } }));
     expect(await (await POST(request({ abandon: receipt }))).json()).toEqual({ status: "canceled" });
     expect(api.mock.calls[2][1].method).toBe("PATCH");
+    expect(rpc).not.toHaveBeenCalledWith(liveClaim, expect.anything());
     expect(rpc).toHaveBeenCalledWith("release_canceled_paddle_live_checkout", expect.objectContaining({ p_transaction: txn }));
   });
   it("recovers an owned old-price checkout without a browser receipt or enabled purchases", async () => {
     const userId = crypto.randomUUID();
     auth.mockResolvedValue({ user: { id: userId }, supabase: { rpc: accessRpc } });
-    vi.stubEnv("PADDLE_LIVE_CHECKOUT_ENABLED", "false");
     vi.stubEnv("PADDLE_LIVE_MONTHLY_PRICE_ID", "");
     vi.stubEnv("PADDLE_LIVE_YEARLY_PRICE_ID", "");
     rpc.mockImplementation(async (name: string) => name === "read_paddle_live_checkout_reservation"

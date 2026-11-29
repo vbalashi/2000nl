@@ -37,7 +37,6 @@ const paid = event("transaction.completed", {
 beforeEach(() => {
   rpc.mockReset().mockResolvedValue({ error: null });
   vi.stubEnv("DEPLOYMENT_ENV", "production");
-  vi.stubEnv("PADDLE_LIVE_CHECKOUT_ENABLED", "true");
   vi.stubEnv("PADDLE_LIVE_FULFILLMENT_ENABLED", "true");
   vi.stubEnv("PADDLE_LIVE_WEBHOOK_SECRET", secret);
   vi.stubEnv("PADDLE_LIVE_CLIENT_TOKEN", "live_fixture");
@@ -60,7 +59,6 @@ describe("Paddle live webhook", () => {
   });
 
   it("continues accepting signed notifications when new checkout is disabled", async () => {
-    vi.stubEnv("PADDLE_LIVE_CHECKOUT_ENABLED", "false");
     vi.stubEnv("PADDLE_LIVE_CLIENT_TOKEN", "");
     expect((await POST(request(paid))).status).toBe(204);
     expect(rpc).toHaveBeenCalledTimes(1);

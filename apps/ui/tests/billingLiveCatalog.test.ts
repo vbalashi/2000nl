@@ -5,7 +5,6 @@ const month = "pri_" + "a".repeat(26);
 const year = "pri_" + "b".repeat(26);
 const env = {
   DEPLOYMENT_ENV: "production",
-  PADDLE_LIVE_CHECKOUT_ENABLED: "true",
   PADDLE_LIVE_CLIENT_TOKEN: "live_sample",
   PADDLE_LIVE_MONTHLY_PRICE_ID: month,
   PADDLE_LIVE_YEARLY_PRICE_ID: year,
@@ -21,8 +20,6 @@ describe("live checkout configuration", () => {
   it.each([
     { DEPLOYMENT_ENV: "staging" },
     { DEPLOYMENT_ENV: "" },
-    { PADDLE_LIVE_CHECKOUT_ENABLED: "false" },
-    { PADDLE_LIVE_CHECKOUT_ENABLED: "" },
     { PADDLE_LIVE_CLIENT_TOKEN: "test_sample" },
     { PADDLE_LIVE_CLIENT_TOKEN: "pdl_live_apikey_sample" },
     { PADDLE_LIVE_MONTHLY_PRICE_ID: "" },

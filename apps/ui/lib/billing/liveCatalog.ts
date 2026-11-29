@@ -18,7 +18,7 @@ export function readLivePrices(env: Readonly<Record<string, string | undefined>>
   return { month, year };
 }
 
-/** Fail closed unless the operator explicitly enables production checkout. */
+/** Validate provider configuration. Purchase availability is resolved separately for the signed-in learner. */
 export function readLiveCatalog(env: Readonly<Record<string, string | undefined>>): LiveCatalog | null {
   if (billingRehearsalUser(env)) {
     if (env.PADDLE_REHEARSAL_CHECKOUT_ENABLED !== "true") return null;
@@ -27,7 +27,7 @@ export function readLiveCatalog(env: Readonly<Record<string, string | undefined>
     return clientToken && /^test_[a-zA-Z0-9]+$/.test(clientToken) && prices
       ? { clientToken, prices, sandbox: true } : null;
   }
-  if (env.DEPLOYMENT_ENV !== "production" || env.PADDLE_LIVE_CHECKOUT_ENABLED !== "true") return null;
+  if (env.DEPLOYMENT_ENV !== "production") return null;
   const clientToken = env.PADDLE_LIVE_CLIENT_TOKEN;
   const prices = readLivePrices(env);
   if (!clientToken || !/^live_[a-zA-Z0-9]+$/.test(clientToken) || !prices) return null;
