@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, CreditCard, ReceiptText, Sparkles, XCircle } from "lucide-react";
 import { fetchSandboxCatalog } from "@/lib/billing/fetchSandboxCatalog";
+import { fetchLiveCatalog } from "@/lib/billing/fetchLiveCatalog";
+import { fetchBillingMode, type BillingMode } from "@/lib/billing/fetchBillingMode";
 import { authenticatedJsonHeaders } from "@/lib/platform/platformV2Http";
 import type { SandboxAccess } from "@/lib/billing/paddleSandboxAccess";
 import type { PortalAction } from "@/lib/billing/paddleSandboxPortal";
@@ -20,7 +22,7 @@ type BillingSummary = {
   actions: Record<PortalAction, boolean>;
 };
 
-type BillingState = { checkoutReady: boolean; summary: BillingSummary | null; unavailable: boolean };
+type BillingState = { checkoutReady: boolean; summary: BillingSummary | null; unavailable: boolean; mode: BillingMode };
 
 export function SandboxBillingSection({ language, userId, offerOpen, onExplorePlans, preview }: {
   language: string;
@@ -43,18 +45,19 @@ export function SandboxBillingSection({ language, userId, offerOpen, onExplorePl
       if (reading) return;
       reading = true;
       try {
+        const mode = await fetchBillingMode(controller.signal).catch(() => null) ?? "sandbox";
         const [catalog, response] = await Promise.all([
-          fetchSandboxCatalog(controller.signal).catch(() => null),
-          authenticatedJsonHeaders().then(headers => fetch("/api/billing/sandbox/access", {
+          (mode === "live" ? fetchLiveCatalog(controller.signal) : fetchSandboxCatalog(controller.signal)).catch(() => null),
+          authenticatedJsonHeaders().then(headers => fetch(`/api/billing/${mode}/access`, {
             signal: controller.signal, headers, cache: "no-store",
           })).catch(() => null),
         ]);
         const summary = response?.ok ? await response.json() as BillingSummary : null;
         if (!controller.signal.aborted) setBilling({
-          checkoutReady: Boolean(catalog?.checkoutReady), summary, unavailable: response?.status !== 404 && !summary,
+          checkoutReady: Boolean(catalog?.checkoutReady), summary, unavailable: response?.status !== 404 && !summary, mode,
         });
       } catch {
-        if (!controller.signal.aborted) setBilling({ checkoutReady: false, summary: null, unavailable: true });
+        if (!controller.signal.aborted) setBilling({ checkoutReady: false, summary: null, unavailable: true, mode: "sandbox" });
       } finally {
         reading = false;
       }
@@ -86,7 +89,7 @@ export function SandboxBillingSection({ language, userId, offerOpen, onExplorePl
     setPortalError(false);
     let navigating = false;
     try {
-      const response = await fetch("/api/billing/sandbox/portal", {
+      const response = await fetch(`/api/billing/${billing?.mode ?? "sandbox"}/portal`, {
         method: "POST", signal: controller.signal, headers: await authenticatedJsonHeaders(),
         body: JSON.stringify({ action }), cache: "no-store", referrerPolicy: "no-referrer",
       });
