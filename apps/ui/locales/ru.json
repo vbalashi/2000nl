@@ -1417,7 +1417,8 @@
       "labelsFor": "Метки для «{name}»",
       "noLabelsFound": "Подходящие метки не найдены",
       "received": "От другого автора",
-      "sharedByYou": "Вы поделились"
+      "sharedByYou": "Вы поделились",
+      "byPublisher": "от {publisher}"
     },
     "localRecovery": {
       "retry": "Повторить",
@@ -1870,10 +1871,11 @@
       "more": "Показать ещё",
       "type": "Тип источника",
       "myMeanings": "Мои значения",
-      "freeTrainingMaterial": "На Free можно тренировать Dilum 100 и свои значения.",
-      "freeCollectionExcluded": "Значений в этой коллекции вне тарифа Free: {count}.",
+      "freeTrainingMaterial": "На тарифе «{free}» можно тренировать значения из Dilum 100 и свои значения.",
+      "freeCollectionExcluded": "Пропущено {meanings} из коллекции.",
       "freeMeaningUnavailable": "Это значение не входит в Dilum 100. Его можно тренировать с Premium.",
-      "meaningAvailabilityError": "Не удалось проверить доступ к тренировке. Попробуйте ещё раз."
+      "meaningAvailabilityError": "Не удалось проверить доступ к тренировке. Попробуйте ещё раз.",
+      "freeTrainingPremium": "Посмотреть {premium}"
     },
     "trainingScenarios": {
       "idioms": "Идиомы",

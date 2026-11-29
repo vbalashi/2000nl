@@ -125,6 +125,10 @@ function LibraryDestinationSession({
     const waiting={...choice,pending:true,error:false};setPickedOwn(waiting);
     void Promise.resolve().then(()=>onReloadLists()).then(()=>setPickedOwn(current=>current===waiting?{...waiting,pending:false,fresh:false}:current)).catch(()=>setPickedOwn(current=>current===waiting?{...waiting,pending:false,fresh:false,error:true}:current));
   };
+  // The catalog supplies authorized curated lists. Only the Dutch starter is included by default.
+  const editorialStarter = lists.find(list =>
+    list.type === "curated" && list.language_code === "nl" && list.name === "Dilum 100",
+  );
   const userLists = useMemo(
     () => lists.filter((list) => list.type === "user" && list.ownership!=="received"),
     [lists],
@@ -148,9 +152,14 @@ function LibraryDestinationSession({
         {sharingEnabled&&!pendingCode&&<div className={destination==='shared'?'min-h-0 flex-1 flex flex-col':'hidden'}>{inputOpen?<InvitationInput locale={interfaceLanguage} onCancel={()=>setInputOpen(false)} onSubmit={code=>{setPendingCode(code);setInputOpen(false);}}/>:<SharedCollectionsWorkspace onOpenLabel={organizationEnabled?openCatalogLabel:undefined} userId={userId} ownCollections={userLists} active={open&&destination==='shared'} locale={interfaceLanguage} view={sharedView} onViewChange={setSharedView} onReference={code=>{setPendingCode(code);setInputOpen(false);}} onAdd={()=>setInputOpen(true)} onOpenGroupCollection={(id,ownership)=>{setReceivedSourceId(ownership==='received'?id:null);setSearchState({...createDictionarySearchTabState(),applyListFilter:true,collectionId:id,collectionOwnership:ownership});setDestination('words');}} onOpenOwned={row=>{setReceivedSourceId(null);setSearchState({...createDictionarySearchTabState(),applyListFilter:true,collectionId:row.id,collectionOwnership:'owned'});setDestination('words');}} onOpenReceived={row=>{setReceivedSourceId(row.id);setSearchState({...createDictionarySearchTabState(),applyListFilter:true,collectionId:row.id,collectionOwnership:'received'});setDestination('words');}}/>}</div>}
         {groupSharingEnabled&&sharedLabelSelection&&destination==='shared'&&<SharedLabelContents userId={userId} labelId={sharedLabelSelection.id} name={sharedLabelSelection.name} locale={interfaceLanguage} onClose={()=>setSharedLabelSelection(null)} onReference={code=>{setSharedLabelSelection(null);setPendingCode(code);}} onOpen={id=>{setSharedLabelSelection(null);setReceivedSourceId(id);setSearchState({...createDictionarySearchTabState(),applyListFilter:true,collectionId:id,collectionOwnership:'received'});setDestination('words');}}/>}
         {organizationEnabled && <div className={destination === "collections" ? "min-h-0 flex-1 overflow-hidden" : "hidden"}>
-          <PersonalCollections scopeRequest={catalogLabel} active={open && destination === "collections"} userId={userId} language={language} locale={interfaceLanguage} collections={userLists} onReload={onReloadLists} onOpen={collection => {
+          <PersonalCollections scopeRequest={catalogLabel} active={open && destination === "collections"} userId={userId} language={language} locale={interfaceLanguage} collections={userLists} editorialStarter={editorialStarter} onReload={onReloadLists} onOpen={collection => {
             setReceivedSourceId(null);
-            setSearchState({...createDictionarySearchTabState(), applyListFilter: true, collectionId: collection.id, collectionOwnership: "owned"});
+            setSearchState({
+              ...createDictionarySearchTabState(),
+              applyListFilter: true,
+              collectionId: collection.id,
+              collectionOwnership: collection.type === "user" ? "owned" : null,
+            });
             setDestination("words");
           }} onOpenReceived={collection=>{setReceivedSourceId(collection.id);setSearchState({...createDictionarySearchTabState(),applyListFilter:true,collectionId:collection.id,collectionOwnership:'received'});setDestination('words');}} onOpenLabel={label => {
             setReceivedSourceId(null);

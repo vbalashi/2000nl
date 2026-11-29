@@ -101,6 +101,7 @@ type Props = {
   startBlocked?: boolean;
   continueDisabled?: boolean;
   onRetryStats?: () => void;
+  onExplorePremium?: (opener: HTMLButtonElement) => void;
   onRetryResume?: () => void;
   onRetryCard?: () => void;
   /** A saved local queue was superseded by a deliberate start elsewhere. */
@@ -152,6 +153,7 @@ export function TrainingTodaySetup({
   startBlocked: externalStartBlocked = false,
   continueDisabled = false,
   onRetryStats,
+  onExplorePremium,
   onRetryResume,
   onRetryCard,
   replacementWarning = false,
@@ -524,7 +526,7 @@ export function TrainingTodaySetup({
     });
 
   return <TrainingScreenTransition screen="setup"><ApprovedTrainingBuilder
-    initialSection={editorSection} availability={availabilityResult} onAvailabilityRetry={availabilityResult.reload}
+    initialSection={editorSection} availability={availabilityResult} onAvailabilityRetry={availabilityResult.reload} onExplorePremium={onExplorePremium}
     interfaceLanguage={interfaceLanguage} draft={draft} languageCode={trainingLanguageCode??"nl"} languageOptions={trainingLanguageOptions}
     lists={lists} dictionaries={dictionaries} sources={sources} scenarios={scenarios}
     languagePending={trainingLanguageLoading||Boolean(pendingLanguage)||Boolean(queuedLanguageStart)||startPending} dictionariesLoading={dictionariesLoading||foreignLanguage&&editorCatalog.status==="loading"} translationLanguage={translationTargetLanguageCode}

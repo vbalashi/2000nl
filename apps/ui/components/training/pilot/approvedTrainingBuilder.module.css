@@ -600,3 +600,41 @@
   }
   .saveText { display: inline; }
 }
+
+.freeTrainingNotice {
+  flex: none;
+  margin: 6px 16px 8px;
+}
+
+.freeTrainingSkipped,
+.freeTrainingDetails {
+  margin: 0;
+}
+
+.freeTrainingDetails {
+  margin-block-start: 3px;
+}
+
+.freeTrainingUpgrade {
+  display: inline-flex;
+  align-items: center;
+  gap: .25em;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--practice-text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.freeTrainingUpgrade:focus-visible {
+  outline: 2px solid var(--practice-focus);
+  outline-offset: 2px;
+}
+
+@media (min-width: 768px) {
+  .freeTrainingNotice {
+    margin-inline: 32px;
+  }
+}

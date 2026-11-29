@@ -1,7 +1,8 @@
 "use client";
 import {ActionButton} from '@/components/practice/ui/ActionButton';
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { BookOpen, Check, Folder, Layers, Search, X } from "lucide-react";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { getUiMessages } from "@/lib/uiMessages";
@@ -43,9 +44,19 @@ export function LibraryFilters({ value, languageOptions, sourceOptions, locale, 
   const vocabulary=draft.vocabulary??DEFAULT_VOCABULARY_SELECTION;
   const showParts=!vocabulary.materialKinds.includes("other");
   const [searchOpen, setSearchOpen] = useState(false);
-  const searchButton=useRef<HTMLButtonElement>(null),restoreSearchFocus=useRef(false);
-  const closeSourceSearch=()=>{restoreSearchFocus.current=true;setSearchOpen(false);setQuery("");};
-  useEffect(()=>{if(!searchOpen&&restoreSearchFocus.current){restoreSearchFocus.current=false;searchButton.current?.focus();}},[searchOpen]);
+  const sourceSearchId = useId();
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const closeSourceSearch = () => {
+    setSearchOpen(false);
+    setQuery("");
+    searchButton.current?.focus({ preventScroll: true });
+  };
+  const openSourceSearch = () => {
+    // Keep focus in the tap event so mobile browsers can show the keyboard.
+    flushSync(() => setSearchOpen(true));
+    searchInput.current?.focus({ preventScroll: true });
+  };
   const dialogRef = useRef<HTMLDialogElement>(null);
   const options = [{ id: null, label: copy.allSources }, ...sourceOptions.map(option => ({...option,id:option.id ? `dictionary:${option.id}` : null})), ...collectionOptions.map(option => ({...option,id:option.id ? `collection:${option.id}` : null})), ...labelOptions.map(option => ({...option,id:option.id ? `label:${option.id}` : null}))];
   const selectedSource = draft.labelId ? `label:${draft.labelId}` : draft.applyListFilter && draft.collectionId ? `collection:${draft.collectionId}` : draft.dictionaryId ? `dictionary:${draft.dictionaryId}` : null;
@@ -84,11 +95,33 @@ export function LibraryFilters({ value, languageOptions, sourceOptions, locale, 
               options={languageOptions.flatMap(option => option.id ? [{ id: option.id, label: option.label }] : [])}
               value={draft.languageCode} onChange={selectLanguage}/>
           </div>
-          <BuilderSection title={builder.source} summary={sourceName} open={sourceOpen} onToggle={() => {if(sourceOpen){restoreSearchFocus.current=false;setSearchOpen(false);setQuery("");}setSourceOpen(!sourceOpen);}}>
+          <BuilderSection title={builder.source} summary={sourceName} open={sourceOpen} onToggle={() => {if(sourceOpen){setSearchOpen(false);setQuery("");}setSourceOpen(!sourceOpen);}}>
             <div className={f.sourceToolbar}>
-              {searchOpen ? <label className={f.search}><Search size={16}/><input autoFocus={searchOpen} aria-label={copy.searchSources} placeholder={copy.sourcesPlaceholder} value={query} maxLength={200} onChange={event => setQuery([...event.target.value].slice(0,100).join(''))} onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();closeSourceSearch();}}}/></label>
-                : <button ref={searchButton} type="button" className={f.icon} aria-label={copy.searchSources} aria-expanded={searchOpen} onClick={() => setSearchOpen(true)}><Search size={16}/></button>}
+              <button ref={searchButton} type="button" className={f.icon}
+                aria-label={copy.searchSources} aria-expanded={searchOpen} aria-controls={sourceSearchId}
+                onClick={searchOpen ? closeSourceSearch : openSourceSearch}>
+                <Search size={16} aria-hidden="true"/>
+              </button>
               <SourceTypeControl locale={locale} value={kind} onChange={setKind} showLabels={showLabels||labelOptions.length>0}/>
+            </div>
+            <div id={sourceSearchId} className={`${f.sourceSearch} ${searchOpen ? f.sourceSearchOpen : ""}`}
+              aria-hidden={!searchOpen}
+              ref={node => { node?.toggleAttribute("inert", !searchOpen); }}>
+              <div>
+                <label className={f.search}>
+                  <Search size={16} aria-hidden="true"/>
+                  <input ref={searchInput} aria-label={copy.searchSources} placeholder={copy.sourcesPlaceholder}
+                    value={query} maxLength={200}
+                    onChange={event => setQuery([...event.target.value].slice(0,100).join(""))}
+                    onKeyDown={event => {
+                      if (event.key === "Escape") {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        closeSourceSearch();
+                      }
+                    }}/>
+                </label>
+              </div>
             </div>
             {sourceNotice}
             <div className={f.sourceList}>{(renderSources??presentation?.renderSources) ? (renderSources??presentation?.renderSources)!({options, selected: selectedSource, select: selectSource, query, locale, kind}) : visibleOptions.map(option => <button type="button" key={option.id ?? "all"} className={f.sourceOption} aria-label={option.label} aria-pressed={selectedSource === option.id} onClick={() => selectSource(option.id)}>

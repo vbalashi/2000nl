@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { ActionMenu } from "@/components/practice/ui/ActionMenu";
+import { AllowanceNotice } from "@/components/practice/ui/AllowanceNotice";
 import { IconAction } from "@/components/practice/ui/IconAction";
 import { DictationWaveform } from "@/lib/audio/DictationWaveform";
 import { useAzureDictation } from "@/lib/audio/useAzureDictation";
@@ -579,19 +580,16 @@ function Conversation({
           </button>
         )}
       </div>
-      {free && !allowanceNoticeDismissed && <div className={s.allowanceNote}>
-        <div role="status">
-          {turns.length === 0 && free.aiRepliesRemaining > 0 && <strong>{payment.assistantTrialNote}</strong>}
-          <span>{formatUiMessage(payment.assistantAllowanceNote, {
-            replies: readNumber.format(free.aiRepliesRemaining), dictations: readNumber.format(free.dictationsRemaining),
-          })}</span>
-        </div>
-        <IconAction className={s.dismissAllowance} label={catalog.senseCard.dismiss} onClick={() => {
-          setAllowanceNoticeDismissed(true);
-          try { localStorage.setItem(allowanceNoticeKey, "yes"); } catch { /* Valid for this panel if storage is unavailable. */ }
-          composer.current?.focus({ preventScroll: true });
-        }}><X size={15} aria-hidden="true" /></IconAction>
-      </div>}
+      {free && !allowanceNoticeDismissed && <AllowanceNotice dismissLabel={catalog.senseCard.dismiss} onDismiss={() => {
+        setAllowanceNoticeDismissed(true);
+        try { localStorage.setItem(allowanceNoticeKey, "yes"); } catch { /* Valid for this panel if storage is unavailable. */ }
+        composer.current?.focus({ preventScroll: true });
+      }}>
+        {turns.length === 0 && free.aiRepliesRemaining > 0 && <strong className={s.allowanceTitle}>{payment.assistantTrialNote}</strong>}
+        <span>{formatUiMessage(payment.assistantAllowanceNote, {
+          replies: readNumber.format(free.aiRepliesRemaining), dictations: readNumber.format(free.dictationsRemaining),
+        })}</span>
+      </AllowanceNotice>}
       <form
         className={s.composer}
         onSubmit={(e) => {

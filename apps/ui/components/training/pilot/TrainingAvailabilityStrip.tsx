@@ -4,15 +4,9 @@ import React, {useLayoutEffect,useRef} from "react";
 import {formatUiCount, getUiMessages} from "@/lib/uiMessages";
 import type {OnboardingLanguage} from "@/lib/onboardingI18n";
 import type {TrainingAvailabilityState} from "@/lib/training/availability/useTrainingAvailability";
+import {formatRichMessage} from "@/lib/i18n/richMessage";
 import local from "./trainingAvailabilityStrip.module.css";
 
-/** Localized templates own word order; numbers retain visual emphasis. */
-function sentence(template:string, variables:Record<string,React.ReactNode>){
- return template.split(/(\{[a-zA-Z]+\})/g).map((part,index)=>{
-  const match=/^\{([a-zA-Z]+)\}$/.exec(part);
-  return <React.Fragment key={index}>{match?variables[match[1]]:part}</React.Fragment>;
- });
-}
 function emphasizedCount(text:string,number:string){
  const index=text.indexOf(number);
  return index<0?text:<>{text.slice(0,index)}<strong>{number}</strong>{text.slice(index+number.length)}</>;
@@ -40,13 +34,13 @@ export function TrainingAvailabilityStrip({state,language,onRetry,alignBottom}:{
   <div ref={spaceRef} className={local.summarySpace}>
   {displayValue&&<p ref={summaryRef} className={`${local.summary} ${!value?local.hidden:""}`} aria-hidden={!value} aria-live={value?"polite":"off"}>
    {displayValue.totalWords!==undefined&&displayValue.totalMeanings!==undefined&&displayValue.totalCards!==undefined&&<>
-    {sentence(copy.sentenceFound,{
+    {formatRichMessage(copy.sentenceFound,{
      words:emphasizedCount(formatUiCount(language,displayValue.totalWords,copy,"wordCount"),number(displayValue.totalWords)),
      meanings:emphasizedCount(formatUiCount(language,displayValue.totalMeanings,t.librarySearch,"meaningCount"),number(displayValue.totalMeanings))
     })}{" "}
-    {sentence(copy.sentenceCards,{cards:<strong>{number(displayValue.totalCards)}</strong>})}{" "}
+    {formatRichMessage(copy.sentenceCards,{cards:<strong>{number(displayValue.totalCards)}</strong>})}{" "}
    </>}
-   {sentence(copy.sentenceProgress,{learning:<strong>{number(displayValue.totalReviews)}</strong>,due:<strong>{number(displayValue.dueToday)}</strong>})}
+   {formatRichMessage(copy.sentenceProgress,{learning:<strong>{number(displayValue.totalReviews)}</strong>,due:<strong>{number(displayValue.dueToday)}</strong>})}
   </p>}
   {(updating||state.status==="idle")&&<p className={local.status} role="status" aria-live="polite">{copy.updating}</p>}
   {failed&&<p role="alert" className={local.error}>{copy.error} <button type="button" className={local.retry} onClick={onRetry}>{t.trainingOverview.retry}</button></p>}

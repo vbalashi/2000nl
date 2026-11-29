@@ -2065,8 +2065,8 @@
   "ui.settings.premiumOffer.benefitDevices": {"source":"Automatic sync across phones, tablets and computers","translationHash":"9052eefafb3703a18dc257c5218dbe35adc5ddd12524415b417b1f141dd468f8"},
   "ui.navigation.portraitRequired": {"source":"Turn your phone upright to continue.","translationHash":"acbbfa0bff5746d6b788cc004192745fe4f80d1de18d6262a9fb134cc423ca7e"},
   "features.sourcePicker.myMeanings": {"source":"My meanings","translationHash":"35ca35b7ee012862f2ae5f33806d3a8641acd1e6bcb817763af27e0baea4bc74"},
-  "features.sourcePicker.freeTrainingMaterial": {"source":"Free training includes Dilum 100 and your own meanings.","translationHash":"fc9909dd5366c142c1c7cb281cba49120aba64acbae80821fe51bd00da2a8e9b"},
-  "features.sourcePicker.freeCollectionExcluded": {"source":"Meanings skipped on Free in this collection: {count}.","translationHash":"10f0be8001f970e9a89110cb9913e834f71f068e96cd96311e90ad3befbfa7a0"},
+  "features.sourcePicker.freeTrainingMaterial": {"source":"With {free}, you can train meanings from Dilum 100 and your own meanings.","translationHash":"2a5c324c9b3aedf9218093d8fcae5d1832be227ee7e5e19f85f56eb43e5800fa"},
+  "features.sourcePicker.freeCollectionExcluded": {"source":"{meanings} will be skipped in this collection.","translationHash":"0667e43d344b259bc622b562d5c69b97855a5f2b1cfeed14f1445df5b58d6a1d"},
   "features.sourcePicker.freeMeaningUnavailable": {"source":"This meaning is outside Dilum 100. You can train it with Premium.","translationHash":"2dbec7c95ad6919da5b135fb46d850e4c2df3ac09ddfc90cb862928275379861"},
   "features.sourcePicker.meaningAvailabilityError": {"source":"Training access could not be checked. Try again.","translationHash":"2829983b1dde839bcb915c8260a5767d46caa046367f41b7db924e637301f920"},
   "ui.settings.premiumOffer.liveCheckout": {"source":"Continue to checkout","translationHash":"d0568a5d318f33b46b642291b1ec53729880860f4792a8fe18cbc1cdad89d5ae"},
@@ -2087,5 +2087,7 @@
   "ui.settings.premiumOffer.liveRecoveryAction": {"source":"Cancel unfinished checkout","translationHash":"9574de549d968802890e4dc2fe5580b1823140c005a19f2ae92f8716b6365eda"},
   "ui.settings.premiumOffer.liveRecoveryDone": {"source":"No unfinished checkout remains. You can try again.","translationHash":"35753da66f2a77e8ccb4228438f8132b1e6cbd3e0aec1600e12a55fdf0e87bed"},
   "ui.settings.premiumOffer.liveRecoveryPending": {"source":"Your previous checkout is still being processed. Please wait before trying again.","translationHash":"4835e3700c5db592876f2ce78aae2064e8f82541fbc180300e8603a7390ccf69"},
-  "ui.settings.premiumOffer.liveRecoveryError": {"source":"Could not check the previous checkout. Try again.","translationHash":"1d9dff7d69dd58eb54c2acd1f4803e99767b4fa055b76778975eccc6fc106657"}
+  "ui.settings.premiumOffer.liveRecoveryError": {"source":"Could not check the previous checkout. Try again.","translationHash":"1d9dff7d69dd58eb54c2acd1f4803e99767b4fa055b76778975eccc6fc106657"},
+  "features.sourcePicker.freeTrainingPremium": {"source":"Explore {premium}","translationHash":"a360cd0e9733f2f38145d44d96802ac637b437c10f6992ea65bfd33b2312c053"},
+  "features.libraryOrganization.byPublisher": {"source":"by {publisher}","translationHash":"0dc197118cef73e2c5748fe5f55766f2d68addb4e1eb720f04445797d83a849e"}
 }

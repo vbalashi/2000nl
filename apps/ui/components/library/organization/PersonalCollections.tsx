@@ -37,15 +37,18 @@ import {usePersonalCollectionCatalog} from './usePersonalCollectionCatalog';
 import {ReceivedCollectionLabels} from './ReceivedCollectionLabels';
 import {LabelAssignmentPicker} from './LabelAssignmentPicker';
 import {CollectionDetailsController} from "./CollectionDetailsController";
-import {CollectionDetailsSurface} from "./CollectionDetailsPanel";
+import {collectionDetailsFromSummary} from "@/lib/collections/details/summaryAdapter";
+import {CollectionDetailsPanel, CollectionDetailsSurface} from "./CollectionDetailsPanel";
 import s from "./organization.module.css";
 
 type CatalogCollection=WordListSummary&{ownership?:'owned'|'received';isShared?:boolean;accessDescription?:string;labelIds?:string[]};
 export type CollectionCatalogScopeRequest={userId:string;id:string;name:string;kind:'label'|'group';request:number};
-type Props = {scopeRequest?:CollectionCatalogScopeRequest;active: boolean; userId: string; language: string; locale: OnboardingLanguage; collections: WordListSummary[]; onReload: () => Promise<void>; onOpen: (collection: WordListSummary) => void; onOpenReceived?: (collection:WordListSummary)=>void; onOpenLabel?: (label:{id:string;name:string}) => void};
+type Props = {scopeRequest?:CollectionCatalogScopeRequest;active: boolean; userId: string; language: string; locale: OnboardingLanguage; collections: WordListSummary[]; editorialStarter?: WordListSummary; onReload: () => Promise<void>; onOpen: (collection: WordListSummary) => void; onOpenReceived?: (collection:WordListSummary)=>void; onOpenLabel?: (label:{id:string;name:string}) => void};
+const editorialPublisher = "Dilum Labs";
+
 type Editor = {kind:"label"; id:string; existing?:CollectionLabel} | {kind:"collection"; existing?:WordListSummary} | {kind:"assign"; collection:WordListSummary} | {kind:"delete-label"; label:CollectionLabel} | {kind:"delete-collection"; collection:WordListSummary};
 
-export function PersonalCollections({active, userId, language, locale, collections, onReload, onOpen, onOpenReceived, onOpenLabel, scopeRequest}: Props) {
+export function PersonalCollections({active, userId, language, locale, collections, editorialStarter, onReload, onOpen, onOpenReceived, onOpenLabel, scopeRequest}: Props) {
   const t = organizationCopy(locale);
   const labels = usePersonalLabels(active,userId);
   const [scope, setScope] = useState("all");
@@ -119,10 +122,15 @@ export function PersonalCollections({active, userId, language, locale, collectio
   const rows:CatalogCollection[]=publicationEnabled?catalog.collections.map(row=>({id:row.id,name:row.name,description:collections.find(collection=>collection.id===row.id)?.description,type:'user',created_at:row.createdAt,item_count:row.itemCount,ownership:row.ownership,isShared:row.isShared,accessDescription:(()=>{const access=sharedAccess.collections.find(item=>item.id===row.id);return access?access.directPublication?accessCopy.publishedSeparately:formatMessage(accessCopy.accessViaGroup,{groups:access.groups.map(group=>group.name).join(', ')}):undefined;})(),labelIds:row.labelIds})):ownRows;
   const visibleRows=publicationEnabled?rows:rows.slice(0,pageSize);
   const selectedOwnCollection=detailsSelection?.userId===userId?collections.find(row=>row.id===detailsSelection.id&&row.type==='user'&&row.ownership!=='received'):undefined;
-  const details:CatalogCollection|null=detailsSelection?.userId===userId?rows.find(row=>row.id===detailsSelection.id)??(selectedOwnCollection&&detailsSelection.row.ownership!=='received'?{...selectedOwnCollection,ownership:'owned',isShared:detailsSelection.isShared}:detailsSelection.row):null;
+  const visibleEditorial = effectiveScope === "all" && editorialStarter &&
+    editorialStarter.name.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale))
+    ? editorialStarter : null;
+  const editorialDetails = editorialStarter && detailsSelection?.userId === userId && detailsSelection.id === editorialStarter.id
+    ? editorialStarter : null;
+  const details:CatalogCollection|null=detailsSelection?.row.type==="curated" ? null : detailsSelection?.userId===userId?rows.find(row=>row.id===detailsSelection.id)??(selectedOwnCollection&&detailsSelection.row.ownership!=='received'?{...selectedOwnCollection,ownership:'owned',isShared:detailsSelection.isShared}:detailsSelection.row):null;
   const detailsFocus=React.useRef<HTMLElement|null>(null);
   const setDetails=(row:CatalogCollection|null)=>{if(row)detailsFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setDetailsSelection(row?{userId,id:row.id,isShared:row.isShared===true,row}:null);if(!row)detailsFocus.current?.focus({preventScroll:true});};
-  const hasOpenDetails=Boolean(details);
+  const hasOpenDetails=Boolean(details || editorialDetails);
   React.useEffect(()=>{if(!hasOpenDetails||editor||receivedEditor)return;const key=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!event.defaultPrevented&&!document.querySelector('dialog[open]')){setDetailsSelection(null);detailsFocus.current?.focus({preventScroll:true});}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[hasOpenDetails,editor,receivedEditor]);
   const labelRows = useMemo(() => projectLabelRows(snapshot,locale),[snapshot,locale]);
   const namesByCollection = useMemo(() => collectionLabelNames(snapshot),[snapshot]);
@@ -193,7 +201,7 @@ export function PersonalCollections({active, userId, language, locale, collectio
   if (!active && !snapshot) return null;
   if (!snapshot && !labels.error) return <DelayedReadNotice><div className={s.state} role="status">{t.loading}</div></DelayedReadNotice>;
   if (!snapshot) return <div className={s.state} role={labels.error ? "alert" : "status"}>{labels.error ? message(labels.error) : t.loading}{labels.error && <button onClick={()=>void labels.refresh()}>{t.retry}</button>}</div>;
-  return <div ref={organizerRoot} className={`${s.organizer} ${details?s.withDetails:""}`} data-testid="personal-collections">
+  return <div ref={organizerRoot} className={`${s.organizer} ${hasOpenDetails?s.withDetails:""}`} data-testid="personal-collections">
     <aside className={s.sidebar}>{scopePicker}</aside>
     <section className={s.catalog} aria-label={t.collections}>
       <header className={s.catalogHeader}><button type="button" className={s.mobileScope} onClick={()=>setScopeOpen(true)}><Folder size={18}/><span>{scopeTitle}</span><ChevronDown size={16}/></button><h2>{scopeTitle}</h2>{!selectedReceived&&<button type="button" aria-label={t.newCollection} onClick={()=>begin({kind:"collection"})}><Plus size={18}/><span>{t.newCollection}</span></button>}</header>
@@ -203,7 +211,19 @@ export function PersonalCollections({active, userId, language, locale, collectio
       {groupSharingEnabled&&labels.audience?.hasPending&&labels.audience.state.status==='idle'&&<button onClick={labels.audience.resume}>{localizedField('collectionSharing','check')[locale]}</button>}
       {publicationEnabled&&catalog.status==='error'&&<p role="alert">{t.unavailable} <button onClick={()=>void catalog.refresh()}>{t.retry}</button></p>}
       <div className={s.results} aria-busy={labels.loading||publicationEnabled&&catalog.status==='loading'}>
-        {publicationEnabled&&catalog.status==='loading'?(active && rows.length===0 && <DelayedReadNotice><p role="status">{t.loading}</p></DelayedReadNotice>):!rows.length&&(!publicationEnabled||catalog.status==='ready')&&<p className={s.state}>{query.trim()||effectiveScope!=='all'?t.noResults:t.empty}</p>}
+        {!visibleEditorial && !rows.length && (publicationEnabled && catalog.status === "loading"
+          ? active && <DelayedReadNotice><p role="status">{t.loading}</p></DelayedReadNotice>
+          : (!publicationEnabled || catalog.status === "ready") && <p className={s.state}>{query.trim() || effectiveScope !== "all" ? t.noResults : t.empty}</p>)}
+        {visibleEditorial && <article className={s.collection}>
+          <CollectionAccessIcon label={t.collections} />
+          <div className={s.collectionCopy}>
+            <button type="button" className={`${s.collectionName} ${s.editorialName}`} onClick={() => setDetails(visibleEditorial)}>
+              <span className={s.editorialTitle}>{visibleEditorial.name}</span>
+              <span className={s.editorialByline}> · {formatMessage(t.byPublisher, {publisher: editorialPublisher})}</span>
+            </button>
+            {visibleEditorial.item_count !== undefined && <p>{formatUiCount(locale, visibleEditorial.item_count, t, "meaning")}</p>}
+          </div>
+        </article>}
         {sections.map(section=><section key={section.id} className={s.collectionSection}><button className={s.sectionHeading} type="button" aria-expanded={!collapsedSections.has(section.id)} onClick={()=>toggleCollapsed(setCollapsedSections,section.id)}>{collapsedSections.has(section.id)?<ChevronRight size={16}/>:<ChevronDown size={16}/>}<Folder size={18}/><span>{section.name}</span></button>{!collapsedSections.has(section.id)&&section.rows.map(renderCollection)}</section>)}
         {selectedReceived&&catalog.groupTree
           ? <ReceivedGroupTree key={`${userId}:${selectedReceived.id}`} tree={catalog.groupTree} rootId={selectedReceived.id} rows={visibleRows} locale={locale} renderCollection={renderCollection}/>
@@ -211,6 +231,17 @@ export function PersonalCollections({active, userId, language, locale, collectio
         {publicationEnabled?catalog.nextCursor&&<button className={s.loadMore} disabled={catalog.loadingMore} onClick={()=>void catalog.loadMore()}>{catalog.loadingMore?t.loading:t.moreResults}</button>:rows.length>pageSize&&<button className={s.loadMore} onClick={()=>setPageSize(value=>value+20)}>{t.moreResults} · {Math.min(pageSize,rows.length)} / {rows.length}</button>}
       </div>
     </section>
+    {editorialDetails && <CollectionDetailsSurface name={t.collections} onClose={() => setDetails(null)}>
+      <CollectionDetailsPanel
+        details={collectionDetailsFromSummary(editorialDetails, {canEditLabels: false})}
+        publisher={editorialPublisher}
+        labelNames={[]}
+        locale={locale}
+        isShared={false}
+        onClose={() => setDetails(null)}
+        onOpen={() => {setDetails(null); onOpen(editorialDetails);}}
+      />
+    </CollectionDetailsSurface>}
     {details&&<CollectionDetailsSurface name={t.collections} onClose={()=>setDetails(null)}><CollectionDetailsController key={`${userId}:${details.id}`} userId={userId} id={details.id} itemCount={details.item_count??null} canEditLabels={details.ownership==='owned'||details.ownership==='received'||!publicationEnabled} onUnavailable={()=>{setReceivedEditor(null);setEditor(current=>current?.kind==='assign'&&current.collection.id===details.id?null:current);}} onChanged={()=>{void onReload();void catalog.refresh();}} labelNames={details.labelIds?.map(id=>labelRows.find(row=>row.label.id===id)?.path).filter((name):name is string=>Boolean(name))??(snapshot.assignments.filter(item=>item.collection_id===details.id).map(item=>labelRows.find(row=>row.label.id===item.label_id)?.path).filter((path):path is string=>Boolean(path)))} locale={locale} isShared={details.isShared===true} onClose={()=>setDetails(null)} onLabels={name=>{const collection={...details,name};if(details.ownership==='received')setReceivedEditor({ownerId:userId,collection});else begin({kind:"assign",collection});}} onOpen={name=>{setDetails(null);const collection={...details,name};if(details.ownership==='received')onOpenReceived?.(collection);else onOpen(collection);}}/></CollectionDetailsSurface>}
     {scopeOpen && <DialogSurface className={overlays.dialog} aria-label={t.chooseScope} onDismiss={()=>setScopeOpen(false)}><div className={s.scopeDialog}><button className={s.dismiss} aria-label={t.close} onClick={()=>setScopeOpen(false)}><X size={20}/></button>{scopePicker}</div></DialogSurface>}
     {menu && <ActionMenu anchor={menu.anchor} title={t.more} language={locale} onClose={()=>setMenu(null)} items={menu.receivedGroup ? [{id:"open",label:t.open,onSelect:()=>{

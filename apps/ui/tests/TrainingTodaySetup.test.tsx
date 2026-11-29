@@ -908,10 +908,19 @@ test.each([0, 2])("Free explains skipped collection material before Start (%i av
   Object.assign(availabilityCounts, { freeMaterialLimited: true, collectionMeaningsOutsideFree: 3, totalMeanings });
   const onStart = vi.fn();
   const mixed = { value: "user:mixed", label: "My mixed collection" };
-  render(<TrainingTodaySetup {...baseProps} userId="free-mixed" trainingLanguageCode="nl" onStart={onStart}
+  const onExplorePremium = vi.fn();
+  render(<TrainingTodaySetup {...baseProps} onExplorePremium={onExplorePremium} userId="free-mixed" trainingLanguageCode="nl" onStart={onStart}
     lists={[mixed]} initialDraft={{...initialDraft, listValue: mixed.value}} />);
   fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
-  expect(await screen.findByText("Meanings skipped on Free in this collection: 3.")).toBeVisible();
+  const skipped = await screen.findByText("3 meanings", { selector: "strong" });
+  expect(skipped.parentElement).toHaveTextContent("3 meanings will be skipped in this collection.");
+  expect(screen.getByText("Free", { selector: "strong" })).toBeVisible();
+  const upgrade = screen.getByRole("button", { name: "Explore Premium" });
+  fireEvent.click(upgrade);
+  expect(onExplorePremium).toHaveBeenCalledWith(upgrade);
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss notification" }));
+  expect(upgrade).not.toBeInTheDocument();
+  expect(skipped).not.toBeInTheDocument();
   const start = screen.getByRole("button", { name: "Start training" });
   if (totalMeanings === 0) {
     expect(start).toBeDisabled();
