@@ -76,6 +76,22 @@ This is a presentation flag. Future flags protecting API actions should also be
 checked by the relevant server action. New features need a code integration and
 one initial release before operators can control them through these tables.
 
+### Paddle Live checkout
+
+The `paddle_live_checkout` flag is installed in mode `off`. An authorized
+database operator can target one account for a live pilot, set the mode to
+`all` to open purchases, or return it to `off` to close them. For a pilot, insert
+the intended account in `private.learner_feature_users` and set `targeted` in the
+same transaction. The same flag supports group audiences.
+
+Both the offer and the server-side checkout reservation read the current flag
+for the authenticated account. Changes take effect on the next request. A
+purchase already admitted or opened at Paddle can still complete. The flag
+leaves receipts, draft cancellation, the subscription portal, and signed
+webhook processing available under their existing settings. Live credentials
+and fulfillment must be configured before opening purchases. Sandbox uses its
+existing staging settings.
+
 ## Admin editor
 
 Add an owner-authorized Configuration page to the existing admin console.

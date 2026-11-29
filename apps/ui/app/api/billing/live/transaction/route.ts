@@ -59,10 +59,13 @@ export async function POST(request: Request) {
         if (subscription.status !== "canceled") return jsonNoStore({ error: "live_subscription_active" }, 409);
       }
       const claimId = randomUUID();
-      const claim = await service.supabase.rpc("claim_paddle_live_checkout", {
+      const claimRoutine = process.env.DEPLOYMENT_ENV === "production"
+        ? "claim_enabled_paddle_live_checkout_v1" : "claim_paddle_live_checkout";
+      const claim = await service.supabase.rpc(claimRoutine, {
         p_user: auth.user.id, p_claim: claimId, p_plan: body.plan, p_price: checkoutConfig.prices[body.plan],
       });
       if (claim.error || !claim.data) return jsonNoStore({ error: "live_fulfillment_unavailable" }, 503);
+      if (claim.data.status === "disabled") return jsonNoStore({ error: "checkout_unavailable" }, 404);
       if (claim.data.status === "active") return jsonNoStore({ error: "live_subscription_active" }, 409);
       if (claim.data.status === "pending") return jsonNoStore({ error: "live_checkout_pending" }, 409);
       if (claim.data.status === "resume" && typeof claim.data.transactionId === "string" && typeof claim.data.priceId === "string") {
