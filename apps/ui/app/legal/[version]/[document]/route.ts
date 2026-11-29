@@ -1,17 +1,19 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { publicLegalEnabled } from "@/lib/legal/managedTerms";
+import { publishedLegalVersions } from "@/lib/legal/serviceTerms";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ document: string }> }) {
-  const { document } = await params;
+export async function GET(_request: Request, { params }: { params: Promise<{ version: string; document: string }> }) {
+  const { version, document } = await params;
   const directory = process.env.DILUM_SERVICE_TERMS_DIR;
-  if (!directory || !publicLegalEnabled() || !["terms.html", "privacy.html"].includes(document)) {
+  if (!directory || !publicLegalEnabled() || !publishedLegalVersions.includes(version) ||
+      !["terms.html", "privacy.html"].includes(document)) {
     return new Response(null, { status: 404 });
   }
   try {
-    const html = await readFile(join(directory, "2026-11-27", document), "utf8");
+    const html = await readFile(join(directory, version, document), "utf8");
     return new Response(html, { headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy": "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
