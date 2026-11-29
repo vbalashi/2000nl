@@ -1,3 +1,4 @@
+import { TrainingQuestionFeatureProvider } from "@/lib/preferences/learnerConfiguration";
 import React from 'react';
 import {act,cleanup,fireEvent,render,screen} from '@testing-library/react';
 import {afterEach,expect,test,vi} from 'vitest';
@@ -98,4 +99,14 @@ test('question preview follows the switch and preserves other preferences',()=>{
  state.preferences={...defaultTrainingInteractions,showQuestionOnAnswer:false};
  view.rerender(<TrainingInteractionSettings language="en"/>);
  expect(screen.getByTestId('training-question-reminder').closest('[aria-hidden]')).toHaveAttribute('aria-hidden','true');
+});
+
+test('the rollout flag hides the setting and leaves the saved preference intact',()=>{
+ const settings=<TrainingInteractionSettings language="en"/>;
+ const view=render(<TrainingQuestionFeatureProvider value={false}>{settings}</TrainingQuestionFeatureProvider>);
+ expect(screen.queryByRole('switch',{name:'Show question with answer'})).toBeNull();
+ expect(screen.queryByTestId('training-question-reminder')).toBeNull();
+ expect(save).not.toHaveBeenCalled();
+ view.rerender(<TrainingQuestionFeatureProvider value={true}>{settings}</TrainingQuestionFeatureProvider>);
+ expect(screen.getByRole('switch',{name:'Show question with answer'})).toHaveAttribute('aria-checked','true');
 });

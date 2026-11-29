@@ -17,6 +17,13 @@ test('collection persists through real browser, API and database', async ({ page
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/dev/test-login?redirectTo=/');
   await page.waitForURL(url => url.pathname === '/', { timeout: 60_000 });
+  const welcome = getUiMessages('en').learningLanguageWelcome;
+  const languages = page.getByRole('dialog', { name: welcome.title });
+  await expect(languages).toBeVisible({ timeout: 30_000 });
+  await expect(languages.getByRole('checkbox', { name: 'Dutch' })).toBeChecked();
+  await expect(languages.getByRole('checkbox', { name: 'English' })).not.toBeChecked();
+  await languages.getByRole('button', { name: welcome.confirm }).click();
+  await expect(languages).toBeHidden();
   const pause = page.getByRole('button', { name: 'Pause tour' });
   await expect(pause).toBeVisible({ timeout: 30_000 });
   await pause.click();
@@ -63,7 +70,10 @@ test('collection persists through real browser, API and database', async ({ page
   await page.getByRole('button', { name, exact: true }).click();
   await page.getByRole('button', { name: 'View words', exact: true }).click();
   await expect(card(entryId)).toHaveAttribute('data-current-collection', 'included');
-  const sql = `SELECT count(*) FILTER (WHERE i.word_id='${entryId}'), count(*) FROM public.user_word_list_items i JOIN public.user_word_lists l ON l.id=i.list_id WHERE l.id='${listId}' AND l.user_id='${qa.id}'`;
+  const sql = `SELECT count(*) FILTER (WHERE i.word_id='${entryId}'), count(*) FROM public.user_word_list_items i JOIN public.user_word_lists l ON l.id=i.list_id WHERE l.id='${listId}' AND l.user_id='${qa.id}';
+  SELECT training_translation_swipe_enabled, training_audio_swipe_enabled, material_preferences_revision > 0,
+    material_preferences->'learningLanguages' = '[{"code":"nl","paused":false},{"code":"en","paused":true}]'::jsonb
+    FROM public.user_settings WHERE user_id='${qa.id}'`;
   const count = execFileSync('docker', ['exec', '-e', 'PGPASSWORD=postgres', dbId, 'psql', '-X', '-At', '-v', 'ON_ERROR_STOP=1', '-h', '127.0.0.1', '-p', '5432', '-U', 'postgres', '-d', 'postgres', '-c', sql], { env: { PATH: process.env.PATH, NODE_ENV: 'test', DOCKER_HOST: process.env.DOCKER_HOST, DOCKER_CONFIG: process.env.DOCKER_CONFIG }, encoding: 'utf8' }).trim();
-  expect(count).toBe('1|1');
+  expect(count.split('\n')).toEqual(['1|1', 't|t|t|t']);
 });

@@ -22,6 +22,12 @@ AudioFilms focuses on listening and shadowing; Pontix focuses on browser
 translation. 2000NL is intended to keep vocabulary and learning progress together
 as these connections develop.
 
+## Learner configuration
+
+[Registration defaults and live feature flags](learner-configuration.md) describe
+how a new account receives its initial languages and preferences, and how
+operators publish or disable optional behavior after deployment.
+
 ## Active training selection
 
 Account learning preferences and the saved active scope are defaults for setup.

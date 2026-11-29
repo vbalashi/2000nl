@@ -3,6 +3,7 @@ import {getUiMessages} from "@/lib/uiMessages";
 import React from "react";
 import { financeEntry, furnitureEntry } from "./platformV2LibraryFixture";
 import { supabase } from "@/lib/supabaseClient";
+import { fetchAvailableLearningLanguages as fetchMaterialLanguages } from "@/lib/training/listService";
 import {
   act,
   fireEvent,
@@ -660,9 +661,26 @@ vi.mock("@/lib/platform/platformV2LibraryClient", () => ({
   requestPlatformV2LibraryTranslation: vi.fn().mockResolvedValue("failed"),
 }));
 
+const learnerConfigFixture = vi.hoisted(() => ({
+  choices: null as { code: string; paused: boolean }[] | null,
+  confirm: vi.fn(),
+}));
 vi.mock("@/lib/supabaseClient", () => ({
   supabase: {
-    rpc: vi.fn((name: string) => {
+    rpc: vi.fn((name: string, args?: unknown) => {
+      if (name === "read_learner_configuration_v1") {
+        return { abortSignal: async () => ({
+          data: { trainingQuestionReminder: false, learningLanguageChoices: learnerConfigFixture.choices },
+          error: null,
+        }) };
+      }
+      if (name === "choose_initial_learning_languages_v1") {
+        return { abortSignal: async () => {
+          learnerConfigFixture.confirm(args);
+          learnerConfigFixture.choices = null;
+          return { data: "saved", error: null };
+        } };
+      }
       if (name !== "is_meaning_outside_free_training_v1") throw new Error(`Unexpected RPC: ${name}`);
       return Promise.resolve({ data: false, error: null });
     }),
@@ -907,6 +925,7 @@ class DeterministicBrowserLocks {
 
 beforeEach(() => {
   categoryFixtureGroups.clear();
+  learnerConfigFixture.choices = null;
   savedSetupAccounts.clear();
   vi.clearAllMocks();
   libraryLearning.clear();
@@ -4947,4 +4966,30 @@ test('onboarding resume waits for the real screen navigation guard to clear', as
     await waitFor(()=>expect(JSON.parse(localStorage.getItem('2000nl:onboarding:v1:user-1')!).status).toBe('running'));
     expect(requests).toContain('training');
   } finally { release(); mockV2AcceptanceGate = null; }
+});
+
+test.each([
+  { code: "nl", destination: "settings" },
+  { code: "en", destination: "library" },
+])("first sign-in saves $code and takes the learner to $destination", async ({ code, destination }) => {
+  learnerConfigFixture.choices = [{ code: "nl", paused: false }, { code: "en", paused: true }];
+  const dutchCatalog = defaultAvailableLearningLanguages.filter(item => item.code === "nl");
+  fetchAvailableLearningLanguages.mockResolvedValue(dutchCatalog);
+  vi.mocked(fetchMaterialLanguages).mockResolvedValueOnce(dutchCatalog);
+  const onRequestDestination = vi.fn();
+  render(<ProductionTrainingScreen user={user} destination="training" onRequestDestination={onRequestDestination}
+    trainingTodaySetupEnabled={false} startupSnapshot={{
+      ...defaultStartupSnapshot,
+      preferences: { ...defaultStartupSnapshot.preferences, preferences: { onboardingLanguage: "en", onboardingCompleted: false } },
+    }} />);
+  const welcome = within(await screen.findByRole("dialog", { name: "Which languages do you want to learn?" }));
+  expect(welcome.getByRole("checkbox", { name: "Dutch" })).toBeChecked();
+  if (code === "en") {
+    fireEvent.click(welcome.getByRole("checkbox", { name: "Dutch" }));
+    fireEvent.click(welcome.getByRole("checkbox", { name: "English" }));
+  }
+  fireEvent.click(welcome.getByRole("button", { name: "Continue" }));
+  await waitFor(() => expect(learnerConfigFixture.confirm).toHaveBeenCalledWith({ p_languages: [code] }));
+  await waitFor(() => expect(onRequestDestination).toHaveBeenCalledWith(destination));
+  expect(screen.queryByRole("dialog", { name: "Which languages do you want to learn?" })).toBeNull();
 });

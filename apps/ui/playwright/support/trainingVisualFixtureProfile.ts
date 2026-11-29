@@ -81,7 +81,7 @@ function buildTrainingVisualFixtureProfile(state: TrainingVisualState) {
 export function buildTrainingVisualFixtureBundle(
   state: TrainingVisualState,
   entries: readonly FixtureEntry[],
-  options: { diagnosticReportReady?: boolean } = {},
+  options: { diagnosticReportReady?: boolean; definitionText?: string } = {},
 ): TrainingVisualFixtureBundle {
   const profile = buildTrainingVisualFixtureProfile(state);
   const lookupGroups = Object.freeze(
@@ -89,8 +89,8 @@ export function buildTrainingVisualFixtureBundle(
       entries.map((entry) => [
         entry.id,
         options.diagnosticReportReady
-          ? diagnosticReportGroup(buildTrainingVisualLookupGroup(entry, state))
-          : buildTrainingVisualLookupGroup(entry, state),
+          ? diagnosticReportGroup(buildTrainingVisualLookupGroup(entry, state, options.definitionText))
+          : buildTrainingVisualLookupGroup(entry, state, options.definitionText),
       ]),
     ) as Record<string, PlatformHeadwordGroupV2>,
   );
@@ -151,6 +151,7 @@ function diagnosticReportGroup(group: PlatformHeadwordGroupV2): PlatformHeadword
 function buildTrainingVisualLookupGroup(
   entry: FixtureEntry,
   state: TrainingVisualState,
+  definitionText?: string,
 ): PlatformHeadwordGroupV2 {
   const profile = buildTrainingVisualFixtureProfile(state);
   const target: PlatformSenseCardTargetV2 = {
@@ -188,9 +189,9 @@ function buildTrainingVisualLookupGroup(
       parentContentNodeId: null,
       kind: "definition",
       order: 0,
-      text: profile.state === "long-idiom"
+      text: definitionText ?? (profile.state === "long-idiom"
         ? "vereist of gewenst voor een bepaald doel"
-        : "een zitmeubel voor meerdere mensen",
+        : "een zitmeubel voor meerdere mensen"),
       sourceTextFingerprint: `fingerprint-${entry.id}`,
       translations: [{
         translationId: `definition-translation-${entry.id}`,
