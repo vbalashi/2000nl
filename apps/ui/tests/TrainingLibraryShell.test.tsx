@@ -2,6 +2,7 @@ import React, { useRef } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { User } from "@supabase/supabase-js";
 import { beforeEach, expect, test, vi } from "vitest";
+import type { AppDestination } from "@/components/navigation/appDestination";
 
 let trainingMounts = 0;
 
@@ -12,12 +13,8 @@ vi.mock("@/components/training/TrainingScreen", () => ({
     onReturnFromHistory,
     onNavigationBlockedChange,
   }: {
-    destination?:
-      "training" | "library" | "statistics" | "settings" | "history";
-    onRequestDestination?: (
-      destination:
-        "training" | "library" | "statistics" | "settings" | "history",
-    ) => void;
+    destination?: AppDestination;
+    onRequestDestination?: (destination: AppDestination) => void;
     onReturnFromHistory?: () => void;
     onNavigationBlockedChange?: (blocked: boolean) => void;
   }) => {
@@ -90,6 +87,21 @@ const user = { id: "user-1", email: "user@test.com" } as User;
 beforeEach(() => {
   trainingMounts = 0;
   window.history.replaceState({}, "", "/");
+});
+
+test("the billing deep link opens directly and is restored by browser navigation", () => {
+  window.history.replaceState({}, "", "/?destination=billing");
+  render(<TrainingLibraryShell user={user} />);
+  expect(screen.getByText("destination billing")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  expect(screen.getByText("destination settings")).toBeInTheDocument();
+
+  act(() => {
+    window.history.replaceState({}, "", "/?destination=billing");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  expect(screen.getByText("destination billing")).toBeInTheDocument();
 });
 
 test("Training and Library share one mounted Training session across history navigation", () => {

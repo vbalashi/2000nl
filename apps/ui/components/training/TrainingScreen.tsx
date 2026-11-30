@@ -162,6 +162,7 @@ import {
   writeTrainingSessionResume,
 } from "@/lib/training/sessionResumeStore";
 import {
+  BILLING_SETTINGS_DESTINATION,
   TRAINING_HISTORY_DESTINATION,
   type AppDestination,
 } from "@/components/navigation/appDestination";
@@ -243,6 +244,8 @@ function TrainingScreenContent({
     preferences: initialPreferences,
   } = startupSnapshot;
   const historyButtonRef = useRef<HTMLButtonElement>(null);
+  const billingDestination = destination === BILLING_SETTINGS_DESTINATION;
+  const settingsActive = destination === "settings" || billingDestination;
   const historyBackgroundRef = useRef<AppDestination>(destination === "history" ? "training" : destination);
   if (destination !== "history") historyBackgroundRef.current = destination;
   const visibleDestination = destination === "history"
@@ -2551,7 +2554,7 @@ function TrainingScreenContent({
       activeDestination={destination}
       interfaceLanguage={onboardingLang}
       themePreference={themePreference}
-      settingsActive={destination === "settings"}
+      settingsActive={settingsActive}
       blockedByOverlay={premiumOpen}
       navigationDisabled={navigationBlocked}
       immersive={visibleDestination === "training" && v2SessionLayoutVisible}
@@ -2881,8 +2884,9 @@ function TrainingScreenContent({
           onReturnFromHistory ?? (() => onRequestDestination("training"))
         }
       />
-      <SettingsDestination key={`settings-tour-${onboardingNavigation}`}
-        initialSection={onboardingSection}
+      <SettingsDestination
+        key={`settings-${billingDestination}-${onboardingNavigation}`}
+        initialSection={billingDestination ? "billing" : onboardingSection}
         premiumOfferOpen={premiumEntry === "settings"}
         onExplorePremium={opener => {
           premiumOpener.current = opener;
@@ -2890,7 +2894,7 @@ function TrainingScreenContent({
         }}
         onboarding={{title:tourCopy[onboardingLang].tourName,content:<OnboardingSettings collections={process.env.NEXT_PUBLIC_COLLECTION_ORGANIZATION_ENABLED==='true'} sharing={process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED==='true'}/>}}
         onExit={() => onRequestDestination("training")}
-        open={destination === "settings"}
+        open={settingsActive}
         interfaceLanguage={onboardingLang}
         themePreference={themePreference}
         secondaryTranslationLanguage={secondaryTranslationLang}

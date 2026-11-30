@@ -18,6 +18,7 @@ import { getUiMessages } from "@/lib/uiMessages";
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 function props(): SettingsDestinationProps {
   return {
@@ -60,6 +61,16 @@ test("approved settings keep production callback ownership and an existing extra
   expect(p.onSignOut).toHaveBeenCalledOnce();
   expect(screen.queryByText("Free")).toBeNull();
 });
+test("the billing deep link opens the billing detail with a way back to the settings menu", () => {
+  vi.stubGlobal("React", React);
+  render(<SettingsDestination {...props()} initialSection="billing" />);
+  expect(desktop("Billing & subscriptions")).toHaveAttribute("aria-current", "page");
+  const settings = screen.getByRole("region", { name: "Settings" });
+  expect(settings).toHaveAttribute("data-mobile-detail", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Back to settings" }));
+  expect(settings).toHaveAttribute("data-mobile-detail", "false");
+});
+
 test("phone navigation supports return focus, app exit and a fresh menu on reopening", async () => {
   const p = props();
   const view = render(<SettingsDestination {...p} />);
