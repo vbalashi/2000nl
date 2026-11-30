@@ -63,7 +63,11 @@ for (const language of ["en", "nl", "ru"] as const) {
       expect(bounds).not.toBeNull();
       expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(568);
       // Editing either direction remains local until Next.
-      await choice.getByRole("button",{name:copy.markKnown,exact:true}).click();
+      const learning = choice.getByRole("group").filter({has: page.getByRole("button",{name:copy.markKnown,exact:true})});
+      await learning.locator("strong").first().scrollIntoViewIfNeeded();
+      const preview = await learning.locator("strong").first().boundingBox();
+      expect(preview).not.toBeNull();
+      await page.mouse.click(preview!.x + preview!.width / 2, preview!.y + preview!.height / 2);
       await expect(choice.getByText(copy.known,{exact:true})).toHaveCount(2);
       expect(fixture.requests.knownChoices).toHaveLength(0);
       await page.screenshot({path:testInfo.outputPath(`known-${side}.png`)});
