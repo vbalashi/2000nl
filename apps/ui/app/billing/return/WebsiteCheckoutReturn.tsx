@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { BILLING_SETTINGS_HREF } from "@/components/navigation/appDestination";
 import { getUiMessages } from "@/lib/uiMessages";
 import { useInterfaceLanguage } from "@/lib/i18n/useInterfaceLanguage";
 import { abandonSandboxCheckout, getSandboxCheckoutStatus } from "@/lib/billing/sandboxTransactionClient";
@@ -93,7 +94,7 @@ export function WebsiteCheckoutReturn({ checkoutOrigin, production, sandboxFulfi
       {state === "pending" && checkoutUrl && <p><a href={checkoutUrl}>{production ? copy.liveCheckout : copy.checkout}</a></p>}
       {state === "pending" && checkoutUrl && <button type="button" className="underline" disabled={canceling}
         onClick={() => void cancelCheckout()}>{copy.liveRecoveryAction}</button>}
-      <p><Link href="/?destination=settings">{copy.back}</Link></p>
+      <p><Link href={BILLING_SETTINGS_HREF}>{copy.back}</Link></p>
     </div>
   </main>;
 }

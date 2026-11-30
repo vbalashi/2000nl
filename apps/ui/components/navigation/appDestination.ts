@@ -1,6 +1,6 @@
 export type PrimaryAppDestination =
   "training" | "library" | "statistics" | "settings";
-export type SecondaryAppDestination = "history";
+export type SecondaryAppDestination = "history" | "billing";
 export type AppDestination = PrimaryAppDestination | SecondaryAppDestination;
 export type PrimaryNavigationDestination = Exclude<
   PrimaryAppDestination,
@@ -9,12 +9,19 @@ export type PrimaryNavigationDestination = Exclude<
 
 export const TRAINING_HISTORY_DESTINATION: SecondaryAppDestination = "history";
 
+export const BILLING_SETTINGS_DESTINATION = "billing";
+export const BILLING_SETTINGS_HREF = `/?destination=${BILLING_SETTINGS_DESTINATION}`;
+
 export const parseAppDestination = (value: string | null): AppDestination => {
   if (value === "library") return "library";
   if (value === TRAINING_HISTORY_DESTINATION) {
     return TRAINING_HISTORY_DESTINATION;
   }
-  if (value === "statistics" || value === "settings") {
+  if (
+    value === "statistics" ||
+    value === "settings" ||
+    value === BILLING_SETTINGS_DESTINATION
+  ) {
     return value;
   }
   return "training";
