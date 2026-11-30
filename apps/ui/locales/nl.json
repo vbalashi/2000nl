@@ -1312,6 +1312,33 @@
       "error": "Je taalkeuze kon niet worden opgeslagen. Probeer het opnieuw.",
       "confirm": "Doorgaan",
       "saving": "Opslaan…"
+    },
+    "supportFeedback": {
+      "title": "Feedback",
+      "description": "Beschrijf wat er gebeurde of wat je wilt veranderen",
+      "dictate": "Dicteren",
+      "attachments": "Schermafbeeldingen toevoegen",
+      "limits": "Maximaal 3 PNG-, JPEG- of WebP-afbeeldingen van 10 MB per stuk. Je kunt ook een schermafbeelding plakken.",
+      "remove": "Bijlage verwijderen",
+      "data": "Wat wordt verstuurd",
+      "account": "Je account wordt aan het verzoek gekoppeld.",
+      "diagnostics": "Diagnostische gegevens van browser en apparaat meesturen",
+      "send": "Feedback versturen",
+      "sending": "Versturen…",
+      "accepted": "Verzoek ontvangen",
+      "failed": "Versturen is mislukt. Probeer het opnieuw.",
+      "fileFailed": "Controleer de gemarkeerde bijlage of verwijder deze en probeer het opnieuw.",
+      "deviceDetails": "Browser en besturingssysteem, scherm- en venstergrootte, taal, tijdzone, verbindingsstatus, appversie en vorig onderdeel.",
+      "fromFiles": "Bestanden",
+      "fromPhotos": "Fotobibliotheek",
+      "history": "Mijn meldingen",
+      "historyLoading": "Meldingen laden…",
+      "historyFailed": "Je meldingen konden niet worden geladen.",
+      "historyRetry": "Opnieuw proberen",
+      "historyEmpty": "Je hebt nog geen feedback verstuurd.",
+      "historyPrevious": "Vorige",
+      "historyNext": "Volgende",
+      "receiptDetails": "We bekijken je feedback. Met dit ID kun je ernaar verwijzen."
     }
   },
   "wordDetails": {

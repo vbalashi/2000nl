@@ -44,3 +44,21 @@ test('unrecognized dispatch scope does not claim any events',async()=>{
  expect(await dispatchOne()).toBe('disabled');
  expect(mocks.rpc).not.toHaveBeenCalled();
 });
+
+test('sends only the support number and trusted link to the dedicated Telegram topic', async () => {
+ const supportRequestId = '11111111-1111-4111-8111-111111111111';
+ claim([{ ...event, kind: 'support-request', supportRequestId, topicId: 9 }]);
+ mocks.send.mockResolvedValue({ status: 'sent' });
+ expect(await dispatchOne()).toBe('sent');
+ expect(mocks.send).toHaveBeenCalledWith({
+  botId: event.botId, version: event.secretVersion, chatId: '-100', topicId: 9,
+  text: `Новое обращение №${supportRequestId}\nhttps://example.test/admin/reports/?view=support&request=${supportRequestId}`,
+  buttons: null, disablePreview: true,
+ });
+});
+
+test.each([1, null])('fails closed for a support event without a dedicated Telegram topic (%s)', async topicId => {
+ claim([{ ...event, kind: 'support-request', supportRequestId: event.id, topicId }]);
+ expect(await dispatchOne()).toBe('failed');
+ expect(mocks.send).not.toHaveBeenCalled();
+});

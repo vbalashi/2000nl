@@ -22,6 +22,7 @@ export const ADMIN_AUDIT_ACTIONS = [
   "user.group.added",
   "user.group.removed",
   "feedback.registry.read",
+  "support.request.updated",
   "feedback.detail.read",
   "operator.permissions.updated",
   "admission.approve", "admission.reject", "admission.revoke", "admission.invite", "admission.mode", "admission.auto_approve",

@@ -34,7 +34,7 @@ export async function storeBotToken(botId:string,operation:string,token:string):
  if(!value || value.operation!==operation || typeof value.version!=='string' || !/^[0-9a-f]{32}$/.test(value.version))throw new Error('secret storage unavailable');
  return value.version;
 }
-export type BrokerDelivery={botId:string;version:string;chatId:string;topicId:number|null;text:string;buttons:Array<Array<{text:string;callback_data:string}>>|null};
+export type BrokerDelivery={botId:string;version:string;chatId:string;topicId:number|null;text:string;disablePreview?:true;buttons:Array<Array<{text:string;callback_data:string}>>|null};
 export async function sendBotMessage(message:BrokerDelivery):Promise<{status:'sent'|'retry'|'failed';retryAfterSeconds?:number}> {
  const value=await brokerRequest('/v1/telegram-delivery',message) as {status?:unknown;retryAfterSeconds?:unknown}|null;
  if(!value || !['sent','retry','failed'].includes(value.status as string))throw new Error('delivery unavailable');

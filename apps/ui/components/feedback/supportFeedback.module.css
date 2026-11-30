@@ -1,0 +1,224 @@
+.form {
+  display: grid;
+  gap: .75rem;
+}
+
+.composer {
+  min-width: 0;
+  padding: .5rem;
+  border: 1px solid var(--practice-border);
+  border-radius: var(--practice-radius-dialog);
+  background: var(--practice-surface);
+}
+
+.composer:focus-within {
+  border-color: var(--practice-focus);
+}
+
+.composer textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 5em;
+  padding: .25rem .5rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+}
+
+.toolbar, .actions, .diagnostics label {
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+}
+
+.actions {
+  margin-inline-start: auto;
+}
+
+.actions .send {
+  border-radius: 50%;
+  background: var(--practice-text);
+  color: var(--practice-surface);
+}
+
+.toolbar .micStatus, .waveform {
+  flex: 1;
+  min-width: 0;
+}
+
+.waveform {
+  height: 28px;
+  color: var(--practice-accent);
+}
+
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .375rem .25rem;
+  margin: 0;
+  list-style: none;
+}
+
+.attachments li {
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  max-width: 100%;
+  padding-inline-start: .25rem;
+  border: 1px solid var(--practice-border);
+  border-radius: .5rem;
+}
+
+.attachments li[data-failed="true"] {
+  outline: 2px solid currentColor;
+}
+
+.attachments img {
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: cover;
+  border-radius: .25rem;
+}
+
+.attachments span {
+  min-width: 0;
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--practice-text-caption);
+}
+
+.diagnostics {
+  font-size: var(--practice-text-caption);
+  color: var(--practice-muted);
+}
+
+.diagnostics summary {
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  list-style: none;
+  cursor: pointer;
+  width: fit-content;
+  padding-block: .375rem;
+}
+
+.diagnostics summary::-webkit-details-marker {
+  display: none;
+}
+
+.diagnostics[open] .disclosureArrow {
+  transform: rotate(180deg);
+}
+
+.form code {
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .toolbar button, .attachments button, .diagnostics summary {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem;
+  margin-block-end: .875rem;
+  border-bottom: 1px solid var(--practice-border);
+}
+
+.tabs button {
+  margin-block-end: -1px;
+  padding: .5rem .625rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--practice-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tabs button[aria-selected="true"] {
+  border-bottom-color: var(--practice-accent);
+  color: var(--practice-text);
+  font-weight: 600;
+}
+
+.tabs button:focus-visible {
+  outline: 2px solid var(--practice-focus);
+  outline-offset: -2px;
+}
+
+.receipt {
+  display: flex;
+  align-items: flex-start;
+  gap: .625rem;
+  padding: .875rem;
+  border: 1px solid var(--practice-border);
+  border-radius: var(--practice-radius-dialog);
+  background: var(--practice-surface);
+}
+
+.receipt > svg {
+  flex: none;
+  color: var(--practice-accent);
+}
+
+.receipt > div {
+  min-width: 0;
+}
+
+.receipt p {
+  margin: .25rem 0 .5rem;
+  color: var(--practice-text-secondary);
+}
+
+.receipt code {
+  display: inline-block;
+  padding: .125rem .375rem;
+  border-radius: .25rem;
+  background: var(--practice-surface-subtle);
+  user-select: all;
+}
+
+.historyList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.historyList li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem .75rem;
+  padding: .625rem .25rem;
+  border-bottom: 1px solid var(--practice-border);
+}
+
+.historyList code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.historyList time, .historyEmpty {
+  color: var(--practice-text-secondary);
+}
+
+.historyActions {
+  display: flex;
+  gap: .5rem;
+  margin-block-start: .75rem;
+}

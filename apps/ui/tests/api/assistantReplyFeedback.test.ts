@@ -48,7 +48,7 @@ it.each([{}, { includeHistory: "true" }])("drops chat history without boolean op
 it.each([
   { invalid: [] },
   { invalid: [...history, { question: "Incomplete" }] },
-  { invalid: Array(9).fill(history[0]) },
+  { invalid: [{ ...history[0], suggestions: [{ kind: "unknown", text: "test" }] }] },
 ])(
   "rejects malformed or oversized opted-in history (%j)", async ({ invalid }) => {
     const ref = issueAssistantFeedbackRef("account", "draft", "nl");
@@ -74,4 +74,16 @@ it("rejects a reply reference belonging to another account", async () => {
   const ref = issueAssistantFeedbackRef("another-account", "search", "nl");
   expect((await feedback(ref, { history, includeHistory: true })).status).toBe(400);
   expect(upsert).not.toHaveBeenCalled();
+});
+
+
+it("stores all exchanges and typed suggestions with consent", async () => {
+  const ref = issueAssistantFeedbackRef("account", "draft", "nl");
+  const fullHistory = Array.from({ length: 12 }, (_, index) => ({
+    question: `Question ${index}`, answer: "Draft response",
+    suggestions: [{ kind: "partOfSpeech", text: "expression" }],
+  }));
+  expect((await feedback(ref, { history: fullHistory, includeHistory: true })).status).toBe(200);
+  expect(upsert).toHaveBeenLastCalledWith(expect.objectContaining({ chat_history: fullHistory }),
+    { onConflict: "reply_id" });
 });

@@ -25,6 +25,7 @@ export type SettingsDestinationProps = {
   onTranslationLanguageChange: (language: string | null) => void;
   userEmail: string;
   userId?: string;
+  feedbackOrigin?: string;
   onSignOut: () => void | Promise<void>;
 };
 

@@ -5,7 +5,7 @@ import { defaultTemplates, renderTemplate } from './templates';
 import { notificationDispatchScope } from './dispatchScope';
 import { sendBotMessage } from './secretBroker';
 
-type Event={id:string;kind:'admission-request'|'admission-approved'|'feedback'|'deployment';deploymentStage?:'staging'|'production';deploymentValues?:Record<string,string>;leaseId:string;attempts:number;email:string|null;feedbackId:string|null;admissionStatus:string|null;emailVerified:boolean;templateBody?:string|null;eventId:string;botId:string;secretVersion:string;chatId:string;topicId:number|null;transport:"telegram"|"email"};
+type Event={id:string;kind:'admission-request'|'admission-approved'|'feedback'|'deployment'|'support-request';supportRequestId?:string;deploymentStage?:'staging'|'production';deploymentValues?:Record<string,string>;leaseId:string;attempts:number;email:string|null;feedbackId:string|null;admissionStatus:string|null;emailVerified:boolean;templateBody?:string|null;eventId:string;botId:string;secretVersion:string;chatId:string;topicId:number|null;transport:"telegram"|"email"};
 type Outcome='sent'|'retry'|'failed';
 
 /** Processes one lease; external delivery may succeed even when its receipt is lost. */
@@ -39,7 +39,14 @@ export async function dispatchOne(): Promise<'disabled'|'idle'|Outcome> {
   } else if(event.kind==='admission-request' && event.admissionStatus!=='pending') outcome='sent';
   else {
    const deploymentTemplate=event.deploymentStage==='staging'?'deployment-staging':'deployment-production';
-   const message=event.kind==='deployment' && event.deploymentStage && event.deploymentValues
+   const supportId=event.supportRequestId;
+   const supportTopic=event.topicId;
+   const message=event.kind==='support-request'
+    ? event.transport==='telegram' && typeof supportTopic==='number' && Number.isSafeInteger(supportTopic) && supportTopic>1
+      && typeof supportId==='string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(supportId)
+      ? {botId:event.botId,version:event.secretVersion,chatId:event.chatId,topicId:supportTopic,text:`Новое обращение №${supportId}\n${siteUrl.origin}/admin/reports/?view=support&request=${supportId}`,buttons:null,disablePreview:true as const}
+      : null
+    : event.kind==='deployment' && event.deploymentStage && event.deploymentValues
     ? {botId:event.botId,version:event.secretVersion,chatId:event.chatId,topicId:event.topicId,text:renderTemplate(deploymentTemplate,event.templateBody??defaultTemplates[deploymentTemplate],event.deploymentValues),buttons:null}
     : event.kind==='admission-request' && event.email
     ? {botId:event.botId,version:event.secretVersion,chatId:event.chatId,topicId:event.topicId,text:renderTemplate(event.kind,event.templateBody??defaultTemplates[event.kind],{email:event.email}),buttons:[[{text:'Approve',callback_data:`a_${event.id}`},{text:'Reject',callback_data:`r_${event.id}`}]]}

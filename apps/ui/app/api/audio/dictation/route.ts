@@ -1,7 +1,8 @@
+import { consumeAudioRateLimit } from "@/lib/audio/audioRateLimit";
 import { withAssistantAllowance } from "@/lib/platform/assistantAccess";
 import { NextRequest } from "next/server";
 import {
-  jsonNoStore,
+  getAuthenticatedSupabase, getPlatformServiceSupabase, jsonNoStore,
 } from "@/lib/platform/serverSupabase";
 
 export const dynamic = "force-dynamic";
@@ -28,10 +29,16 @@ function validWav(wav: Buffer) {
   );
 }
 export async function POST(request: NextRequest) {
+  if (request.headers.get("x-dictation-purpose") === "support") {
+    const auth = await getAuthenticatedSupabase(request);
+    if (auth instanceof Response) return auth;
+    if (auth.principal.authKind !== "first_party") return jsonNoStore({ error: "first_party_required" }, 403);
+    return transcribe(request, auth.principal.userId);
+  }
   return withAssistantAllowance(request, "dictation", () => transcribe(request));
 }
 
-async function transcribe(request: NextRequest) {
+async function transcribe(request: NextRequest, supportAccount?: string) {
   const key = process.env.AZURE_SPEECH_KEY,
     region = process.env.AZURE_SPEECH_REGION?.trim();
   if (!key || !region || !/^[a-z0-9]+$/.test(region))
@@ -62,6 +69,17 @@ async function transcribe(request: NextRequest) {
   }
   const audio = Buffer.concat(chunks);
   if (!validWav(audio)) return jsonNoStore({ error: "invalid_audio" }, 400);
+  if (supportAccount) {
+    if (!consumeAudioRateLimit("support-dictation:" + supportAccount, 3).allowed ||
+        !consumeAudioRateLimit("support-dictation:all", 20).allowed) {
+      return jsonNoStore({ error: "rate_limited" }, 429);
+    }
+    const service = getPlatformServiceSupabase();
+    if (service instanceof Response) return service;
+    const quota = await service.supabase.rpc("reserve_support_dictation_v1", { p_user: supportAccount });
+    if (quota.error) return jsonNoStore({ error: "dictation_unavailable" }, 503);
+    if (quota.data !== true) return jsonNoStore({ error: "rate_limited" }, 429);
+  }
   try {
     const endpoint = new URL(
       "https://" +

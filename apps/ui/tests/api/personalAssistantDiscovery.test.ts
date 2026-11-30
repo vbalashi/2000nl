@@ -83,6 +83,7 @@ it.each(["", "eigen keuze"])("only returns a valid headword for an empty draft (
         { kind: "headword", text: "line one\nline two" },
         { kind: "headword", text: "x".repeat(301) },
         { kind: "definition", text: "iemand blijven informeren" },
+        { kind: "partOfSpeech", text: "expression" },
       ],
     }) } }],
   })));
@@ -99,6 +100,7 @@ it.each(["", "eigen keuze"])("only returns a valid headword for an empty draft (
   expect(suggestions).toEqual([
     ...(word ? [] : [{ kind: "headword", text: "op de hoogte houden" }]),
     { kind: "definition", text: "iemand blijven informeren" },
+        { kind: "partOfSpeech", text: "expression" },
   ]);
 });
 
@@ -106,6 +108,7 @@ it.each(["find-meaning", "draft-from-search"])("passes a validated card draft th
   const suggestions = [
     { kind: "headword", text: "soeplepel" },
     { kind: "definition", text: "grote lepel om soep op te scheppen" },
+    { kind: "partOfSpeech", text: "zn" },
   ];
   const response = await discover(["ladle"], { cardDraft: true, suggestions }, intent);
   const reply = await response.json();
@@ -172,4 +175,24 @@ it.each([
   expect(await response.json()).toEqual({ mode: "provider", outOfScope: true, message, suggestions: [] });
   expect(provider).toHaveBeenCalledTimes(1);
   expect(JSON.parse(provider.mock.calls[0][1].body)).not.toHaveProperty("tool_choice");
+});
+
+it.each([
+  ["Russian fields", "дело в шляпе", "Всё получилось.", "expression"],
+  ["missing classification", "op de hoogte houden", "iemand blijven informeren", null],
+])("does not offer a Dutch card draft with %s", async (_, headword, definition, classification) => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+    choices: [{ message: { content: JSON.stringify({
+      message: "Вот вариант.",
+      suggestions: [{ kind: "headword", text: headword },
+        { kind: "definition", text: definition },
+        ...(classification ? [{ kind: "partOfSpeech", text: classification }] : [])],
+    }) } }],
+  })));
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method: "POST",
+    body: JSON.stringify({ word: "", definition: "", question: "Как насчёт русской поговорки?",
+      languageCode: "nl", interfaceLanguage: "ru" }),
+  }));
+  expect((await response.json()).suggestions).toEqual([]);
 });

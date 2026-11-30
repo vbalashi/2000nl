@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "contractId": "2000nl-db-408",
+  "contractId": "2000nl-db-411",
   "rollout": {
     "status": "hold",
-    "coordinationIssue": 229,
-    "requiredMigrationId": 408
+    "coordinationIssue": 156,
+    "requiredMigrationId": 411
   },
   "baseline": {
     "migrationId": 287,
@@ -572,11 +572,26 @@
       "migrationId": 408,
       "file": "db/migrations/408_paddle_checkout_route.sql",
       "sha256": "c2e4509b524e309bf4c0115a54ce132e6285bca7d0e377696f763c578925e924"
+    },
+    {
+      "migrationId": 409,
+      "file": "db/migrations/409_support_requests.sql",
+      "sha256": "03564394713461bcb9eb7a3757f4ec4b100d6f119a0e1b77abe728d6ebe58af4"
+    },
+    {
+      "migrationId": 410,
+      "file": "db/migrations/410_support_telegram.sql",
+      "sha256": "11e97b10a893fc8ec6186184e95b5a354a438b49445429b5984df4b20e3c22bb"
+    },
+    {
+      "migrationId": 411,
+      "file": "db/migrations/411_full_assistant_feedback_chat.sql",
+      "sha256": "9c6b7a898e6055b942858db4dd8ee1a07c9ca7dfcf0feb7104303d5112e5dfc1"
     }
   ],
-  "postflightProbe": "db/deploy-contract/postflight-408.sql",
+  "postflightProbe": "db/deploy-contract/postflight-411.sql",
   "readOnlyPostflightProbe": {
-    "file": "db/deploy-contract/read-only-postflight-408.sql",
-    "sha256": "09c71342e47d23744013b85068ddc62e7afb1e04764bea1dfaa64f59f6e05cc5"
+    "file": "db/deploy-contract/read-only-postflight-411.sql",
+    "sha256": "fa68b6d59ca3f41b25facf6e64797b375ff5ac743e4ae301b89b5d2c189379f2"
   }
 }
