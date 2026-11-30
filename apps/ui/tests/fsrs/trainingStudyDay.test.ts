@@ -1,5 +1,6 @@
 import { Pool } from "pg";
 import { randomUUID } from "crypto";
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   ensureUserWithSettings,
@@ -21,6 +22,17 @@ describeDb("local training study day", () => {
 
   afterAll(async () => {
     await pool.end();
+  });
+
+  test("returns the full stats contract for scoped, default and inaccessible material", async () => {
+    const fixture = new URL("../../../../db/test-fixtures/scoped_training_stats.sql", import.meta.url);
+    const client = await pool.connect();
+    try {
+      await client.query(readFileSync(fixture, "utf8"));
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
   });
 
   test("rolls over at 04:00 in the learner timezone", async () => {
