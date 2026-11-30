@@ -710,7 +710,8 @@
         "publicAnnualPrice": "€60 per jaar",
         "publicPriceDetails": "Prijzen zijn inclusief toepasselijke belastingen. Omrekening naar lokale valuta kan van toepassing zijn.",
         "publicPricingAvailability": "Betaalde abonnementen worden voorbereid en zijn nog niet beschikbaar.",
-        "publicRefundPolicy": "Terugbetalingsbeleid"
+        "publicRefundPolicy": "Terugbetalingsbeleid",
+        "invalidReceipt": "Met dit betalingsbewijs kunnen we je betaling niet meer controleren. Open {settings} en kies {billing} om je abonnement te controleren voordat je opnieuw betaalt."
       },
       "cardSpacing": "Kaartafstand",
       "cardSpacings": {

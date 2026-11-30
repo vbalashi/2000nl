@@ -710,7 +710,8 @@
         "publicAnnualPrice": "€60 в год",
         "publicPriceDetails": "Цены включают применимые налоги. Возможна конвертация в местную валюту.",
         "publicPricingAvailability": "Платные подписки готовятся и пока недоступны.",
-        "publicRefundPolicy": "Политика возвратов"
+        "publicRefundPolicy": "Политика возвратов",
+        "invalidReceipt": "По этой квитанции больше нельзя проверить платёж. Перед повторной оплатой откройте «{settings}» и проверьте подписку в разделе «{billing}»."
       },
       "cardSpacing": "Интервалы карточки",
       "cardSpacings": {

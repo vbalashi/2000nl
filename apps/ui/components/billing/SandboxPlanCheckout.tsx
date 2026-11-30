@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
-import { getUiMessages } from "@/lib/uiMessages";
+import { formatUiMessage, getUiMessages } from "@/lib/uiMessages";
 import { fetchSandboxCatalog } from "@/lib/billing/fetchSandboxCatalog";
 import { prepareSandboxOffer, type SandboxCheckoutSummary } from "@/lib/billing/paddleSandboxClient";
 import { getSandboxCheckoutStatus, startSandboxCheckout } from "@/lib/billing/sandboxTransactionClient";
 import { fetchLiveCatalog } from "@/lib/billing/fetchLiveCatalog";
 import { prepareLiveOffer } from "@/lib/billing/paddleLiveClient";
 import { abandonLiveCheckout, cancelPendingLiveCheckout, getLiveCheckoutStatus, startLiveCheckout } from "@/lib/billing/liveTransactionClient";
-import { readWebsiteCheckout, saveWebsiteCheckout } from "@/lib/billing/websiteCheckoutClient";
+import { InvalidCheckoutReceipt, readWebsiteCheckout, saveWebsiteCheckout } from "@/lib/billing/websiteCheckoutClient";
 import s from "./sandboxPlanCheckout.module.css";
 
 type Plan = "month" | "year";
@@ -59,6 +59,7 @@ export function SandboxPlanCheckout({ language, freeAction, client, mode = "sand
   const frameClass = `paddle-frame-${planGroup.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const heading = useRef<HTMLHeadingElement>(null);
   const checkoutButton = useRef<HTMLButtonElement>(null);
+  const settingsLink = useRef<HTMLAnchorElement>(null);
   const continueTrainingButton = useRef<HTMLButtonElement>(null);
   const region = useRef<HTMLElement>(null);
   const restoreFocus = useRef(false);
@@ -77,7 +78,7 @@ export function SandboxPlanCheckout({ language, freeAction, client, mode = "sand
   const [summary, setSummary] = useState<SandboxCheckoutSummary | null>(null);
   const [phase, setPhase] = useState<CheckoutPhase>("selectable");
   const [frameClosed, setFrameClosed] = useState(false);
-  const [paymentStatus, setPaymentStatus] = useState<"completed" | "canceled" | "pending" | "statusError" | null>(null);
+  const [paymentStatus, setPaymentStatus] = useState<"completed" | "canceled" | "pending" | "statusError" | "invalidReceipt" | null>(null);
   const busy = useRef(false);
   const mounted = useRef(false);
   const checkoutSession = useRef<ReturnType<Offer["open"]> | null>(null);
@@ -87,8 +88,9 @@ export function SandboxPlanCheckout({ language, freeAction, client, mode = "sand
     paymentStatus !== "completed" && paymentStatus !== "canceled";
 
   useLayoutEffect(() => {
+    // Paddle can lock dismissal and the receipt request can settle before React renders the locked state.
     onDismissLockChange?.(awaitingVerification);
-  }, [awaitingVerification, onDismissLockChange]);
+  }, [awaitingVerification, onDismissLockChange, transaction]);
 
   useEffect(() => {
     mounted.current = true;
@@ -111,6 +113,16 @@ export function SandboxPlanCheckout({ language, freeAction, client, mode = "sand
     });
     return () => controller.abort();
   }, [attempt, checkoutClient]);
+
+  const handleVerificationError = useCallback((error: unknown) => {
+    if (!mounted.current) return;
+    if (error instanceof InvalidCheckoutReceipt) {
+      setTransaction(null);
+      setPaymentStatus("invalidReceipt");
+    } else {
+      setPaymentStatus("statusError");
+    }
+  }, []);
 
   useEffect(() => {
     if (!offer || !region.current || !transaction) return;
@@ -156,7 +168,7 @@ export function SandboxPlanCheckout({ language, freeAction, client, mode = "sand
                   setTransaction(null);
                   setPaymentStatus(null);
                 } else setPaymentStatus("pending");
-              }).catch(() => { if (mounted.current) setPaymentStatus("statusError"); })
+              }).catch(handleVerificationError)
                 .finally(() => { if (mounted.current) setCheckoutBusy(false); });
             }
           } else {
@@ -180,7 +192,7 @@ export function SandboxPlanCheckout({ language, freeAction, client, mode = "sand
       checkoutSession.current?.dispose();
       checkoutSession.current = null;
     };
-  }, [checkoutClient, frameClass, offer, onDismissLockChange, transaction]);
+  }, [checkoutClient, frameClass, handleVerificationError, offer, onDismissLockChange, transaction]);
 
   useEffect(() => {
     if (!transaction && restoreFocus.current) {
@@ -191,6 +203,7 @@ export function SandboxPlanCheckout({ language, freeAction, client, mode = "sand
 
   useEffect(() => {
     if (paymentStatus === "completed") continueTrainingButton.current?.focus();
+    if (paymentStatus === "invalidReceipt") settingsLink.current?.focus();
   }, [paymentStatus]);
 
   async function cancelPendingCheckout() {
@@ -257,12 +270,29 @@ export function SandboxPlanCheckout({ language, freeAction, client, mode = "sand
         statusVerified.current = status === "completed" || status === "canceled";
         setPaymentStatus(status);
       }
-    } catch {
-      if (mounted.current) setPaymentStatus("statusError");
+    } catch (error) {
+      handleVerificationError(error);
     } finally {
       busy.current = false;
       if (mounted.current) setCheckoutBusy(false);
     }
+  }
+
+  if (paymentStatus === "invalidReceipt") {
+    return (
+      <section className={s.offer}>
+        <p className={s.notice} role="status">{formatUiMessage(copy.invalidReceipt, {
+          settings: messages.navigation.settings,
+          billing: messages.settings.billing,
+        })}</p>
+        <a ref={settingsLink} className={s.secondary} href="/?destination=settings" target="_blank" rel="noopener">
+          {messages.navigation.settings}
+        </a>
+        {onContinueTraining && <button type="button" className={s.primary} onClick={onContinueTraining}>
+          {messages.trainingOverview.continue}
+        </button>}
+      </section>
+    );
   }
 
   const terms = copy[plan === "month" ? "monthlyTerms" : "yearlyTerms"];

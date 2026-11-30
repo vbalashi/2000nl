@@ -710,7 +710,8 @@
         "publicAnnualPrice": "€60 per year",
         "publicPriceDetails": "Prices include applicable sales tax. Local currency conversion may apply.",
         "publicPricingAvailability": "Paid subscriptions are being prepared and are not yet available.",
-        "publicRefundPolicy": "Refund policy"
+        "publicRefundPolicy": "Refund policy",
+        "invalidReceipt": "This receipt can no longer confirm your payment. Open {settings} and choose {billing} to check your subscription before paying again."
       },
       "cardSpacing": "Card spacing",
       "cardSpacings": {
