@@ -94,8 +94,11 @@ try:
         raise RuntimeError('Unexpected network ID')
     validate_network(json.loads(output('docker', 'network', 'inspect', network_id))[0], network_id, project)
     project_started = True
+    # This smoke uses Auth, PostgREST and Postgres through Kong. Keep
+    # optional containers out of its strictly owned network inventory.
+    excluded = 'storage-api,imgproxy,studio,postgres-meta,realtime,edge-runtime,logflare,vector,supavisor,mailpit'
     with (tmp / 'start.log').open('w') as log:
-        run('supabase', '--workdir', str(tmp), '--network-id', network, 'start', stdout=log, stderr=log)
+        run('supabase', '--workdir', str(tmp), '--network-id', network, 'start', '-x', excluded, stdout=log, stderr=log)
     startup_confirmed = True
     owned, details = inventory(project, network_id)
     if not owned[0] or not owned[1]:

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const auth = vi.hoisted(() => vi.fn());
 const rpc = vi.hoisted(() => vi.fn());
+const routeRpc = vi.hoisted(() => vi.fn());
 const accessRpc = vi.hoisted(() => vi.fn());
 const termsEnabled = vi.hoisted(() => vi.fn());
 const accepted = vi.hoisted(() => vi.fn());
@@ -8,7 +9,7 @@ vi.mock("@/lib/legal/managedTerms", () => ({ managedTermsEnabled: termsEnabled }
 vi.mock("@/lib/legal/serviceTerms", () => ({ hasAcceptedTerms: accepted }));
 vi.mock("@/lib/platform/serverSupabase", () => ({
   getAuthenticatedUserSupabase: auth,
-  getPlatformServiceSupabase: () => ({ supabase: { rpc } }),
+  getPlatformServiceSupabase: () => ({ supabase: { rpc: (name: string, ...args: unknown[]) => name === "read_paddle_checkout_route_v1" ? routeRpc() : rpc(name, ...args) } }),
   jsonNoStore: (payload: unknown, status = 200) => Response.json(payload, { status }),
 }));
 import { GET as getCatalog } from "@/app/api/billing/live/route";
@@ -24,6 +25,7 @@ const request = (body: object) => new Request("http://localhost/api/billing/live
 beforeEach(() => {
   auth.mockReset().mockResolvedValue({ user: { id: crypto.randomUUID() }, supabase: { rpc: accessRpc } });
   accessRpc.mockReset().mockResolvedValue({ data: { active: false }, error: null });
+  routeRpc.mockReset().mockResolvedValue({ data: "app", error: null });
   termsEnabled.mockReset().mockReturnValue(true);
   accepted.mockReset().mockReturnValue(true);
   rpc.mockReset().mockImplementation(async (name: string) => (name === liveClaim || name === "claim_paddle_live_checkout")
@@ -123,6 +125,33 @@ describe("live checkout binding", () => {
       p_transaction: txn, p_user: userId, p_claim: payload.custom_data.checkout_claim,
     });
   });
+  it("returns only the configured website link and keeps that route on a later resume", async () => {
+    vi.stubEnv("PADDLE_LIVE_WEBSITE_CHECKOUT_URL", "https://dilum.io/checkout/");
+    const url = "https://dilum.io/checkout/?_ptxn=" + txn;
+    routeRpc.mockResolvedValueOnce({ data: "website" });
+    api.mockResolvedValueOnce(Response.json({ data: { id: txn, status: "draft", checkout: { url } } }));
+    expect(await (await POST(request({ plan: "month" }))).json()).toMatchObject({ transactionId: txn, url });
+    expect(JSON.parse(api.mock.calls[0][1].body)).toMatchObject({
+      checkout: { url: "https://dilum.io/checkout/" }, custom_data: { checkout_route: "website" },
+    });
+
+    vi.spyOn(Date, "now").mockReturnValueOnce(Date.now() + 3001);
+    rpc.mockResolvedValue({ data: { status: "resume", transactionId: txn, priceId: month }, error: null });
+    api.mockResolvedValueOnce(Response.json({ data: {
+      id: txn, status: "draft", collection_mode: "automatic", items: [{ price: { id: month }, quantity: 1 }],
+      custom_data: { checkout_route: "website" }, checkout: { url },
+    } }));
+    expect(await (await POST(request({ plan: "month" }))).json()).toMatchObject({ transactionId: txn, url });
+  });
+
+  it("rejects a missing external destination before claiming or contacting Paddle", async () => {
+    routeRpc.mockResolvedValueOnce({ data: "website" });
+    vi.stubEnv("PADDLE_LIVE_WEBSITE_CHECKOUT_URL", "https://untrusted.example/checkout/");
+    expect((await POST(request({ plan: "month" }))).status).toBe(503);
+    expect(api).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalledWith(liveClaim, expect.anything());
+  });
+
   it("does not return a transaction if its ownership cannot be persisted", async () => {
     rpc.mockImplementation(async (name: string) => name === liveClaim
       ? { data: { status: "claimed" }, error: null } : { error: { message: "private" } });

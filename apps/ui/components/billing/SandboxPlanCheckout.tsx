@@ -9,6 +9,7 @@ import { getSandboxCheckoutStatus, startSandboxCheckout } from "@/lib/billing/sa
 import { fetchLiveCatalog } from "@/lib/billing/fetchLiveCatalog";
 import { prepareLiveOffer } from "@/lib/billing/paddleLiveClient";
 import { abandonLiveCheckout, cancelPendingLiveCheckout, getLiveCheckoutStatus, startLiveCheckout } from "@/lib/billing/liveTransactionClient";
+import { readWebsiteCheckout, saveWebsiteCheckout } from "@/lib/billing/websiteCheckoutClient";
 import s from "./sandboxPlanCheckout.module.css";
 
 type Plan = "month" | "year";
@@ -210,8 +211,18 @@ export function SandboxPlanCheckout({ language, freeAction, client, mode = "sand
     setCheckoutBusy(true);
     setRecoveryNotice(null);
     try {
+      const saved = readWebsiteCheckout();
+      if (saved?.mode === mode) {
+        window.location.assign("/billing/return");
+        return;
+      }
       const next = await checkoutClient.start(plan);
       if (!mounted.current) return;
+      if (next.url) {
+        saveWebsiteCheckout({ ...next, url: next.url, mode });
+        window.location.assign(next.url);
+        return;
+      }
       statusVerified.current = false;
       abandonRequested.current = false;
       setSummary(null);
