@@ -1,17 +1,17 @@
 /** @vitest-environment node */
 import { beforeEach, expect, it, vi } from "vitest";
-import { POST } from "@/app/api/feedback/support/route";
+import { GET, POST } from "@/app/api/feedback/support/route";
 
 const storage = vi.hoisted(() => ({
   upload: vi.fn(), remove: vi.fn(), rpc: vi.fn(), receipt: vi.fn(),
-  account: vi.fn(), auth: vi.fn(),
+  account: vi.fn(), auth: vi.fn(), select: vi.fn(),
 }));
 vi.mock("@/lib/platform/serverSupabase", () => ({
   getAuthenticatedSupabase: storage.auth,
   getPlatformServiceSupabase: () => ({
     supabase: {
       storage: { from: () => storage },
-      from: () => ({ select: () => ({ eq: () => ({ eq: storage.account }) }) }),
+      from: () => ({ select: storage.select }),
       rpc: storage.rpc,
     },
   }),
@@ -42,6 +42,7 @@ function send(edit?: (form: FormData) => void) {
 beforeEach(() => {
   vi.resetAllMocks();
   storage.auth.mockResolvedValue({ principal: { userId: "verified-user", authKind: "first_party" } });
+  storage.select.mockImplementation(() => ({ eq: () => ({ eq: storage.account }) }));
   storage.account.mockReturnValue({ maybeSingle: storage.receipt });
   storage.receipt.mockResolvedValue({ data: null, error: null });
   storage.rpc.mockResolvedValue({ data: id, error: null });
@@ -100,4 +101,20 @@ it("rejects connected clients before reading the form", async () => {
   storage.auth.mockResolvedValue({ principal: { userId: "connected", authKind: "connected_client" } });
   expect((await send()).status).toBe(403);
   expect(storage.rpc).not.toHaveBeenCalled();
+});
+
+it("lists only IDs and dates authorized by the server-verified account", async () => {
+  const item = { id, created_at: "2026-11-30T12:00:00Z" };
+  const query = {
+    eq: vi.fn().mockReturnThis(),
+    gt: vi.fn().mockReturnThis(),
+    order: vi.fn().mockReturnThis(),
+    range: vi.fn().mockResolvedValue({ data: [item], error: null }),
+  };
+  storage.select.mockReturnValue(query);
+  const response = await GET(new Request("http://localhost/api/feedback/support?page=2&user_id=untrusted"));
+  expect(await response.json()).toEqual({ items: [item], hasNext: false });
+  expect(storage.select).toHaveBeenCalledWith("id,created_at");
+  expect(query.eq).toHaveBeenCalledWith("user_id", "verified-user");
+  expect(query.range).toHaveBeenCalledWith(25, 50);
 });

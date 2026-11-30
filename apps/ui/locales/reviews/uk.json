@@ -2111,5 +2111,13 @@
   "ui.supportFeedback.fileFailed": {"source":"Check the highlighted attachment or remove it and try again.","translationHash":"6c393fa7c4cc4e27d3a56850c848e2cca302d78a04c19f5eeaafd75c3121e55e"},
   "ui.supportFeedback.deviceDetails": {"source":"Browser and operating system, screen and window size, language, time zone, connection state, app version and previous section.","translationHash":"24df77dc5727be6712640733ffa587f22b52b644c59034df1c9b918ae6439e3d"},
   "ui.supportFeedback.fromFiles": {"source":"Files","translationHash":"a4a5a52192f9cbae53c6820968341b26568da28972cf9f3cd096edc1be571a05"},
-  "ui.supportFeedback.fromPhotos": {"source":"Photo library","translationHash":"d8e306e2633f68990a81d2623bd547a52493563b88047e8e9317be34405b5c68"}
+  "ui.supportFeedback.fromPhotos": {"source":"Photo library","translationHash":"d8e306e2633f68990a81d2623bd547a52493563b88047e8e9317be34405b5c68"},
+  "ui.supportFeedback.history": {"source":"My requests","translationHash":"2b0bbedaf8402977119cef5f54d9c474f9e0d645ec0adc7d8e608808ac44f4c8"},
+  "ui.supportFeedback.historyLoading": {"source":"Loading requests…","translationHash":"c83ef0da85b991362a9e72a903f94208fb53b8ed4bfe66e43de883fda7f0a2cc"},
+  "ui.supportFeedback.historyFailed": {"source":"Could not load your requests.","translationHash":"590474ec6361873e30f096c61a697f069a24c5a74d5cec46413979c7f4149b65"},
+  "ui.supportFeedback.historyRetry": {"source":"Try again","translationHash":"867469888f882902637b4bdd67b98b6b638196404d75095cc96d0198e80dc183"},
+  "ui.supportFeedback.historyEmpty": {"source":"You haven’t sent any feedback yet.","translationHash":"15de92221fbca109f77dde2577f94d13dff0737777fbf361db83fbae9656cb21"},
+  "ui.supportFeedback.historyPrevious": {"source":"Previous","translationHash":"1a9fb1f3cf8e189a74acd6849678ed4bdf80fde41ed2f9c35a85550b0e3586fa"},
+  "ui.supportFeedback.historyNext": {"source":"Next","translationHash":"daaeb49d11b701e352c8c2352d318cba558ec7efed1f41f2382b3666c4fa6090"},
+  "ui.supportFeedback.receiptDetails": {"source":"We’ll review your feedback. You can refer to it by this ID.","translationHash":"880b13f016eda6531003e56cdbe0cba5b60ce99d123965a843ccb472c02a452f"}
 }

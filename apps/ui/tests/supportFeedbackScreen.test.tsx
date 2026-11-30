@@ -46,3 +46,21 @@ it("lets a learner edit dictation, turn off diagnostics, and retry with the same
   expect(second.get("id")).toBe(first.get("id"));
   expect(description).toHaveValue("");
 });
+
+it("shows a dated receipt in My requests and preserves an unfinished draft across tabs", async () => {
+  const id = "e3b131ed-7ab1-4ad7-b614-82d257a83654";
+  const request = vi.fn().mockResolvedValue(Response.json({
+    items: [{ id, created_at: "2026-11-30T12:00:00Z" }], hasNext: false,
+  }));
+  vi.stubGlobal("fetch", request);
+  render(<SupportFeedback language="en" userId="account" email="learner@example.test" visible />);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Unfinished draft" } });
+  const history = screen.getByRole("tab", { name: "My requests" });
+  fireEvent.click(history);
+  expect(history).toHaveAttribute("aria-selected", "true");
+  expect(await screen.findByText(id)).toBeVisible();
+  expect(screen.getByText("Nov 30, 2026")).toBeVisible();
+  expect(request).toHaveBeenCalledWith("/api/feedback/support?page=1", expect.objectContaining({ headers: expect.anything() }));
+  fireEvent.keyDown(history, { key: "ArrowLeft" });
+  expect(screen.getByRole("textbox")).toHaveValue("Unfinished draft");
+});

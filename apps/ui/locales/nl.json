@@ -1330,7 +1330,15 @@
       "fileFailed": "Controleer de gemarkeerde bijlage of verwijder deze en probeer het opnieuw.",
       "deviceDetails": "Browser en besturingssysteem, scherm- en venstergrootte, taal, tijdzone, verbindingsstatus, appversie en vorig onderdeel.",
       "fromFiles": "Bestanden",
-      "fromPhotos": "Fotobibliotheek"
+      "fromPhotos": "Fotobibliotheek",
+      "history": "Mijn meldingen",
+      "historyLoading": "Meldingen laden…",
+      "historyFailed": "Je meldingen konden niet worden geladen.",
+      "historyRetry": "Opnieuw proberen",
+      "historyEmpty": "Je hebt nog geen feedback verstuurd.",
+      "historyPrevious": "Vorige",
+      "historyNext": "Volgende",
+      "receiptDetails": "We bekijken je feedback. Met dit ID kun je ernaar verwijzen."
     }
   },
   "wordDetails": {

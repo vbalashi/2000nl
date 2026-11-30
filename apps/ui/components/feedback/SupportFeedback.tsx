@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowUp, Check, ChevronDown, File, Image as ImageIcon, Info, Mic, Paperclip, X } from "lucide-react";
+import React, { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { ArrowUp, Check, CircleCheck, ChevronDown, File, Image as ImageIcon, Info, Mic, Paperclip, X } from "lucide-react";
 import { ActionMenu } from "@/components/practice/ui/ActionMenu";
 import { IconAction } from "@/components/practice/ui/IconAction";
 import { DictationWaveform } from "@/lib/audio/DictationWaveform";
@@ -12,6 +12,7 @@ import { useAzureDictation } from "@/lib/audio/useAzureDictation";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { authenticatedJsonHeaders } from "@/lib/platform/platformV2Http";
 import { getUiMessages } from "@/lib/uiMessages";
+import { SupportFeedbackHistory } from "./SupportFeedbackHistory";
 import styles from "./supportFeedback.module.css";
 
 const accept = ["image/png", "image/jpeg", "image/webp"];
@@ -52,6 +53,11 @@ export function SupportFeedback({ language, userId, email, origin, visible }: {
   language: OnboardingLanguage; userId: string; email: string; origin?: string; visible: boolean;
 }) {
   const copy = getUiMessages(language).supportFeedback;
+  const tabGroup = useId();
+  const [tab, setTab] = useState<"compose" | "history">("compose");
+  const composing = tab === "compose";
+  const historyTab = useRef<HTMLButtonElement>(null);
+  const composeTab = useRef<HTMLButtonElement>(null);
   const speech = getInterfaceCatalog(language).features.dictation;
   const [pickerAnchor, setPickerAnchor] = useState<HTMLButtonElement | null>(null);
   const filesInput = useRef<HTMLInputElement>(null);
@@ -68,11 +74,11 @@ export function SupportFeedback({ language, userId, email, origin, visible }: {
   const mic = useAzureDictation(text => setDescription(value => [value, text].filter(Boolean).join(" ").slice(0, descriptionLimit)), () => setDictationExhausted(true), userId);
   const cancelDictation = mic.cancel;
   useEffect(() => {
-    if (!visible) {
+    if (!visible || !composing) {
       cancelDictation();
       setPickerAnchor(null);
     }
-  }, [cancelDictation, visible]);
+  }, [cancelDictation, composing, visible]);
   useEffect(() => () => submission.current?.controller?.abort(), []);
 
   function addFiles(files: File[]) {
@@ -128,6 +134,21 @@ export function SupportFeedback({ language, userId, email, origin, visible }: {
 
   return (
     <SettingsPanel title={copy.title}>
+      <div className={styles.tabs} role="tablist" aria-label={copy.title} onKeyDown={event => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === "Home" ? "compose" : event.key === "End" ? "history" : composing ? "history" : "compose";
+        setTab(next);
+        (next === "compose" ? composeTab : historyTab).current?.focus();
+      }}>
+        <button ref={composeTab} type="button" role="tab" id={`${tabGroup}-compose-tab`}
+          tabIndex={composing ? 0 : -1} aria-selected={composing} aria-controls={`${tabGroup}-compose`}
+          onClick={() => setTab("compose")}>{copy.send}</button>
+        <button ref={historyTab} type="button" role="tab" id={`${tabGroup}-history-tab`}
+          tabIndex={composing ? -1 : 0} aria-selected={!composing} aria-controls={`${tabGroup}-history`}
+          onClick={() => setTab("history")}>{copy.history}</button>
+      </div>
+      <div role="tabpanel" id={`${tabGroup}-compose`} aria-labelledby={`${tabGroup}-compose-tab`} hidden={!composing}>
       <form className={styles.form} onSubmit={send} onPaste={event => {
         const files = Array.from(event.clipboardData.files);
         if (files.length) {
@@ -202,8 +223,19 @@ export function SupportFeedback({ language, userId, email, origin, visible }: {
           {includeDiagnostics && <p>{copy.deviceDetails}</p>}
         </details>
         {error && <p role="alert">{copy[error]}</p>}
-        {receipt && <p role="status">{copy.accepted} <code>{receipt}</code></p>}
+        {receipt && <div className={styles.receipt} role="status">
+          <CircleCheck size={20} aria-hidden="true" />
+          <div>
+            <strong>{copy.accepted}</strong>
+            <p>{copy.receiptDetails}</p>
+            <code>{receipt}</code>
+          </div>
+        </div>}
       </form>
+      </div>
+      <div role="tabpanel" id={`${tabGroup}-history`} aria-labelledby={`${tabGroup}-history-tab`} hidden={composing} tabIndex={0}>
+        {!composing && visible && <SupportFeedbackHistory key={receipt} language={language} userId={userId} />}
+      </div>
     </SettingsPanel>
   );
 }

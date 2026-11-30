@@ -116,3 +116,26 @@ export async function POST(request: Request) {
   const receipt = await findReceipt();
   return receipt.data ? jsonNoStore({ id }) : jsonNoStore({ error: "feedback_unavailable" }, 503);
 }
+
+export async function GET(request: Request) {
+  const auth = await getAuthenticatedSupabase(request);
+  if (auth instanceof Response) return auth;
+  if (auth.principal.authKind !== "first_party") return jsonNoStore({ error: "first_party_required" }, 403);
+
+  const page = Number(new URL(request.url).searchParams.get("page") ?? "1");
+  if (!Number.isInteger(page) || page < 1 || page > 10000) return jsonNoStore({ error: "invalid_page" }, 400);
+
+  const service = getPlatformServiceSupabase();
+  if (service instanceof Response) return service;
+  const size = 25;
+  const offset = (page - 1) * size;
+  const { data, error } = await service.supabase.from("support_requests")
+    .select("id,created_at")
+    .eq("user_id", auth.principal.userId)
+    .gt("expires_at", new Date().toISOString())
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(offset, offset + size);
+  if (error) return jsonNoStore({ error: "feedback_unavailable" }, 503);
+  return jsonNoStore({ items: data.slice(0, size), hasNext: data.length > size });
+}

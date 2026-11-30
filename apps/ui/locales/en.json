@@ -1330,7 +1330,15 @@
       "fileFailed": "Check the highlighted attachment or remove it and try again.",
       "deviceDetails": "Browser and operating system, screen and window size, language, time zone, connection state, app version and previous section.",
       "fromFiles": "Files",
-      "fromPhotos": "Photo library"
+      "fromPhotos": "Photo library",
+      "history": "My requests",
+      "historyLoading": "Loading requests…",
+      "historyFailed": "Could not load your requests.",
+      "historyRetry": "Try again",
+      "historyEmpty": "You haven’t sent any feedback yet.",
+      "historyPrevious": "Previous",
+      "historyNext": "Next",
+      "receiptDetails": "We’ll review your feedback. You can refer to it by this ID."
     }
   },
   "wordDetails": {
