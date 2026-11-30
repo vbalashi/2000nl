@@ -2275,7 +2275,7 @@
       "mergeDraft": "Merge into draft",
       "previousSaveConfirmed": "Your previous save was confirmed. This is the current article.",
       "previousSaveUnknown": "Your previous save has not been confirmed. Check this version before saving again.",
-      "mixedHeader": "This article contains different headers. Split its meanings before changing their shared header."
+      "mixedHeader": "This change to the article header is incompatible with some meanings. Choose another value or move those meanings to a separate article."
     },
     "personalAssistant": {
       "context": "Article context",

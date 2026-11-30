@@ -2275,7 +2275,7 @@
       "mergeDraft": "Samenvoegen met concept",
       "previousSaveConfirmed": "Je vorige wijziging is opgeslagen. Dit is de huidige versie.",
       "previousSaveUnknown": "Je vorige wijziging is nog niet bevestigd. Controleer deze versie voordat je opnieuw opslaat.",
-      "mixedHeader": "Dit artikel bevat verschillende koppen. Splits de betekenissen voordat je de gedeelde kop wijzigt."
+      "mixedHeader": "Deze wijziging in de artikelkop past niet bij alle betekenissen. Kies een andere waarde of verplaats die betekenissen naar een apart artikel."
     },
     "personalAssistant": {
       "context": "Artikelcontext",

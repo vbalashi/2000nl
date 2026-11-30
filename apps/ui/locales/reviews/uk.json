@@ -2129,5 +2129,5 @@
   "features.personalCard.mergeDraft": {"source":"Merge into draft","translationHash":"bd9cdefc37f4306d792963b148ba0f9b9dbb7ba629374ddbe3e7d2864e59477a"},
   "features.personalCard.previousSaveUnknown": {"source":"Your previous save has not been confirmed. Check this version before saving again.","translationHash":"991e31c483ef1d855b85fb310d166647ea136ca65222e4c8f65beff6dccb728d"},
   "features.personalCard.previousSaveConfirmed": {"source":"Your previous save was confirmed. This is the current article.","translationHash":"f66691c24dd1a605bc74503e0239f2c659d98582ead9445c3bf289f788919ee8"},
-  "features.personalCard.mixedHeader": {"source":"This article contains different headers. Split its meanings before changing their shared header.","translationHash":"07730806bbaa8da068587d7ee67eee2c26081a6c92bfcddd14921dceba570777"}
+  "features.personalCard.mixedHeader": {"source":"This change to the article header is incompatible with some meanings. Choose another value or move those meanings to a separate article.","translationHash":"2f86cb20cbf7b25610befac74f83dd511bf0f7dd88f1050924ef3f2b0b639dd4"}
 }
