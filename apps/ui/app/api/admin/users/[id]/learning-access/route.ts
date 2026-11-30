@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+const premiumSourceKinds = new Set(["admin", "legacy", "manual", "paddle_live", "paddle_sandbox"]);
 const errorStatuses = {
   invalid_request: 400,
   forbidden: 403,
@@ -48,15 +49,18 @@ export async function GET(request: Request, context: Context) {
     });
     const failure = rpcFailure(data, error);
     if (failure) return failure;
-    const { premium, manualUntil, aiRepliesRemaining, dictationsRemaining, groups } = data;
+    const { premium, manualUntil, premiumSources, aiRepliesRemaining, dictationsRemaining, groups } = data;
     if (typeof premium !== "boolean" || !(manualUntil === null || isDate(manualUntil)) ||
         !isCount(aiRepliesRemaining) || !isCount(dictationsRemaining) || !Array.isArray(groups) ||
+        !Array.isArray(premiumSources) || premiumSources.some(item => !premiumSourceKinds.has(item?.source) ||
+          (item.source === "admin" || item.source === "legacy" ? item.validUntil !== null : !isDate(item.validUntil))) ||
         groups.some(group => !isUUID(group?.id) || typeof group.name !== "string")) {
       return reply({ error: "unavailable" }, 503);
     }
     const canManage = principal.permissions.includes("owner") || principal.permissions.includes("entitlements.manage");
     return reply({
       premium, manualUntil, aiRepliesRemaining, dictationsRemaining,
+      premiumSources: premiumSources.map(({ source, validUntil }) => ({ source, validUntil })),
       groups: canManage ? groups.map(({ id, name }) => ({ id, name })) : [],
     });
   } catch (error) {
