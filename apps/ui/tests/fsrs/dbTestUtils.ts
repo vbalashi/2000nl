@@ -148,7 +148,13 @@ export async function ensureAuthSchema(pool: Pool) {
       email text,
       created_at timestamptz default now(),
       last_sign_in_at timestamptz,
-      email_confirmed_at timestamptz
+      email_confirmed_at timestamptz,
+      deleted_at timestamptz,
+      raw_app_meta_data jsonb
+    );
+    create table if not exists auth.identities (
+      id uuid primary key default gen_random_uuid(),
+      user_id uuid not null references auth.users(id) on delete cascade
     );
 
     -- Create private schema

@@ -63,12 +63,14 @@ export async function readAdminAuditEvents(input: {
   action?: string;
   since?: string;
   before: string;
+  includeChanges?: boolean;
 }) {
   const supabase = createAdminServiceClient();
   const from = (input.page - 1) * input.pageSize;
+  const fields = "id,created_at,operator_user_id,action,outcome,target_type,target_id,request_id,client_ip,user_agent";
   let query = supabase
     .from("admin_audit_events")
-    .select("id,created_at,operator_user_id,action,outcome,target_type,target_id,request_id,client_ip,user_agent")
+    .select(input.includeChanges ? fields + ",change_details" : fields)
     .lt("created_at", input.before)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
@@ -77,7 +79,7 @@ export async function readAdminAuditEvents(input: {
   if (input.since) query = query.gte("created_at", input.since);
   const { data, error } = await query;
   if (error) throw new Error("Admin journal could not be loaded");
-  const rows = (data ?? []) as AdminAuditRow[];
+  const rows = (data ?? []) as unknown as Parameters<typeof projectAdminAuditEvent>[0][];
   const pageRows = rows.slice(0, input.pageSize);
   return {
     items: pageRows

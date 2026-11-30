@@ -3,6 +3,8 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { adminErrorResponse, requireAdmin } from "@/lib/admin/adminAccess";
 import { writeAdminAuditEvent } from "@/lib/admin/adminAuditRepository";
+import { createAdminServiceClient } from "@/lib/admin/adminServerClient";
+import { qaRemovalEnabled } from "@/lib/admin/learnerConfiguration";
 import { getAdminUser } from "@/lib/admin/userRepository";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +47,14 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         requestId: principal.requestId,
         context: principal.clientContext,
       });
-      return NextResponse.json(user, {
+      let qaRemovalAvailable = false;
+      if (principal.permissions.includes("owner") && qaRemovalEnabled(request)) {
+        const eligibility = await createAdminServiceClient().rpc("admin_qa_removal_available_v1", {
+          p_operator: principal.userId, p_user: id,
+        });
+        qaRemovalAvailable = !eligibility.error && eligibility.data === true;
+      }
+      return NextResponse.json({ ...user, ...(qaRemovalAvailable ? { qaRemovalAvailable } : {}) }, {
         headers: { "Cache-Control": "private, no-store, max-age=0", Vary: "Cookie" },
       });
     } catch {
