@@ -1,4 +1,4 @@
-import { parseCheckoutStart, type CheckoutStart } from "./websiteCheckoutClient";
+import { InvalidCheckoutReceipt, parseCheckoutStart, type CheckoutStart } from "./websiteCheckoutClient";
 import { authenticatedJsonHeaders } from "@/lib/platform/platformV2Http";
 
 type Plan = "month" | "year";
@@ -11,7 +11,13 @@ async function requestTransaction(body: { plan: Plan } | { receipt: string } | {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(12000),
   });
-  if (!response.ok) throw new Error("live_transaction_unavailable");
+  if (!response.ok) {
+    if ("receipt" in body && response.status === 400 &&
+        (await response.json().catch(() => null))?.error === "invalid_receipt") {
+      throw new InvalidCheckoutReceipt("invalid_receipt");
+    }
+    throw new Error("live_transaction_unavailable");
+  }
   return response.json();
 }
 

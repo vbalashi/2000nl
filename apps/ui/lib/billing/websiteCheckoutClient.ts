@@ -1,6 +1,8 @@
 export type CheckoutStart = { transactionId: string; receipt: string; url?: string };
 export type WebsiteCheckout = CheckoutStart & { url: string; mode: "live" | "sandbox" };
 
+export class InvalidCheckoutReceipt extends Error {}
+
 const key = "2000nl:website-checkout";
 
 export function parseCheckoutStart(value: CheckoutStart): CheckoutStart {
