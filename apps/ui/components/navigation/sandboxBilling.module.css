@@ -137,6 +137,7 @@
   background: transparent;
   color: var(--practice-text);
   text-align: start;
+  text-decoration: none;
   cursor: pointer;
 }
 
