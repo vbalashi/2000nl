@@ -214,6 +214,10 @@ function TrainingScreenContent({
     .NEXT_PUBLIC_TRAINING_TODAY_SETUP_V1 === "true",
 }: Props) {
   useEffect(() => startTrainingDiagnostics(user.id, () => authenticatedJsonHeaders(user.id)), [user.id]);
+  const feedbackOrigin = useRef<string>();
+  useEffect(() => {
+    if (destination !== "settings") feedbackOrigin.current = destination;
+  }, [destination]);
   const {
     transitionId: initialTransitionId,
     interfaceLanguage: initialInterfaceLanguage,
@@ -2660,6 +2664,7 @@ function TrainingScreenContent({
         onThemeChange={setTheme}
         onInterfaceLanguageChange={saveOnboardingLanguageChoice}
         onTranslationLanguageChange={setTranslationLang}
+        feedbackOrigin={feedbackOrigin.current}
         userEmail={user.email ?? ""}
         userId={user.id}
         onSignOut={handleSignOut}

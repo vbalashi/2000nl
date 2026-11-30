@@ -18,3 +18,9 @@ it.each(['/admin/reports/', '/admin/reports'])('returns notification managers on
  expect(reportReturnPath(path+'?view=notifications','https://example.test',['notifications.manage'])).toBe(path+'?view=notifications');
  expect(reportReturnPath(path+'?feedback=123','https://example.test',['notifications.manage'])).toBeNull();
 });
+
+it.each(["support&request=123", "assistant-feedback&reply=123"])("returns owners to %s after login", view => {
+  const target = "/admin/reports/?view=" + view;
+  expect(reportReturnPath(target, "https://example.test", ["owner"])).toBe(target);
+  expect(reportReturnPath(target, "https://example.test", ["feedback.read"])).toBeNull();
+});

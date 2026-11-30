@@ -1,0 +1,186 @@
+"use client";
+
+import React, { useEffect, useRef, useState, type FormEvent } from "react";
+import { Mic } from "lucide-react";
+import { ActionButton } from "@/components/practice/ui/ActionButton";
+import { SettingsPanel } from "@/components/practice/settings/SettingsLayout";
+import { getInterfaceCatalog } from "@/lib/i18n/catalog";
+import { appVersionInfo } from "@/lib/appVersion";
+import { useAzureDictation } from "@/lib/audio/useAzureDictation";
+import type { OnboardingLanguage } from "@/lib/onboardingI18n";
+import { authenticatedJsonHeaders } from "@/lib/platform/platformV2Http";
+import { getUiMessages } from "@/lib/uiMessages";
+import styles from "./supportFeedback.module.css";
+
+const accept = ["image/png", "image/jpeg", "image/webp"];
+const descriptionLimit = 5000;
+
+function deviceData(language: string, section?: string) {
+  const build = appVersionInfo();
+  return {
+    browser: navigator.userAgent,
+    language: navigator.language,
+    interfaceLanguage: language,
+    section,
+    appVersion: build.version,
+    appCommit: build.commit,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    mode: window.matchMedia("(display-mode: standalone)").matches ? "standalone" : "browser",
+    windowWidth: window.innerWidth,
+    windowHeight: window.innerHeight,
+    screenWidth: screen.width,
+    screenHeight: screen.height,
+    scale: window.devicePixelRatio,
+    online: navigator.onLine,
+  };
+}
+
+function AttachmentPreview({ file }: { file: File }) {
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    const objectUrl = URL.createObjectURL(file);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
+  /* eslint-disable-next-line @next/next/no-img-element -- Local object URL. */
+  return url ? <img src={url} alt="" width={60} height={48} /> : null;
+}
+
+export function SupportFeedback({ language, userId, email, origin, visible }: {
+  language: OnboardingLanguage; userId: string; email: string; origin?: string; visible: boolean;
+}) {
+  const copy = getUiMessages(language).supportFeedback;
+  const speech = getInterfaceCatalog(language).features.dictation;
+  const [description, setDescription] = useState("");
+  const [attachments, setAttachments] = useState<File[]>([]);
+  const [includeDiagnostics, setIncludeDiagnostics] = useState(true);
+  const [receipt, setReceipt] = useState("");
+  const [error, setError] = useState<"failed" | "fileFailed" | "limits" | null>(null);
+  const [failedFile, setFailedFile] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submission = useRef<{ id: string; controller?: AbortController } | null>(null);
+  const [dictationExhausted, setDictationExhausted] = useState(false);
+  const mic = useAzureDictation(text => setDescription(value => [value, text].filter(Boolean).join(" ").slice(0, descriptionLimit)), () => setDictationExhausted(true), userId);
+  const cancelDictation = mic.cancel;
+  useEffect(() => {
+    if (!visible) cancelDictation();
+  }, [cancelDictation, visible]);
+  useEffect(() => () => submission.current?.controller?.abort(), []);
+
+  function addFiles(files: File[]) {
+    if (!files.length || submission.current?.controller) return;
+    if (files.length + attachments.length > 3 || files.some(file => !accept.includes(file.type) || !file.size || file.size > 10 * 1024 * 1024)) {
+      setError("limits");
+      return;
+    }
+    setAttachments([...attachments, ...files]);
+    setError(null);
+    setFailedFile(null);
+  }
+
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!description.trim() || submission.current?.controller || mic.status !== "idle") return;
+    const id = submission.current?.id ?? crypto.randomUUID();
+    const controller = new AbortController();
+    submission.current = { id, controller };
+    setBusy(true);
+    setError(null);
+    setFailedFile(null);
+    setReceipt("");
+    try {
+      const headers = new Headers(await authenticatedJsonHeaders(userId));
+      headers.delete("content-type");
+      const body = new FormData();
+      body.set("id", id);
+      body.set("description", description);
+      if (includeDiagnostics) body.set("diagnostics", JSON.stringify(deviceData(language, origin)));
+      for (const file of attachments) body.append("file", file);
+      const response = await fetch("/api/feedback/support", { method: "POST", headers, body, signal: controller.signal });
+      const data = await response.json();
+      if (!response.ok || data.id !== id) {
+        if (typeof data.index === "number" && data.index >= 0 && data.index < attachments.length) {
+          setFailedFile(data.index);
+          setError("fileFailed");
+          return;
+        }
+        throw new Error("Submission failed");
+      }
+      setReceipt(id);
+      setDescription("");
+      setAttachments([]);
+      submission.current = null;
+    } catch {
+      if (!controller.signal.aborted) setError("failed");
+    } finally {
+      if (submission.current?.controller === controller) submission.current = { id };
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+
+  return (
+    <SettingsPanel title={copy.title}>
+      <form className={styles.form} onSubmit={send} onPaste={event => {
+        const files = Array.from(event.clipboardData.files);
+        if (files.length) {
+          event.preventDefault();
+          addFiles(files);
+        }
+      }}>
+        <label>
+          {copy.description}
+          <textarea rows={6} value={description} maxLength={descriptionLimit} required disabled={busy}
+            onChange={event => setDescription(event.currentTarget.value)} />
+        </label>
+        <div className={styles.actions}>
+          <ActionButton disabled={busy || !mic.supported || mic.status === "requesting" || mic.status === "transcribing"}
+            onClick={() => { setDictationExhausted(false); void mic.toggle(); }}>
+            <Mic size={16} /> {mic.status === "recording" ? speech.stop : copy.dictate}
+          </ActionButton>
+          {mic.status !== "idle" && <ActionButton onClick={mic.cancel}>{speech.cancel}</ActionButton>}
+        </div>
+        {dictationExhausted && <small role="status">{speech.unavailable}</small>}
+        {(mic.issue || mic.status !== "idle") && <small role="status">{mic.issue ? speech[mic.issue] : mic.status !== "idle" ? speech[mic.status] : ""}</small>}
+        <label>
+          {copy.attachments}
+          <input type="file" multiple accept={accept.join(",")} disabled={busy}
+            onChange={event => {
+              addFiles(Array.from(event.currentTarget.files ?? []));
+              event.currentTarget.value = "";
+            }} />
+          <small>{copy.limits}</small>
+        </label>
+        {!!attachments.length && <ul className={styles.attachments}>
+          {attachments.map((file, index) => (
+            <li key={index} data-failed={index === failedFile}>
+              <AttachmentPreview file={file} />
+              <span>{file.name}</span>
+              <ActionButton disabled={busy} aria-label={`${copy.remove} — ${file.name}`} onClick={() => {
+                setAttachments(files => files.filter((_, position) => position !== index));
+                setFailedFile(null);
+                setError(null);
+              }}>{copy.remove}</ActionButton>
+            </li>
+          ))}
+        </ul>}
+        <label className={styles.checkbox}>
+          <input type="checkbox" checked={includeDiagnostics} disabled={busy}
+            onChange={event => setIncludeDiagnostics(event.currentTarget.checked)} />
+          {copy.diagnostics}
+        </label>
+        <details>
+          <summary>{copy.data}</summary>
+          <p>{copy.account} {email}</p>
+          {includeDiagnostics && <p>{copy.deviceDetails}</p>}
+        </details>
+        <div className={styles.actions}>
+          <ActionButton type="submit" variant="primary" disabled={busy || !description.trim() || mic.status !== "idle"}>
+            {busy ? copy.sending : copy.send}
+          </ActionButton>
+        </div>
+        {error && <p role="alert">{copy[error]}</p>}
+        {receipt && <p role="status">{copy.accepted} <code>{receipt}</code></p>}
+      </form>
+    </SettingsPanel>
+  );
+}

@@ -85,10 +85,12 @@ async function mutate(request:Request,kind:"bot"|"route"|"secret") {
    const uuid=(value:unknown)=>typeof value==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
    if(Object.keys(route).length!==keys.length || keys.some(key=>!(key in route)) || (route.id!==null && !uuid(route.id)) || !uuid(route.botId)
     || !Number.isInteger(route.revision) || (route.revision as number)<0 || (route.revision as number)>2147483647
-    || !['admission-request','feedback','deployment'].includes(route.kind as string) || typeof route.chatId!=='string' || !/^-?[1-9][0-9]{0,19}$/.test(route.chatId)
+    || !['admission-request','feedback','deployment','support-request'].includes(route.kind as string) || typeof route.chatId!=='string' || !/^-?[1-9][0-9]{0,19}$/.test(route.chatId)
     || (route.topicId!==null && (!Number.isSafeInteger(route.topicId) || (route.topicId as number)<1)) || typeof route.enabled!=='boolean')return response({error:'invalid_request'},400);
+   if(route.kind==='support-request' && (!(route.chatId as string).startsWith('-') || !Number.isSafeInteger(route.topicId) || (route.topicId as number)<=1))return response({error:'invalid_route'},400);
    const {data,error}=await createAdminServiceClient().rpc(named?'admin_notification_save_route_v2':'admin_notification_save_route_v1',{p_operator:principal.userId,p_request:principal.requestId,p_id:route.id,p_revision:route.revision,p_bot:route.botId,p_kind:route.kind,p_chat:route.chatId,p_topic:route.topicId,p_enabled:route.enabled,...(named?{p_chat_title:route.chatTitle,p_topic_title:route.topicTitle}:{})});
    if(error?.code==='40001')return response({error:'revision_conflict'},409);
+   if(error?.code==='23505')return response({error:'route_conflict'},409);
    if(error?.code==='22023')return response({error:'invalid_route'},400);
    if(error)throw new Error('configuration unavailable');
    return response({route:data});

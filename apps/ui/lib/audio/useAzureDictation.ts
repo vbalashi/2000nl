@@ -60,7 +60,7 @@ function release(capture: Capture) {
   capture.stream?.getTracks().forEach((track) => track.stop());
 }
 /** The caller owns the editable input. A finished utterance is never sent as a chat message. */
-export function useAzureDictation(onText: (text: string) => void, onExhausted?: () => void) {
+export function useAzureDictation(onText: (text: string) => void, onExhausted?: () => void, supportUserId?: string) {
   const [status, setStatus] = useState<Status>("idle"),
     [issue, setIssue] = useState<Issue | null>(null),
     [supported, setSupported] = useState(false);
@@ -150,9 +150,10 @@ export function useAzureDictation(onText: (text: string) => void, onExhausted?: 
           const body = await pcmWave(
             new Blob(chunks, { type: recorder.mimeType }),
           );
-          const headers = new Headers(await authenticatedJsonHeaders());
+          const headers = new Headers(await authenticatedJsonHeaders(supportUserId));
           headers.set("Content-Type", "audio/wav");
-          headers.set(allowanceOperationHeader, operationId);
+          if (supportUserId) headers.set("x-dictation-purpose", "support");
+          else headers.set(allowanceOperationHeader, operationId);
           const response = await fetch("/api/audio/dictation", {
             method: "POST",
             headers,
@@ -162,7 +163,7 @@ export function useAzureDictation(onText: (text: string) => void, onExhausted?: 
           });
           const data = await response.json();
           if (active.current !== capture) return;
-          if (data.error === "assistant_allowance_exhausted") {
+          if (data.error === "assistant_allowance_exhausted" || (supportUserId && response.status === 429)) {
             finish();
             exhausted.current?.();
             return;

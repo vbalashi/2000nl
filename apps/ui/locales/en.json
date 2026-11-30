@@ -1312,6 +1312,23 @@
       "error": "We couldn’t save your languages. Try again.",
       "confirm": "Continue",
       "saving": "Saving…"
+    },
+    "supportFeedback": {
+      "title": "Feedback",
+      "description": "Describe what happened or what you’d like to change",
+      "dictate": "Dictate",
+      "attachments": "Attach screenshots",
+      "limits": "Up to 3 PNG, JPEG or WebP images, 10 MB each. You can also paste a screenshot.",
+      "remove": "Remove attachment",
+      "data": "What will be sent",
+      "account": "Your account is linked to the request.",
+      "diagnostics": "Include browser and device diagnostics",
+      "send": "Send feedback",
+      "sending": "Sending…",
+      "accepted": "Request received",
+      "failed": "Could not send feedback. Try again.",
+      "fileFailed": "Check the highlighted attachment or remove it and try again.",
+      "deviceDetails": "Browser and operating system, screen and window size, language, time zone, connection state, app version and previous section."
     }
   },
   "wordDetails": {

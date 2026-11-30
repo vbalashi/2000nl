@@ -12,7 +12,7 @@ import {
   DictionaryMaterialSettings,
 } from "@/components/practice/material/MaterialSettings";
 import { languageDisplayName } from "@/lib/languages/languageDisplayName";
-import { Languages, Palette, Keyboard, UserRound, Library, CreditCard, RefreshCw, ChevronDown, Check, Compass } from "lucide-react";
+import { Languages, Palette, Keyboard, UserRound, Library, CreditCard, RefreshCw, ChevronDown, Check, Compass, MessageSquare } from "lucide-react";
 import { getUiMessages } from "@/lib/uiMessages";
 import { getTrainingHotkeys } from "@/components/training/trainingHotkeys";
 import {
@@ -27,6 +27,7 @@ import { ActionMenu } from "@/components/practice/ui/ActionMenu";
 import {SegmentedControl} from "@/components/practice/ui/SegmentedControl";
 import s from "@/components/practice/settings/settings.module.css";
 import {SettingsHelp} from "@/components/practice/settings/SettingsHelp";
+import { SupportFeedback } from "@/components/feedback/SupportFeedback";
 import { SandboxBillingSection } from "./SandboxBillingSection";
 const TranslationLanguagePicker = React.lazy(() =>
   import("@/components/practice/settings/LanguagePicker").then((module) => ({
@@ -45,6 +46,7 @@ export function ApprovedSettingsDestination(props: SettingsDestinationProps) {
     { id: "shortcuts", label: copy.shortcuts, Icon: Keyboard },
     { id: "updates", label: releaseCopy(props.interfaceLanguage).about, Icon: RefreshCw, badge: updates?.attention ? <ReleaseDot /> : undefined },
     { id: "billing", label: copy.billing, Icon: CreditCard },
+    ...(props.userId ? [{ id: "feedback" as const, label: getUiMessages(props.interfaceLanguage).supportFeedback.title, Icon: MessageSquare }] : []),
     { id: "account", label: copy.account, Icon: UserRound },
   ] as const;
   const [interfaceAnchor, setInterfaceAnchor] = React.useState<HTMLButtonElement | null>(null);
@@ -73,6 +75,7 @@ export function ApprovedSettingsDestination(props: SettingsDestinationProps) {
       onSectionChange={props.onSectionChange}
     >
       {(section, visible) => {
+        if (section === "feedback" && props.userId) return <SupportFeedback key={props.userId} visible={visible} language={props.interfaceLanguage} userId={props.userId} email={props.userEmail} origin={props.feedbackOrigin} />;
         if (section === "onboarding") return props.onboarding?.content;
         if (section === "updates") return <><ReleaseUpdatesSection language={props.interfaceLanguage} visible={visible} /><LegalLinks /></>;
         if (section === "languages")

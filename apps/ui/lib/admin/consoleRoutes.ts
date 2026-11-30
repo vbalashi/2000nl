@@ -4,6 +4,8 @@ export const adminConsolePermissions = {
   dictionaries: "dictionaries.read",
   detail: "dictionaries.read",
   reports: "feedback.read",
+  support: "owner",
+  "assistant-feedback": "owner",
   users: "users.read",
   journal: "audit.read",
   releases: "audit.read",
@@ -56,7 +58,7 @@ export function adminReturnPath(value: string | null, origin: string, permission
     const url = new URL(value, origin);
     if (url.origin !== origin || (url.pathname !== consolePath && url.pathname !== "/admin/reports")) return null;
     const view = url.searchParams.get("view") ?? "reports";
-    if (!unified && view !== "reports" && view !== "notifications") return null;
+    if (!unified && view !== "reports" && view !== "notifications" && view !== "support" && view !== "assistant-feedback") return null;
     if (!Object.hasOwn(adminConsolePermissions, view)) return null;
     return permissions.includes(adminConsolePermissions[view as ConsoleView]) ? url.pathname + url.search : null;
   } catch {

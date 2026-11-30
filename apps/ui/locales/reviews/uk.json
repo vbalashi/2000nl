@@ -2094,5 +2094,20 @@
   "ui.learningLanguageWelcome.description": {"source":"Choose one or more languages. Later, you can add or pause languages under Settings → Languages.","translationHash":"17da3f77d9792662bd3ec968a5c6d633cdfda860783f3a62e381f0441b7cfd5e"},
   "ui.learningLanguageWelcome.error": {"source":"We couldn’t save your languages. Try again.","translationHash":"fb86d37cc5eecb15b30b909b8f15ffa66e2d1239463933fb58142f763c6d7b88"},
   "ui.learningLanguageWelcome.confirm": {"source":"Continue","translationHash":"49737e20a141f0209b2d22a6a9e21ec344a40d25d43dcce38a20732e2f4075a5"},
-  "ui.learningLanguageWelcome.saving": {"source":"Saving…","translationHash":"3bc7eadd8f9849477de7a701b7360047d6b9707444e3d0840324acffdf11b39c"}
+  "ui.learningLanguageWelcome.saving": {"source":"Saving…","translationHash":"3bc7eadd8f9849477de7a701b7360047d6b9707444e3d0840324acffdf11b39c"},
+  "ui.supportFeedback.title": {"source":"Feedback","translationHash":"05f01e7d8af412799474229ec560c66c735df7188e8175d2705ef1789156ef45"},
+  "ui.supportFeedback.description": {"source":"Describe what happened or what you’d like to change","translationHash":"4409bc4a566d1a59a8bd000b3718c93230db79a76cdf7aae7fedd2e087a1ee6f"},
+  "ui.supportFeedback.dictate": {"source":"Dictate","translationHash":"6ded6c2de8dee6ce9defccea813ab4c7b0bd14afecaaa096aecde93572dab416"},
+  "ui.supportFeedback.attachments": {"source":"Attach screenshots","translationHash":"3384bd5fc99ec860f37781dfe8eda34f2acbd97488adc3ee5073cdd7b2acba1e"},
+  "ui.supportFeedback.limits": {"source":"Up to 3 PNG, JPEG or WebP images, 10 MB each. You can also paste a screenshot.","translationHash":"acf606490e68f9efd9f853cc341a998be04f869953915e7c0d6cbc6ed7ba73d4"},
+  "ui.supportFeedback.remove": {"source":"Remove attachment","translationHash":"0b73721a1d36b6100fecc669b9acbae44462521bb32f647dfa155e81cf5665a4"},
+  "ui.supportFeedback.data": {"source":"What will be sent","translationHash":"2a08c3e4ad30814e9fce8f1c04f9cbf06f7768ba53caf1fdb15f4f25328ad40e"},
+  "ui.supportFeedback.account": {"source":"Your account is linked to the request.","translationHash":"db6776029b98d65291a0a3b676f8a0530a9bd85cf2b9ae95cf4fd273d953e828"},
+  "ui.supportFeedback.diagnostics": {"source":"Include browser and device diagnostics","translationHash":"751f096cfc91be19bfeea4468364993c1ebdde5e51e2194dd2fd9f9dfc8208a8"},
+  "ui.supportFeedback.send": {"source":"Send feedback","translationHash":"af45970b7936257f0fa1fa8b82ebaa70dc8be85adc21d44686f124b1a48fe34d"},
+  "ui.supportFeedback.sending": {"source":"Sending…","translationHash":"7b4578dbd0da9c40df1d3a4852240217230d5bcaddb3d2674931c1f584d5b8df"},
+  "ui.supportFeedback.accepted": {"source":"Request received","translationHash":"3f6b1f69996221881d12479d29c929321dfe0f9c7bc5db620880fdd21f7a3718"},
+  "ui.supportFeedback.failed": {"source":"Could not send feedback. Try again.","translationHash":"330cf1e506279464fa3d16023bf927640f85de7234558ef147a034040d5fb6d3"},
+  "ui.supportFeedback.fileFailed": {"source":"Check the highlighted attachment or remove it and try again.","translationHash":"6c393fa7c4cc4e27d3a56850c848e2cca302d78a04c19f5eeaafd75c3121e55e"},
+  "ui.supportFeedback.deviceDetails": {"source":"Browser and operating system, screen and window size, language, time zone, connection state, app version and previous section.","translationHash":"24df77dc5727be6712640733ffa587f22b52b644c59034df1c9b918ae6439e3d"}
 }
