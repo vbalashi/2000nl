@@ -31,7 +31,9 @@ export async function GET(request: Request) {
     const now = Date.now();
     const before = new Date(Number.isFinite(requestedBefore) && requestedBefore <= now ? requestedBefore : now).toISOString();
     const since = new Date(Date.parse(before) - period * 24 * 60 * 60 * 1000).toISOString();
-    const pageData = await readAdminAuditEvents({ page, pageSize, action, since, before });
+    const pageData = await readAdminAuditEvents({
+      page, pageSize, action, since, before, includeChanges: principal.permissions.includes("owner"),
+    });
 
     await writeAdminAuditEvent({
       operatorUserId: principal.userId,

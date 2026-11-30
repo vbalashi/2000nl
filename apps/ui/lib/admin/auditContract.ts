@@ -1,4 +1,5 @@
 export const ADMIN_AUDIT_ACTIONS = [
+  "learner.configuration.read", "learner.defaults.updated", "learner.feature.updated", "user.qa.removed",
   "notifications.configuration.read", "notifications.configuration.updated",
   "auth.sign_in",
   "auth.sign_in_denied",
@@ -43,6 +44,7 @@ export type AdminAuditEvent = {
   outcome: AdminAuditOutcome;
   correlationId: string;
   clientContext: AdminAuditClientContext | null;
+  changes?: { before: unknown; after: unknown };
 };
 
 export type AdminAuditRecord = {
@@ -56,6 +58,7 @@ export type AdminAuditRecord = {
   request_id: unknown;
   client_ip: unknown;
   user_agent: unknown;
+  change_details?: { before: unknown; after: unknown } | null;
 };
 
 const nullableText = (value: unknown): string | null =>
@@ -83,6 +86,7 @@ export function projectAdminAuditEvent(record: AdminAuditRecord): AdminAuditEven
     target: [targetType, targetId].filter(Boolean).join(": ") || "Нет данных",
     outcome: record.outcome as AdminAuditOutcome,
     correlationId: record.request_id,
+    ...(record.change_details ? { changes: record.change_details } : {}),
     clientContext: clientIp || userAgent ? { ipAddress: clientIp, userAgent } : null,
   };
 }

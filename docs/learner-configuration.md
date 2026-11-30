@@ -94,16 +94,45 @@ existing staging settings.
 
 ## Admin editor
 
-Add an owner-authorized Configuration page to the existing admin console.
-The registration section should support ordering language options, choosing the
-primary language, selecting initially active languages, enabling the welcome
-question and editing the three personal defaults. The features section should
-display registered feature keys, current mode and selected groups or accounts.
-Both sections should validate the proposed update, save one revision per action,
-reject stale edits, and log actor, request, and before/after values in the admin
-audit journal. The learner RPCs already provide the narrow read and confirmation
-operations. Admin writes should use their own audited server endpoints.
+The Configuration page at `/admin/reports/?view=configuration` requires the
+existing owner permission. It orders the registration languages, sets their
+initial activation and the primary language, and controls the welcome question,
+both swipe defaults and the question reminder preference. The primary language
+must be active. When the learner confirms the welcome question, the first
+selected language in the displayed order becomes primary.
 
-The migration and checks are part of the public fresh-install database contract.
-Provisioning the managed environments requires their separate forward migration
-and release qualification.
+The feature editor supports off, targeted and all modes for
+`training_question_reminder`. Targeted mode requires at least one existing
+access group or learner UUID. Off and all preserve the saved audience for later
+use. The configuration shows the current Paddle Live checkout flag and its
+audience with read-only access. Checkout control remains with its existing
+billing operations.
+
+DB407 gives independent revisions to registration and each editable flag.
+The service-only admin RPCs lock the current settings, reject stale revisions,
+validate and save each change, and write the before and after snapshots to the
+admin journal in the same transaction. The server authenticates the
+administrative session and requires same-origin mutations. Learner reads
+continue through the DB405 runtime.
+
+## Remove a disposable QA account
+
+A profile offers removal only to an owner and only if the server verifies
+eligibility. A confirmed Auth email, exactly one linked Auth identity, the
+server-controlled boolean `app_metadata.is_qa_test_user`, and the Free tier
+are required. Operator accounts, account-owned storage, dictionaries and sharing roots,
+Premium grants, Paddle attempts or reservations, training-start receipts,
+and consumed meaning training members are protected. Further database references can also block
+deletion. The owner must type the account's exact email.
+
+DB407 rechecks eligibility with the Auth account locked and removes the
+account and its linked admission request in the transaction that writes the
+audit event. Existing foreign keys remove its sessions, identities, and owned
+learner data. The learner session boundary rejects the removed session.
+A fresh registration with the same email receives a new Auth ID and current
+registration defaults.
+
+The action is enabled for local loopback QA. Staging can opt in with
+`DEPLOYMENT_ENV=staging` and `ADMIN_QA_ACCOUNT_REMOVAL_ENABLED=true`.
+Production never enables this action. Managed upgrades require the separate
+retaining migration and release qualification.

@@ -8,6 +8,7 @@ export const adminConsolePermissions = {
   journal: "audit.read",
   releases: "audit.read",
   notifications: "notifications.manage",
+  configuration: "owner",
 } as const;
 
 type ConsoleView = keyof typeof adminConsolePermissions;
