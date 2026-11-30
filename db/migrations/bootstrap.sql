@@ -113,3 +113,4 @@
 \i db/migrations/406_live_checkout_switch.sql
 \i db/migrations/407_admin_learner_configuration.sql
 \i db/migrations/408_paddle_checkout_route.sql
+\i db/migrations/409_admin_premium_sources.sql

@@ -21,7 +21,7 @@ const origin = "https://example.test";
 const url = `${origin}/api/admin/users/${id}/learning-access`;
 const context = { params: Promise.resolve({ id }) };
 const access = {
-  premium: false, manualUntil: null, aiRepliesRemaining: 2, dictationsRemaining: 10,
+  premium: false, manualUntil: null, premiumSources: [], aiRepliesRemaining: 2, dictationsRemaining: 10,
   groups: [{ id: groupId, name: "Testers" }],
 };
 const credit = { action: "credit", aiReplies: 4, dictations: 6, reason: " Support ", requestId };
@@ -83,4 +83,18 @@ it("grants timed Premium independently of credits and relays a conflicting reque
   expect((await post({ ...grant, reason: "Different" })).status).toBe(409);
   mocks.rpc.mockResolvedValueOnce({ data: { manualUntil: null, replayed: true }, error: null });
   expect(await (await post(grant)).json()).toEqual({ manualUntil: null, replayed: true });
+});
+
+it("reports both Premium sources and omits the provider subscription identifier", async () => {
+  const validUntil = "2099-07-01T10:00:00Z";
+  mocks.rpc.mockResolvedValue({ data: { ...access, premium: true, manualUntil: validUntil, premiumSources: [
+    { source: "manual", validUntil },
+    { source: "paddle_sandbox", validUntil, subscriptionId: "private" },
+  ] }, error: null });
+  const result = await GET(new Request(url), context);
+  expect(await result.json()).toMatchObject({ premium: true, premiumSources: [
+    { source: "manual", validUntil }, { source: "paddle_sandbox", validUntil },
+  ] });
+  mocks.rpc.mockResolvedValue({ data: { ...access, premiumSources: [{ source: "paddle_live", validUntil: null }] }, error: null });
+  expect((await GET(new Request(url), context)).status).toBe(503);
 });
