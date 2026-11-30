@@ -2270,7 +2270,12 @@
       "addWord": "Add your own word",
       "drafts": "Drafts",
       "editCard": "Edit card",
-      "deleteDraft": "Delete draft"
+      "deleteDraft": "Delete draft",
+      "saveConflict": "This article changed elsewhere. Review the saved version below. Choose a version for any field edited in both places. Merging keeps your other edits. Locally edited meanings removed elsewhere become unsaved meanings.",
+      "mergeDraft": "Merge into draft",
+      "previousSaveConfirmed": "Your previous save was confirmed. This is the current article.",
+      "previousSaveUnknown": "Your previous save has not been confirmed. Check this version before saving again.",
+      "mixedHeader": "This article contains different headers. Split its meanings before changing their shared header."
     },
     "personalAssistant": {
       "context": "Article context",

@@ -8,7 +8,61 @@ export type PersonalField = {
 };
 export type PersonalSense = {entryId?: string; definition: string; fields?: PersonalField[]};
 
-export async function savePersonalArticle(input: {
+export type EditorHeader = {
+  word: string;
+  partOfSpeech: string | null;
+  article: "de" | "het" | null;
+  kind: "word" | "expression";
+};
+export type SavedPersonalSense = { entryId: string; definition: string; fields: PersonalField[] };
+export type PersonalEditorSnapshot = EditorHeader & { revision: string; senses: SavedPersonalSense[] };
+type EditorEntry = {
+  id: string;
+  headword: string;
+  part_of_speech: string | null;
+  gender: string | null;
+  raw: {
+    definition?: string;
+    meanings?: { definition?: string }[];
+    personalKind?: string;
+    personalFields?: PersonalField[];
+    example?: string | { source?: string };
+    notes?: string;
+  };
+};
+
+export async function readPersonalEditor(anchor: string): Promise<PersonalEditorSnapshot> {
+  const { data, error } = await supabase.rpc("read_personal_article_editor_v1", { p_anchor: anchor });
+  if (error) throw new Error(error.message);
+  const { revision, entries } = data as { revision: string; entries: EditorEntry[] };
+  if (!revision || !entries.some((entry) => entry.id === anchor))
+    throw new Error("personal_article_unavailable");
+  const first = entries[0];
+  return {
+    revision,
+    word: first.headword,
+    partOfSpeech: first.part_of_speech,
+    article: first.gender === "de" || first.gender === "het" ? first.gender : null,
+    kind: first.raw.personalKind === "expression" ? "expression" : "word",
+    senses: entries.map(({ id, raw }) => {
+      const legacy: PersonalField[] = [];
+      const example = typeof raw.example === "string" ? raw.example : raw.example?.source;
+      if (example) legacy.push({ kind: "example", text: example });
+      if (raw.notes) legacy.push({ kind: "note", text: raw.notes });
+      return {
+        entryId: id,
+        definition: raw.definition ?? raw.meanings?.[0]?.definition ?? "",
+        fields: raw.personalFields ?? legacy,
+      };
+    }),
+  };
+}
+
+export type PersonalSaveRequest = {
+  requestId: string;
+  expectedUserId?: string;
+  changeArticleHeader: boolean;
+  expectedRevision: string | null;
   languageCode: string;
   headword: string;
   partOfSpeech?: string | null;
@@ -17,15 +71,52 @@ export async function savePersonalArticle(input: {
   senses: PersonalSense[];
   anchorEntryId?: string | null;
   beforeEntryId?: string | null;
-}): Promise<string[]> {
-  const {data,error} = await supabase.rpc("save_personal_article_v1", {
-    p_language: input.languageCode, p_headword: input.headword, p_part: input.partOfSpeech ?? null,
-    p_header: {article:input.article,kind:input.kind},
-    p_senses: input.senses.map(sense => !sense.entryId && input.beforeEntryId
-      ? {...sense, insertBeforeEntryId:input.beforeEntryId} : sense), p_anchor: input.anchorEntryId ?? null,
+};
+export class PersonalSaveRejected extends Error {}
+
+export async function savePersonalArticle(
+  input: PersonalSaveRequest,
+): Promise<{ ids: string[]; revision: string }> {
+  const { data, error } = await supabase.rpc("save_personal_article_v2", {
+    p_request_id: input.requestId,
+    p_expected_revision: input.expectedRevision,
+    p_language: input.languageCode,
+    p_headword: input.headword,
+    p_part: input.partOfSpeech ?? null,
+    p_header: {
+      article: input.article,
+      kind: input.kind,
+      expectedUserId: input.expectedUserId,
+      changeArticleHeader: input.changeArticleHeader,
+    },
+    p_senses: input.senses.map((sense) =>
+      !sense.entryId && input.beforeEntryId ? { ...sense, insertBeforeEntryId: input.beforeEntryId } : sense,
+    ),
+    p_anchor: input.anchorEntryId ?? null,
+  });
+  if (error) {
+    // SQLSTATE responses report a rolled-back transaction. Network/proxy failures
+    // can arrive after a commit and must retain the original request.
+    if (/^[0-9A-Z]{5}$/.test(error.code ?? "")) throw new PersonalSaveRejected(error.message);
+    throw new Error(error.message);
+  }
+  if (
+    !Array.isArray(data?.ids) ||
+    data.ids.length !== input.senses.length ||
+    typeof data.revision !== "string"
+  )
+    throw new Error("personal_article_receipt_unavailable");
+  return data;
+}
+
+export async function readPersonalSaveReceipt(
+  requestId: string,
+): Promise<{ ids: string[]; revision: string } | null> {
+  const { data, error } = await supabase.rpc("read_personal_article_save_receipt_v1", {
+    p_request_id: requestId,
   });
   if (error) throw new Error(error.message);
-  return data as string[];
+  return data;
 }
 
 export async function movePersonalMeaning(entryId: string, targetEntryId: string | null): Promise<void> {

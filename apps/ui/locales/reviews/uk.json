@@ -2124,5 +2124,10 @@
   "ui.supportFeedback.checkReceipt": {"source":"Check earlier request","translationHash":"8512ca8cdaa8d26ecfd68029d0fcc2ad465e734c2cac416e417537c16937aa62"},
   "ui.supportFeedback.previousReceived": {"source":"We received the earlier version. Your edits are still in this draft.","translationHash":"d385b26b91bf642d4e7e746330bb5202275fe185180b95603eabfad1e27aa169"},
   "ui.supportFeedback.previousUnconfirmed": {"source":"The earlier version has no receipt yet and may still arrive. You can send your edits as a separate request.","translationHash":"6be9b67dd651aaa77751cc790cdb2ed0bad72122f29f9cd26dbf04380c57f6c8"},
-  "ui.supportFeedback.sendSeparate": {"source":"Send as a separate request","translationHash":"e0abd3ba150a0ac798a7aeb5f53214b4bd5b91ed2c2066013c577326de58ed00"}
+  "ui.supportFeedback.sendSeparate": {"source":"Send as a separate request","translationHash":"e0abd3ba150a0ac798a7aeb5f53214b4bd5b91ed2c2066013c577326de58ed00"},
+  "features.personalCard.saveConflict": {"source":"This article changed elsewhere. Review the saved version below. Choose a version for any field edited in both places. Merging keeps your other edits. Locally edited meanings removed elsewhere become unsaved meanings.","translationHash":"0924ae9d24f1d76eec43b6f263c873debddc61939a933f77c0a37d77b3bebfd3"},
+  "features.personalCard.mergeDraft": {"source":"Merge into draft","translationHash":"bd9cdefc37f4306d792963b148ba0f9b9dbb7ba629374ddbe3e7d2864e59477a"},
+  "features.personalCard.previousSaveUnknown": {"source":"Your previous save has not been confirmed. Check this version before saving again.","translationHash":"991e31c483ef1d855b85fb310d166647ea136ca65222e4c8f65beff6dccb728d"},
+  "features.personalCard.previousSaveConfirmed": {"source":"Your previous save was confirmed. This is the current article.","translationHash":"f66691c24dd1a605bc74503e0239f2c659d98582ead9445c3bf289f788919ee8"},
+  "features.personalCard.mixedHeader": {"source":"This article contains different headers. Split its meanings before changing their shared header.","translationHash":"07730806bbaa8da068587d7ee67eee2c26081a6c92bfcddd14921dceba570777"}
 }

@@ -23,6 +23,8 @@ import {
 import {
   movePersonalMeaning,
   savePersonalArticle,
+  PersonalSaveRejected, readPersonalEditor,
+  type PersonalEditorSnapshot, type PersonalSaveRequest,
   type PersonalField,
 } from "@/lib/training/personalArticleClient";
 import { formatUiMessage, getUiMessages } from "@/lib/uiMessages";
@@ -46,6 +48,8 @@ import {
 import { DraftWordAudio } from "./DraftWordAudio";
 import { PersonalMoveDialog } from "./PersonalMoveDialog";
 import { PersonalDraftTranslation } from "./PersonalDraftTranslation";
+import {rememberPersonalSave,forgetPersonalSave} from "./personalSaveRecovery";
+import {applySavedSense,rebasePersonalDraft,personalDraftConflicts} from "./personalEditorMerge";
 import { personalCardCopy } from "./personalCardCopy";
 import surfaces from "@/components/practice/article/articleSurfaces.module.css";
 import reading from "@/components/practice/article/articleContent.module.css";
@@ -53,7 +57,9 @@ import actions from "@/components/practice/article/articleActions.module.css";
 import chrome from "@/components/practice/article/senseChrome.module.css";
 import s from "./personalDictionaryEntryDraft.module.css";
 
+export type PendingPersonalSave = {senseKey:string; request:PersonalSaveRequest};
 export type InitialPersonalSense = {
+  key?: string;
   entryId?: string;
   definition: string;
   dirty?: boolean;
@@ -87,6 +93,10 @@ type Props = {
   initialPart?: string | null;
   initialSenses?: InitialPersonalSense[];
   anchorEntryId?: string;
+  baseline?: PersonalEditorSnapshot;
+  initialPending?: PendingPersonalSave;
+  recovery?: "confirmed"|"unknown";
+  onSaveState?: (patch:{pending?:PendingPersonalSave; baseline?:PersonalEditorSnapshot; anchorEntryId?:string; initialSenses:InitialPersonalSense[]})=>void;
   onDraftChange?: (
     senses: InitialPersonalSense[],
     part: string | null,
@@ -113,7 +123,7 @@ type Props = {
 };
 function draftSense(value: InitialPersonalSense): DraftSense {
   return {
-    key: value.entryId ?? crypto.randomUUID(),
+    key: value.key ?? value.entryId ?? crypto.randomUUID(),
     entryId: value.entryId,
     dirty: value.dirty ?? !value.entryId,
     definition: value.definition,
@@ -121,13 +131,13 @@ function draftSense(value: InitialPersonalSense): DraftSense {
   };
 }
 function snapshotSense({
-  entryId,
+  key, entryId,
   definition,
   fields,
   dirty,
 }: DraftSense): InitialPersonalSense {
   return {
-    entryId,
+    key, entryId,
     definition,
     dirty,
     fields: fields.map(({ key: _key, fresh: _fresh, children, ...field }) => ({
@@ -160,7 +170,7 @@ export function PersonalDictionaryEntryDraft({
   initialHeaderDirty = false,
   onPartialSave,
   onDraftChange,
-  anchorEntryId,
+  anchorEntryId, baseline:initialBaseline, initialPending, recovery, onSaveState,
   onClose,
   onDeleteDraft,
   onSaved,
@@ -196,6 +206,16 @@ export function PersonalDictionaryEntryDraft({
   const [dirty, setDirty] = React.useState(initiallyDirty);
   const [headerDirty, setHeaderDirty] = React.useState(initialHeaderDirty);
   const [anchor, setAnchor] = React.useState(anchorEntryId);
+  const [baseline,setBaseline] = React.useState(initialBaseline);
+  const [pending,setPending] = React.useState(initialPending);
+  const [conflict,setConflict] = React.useState<PersonalEditorSnapshot | null>(null);
+  const [choices,setChoices] = React.useState<Record<string,"saved"|"draft">>({});
+  const [mixedHeader,setMixedHeader] = React.useState(false);
+  const mounted = React.useRef(false);
+  React.useLayoutEffect(()=>{
+    mounted.current=true;
+    return ()=>{mounted.current=false;};
+  },[]);
   const mirror = React.useRef(onDraftChange);
   mirror.current = onDraftChange;
   React.useEffect(() => {
@@ -231,6 +251,7 @@ export function PersonalDictionaryEntryDraft({
     setDirty(true);
     setFailed(false);
     setTranslated(false);
+    setMixedHeader(false);
   }
   function changeHeadword(value: string) {
     edit();
@@ -253,49 +274,112 @@ export function PersonalDictionaryEntryDraft({
     if (!key) askButton.current?.focus({ preventScroll: true });
   }
   async function save(sense: DraftSense, opener: HTMLButtonElement) {
-    if (lock.current || !ready(sense)) return;
-    if (!sense.entryId && remainingMeanings === 0 && onExplorePersonalMeanings) {
+    if (
+      lock.current ||
+      conflict ||
+      (pending && pending.senseKey !== sense.key) ||
+      (!pending && !ready(sense))
+    )
+      return;
+    if (!pending && !sense.entryId && remainingMeanings === 0 && onExplorePersonalMeanings) {
       onExplorePersonalMeanings(opener);
       return;
     }
     lock.current = true;
     setBusy(true);
     setFailed(false);
-    try {
-      const populatedFields = sense.fields.filter(field => field.text.trim()).map(field => ({
-        ...field, children:field.children?.filter(child => child.text.trim()),
+    let currentAnchor = anchor;
+    let base = baseline;
+    let currentSenses = senses;
+    let entryId = sense.entryId;
+    const fields = sense.fields
+      .filter((field) => field.text.trim())
+      .map((field) => ({
+        ...field,
+        children: field.children?.filter((child) => child.text.trim()),
       }));
-      const [id] = await saveArticle({
+    function makeRequest(): PersonalSaveRequest {
+      const changeArticleHeader =
+        !base ||
+        base.word !== word.trim() ||
+        base.partOfSpeech !== part ||
+        base.article !== article ||
+        base.kind !== kind;
+      return {
+        requestId: crypto.randomUUID(),
+        changeArticleHeader,
+        expectedUserId: userId,
+        expectedRevision: base?.revision ?? null,
         languageCode,
         headword: word.trim(),
         partOfSpeech: part,
-        article, kind,
-        anchorEntryId: anchor,
-        beforeEntryId: sense.entryId ? undefined : senses.slice(senses.indexOf(sense)+1).find(s=>s.entryId)?.entryId,
-        senses: [
-          {
-            entryId: sense.entryId,
-            definition: sense.definition.trim(),
-            fields: populatedFields.map(fieldPayload),
-          },
-        ],
+        article,
+        kind,
+        anchorEntryId: currentAnchor,
+        beforeEntryId: entryId
+          ? undefined
+          : senses.slice(senses.indexOf(sense) + 1).find((s) => s.entryId)?.entryId,
+        senses: [{ entryId, definition: sense.definition.trim(), fields: fields.map(fieldPayload) }],
+      };
+    }
+    function checkpoint(attempt: PendingPersonalSave | undefined) {
+      setPending(attempt);
+      onSaveState?.({
+        pending: attempt,
+        baseline: base,
+        anchorEntryId: currentAnchor,
+        initialSenses: currentSenses.map(snapshotSense),
       });
+    }
+    async function submit(request: PersonalSaveRequest) {
+      sent = request;
+      checkpoint({ senseKey: sense.key, request });
+      rememberPersonalSave(userId, request.anchorEntryId ?? undefined, request.requestId);
+      const receipt = await saveArticle(request);
+      if (!mounted.current) return false;
+      forgetPersonalSave(userId, request.anchorEntryId ?? undefined, request.requestId);
+      entryId = receipt.ids[0];
+      currentAnchor ??= entryId;
+      base = applySavedSense(base, request, entryId, receipt.revision);
+      currentSenses = currentSenses.map((item) => (item.key === sense.key ? { ...item, entryId } : item));
+      setBaseline(base);
+      setAnchor(currentAnchor);
+      setSenses(currentSenses);
+      checkpoint(undefined);
       onAllowancesChanged?.();
-      const next = senses.map((value) =>
-        value.key === sense.key
-          ? { ...value, entryId: id, dirty: false, fields:populatedFields }
-          : value,
-      );
+      return true;
+    }
+    let sent: PersonalSaveRequest | undefined;
+    try {
+      const current = makeRequest();
+      if (pending) {
+        const same =
+          JSON.stringify(pending.request) ===
+          JSON.stringify({ ...current, requestId: pending.request.requestId });
+        // The previous commit may already exist. Resolve its immutable receipt
+        // before applying newer draft text to the returned entry and revision.
+        if (!(await submit(pending.request))) return;
+        if (!same) {
+          // An emptied/incomplete draft is retained even after its earlier save is confirmed.
+          if (!ready(sense)) return;
+          if (!(await submit(makeRequest()))) return;
+        }
+      } else {
+        if (!(await submit(current))) return;
+      }
       const saved = {
-        id,
+        id: entryId!,
         word: word.trim(),
         definition: sense.definition.trim(),
         partOfSpeech: part,
-        article, kind,
+        article,
+        kind,
       };
-      setAnchor(anchor ?? id);
+      const next = currentSenses.map((item) =>
+        item.key === sense.key ? { ...item, dirty: false, fields } : item,
+      );
       setHeaderDirty(false);
-      if (next.some((s) => s.dirty || !s.entryId)) {
+      if (next.some((item) => item.dirty || !item.entryId)) {
         setSenses(next);
         onPartialSave?.(saved, next.map(snapshotSense));
       } else {
@@ -303,7 +387,25 @@ export function PersonalDictionaryEntryDraft({
         onSaved(saved);
       }
     } catch (error) {
-      if (error instanceof Error && error.message === "personal_meaning_allowance_exhausted" && onExplorePersonalMeanings) {
+      if (!mounted.current) return;
+      if (error instanceof PersonalSaveRejected) {
+        if (sent) forgetPersonalSave(userId, sent.anchorEntryId ?? undefined, sent.requestId);
+        checkpoint(undefined);
+      }
+      if (currentAnchor && error instanceof Error && error.message === "personal_article_changed") {
+        const latest = await readPersonalEditor(currentAnchor).catch(() => null);
+        if (!mounted.current) return;
+        if (latest) {
+          setChoices({});
+          setConflict(latest);
+        } else setFailed(true);
+      } else if (error instanceof Error && error.message === "personal_article_mixed_header")
+        setMixedHeader(true);
+      else if (
+        error instanceof Error &&
+        error.message === "personal_meaning_allowance_exhausted" &&
+        onExplorePersonalMeanings
+      ) {
         onAllowancesChanged?.();
         onExplorePersonalMeanings(opener);
       } else setFailed(true);
@@ -311,6 +413,45 @@ export function PersonalDictionaryEntryDraft({
       lock.current = false;
       setBusy(false);
     }
+  }
+  const collisions =
+    baseline && conflict
+      ? personalDraftConflicts(
+          baseline,
+          conflict,
+          { word, partOfSpeech: part, article, kind },
+          senses.map(snapshotSense),
+          (name) => copy[name],
+        )
+      : [];
+  function conflictValue(key: string, value: string) {
+    if (key === "partOfSpeech") return getPartOfSpeechLabel(interfaceLanguage, value) || copy.unset;
+    if (key === "kind") return value === "expression" ? copy.expression : copy.word;
+    return value || copy.unset;
+  }
+  function reviewConflict() {
+    if (!baseline || !conflict || collisions.some((change) => !choices[change.key])) return;
+    const current = rebasePersonalDraft(
+      baseline,
+      conflict,
+      { word, partOfSpeech: part, article, kind },
+      senses.map(snapshotSense),
+      choices,
+    );
+    setBaseline(conflict);
+    setSenses(current.senses.map(draftSense));
+    setPart(current.header.partOfSpeech);
+    setArticle(current.header.article);
+    setKind(current.header.kind);
+    setHeaderDirty(current.headerDirty);
+    onChange({ word: current.header.word, definition: current.senses[0]?.definition ?? "" });
+    onSaveState?.({
+      baseline: conflict,
+      initialSenses: current.senses,
+      pending: undefined,
+      anchorEntryId: anchor,
+    });
+    setConflict(null);
   }
   async function move(sense: DraftSense, target: string | null) {
     if (!sense.entryId || hasUnsaved || lock.current) return;
@@ -537,6 +678,7 @@ export function PersonalDictionaryEntryDraft({
           )}
         </header>
         <div className={`${s.scroll} ${surfaces.readingRegion}`}>
+          {recovery && <p role="status">{recovery==="confirmed" ? copy.previousSaveConfirmed : copy.previousSaveUnknown}</p>}
           {senses.map((sense, i) => (
             <React.Fragment key={sense.key}>
               <article
@@ -549,7 +691,7 @@ export function PersonalDictionaryEntryDraft({
                   lang={interfaceLanguage}
                 >
                   {sense.dirty || headerDirty ? copy.draft : copy.saved}
-                  {i > 0 && !sense.entryId && (
+                  {i > 0 && !sense.entryId && pending?.senseKey !== sense.key && (
                     <button
                       type="button"
                       aria-label={copy.removeMeaning}
@@ -642,7 +784,7 @@ export function PersonalDictionaryEntryDraft({
                   ) : <button
                     type="button"
                     className={actions.primary}
-                    disabled={!ready(sense) || busy}
+                    disabled={busy || !!conflict || (pending ? pending.senseKey !== sense.key : !ready(sense))}
                     onClick={event => void save(sense, event.currentTarget)}
                   >
                     {busy ? copy.saving : copy.save}
@@ -717,6 +859,27 @@ export function PersonalDictionaryEntryDraft({
               </footer>
             </React.Fragment>
           ))}
+          {conflict && <div role="alert" className={s.error}>
+            <p>{copy.saveConflict}</p>
+            <strong>{[conflict.article,conflict.word].filter(Boolean).join(" ")}</strong>
+            <p>{conflict.kind === "expression" ? copy.expression : getPartOfSpeechLabel(interfaceLanguage,conflict.partOfSpeech) || copy.unset}</p>
+            <ol>{conflict.senses.map(item => <li key={item.entryId}>
+              {item.definition}
+              <ul>{item.fields.map((field,index) => <li key={index}>
+                {copy[field.kind]} · {field.text} {field.children?.map(child=>child.text).join(" · ")}
+              </li>)}</ul>
+            </li>)}</ol>
+            {collisions.map(change=><fieldset key={change.key}>
+              <legend>{copy[change.messageKey]}{change.ordinal ? ` · ${change.ordinal}` : ""}</legend>
+              {(["saved","draft"] as const).map(option=><label key={option}>
+                <input type="radio" name={change.key} checked={choices[change.key]===option}
+                  onChange={()=>setChoices(previous=>({...previous,[change.key]:option}))}/>
+                {copy[option]} · {conflictValue(change.key,change[option])}
+              </label>)}
+            </fieldset>)}
+            <button type="button" disabled={collisions.some(change=>!choices[change.key])} onClick={reviewConflict}>{copy.mergeDraft}</button>
+          </div>}
+          {mixedHeader && <p role="alert" className={s.error}>{copy.mixedHeader}</p>}
           {failed && (
             <p role="alert" className={s.error}>
               {copy.error}
