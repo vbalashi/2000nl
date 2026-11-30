@@ -36,38 +36,8 @@
   font-size: var(--practice-text-small);
   font-weight: 600;
 }
-.reasons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-.reasons button {
-  min-height: 30px;
-  padding: 3px 8px;
-  border: 1px solid var(--practice-border);
-  border-radius: var(--practice-radius-control);
-  background: var(--practice-surface);
-  color: var(--practice-text-secondary);
-  font: inherit;
-  font-size: var(--practice-text-caption);
-  cursor: pointer;
-}
-.reasons button[aria-pressed="true"] {
-  background: var(--practice-selected);
-  border-color: var(--practice-control-border);
-  color: var(--practice-selected-text);
-}
 .comment {
-  width: 100%;
   max-height: 120px;
-  resize: vertical;
-  padding: 6px 8px;
-  border: 1px solid var(--practice-border);
-  border-radius: var(--practice-radius-control);
-  background: var(--practice-surface);
-  color: var(--practice-text);
-  font: inherit;
 }
 .consent {
   display: flex;

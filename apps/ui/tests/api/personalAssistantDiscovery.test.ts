@@ -36,15 +36,19 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-async function discover(matches?: unknown, reply: Record<string, unknown> = {}, intent = "find-meaning") {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({
+async function discover(matches?: unknown, reply: Record<string, unknown> = {}, intent = "find-meaning", nounArticle?: unknown) {
+  const provider = vi.fn().mockResolvedValueOnce(Response.json({
     choices: [{ message: { tool_calls: [{
       id: "lookup",
       function: { name: "search_library", arguments: '{"query":"soeplepel"}' },
     }] } }],
   })).mockResolvedValueOnce(Response.json({
     choices: [{ message: { content: JSON.stringify({ message: "A ladle is a soeplepel.", matches, ...reply }) } }],
-  })));
+  }));
+  if (nounArticle !== undefined) provider.mockResolvedValueOnce(Response.json({
+    choices: [{ message: { content: JSON.stringify({ nounArticle }) } }],
+  }));
+  vi.stubGlobal("fetch", provider);
   return POST(new NextRequest("http://localhost/api/library/card-assistant", {
     method: "POST",
     body: JSON.stringify({
@@ -83,6 +87,7 @@ it.each(["", "eigen keuze"])("only returns a valid headword for an empty draft (
         { kind: "headword", text: "line one\nline two" },
         { kind: "headword", text: "x".repeat(301) },
         { kind: "definition", text: "iemand blijven informeren" },
+        { kind: "example", text: "Ik houd je op de hoogte." },
         { kind: "partOfSpeech", text: "expression" },
       ],
     }) } }],
@@ -100,7 +105,8 @@ it.each(["", "eigen keuze"])("only returns a valid headword for an empty draft (
   expect(suggestions).toEqual([
     ...(word ? [] : [{ kind: "headword", text: "op de hoogte houden" }]),
     { kind: "definition", text: "iemand blijven informeren" },
-        { kind: "partOfSpeech", text: "expression" },
+    { kind: "example", text: "Ik houd je op de hoogte." },
+    { kind: "partOfSpeech", text: "expression" },
   ]);
 });
 
@@ -108,22 +114,27 @@ it.each(["find-meaning", "draft-from-search"])("passes a validated card draft th
   const suggestions = [
     { kind: "headword", text: "soeplepel" },
     { kind: "definition", text: "grote lepel om soep op te scheppen" },
+    { kind: "example", text: "Pak de soeplepel uit de la." },
     { kind: "partOfSpeech", text: "zn" },
+    { kind: "nounArticle", text: "de" },
   ];
-  const response = await discover(["ladle"], { cardDraft: true, suggestions }, intent);
+  const response = await discover(["ladle"], { suggestions }, intent);
   const reply = await response.json();
   expect(reply).toMatchObject({ cardDraft: true, suggestions, sources: [{ entryId: "ladle" }] });
-  const incomplete = await discover([], { cardDraft: true, suggestions: suggestions.slice(0, 1) }, intent);
-  expect(await incomplete.json()).toMatchObject({ suggestions: [] });
+  const repaired = await discover([], { cardDraft: true, suggestions: suggestions.slice(0, -1) }, intent, "de");
+  expect(await repaired.json()).toMatchObject({ cardDraft: true, suggestions });
+  const unresolved = await discover([], { cardDraft: true, suggestions: suggestions.slice(0, -1) }, intent, null);
+  expect(unresolved.status).toBe(502);
+  expect(await unresolved.json()).toMatchObject({ error: "invalid_answer" });
 });
 
-it("binds an example replacement to the example present in the draft", async () => {
+it.each([undefined, "example"])("binds explicit replacements and keeps add-example actions additive (%s)", async (intent) => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
     choices: [{ message: { content: JSON.stringify({
       message: "Here is a revision.",
       suggestions: [
         { kind: "example", text: "New second example", replaceExample: 2 },
-        { kind: "example", text: "An invalid replacement", replaceExample: 3 },
+        ...(!intent ? [{ kind: "example", text: "An invalid replacement", replaceExample: 3 }] : []),
       ],
     }) } }],
   })));
@@ -131,7 +142,7 @@ it("binds an example replacement to the example present in the draft", async () 
   const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
     method: "POST",
     body: JSON.stringify({
-      word: "wandlamp", definition, question: "Replace the second example",
+      word: "wandlamp", definition, intent, question: intent ? "Suggest an example" : "Replace the second example",
       languageCode: "nl", interfaceLanguage: "en",
       article: { senses: [{ definition, fields: [
         { kind: "example", text: "First example" },
@@ -141,9 +152,10 @@ it("binds an example replacement to the example present in the draft", async () 
     }),
   }));
 
-  expect(await response.json()).toMatchObject({ suggestions: [
-    { kind: "example", text: "New second example", replaces: { ordinal: 2, text: "Second example" } },
-  ] });
+  const reply = await response.json();
+  expect(reply.suggestions).toEqual([
+    { kind: "example", text: "New second example", ...(intent ? {} : { replaces: { ordinal: 2, text: "Second example" } }) },
+  ]);
 });
 
 it.each([
@@ -195,4 +207,101 @@ it.each([
       languageCode: "nl", interfaceLanguage: "ru" }),
   }));
   expect((await response.json()).suggestions).toEqual([]);
+});
+
+it("requests fields in the first editor reply even with a runtime policy", async () => {
+  const policy = await import("@/lib/platform/assistantPolicy");
+  const runtimePolicy = vi.spyOn(policy, "readAssistantPolicy")
+    .mockResolvedValue({ instructions: "Return only an explanation in the message.", revision: "a".repeat(64) });
+  const suggestions = [
+    { kind: "headword", text: "sluiproute" },
+    { kind: "definition", text: "route om druk verkeer te vermijden" },
+    { kind: "example", text: "Ze reden via een sluiproute naar huis." },
+    { kind: "partOfSpeech", text: "zn" },
+    { kind: "nounArticle", text: "de" },
+  ];
+  const provider = vi.fn().mockResolvedValue(Response.json({
+    choices: [{ message: { content: JSON.stringify({
+      message: "A fitting option is sluiproute.", cardDraft: true,
+      suggestions: [{ ...suggestions[0], text: "de sluiproute" }, ...suggestions.slice(1)],
+    }) } }],
+  }));
+  vi.stubGlobal("fetch", provider);
+  try {
+    const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+      method: "POST",
+      body: JSON.stringify({
+        word: "", definition: "", question: "I'm looking for a Dutch word for a route to avoid a traffic jam.",
+        languageCode: "nl", interfaceLanguage: "en",
+      }),
+    }));
+    expect(await response.json()).toMatchObject({ suggestions, policyRevision: "a".repeat(64) });
+    expect(provider).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(provider.mock.calls[0][1].body).messages[0].content).toMatch(
+      /Return only an explanation.*[\s\S]*Application response contract[\s\S]*suggestions in this very reply[\s\S]*nounArticle/,
+    );
+  } finally {
+    runtimePolicy.mockRestore();
+  }
+});
+
+it.each([undefined, "", { message: "Unexpected value" }])("classifies unexpected provider content as an invalid answer (%j)", async (content) => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+    choices: [{ message: { content } }],
+  })));
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method: "POST",
+    body: JSON.stringify({
+      word: "", definition: "", question: "Suggest a card for a water container.",
+      languageCode: "nl", interfaceLanguage: "en",
+    }),
+  }));
+  expect(response.status).toBe(502);
+  expect(await response.json()).toEqual({ error: "invalid_answer" });
+});
+
+it.each([
+  ["> zin hebben\n\nВ чём разница?", "Russian (ru)"],
+  ["Составь карточку для deurbel.", "Russian (ru)"],
+  ["Що означає deurbel?", "Ukrainian (uk)"],
+])("keeps conversational language separate from Dutch card fields (%s)", async (question, replyLanguageHint) => {
+  const provider = vi.fn().mockResolvedValue(Response.json({
+    choices: [{ message: { content: JSON.stringify({ message: "Which meaning?", needsClarification: true,
+      suggestions: [{ kind: "definition", text: "een bel bij de deur" }] }) } }],
+  }));
+  vi.stubGlobal("fetch", provider);
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method: "POST",
+    body: JSON.stringify({ word: "deurbel", definition: "", question, languageCode: "nl", interfaceLanguage: "en" }),
+  }));
+  expect(await response.json()).toMatchObject({ message: "Which meaning?", needsClarification: true, suggestions: [] });
+  const { messages } = JSON.parse(provider.mock.calls[0][1].body);
+  expect(JSON.parse(messages.at(-2).content)).toMatchObject({ language: "nl", replyLanguageHint });
+});
+
+it("fills the article when classification changes an existing Dutch headword to noun", async () => {
+  const provider = vi.fn().mockResolvedValueOnce(Response.json({
+    choices: [{ message: { content: JSON.stringify({
+      message: "Het is een zelfstandig naamwoord.", suggestions: [{ kind: "partOfSpeech", text: "zn" }],
+    }) } }],
+  })).mockResolvedValueOnce(Response.json({
+    choices: [{ message: { content: '{"nounArticle":"het"}' } }],
+  }));
+  vi.stubGlobal("fetch", provider);
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method: "POST",
+    body: JSON.stringify({
+      word: "notitieboek", definition: "een boek om notities te maken",
+      question: "Suggest a part of speech", intent: "partOfSpeech", languageCode: "nl", interfaceLanguage: "en",
+    }),
+  }));
+  expect(await response.json()).toMatchObject({ suggestions: [
+    { kind: "partOfSpeech", text: "zn" }, { kind: "nounArticle", text: "het" },
+  ] });
+  expect(provider).toHaveBeenCalledTimes(2);
+  const repair = JSON.parse(provider.mock.calls[1][1].body);
+  expect(repair).not.toHaveProperty("tools");
+  expect(JSON.parse(repair.messages[1].content)).toEqual({
+    headword: "notitieboek", definition: "een boek om notities te maken",
+  });
 });

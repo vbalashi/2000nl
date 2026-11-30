@@ -1,13 +1,10 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
 import {
-  ArrowUp,
   ArrowRight,
   FilePenLine,
-  Check,
   ChevronDown,
   ChevronUp,
-  Mic,
   Link2,
   List,
   Quote,
@@ -19,7 +16,7 @@ import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { ActionMenu } from "@/components/practice/ui/ActionMenu";
 import { AllowanceNotice } from "@/components/practice/ui/AllowanceNotice";
 import { IconAction } from "@/components/practice/ui/IconAction";
-import { DictationWaveform } from "@/lib/audio/DictationWaveform";
+import { DictationComposer } from "@/components/practice/ui/DictationComposer";
 import { useAzureDictation } from "@/lib/audio/useAzureDictation";
 import { authenticatedJsonHeaders } from "@/lib/platform/platformV2Http";
 import {
@@ -33,12 +30,16 @@ import {
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { allowanceOperationHeader, type AssistantAllowanceKind, type AssistantAllowances } from "@/lib/platform/assistantAllowanceContract";
 import { formatUiMessage, getPartOfSpeechLabel } from "@/lib/uiMessages";
+import { partId } from "@/lib/vocabulary/partsOfSpeech";
 import {saveSearchChat,type SearchChat} from "./lastSearchChat";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import {searchRecoveryCopy} from "./searchRecoveryCopy";
 import { personalCardCopy } from "./personalCardCopy";
 import { AssistantReplyFeedback } from "./AssistantReplyFeedback";
-import type { AssistantFeedbackVote } from "@/lib/platform/assistantFeedbackContract";
+import { assistantAttemptHeader, assistantTraceHeader, readAssistantFailure,
+  type AssistantAttempt, type AssistantFailureReason } from "@/lib/platform/assistantAttempt";
+import { assistantFeedbackSourcesLimit, assistantFeedbackSourceTextLimit,
+  type AssistantFeedbackExchange, type AssistantFeedbackVote } from "@/lib/platform/assistantFeedbackContract";
 import reading from "@/components/practice/article/articleContent.module.css";
 import s from "./personalCardAssistant.module.css";
 export type { Suggestion } from "@/lib/platform/personalCardAssistantContract";
@@ -65,11 +66,22 @@ type Exchange = {
   intent?: string;
   reply?: AssistantReply;
   error?: boolean;
+  failure?: AssistantFailureReason;
+  attempt?: AssistantAttempt;
+  durationMs?: number;
   alreadyProcessed?: boolean;
   retryOperationId?: string;
   applied?: number[];
   feedbackVote?: AssistantFeedbackVote;
 };
+function reportBrowserFailure(headers: Headers, turn: Pick<Exchange, "attempt" | "failure" | "durationMs">) {
+  if (!turn.attempt || turn.durationMs === undefined ||
+    (turn.failure !== "client_request_failed" && turn.failure !== "client_invalid_response" && turn.failure !== "http_error")) return;
+  void fetch("/api/library/card-assistant/diagnostics", {
+    method: "POST", headers, keepalive: true,
+    body: JSON.stringify({ ...turn.attempt, reason: turn.failure, durationMs: turn.durationMs }),
+  }).catch(() => {});
+}
 export type AssistantSnapshot = {turns:Exchange[];draft:string;intent?:string;searchTurnCount?:number};
 export type AssistantSession = Map<string,AssistantSnapshot>;
 function AssistantMessage({ message, terms }: { message: string; terms: string[] }) {
@@ -200,7 +212,13 @@ function Conversation({
       openPremium();
       return;
     }
-    const operation = (retry && turns.at(-1)?.retryOperationId) || crypto.randomUUID();
+    const previous = retry ? turns.at(-1) : undefined;
+    const operation = previous?.retryOperationId ?? crypto.randomUUID();
+    const attemptId = crypto.randomUUID();
+    const attempt = { attemptId, traceId: previous?.attempt?.traceId ?? attemptId };
+    const started = performance.now();
+    let failure: AssistantFailureReason = "client_request_failed";
+    let requestHeaders: Headers | undefined;
     let responseUncertain = false;
     const controller = new AbortController();
     request.current = controller;
@@ -220,7 +238,7 @@ function Conversation({
             ]
           : [],
     );
-    setTurns((old) => [...(retry ? old.slice(0, -1) : old), { question, intent }]);
+    setTurns((old) => [...old, { question, intent, attempt }]);
     setAnchor(null);
     if (!retry) {
       setDraft("");
@@ -230,6 +248,11 @@ function Conversation({
     try {
       const headers = new Headers(requestReply ? undefined : await authenticatedJsonHeaders());
       headers.set(allowanceOperationHeader, operation);
+      headers.set(assistantAttemptHeader, attempt.attemptId);
+      headers.set(assistantTraceHeader, attempt.traceId);
+      requestHeaders = headers;
+      // A disconnected browser can deliver the original diagnostic when Retry reconnects.
+      if (previous && !requestReply) reportBrowserFailure(headers, previous);
       const init = {
         method: "POST",
         headers,
@@ -254,9 +277,10 @@ function Conversation({
       const response = requestReply ? await requestReply(init) : await fetch("/api/library/card-assistant", init);
       if (!response.ok) {
         const error = await response.json().catch(() => null);
-        if (error?.error === "assistant_operation_already_used") {
+        failure = readAssistantFailure(error?.error) ?? "http_error";
+        if (failure === "assistant_operation_already_used") {
           setTurns(old => old.map((turn, i) => i === old.length - 1
-            ? { ...turn, error: true, alreadyProcessed: true } : turn));
+            ? { ...turn, error: true, failure, alreadyProcessed: true } : turn));
           onAllowancesChanged?.();
           return;
         }
@@ -271,7 +295,11 @@ function Conversation({
         }
         throw new Error("request_failed");
       }
+      failure = "client_invalid_response";
       const reply: AssistantReply = await response.json();
+      if (!reply || typeof reply.message !== "string" || !Array.isArray(reply.suggestions)) {
+        throw new Error("invalid_assistant_response");
+      }
       responseUncertain = false;
       onAllowancesChanged?.();
       setTurns((old) =>
@@ -280,12 +308,15 @@ function Conversation({
         ),
       );
     } catch {
-      if (!controller.signal.aborted)
+      if (!controller.signal.aborted) {
+        const durationMs = Math.round(performance.now() - started);
+        if (requestHeaders && !requestReply) reportBrowserFailure(requestHeaders, { attempt, failure, durationMs });
         setTurns((old) =>
           old.map((turn, i) =>
-            i === old.length - 1 ? { ...turn, error: true, retryOperationId: responseUncertain ? operation : undefined } : turn,
+            i === old.length - 1 ? { ...turn, error: true, failure, durationMs, retryOperationId: responseUncertain ? operation : undefined } : turn,
           ),
         );
+      }
     } finally {
       request.current = null;
       if (!controller.signal.aborted) setPending(false);
@@ -301,7 +332,12 @@ function Conversation({
   }, []);
   const currentExamples = context.senses[ordinal - 1]?.fields.filter(field => field.kind === "example") ?? [];
   function canApply(turn: Exchange, proposal: Suggestion, index: number) {
+    const nounClassification = turn.reply?.suggestions.some((item, position) =>
+      item.kind === "partOfSpeech" && partId(item.text) === "noun" && !turn.applied?.includes(position)
+    );
     return !turn.applied?.includes(index) &&
+      (proposal.kind !== "nounArticle" || (languageCode === "nl" &&
+        (partId(context.partOfSpeech ?? "") === "noun" || nounClassification))) &&
       (proposal.kind !== "headword" || !word.trim()) &&
       (!proposal.replaces || currentExamples[proposal.replaces.ordinal - 1]?.text === proposal.replaces.text);
   }
@@ -310,8 +346,19 @@ function Conversation({
     const proposals = turn.reply?.suggestions ?? [];
     const classification = proposals.findIndex(proposal => proposal.kind === "partOfSpeech");
     const selected = new Set(indexes);
-    if (classification >= 0 && indexes.some(index => proposals[index].kind === "headword")
-      && !turn.applied?.includes(classification)) selected.add(classification);
+    if (classification >= 0 && !turn.applied?.includes(classification) &&
+      (indexes.some(index => proposals[index].kind === "headword") ||
+        (partId(context.partOfSpeech ?? "") !== "noun"
+          && partId(proposals[classification].text) === "noun"
+          && indexes.some(index => proposals[index].kind === "nounArticle"))))
+      selected.add(classification);
+    const articleIndex = proposals.findIndex(proposal => proposal.kind === "nounArticle");
+    if (articleIndex >= 0 && !turn.applied?.includes(articleIndex)
+      && (indexes.some(index => proposals[index].kind === "headword")
+        || (selected.has(classification) && partId(proposals[classification].text) === "noun")
+        || (!context.nounArticle && partId(context.partOfSpeech ?? "") === "noun"))) {
+      selected.add(articleIndex);
+    }
     onApply(Array.from(selected, index => proposals[index]), senseKey);
     setTurns(old => old.map((item, index) => index === turnIndex
       ? { ...item, applied: [...(item.applied ?? []), ...selected] }
@@ -337,18 +384,50 @@ function Conversation({
     });
   }
   const showStarter = !discovery && turns.length === 0 && !!word.trim();
+  const promptTemplates = {
+    check: t.check, fill: t.fill, example: t.addExample, synonym: t.suggestSynonym,
+    reference: t.suggestReference, expression: t.suggestExpression, note: t.suggestNote,
+    partOfSpeech: t.choosePartOfSpeech, compare: t.compare, search: t.search, similar: t.similar,
+  };
+  const latest = turns.at(-1);
+  const latestReply = latest?.reply;
+  const hasProposal = (kind: Suggestion["kind"]) => latestReply?.suggestions.some(
+    (proposal, index) => proposal.kind === kind && latest && canApply(latest, proposal, index),
+  );
+  const composerPrompts: { label: string; intent: string }[] = [];
+  if (showStarter) composerPrompts.push({ label: t.fill, intent: "fill" });
+  if (latestReply?.mode === "provider" && !latestReply.outOfScope && !latestReply.needsClarification) {
+    if (discovery && !latestReply.cardDraft && latest?.intent !== "draft-from-search") {
+      composerPrompts.push({ label: t.draftFromSearch, intent: "draft-from-search" });
+    } else if (!discovery && !definition.trim() && !latestReply.suggestions.length && latest?.intent !== "draft-in-editor") {
+      composerPrompts.push({ label: t.draftFromSearch, intent: "draft-in-editor" });
+    }
+  }
+  if (!discovery && word.trim() && definition.trim() && (!latest || latestReply?.mode === "provider")
+    && !latestReply?.outOfScope && !latestReply?.needsClarification) {
+    if (!currentExamples.some(example => example.text.trim()) && !hasProposal("example") && latest?.intent !== "example") {
+      composerPrompts.push({ label: t.addExample, intent: "example" });
+    }
+    if (!context.partOfSpeech && context.kind !== "expression" && !hasProposal("partOfSpeech") && latest?.intent !== "partOfSpeech") {
+      composerPrompts.push({ label: t.choosePartOfSpeech, intent: "partOfSpeech" });
+    }
+  }
+
   const renderedTurns = turns.map((turn, i) => {
     const proposals = discovery ? [] : turn.reply?.suggestions ?? [];
     const applicable = proposals.flatMap((proposal, index) => canApply(turn, proposal, index) ? [index] : []);
     const targets = applicable.map(index => {
       const proposal = proposals[index];
       if (proposal.replaces) return "example:" + proposal.replaces.ordinal;
-      return ["headword", "definition", "partOfSpeech"].includes(proposal.kind) ? proposal.kind : index;
+      return ["headword", "definition", "partOfSpeech", "nounArticle"].includes(proposal.kind) ? proposal.kind : index;
     });
     const draftWord = turn.reply?.suggestions.find(proposal => proposal.kind === "headword")?.text;
+    const nounArticle = turn.reply?.suggestions.find(proposal => proposal.kind === "nounArticle")?.text;
+    const displayedHeadword = nounArticle && draftWord ? nounArticle + " " + draftWord : draftWord;
     const terms = [discovery ? "" : word, draftWord ?? "", ...(turn.reply?.sources ?? []).map(source => source.word)];
     return <div key={i}>
-      <p className={s.bubble}>{turn.question}</p>
+      {(!turn.attempt || turn.attempt.traceId !== turns[i - 1]?.attempt?.traceId) &&
+        <p className={s.bubble}>{turn.question}</p>}
       {turn.reply && (
         <>
           {turn.reply.mode !== "provider" && (
@@ -373,25 +452,21 @@ function Conversation({
               ))}
             </div>
           )}
-          {discovery && turn.reply.mode === "provider" && !turn.reply.outOfScope && i === turns.length - 1 && (
-            turn.reply.cardDraft && turn.reply.suggestions.length > 0
-              ? <button type="button" className={s.draftLink}
+          {discovery && turn.reply.mode === "provider" && !turn.reply.outOfScope
+            && !turn.reply.needsClarification && i === turns.length - 1 && (
+            turn.reply.cardDraft && turn.reply.suggestions.length > 0 && <button type="button" className={s.draftLink}
                   onClick={() => discovery.onDraft({turns, draft: "", searchTurnCount: i})}>
                   <FilePenLine size={16} aria-hidden="true" />
                   <span className={s.draftDestination}>
-                    {draftWord && <strong lang={languageCode}>{draftWord}</strong>}
+                    {displayedHeadword && <strong lang={languageCode}>{displayedHeadword}</strong>}
                     <span>{t.openCardDraft}</span>
                   </span>
                   <ArrowRight size={16} aria-hidden="true" />
                 </button>
-              : <ActionButton variant="primary" disabled={pending || mic.status !== "idle"}
-                  onClick={() => void ask(t.draftFromSearch, "draft-from-search")}>{t.draftFromSearch}</ActionButton>
-          )}
-          {applicable.length > 1 && new Set(targets).size === targets.length && (
-            <ActionButton variant="primary" className={s.applyAll} onClick={() => apply(i, applicable)}>{t.applyAll}</ActionButton>
           )}
           {proposals.map((proposal, j) => {
-            const text =
+            if (proposal.kind === "nounArticle" && displayedHeadword) return null;
+            const text = proposal.kind === "headword" && displayedHeadword ? displayedHeadword :
               proposal.kind === "partOfSpeech" && proposal.text === "expression"
                 ? personalCardCopy(interfaceLanguage).expression
                 : proposal.kind === "partOfSpeech"
@@ -408,7 +483,9 @@ function Conversation({
                 <div className={s.proposalBody}>
                   <h4 className={reading.fieldHeading}>
                     {Icon && <Icon size={12} aria-hidden="true" />}
-                    {proposal.kind === "headword" ? catalog.features.personalCard.word : t[proposal.kind]}
+                    {proposal.kind === "headword" ? catalog.features.personalCard.word
+                      : proposal.kind === "nounArticle" ? catalog.features.personalCard.article
+                      : t[proposal.kind]}
                   </h4>
                   <p className={`${s.proposalText} ${proposal.kind === "example" ? reading.literary : reading.definitionText}`}
                     lang={proposal.kind === "partOfSpeech" ? interfaceLanguage : languageCode}>
@@ -426,18 +503,28 @@ function Conversation({
               </section>
             );
           })}
+          {applicable.length > 1 && new Set(targets).size === targets.length && (
+            <ActionButton variant="primary" className={s.applyAll} onClick={() => apply(i, applicable)}>{t.applyAll}</ActionButton>
+          )}
         </>
       )}
       {turn.reply?.feedback && (
-        <AssistantReplyFeedback replyRef={turn.reply.feedback.ref} journey={turn.reply.feedback.journey}
+        <AssistantReplyFeedback replyRef={turn.reply.feedback.ref}
           locale={interfaceLanguage} savedVote={turn.feedbackVote}
-          getHistory={() => turns.flatMap(item => item.reply ? [{
-            question: item.question,
-            answer: item.reply.message,
-            suggestions: item.reply.suggestions,
-            policyRevision: item.reply.policyRevision,
-            ...(item.intent ? { intent: item.intent } : {}),
-          }] : [])}
+          getHistory={() => turns.flatMap<AssistantFeedbackExchange>(item => {
+            const shared = { question: item.question, intent: item.intent, ...item.attempt };
+            if (item.reply) return [{
+              ...shared, answer: item.reply.message, suggestions: item.reply.suggestions,
+              policyRevision: item.reply.policyRevision,
+              sources: item.reply.sources?.slice(0, assistantFeedbackSourcesLimit).map(source => ({
+                entryId: source.entryId, word: source.word, dictionary: source.dictionary,
+                definition: source.definition.slice(0, assistantFeedbackSourceTextLimit),
+                example: source.example?.slice(0, assistantFeedbackSourceTextLimit),
+              })),
+            }];
+            if (item.error) return [{ ...shared, failure: item.failure ?? "unknown" }];
+            return [];
+          })}
           onAllowancesChanged={onAllowancesChanged}
           onDictationExhausted={() => openPremium("dictation")}
           onVoted={vote => {
@@ -445,7 +532,7 @@ function Conversation({
             setTurns(old => old.map((item, index) => index === i ? { ...item, feedbackVote: vote } : item));
           }} />
       )}
-      {turn.error && (
+      {turn.error && (!turn.attempt || turn.attempt.traceId !== turns[i + 1]?.attempt?.traceId) && (
         <>
           <p role="alert">{turn.alreadyProcessed ? payment.operationAlreadyProcessed : t.error}</p>
           {i === turns.length - 1 && !turn.alreadyProcessed && (
@@ -591,135 +678,81 @@ function Conversation({
           void ask(draft, draftIntent);
         }}
       >
-        {(mic.issue || mic.status !== "idle") && (
-          <small role="status" className={mic.issue ? undefined : "sr-only"}>
-            {mic.issue
-              ? speech[mic.issue]
-              : mic.status !== "idle"
-                ? speech[mic.status]
-                : ""}
-          </small>
-        )}
-        {showStarter && (
-          <ActionButton variant="primary" className={s.starter} disabled={mic.status !== "idle" || !!draft.trim()}
-            onClick={() => void ask(t.fill, "fill")}>{t.fill}<ArrowUp size={14} aria-hidden="true" /></ActionButton>
-        )}
-        <textarea
-          ref={composer}
-          value={draft}
-          maxLength={1500}
-          rows={2}
-          aria-label={t.type}
-          placeholder={showStarter ? t.promptHint : turns.length ? t.followUp : t.type}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            setDraftIntent(undefined);
+        <DictationComposer
+          input={{
+            ref: composer,
+            className: s.draft,
+            value: draft,
+            maxLength: 1500,
+            rows: 2,
+            "aria-label": t.type,
+            placeholder: showStarter ? t.promptHint : turns.length ? t.followUp : t.type,
+            onChange: event => {
+              setDraft(event.currentTarget.value);
+              setDraftIntent(undefined);
+            },
+            onKeyDown: event => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                void ask(draft, draftIntent);
+              }
+            },
           }}
-          onKeyDown={(e) => {
-            if (
-              e.key === "Enter" &&
-              !e.shiftKey &&
-              !e.nativeEvent.isComposing
-            ) {
-              e.preventDefault();
-              void ask(draft, draftIntent);
-            }
+          dictation={mic}
+          speech={speech}
+          recordLabel={t.mic}
+          recordDisabled={(!mic.supported && free?.dictationsRemaining !== 0) || pending}
+          onRecord={() => free?.dictationsRemaining === 0 ? openPremium("dictation") : void mic.toggle()}
+          send={{
+            label: t.send,
+            disabled: pending || (!draft.trim() && free?.aiRepliesRemaining !== 0),
+            onClick: () => { if (free?.aiRepliesRemaining === 0 && !draft.trim()) openPremium(); },
           }}
-        />
-        {mic.status !== "idle" ? (
-          <footer className={s.recorder}>
-            <IconAction
-              label={speech.cancel}
-              title={speech.cancel}
-              onClick={mic.cancel}
-            >
-              <X size={17} />
-            </IconAction>
-            {mic.analyser ? (
-              <DictationWaveform
-                analyser={mic.analyser}
-                className={s.waveform}
-              />
-            ) : (
-              <span className={s.meterPending} aria-hidden="true" />
-            )}
-            <IconAction
-              label={speech.stop}
-              title={speech.stop}
-              disabled={mic.status !== "recording"}
-              onClick={() => void mic.toggle()}
-            >
-              <Check size={17} />
-            </IconAction>
-          </footer>
-        ) : (
-          <footer>
-            {!discovery && <IconAction
-              label={t.scenarios}
-              aria-expanded={!!anchor}
-              aria-haspopup="menu"
-              disabled={pending}
-              onClick={(e) => setAnchor(e.currentTarget)}
-            >
-              <Plus size={17} />
-            </IconAction>}
-            {anchor && (
-              <ActionMenu
-                anchor={anchor}
-                language={interfaceLanguage}
-                title={t.scenarios}
-                onClose={() => {
-                  setAnchor(null);
-                  anchor.focus();
-                }}
-                items={(
-                  [
-                    "check",
-                    "fill",
-                    "example",
-                    "synonym",
-                    "reference",
-                    "expression",
-                    "note",
-                    "partOfSpeech",
-                    "compare",
-                    "search",
-                    "similar",
-                  ] as const
-                ).map((key) => ({
-                  id: key,
-                  label: t[key],
-                  disabled: key === "compare" && context.senses.length < 2,
-                  onSelect: () => {
-                    setDraft(current => (current.trim() ? current.trimEnd() + "\n" + t[key] : t[key]).slice(0, 1500));
-                    setDraftIntent(draft.trim() ? undefined : key);
+          leadingAction={(
+            <>
+              {!discovery && <IconAction
+                label={t.scenarios}
+                aria-expanded={!!anchor}
+                aria-haspopup="menu"
+                disabled={pending}
+                onClick={(e) => setAnchor(e.currentTarget)}
+              >
+                <Plus size={17} />
+              </IconAction>}
+              {anchor && (
+                <ActionMenu
+                  anchor={anchor}
+                  language={interfaceLanguage}
+                  title={t.scenarios}
+                  onClose={() => {
                     setAnchor(null);
-                    composer.current?.focus();
-                  },
-                }))}
-              />
-            )}
-            <div className={s.composerActions}>
-              <IconAction
-                label={t.mic}
-                title={t.mic}
-                disabled={(!mic.supported && free?.dictationsRemaining !== 0) || pending}
-                onClick={() => free?.dictationsRemaining === 0 ? openPremium("dictation") : void mic.toggle()}
-              >
-                <Mic size={17} />
-              </IconAction>
-              <button
-                className={s.send}
-                type="submit"
-                aria-label={t.send}
-                disabled={pending || mic.status !== "idle" || (!draft.trim() && free?.aiRepliesRemaining !== 0)}
-                onClick={() => { if (free?.aiRepliesRemaining === 0 && !draft.trim()) openPremium(); }}
-              >
-                <ArrowUp size={18} />
-              </button>
-            </div>
-          </footer>
+                    anchor.focus();
+                  }}
+                  items={Object.entries(promptTemplates).map(([key, prompt]) => ({
+                    id: key,
+                    label: prompt,
+                    disabled: key === "compare" && context.senses.length < 2,
+                    onSelect: () => {
+                      setDraft(current => (current.trim() ? current.trimEnd() + "\n" + prompt : prompt).slice(0, 1500));
+                      setDraftIntent(draft.trim() ? undefined : key);
+                      setAnchor(null);
+                      composer.current?.focus();
+                    },
+                  }))}
+                />
+              )}
+            </>
+          )}
+        >
+          {!pending && !draft && mic.status === "idle" && composerPrompts.length > 0 && (
+          <div className={s.composerPrompts}>
+            {composerPrompts.map(({ label, intent }) => (
+              <ActionButton key={intent} className={s.promptChip}
+                onClick={() => void ask(label, intent)}>{label}</ActionButton>
+            ))}
+          </div>
         )}
+        </DictationComposer>
       </form>
     </aside>
   );

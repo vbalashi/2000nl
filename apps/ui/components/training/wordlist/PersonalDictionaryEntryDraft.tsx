@@ -15,6 +15,7 @@ import { languageDisplayName } from "@/lib/languages/languageDisplayName";
 import { getPartOfSpeechLabel } from "@/lib/uiMessages";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
+import { hasUnexpectedCardScript } from "@/lib/platform/personalCardAssistantContract";
 import {
   VOCABULARY_PARTS,
   partId,
@@ -489,6 +490,8 @@ export function PersonalDictionaryEntryDraft({
     const target = senses.find((sense) => sense.key === key);
     if (!target || target.key !== assistant) return;
     const patch: Partial<DraftSense> = {};
+    const proposedArticle = suggestions.find(item => item.kind === "nounArticle")?.text;
+    const proposedPart = suggestions.find(item => item.kind === "partOfSpeech")?.text ?? part;
     let fields = target.fields;
     for (const suggestion of suggestions) {
       if (suggestion.kind === "headword") {
@@ -504,6 +507,8 @@ export function PersonalDictionaryEntryDraft({
           setPart(null);
           setArticle(null);
         } else if (id) choosePart(partCode(id));
+      } else if (suggestion.kind === "nounArticle") {
+        continue;
       } else if (suggestion.replaces) {
         const { ordinal, text } = suggestion.replaces;
         const previous = fields.filter((field) => field.kind === "example")[ordinal - 1];
@@ -513,6 +518,12 @@ export function PersonalDictionaryEntryDraft({
       } else {
         fields = [...fields, draftField({ kind: suggestion.kind, text: suggestion.text })];
       }
+    }
+    if (languageCode === "nl" && partId(proposedPart ?? "") === "noun"
+      && (proposedArticle === "de" || proposedArticle === "het")) {
+      edit();
+      setHeaderDirty(true);
+      setArticle(proposedArticle);
     }
     if (fields !== target.fields) patch.fields = fields;
     if (patch.definition !== undefined || patch.fields) changeSense(key, patch);
@@ -776,6 +787,13 @@ export function PersonalDictionaryEntryDraft({
                 {!sense.entryId && remainingMeanings !== null && <p className={s.allowanceNote}>{formatUiMessage(offerCopy.personalMeaningAllowanceNote, {
                   remaining: new Intl.NumberFormat(interfaceLanguage).format(remainingMeanings),
                 })}</p>}
+                {(sense.dirty || headerDirty) && (
+                  <>
+                    {[word, sense.definition, ...sense.fields.filter(field => field.kind === "example").map(field => field.text)]
+                      .some(text => hasUnexpectedCardScript(languageCode, text)) &&
+                      <p lang={interfaceLanguage} className={s.allowanceNote}>{copy.checkFieldLanguage}</p>}
+                  </>
+                )}
                 <div className={s.actions} lang={interfaceLanguage}>
                   {sense.entryId && !sense.dirty && !headerDirty ? (
                     <button type="button" className={actions.primary} onClick={() => {toggleAssistant(null); onRead(sense.entryId!);}}>

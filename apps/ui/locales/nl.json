@@ -2276,7 +2276,8 @@
       "mergeDraft": "Samenvoegen met concept",
       "previousSaveConfirmed": "Je vorige wijziging is opgeslagen. Dit is de huidige versie.",
       "previousSaveUnknown": "Je vorige wijziging is nog niet bevestigd. Controleer deze versie voordat je opnieuw opslaat.",
-      "mixedHeader": "Deze wijziging in de artikelkop past niet bij alle betekenissen. Kies een andere waarde of verplaats die betekenissen naar een apart artikel."
+      "mixedHeader": "Deze wijziging in de artikelkop past niet bij alle betekenissen. Kies een andere waarde of verplaats die betekenissen naar een apart artikel.",
+      "checkFieldLanguage": "Controleer of het woord, de definitie en de voorbeelden in de taal van het woordenboek staan."
     },
     "personalAssistant": {
       "context": "Artikelcontext",
@@ -2349,7 +2350,13 @@
         "includeHistory": "Chatgeschiedenis bij deze feedback voegen",
         "historyScope": "Berichten tot en met het antwoord dat je beoordeelt.",
         "shortenedHistory": "Je ziet een verkorte geschiedenis tot en met het antwoord dat je beoordeelt."
-      }
+      },
+      "addExample": "Voorbeeld voorstellen",
+      "choosePartOfSpeech": "Woordsoort voorstellen",
+      "suggestSynonym": "Een synoniem voorstellen",
+      "suggestReference": "Een verwant artikel voorstellen",
+      "suggestExpression": "Een verwante uitdrukking voorstellen",
+      "suggestNote": "Een gebruiksopmerking voorstellen"
     },
     "dictation": {
       "stop": "Dicteren stoppen",

@@ -10,6 +10,7 @@ export const kinds = [
   "reference",
   "expression",
   "partOfSpeech",
+  "nounArticle",
 ] as const;
 export type Suggestion = { kind: (typeof kinds)[number]; text: string; replaces?: { ordinal: number; text: string } };
 export type AssistantArticle = {
@@ -35,9 +36,17 @@ export type AssistantReply = {
   policyRevision?: string;
   cardDraft?: boolean;
   outOfScope?: boolean;
+  needsClarification?: boolean;
   feedback?: { ref: string; journey: AssistantFeedbackJourney };
 };
 export type AssistantTurn = { role: "user" | "assistant"; text: string };
 export function assistantLabels(language: string) {
   return getInterfaceCatalog(language).features.personalAssistant;
+}
+
+/** A narrow check for wholly non-Latin Dutch fields, including quoted terms and names. */
+export function hasUnexpectedCardScript(language: string, text: string) {
+  return language.split("-")[0] === "nl"
+    && /\p{L}/u.test(text)
+    && !/\p{Script=Latin}/u.test(text);
 }

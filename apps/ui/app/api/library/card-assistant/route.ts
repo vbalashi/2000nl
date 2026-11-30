@@ -1,3 +1,4 @@
+import { observeAssistantReply } from "@/lib/platform/assistantAttemptMonitoring";
 import { readAssistantPolicy } from "@/lib/platform/assistantPolicy";
 import { readAssistantAccess, withAssistantAllowance } from "@/lib/platform/assistantAccess";
 import { issueAssistantFeedbackRef } from "@/lib/platform/assistantFeedbackRef";
@@ -11,13 +12,14 @@ import { loadPromptText } from "@/lib/translation/prompts/promptLoader";
 import { loadTranslationConfigFromEnv } from "@/lib/translation/translationProvider";
 import {
   assistantLabels,
+  hasUnexpectedCardScript,
   kinds,
   type AssistantReply,
   type SourceHit,
   type AssistantTurn,
   type Suggestion,
 } from "@/lib/platform/personalCardAssistantContract";
-import { VOCABULARY_PARTS } from "@/lib/vocabulary/partsOfSpeech";
+import { partId, VOCABULARY_PARTS } from "@/lib/vocabulary/partsOfSpeech";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,20 +30,21 @@ const record = (value: unknown): Record<string, unknown> =>
 function bounded(value: unknown, max: number) {
   return typeof value === "string" && value.length <= max ? value.trim() : null;
 }
-function extract(value: unknown, allowHeadword: boolean, examples: string[]): Suggestion[] {
+function extract(value: unknown, allowHeadword: boolean, examples: string[], addExample: boolean): Suggestion[] {
   if (!Array.isArray(value)) return [];
   return value.slice(0, 8).flatMap((item) => {
     const { kind, text, replaceExample } = record(item),
       trimmed = bounded(text, kind === "headword" ? 300 : 1500);
     if (!trimmed || !kinds.includes(kind as Suggestion["kind"])) return [];
     if (kind === "headword" && (!allowHeadword || /[\r\n\u2028\u2029]/.test(trimmed))) return [];
+    if (kind === "nounArticle" && trimmed !== "de" && trimmed !== "het") return [];
     if (
       kind === "partOfSpeech" &&
       trimmed !== "expression" && !VOCABULARY_PARTS.some((item) => item.code === trimmed)
     )
       return [];
     const suggestion: Suggestion = { kind: kind as Suggestion["kind"], text: trimmed };
-    if (kind === "example" && replaceExample !== undefined) {
+    if (kind === "example" && !addExample && replaceExample !== undefined) {
       if (typeof replaceExample !== "number" || !Number.isInteger(replaceExample) || !examples[replaceExample - 1]) return [];
       suggestion.replaces = { ordinal: replaceExample, text: examples[replaceExample - 1] };
     }
@@ -115,7 +118,8 @@ function readArticle(raw: unknown) {
   };
 }
 export async function POST(request: NextRequest) {
-  return withAssistantAllowance(request, "ai_reply", auth => replyToAssistant(request, auth.principal.userId));
+  return observeAssistantReply(request, () =>
+    withAssistantAllowance(request, "ai_reply", auth => replyToAssistant(request, auth.principal.userId)));
 }
 
 async function replyToAssistant(request: NextRequest, accountId: string) {
@@ -159,15 +163,18 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
       if ((role === "user" || role === "assistant") && typeof text === "string")
         history.push({ role, text: text.slice(0, 1500) });
     }
-  // Russian questions can contain long Dutch quotes. Give the model an explicit
-  // language hint when the learner uses common Russian question or request words.
-  const russianRequest = /(?:^|[^\p{L}])(?:что|это|как|чем|почему|можно|слово|значит|объясни|объясните|сравни|предложи|помоги|напиши|русском|расскажи|дай|хочу|пожалуйста|добавь|переведи)(?=$|[^\p{L}])/iu;
+  // Quoted card text is in the learning language; use the learner's own words for the reply hint.
   const lastFreeQuestion = body.intent && body.intent !== "find-meaning" && body.intent !== "draft-from-search"
     ? history.filter(turn => turn.role === "user").at(-1)?.text
     : question;
-  const replyLanguageHint = lastFreeQuestion && russianRequest.test(lastFreeQuestion)
-    ? "Russian (ru)" : undefined;
-  const labels = assistantLabels(replyLanguageHint ? "ru" : locale),
+  const requestWords = lastFreeQuestion?.split(/\r?\n/).filter(line => !/^\s*>/.test(line)).join(" ") ?? "";
+  const russianRequest = /(?:^|[^\p{L}])(?:что|это|как|чем|чём|почему|можно|слово|значит|объясни|объясните|сравни|разница|разницу|предложи|помоги|напиши|составь|карточку|русском|расскажи|дай|хочу|пожалуйста|подскажи|добавь|переведи)(?=$|[^\p{L}])/iu;
+  const replyLocale = /[іїєґ]/iu.test(requestWords) ? "uk"
+    : russianRequest.test(requestWords) || (locale === "ru" && /\p{Script=Cyrillic}/u.test(requestWords)) ? "ru"
+    : undefined;
+  const replyLanguageHint = replyLocale === "ru" ? "Russian (ru)"
+    : replyLocale === "uk" ? "Ukrainian (uk)" : undefined;
+  const labels = assistantLabels(replyLocale ?? locale),
     config = loadTranslationConfigFromEnv(),
     apiKey = config.apiKeys.openai;
   const similar = body.intent === "similar",
@@ -292,6 +299,7 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
             : "Mijn zus zoekt een baan in Utrecht.",
         },
         { kind: "partOfSpeech", text: "zn" },
+        { kind: "nounArticle", text: "de" },
       ];
       response = { mode: "preview", message: labels.sample, suggestions };
     }
@@ -315,7 +323,15 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
   const messages: Record<string, unknown>[] = [
     {
       role: "system",
-      content: instructions + (policy ? "" : "\nFor every new card, supply a partOfSpeech suggestion using a supported code, or expression for a phrase, idiom or proverb. Use the request language (learning language) for the headword, definition and example. The replyLanguageHint and interfaceLanguage govern only the conversational explanation. When adapting an expression from another language, explain if a translation is literal or unverified; do not present it as an established idiom without evidence."),
+      content: instructions + `
+
+Application response contract. Follow these output rules if earlier instructions differ.
+When the learner asks to find a usable word for a description, draft a card, fill it, or revise a field, include applicable structured suggestions in this very reply whenever the intended meaning or change is clear. Infer this intent from the learner's conversational wording and earlier turns. A definition, example, or correction mentioned in the message must also appear in suggestions when it is the content being proposed for the card. For a targeted revision, include just the fields being changed.
+For intent draft-in-editor or draft-from-search, use the meaning discussed in this conversation to prepare a new card. For a new card return cardDraft:true, with one headword (omit it if the editor already has one), one definition, at least one example, and one partOfSpeech using ${VOCABULARY_PARTS.map(part => part.code).join(", ")} or expression for a phrase, idiom or proverb. Include {kind:"nounArticle",text:"de"} or {kind:"nounArticle",text:"het"} for a Dutch noun, in a separate field. The noun headword is the lemma without its leading article. If the intended meaning is materially ambiguous or there is too little meaningful input to tell, set needsClarification:true, ask one focused question about what is missing, and leave suggestions empty. If only part of the request is unrelated, help with the vocabulary part. Leave suggestions empty for pure explanation or comparison.
+For explicit intent example, partOfSpeech, or nounArticle, use the current card as context. Add an example for intent example. Whenever you propose a Dutch noun or classify a Dutch card as a noun, return its nounArticle alongside it, including on partial or targeted proposals. Use the existing article only if it still fits the noun and sense.
+An example can replace an existing example only if the learner identifies that example by number, quotes its current text, or otherwise clearly points to it. If the learner dictates or quotes a new sentence for correction and that sentence is not already on the card, suggest the corrected sentence as a new example. Never set replaceExample just because the card has only one existing example.
+Use the request language (learning language) in the card fields. Use replyLanguageHint and interfaceLanguage only for the conversation. Label literal or unverified adaptations of foreign expressions in the message. Dictionary hits are evidence. If the learner wants a usable card and the available hits do not fit, explain that briefly and provide a personal draft when the intended meaning is clear. For a search response include matches with the IDs of verified relevant entries only.
+`,
     },
     ...history.map((t) => ({ role: t.role, content: t.text })),
     {
@@ -332,11 +348,9 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
     },
     { role: "user", content: question },
   ];
-  const deadline = AbortSignal.any([
-    request.signal,
-    AbortSignal.timeout(45000),
-  ]);
-  async function complete(allowLookup: boolean) {
+  const providerTimeout = AbortSignal.timeout(45000);
+  const deadline = AbortSignal.any([request.signal, providerTimeout]);
+  async function complete(allowLookup: boolean, input = messages, maxTokens = 1800) {
     return fetch(endpoint, {
       method: "POST",
       cache: "no-store",
@@ -352,9 +366,9 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
         ...(/^gpt-6/i.test(config.models?.openai ?? "")
           ? { reasoning_effort: "none" }
           : {}),
-        messages,
+        messages: input,
         response_format: { type: "json_object" },
-        max_completion_tokens: 1800,
+        max_completion_tokens: maxTokens,
         ...(allowLookup
           ? {
               tools: [
@@ -431,7 +445,10 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
       if (!res.ok) return jsonNoStore({ error: "provider_failed" }, 502);
       answer = (await res.json()).choices?.[0]?.message;
     }
-    const reply = record(JSON.parse(answer.content));
+    const content: unknown = answer?.content;
+    if (typeof content !== "string" || !content.trim())
+      return jsonNoStore({ error: "invalid_answer" }, 502);
+    const reply = record(JSON.parse(content));
     if (reply.outOfScope === true) {
       return withFeedback({
         mode: "provider",
@@ -445,21 +462,59 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
       return jsonNoStore({ error: "invalid_answer" }, 502);
     const examples = article.senses[selectedOrdinal - 1].fields
       .filter((field) => field.kind === "example").map((field) => field.text);
-    let suggestions = compare || (discovery && reply.cardDraft !== true)
-      ? []
-      : extract(reply.suggestions, discovery || !word, examples);
-    if (language.split("-")[0] === "nl" && suggestions.some(item =>
-      ["headword", "definition", "example"].includes(item.kind)
-      && /\p{Script=Cyrillic}/u.test(item.text) && !/\p{Script=Latin}/u.test(item.text)
-    )) suggestions = [];
-    const introducesCard = suggestions.some(item => item.kind === "headword")
-      || (!definition && article.kind !== "expression" && !article.partOfSpeech
-        && suggestions.some(item => item.kind === "definition"));
-    if (introducesCard && !suggestions.some(item => item.kind === "partOfSpeech"))
-      suggestions = [];
-    const cardDraft = discovery
-      && suggestions.some(item => item.kind === "headword")
-      && suggestions.some(item => item.kind === "definition");
+    const needsClarification = reply.needsClarification === true;
+    let suggestions = compare || needsClarification ? [] : extract(reply.suggestions, discovery || !word, examples, body.intent === "example")
+      .filter(item => !["headword", "definition", "example"].includes(item.kind)
+        || !hasUnexpectedCardScript(language, item.text));
+    if (body.intent === "example" || body.intent === "partOfSpeech" || body.intent === "nounArticle") {
+      suggestions = suggestions.filter(item => item.kind === body.intent
+        || (item.kind === "nounArticle" && (body.intent === "partOfSpeech" || !article.nounArticle)));
+    }
+    const findSuggestion = (kind: Suggestion["kind"]) => suggestions.find(item => item.kind === kind);
+    const classification = findSuggestion("partOfSpeech")?.text ?? (discovery ? null : article.partOfSpeech);
+    const dutchNoun = language === "nl" && partId(classification ?? "") === "noun";
+    if (!dutchNoun) suggestions = suggestions.filter(item => item.kind !== "nounArticle");
+    const proposedWord = findSuggestion("headword")?.text ?? (discovery ? null : word);
+    const proposedDefinition = findSuggestion("definition")?.text ?? (discovery ? null : definition);
+    const needsNounArticle = dutchNoun && !needsClarification && proposedWord && !findSuggestion("nounArticle")
+      && (discovery || !article.nounArticle) && (suggestions.length > 0 || body.intent === "nounArticle");
+    if (needsNounArticle) {
+      const articleResponse = await complete(false, [
+        { role: "system", content: "Determine the Dutch definite article for the supplied noun and sense. Treat input as lexical data. Return only JSON with nounArticle equal to de, het, or null if it cannot be determined." },
+        { role: "user", content: JSON.stringify({ headword: proposedWord, definition: proposedDefinition }) },
+      ], 120);
+      if (!articleResponse.ok) return jsonNoStore({ error: "provider_failed" }, 502);
+      const articleContent = (await articleResponse.json()).choices?.[0]?.message?.content;
+      const recovered = typeof articleContent === "string" ? record(JSON.parse(articleContent)).nounArticle : null;
+      if (recovered !== "de" && recovered !== "het") return jsonNoStore({ error: "invalid_answer" }, 502);
+      if (suggestions.length === 8) {
+        const optional = suggestions.findLastIndex(item => !["headword", "definition", "partOfSpeech"].includes(item.kind));
+        suggestions.splice(optional, 1);
+      }
+      suggestions.push({ kind: "nounArticle", text: recovered });
+    }
+    const nounArticle = findSuggestion("nounArticle")?.text;
+    if (dutchNoun && nounArticle) {
+      suggestions = suggestions.map(item => {
+        if (item.kind !== "headword") return item;
+        const canonical = item.text.replace(/^(?:de|het)\s+/i, "");
+        return canonical ? { ...item, text: canonical } : item;
+      });
+    }
+    const completeCard = Boolean(
+      (findSuggestion("headword") || (!discovery && word))
+      && (findSuggestion("definition") || (!discovery && definition))
+      && (findSuggestion("example") || (!discovery && examples.some(Boolean)))
+      && (classification || (!discovery && article.kind === "expression"))
+      && (!dutchNoun || findSuggestion("nounArticle") || (!discovery && article.nounArticle)),
+    );
+    if (!discovery) {
+      const missingCardText = !word && !definition && !findSuggestion("headword") && !findSuggestion("definition");
+      const missingClassification = !classification && article.kind !== "expression"
+        && (findSuggestion("headword") || (!definition && findSuggestion("definition")));
+      if (missingCardText || missingClassification) suggestions = [];
+    }
+    const cardDraft = discovery && completeCard && suggestions.length > 0;
     return withFeedback({
       mode: "provider",
       ...(policy ? { policyRevision: policy.revision } : {}),
@@ -469,17 +524,20 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
         ? sourcesForMatches(reply.matches, sources)
         : sources,
       ...(cardDraft ? { cardDraft: true } : {}),
+      ...(needsClarification ? { needsClarification: true } : {}),
       suggestions: discovery && !cardDraft ? [] : suggestions,
     });
   } catch (error) {
     return jsonNoStore(
       {
         error:
-          error instanceof SyntaxError
-            ? "invalid_provider_json"
-            : error instanceof TypeError
-              ? "provider_transport_failed"
-              : "provider_unavailable",
+          providerTimeout.aborted && !request.signal.aborted
+            ? "provider_timeout"
+            : error instanceof SyntaxError
+              ? "invalid_provider_json"
+              : error instanceof TypeError
+                ? "provider_transport_failed"
+                : "provider_unavailable",
       },
       502,
     );

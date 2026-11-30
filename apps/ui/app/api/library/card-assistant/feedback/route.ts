@@ -1,6 +1,10 @@
+import { readAssistantAttemptId, readAssistantFailure } from "@/lib/platform/assistantAttempt";
 import { readBoundedJson } from "@/lib/http/readBoundedJson";
 import { consumeAudioRateLimit } from "@/lib/audio/audioRateLimit";
-import { assistantFeedbackAnswerLimit, assistantFeedbackBodyLimit, assistantFeedbackQuestionLimit, assistantFeedbackReasons } from "@/lib/platform/assistantFeedbackContract";
+import {
+  assistantFeedbackAnswerLimit, assistantFeedbackBodyLimit, assistantFeedbackQuestionLimit, assistantFeedbackReasons,
+  assistantFeedbackSourcesLimit, assistantFeedbackSourceTextLimit, type AssistantFeedbackSource,
+} from "@/lib/platform/assistantFeedbackContract";
 import { readAssistantFeedbackRef } from "@/lib/platform/assistantFeedbackRef";
 import { getAuthenticatedSupabase, getPlatformServiceSupabase, jsonNoStore } from "@/lib/platform/serverSupabase";
 
@@ -13,14 +17,40 @@ function text(value: unknown, max: number) {
   return typeof value === "string" && value.length <= max ? value.trim() || null : null;
 }
 
+function readSources(value: unknown) {
+  if (!Array.isArray(value) || value.length > assistantFeedbackSourcesLimit) return null;
+  const sources: AssistantFeedbackSource[] = [];
+  for (const item of value) {
+    const entryId = text(item?.entryId, 80);
+    const dictionary = text(item?.dictionary, 300);
+    const word = text(item?.word, 300);
+    const definition = text(item?.definition, assistantFeedbackSourceTextLimit);
+    const example = text(item?.example, assistantFeedbackSourceTextLimit);
+    if (!entryId || !dictionary || !word || !definition) return null;
+    sources.push({ entryId, dictionary, word, definition, ...(example ? { example } : {}) });
+  }
+  return sources;
+}
+
 function readHistory(value: unknown) {
   if (!Array.isArray(value) || !value.length) return null;
   const exchanges = [];
   for (const exchange of value) {
     const question = text(exchange?.question, assistantFeedbackQuestionLimit);
     const answer = text(exchange?.answer, assistantFeedbackAnswerLimit);
-    if (!question || !answer) return null;
+    if (!question) return null;
     const intent = text(exchange?.intent, 80);
+    const traceId = readAssistantAttemptId(exchange?.traceId);
+    const attemptId = readAssistantAttemptId(exchange?.attemptId);
+    if ((exchange?.traceId !== undefined || exchange?.attemptId !== undefined) && (!traceId || !attemptId)) return null;
+    const shared = { question, ...(intent ? { intent } : {}), ...(traceId && attemptId ? { traceId, attemptId } : {}) };
+    if (exchange?.failure !== undefined) {
+      const failure = readAssistantFailure(exchange.failure);
+      if (!failure || exchange.answer !== undefined) return null;
+      exchanges.push({ ...shared, failure });
+      continue;
+    }
+    if (!answer) return null;
     const revision = text(exchange?.policyRevision, 64);
     const suggestions: Suggestion[] = [];
     if (exchange?.suggestions !== undefined) {
@@ -28,7 +58,8 @@ function readHistory(value: unknown) {
       for (const item of exchange.suggestions) {
         const kind = item?.kind as Suggestion["kind"];
         const content = text(item?.text, 1500);
-        if (!kinds.includes(kind) || !content) return null;
+        if (!kinds.includes(kind) || !content
+          || (kind === "nounArticle" && content !== "de" && content !== "het")) return null;
         const replacement = item.replaces;
         const previous = text(replacement?.text, 8000);
         if (replacement !== undefined && (kind !== "example" || !previous ||
@@ -38,7 +69,9 @@ function readHistory(value: unknown) {
         } : {}) });
       }
     }
-    exchanges.push({ question, answer, ...(intent ? { intent } : {}),
+    const sources = exchange.sources === undefined ? undefined : readSources(exchange.sources);
+    if (sources === null) return null;
+    exchanges.push({ ...shared, answer, ...(sources ? { sources } : {}),
       ...(revision && /^[a-f0-9]{64}$/.test(revision) ? { policyRevision: revision } : {}),
       ...(exchange?.suggestions !== undefined ? { suggestions } : {}) });
   }

@@ -2276,7 +2276,8 @@
       "mergeDraft": "Merge into draft",
       "previousSaveConfirmed": "Your previous save was confirmed. This is the current article.",
       "previousSaveUnknown": "Your previous save has not been confirmed. Check this version before saving again.",
-      "mixedHeader": "This change to the article header is incompatible with some meanings. Choose another value or move those meanings to a separate article."
+      "mixedHeader": "This change to the article header is incompatible with some meanings. Choose another value or move those meanings to a separate article.",
+      "checkFieldLanguage": "Check that the word, definition and examples are in the dictionary language."
     },
     "personalAssistant": {
       "context": "Article context",
@@ -2349,7 +2350,13 @@
         "includeHistory": "Attach chat history to this feedback",
         "historyScope": "Messages through the response you rated.",
         "shortenedHistory": "This preview shows a shortened history through the response you rated."
-      }
+      },
+      "addExample": "Suggest an example",
+      "choosePartOfSpeech": "Suggest a part of speech",
+      "suggestSynonym": "Suggest a synonym",
+      "suggestReference": "Suggest a related article",
+      "suggestExpression": "Suggest a related expression",
+      "suggestNote": "Suggest a usage note"
     },
     "dictation": {
       "stop": "Stop dictation",

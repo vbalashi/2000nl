@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { ArrowUp, Check, CircleCheck, ChevronDown, File, Image as ImageIcon, Info, Mic, Paperclip, X } from "lucide-react";
+import { CircleCheck, ChevronDown, File, Image as ImageIcon, Info, Paperclip, X } from "lucide-react";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { ActionMenu } from "@/components/practice/ui/ActionMenu";
 import { IconAction } from "@/components/practice/ui/IconAction";
-import { DictationWaveform } from "@/lib/audio/DictationWaveform";
+import { DictationComposer } from "@/components/practice/ui/DictationComposer";
 import { SettingsPanel } from "@/components/practice/settings/SettingsLayout";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import { appVersionInfo } from "@/lib/appVersion";
@@ -192,10 +192,35 @@ export function SupportFeedback({ language, userId, email, origin, visible }: {
           addFiles(files);
         }
       }}>
-        <div className={styles.composer}>
-          <textarea rows={4} aria-label={copy.description} placeholder={copy.description}
-            value={description} maxLength={descriptionLimit} required disabled={busy}
-            onChange={event => setDescription(event.currentTarget.value)} />
+        <DictationComposer
+          input={{
+            className: styles.description,
+            rows: 4,
+            "aria-label": copy.description,
+            placeholder: copy.description,
+            value: description,
+            maxLength: descriptionLimit,
+            required: true,
+            disabled: busy,
+            onChange: event => setDescription(event.currentTarget.value),
+          }}
+          dictation={mic}
+          speech={speech}
+          recordLabel={copy.dictate}
+          recordDisabled={busy || !mic.supported}
+          onRecord={() => { setDictationExhausted(false); void mic.toggle(); }}
+          leadingAction={
+            <IconAction label={copy.attachments} title={copy.limits} aria-haspopup="menu" aria-expanded={!!pickerAnchor}
+              disabled={busy || attachments.length >= 3} onClick={event => setPickerAnchor(event.currentTarget)}>
+              <Paperclip size={17} aria-hidden="true" />
+            </IconAction>
+          }
+          send={edited ? undefined : {
+            label: busy ? copy.sending : copy.send,
+            title: copy.send,
+            disabled: busy || !description.trim(),
+          }}
+        >
           {!!attachments.length && <ul className={styles.attachments}>
             {attachments.map((file, index) => (
               <li key={index} data-failed={index === failedFile}>
@@ -209,27 +234,7 @@ export function SupportFeedback({ language, userId, email, origin, visible }: {
               </li>
             ))}
           </ul>}
-          <div className={styles.toolbar}>
-            {mic.status !== "idle" ? <>
-              <IconAction label={speech.cancel} title={speech.cancel} onClick={mic.cancel}><X size={17} /></IconAction>
-              {mic.analyser && <DictationWaveform analyser={mic.analyser} className={styles.waveform} />}
-              <small role="status" className={styles.micStatus}>{speech[mic.status]}</small>
-              <IconAction label={speech.stop} title={speech.stop} disabled={mic.status !== "recording"}
-                onClick={() => void mic.toggle()}><Check size={17} /></IconAction>
-            </> : <>
-              <IconAction label={copy.attachments} title={copy.limits} aria-haspopup="menu" aria-expanded={!!pickerAnchor}
-                disabled={busy || attachments.length >= 3} onClick={event => setPickerAnchor(event.currentTarget)}>
-                <Paperclip size={17} />
-              </IconAction>
-              <div className={styles.actions}>
-                <IconAction label={copy.dictate} title={copy.dictate} disabled={busy || !mic.supported}
-                  onClick={() => { setDictationExhausted(false); void mic.toggle(); }}><Mic size={17} /></IconAction>
-                {!edited && <IconAction type="submit" className={styles.send} label={busy ? copy.sending : copy.send} title={copy.send}
-                  disabled={busy || !description.trim()}><ArrowUp size={18} /></IconAction>}
-              </div>
-            </>}
-          </div>
-        </div>
+        </DictationComposer>
         {[filesInput, photosInput].map((input, index) => (
           <input key={index} ref={input} hidden type="file" multiple accept={index === 0 ? accept.join(",") : "image/*"} disabled={busy}
             onChange={event => {
@@ -246,7 +251,6 @@ export function SupportFeedback({ language, userId, email, origin, visible }: {
             { id: "files", label: copy.fromFiles, icon: <File size={17} />, onSelect: () => { filesInput.current?.click(); setPickerAnchor(null); } },
             { id: "photos", label: copy.fromPhotos, icon: <ImageIcon size={17} />, onSelect: () => { photosInput.current?.click(); setPickerAnchor(null); } },
           ]} />}
-        {mic.issue && <small role="status">{speech[mic.issue]}</small>}
         {dictationExhausted && <small role="status">{speech.unavailable}</small>}
         <details className={styles.diagnostics}>
           <summary><Info size={16} /> {copy.data} <ChevronDown className={styles.disclosureArrow} size={14} /></summary>
