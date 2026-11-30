@@ -1,0 +1,49 @@
+.page {
+  min-height: 100dvh;
+  padding: 3rem 1rem;
+  background: var(--practice-canvas);
+}
+
+.content {
+  max-width: 32rem;
+  margin: 0 auto;
+}
+
+.content h1 {
+  margin: 1rem 0;
+  font-size: var(--practice-text-page);
+  font-weight: 650;
+}
+
+.panel {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border: 1px solid var(--practice-border);
+  border-radius: var(--practice-radius-panel);
+  background: var(--practice-surface);
+}
+
+.panel h2 {
+  font-size: var(--practice-text-title);
+  font-weight: 650;
+}
+
+.note {
+  color: var(--practice-text-muted);
+  font-size: var(--practice-text-small);
+}
+
+.continue {
+  display: grid;
+  place-items: center;
+}
+
+.panel a:not(.continue) {
+  text-decoration: underline;
+}
+
+.panel :is(a, input):focus-visible {
+  outline: 2px solid var(--practice-focus);
+  outline-offset: 3px;
+}
