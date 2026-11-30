@@ -163,6 +163,7 @@ for(const device of [{width:393,height:852,size:'largest'},{width:320,height:568
   await page.screenshot({ path: testInfo.outputPath("onboarding-premium-compact.png"), style: "nextjs-portal { display: none }" });
   await continueFree.click();
   await expect(offer).toHaveCount(0);
+  await expect(page.locator('[data-training-today-setup]')).toBeFocused();
   await expect(page).toHaveURL(url);
   await expect(page.locator('[data-onboarding="launch"]')).toBeVisible();
  }

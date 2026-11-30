@@ -1,7 +1,8 @@
 "use client";
 
-import {useEffect, useState} from "react";
-import type {InitialPersonalSense, PersonalHeader} from "./PersonalDictionaryEntryDraft";
+import {useEffect, useRef, useState} from "react";
+import type {PersonalEditorSnapshot} from "@/lib/training/personalArticleClient";
+import type {InitialPersonalSense, PendingPersonalSave, PersonalHeader} from "./PersonalDictionaryEntryDraft";
 
 export type PersonalCardDraft = {
   sessionKey: string;
@@ -12,6 +13,9 @@ export type PersonalCardDraft = {
   article?: PersonalHeader["article"];
   kind?: PersonalHeader["kind"];
   initialSenses?: InitialPersonalSense[];
+  recovery?: "confirmed"|"unknown";
+  baseline?: PersonalEditorSnapshot;
+  pending?: PendingPersonalSave;
   dirty?: boolean;
   headerDirty?: boolean;
 };
@@ -26,6 +30,15 @@ function keepDraft(draft: PersonalCardDraft) {
 
 type Shelf = {scope:string; drafts:PersonalCardDraft[]; selected:string|null};
 
+function persistNewDrafts(storageKey:string, drafts:PersonalCardDraft[]) {
+  // Existing entries must be re-read under current authorization after a reload.
+  const local = drafts.filter(d => !d.anchorEntryId && keepDraft(d));
+  try {
+    if (local.length) sessionStorage.setItem(storageKey,JSON.stringify(local));
+    else sessionStorage.removeItem(storageKey);
+  } catch { /* Drafts remain available in the open Library. */ }
+}
+
 export function usePersonalCardDrafts(userId:string, language:string) {
   const scope = JSON.stringify([userId, language]);
   const storageKey = "2000nl.personal-card-drafts.v1." + scope;
@@ -38,14 +51,10 @@ export function usePersonalCardDrafts(userId:string, language:string) {
     } catch { /* Browser storage may be unavailable. */ }
     setShelf({scope, drafts, selected:null});
   }, [scope,storageKey]);
+  const live = useRef(shelf);
+  live.current = shelf;
   useEffect(() => {
-    if (shelf.scope!==scope) return;
-    // Edits to existing entries can contain material requiring a fresh authorized read.
-    const local = shelf.drafts.filter(d => !d.anchorEntryId && keepDraft(d));
-    try {
-      if (local.length) sessionStorage.setItem(storageKey, JSON.stringify(local));
-      else sessionStorage.removeItem(storageKey);
-    } catch { /* Drafts remain available in the open library. */ }
+    if (shelf.scope===scope) persistNewDrafts(storageKey,shelf.drafts);
   }, [shelf,scope,storageKey]);
 
   const drafts = shelf.scope===scope ? shelf.drafts : [];
@@ -61,8 +70,18 @@ export function usePersonalCardDrafts(userId:string, language:string) {
   function update(key:string, patch:Partial<PersonalCardDraft>) {
     setShelf(current=>current.scope!==scope ? current : {...current,drafts:current.drafts.map(d=>d.sessionKey===key ? {...d,...patch} : d)});
   }
+  function checkpoint(key:string, patch:Partial<PersonalCardDraft>) {
+    const current = live.current;
+    if (current.scope!==scope) return;
+    const next = {...current,drafts:current.drafts.map(d=>d.sessionKey===key ? {...d,...patch} : d)};
+    // Persist the request identity and immutable body before the HTTP request, even
+    // if the page is reloaded before React's passive storage effect can run.
+    live.current = next;
+    persistNewDrafts(storageKey,next.drafts);
+    update(key,patch);
+  }
   function remove(key:string) {
     setShelf(current=>current.scope!==scope ? current : {...current,drafts:current.drafts.filter(d=>d.sessionKey!==key),selected:current.selected===key ? null : current.selected});
   }
-  return {drafts, active, open, update, remove};
+  return {drafts, active, open, update, checkpoint, remove};
 }

@@ -710,7 +710,8 @@
         "publicAnnualPrice": "€60 per jaar",
         "publicPriceDetails": "Prijzen zijn inclusief toepasselijke belastingen. Omrekening naar lokale valuta kan van toepassing zijn.",
         "publicPricingAvailability": "Betaalde abonnementen worden voorbereid en zijn nog niet beschikbaar.",
-        "publicRefundPolicy": "Terugbetalingsbeleid"
+        "publicRefundPolicy": "Terugbetalingsbeleid",
+        "invalidReceipt": "Met dit betalingsbewijs kunnen we je betaling niet meer controleren. Open {settings} en kies {billing} om je abonnement te controleren voordat je opnieuw betaalt."
       },
       "cardSpacing": "Kaartafstand",
       "cardSpacings": {
@@ -1338,7 +1339,12 @@
       "historyEmpty": "Je hebt nog geen feedback verstuurd.",
       "historyPrevious": "Vorige",
       "historyNext": "Volgende",
-      "receiptDetails": "We bekijken je feedback. Met dit ID kun je ernaar verwijzen."
+      "receiptDetails": "We bekijken je feedback. Met dit ID kun je ernaar verwijzen.",
+      "checkEdited": "Je hebt je feedback na het versturen aangepast. Controleer of de eerdere versie is aangekomen.",
+      "checkReceipt": "Eerdere melding controleren",
+      "previousReceived": "We hebben de eerdere versie ontvangen. Je wijzigingen staan nog in dit concept.",
+      "previousUnconfirmed": "De eerdere versie is nog niet bevestigd en kan alsnog aankomen. Je kunt je wijzigingen als aparte melding versturen.",
+      "sendSeparate": "Als aparte melding versturen"
     }
   },
   "wordDetails": {
@@ -2265,7 +2271,12 @@
       "addWord": "Eigen woord toevoegen",
       "drafts": "Concepten",
       "editCard": "Kaart bewerken",
-      "deleteDraft": "Concept verwijderen"
+      "deleteDraft": "Concept verwijderen",
+      "saveConflict": "Dit artikel is elders gewijzigd. Bekijk de opgeslagen versie hieronder. Kies een versie voor elk veld dat op beide plaatsen is bewerkt. Je andere wijzigingen blijven behouden. Bewerkte betekenissen die elders zijn verwijderd, worden niet-opgeslagen betekenissen.",
+      "mergeDraft": "Samenvoegen met concept",
+      "previousSaveConfirmed": "Je vorige wijziging is opgeslagen. Dit is de huidige versie.",
+      "previousSaveUnknown": "Je vorige wijziging is nog niet bevestigd. Controleer deze versie voordat je opnieuw opslaat.",
+      "mixedHeader": "Deze wijziging in de artikelkop past niet bij alle betekenissen. Kies een andere waarde of verplaats die betekenissen naar een apart artikel."
     },
     "personalAssistant": {
       "context": "Artikelcontext",

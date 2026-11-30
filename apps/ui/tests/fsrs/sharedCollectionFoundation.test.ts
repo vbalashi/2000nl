@@ -36,24 +36,29 @@ const url = getDbUrl();
         roots.push(root.id);
         await c.query("insert into private.collection_sharing_subscriptions(user_id,root_id,access_lifetime) values($1,$2,$3)", [viewer, root.id, root.access_lifetime]);
       }
-      const ids = async (user = viewer) => (await c.query("select entry_id from private.shared_author_entry_ids_v1($1)", [user])).rows.map(r => r.entry_id);
-      expect(await ids()).toEqual([selected]);
-      expect(await ids(outsider)).toEqual([]);
+      const requested = [null, selected, selected, sibling, borrowed, randomUUID()];
+      async function expectShared(expected: string[], user = viewer) {
+        const all = await c.query("select entry_id from private.shared_author_entry_ids_v1($1)", [user]);
+        const batch = await c.query("select entry_id from private.shared_author_entry_ids_v1($1,$2)", [user, requested]);
+        expect(all.rows.map(row => row.entry_id)).toEqual(expected);
+        expect(batch.rows.map(row => row.entry_id)).toEqual(expected);
+      }
+      await expectShared([selected]);
+      await expectShared([], outsider);
       for (const [candidate, expected] of [[selected,true],[sibling,false],[borrowed,false]] as const) {
         expect((await c.query("select private.can_read_shared_author_entry_v1($1,$2) allowed", [viewer,candidate])).rows[0].allowed).toBe(expected);
       }
       expect((await c.query("select entry_id from private.shared_author_entry_ids_v1($1,'{}'::uuid[])", [viewer])).rows).toEqual([]);
-      expect(await ids()).not.toContain(sibling);
       await c.query("update private.collection_sharing_roots set is_open=false where id=$1", [roots[0]]);
-      expect(await ids()).toEqual([selected]);
+      await expectShared([selected]);
       await c.query("delete from user_word_list_items where list_id=$1 and word_id=$2", [lists[1], selected]);
-      expect(await ids()).toEqual([]);
+      await expectShared([]);
       await c.query("update private.collection_sharing_roots set is_open=true,access_lifetime=gen_random_uuid() where id=$1", [roots[0]]);
-      expect(await ids()).toEqual([]);
+      await expectShared([]);
       await c.query("update private.collection_sharing_subscriptions s set access_lifetime=r.access_lifetime from private.collection_sharing_roots r where s.root_id=r.id and r.id=$1", [roots[0]]);
-      expect(await ids()).toEqual([selected]);
+      await expectShared([selected]);
       await c.query("update word_entries set archived_at=now() where id=$1", [selected]);
-      expect(await ids()).toEqual([]);
+      await expectShared([]);
     }, owner);
   });
 

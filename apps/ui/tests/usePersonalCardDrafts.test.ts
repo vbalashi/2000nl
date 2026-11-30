@@ -18,3 +18,20 @@ test("a late save completes only its own draft even after another draft opens",(
   expect(result.current.active).toBeNull();
   expect(result.current.drafts).toEqual([second]);
 });
+
+test("a fresh draft persists the immutable request synchronously and restores the same sense after reload",()=>{
+  const owner="recovery-owner";
+  const view=renderHook(()=>usePersonalCardDrafts(owner,"nl"));
+  const draft={sessionKey:"old-draft",word:"proef",definition:"test",partOfSpeech:null};
+  act(()=>view.result.current.open(draft));
+  const request={requestId:"receipt-id",changeArticleHeader:true,expectedRevision:null,
+    languageCode:"nl",headword:"proef",senses:[{definition:"test"}]};
+  const patch={initialSenses:[{key:"sense",definition:"test",dirty:true}],pending:{senseKey:"sense",request}};
+  act(()=>{
+    view.result.current.checkpoint(draft.sessionKey,patch);
+    expect(JSON.parse(sessionStorage.getItem('2000nl.personal-card-drafts.v1.["recovery-owner","nl"]')!)[0]).toMatchObject(patch);
+  });
+  view.unmount();
+  const reopened=renderHook(()=>usePersonalCardDrafts(owner,"nl"));
+  expect(reopened.result.current.drafts).toEqual([{...draft,...patch}]);
+});

@@ -59,7 +59,7 @@ it("retries the failed turn with its original intent and keeps the next draft", 
 });
 
 it("applies a headword to an empty card and saves it with the suggested definition", async () => {
-  vi.mocked(savePersonalArticle).mockResolvedValue(["saved-id"]);
+  vi.mocked(savePersonalArticle).mockResolvedValue({ids:["saved-id"],revision:"saved-revision"});
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
     mode: "provider", message: "Here is a draft.",
     suggestions: [

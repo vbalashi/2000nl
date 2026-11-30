@@ -710,7 +710,8 @@
         "publicAnnualPrice": "€60 per year",
         "publicPriceDetails": "Prices include applicable sales tax. Local currency conversion may apply.",
         "publicPricingAvailability": "Paid subscriptions are being prepared and are not yet available.",
-        "publicRefundPolicy": "Refund policy"
+        "publicRefundPolicy": "Refund policy",
+        "invalidReceipt": "This receipt can no longer confirm your payment. Open {settings} and choose {billing} to check your subscription before paying again."
       },
       "cardSpacing": "Card spacing",
       "cardSpacings": {
@@ -1338,7 +1339,12 @@
       "historyEmpty": "You haven’t sent any feedback yet.",
       "historyPrevious": "Previous",
       "historyNext": "Next",
-      "receiptDetails": "We’ll review your feedback. You can refer to it by this ID."
+      "receiptDetails": "We’ll review your feedback. You can refer to it by this ID.",
+      "checkEdited": "You edited your feedback after sending it. Check whether the earlier version arrived.",
+      "checkReceipt": "Check earlier request",
+      "previousReceived": "We received the earlier version. Your edits are still in this draft.",
+      "previousUnconfirmed": "The earlier version has no receipt yet and may still arrive. You can send your edits as a separate request.",
+      "sendSeparate": "Send as a separate request"
     }
   },
   "wordDetails": {
@@ -2265,7 +2271,12 @@
       "addWord": "Add your own word",
       "drafts": "Drafts",
       "editCard": "Edit card",
-      "deleteDraft": "Delete draft"
+      "deleteDraft": "Delete draft",
+      "saveConflict": "This article changed elsewhere. Review the saved version below. Choose a version for any field edited in both places. Merging keeps your other edits. Locally edited meanings removed elsewhere become unsaved meanings.",
+      "mergeDraft": "Merge into draft",
+      "previousSaveConfirmed": "Your previous save was confirmed. This is the current article.",
+      "previousSaveUnknown": "Your previous save has not been confirmed. Check this version before saving again.",
+      "mixedHeader": "This change to the article header is incompatible with some meanings. Choose another value or move those meanings to a separate article."
     },
     "personalAssistant": {
       "context": "Article context",

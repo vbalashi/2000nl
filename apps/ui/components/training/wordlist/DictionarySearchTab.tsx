@@ -67,7 +67,7 @@ import { LibraryWordDetail } from "../library-v2/LibraryWordDetail";
 import { languageDisplayName } from "@/lib/languages/languageDisplayName";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { LibraryHeadwordGroupResultsList } from "./LibraryHeadwordGroupResultsList";
-import type {PersonalField} from "@/lib/training/personalArticleClient";
+import {openPersonalEditor} from "./personalSaveRecovery";
 import {usePersonalCardDrafts,hasDraftChanges,type PersonalCardDraft} from "./usePersonalCardDrafts";
 import {personalCardCopy} from "./personalCardCopy";
 import { PersonalDictionaryEntryDraft } from "./PersonalDictionaryEntryDraft";
@@ -316,22 +316,14 @@ export function DictionarySearchTab({
     }
     const scope = editScope.current;
     setEditLoadFailed(false);
-    const entries = await Promise.all(ids.map(id => fetchDictionaryEntryById(id,userId)));
+    const current = await openPersonalEditor(userId,ids[0]).catch(() => null);
     if (scope !== editScope.current) return;
-    const first = entries[0];
-    if (!first || entries.some(item => !item)) { setEditLoadFailed(true); return; }
-    const initialSenses = entries.flatMap(entry => {
-      if (!entry) return [];
-      const raw = entry.raw as typeof entry.raw & {personalFields?:PersonalField[]};
-      const legacy:PersonalField[] = [];
-      const example = typeof raw.example === "string" ? raw.example : raw.example?.source;
-      if (example) legacy.push({kind:"example",text:example});
-      if (raw.notes) legacy.push({kind:"note",text:raw.notes});
-      return [{entryId:entry.id,definition:raw.definition ?? "",fields:raw.personalFields ?? legacy}];
-    });
+    if (!current) { setEditLoadFailed(true); return; }
+    const {snapshot,recovery} = current;
     setDraftClosed(false);
     editingRef.current = true;
-    draftShelf.open({sessionKey:first.id,anchorEntryId:first.id,word:first.headword,definition:initialSenses[0].definition,partOfSpeech:first.part_of_speech ?? null,article:first.gender === "de" || first.gender === "het" ? first.gender : null,kind:(first.raw as {personalKind?:string}).personalKind === "expression" ? "expression" : "word",initialSenses});
+    draftShelf.open({sessionKey:ids[0],anchorEntryId:ids[0],word:snapshot.word,definition:snapshot.senses[0].definition,
+      partOfSpeech:snapshot.partOfSpeech,article:snapshot.article,kind:snapshot.kind,initialSenses:snapshot.senses,baseline:snapshot,recovery});
     updateSearchState({detailSelection:null,selectedHeadwordGroupId:null,mobileDetailOpen:true});
   };
   const closeAfterArchive = React.useRef(false);
@@ -1128,6 +1120,8 @@ export function DictionarySearchTab({
       onExplorePremium={allowed !== null ? onExplorePremium : undefined}
       onExplorePersonalMeanings={onExplorePersonalMeanings} allowances={allowances} onAllowancesChanged={refreshAllowances}
       key={personalDraft.sessionKey ?? "new"}
+      baseline={personalDraft.baseline} recovery={personalDraft.recovery} initialPending={personalDraft.pending}
+      onSaveState={(state) => draftShelf.checkpoint(personalDraft.sessionKey,state)}
       anchorEntryId={personalDraft.anchorEntryId} initialSenses={personalDraft.initialSenses} initialPart={personalDraft.partOfSpeech} initialArticle={personalDraft.article} initialKind={personalDraft.kind}
       initiallyDirty={personalDraft.dirty} initialHeaderDirty={personalDraft.headerDirty}
       onDraftChange={(initialSenses,partOfSpeech,headerDirty,header) => draftShelf.update(personalDraft.sessionKey,{...header,initialSenses,partOfSpeech,dirty:true,headerDirty})}

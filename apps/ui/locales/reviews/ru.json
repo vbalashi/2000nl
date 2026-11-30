@@ -2119,5 +2119,16 @@
   "ui.supportFeedback.historyEmpty": {"source":"You haven’t sent any feedback yet.","translationHash":"1ece91e78027f6c11224a689b78c7a3bfec4d0013431e3df57535ce237b18436"},
   "ui.supportFeedback.historyPrevious": {"source":"Previous","translationHash":"1a9fb1f3cf8e189a74acd6849678ed4bdf80fde41ed2f9c35a85550b0e3586fa"},
   "ui.supportFeedback.historyNext": {"source":"Next","translationHash":"dc9450d2c273120f2312afb154d2785b25cf337d19a1bb2f510993d7da8d7171"},
-  "ui.supportFeedback.receiptDetails": {"source":"We’ll review your feedback. You can refer to it by this ID.","translationHash":"24f64180a898bd7e3b5c4fd6feb274d72dd69af27847fd00a25ba2c7e2328344"}
+  "ui.supportFeedback.receiptDetails": {"source":"We’ll review your feedback. You can refer to it by this ID.","translationHash":"24f64180a898bd7e3b5c4fd6feb274d72dd69af27847fd00a25ba2c7e2328344"},
+  "ui.supportFeedback.checkEdited": {"source":"You edited your feedback after sending it. Check whether the earlier version arrived.","translationHash":"91fe56bb1b41af27cc484283bdbc7dc8cde9cbf80adcf4dc990a7f03207cba4a"},
+  "ui.supportFeedback.checkReceipt": {"source":"Check earlier request","translationHash":"ed76977d32fb3c350d18c1c1fddf39234e40f366f636f85dc51e43c4bfe4ca6b"},
+  "ui.supportFeedback.previousReceived": {"source":"We received the earlier version. Your edits are still in this draft.","translationHash":"db2d6a25fbd6df38828e91542a45d9c4c55ae55f98da9b2426b48208cbded6dc"},
+  "ui.supportFeedback.previousUnconfirmed": {"source":"The earlier version has no receipt yet and may still arrive. You can send your edits as a separate request.","translationHash":"ac726bc4c16963a9e3a4ba852ee524e5af9b352a3e9ddd2c948b469ef25b676d"},
+  "ui.supportFeedback.sendSeparate": {"source":"Send as a separate request","translationHash":"a528e71a97a6a3e3c2c0026afef5299560ce5837d09b6d720c6b20981fd1d3e4"},
+  "features.personalCard.saveConflict": {"source":"This article changed elsewhere. Review the saved version below. Choose a version for any field edited in both places. Merging keeps your other edits. Locally edited meanings removed elsewhere become unsaved meanings.","translationHash":"5d8e8f53e7beae6240cf5f31fbbf294b2bc7f9720147834fe04a1108e2acb156"},
+  "features.personalCard.mergeDraft": {"source":"Merge into draft","translationHash":"2593f6b273241b04b39144cdd514f02712f66ee18f91b04cbff6b9c7c9b3e57d"},
+  "features.personalCard.previousSaveUnknown": {"source":"Your previous save has not been confirmed. Check this version before saving again.","translationHash":"2d2a98cadaccd3070e4c0aa05cc4518fa9669baa68cd30c55a284b3aef8f8568"},
+  "features.personalCard.previousSaveConfirmed": {"source":"Your previous save was confirmed. This is the current article.","translationHash":"330e390b9bb0a9eec060dab8e3d7e8ae169bc43c81a20e1d903d00a4578d99ff"},
+  "features.personalCard.mixedHeader": {"source":"This change to the article header is incompatible with some meanings. Choose another value or move those meanings to a separate article.","translationHash":"6ea0d8be7ff7ecb53d9b82ddc45df3098561157e547b03d94e1bab328d037ce3"},
+  "ui.settings.premiumOffer.invalidReceipt": {"source":"This receipt can no longer confirm your payment. Open {settings} and choose {billing} to check your subscription before paying again.","translationHash":"474f6759529b0d4011a916ea9b504e43fd854bb902c2815fb7e752ef88f138a7"}
 }

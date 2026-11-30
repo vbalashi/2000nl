@@ -104,7 +104,7 @@ export function AllowancesPreview() {
             onChange={patch => setDraft(value => ({ ...value, ...patch }))}
             saveArticle={async () => {
               setBalances(value => value.premium ? value : { ...value, personalMeaningsRemaining: Math.max(0, value.personalMeaningsRemaining - 1) });
-              return [crypto.randomUUID()];
+              return {ids:[crypto.randomUUID()], revision:crypto.randomUUID()};
             }}
             onClose={() => setView("billing")} onRead={() => setView("billing")} onSaved={() => setView("billing")}
           />}

@@ -170,16 +170,23 @@ async function fixture(c:PoolClient){
   const samples:unknown[]=[];
   try{await withTransaction(pool,async c=>{
    const owner=randomUUID(),viewer=randomUUID();for(const id of [owner,viewer])await ensureUserWithSettings(c,id);await principal(c,owner);
+   // The fixture author owns 100,000 personal meanings.
+   await c.query("update public.user_settings set subscription_tier = 'premium' where user_id = $1", [owner]);
    const dictionary=(await c.query("select ensure_user_dictionary($1,'nl','training scale') id",[owner])).rows[0].id;
    await c.query("set local statement_timeout='120s'");
    await c.query('create temporary table training_scale_entries(n integer primary key,id uuid not null) on commit drop');
    await c.query('insert into training_scale_entries select n,gen_random_uuid() from generate_series(1,100000) n');
-   for(const trigger of ['trg_ensure_platform_v2_user_group','trg_reconcile_platform_v2_user_entry'])await c.query(`alter table word_entries disable trigger ${trigger}`);
+   // The Training picker reads membership and dictionary access for these entries.
+   const seedProjectionTriggers = ['trg_ensure_platform_v2_user_group', 'trg_reconcile_platform_v2_user_entry', 'index_personal_dictionary_entry'];
+   for(const trigger of seedProjectionTriggers)await c.query(`alter table word_entries disable trigger ${trigger}`);
    await c.query("insert into word_entries(id,dictionary_id,language_code,headword,meaning_id,raw) select id,$1,'nl','training-scale-'||n,1,jsonb_build_object('definition','definition '||n) from training_scale_entries",[dictionary]);
-   for(const trigger of ['trg_ensure_platform_v2_user_group','trg_reconcile_platform_v2_user_entry'])await c.query(`alter table word_entries enable trigger ${trigger}`);
+   for(const trigger of seedProjectionTriggers)await c.query(`alter table word_entries enable trigger ${trigger}`);
    await c.query('create temporary table training_scale_lists(n integer primary key,id uuid not null) on commit drop');
    await c.query('insert into training_scale_lists select n,gen_random_uuid() from generate_series(1,1000) n');
    await c.query("insert into user_word_lists(id,user_id,name,language_code) select id,$1,'Training scale '||lpad(n::text,4,'0'),'nl' from training_scale_lists",[owner]);
+   // The fixture is uncommitted, so autovacuum cannot analyze it for the membership FK lookups.
+   await c.query("analyze public.word_entries");
+   await c.query("analyze public.user_word_lists");
    await c.query('insert into user_word_list_items(list_id,word_id) select list.id,entry.id from training_scale_entries entry join training_scale_lists list on list.n=((entry.n-1)/100)+1');
    await c.query('insert into private.collection_sharing_roots(owner_user_id,collection_id,is_open) select $1,id,true from training_scale_lists',[owner]);
    await c.query('insert into private.collection_sharing_subscriptions(user_id,root_id,access_lifetime) select $1,id,access_lifetime from private.collection_sharing_roots where owner_user_id=$2',[viewer,owner]);

@@ -2238,6 +2238,7 @@ function TrainingScreenContent({
   const [premiumEntry, setPremiumEntry] = useState<"checking" | "onboarding" | "settings" | "assistant" | "dictation" | "personalMeanings" | "training" | null>(null);
   const sawOnboardingOffer = useRef(false);
   const premiumOpener = useRef<HTMLElement | null>(null);
+  const trainingDestinationRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (premiumEntry !== "checking") return;
@@ -2339,6 +2340,10 @@ function TrainingScreenContent({
     >
       <div
         data-colour-mode={"app"}
+        ref={trainingDestinationRef}
+        tabIndex={-1}
+        role="region"
+        aria-label={getUiMessages(onboardingLang).navigation.training}
         data-training-session-layout={v2SessionLayoutVisible ? "v2" : undefined}
         aria-hidden={visibleDestination !== "training"}
         data-training-today-setup={
@@ -2670,7 +2675,13 @@ function TrainingScreenContent({
         onSignOut={handleSignOut}
       />
     </AppFrame>
-    {premiumOpen && <PremiumOffer language={onboardingLang} entry={premiumEntry} onDismiss={() => setPremiumEntry(null)} />}
+    {premiumOpen && <PremiumOffer language={onboardingLang} entry={premiumEntry} onDismiss={() => {
+      if (premiumEntry === "onboarding") {
+        premiumOpener.current = trainingDestinationRef.current;
+        if (destination !== "training") onRequestDestination("training");
+      }
+      setPremiumEntry(null);
+    }} />}
     </AppReleaseContext.Provider>
     </TrainingStartupGate>
       {languageChoices && firstRunAvailable && (
