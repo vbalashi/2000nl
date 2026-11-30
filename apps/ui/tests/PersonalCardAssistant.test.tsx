@@ -1,7 +1,7 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { PersonalCardAssistant } from "@/components/training/wordlist/PersonalCardAssistant";
+import { PersonalCardAssistant, type AssistantSnapshot } from "@/components/training/wordlist/PersonalCardAssistant";
 
 import { PersonalDictionaryEntryDraft } from "@/components/training/wordlist/PersonalDictionaryEntryDraft";
 import { savePersonalArticle } from "@/lib/training/personalArticleClient";
@@ -12,7 +12,7 @@ vi.mock("@/components/training/wordlist/DraftWordAudio", () => ({ DraftWordAudio
 
 vi.mock("@/lib/audio/useAzureDictation", () => ({
   useAzureDictation: (onText: (text: string) => void) => ({
-    status: "idle", supported: true, toggle: () => onText(transcript),
+    status: "idle", supported: true, toggle: () => onText(transcript), cancel: vi.fn(),
   }),
 }));
 
@@ -31,10 +31,12 @@ afterEach(() => {
 
 it("retries the failed turn with its original intent and keeps the next draft", async () => {
   const request = vi.fn()
-    .mockResolvedValueOnce(Response.json({}, { status: 502 }))
+    .mockResolvedValueOnce(Response.json({ error: "provider_timeout" }, { status: 502 }))
     .mockResolvedValueOnce(Response.json({
       mode: "provider", message: "Here is a definition.", suggestions: [],
-    }));
+      feedback: { ref: "test-ref", journey: "draft" },
+    }))
+    .mockImplementation(async () => Response.json({ saved: true }));
   vi.stubGlobal("fetch", request);
   render(<PersonalCardAssistant
     word="uitstellen" definition="" languageCode="nl" interfaceLanguage="en"
@@ -56,6 +58,26 @@ it("retries the failed turn with its original intent and keeps the next draft", 
   expect(screen.getAllByText("Suggest a definition")).toHaveLength(1);
   expect(composer).toHaveValue("My next question");
   expect(screen.queryByRole("alert")).toBeNull();
+
+  const first = new Headers(request.mock.calls[0][1].headers);
+  const retry = new Headers(request.mock.calls[1][1].headers);
+  const traceId = first.get("X-Dilum-Assistant-Trace");
+  const attemptId = first.get("X-Dilum-Assistant-Attempt");
+  const retryId = retry.get("X-Dilum-Assistant-Attempt");
+  expect(retry.get("X-Dilum-Assistant-Trace")).toBe(traceId);
+  expect(retryId).not.toBe(attemptId);
+
+  fireEvent.click(screen.getByRole("button", { name: "Unhelpful answer" }));
+  expect(screen.getByRole("checkbox", { name: "Attach chat history to this feedback" })).toBeChecked();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Send feedback" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(4));
+  expect(JSON.parse(request.mock.calls[3][1].body)).toMatchObject({
+    history: [
+      { question: "Suggest a definition", traceId, attemptId, failure: "provider_timeout" },
+      { question: "Suggest a definition", traceId, attemptId: retryId, answer: "Here is a definition." },
+    ],
+  });
 });
 
 it("applies a headword to an empty card and saves it with the suggested definition", async () => {
@@ -116,7 +138,7 @@ it("sends the visible starter directly", async () => {
 });
 
 it("quotes a proposal in the composer and leaves sending to the learner", async () => {
-  const request = vi.fn().mockResolvedValue(Response.json({
+  const request = vi.fn().mockImplementation(async () => Response.json({
     mode: "provider", message: "Here is a draft.", searched: true, sources: [],
     suggestions: [{ kind: "definition", text: "iets op een later moment laten gebeuren" }],
   }));
@@ -199,4 +221,123 @@ it("reuses a lost reply's operation id and disables another retry after replay",
   expect(first).toBeTruthy();
   expect(new Headers(transport.mock.calls[1][0].headers).get("X-Dilum-Operation-Id")).toBe(first);
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+});
+
+it.each([false, true])("applies a generated Dutch noun and its article together (headword first: %s)", async headwordFirst => {
+  vi.mocked(savePersonalArticle).mockResolvedValue({ids:["noun-id"],revision:"saved-revision"});
+  const initialConversation: AssistantSnapshot = {
+    searchTurnCount: 0,
+    draft: "",
+    turns: [{
+      question: "What is a Dutch word for a route to avoid traffic?",
+      reply: { mode: "provider", message: "Here is a draft.", cardDraft: true, suggestions: [
+        { kind: "headword", text: "sluiproute" },
+        { kind: "definition", text: "route om druk verkeer te vermijden" },
+        { kind: "example", text: "Ze reden via een sluiproute naar huis." },
+        { kind: "nounArticle", text: "de" },
+        { kind: "partOfSpeech", text: "zn" },
+      ] },
+    }],
+  };
+
+  function DraftFromSearch() {
+    const [draft, setDraft] = React.useState({ word: "", definition: "" });
+    return <PersonalDictionaryEntryDraft
+      {...draft} onChange={patch => setDraft(previous => ({...previous, ...patch}))}
+      initialConversation={initialConversation}
+      languageCode="nl" interfaceLanguage="en" mobile={false} assistantAvailable
+      onClose={() => {}} onRead={() => {}} onSaved={() => {}}
+    />;
+  }
+
+  render(<DraftFromSearch />);
+  const applyAll = await screen.findByRole("button", { name: "Apply all" });
+  expect(screen.getByText("de sluiproute", { exact: true })).toBeInTheDocument();
+  if (headwordFirst) {
+    fireEvent.click(screen.getAllByRole("button", { name: "Use" })[0]);
+    expect(screen.getByRole("button", { name: "Article" })).toHaveTextContent("de");
+  }
+  fireEvent.click(applyAll);
+  expect(screen.getByRole("button", { name: "Article" })).toHaveTextContent("de");
+  fireEvent.click(screen.getByRole("button", { name: "Save meaning" }));
+  await waitFor(() => expect(savePersonalArticle).toHaveBeenCalledWith(expect.objectContaining({
+    headword: "sluiproute", partOfSpeech: "zn", article: "de",
+    senses: [expect.objectContaining({
+      definition: "route om druk verkeer te vermijden",
+      fields: [expect.objectContaining({ kind: "example", text: "Ze reden via een sluiproute naar huis." })],
+    })],
+  })));
+});
+
+it("offers to turn a prose-only reply into a card in an unfinished editor", async () => {
+  const requestReply = vi.fn()
+    .mockResolvedValueOnce(Response.json({
+      mode: "provider", message: "A Dutch word for that is sluiproute.", suggestions: [],
+    }))
+    .mockResolvedValueOnce(Response.json({
+      mode: "provider", message: "Here are the fields.", suggestions: [
+        { kind: "headword", text: "sluiproute" },
+        { kind: "definition", text: "route om druk verkeer te vermijden" },
+      ],
+    }));
+  render(<PersonalCardAssistant
+    word="" definition="" languageCode="nl" interfaceLanguage="en"
+    senseKey="draft" ordinal={1} requestReply={requestReply} onClose={() => {}} onApply={() => {}}
+  />);
+  fireEvent.change(screen.getByRole("textbox", { name: "Message to the assistant" }), {
+    target: { value: "What is a Dutch word for a route to avoid traffic?" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  fireEvent.click(await screen.findByRole("button", { name: "Suggest a card for the meaning we discussed" }));
+  expect(await screen.findByRole("button", { name: "Apply all" })).toBeInTheDocument();
+  expect(JSON.parse(requestReply.mock.calls[1][0].body)).toMatchObject({
+    intent: "draft-in-editor",
+    history: expect.arrayContaining([
+      { role: "assistant", text: "A Dutch word for that is sluiproute." },
+    ]),
+  });
+});
+
+it("shows missing-field prompts inside the composer only while it is empty", async () => {
+  const action = "Suggest a part of speech";
+  const intent = "partOfSpeech";
+  const request = vi.fn().mockImplementation(async () => Response.json({
+    mode: "provider", message: "Hier is wat uitleg.", suggestions: [],
+  }));
+  vi.stubGlobal("fetch", request);
+  const definition = "een boek om notities te maken";
+  render(<PersonalCardAssistant word="notitieboek" definition={definition} languageCode="nl" interfaceLanguage="en"
+    senseKey="follow-up" ordinal={1} article={{ partOfSpeech: null, senses: [{ definition, fields: [] }] }}
+    onClose={() => {}} onApply={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: "Suggest a definition" }));
+  expect(await screen.findByRole("button", { name: "Suggest an example" })).toBeEnabled();
+  const composer = screen.getByRole("textbox", { name: "Message to the assistant" });
+  expect(composer.closest("form")).toContainElement(screen.getByRole("button", { name: action }));
+  fireEvent.change(composer, { target: { value: "My unfinished follow-up" } });
+  expect(screen.queryByRole("button", { name: action })).not.toBeInTheDocument();
+  fireEvent.change(composer, { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: "Prompts" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Suggest an example" }));
+  expect(composer).toHaveValue("Suggest an example");
+  expect(request).toHaveBeenCalledTimes(1);
+  fireEvent.change(composer, { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: action }));
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({ intent, question: action });
+});
+
+it("keeps a clarification actionable without pushing an unconfirmed draft", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+    mode: "provider", message: "Do you mean a sofa or a financial institution?",
+    needsClarification: true, suggestions: [],
+  })));
+  render(<PersonalCardAssistant word="bank" definition="" languageCode="nl" interfaceLanguage="en"
+    senseKey="clarification" ordinal={1} onClose={() => {}} onApply={() => {}} />);
+  const composer = screen.getByRole("textbox", { name: "Message to the assistant" });
+  fireEvent.change(composer, { target: { value: "Create a card for bank." } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await screen.findByText("Do you mean a sofa or a financial institution?");
+  expect(screen.queryByRole("button", { name: "Suggest a card for the meaning we discussed" })).toBeNull();
+  expect(composer).toBeEnabled();
 });

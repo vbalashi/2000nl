@@ -1,3 +1,4 @@
+import { assistantDiagnosticsSchema } from "@/lib/platform/assistantAttempt";
 import { providerDiagnosticsSchema } from "@/lib/providers/providerDiagnostics";
 import { diagnosticPolicyFor } from "@/lib/diagnostics/serverPolicy";
 import { checkAdmissionHealth } from "@/lib/admission/health";
@@ -182,6 +183,7 @@ export async function GET(req: Request) {
     version: versionInfo.version,
     commit: versionInfo.commit,
     uptime: Math.floor(process.uptime()),
+    assistantDiagnostics: { schema: assistantDiagnosticsSchema },
     providerDiagnostics: { schema: providerDiagnosticsSchema, browserEnabled: diagnosticPolicyFor().enabled },
     status: hasWarnings ? "warning" : "ok",
     timestamp: new Date().toISOString(),

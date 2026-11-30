@@ -14,9 +14,7 @@
 }
 .header,
 .header h3,
-.headerActions,
-.composer footer,
-.composerActions {
+.headerActions {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -142,43 +140,14 @@
 .composer {
   flex: none;
   margin-top: 8px;
-  border: 1px solid var(--practice-border);
-  border-radius: var(--practice-radius-dialog);
-  background: var(--practice-surface);
-  padding: 7px;
 }
-.composer:focus-within {
-  border-color: var(--practice-focus);
-}
-.composer textarea {
-  width: 100%;
-  resize: none;
+
+.draft {
+  --dictation-input-resize: none;
   min-height: 3em;
   max-height: 8em;
-  padding: 0 4px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  outline: none;
-  font: inherit;
-  line-height: 1.5;
 }
-.composerActions {
-  margin-inline-start: auto;
-}
-.send {
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  width: 32px;
-  height: 32px;
-  background: var(--practice-text);
-  color: var(--practice-surface);
-}
-.send:disabled {
-  opacity: 0.45;
-}
+
 @keyframes enter {
   from {
     transform: translateX(15%);
@@ -229,28 +198,7 @@
 .sources > div {
   margin: 5px 0;
 }
-.recorder {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.waveform,
-.meterPending {
-  flex: 1;
-  min-width: 0;
-  height: 28px;
-  color: var(--practice-accent);
-}
-.meterPending {
-  height: 2px;
-  background: var(--practice-border);
-}
-
 .sourceLink { color:var(--practice-accent); text-decoration:underline; text-underline-offset:3px; font-weight:600; cursor:pointer; }
-
-.starter {
-  margin: 0 0 5px;
-}
 
 @media (pointer: coarse) {
   .inlineAction {
@@ -312,4 +260,17 @@
 .allowanceTitle {
   display: block;
   margin-bottom: 2px;
+}
+
+.composerPrompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block-end: 6px;
+}
+
+.composerPrompts .promptChip::before {
+  border: 1px solid var(--practice-border);
+  border-radius: 999px;
+  background: var(--practice-surface-subtle);
 }

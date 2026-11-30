@@ -2130,5 +2130,12 @@
   "features.personalCard.previousSaveUnknown": {"source":"Your previous save has not been confirmed. Check this version before saving again.","translationHash":"58575ac27309673d14747aeae70953e8396e99e39663ee674e651e1b4f6f63ca"},
   "features.personalCard.previousSaveConfirmed": {"source":"Your previous save was confirmed. This is the current article.","translationHash":"e1cd9a8f09ee2ddcbdd1db1d86a19ef2d21bd669d74521e7c287a9065ddf8a7f"},
   "features.personalCard.mixedHeader": {"source":"This change to the article header is incompatible with some meanings. Choose another value or move those meanings to a separate article.","translationHash":"960e7f530fce4d0b2c180a903e16e17e3439adb1c714f09b050d319ce80ac62d"},
-  "ui.settings.premiumOffer.invalidReceipt": {"source":"This receipt can no longer confirm your payment. Open {settings} and choose {billing} to check your subscription before paying again.","translationHash":"70a9f43118d80de62cfe1ca63aefd8a8ce7f6d8c4c984ce605956b23fe33b2c2"}
+  "ui.settings.premiumOffer.invalidReceipt": {"source":"This receipt can no longer confirm your payment. Open {settings} and choose {billing} to check your subscription before paying again.","translationHash":"70a9f43118d80de62cfe1ca63aefd8a8ce7f6d8c4c984ce605956b23fe33b2c2"},
+  "features.personalCard.checkFieldLanguage": {"source":"Check that the word, definition and examples are in the dictionary language.","translationHash":"afa075b054bc9316e2ed8f961b5148b55c7577ffc970500589bc53aece7fd3de"},
+  "features.personalAssistant.addExample": {"source":"Suggest an example","translationHash":"98fa390d5f772feccd91abdaf187f7c97c4d2f8f4bce487d29d82ba2fe23e5e9"},
+  "features.personalAssistant.choosePartOfSpeech": {"source":"Suggest a part of speech","translationHash":"69663504c742e1abc441c2eec92e739dfeb4b551c3af9a7d35697be88978c905"},
+  "features.personalAssistant.suggestSynonym": {"source":"Suggest a synonym","translationHash":"12f843011b35f73c18751d7a38b631dfcf5efddf403f427e3e7c80e6eaa80250"},
+  "features.personalAssistant.suggestReference": {"source":"Suggest a related article","translationHash":"6ccb51e69e3af9ae480341f222c5c5f450439d9bc83bc83b3ee73ca9b89cefe3"},
+  "features.personalAssistant.suggestExpression": {"source":"Suggest a related expression","translationHash":"b57d0b4a6f1787f93636a487ee1a5e0af1a36b8fdafaddfb07e0289a30bb07f9"},
+  "features.personalAssistant.suggestNote": {"source":"Suggest a usage note","translationHash":"a8cbd75a5f305cb4ead7698643954f1fbf5083778e5f9e259b0d49c2d32de0d8"}
 }

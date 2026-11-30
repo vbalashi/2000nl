@@ -87,3 +87,15 @@ it("stores all exchanges and typed suggestions with consent", async () => {
   expect(upsert).toHaveBeenLastCalledWith(expect.objectContaining({ chat_history: fullHistory }),
     { onConflict: "reply_id" });
 });
+
+it("stores an unsuccessful attempt beside its successful retry without an answer for the failed attempt", async () => {
+  const ref = issueAssistantFeedbackRef("account", "draft", "nl");
+  const traceId = "10000000-1000-4000-8000-100000000000";
+  const attempts = [
+    { question: "Help me find a word.", traceId, attemptId: traceId, failure: "provider_timeout" },
+    { question: "Help me find a word.", traceId, attemptId: "20000000-2000-4000-8000-200000000000",
+      answer: "Hier is een voorstel.", sources: [{ entryId: "test-entry", dictionary: "Test", word: "lamp", definition: "een lichtbron" }] },
+  ];
+  expect((await feedback(ref, { history: attempts, includeHistory: true })).status).toBe(200);
+  expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ chat_history: attempts }), { onConflict: "reply_id" });
+});

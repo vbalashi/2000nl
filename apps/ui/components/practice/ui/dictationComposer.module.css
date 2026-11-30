@@ -1,0 +1,102 @@
+.composer {
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid var(--practice-border);
+  border-radius: var(--practice-radius-dialog);
+  background: var(--practice-surface);
+}
+
+.composer:focus-within {
+  border-color: var(--practice-focus);
+}
+
+.input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+  resize: var(--dictation-input-resize, vertical);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 3px;
+}
+
+.toolbar[data-recording="true"] {
+  border-radius: 22px;
+  background: var(--practice-surface-subtle);
+  box-shadow: inset 0 0 0 1px var(--practice-border);
+}
+
+.meter {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  align-items: center;
+}
+
+.waveform {
+  display: block;
+  width: 100%;
+  height: 28px;
+  color: var(--practice-accent);
+}
+
+.toolbar .control,
+.toolbar .send {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--practice-text);
+}
+
+.toolbar[data-recording="true"] .control {
+  border-color: var(--practice-border);
+  background: var(--practice-surface);
+}
+
+.toolbar .send {
+  background: var(--practice-text);
+  color: var(--practice-surface);
+}
+
+.status,
+.issue {
+  color: var(--practice-text-muted);
+  font-size: var(--practice-text-caption);
+}
+
+.status {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.issue {
+  display: block;
+  padding: 0 8px 4px;
+}
+
+@media (pointer: coarse) {
+  .toolbar .control,
+  .toolbar .send {
+    width: 44px;
+    height: 44px;
+  }
+
+  .toolbar[data-recording="true"] {
+    border-radius: 26px;
+  }
+}
