@@ -1,0 +1,17 @@
+\i db/deploy-contract/scoped-training-stats-probe.sql
+\i db/deploy-contract/personal-articles-probe.sql
+\i db/deploy-contract/paddle-sandbox-billing-probe.sql
+\i db/deploy-contract/paddle-sandbox-portal-probe.sql
+\i db/deploy-contract/assistant-reply-feedback-probe.sql
+\i db/deploy-contract/assistant-feedback-chat-history-probe.sql
+\i db/deploy-contract/assistant-allowances-probe.sql
+\i db/deploy-contract/free-training-material-probe.sql
+\i db/deploy-contract/free-collection-membership-probe.sql
+\i db/deploy-contract/paddle-live-billing-probe.sql
+\i db/deploy-contract/learner-configuration-probe.sql
+\i db/deploy-contract/live-checkout-switch-probe.sql
+\i db/deploy-contract/admin-learner-configuration-probe.sql
+\i db/deploy-contract/paddle-checkout-route-probe.sql
+\i db/deploy-contract/support-requests-probe.sql
+\i db/deploy-contract/assistant-feedback-full-history-probe.sql
+\i db/deploy-contract/personal-article-save-probe.sql

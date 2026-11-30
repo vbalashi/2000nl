@@ -116,3 +116,5 @@
 \i db/migrations/409_support_requests.sql
 \i db/migrations/410_support_telegram.sql
 \i db/migrations/411_full_assistant_feedback_chat.sql
+\i db/migrations/412_personal_article_save.sql
+\i db/migrations/413_scoped_training_stats.sql

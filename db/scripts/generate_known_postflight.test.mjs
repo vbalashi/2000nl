@@ -17,3 +17,14 @@ test('DB368 retains every inherited check, versioning only the delegated pair ow
   assert.equal(compact(actual),compact(expected));
  }
 });
+
+test('DB413 replaces only the statistics probe in both DB412 postflight chains', async () => {
+  const previousStats = await expand('db/deploy-contract/training-stats-dictionary-access-probe.sql');
+  const scopedStats = await expand('db/deploy-contract/scoped-training-stats-probe.sql');
+  for (const prefix of ['postflight', 'read-only-postflight']) {
+    const previous = await expand(`db/deploy-contract/${prefix}-412.sql`);
+    assert.equal(previous.split(previousStats).length, 2);
+    const expected = previous.replace(previousStats, () => scopedStats);
+    assert.equal(compact(await expand(`db/deploy-contract/${prefix}-413.sql`)), compact(expected));
+  }
+});
