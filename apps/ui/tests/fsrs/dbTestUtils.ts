@@ -79,7 +79,7 @@ async function ensureRealtimeTestApi(pool: Pool) {
   if (database !== "fsrs_test" && !/^2000nl_fsrs_[a-z0-9_]+$/.test(database)) {
     throw new Error("unsafe_fsrs_realtime_shim_database");
   }
-  // Share the plain-Postgres Broadcast model with DB integration tests. This
+  // Share the plain-Postgres Broadcast and bucket metadata with DB tests. This
   // section has ordinary SQL only; the file's initial psql directive is excluded.
   const compatibility = fs.readFileSync(
     path.resolve(process.cwd(), "..", "..", "db", "scripts", "plain_postgres_supabase_compat.sql"),
