@@ -2119,5 +2119,10 @@
   "ui.supportFeedback.historyEmpty": {"source":"You haven’t sent any feedback yet.","translationHash":"15de92221fbca109f77dde2577f94d13dff0737777fbf361db83fbae9656cb21"},
   "ui.supportFeedback.historyPrevious": {"source":"Previous","translationHash":"1a9fb1f3cf8e189a74acd6849678ed4bdf80fde41ed2f9c35a85550b0e3586fa"},
   "ui.supportFeedback.historyNext": {"source":"Next","translationHash":"daaeb49d11b701e352c8c2352d318cba558ec7efed1f41f2382b3666c4fa6090"},
-  "ui.supportFeedback.receiptDetails": {"source":"We’ll review your feedback. You can refer to it by this ID.","translationHash":"880b13f016eda6531003e56cdbe0cba5b60ce99d123965a843ccb472c02a452f"}
+  "ui.supportFeedback.receiptDetails": {"source":"We’ll review your feedback. You can refer to it by this ID.","translationHash":"880b13f016eda6531003e56cdbe0cba5b60ce99d123965a843ccb472c02a452f"},
+  "ui.supportFeedback.checkEdited": {"source":"You edited your feedback after sending it. Check whether the earlier version arrived.","translationHash":"35767e14aaa25d7b51f8a91b87c8d2daf82e430e16afe7b8bdafb8e6da3bcb27"},
+  "ui.supportFeedback.checkReceipt": {"source":"Check earlier request","translationHash":"8512ca8cdaa8d26ecfd68029d0fcc2ad465e734c2cac416e417537c16937aa62"},
+  "ui.supportFeedback.previousReceived": {"source":"We received the earlier version. Your edits are still in this draft.","translationHash":"d385b26b91bf642d4e7e746330bb5202275fe185180b95603eabfad1e27aa169"},
+  "ui.supportFeedback.previousUnconfirmed": {"source":"The earlier version has no receipt yet and may still arrive. You can send your edits as a separate request.","translationHash":"6be9b67dd651aaa77751cc790cdb2ed0bad72122f29f9cd26dbf04380c57f6c8"},
+  "ui.supportFeedback.sendSeparate": {"source":"Send as a separate request","translationHash":"e0abd3ba150a0ac798a7aeb5f53214b4bd5b91ed2c2066013c577326de58ed00"}
 }

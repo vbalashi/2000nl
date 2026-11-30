@@ -118,3 +118,18 @@ it("lists only IDs and dates authorized by the server-verified account", async (
   expect(query.eq).toHaveBeenCalledWith("user_id", "verified-user");
   expect(query.range).toHaveBeenCalledWith(25, 50);
 });
+
+it.each([true, false])("reads a receipt only within the account and retention window (found: %s)", async found => {
+  const query = {
+    eq: vi.fn().mockReturnThis(), gt: vi.fn().mockReturnThis(),
+    maybeSingle: vi.fn().mockResolvedValue({ data: found ? { id } : null, error: null }),
+  };
+  storage.select.mockReturnValue(query);
+  const response = await GET(new Request(`http://localhost/api/feedback/support?id=${id}&user_id=other`));
+  expect(await response.json()).toEqual({ id: found ? id : null });
+  expect(storage.select).toHaveBeenCalledWith("id");
+  expect(query.eq).toHaveBeenCalledWith("user_id", "verified-user");
+  expect(query.eq).toHaveBeenCalledWith("id", id);
+  expect(query.gt).toHaveBeenCalledWith("expires_at", expect.any(String));
+  expect(storage.rpc).not.toHaveBeenCalled();
+});

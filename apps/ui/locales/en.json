@@ -1338,7 +1338,12 @@
       "historyEmpty": "You haven’t sent any feedback yet.",
       "historyPrevious": "Previous",
       "historyNext": "Next",
-      "receiptDetails": "We’ll review your feedback. You can refer to it by this ID."
+      "receiptDetails": "We’ll review your feedback. You can refer to it by this ID.",
+      "checkEdited": "You edited your feedback after sending it. Check whether the earlier version arrived.",
+      "checkReceipt": "Check earlier request",
+      "previousReceived": "We received the earlier version. Your edits are still in this draft.",
+      "previousUnconfirmed": "The earlier version has no receipt yet and may still arrive. You can send your edits as a separate request.",
+      "sendSeparate": "Send as a separate request"
     }
   },
   "wordDetails": {

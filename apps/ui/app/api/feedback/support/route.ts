@@ -122,11 +122,20 @@ export async function GET(request: Request) {
   if (auth instanceof Response) return auth;
   if (auth.principal.authKind !== "first_party") return jsonNoStore({ error: "first_party_required" }, 403);
 
-  const page = Number(new URL(request.url).searchParams.get("page") ?? "1");
+  const params = new URL(request.url).searchParams;
+  const id = params.get("id");
+  if (id !== null && !uuid.test(id)) return jsonNoStore({ error: "invalid_id" }, 400);
+  const page = Number(params.get("page") ?? "1");
   if (!Number.isInteger(page) || page < 1 || page > 10000) return jsonNoStore({ error: "invalid_page" }, 400);
 
   const service = getPlatformServiceSupabase();
   if (service instanceof Response) return service;
+  if (id !== null) {
+    const { data, error } = await service.supabase.from("support_requests").select("id")
+      .eq("user_id", auth.principal.userId).eq("id", id).gt("expires_at", new Date().toISOString()).maybeSingle();
+    if (error) return jsonNoStore({ error: "feedback_unavailable" }, 503);
+    return jsonNoStore({ id: data?.id ?? null });
+  }
   const size = 25;
   const offset = (page - 1) * size;
   const { data, error } = await service.supabase.from("support_requests")

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ArrowUp, Check, CircleCheck, ChevronDown, File, Image as ImageIcon, Info, Mic, Paperclip, X } from "lucide-react";
+import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { ActionMenu } from "@/components/practice/ui/ActionMenu";
 import { IconAction } from "@/components/practice/ui/IconAction";
 import { DictationWaveform } from "@/lib/audio/DictationWaveform";
@@ -38,6 +39,14 @@ function deviceData(language: string, section?: string) {
   };
 }
 
+type SupportSubmission = {
+  id: string;
+  description: string;
+  attachments: File[];
+  includeDiagnostics: boolean;
+  body: FormData;
+};
+
 function AttachmentPreview({ file }: { file: File }) {
   const [url, setUrl] = useState<string>();
   useEffect(() => {
@@ -66,10 +75,19 @@ export function SupportFeedback({ language, userId, email, origin, visible }: {
   const [attachments, setAttachments] = useState<File[]>([]);
   const [includeDiagnostics, setIncludeDiagnostics] = useState(true);
   const [receipt, setReceipt] = useState("");
-  const [error, setError] = useState<"failed" | "fileFailed" | "limits" | null>(null);
+  const [error, setError] = useState<"failed" | "fileFailed" | "limits" | "historyFailed" | null>(null);
   const [failedFile, setFailedFile] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const submission = useRef<{ id: string; controller?: AbortController } | null>(null);
+  const controllerRef = useRef<AbortController | null>(null);
+  const [pending, setPending] = useState<SupportSubmission | null>(null);
+  const [previousReceipt, setPreviousReceipt] = useState<"received" | "unconfirmed" | null>(null);
+  const edited = pending && (
+    pending.description !== description ||
+    pending.includeDiagnostics !== includeDiagnostics ||
+    pending.attachments.length !== attachments.length ||
+    pending.attachments.some((file, index) => file !== attachments[index])
+  );
+  const checkPrevious = edited && !previousReceipt;
   const [dictationExhausted, setDictationExhausted] = useState(false);
   const mic = useAzureDictation(text => setDescription(value => [value, text].filter(Boolean).join(" ").slice(0, descriptionLimit)), () => setDictationExhausted(true), userId);
   const cancelDictation = mic.cancel;
@@ -79,10 +97,10 @@ export function SupportFeedback({ language, userId, email, origin, visible }: {
       setPickerAnchor(null);
     }
   }, [cancelDictation, composing, visible]);
-  useEffect(() => () => submission.current?.controller?.abort(), []);
+  useEffect(() => () => controllerRef.current?.abort(), []);
 
   function addFiles(files: File[]) {
-    if (!files.length || submission.current?.controller) return;
+    if (!files.length || controllerRef.current) return;
     if (files.length + attachments.length > 3 || files.some(file => !accept.includes(file.type) || !file.size || file.size > 10 * 1024 * 1024)) {
       setError("limits");
       return;
@@ -94,40 +112,58 @@ export function SupportFeedback({ language, userId, email, origin, visible }: {
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!description.trim() || submission.current?.controller || mic.status !== "idle") return;
-    const id = submission.current?.id ?? crypto.randomUUID();
+    if (!description.trim() || controllerRef.current || mic.status !== "idle") return;
     const controller = new AbortController();
-    submission.current = { id, controller };
+    controllerRef.current = controller;
     setBusy(true);
     setError(null);
     setFailedFile(null);
-    setReceipt("");
     try {
       const headers = new Headers(await authenticatedJsonHeaders(userId));
+      if (pending && checkPrevious) {
+        // A missing row can still be in flight. Only an explicit new submission may follow this read.
+        const response = await fetch(`/api/feedback/support?id=${pending.id}`, { headers, signal: controller.signal });
+        if (!response.ok) throw new Error("Receipt lookup failed");
+        const result = await response.json();
+        if (result.id !== null && result.id !== pending.id) throw new Error("Unexpected receipt");
+        setPreviousReceipt(result.id ? "received" : "unconfirmed");
+        return;
+      }
+
+      let attempt = pending;
+      if (!attempt || edited) {
+        const id = crypto.randomUUID();
+        const body = new FormData();
+        body.set("id", id);
+        body.set("description", description);
+        if (includeDiagnostics) body.set("diagnostics", JSON.stringify(deviceData(language, origin)));
+        for (const file of attachments) body.append("file", file);
+        attempt = { id, description, includeDiagnostics, attachments, body };
+      }
+      setReceipt("");
+      setPreviousReceipt(null);
+      setPending(attempt);
       headers.delete("content-type");
-      const body = new FormData();
-      body.set("id", id);
-      body.set("description", description);
-      if (includeDiagnostics) body.set("diagnostics", JSON.stringify(deviceData(language, origin)));
-      for (const file of attachments) body.append("file", file);
-      const response = await fetch("/api/feedback/support", { method: "POST", headers, body, signal: controller.signal });
+      const response = await fetch("/api/feedback/support", { method: "POST", headers, body: attempt.body, signal: controller.signal });
       const data = await response.json();
-      if (!response.ok || data.id !== id) {
-        if (typeof data.index === "number" && data.index >= 0 && data.index < attachments.length) {
+      if (!response.ok || data.id !== attempt.id) {
+        if (Number.isInteger(data.index) && data.index >= 0 && data.index < attachments.length) {
+          // This response rejected the current upload before committing a request.
+          if (attempt !== pending) setPending(null);
           setFailedFile(data.index);
           setError("fileFailed");
           return;
         }
         throw new Error("Submission failed");
       }
-      setReceipt(id);
+      setReceipt(attempt.id);
       setDescription("");
       setAttachments([]);
-      submission.current = null;
+      setPending(null);
     } catch {
-      if (!controller.signal.aborted) setError("failed");
+      if (!controller.signal.aborted) setError(checkPrevious ? "historyFailed" : "failed");
     } finally {
-      if (submission.current?.controller === controller) submission.current = { id };
+      controllerRef.current = null;
       if (!controller.signal.aborted) setBusy(false);
     }
   }
@@ -188,8 +224,8 @@ export function SupportFeedback({ language, userId, email, origin, visible }: {
               <div className={styles.actions}>
                 <IconAction label={copy.dictate} title={copy.dictate} disabled={busy || !mic.supported}
                   onClick={() => { setDictationExhausted(false); void mic.toggle(); }}><Mic size={17} /></IconAction>
-                <IconAction type="submit" className={styles.send} label={busy ? copy.sending : copy.send} title={copy.send}
-                  disabled={busy || !description.trim()}><ArrowUp size={18} /></IconAction>
+                {!edited && <IconAction type="submit" className={styles.send} label={busy ? copy.sending : copy.send} title={copy.send}
+                  disabled={busy || !description.trim()}><ArrowUp size={18} /></IconAction>}
               </div>
             </>}
           </div>
@@ -222,6 +258,16 @@ export function SupportFeedback({ language, userId, email, origin, visible }: {
           </label>
           {includeDiagnostics && <p>{copy.deviceDetails}</p>}
         </details>
+        {edited && <div className={styles.receipt}>
+          <div>
+            <p role="status">{previousReceipt === "received" ? copy.previousReceived : previousReceipt === "unconfirmed"
+              ? copy.previousUnconfirmed : copy.checkEdited}</p>
+            <code>{pending.id}</code>
+            <div><ActionButton type="submit" disabled={busy || !description.trim() || mic.status !== "idle"}>
+              {previousReceipt ? copy.sendSeparate : copy.checkReceipt}
+            </ActionButton></div>
+          </div>
+        </div>}
         {error && <p role="alert">{copy[error]}</p>}
         {receipt && <div className={styles.receipt} role="status">
           <CircleCheck size={20} aria-hidden="true" />
