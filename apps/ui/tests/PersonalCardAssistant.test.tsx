@@ -66,6 +66,7 @@ it("applies a headword to an empty card and saves it with the suggested definiti
       { kind: "headword", text: "uitstellen" },
       { kind: "headword", text: "opschuiven" },
       { kind: "definition", text: "iets op een later moment laten gebeuren" },
+      { kind: "partOfSpeech", text: "ww" },
     ],
   })));
 
@@ -93,6 +94,7 @@ it("applies a headword to an empty card and saves it with the suggested definiti
 
   await waitFor(() => expect(savePersonalArticle).toHaveBeenCalledWith(expect.objectContaining({
     headword: "uitstellen",
+    partOfSpeech: "ww",
     senses: [expect.objectContaining({ definition: "iets op een later moment laten gebeuren" })],
   })));
 });

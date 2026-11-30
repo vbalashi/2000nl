@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "contractId": "2000nl-db-410",
+  "contractId": "2000nl-db-411",
   "rollout": {
     "status": "hold",
     "coordinationIssue": 156,
-    "requiredMigrationId": 410
+    "requiredMigrationId": 411
   },
   "baseline": {
     "migrationId": 287,
@@ -582,11 +582,16 @@
       "migrationId": 410,
       "file": "db/migrations/410_support_telegram.sql",
       "sha256": "11e97b10a893fc8ec6186184e95b5a354a438b49445429b5984df4b20e3c22bb"
+    },
+    {
+      "migrationId": 411,
+      "file": "db/migrations/411_full_assistant_feedback_chat.sql",
+      "sha256": "9c6b7a898e6055b942858db4dd8ee1a07c9ca7dfcf0feb7104303d5112e5dfc1"
     }
   ],
-  "postflightProbe": "db/deploy-contract/postflight-410.sql",
+  "postflightProbe": "db/deploy-contract/postflight-411.sql",
   "readOnlyPostflightProbe": {
-    "file": "db/deploy-contract/read-only-postflight-410.sql",
-    "sha256": "d9b3c37f7796c787855d4c7e033f56b17c27201e19df88e52ecd142c52741963"
+    "file": "db/deploy-contract/read-only-postflight-411.sql",
+    "sha256": "fa68b6d59ca3f41b25facf6e64797b375ff5ac743e4ae301b89b5d2c189379f2"
   }
 }

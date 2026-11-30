@@ -115,3 +115,4 @@
 \i db/migrations/408_paddle_checkout_route.sql
 \i db/migrations/409_support_requests.sql
 \i db/migrations/410_support_telegram.sql
+\i db/migrations/411_full_assistant_feedback_chat.sql

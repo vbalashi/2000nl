@@ -36,12 +36,8 @@ import { formatUiMessage, getPartOfSpeechLabel } from "@/lib/uiMessages";
 import {saveSearchChat,type SearchChat} from "./lastSearchChat";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import {searchRecoveryCopy} from "./searchRecoveryCopy";
+import { personalCardCopy } from "./personalCardCopy";
 import { AssistantReplyFeedback } from "./AssistantReplyFeedback";
-import {
-  assistantFeedbackAnswerLimit,
-  assistantFeedbackHistoryLimit,
-  assistantFeedbackQuestionLimit,
-} from "@/lib/platform/assistantFeedbackContract";
 import type { AssistantFeedbackVote } from "@/lib/platform/assistantFeedbackContract";
 import reading from "@/components/practice/article/articleContent.module.css";
 import s from "./personalCardAssistant.module.css";
@@ -312,9 +308,13 @@ function Conversation({
   function apply(turnIndex: number, indexes: number[]) {
     const turn = turns[turnIndex];
     const proposals = turn.reply?.suggestions ?? [];
-    onApply(indexes.map(index => proposals[index]), senseKey);
+    const classification = proposals.findIndex(proposal => proposal.kind === "partOfSpeech");
+    const selected = new Set(indexes);
+    if (classification >= 0 && indexes.some(index => proposals[index].kind === "headword")
+      && !turn.applied?.includes(classification)) selected.add(classification);
+    onApply(Array.from(selected, index => proposals[index]), senseKey);
     setTurns(old => old.map((item, index) => index === turnIndex
-      ? { ...item, applied: [...(item.applied ?? []), ...indexes] }
+      ? { ...item, applied: [...(item.applied ?? []), ...selected] }
       : item));
   }
   function quote(text: string) {
@@ -392,7 +392,9 @@ function Conversation({
           )}
           {proposals.map((proposal, j) => {
             const text =
-              proposal.kind === "partOfSpeech"
+              proposal.kind === "partOfSpeech" && proposal.text === "expression"
+                ? personalCardCopy(interfaceLanguage).expression
+                : proposal.kind === "partOfSpeech"
                 ? (getPartOfSpeechLabel(
                     interfaceLanguage,
                     proposal.text,
@@ -429,23 +431,15 @@ function Conversation({
       {turn.reply?.feedback && (
         <AssistantReplyFeedback replyRef={turn.reply.feedback.ref} journey={turn.reply.feedback.journey}
           locale={interfaceLanguage} savedVote={turn.feedbackVote}
-          getHistory={() => {
-            const exchanges = turns.slice(0, i + 1).flatMap(item => {
-              if (!item.reply) return [];
-              const answer = [item.reply.message.replace(/\*\*([^*\r\n]+)\*\*/g, "$1"),
-                ...(!discovery || item.reply.cardDraft ? item.reply.suggestions.map(proposal => proposal.text) : []),
-              ].join("\n\n").trim();
-              return [{ question: item.question, answer }];
-            });
-            const latest = exchanges.slice(-assistantFeedbackHistoryLimit);
-            const shortened = latest.length < exchanges.length || latest.some(item =>
-              item.question.length > assistantFeedbackQuestionLimit || item.answer.length > assistantFeedbackAnswerLimit);
-            const clip = (value: string, limit: number) => value.length <= limit ? value : value.slice(0, limit - 1).trimEnd() + "…";
-            return { shortened, exchanges: latest.map(item => ({
-              question: clip(item.question, assistantFeedbackQuestionLimit),
-              answer: clip(item.answer, assistantFeedbackAnswerLimit),
-            })) };
-          }}
+          getHistory={() => turns.flatMap(item => item.reply ? [{
+            question: item.question,
+            answer: item.reply.message,
+            suggestions: item.reply.suggestions,
+            policyRevision: item.reply.policyRevision,
+            ...(item.intent ? { intent: item.intent } : {}),
+          }] : [])}
+          onAllowancesChanged={onAllowancesChanged}
+          onDictationExhausted={() => openPremium("dictation")}
           onVoted={vote => {
             if (vote === "down") follow.current = false;
             setTurns(old => old.map((item, index) => index === i ? { ...item, feedbackVote: vote } : item));

@@ -32,6 +32,7 @@ export type AssistantReply = {
   suggestions: Suggestion[];
   sources?: SourceHit[];
   searched?: boolean;
+  policyRevision?: string;
   cardDraft?: boolean;
   outOfScope?: boolean;
   feedback?: { ref: string; journey: AssistantFeedbackJourney };
