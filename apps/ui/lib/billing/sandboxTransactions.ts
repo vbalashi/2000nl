@@ -66,17 +66,23 @@ export async function paddleSandboxRequest(apiKey: string, path: string, body?: 
   return (await response.json()).data;
 }
 
-export async function createSandboxTransaction(config: ServerConfig, userId: string, plan: SandboxPlan) {
+export async function createSandboxTransaction(config: ServerConfig, userId: string, plan: SandboxPlan, website?: URL) {
   const result = await paddleSandboxRequest(config.apiKey, "/transactions", {
     items: [{ price_id: config.prices[plan], quantity: 1 }],
     collection_mode: "automatic",
+    ...(website && { checkout: { url: website.href } }),
   });
   if (typeof result?.id !== "string" || !transactionIdPattern.test(result.id) ||
     (result.status !== "draft" && result.status !== "ready")) {
     throw new Error("sandbox_transaction_unavailable");
   }
+  const checkoutUrl = website && new URL(website);
+  checkoutUrl?.searchParams.set("_ptxn", result.id);
+  if (checkoutUrl && result.checkout?.url !== checkoutUrl.href) throw new Error("sandbox_checkout_url_mismatch");
+
   return {
     transactionId: result.id as string,
+    ...(checkoutUrl && { checkoutUrl: checkoutUrl.href }),
     receipt: issueReceipt(config.receiptKey, userId, {
       transactionId: result.id,
       plan,

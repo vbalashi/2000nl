@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { getUiMessages } from "@/lib/uiMessages";
 import { fetchSandboxCatalog } from "@/lib/billing/fetchSandboxCatalog";
 import { prepareSandboxOffer, type SandboxCheckoutSummary } from "@/lib/billing/paddleSandboxClient";
-import { getSandboxCheckoutStatus, startSandboxCheckout } from "@/lib/billing/sandboxTransactionClient";
+import { getSandboxCheckoutStatus, readSavedSandboxWebsiteCheckout, saveSandboxWebsiteCheckout, startSandboxCheckout, startSandboxWebsiteCheckout } from "@/lib/billing/sandboxTransactionClient";
 import { fetchLiveCatalog } from "@/lib/billing/fetchLiveCatalog";
 import { prepareLiveOffer } from "@/lib/billing/paddleLiveClient";
 import { abandonLiveCheckout, cancelPendingLiveCheckout, getLiveCheckoutStatus, startLiveCheckout } from "@/lib/billing/liveTransactionClient";
@@ -16,7 +16,7 @@ type Offer = Awaited<ReturnType<typeof prepareSandboxOffer>>;
 type CheckoutPhase = "selectable" | "pending" | "completed";
 type CheckoutTransaction = Awaited<ReturnType<typeof startSandboxCheckout>>;
 export type SandboxCheckoutClient = {
-  prepare(signal: AbortSignal): Promise<{ offer: Offer; checkoutReady: boolean; fulfillment: boolean; sandbox?: true } | null>;
+  prepare(signal: AbortSignal): Promise<{ offer: Offer; checkoutReady: boolean; fulfillment: boolean; sandbox?: true; websiteCheckoutHost?: string } | null>;
   start: typeof startSandboxCheckout;
   status: typeof getSandboxCheckoutStatus;
   abandon?: typeof abandonLiveCheckout;
@@ -27,7 +27,7 @@ const paddleClient: SandboxCheckoutClient = {
   async prepare(signal) {
     const catalog = await fetchSandboxCatalog(signal);
     if (signal.aborted) return null;
-    return { offer: await prepareSandboxOffer(catalog), checkoutReady: catalog.checkoutReady, fulfillment: catalog.fulfillment };
+    return { offer: await prepareSandboxOffer(catalog), checkoutReady: catalog.checkoutReady, fulfillment: catalog.fulfillment, websiteCheckoutHost: catalog.websiteCheckoutHost };
   },
   start: startSandboxCheckout,
   status: getSandboxCheckoutStatus,
@@ -66,6 +66,7 @@ export function SandboxPlanCheckout({ language, freeAction, client, mode = "sand
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [checkoutReady, setCheckoutReady] = useState(false);
+  const [websiteCheckoutHost, setWebsiteCheckoutHost] = useState<string>();
   const [rehearsal, setRehearsal] = useState(false);
   const [fulfillment, setFulfillment] = useState(false);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
@@ -99,6 +100,7 @@ export function SandboxPlanCheckout({ language, freeAction, client, mode = "sand
       if (!controller.signal.aborted && prepared) {
         setOffer(prepared.offer);
         setCheckoutReady(prepared.checkoutReady);
+        setWebsiteCheckoutHost(prepared.websiteCheckoutHost);
         setFulfillment(prepared.fulfillment);
         setRehearsal(prepared.sandbox === true);
       }
@@ -227,6 +229,29 @@ export function SandboxPlanCheckout({ language, freeAction, client, mode = "sand
     }
   }
 
+  async function openWebsiteCheckout() {
+    if (!websiteCheckoutHost || busy.current) return;
+    busy.current = true;
+    setCheckoutBusy(true);
+    try {
+      const existing = readSavedSandboxWebsiteCheckout();
+      if (existing && new URL(existing.url).host === websiteCheckoutHost) {
+        window.location.assign("/billing/return");
+        return;
+      }
+      const checkout = await startSandboxWebsiteCheckout(plan);
+      if (!mounted.current) return;
+      if (new URL(checkout.url).host !== websiteCheckoutHost) throw new Error("sandbox_checkout_url_mismatch");
+      saveSandboxWebsiteCheckout(checkout);
+      window.location.assign(checkout.url);
+    } catch {
+      if (mounted.current) setFailed(true);
+    } finally {
+      busy.current = false;
+      if (mounted.current) setCheckoutBusy(false);
+    }
+  }
+
   async function refreshPayment() {
     if (!transaction || busy.current) return;
     busy.current = true;
@@ -314,6 +339,10 @@ export function SandboxPlanCheckout({ language, freeAction, client, mode = "sand
           <p className={s.terms}>{terms}</p>
           <button ref={checkoutButton} type="button" className={s.primary}
             disabled={!offer || !checkoutReady || failed || checkoutBusy} onClick={startCheckout}>{mode === "live" ? copy.liveCheckout : copy.checkout}</button>
+          {mode === "sandbox" && websiteCheckoutHost && <button type="button" className={s.secondary}
+            disabled={!offer || !checkoutReady || failed || checkoutBusy} onClick={openWebsiteCheckout}>
+            {copy.checkout} ({websiteCheckoutHost})
+          </button>}
           {mode === "live" && checkoutClient.cancelPending && <button type="button" className={s.secondary}
             disabled={checkoutBusy} onClick={cancelPendingCheckout}>{copy.liveRecoveryAction}</button>}
           {recoveryNotice && <p role="status">{copy[recoveryNotice]}</p>}

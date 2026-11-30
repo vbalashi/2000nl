@@ -22,7 +22,11 @@ describe("live offer copy", () => {
     expect(cancelPending).toHaveBeenCalledTimes(1);
   });
   it("shows live payment terms instead of Sandbox labels", async () => {
-    render(<SandboxPlanCheckout language="en" mode="live" client={client} />);
+    const prepare = async () => {
+      const prepared = await client.prepare(new AbortController().signal);
+      return prepared && { ...prepared, websiteCheckoutHost: "checkout-preview.dilum.io" };
+    };
+    render(<SandboxPlanCheckout language="en" mode="live" client={{ ...client, prepare }} />);
     expect(await screen.findByText("€6.00")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Continue to checkout" })).toBeTruthy();
     expect(screen.getByText("Payments are processed securely by Paddle.")).toBeTruthy();

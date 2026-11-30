@@ -98,4 +98,42 @@ describe("server-owned sandbox checkout", () => {
     expect(failed.status).toBe(502);
     expect(await failed.json()).toEqual({ error: "sandbox_provider_unavailable" });
   });
+
+  it("issues a website checkout on staging and keeps payment verification bound to the learner", async () => {
+    const page = "https://checkout-preview.dilum.io/checkout/";
+    vi.stubEnv("DEPLOYMENT_ENV", "staging");
+    vi.stubEnv("PADDLE_SANDBOX_WEBSITE_CHECKOUT_URL", page);
+    auth.mockResolvedValueOnce({ user: { id: "website-learner" } });
+    const checkout = await providerTransaction("draft").json();
+    const checkoutUrl = page + "?_ptxn=" + txn;
+    api.mockResolvedValueOnce(Response.json({ data: { ...checkout.data, checkout: { url: checkoutUrl } } }));
+
+    const result = await POST(request({ plan: "month", destination: "website" }));
+    expect(result.status).toBe(201);
+    const payload = await result.json();
+    expect(payload).toMatchObject({ checkoutUrl, transactionId: txn });
+    expect(Object.keys(payload).sort()).toEqual(["checkoutUrl", "receipt", "transactionId"]);
+    expect(JSON.parse(api.mock.calls[0][1].body).checkout).toEqual({ url: page });
+    expect((await POST(request({ receipt: payload.receipt }))).status).toBe(400);
+    auth.mockResolvedValueOnce({ user: { id: "website-learner" } });
+    api.mockResolvedValueOnce(providerTransaction("completed"));
+    expect(await (await POST(request({ receipt: payload.receipt }))).json()).toEqual({ status: "completed" });
+  });
+
+  it("rejects an external provider destination mismatch", async () => {
+    vi.stubEnv("DEPLOYMENT_ENV", "staging");
+    vi.stubEnv("PADDLE_SANDBOX_WEBSITE_CHECKOUT_URL", "https://checkout-preview.dilum.io/checkout/");
+    auth.mockResolvedValueOnce({ user: { id: "website-mismatch" } });
+    const checkout = await providerTransaction("draft").json();
+    api.mockResolvedValueOnce(Response.json({ data: { ...checkout.data, checkout: { url: "https://wrong.example/checkout/" } } }));
+    expect((await POST(request({ plan: "month", destination: "website" }))).status).toBe(502);
+  });
+
+  it("cannot launch website checkout in production or choose a URL from the browser", async () => {
+    vi.stubEnv("DEPLOYMENT_ENV", "production");
+    vi.stubEnv("PADDLE_SANDBOX_WEBSITE_CHECKOUT_URL", "https://checkout-preview.dilum.io/checkout/");
+    expect((await POST(request({ plan: "month", destination: "website" }))).status).toBe(404);
+    expect((await POST(request({ plan: "month", destination: "https://wrong.example/checkout/" }))).status).toBe(400);
+    expect(api).not.toHaveBeenCalled();
+  });
 });
