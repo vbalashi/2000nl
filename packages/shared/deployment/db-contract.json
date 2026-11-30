@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "contractId": "2000nl-db-407",
+  "contractId": "2000nl-db-408",
   "rollout": {
     "status": "hold",
     "coordinationIssue": 229,
-    "requiredMigrationId": 407
+    "requiredMigrationId": 408
   },
   "baseline": {
     "migrationId": 287,
@@ -567,11 +567,16 @@
       "migrationId": 407,
       "file": "db/migrations/407_admin_learner_configuration.sql",
       "sha256": "04bf5f2ab9c4c71f823afd72168b4e66b8c54a113cd8dba50a0698e41d6a4cd2"
+    },
+    {
+      "migrationId": 408,
+      "file": "db/migrations/408_paddle_checkout_route.sql",
+      "sha256": "c2e4509b524e309bf4c0115a54ce132e6285bca7d0e377696f763c578925e924"
     }
   ],
-  "postflightProbe": "db/deploy-contract/postflight-407.sql",
+  "postflightProbe": "db/deploy-contract/postflight-408.sql",
   "readOnlyPostflightProbe": {
-    "file": "db/deploy-contract/read-only-postflight-407.sql",
-    "sha256": "03fd7266dc08eb8bfee959be40ad9900cbea9a55094bc9eeec818309814e052d"
+    "file": "db/deploy-contract/read-only-postflight-408.sql",
+    "sha256": "09c71342e47d23744013b85068ddc62e7afb1e04764bea1dfaa64f59f6e05cc5"
   }
 }

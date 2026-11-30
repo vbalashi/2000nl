@@ -1,3 +1,4 @@
+import { parseCheckoutStart, type CheckoutStart } from "./websiteCheckoutClient";
 import { authenticatedJsonHeaders } from "@/lib/platform/platformV2Http";
 
 type Plan = "month" | "year";
@@ -20,12 +21,8 @@ export async function abandonLiveCheckout(receipt: string): Promise<"canceled" |
   return response.status;
 }
 
-export async function startLiveCheckout(plan: Plan): Promise<{ transactionId: string; receipt: string }> {
-  const response = await requestTransaction({ plan });
-  if (typeof response.transactionId !== "string" || typeof response.receipt !== "string") {
-    throw new Error("live_transaction_unavailable");
-  }
-  return response;
+export async function startLiveCheckout(plan: Plan): Promise<CheckoutStart> {
+  return parseCheckoutStart(await requestTransaction({ plan }));
 }
 
 export async function getLiveCheckoutStatus(receipt: string): Promise<"completed" | "canceled" | "pending"> {

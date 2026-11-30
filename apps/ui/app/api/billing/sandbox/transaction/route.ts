@@ -1,8 +1,9 @@
 import { managedTermsEnabled } from "@/lib/legal/managedTerms";
 import { hasAcceptedTerms } from "@/lib/legal/serviceTerms";
 import { getAuthenticatedUserSupabase, getPlatformServiceSupabase, jsonNoStore } from "@/lib/platform/serverSupabase";
-import { createSandboxTransaction, isSandboxPlan, readSandboxTransaction, readSandboxTransactionConfig } from "@/lib/billing/sandboxTransactions";
+import { cancelSandboxDraft, createSandboxTransaction, isSandboxPlan, readSandboxTransaction, readSandboxTransactionConfig } from "@/lib/billing/sandboxTransactions";
 import { readSandboxWebhookConfig, sandboxFulfillmentEnabled } from "@/lib/billing/paddleSandboxWebhook";
+import { activeCheckoutWebsite, readCheckoutRoute } from "@/lib/billing/checkoutRouting";
 import { readSmallJson } from "@/lib/billing/readSmallJson";
 
 export const runtime = "nodejs";
@@ -38,7 +39,11 @@ export async function POST(request: Request) {
       if (service && (service instanceof Response || !readSandboxWebhookConfig(process.env))) {
         return jsonNoStore({ error: "sandbox_fulfillment_unavailable" }, 503);
       }
-      const transaction = await createSandboxTransaction(config, auth.user.id, body.plan);
+      const route = service ? await readCheckoutRoute(service).catch(() => null) : "app";
+      if (!route) return jsonNoStore({ error: "checkout_route_unavailable" }, 503);
+      const website = route === "website" ? activeCheckoutWebsite(process.env) : null;
+      if (route === "website" && !website) return jsonNoStore({ error: "checkout_route_unavailable" }, 503);
+      const transaction = await createSandboxTransaction(config, auth.user.id, body.plan, website);
       if (service) {
         const { error } = await service.supabase.rpc("register_paddle_sandbox_attempt", {
           p_transaction: transaction.transactionId, p_user: auth.user.id,
@@ -47,6 +52,11 @@ export async function POST(request: Request) {
         if (error) return jsonNoStore({ error: "sandbox_fulfillment_unavailable" }, 503);
       }
       return jsonNoStore(transaction, 201);
+    }
+    if ("abandon" in body && typeof body.abandon === "string" && Object.keys(body).length === 1) {
+      const result = await cancelSandboxDraft(config, auth.user.id, body.abandon);
+      if (!result) return jsonNoStore({ error: "invalid_receipt" }, 400);
+      return jsonNoStore(result);
     }
     if ("receipt" in body && typeof body.receipt === "string" && Object.keys(body).length === 1) {
       const result = await readSandboxTransaction(config, auth.user.id, body.receipt);

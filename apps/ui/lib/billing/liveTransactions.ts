@@ -1,3 +1,4 @@
+import { verifiedWebsiteCheckoutUrl } from "./checkoutRouting";
 import { billingRehearsalUser } from "./billingRehearsal";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { readLiveCatalog, type LiveCatalog } from "./liveCatalog";
@@ -98,11 +99,12 @@ export async function cancelLiveDraft(config: RecoveryConfig, userId: string, re
   return { transactionId: binding.transactionId, status: "canceled" as const };
 }
 
-export async function createLiveTransaction(config: ServerConfig, userId: string, plan: LivePlan, claimId: string) {
+export async function createLiveTransaction(config: ServerConfig, userId: string, plan: LivePlan, claimId: string, website: URL | null = null) {
   const result = await paddleLiveRequest(config.apiKey, "/transactions", {
     items: [{ price_id: config.prices[plan], quantity: 1 }],
     collection_mode: "automatic",
-    custom_data: { checkout_claim: claimId },
+    custom_data: { checkout_claim: claimId, ...(website && { checkout_route: "website" }) },
+    ...(website && { checkout: { url: website.href } }),
   });
   if (typeof result?.id !== "string" || !transactionIdPattern.test(result.id) ||
     (result.status !== "draft" && result.status !== "ready")) {
@@ -110,11 +112,12 @@ export async function createLiveTransaction(config: ServerConfig, userId: string
   }
   return {
     transactionId: result.id as string,
+    ...(website && { url: verifiedWebsiteCheckoutUrl(result.checkout?.url, result.id, website) }),
     receipt: issueLiveReceipt(config.receiptKey, userId, result.id, plan, config.prices[plan]),
   };
 }
 
-export async function resumeLiveTransaction(config: RecoveryConfig, userId: string, plan: LivePlan, transactionId: string, priceId: string) {
+export async function resumeLiveTransaction(config: RecoveryConfig, userId: string, plan: LivePlan, transactionId: string, priceId: string, website: URL | null = null) {
   if (!transactionIdPattern.test(transactionId) || !priceIdPattern.test(priceId)) throw new Error("live_transaction_invalid");
   const result = await paddleLiveRequest(config.apiKey, "/transactions/" + transactionId);
   if (result?.id !== transactionId || result.collection_mode !== "automatic" ||
@@ -123,7 +126,9 @@ export async function resumeLiveTransaction(config: RecoveryConfig, userId: stri
     throw new Error("live_transaction_mismatch");
   }
   if (result.status !== "draft" && result.status !== "ready") return null;
-  return { transactionId, receipt: issueLiveReceipt(config.receiptKey, userId, transactionId, plan, priceId) };
+  const url = result.custom_data?.checkout_route === "website"
+    ? verifiedWebsiteCheckoutUrl(result.checkout?.url, transactionId, website) : undefined;
+  return { transactionId, receipt: issueLiveReceipt(config.receiptKey, userId, transactionId, plan, priceId), ...(url && { url }) };
 }
 
 export async function readLiveTransaction(config: RecoveryConfig, userId: string, receipt: string) {

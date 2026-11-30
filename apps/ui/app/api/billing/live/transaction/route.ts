@@ -3,6 +3,7 @@ import { managedTermsEnabled } from "@/lib/legal/managedTerms";
 import { hasAcceptedTerms } from "@/lib/legal/serviceTerms";
 import { getAuthenticatedUserSupabase, getPlatformServiceSupabase, jsonNoStore } from "@/lib/platform/serverSupabase";
 import { cancelLiveDraft, createLiveTransaction, isLivePlan, issueLiveReceipt, readLiveRecoveryConfig, readLiveTransaction, readLiveTransactionConfig, resumeLiveTransaction } from "@/lib/billing/liveTransactions";
+import { activeCheckoutWebsite, readCheckoutRoute } from "@/lib/billing/checkoutRouting";
 import { randomUUID } from "node:crypto";
 import { readLiveWebhookConfig } from "@/lib/billing/paddleLiveWebhook";
 import { readSmallJson } from "@/lib/billing/readSmallJson";
@@ -58,6 +59,10 @@ export async function POST(request: Request) {
         const subscription = await readPaddleLiveSubscription(key, snapshot.subscriptionId);
         if (subscription.status !== "canceled") return jsonNoStore({ error: "live_subscription_active" }, 409);
       }
+      const route = await readCheckoutRoute(service).catch(() => null);
+      if (!route) return jsonNoStore({ error: "checkout_route_unavailable" }, 503);
+      const website = activeCheckoutWebsite(process.env);
+      if (route === "website" && !website) return jsonNoStore({ error: "checkout_route_unavailable" }, 503);
       const claimId = randomUUID();
       const claimRoutine = process.env.DEPLOYMENT_ENV === "production"
         ? "claim_enabled_paddle_live_checkout_v1" : "claim_paddle_live_checkout";
@@ -69,12 +74,12 @@ export async function POST(request: Request) {
       if (claim.data.status === "active") return jsonNoStore({ error: "live_subscription_active" }, 409);
       if (claim.data.status === "pending") return jsonNoStore({ error: "live_checkout_pending" }, 409);
       if (claim.data.status === "resume" && typeof claim.data.transactionId === "string" && typeof claim.data.priceId === "string") {
-        const resumed = await resumeLiveTransaction(config, auth.user.id, body.plan, claim.data.transactionId, claim.data.priceId);
+        const resumed = await resumeLiveTransaction(config, auth.user.id, body.plan, claim.data.transactionId, claim.data.priceId, website);
         return resumed ? jsonNoStore(resumed, 200) : jsonNoStore({ error: "live_checkout_pending" }, 409);
       }
       if (claim.data.status !== "claimed") return jsonNoStore({ error: "live_fulfillment_unavailable" }, 503);
       // A timed-out create stays claimed: Paddle may have created a transaction.
-      const transaction = await createLiveTransaction(checkoutConfig, auth.user.id, body.plan, claimId);
+      const transaction = await createLiveTransaction(checkoutConfig, auth.user.id, body.plan, claimId, route === "website" ? website : null);
       const { error } = await service.supabase.rpc("bind_paddle_live_checkout", {
         p_transaction: transaction.transactionId, p_user: auth.user.id, p_claim: claimId,
       });
