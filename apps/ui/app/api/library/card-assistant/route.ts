@@ -1,3 +1,4 @@
+import { readAssistantPolicy } from "@/lib/platform/assistantPolicy";
 import { readAssistantAccess, withAssistantAllowance } from "@/lib/platform/assistantAccess";
 import { issueAssistantFeedbackRef } from "@/lib/platform/assistantFeedbackRef";
 import { NextRequest } from "next/server";
@@ -36,7 +37,7 @@ function extract(value: unknown, allowHeadword: boolean, examples: string[]): Su
     if (kind === "headword" && (!allowHeadword || /[\r\n\u2028\u2029]/.test(trimmed))) return [];
     if (
       kind === "partOfSpeech" &&
-      !VOCABULARY_PARTS.some((item) => item.code === trimmed)
+      trimmed !== "expression" && !VOCABULARY_PARTS.some((item) => item.code === trimmed)
     )
       return [];
     const suggestion: Suggestion = { kind: kind as Suggestion["kind"], text: trimmed };
@@ -302,17 +303,19 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
     ? configured.replace(/\/$/, "") + "/chat/completions"
     : configured;
   let instructions: string;
+  const policy = await readAssistantPolicy(discovery ? "card-search" : "card-editor");
   try {
-    instructions = loadPromptText(discovery ? "personal_card_search_v1.txt" : "personal_card_editor_v1.txt")
+    instructions = (policy?.instructions ??
+      loadPromptText(discovery ? "personal_card_search_v1.txt" : "personal_card_editor_v1.txt"))
       .trim()
-      .replace("{{partOfSpeechCodes}}", VOCABULARY_PARTS.map(part => part.code).join(", "));
+      .replaceAll("{{partOfSpeechCodes}}", VOCABULARY_PARTS.map(part => part.code).join(", "));
   } catch {
     return jsonNoStore({ error: "assistant_unavailable" }, 503);
   }
   const messages: Record<string, unknown>[] = [
     {
       role: "system",
-      content: instructions,
+      content: instructions + (policy ? "" : "\nFor every new card, supply a partOfSpeech suggestion using a supported code, or expression for a phrase, idiom or proverb. Use the request language (learning language) for the headword, definition and example. The replyLanguageHint and interfaceLanguage govern only the conversational explanation. When adapting an expression from another language, explain if a translation is literal or unverified; do not present it as an established idiom without evidence."),
     },
     ...history.map((t) => ({ role: t.role, content: t.text })),
     {
@@ -442,14 +445,24 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
       return jsonNoStore({ error: "invalid_answer" }, 502);
     const examples = article.senses[selectedOrdinal - 1].fields
       .filter((field) => field.kind === "example").map((field) => field.text);
-    const suggestions = compare || (discovery && reply.cardDraft !== true)
+    let suggestions = compare || (discovery && reply.cardDraft !== true)
       ? []
       : extract(reply.suggestions, discovery || !word, examples);
+    if (language.split("-")[0] === "nl" && suggestions.some(item =>
+      ["headword", "definition", "example"].includes(item.kind)
+      && /\p{Script=Cyrillic}/u.test(item.text) && !/\p{Script=Latin}/u.test(item.text)
+    )) suggestions = [];
+    const introducesCard = suggestions.some(item => item.kind === "headword")
+      || (!definition && article.kind !== "expression" && !article.partOfSpeech
+        && suggestions.some(item => item.kind === "definition"));
+    if (introducesCard && !suggestions.some(item => item.kind === "partOfSpeech"))
+      suggestions = [];
     const cardDraft = discovery
       && suggestions.some(item => item.kind === "headword")
       && suggestions.some(item => item.kind === "definition");
     return withFeedback({
       mode: "provider",
+      ...(policy ? { policyRevision: policy.revision } : {}),
       message,
       searched,
       sources: discovery

@@ -356,7 +356,13 @@ export function PersonalDictionaryEntryDraft({
         patch.definition = suggestion.text;
       } else if (suggestion.kind === "partOfSpeech") {
         const id = partId(suggestion.text);
-        if (id) choosePart(partCode(id));
+        if (suggestion.text === "expression") {
+          edit();
+          setHeaderDirty(true);
+          setKind("expression");
+          setPart(null);
+          setArticle(null);
+        } else if (id) choosePart(partCode(id));
       } else if (suggestion.replaces) {
         const { ordinal, text } = suggestion.replaces;
         const previous = fields.filter((field) => field.kind === "example")[ordinal - 1];

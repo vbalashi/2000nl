@@ -1,8 +1,10 @@
 import { readBoundedJson } from "@/lib/http/readBoundedJson";
 import { consumeAudioRateLimit } from "@/lib/audio/audioRateLimit";
-import { assistantFeedbackAnswerLimit, assistantFeedbackHistoryLimit, assistantFeedbackQuestionLimit, assistantFeedbackReasons } from "@/lib/platform/assistantFeedbackContract";
+import { assistantFeedbackAnswerLimit, assistantFeedbackBodyLimit, assistantFeedbackQuestionLimit, assistantFeedbackReasons } from "@/lib/platform/assistantFeedbackContract";
 import { readAssistantFeedbackRef } from "@/lib/platform/assistantFeedbackRef";
 import { getAuthenticatedSupabase, getPlatformServiceSupabase, jsonNoStore } from "@/lib/platform/serverSupabase";
+
+import { kinds, type Suggestion } from "@/lib/platform/personalCardAssistantContract";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,13 +14,33 @@ function text(value: unknown, max: number) {
 }
 
 function readHistory(value: unknown) {
-  if (!Array.isArray(value) || !value.length || value.length > assistantFeedbackHistoryLimit) return null;
+  if (!Array.isArray(value) || !value.length) return null;
   const exchanges = [];
   for (const exchange of value) {
     const question = text(exchange?.question, assistantFeedbackQuestionLimit);
     const answer = text(exchange?.answer, assistantFeedbackAnswerLimit);
     if (!question || !answer) return null;
-    exchanges.push({ question, answer });
+    const intent = text(exchange?.intent, 80);
+    const revision = text(exchange?.policyRevision, 64);
+    const suggestions: Suggestion[] = [];
+    if (exchange?.suggestions !== undefined) {
+      if (!Array.isArray(exchange.suggestions) || exchange.suggestions.length > 8) return null;
+      for (const item of exchange.suggestions) {
+        const kind = item?.kind as Suggestion["kind"];
+        const content = text(item?.text, 1500);
+        if (!kinds.includes(kind) || !content) return null;
+        const replacement = item.replaces;
+        const previous = text(replacement?.text, 8000);
+        if (replacement !== undefined && (kind !== "example" || !previous ||
+          !Number.isInteger(replacement.ordinal) || replacement.ordinal < 1)) return null;
+        suggestions.push({ kind, text: content, ...(previous ? {
+          replaces: { ordinal: replacement.ordinal, text: previous },
+        } : {}) });
+      }
+    }
+    exchanges.push({ question, answer, ...(intent ? { intent } : {}),
+      ...(revision && /^[a-f0-9]{64}$/.test(revision) ? { policyRevision: revision } : {}),
+      ...(exchange?.suggestions !== undefined ? { suggestions } : {}) });
   }
   return exchanges;
 }
@@ -31,7 +53,7 @@ export async function POST(request: Request) {
   const rate = consumeAudioRateLimit("assistant-feedback:" + account);
   if (!rate.allowed) return jsonNoStore({ error: "rate_limited" }, 429);
 
-  const parsed = await readBoundedJson(request, 384 * 1024);
+  const parsed = await readBoundedJson(request, assistantFeedbackBodyLimit);
   if ("error" in parsed || !parsed.body || typeof parsed.body !== "object") {
     return jsonNoStore({ error: "invalid_feedback" }, 400);
   }

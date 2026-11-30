@@ -1,29 +1,33 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { ThumbsDown, ThumbsUp } from "lucide-react";
+import { Mic, Check, X, ThumbsDown, ThumbsUp } from "lucide-react";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { IconAction } from "@/components/practice/ui/IconAction";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import {
   assistantFeedbackReasons,
+  assistantFeedbackBodyLimit,
   type AssistantFeedbackExchange,
   type AssistantFeedbackJourney,
   type AssistantFeedbackReason,
   type AssistantFeedbackVote,
 } from "@/lib/platform/assistantFeedbackContract";
 import { authenticatedJsonHeaders } from "@/lib/platform/platformV2Http";
+import { useAzureDictation } from "@/lib/audio/useAzureDictation";
 import s from "./assistantReplyFeedback.module.css";
 
 export function AssistantReplyFeedback({
-  replyRef, journey, locale, getHistory, savedVote, onVoted,
+  replyRef, journey, locale, getHistory, savedVote, onVoted, onAllowancesChanged, onDictationExhausted,
 }: {
   replyRef: string;
   journey: AssistantFeedbackJourney;
   locale: OnboardingLanguage;
-  getHistory: () => { exchanges: AssistantFeedbackExchange[]; shortened: boolean };
+  getHistory: () => AssistantFeedbackExchange[];
   savedVote?: AssistantFeedbackVote;
+  onAllowancesChanged?: () => void;
+  onDictationExhausted?: () => void;
   onVoted: (vote: AssistantFeedbackVote) => void;
 }) {
   const catalog = getInterfaceCatalog(locale);
@@ -32,26 +36,36 @@ export function AssistantReplyFeedback({
   const [reason, setReason] = useState<AssistantFeedbackReason>();
   const [comment, setComment] = useState("");
   const [history, setHistory] = useState<ReturnType<typeof getHistory>>();
+  const speech = catalog.features.dictation;
+  const mic = useAzureDictation(text => {
+    setComment(current => [current.trimEnd(), text].filter(Boolean).join(" ").slice(0, 1000));
+    onAllowancesChanged?.();
+  }, () => {
+    onAllowancesChanged?.();
+    onDictationExhausted?.();
+  });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const detailsForm = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
-    if (formOpen) detailsForm.current?.scrollIntoView({ block: "nearest" });
+    if (formOpen) detailsForm.current?.scrollIntoView?.({ block: "nearest" });
   }, [formOpen]);
 
   async function send(vote: AssistantFeedbackVote, details = false) {
     setBusy(true);
     setFailed(false);
     try {
+      const body = JSON.stringify({
+        vote, replyRef,
+        ...(details ? { reason, comment } : {}),
+        ...(details && history ? { includeHistory: true, history } : {}),
+      });
+      if (new Blob([body]).size > assistantFeedbackBodyLimit) throw new Error("feedback_failed");
       const response = await fetch("/api/library/card-assistant/feedback", {
         method: "POST",
         headers: await authenticatedJsonHeaders(),
-        body: JSON.stringify({
-          vote, replyRef,
-          ...(details ? { reason, comment } : {}),
-          ...(details && history ? { includeHistory: true, history: history.exchanges } : {}),
-        }),
+        body,
       });
       if (!response.ok) throw new Error("feedback_failed");
       onVoted(vote);
@@ -67,6 +81,7 @@ export function AssistantReplyFeedback({
   }
 
   function rate(vote: AssistantFeedbackVote) {
+    mic.cancel();
     setFormOpen(vote === "down");
     setHistory(undefined);
     if (vote === savedVote) return;
@@ -90,7 +105,7 @@ export function AssistantReplyFeedback({
         {savedVote && !formOpen && <span role="status">{t.thanks}</span>}
       </div>
       {formOpen && (
-        <form ref={detailsForm} className={s.details} onSubmit={event => { event.preventDefault(); void send("down", true); }}>
+        <form ref={detailsForm} className={s.details} onSubmit={event => { event.preventDefault(); if (mic.status === "idle") void send("down", true); }}>
           <fieldset disabled={busy}>
             <legend>{t.details}</legend>
             <div className={s.reasons}>
@@ -102,26 +117,26 @@ export function AssistantReplyFeedback({
             <textarea className={s.comment} rows={2} maxLength={1000}
               aria-label={t.comment} placeholder={t.comment} value={comment}
               onChange={event => setComment(event.target.value)} />
+            {mic.status === "idle" ? (
+              <IconAction label={catalog.features.personalAssistant.mic} disabled={!mic.supported} onClick={() => void mic.toggle()}>
+                <Mic size={17} aria-hidden="true" />
+              </IconAction>
+            ) : (
+              <>
+                <IconAction label={speech.cancel} onClick={mic.cancel}><X size={17} aria-hidden="true" /></IconAction>
+                <IconAction label={speech.stop} disabled={mic.status !== "recording"} onClick={() => void mic.toggle()}>
+                  <Check size={17} aria-hidden="true" />
+                </IconAction>
+              </>
+            )}
+            {mic.issue && <p role="status">{speech[mic.issue]}</p>}
             <label className={s.consent}>
               <input type="checkbox" checked={Boolean(history)} onChange={event => setHistory(event.target.checked ? getHistory() : undefined)} />
               <span>{t.includeHistory}</span>
             </label>
-            {history && (
-              <>
-                <p className={s.previewHint}>{history.shortened ? t.shortenedHistory : t.historyScope}</p>
-                <dl className={s.preview}>
-                  {history.exchanges.map((exchange, index) => (
-                    <React.Fragment key={index}>
-                      <dt>{t.excerptQuestion}</dt><dd dir="auto">{exchange.question}</dd>
-                      <dt>{t.excerptAnswer}</dt><dd dir="auto">{exchange.answer}</dd>
-                    </React.Fragment>
-                  ))}
-                </dl>
-              </>
-            )}
             <div className={s.actions}>
-              <ActionButton onClick={() => { setFormOpen(false); setHistory(undefined); }}>{catalog.common.close}</ActionButton>
-              <ActionButton type="submit" variant="primary">{t.submit}</ActionButton>
+              <ActionButton onClick={() => { mic.cancel(); setFormOpen(false); setHistory(undefined); }}>{catalog.common.close}</ActionButton>
+              <ActionButton type="submit" variant="primary" disabled={mic.status !== "idle"}>{t.submit}</ActionButton>
             </div>
           </fieldset>
         </form>
