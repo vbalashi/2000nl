@@ -39,7 +39,7 @@ export function TrainingKnownDirection({
           )}
           <span key={`status-${motion ?? "idle"}`} className={s.stateLabel}>{known ? knownLabel : learningLabel}</span>
         </div>
-        <button type="button" className={s.link} disabled={disabled} onClick={onToggle}>
+        <button type="button" className={`${s.link} ${s.directionAction}`} disabled={disabled} onClick={onToggle}>
           {actionLabel}
         </button>
       </div>
