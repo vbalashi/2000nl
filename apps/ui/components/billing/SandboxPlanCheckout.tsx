@@ -46,18 +46,20 @@ const liveClient: SandboxCheckoutClient = {
   cancelPending: cancelPendingLiveCheckout,
 };
 
-export function SandboxPlanCheckout({ language, freeAction, client, mode = "sandbox", onDismissLockChange }: {
+export function SandboxPlanCheckout({ language, freeAction, client, mode = "sandbox", onDismissLockChange, onContinueTraining }: {
   language: string;
   freeAction?: ReactNode;
   client?: SandboxCheckoutClient;
   mode?: "sandbox" | "live";
   onDismissLockChange?: (locked: boolean) => void;
+  onContinueTraining?: () => void;
 }) {
   const checkoutClient = client ?? (mode === "live" ? liveClient : paddleClient);
   const planGroup = useId();
   const frameClass = `paddle-frame-${planGroup.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const heading = useRef<HTMLHeadingElement>(null);
   const checkoutButton = useRef<HTMLButtonElement>(null);
+  const continueTrainingButton = useRef<HTMLButtonElement>(null);
   const region = useRef<HTMLElement>(null);
   const restoreFocus = useRef(false);
   const messages = getUiMessages(language);
@@ -186,6 +188,10 @@ export function SandboxPlanCheckout({ language, freeAction, client, mode = "sand
       restoreFocus.current = false;
     }
   }, [transaction]);
+
+  useEffect(() => {
+    if (paymentStatus === "completed") continueTrainingButton.current?.focus();
+  }, [paymentStatus]);
 
   async function cancelPendingCheckout() {
     if (!checkoutClient.cancelPending || busy.current) return;
@@ -333,6 +339,11 @@ export function SandboxPlanCheckout({ language, freeAction, client, mode = "sand
       )}
       {rehearsal && <p className={s.notice}>{copy.sandboxEnabled}</p>}
       <p className={s.notice} role="status">{notice}</p>
+      {transaction && paymentStatus === "completed" && onContinueTraining && (
+        <button ref={continueTrainingButton} type="button" className={s.primary} onClick={onContinueTraining}>
+          {messages.trainingOverview.continue}
+        </button>
+      )}
       {failed && <button type="button" className={s.secondary} onClick={() => {
         setFailed(false);
         setOffer(null);

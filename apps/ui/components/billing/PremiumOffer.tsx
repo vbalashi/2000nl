@@ -84,7 +84,8 @@ export function PremiumOffer({ language, checkoutClient, checkoutMode, previewCo
             </div>
           </div>
           <div className={s.purchase}>
-            {detectedMode && <SandboxPlanCheckout language={language} client={checkoutClient} mode={checkoutMode ?? detectedMode} onDismissLockChange={reportDismissLock} freeAction={entry.entry === "onboarding" && (
+            {detectedMode && <SandboxPlanCheckout language={language} client={checkoutClient} mode={checkoutMode ?? detectedMode} onDismissLockChange={reportDismissLock}
+              onContinueTraining={entry.entry === "onboarding" ? dismiss : undefined} freeAction={entry.entry === "onboarding" && (
               <div className={s.freeDock}>
                 <button type="button" className={s.continueFree} onClick={dismiss} disabled={dismissLocked}>
                   {copy.continueFree}<ArrowRight size={17} aria-hidden="true" />
