@@ -1,44 +1,78 @@
 .form {
   display: grid;
-  gap: 1rem;
+  gap: .75rem;
 }
 
-.form label {
-  display: grid;
-  gap: .375rem;
+.composer {
+  min-width: 0;
+  padding: .5rem;
+  border: 1px solid var(--practice-border);
+  border-radius: var(--practice-radius-dialog);
+  background: var(--practice-surface);
 }
 
-.form textarea {
+.composer:focus-within {
+  border-color: var(--practice-focus);
+}
+
+.composer textarea {
   box-sizing: border-box;
+  display: block;
   width: 100%;
-  padding: .75rem;
-  border: 1px solid currentColor;
-  border-radius: .5rem;
+  min-height: 5em;
+  padding: .25rem .5rem;
+  border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
+  line-height: 1.5;
   resize: vertical;
+  outline: none;
 }
 
-.actions, .form .checkbox {
+.toolbar, .actions, .diagnostics label {
   display: flex;
   align-items: center;
-  gap: .5rem;
+  gap: .375rem;
+}
+
+.actions {
+  margin-inline-start: auto;
+}
+
+.actions .send {
+  border-radius: 50%;
+  background: var(--practice-text);
+  color: var(--practice-surface);
+}
+
+.toolbar .micStatus, .waveform {
+  flex: 1;
+  min-width: 0;
+}
+
+.waveform {
+  height: 28px;
+  color: var(--practice-accent);
 }
 
 .attachments {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: .5rem;
-  padding: 0;
+  padding: .375rem .25rem;
   margin: 0;
+  list-style: none;
 }
 
 .attachments li {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: .5rem;
-  overflow-wrap: anywhere;
+  gap: .375rem;
+  max-width: 100%;
+  padding-inline-start: .25rem;
+  border: 1px solid var(--practice-border);
+  border-radius: .5rem;
 }
 
 .attachments li[data-failed="true"] {
@@ -46,9 +80,51 @@
 }
 
 .attachments img {
-  object-fit: contain;
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: cover;
+  border-radius: .25rem;
+}
+
+.attachments span {
+  min-width: 0;
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .875em;
+}
+
+.diagnostics {
+  font-size: .875em;
+  color: var(--practice-muted);
+}
+
+.diagnostics summary {
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  list-style: none;
+  cursor: pointer;
+  width: fit-content;
+  padding-block: .375rem;
+}
+
+.diagnostics summary::-webkit-details-marker {
+  display: none;
+}
+
+.diagnostics[open] .disclosureArrow {
+  transform: rotate(180deg);
 }
 
 .form code {
   overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .toolbar button, .attachments button, .diagnostics summary {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }

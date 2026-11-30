@@ -1328,7 +1328,9 @@
       "accepted": "Request received",
       "failed": "Could not send feedback. Try again.",
       "fileFailed": "Check the highlighted attachment or remove it and try again.",
-      "deviceDetails": "Browser and operating system, screen and window size, language, time zone, connection state, app version and previous section."
+      "deviceDetails": "Browser and operating system, screen and window size, language, time zone, connection state, app version and previous section.",
+      "fromFiles": "Files",
+      "fromPhotos": "Photo library"
     }
   },
   "wordDetails": {

@@ -1328,7 +1328,9 @@
       "accepted": "Verzoek ontvangen",
       "failed": "Versturen is mislukt. Probeer het opnieuw.",
       "fileFailed": "Controleer de gemarkeerde bijlage of verwijder deze en probeer het opnieuw.",
-      "deviceDetails": "Browser en besturingssysteem, scherm- en venstergrootte, taal, tijdzone, verbindingsstatus, appversie en vorig onderdeel."
+      "deviceDetails": "Browser en besturingssysteem, scherm- en venstergrootte, taal, tijdzone, verbindingsstatus, appversie en vorig onderdeel.",
+      "fromFiles": "Bestanden",
+      "fromPhotos": "Fotobibliotheek"
     }
   },
   "wordDetails": {

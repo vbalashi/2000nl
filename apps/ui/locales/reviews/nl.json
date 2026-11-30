@@ -2109,5 +2109,7 @@
   "ui.supportFeedback.accepted": {"source":"Request received","translationHash":"3a25938880ee5333c7b1e794b7c58c876ce1d38e34f0b8fcd364aebad618b824"},
   "ui.supportFeedback.failed": {"source":"Could not send feedback. Try again.","translationHash":"8ee6b3c978274ccbee0dbef336b9872a3a96864bcdbb36bf01679345e8f8d4d0"},
   "ui.supportFeedback.fileFailed": {"source":"Check the highlighted attachment or remove it and try again.","translationHash":"df3a0b39d0e42e7941f7247df3e12363b11c79397304bfa9a0795800e6735c77"},
-  "ui.supportFeedback.deviceDetails": {"source":"Browser and operating system, screen and window size, language, time zone, connection state, app version and previous section.","translationHash":"81a4e3c8e62456f987a45f3ce1f9fbf7e87ab746140277e79ecceb988d3830c7"}
+  "ui.supportFeedback.deviceDetails": {"source":"Browser and operating system, screen and window size, language, time zone, connection state, app version and previous section.","translationHash":"81a4e3c8e62456f987a45f3ce1f9fbf7e87ab746140277e79ecceb988d3830c7"},
+  "ui.supportFeedback.fromFiles": {"source":"Files","translationHash":"6067a9a877375a2838bc46e46ccebdbfe05d6282a89c36859ed444bc13a2d1d5"},
+  "ui.supportFeedback.fromPhotos": {"source":"Photo library","translationHash":"030da94294b13d9de4b6c2ff755937cd3fd03d81f3bb0515a2a349e426e7ccbf"}
 }

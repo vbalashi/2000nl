@@ -30,6 +30,7 @@ it("lets a learner edit dictation, turn off diagnostics, and retry with the same
   const description = screen.getByRole("textbox");
   expect(description).toHaveValue("Dictated text.");
   fireEvent.change(description, { target: { value: "Edited text." } });
+  fireEvent.click(screen.getByText("What will be sent"));
   fireEvent.click(screen.getByRole("checkbox", { name: "Include browser and device diagnostics" }));
   const submit = screen.getByRole("button", { name: "Send feedback" });
   fireEvent.click(submit);

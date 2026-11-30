@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef, useState, type FormEvent } from "react";
-import { Mic } from "lucide-react";
-import { ActionButton } from "@/components/practice/ui/ActionButton";
+import { ArrowUp, Check, ChevronDown, File, Image as ImageIcon, Info, Mic, Paperclip, X } from "lucide-react";
+import { ActionMenu } from "@/components/practice/ui/ActionMenu";
+import { IconAction } from "@/components/practice/ui/IconAction";
+import { DictationWaveform } from "@/lib/audio/DictationWaveform";
 import { SettingsPanel } from "@/components/practice/settings/SettingsLayout";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import { appVersionInfo } from "@/lib/appVersion";
@@ -51,6 +53,9 @@ export function SupportFeedback({ language, userId, email, origin, visible }: {
 }) {
   const copy = getUiMessages(language).supportFeedback;
   const speech = getInterfaceCatalog(language).features.dictation;
+  const [pickerAnchor, setPickerAnchor] = useState<HTMLButtonElement | null>(null);
+  const filesInput = useRef<HTMLInputElement>(null);
+  const photosInput = useRef<HTMLInputElement>(null);
   const [description, setDescription] = useState("");
   const [attachments, setAttachments] = useState<File[]>([]);
   const [includeDiagnostics, setIncludeDiagnostics] = useState(true);
@@ -63,7 +68,10 @@ export function SupportFeedback({ language, userId, email, origin, visible }: {
   const mic = useAzureDictation(text => setDescription(value => [value, text].filter(Boolean).join(" ").slice(0, descriptionLimit)), () => setDictationExhausted(true), userId);
   const cancelDictation = mic.cancel;
   useEffect(() => {
-    if (!visible) cancelDictation();
+    if (!visible) {
+      cancelDictation();
+      setPickerAnchor(null);
+    }
   }, [cancelDictation, visible]);
   useEffect(() => () => submission.current?.controller?.abort(), []);
 
@@ -127,57 +135,72 @@ export function SupportFeedback({ language, userId, email, origin, visible }: {
           addFiles(files);
         }
       }}>
-        <label>
-          {copy.description}
-          <textarea rows={6} value={description} maxLength={descriptionLimit} required disabled={busy}
+        <div className={styles.composer}>
+          <textarea rows={4} aria-label={copy.description} placeholder={copy.description}
+            value={description} maxLength={descriptionLimit} required disabled={busy}
             onChange={event => setDescription(event.currentTarget.value)} />
-        </label>
-        <div className={styles.actions}>
-          <ActionButton disabled={busy || !mic.supported || mic.status === "requesting" || mic.status === "transcribing"}
-            onClick={() => { setDictationExhausted(false); void mic.toggle(); }}>
-            <Mic size={16} /> {mic.status === "recording" ? speech.stop : copy.dictate}
-          </ActionButton>
-          {mic.status !== "idle" && <ActionButton onClick={mic.cancel}>{speech.cancel}</ActionButton>}
+          {!!attachments.length && <ul className={styles.attachments}>
+            {attachments.map((file, index) => (
+              <li key={index} data-failed={index === failedFile}>
+                <AttachmentPreview file={file} />
+                <span title={file.name}>{file.name}</span>
+                <IconAction disabled={busy} label={`${copy.remove} — ${file.name}`} onClick={() => {
+                  setAttachments(files => files.filter((_, position) => position !== index));
+                  setFailedFile(null);
+                  setError(null);
+                }}><X size={15} /></IconAction>
+              </li>
+            ))}
+          </ul>}
+          <div className={styles.toolbar}>
+            {mic.status !== "idle" ? <>
+              <IconAction label={speech.cancel} title={speech.cancel} onClick={mic.cancel}><X size={17} /></IconAction>
+              {mic.analyser && <DictationWaveform analyser={mic.analyser} className={styles.waveform} />}
+              <small role="status" className={styles.micStatus}>{speech[mic.status]}</small>
+              <IconAction label={speech.stop} title={speech.stop} disabled={mic.status !== "recording"}
+                onClick={() => void mic.toggle()}><Check size={17} /></IconAction>
+            </> : <>
+              <IconAction label={copy.attachments} title={copy.limits} aria-haspopup="menu" aria-expanded={!!pickerAnchor}
+                disabled={busy || attachments.length >= 3} onClick={event => setPickerAnchor(event.currentTarget)}>
+                <Paperclip size={17} />
+              </IconAction>
+              <div className={styles.actions}>
+                <IconAction label={copy.dictate} title={copy.dictate} disabled={busy || !mic.supported}
+                  onClick={() => { setDictationExhausted(false); void mic.toggle(); }}><Mic size={17} /></IconAction>
+                <IconAction type="submit" className={styles.send} label={busy ? copy.sending : copy.send} title={copy.send}
+                  disabled={busy || !description.trim()}><ArrowUp size={18} /></IconAction>
+              </div>
+            </>}
+          </div>
         </div>
-        {dictationExhausted && <small role="status">{speech.unavailable}</small>}
-        {(mic.issue || mic.status !== "idle") && <small role="status">{mic.issue ? speech[mic.issue] : mic.status !== "idle" ? speech[mic.status] : ""}</small>}
-        <label>
-          {copy.attachments}
-          <input type="file" multiple accept={accept.join(",")} disabled={busy}
+        {[filesInput, photosInput].map((input, index) => (
+          <input key={index} ref={input} hidden type="file" multiple accept={index === 0 ? accept.join(",") : "image/*"} disabled={busy}
             onChange={event => {
               addFiles(Array.from(event.currentTarget.files ?? []));
               event.currentTarget.value = "";
             }} />
-          <small>{copy.limits}</small>
-        </label>
-        {!!attachments.length && <ul className={styles.attachments}>
-          {attachments.map((file, index) => (
-            <li key={index} data-failed={index === failedFile}>
-              <AttachmentPreview file={file} />
-              <span>{file.name}</span>
-              <ActionButton disabled={busy} aria-label={`${copy.remove} — ${file.name}`} onClick={() => {
-                setAttachments(files => files.filter((_, position) => position !== index));
-                setFailedFile(null);
-                setError(null);
-              }}>{copy.remove}</ActionButton>
-            </li>
-          ))}
-        </ul>}
-        <label className={styles.checkbox}>
-          <input type="checkbox" checked={includeDiagnostics} disabled={busy}
-            onChange={event => setIncludeDiagnostics(event.currentTarget.checked)} />
-          {copy.diagnostics}
-        </label>
-        <details>
-          <summary>{copy.data}</summary>
+        ))}
+        {pickerAnchor && <ActionMenu anchor={pickerAnchor} title={copy.attachments} language={language}
+          notice={copy.limits} onClose={() => {
+            setPickerAnchor(null);
+            pickerAnchor.focus({ preventScroll: true });
+          }}
+          items={[
+            { id: "files", label: copy.fromFiles, icon: <File size={17} />, onSelect: () => { filesInput.current?.click(); setPickerAnchor(null); } },
+            { id: "photos", label: copy.fromPhotos, icon: <ImageIcon size={17} />, onSelect: () => { photosInput.current?.click(); setPickerAnchor(null); } },
+          ]} />}
+        {mic.issue && <small role="status">{speech[mic.issue]}</small>}
+        {dictationExhausted && <small role="status">{speech.unavailable}</small>}
+        <details className={styles.diagnostics}>
+          <summary><Info size={16} /> {copy.data} <ChevronDown className={styles.disclosureArrow} size={14} /></summary>
           <p>{copy.account} {email}</p>
+          <label>
+            <input type="checkbox" checked={includeDiagnostics} disabled={busy}
+              onChange={event => setIncludeDiagnostics(event.currentTarget.checked)} />
+            {copy.diagnostics}
+          </label>
           {includeDiagnostics && <p>{copy.deviceDetails}</p>}
         </details>
-        <div className={styles.actions}>
-          <ActionButton type="submit" variant="primary" disabled={busy || !description.trim() || mic.status !== "idle"}>
-            {busy ? copy.sending : copy.send}
-          </ActionButton>
-        </div>
         {error && <p role="alert">{copy[error]}</p>}
         {receipt && <p role="status">{copy.accepted} <code>{receipt}</code></p>}
       </form>
