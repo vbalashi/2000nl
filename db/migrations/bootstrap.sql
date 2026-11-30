@@ -118,3 +118,4 @@
 \i db/migrations/411_full_assistant_feedback_chat.sql
 \i db/migrations/412_personal_article_save.sql
 \i db/migrations/413_scoped_training_stats.sql
+\i db/migrations/414_shared_entry_query.sql

@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import {expand,renderKnownPostflight} from './generate_known_postflight.mjs';
 const compact=sql=>sql.replace(/^\s*\n/gm,'');
 test('DB368 retains every inherited check, versioning only the delegated pair owner',async()=>{
@@ -26,5 +27,28 @@ test('DB413 replaces only the statistics probe in both DB412 postflight chains',
     assert.equal(previous.split(previousStats).length, 2);
     const expected = previous.replace(previousStats, () => scopedStats);
     assert.equal(compact(await expand(`db/deploy-contract/${prefix}-413.sql`)), compact(expected));
+  }
+});
+
+test('DB414 appends the shared entry probe to both complete DB413 chains', async () => {
+  const probe = await expand('db/deploy-contract/shared-entry-query-probe.sql');
+  for (const prefix of ['postflight', 'read-only-postflight']) {
+    const previous = await expand(`db/deploy-contract/${prefix}-413.sql`);
+    assert.equal(compact(await expand(`db/deploy-contract/${prefix}-414.sql`)), compact(previous + '\n' + probe));
+  }
+});
+
+test('the published database contract pins the bootstrap sequence and current read-only probe', async () => {
+  const contract = JSON.parse(await readFile('packages/shared/deployment/db-contract.json', 'utf8'));
+  const migrations = [contract.baseline, ...contract.migrations];
+  const bootstrap = await readFile('db/migrations/bootstrap.sql', 'utf8');
+  assert.deepEqual([...bootstrap.matchAll(/^\\i (\S+)$/gm)].map(match => match[1]), migrations.map(row => row.file));
+  const current = migrations.at(-1).migrationId;
+  assert.equal(contract.contractId, `2000nl-db-${current}`);
+  assert.equal(contract.rollout.requiredMigrationId, current);
+  assert.equal(contract.postflightProbe, `db/deploy-contract/postflight-${current}.sql`);
+  assert.equal(contract.readOnlyPostflightProbe.file, `db/deploy-contract/read-only-postflight-${current}.sql`);
+  for (const row of [...migrations, contract.readOnlyPostflightProbe]) {
+    assert.equal(createHash('sha256').update(await readFile(row.file)).digest('hex'), row.sha256, row.file);
   }
 });
