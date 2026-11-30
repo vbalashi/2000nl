@@ -116,3 +116,28 @@ for (const both of [false,true]) {
     expect(fixture.requests.progressActions).toHaveLength(0);
   });
 }
+
+test.describe("touch target", () => {
+  test.use({hasTouch:true});
+  test("tapping an example toggles and restores its draft", async ({page}) => {
+    await page.setViewportSize({width:390,height:844});
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await setupAuthenticatedTrainingAttributionPage(page,0,{visualProfile:"answer",useUuidEntryIds:true,useUuidSessionId:true,settingsOverrides:{preferences:{onboardingCompleted:true,onboardingLanguage:"en"}}});
+    const copy=getUiMessages("en").trainingSession.knownChoice;
+    await page.getByRole("button",{name:/^Start training$/i}).click();
+    await page.getByTestId("training-sense-card-stage").getByRole("button",{name:copy.markKnown,exact:true}).click();
+    const choice=page.getByRole("region",{name:copy.choiceLabel,exact:true});
+    await expect(choice.getByRole("button",{name:copy.next,exact:true})).toBeEnabled();
+    const group=choice.getByRole("group").filter({has:page.getByRole("button",{name:copy.markKnown,exact:true})});
+    const groupLabel=await group.getAttribute("aria-label");
+    const target=choice.getByRole("group",{name:groupLabel!,exact:true});
+    for (const action of [copy.markKnown,copy.returnToLearning]) {
+      const example=target.locator("strong").first();
+      await example.scrollIntoViewIfNeeded();
+      const box=await example.boundingBox();
+      expect(box).not.toBeNull();
+      await page.touchscreen.tap(box!.x+box!.width/2,box!.y+box!.height/2);
+      await expect(target.getByRole("button",{name:action===copy.markKnown?copy.returnToLearning:copy.markKnown,exact:true})).toBeVisible();
+    }
+  });
+});
