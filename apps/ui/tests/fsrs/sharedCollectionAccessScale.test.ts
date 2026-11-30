@@ -15,6 +15,8 @@ function flatten(plan:Plan):Plan[] { return [plan,...(plan.Plans??[]).flatMap(fl
     await withTransaction(pool,async c=>{
       const owner=randomUUID(), viewer=randomUUID(), outsider=randomUUID();
       for(const user of [owner,viewer,outsider]) await ensureUserWithSettings(c,user);
+      // The fixture author owns 100,000 personal meanings.
+      await c.query("update public.user_settings set subscription_tier = 'premium' where user_id = $1", [owner]);
       await c.query("select set_config('request.jwt.claim.sub',$1,true)",[owner]);
       const dictionary=(await c.query("select ensure_user_dictionary($1,'nl','scale fixture') id",[owner])).rows[0].id;
       await c.query("set local statement_timeout='120s'");
@@ -22,12 +24,16 @@ function flatten(plan:Plan):Plan[] { return [plan,...(plan.Plans??[]).flatMap(fl
       await c.query("insert into scale_entry_ids select n,gen_random_uuid() from generate_series(1,100000) n");
       // This benchmark isolates access planning, not rich-content ingestion.
       // Keep management/archive/version/FK/RLS and sharing guards enabled.
-      for(const trigger of ["trg_ensure_platform_v2_user_group","trg_reconcile_platform_v2_user_entry"]) await c.query(`alter table word_entries disable trigger ${trigger}`);
+      const seedProjectionTriggers = ["trg_ensure_platform_v2_user_group", "trg_reconcile_platform_v2_user_entry", "index_personal_dictionary_entry"];
+      for(const trigger of seedProjectionTriggers) await c.query(`alter table word_entries disable trigger ${trigger}`);
       await c.query("insert into word_entries(id,dictionary_id,language_code,headword,meaning_id,raw) select id,$1,'nl','scale-'||n,1,jsonb_build_object('definition','definition '||n) from scale_entry_ids",[dictionary]);
-      for(const trigger of ["trg_ensure_platform_v2_user_group","trg_reconcile_platform_v2_user_entry"]) await c.query(`alter table word_entries enable trigger ${trigger}`);
+      for(const trigger of seedProjectionTriggers) await c.query(`alter table word_entries enable trigger ${trigger}`);
       await c.query("create temporary table scale_list_ids(n integer primary key,id uuid not null) on commit drop");
       await c.query("insert into scale_list_ids select n,gen_random_uuid() from generate_series(1,1000) n");
       await c.query("insert into user_word_lists(id,user_id,name) select id,$1,'scale '||n from scale_list_ids",[owner]);
+      // The fixture is uncommitted, so autovacuum cannot analyze it for the membership FK lookups.
+      await c.query("analyze public.word_entries");
+      await c.query("analyze public.user_word_lists");
       await c.query("insert into user_word_list_items(list_id,word_id) select l.id,e.id from scale_entry_ids e join scale_list_ids l on l.n=((e.n-1)/100)+1");
       await c.query("insert into private.collection_sharing_roots(owner_user_id,collection_id,is_open) select $1,id,true from scale_list_ids",[owner]);
       await c.query("insert into private.collection_sharing_subscriptions(user_id,root_id,access_lifetime) select $1,r.id,r.access_lifetime from private.collection_sharing_roots r where r.owner_user_id=$2",[viewer,owner]);
@@ -52,9 +58,10 @@ function flatten(plan:Plan):Plan[] { return [plan,...(plan.Plans??[]).flatMap(fl
       }
       await c.query("deallocate scale_shared_point");
       // Exercise complete material readers with real presentation identities.
-      // The wide fixture above intentionally omitted those ingestion projections;
-      // create the actual singleton identities for this1000-member material only.
+      // Build singleton identities and search documents for all 1,000
+      // members of the collection used by the Library read and search checks.
       await c.query("insert into private.platform_v2_headword_groups(dictionary_id,management_kind,owner_user_id,singleton_entry_id) select $1,'user',$2,id from scale_entry_ids where n<=1000",[dictionary,owner]);
+      await c.query("select public.refresh_dictionary_search_document(id,2) from scale_entry_ids where n<=1000");
       const materialList=(await c.query("insert into user_word_lists(user_id,name) values($1,'large material') returning id",[owner])).rows[0].id;
       await c.query("insert into user_word_list_items(list_id,word_id) select $1,id from scale_entry_ids where n<=1000",[materialList]);
       const root=(await c.query("insert into private.collection_sharing_roots(owner_user_id,collection_id,is_open) values($1,$2,true) returning id,access_lifetime",[owner,materialList])).rows[0];
