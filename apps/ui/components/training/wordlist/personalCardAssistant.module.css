@@ -355,7 +355,7 @@
   color: inherit;
 }
 
-.collectionCard {
+.destinationCard {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -369,7 +369,7 @@
   text-align: start;
   cursor: pointer;
 }
-.collectionIcon {
+.destinationIcon {
   display: grid;
   place-items: center;
   padding: .55rem;
@@ -377,8 +377,8 @@
   background: var(--practice-surface-subtle);
   color: var(--practice-accent);
 }
-.collectionText { display: grid; gap: .2rem; overflow-wrap: anywhere; }
-.collectionText strong { font-family: var(--practice-font-reading); font-size: 1.12em; }
-.collectionText small, .collectionCard > svg { color: var(--practice-text-secondary); }
-.collectionCard:hover { border-color: var(--practice-accent); }
-.collectionCard:focus-visible { outline: 2px solid var(--practice-focus); outline-offset: 2px; }
+.destinationText { display: grid; gap: .2rem; overflow-wrap: anywhere; }
+.destinationText strong { font-family: var(--practice-font-reading); font-size: 1.12em; }
+.destinationText small, .destinationCard > svg { color: var(--practice-text-secondary); }
+.destinationCard:hover { border-color: var(--practice-accent); }
+.destinationCard:focus-visible { outline: 2px solid var(--practice-focus); outline-offset: 2px; }

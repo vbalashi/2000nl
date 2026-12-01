@@ -8,6 +8,7 @@ import {
   Link2,
   List,
   Quote,
+  Play,
   Plus,
   Sparkles,
   X,
@@ -40,6 +41,7 @@ import { assistantAttemptHeader, assistantTraceHeader, readAssistantFailure,
   type AssistantAttempt, type AssistantFailureReason } from "@/lib/platform/assistantAttempt";
 import { assistantFeedbackSourcesLimit, assistantFeedbackSourceTextLimit,
   type AssistantFeedbackExchange, type AssistantFeedbackVote } from "@/lib/platform/assistantFeedbackContract";
+import { AssistantDestinationCard } from "./AssistantDestinationCard";
 import { CollectionFromSelection, type CreatedCollection } from "./CollectionFromSelection";
 import reading from "@/components/practice/article/articleContent.module.css";
 import s from "./personalCardAssistant.module.css";
@@ -494,6 +496,8 @@ function Conversation({
     const turnKey = turn.attempt?.attemptId ?? String(i);
     const noteSaved = globalChat?.savedNoteTurns?.has(turnKey);
     const collectionSource = turn.collectionSource && turns.find(item => item.attempt?.attemptId === turn.collectionSource);
+    const trainingSource = turn.trainingSource;
+    const prepareTraining = globalChat?.onPrepareTraining;
     const showCollection = collectionSource && !turns.slice(i + 1).some(item => item.collectionSource === turn.collectionSource);
     const showContext = !globalChat || (turn.contextLabel !== contextLabel && turn.contextLabel !== turns[i - 1]?.contextLabel);
     return <div key={i} ref={globalChat && last ? questionAnchor : undefined}
@@ -515,10 +519,10 @@ function Conversation({
           )}
           {(!showCollection || !collectionSource.createdCollection) && (turn.reply.mode !== "note" || !globalChat?.onNote || turn.entryId !== screen?.entryId) &&
             <AssistantMessage message={turn.reply.message} terms={terms} className={globalChat && last ? s.newAnswer : undefined} />}
-          {globalChat?.onPrepareTraining && turn.trainingSource &&
-            <ActionButton variant="primary" onClick={()=>globalChat.onPrepareTraining?.(turn.trainingSource!.collection,turn.trainingSource!.language)}>
-              {catalog.ui.trainingOverview.create} · {turn.trainingSource.collection.name}
-            </ActionButton>}
+          {prepareTraining && trainingSource &&
+            <AssistantDestinationCard icon={Play} title={trainingSource.collection.name}
+              action={catalog.ui.trainingOverview.create}
+              onClick={() => prepareTraining(trainingSource.collection, trainingSource.language)} />}
           {globalChat && showCollection && collectionSource?.reply?.sources && userId &&
             <CollectionFromSelection onOpen={globalChat.onOpenCollection} userId={userId} locale={interfaceLanguage} language={collectionSource.selectionLanguage ?? languageCode}
               operationId={turn.collectionSource!} entries={collectionSource.reply.sources} saved={collectionSource.createdCollection}

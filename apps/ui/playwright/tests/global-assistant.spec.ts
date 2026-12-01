@@ -283,7 +283,12 @@ for (const width of [1240, 390]) {
     if (width <= 700) await expect(panel).not.toBeVisible();
     if (trainingEnabled) {
       if (width <= 700) await trigger.click();
-      await panel.getByRole("button",{name:"Create training · Seats"}).click();
+      const trainingCard = panel.getByRole("button", { name: "Create training · Seats" });
+      await expect(trainingCard.locator("strong")).toHaveText("Seats");
+      await expect(trainingCard.locator("small")).toHaveText("Create training");
+      await expect(trainingCard.locator("svg.lucide-play")).toBeVisible();
+      await trainingCard.screenshot({path: test.info().outputPath("training-card.png")});
+      await trainingCard.click();
       const save = page.getByRole("button",{name:"Save training",exact:true});
       await expect(save).toBeEnabled();
       await save.click();
