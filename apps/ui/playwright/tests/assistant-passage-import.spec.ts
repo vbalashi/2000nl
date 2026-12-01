@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { getInterfaceCatalog } from "../../lib/i18n/catalog";
 import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
 
 const userId = "b764ef14-55c7-47ab-b691-8a962fccdfa0";
@@ -10,18 +11,29 @@ const candidates = [
   { word: "brug", definition: "Een verbinding over het water.", example: firstSentence },
   { word: "plein", definition: "Een open ruimte in een stad.", example: lastSentence },
 ];
+const unavailableQuestion = "Pick words from this article: https://example.test/missing-article";
+const cases = [390, 1240].flatMap(width => [
+  { width, source: "a passage", question: `Pick words for my cards from this passage: ${passage}` },
+  { width, source: "an article link", question: "Pick words from this article: https://example.test/cycling-in-town" },
+]);
 const revisedDefinition = "Iemand die zich met de fiets verplaatst.";
 
-for (const width of [390, 1240]) {
-  test(`Import only checked words from a passage into editable personal drafts at ${width}px`, async ({ page }, info) => {
+for (const { width, source, question } of cases) {
+  test(`Import only checked words from ${source} into editable personal drafts at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     const questions: string[] = [];
+    const labels = getInterfaceCatalog("en").features.personalAssistant;
     await page.route("**/api/library/card-assistant", route => {
       if (route.request().method() === "GET") return route.fulfill({ json: { userId, allowed: true } });
-      questions.push(route.request().postDataJSON().question);
+      const submitted = route.request().postDataJSON().question;
+      questions.push(submitted);
+      if (submitted === unavailableQuestion) {
+        return route.fulfill({ json: { mode: "provider", message: labels.articleUnavailable, suggestions: [], searched: false, outOfScope: true } });
+      }
+      expect(submitted).toBe(question);
       return route.fulfill({ json: {
-        mode: "provider", message: "Choose the words to prepare as drafts.", suggestions: [], searched: false,
+        mode: "provider", message: labels.passageChoose, suggestions: [], searched: false,
         passageDrafts: candidates,
       } });
     });
@@ -39,10 +51,19 @@ for (const width of [390, 1240]) {
     await page.locator('[data-tour="global-assistant"]:visible').last().click();
     const chat = page.locator("#global-assistant-panel");
     const composer = chat.getByRole("textbox", { name: "Message to the assistant" });
-    const question = `Pick words for my cards from this passage: ${passage}`;
+    const open = chat.getByRole("button", { name: "Open selected drafts", exact: true });
+    if (source === "an article link") {
+      await composer.fill(unavailableQuestion);
+      await composer.press("Enter");
+      await expect(chat.getByText(labels.articleUnavailable, { exact: true })).toBeVisible();
+      await expect(chat.getByRole("checkbox")).toHaveCount(0);
+      await expect(open).toHaveCount(0);
+      await expect(composer).toBeEditable();
+      await page.screenshot({ path: info.outputPath("unavailable-article.png") });
+      expect(cardWrites).toEqual([]);
+    }
     await composer.fill(question);
     await composer.press("Enter");
-    const open = chat.getByRole("button", { name: "Open selected drafts", exact: true });
     await expect(open).toBeDisabled();
     await expect(chat.getByRole("checkbox")).toHaveCount(candidates.length);
     const middle = chat.getByRole("checkbox", { name: "brug", exact: true });
@@ -87,7 +108,7 @@ for (const width of [390, 1240]) {
     await row("fietser").click();
     await expect(main.getByText(revisedDefinition, { exact: true })).toBeVisible();
     await expect(save).toBeEnabled();
-    expect(questions).toEqual([question]);
+    expect(questions).toEqual(source === "an article link" ? [unavailableQuestion, question] : [question]);
     expect(cardWrites).toEqual([]);
   });
 }
