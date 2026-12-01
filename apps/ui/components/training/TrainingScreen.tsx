@@ -122,6 +122,14 @@ import { TrainingMoreSenseCardV2Session } from "./library-v2/LibrarySenseCardV2S
 import type { FooterStatsProps } from "./FooterStats";
 import { HotkeyDialog } from "./HotkeyDialog";
 import { areTrainingHotkeysSuspended } from "./trainingHotkeys";
+import { projectPlatformV2SenseContent } from "@/lib/platform/projections/platformV2SenseContent";
+import { GlobalAssistantContextProvider, useGlobalAssistantContext } from "./wordlist/GlobalAssistantContext";
+import { librarySelectionToTraining } from "@/lib/vocabulary/libraryTrainingHandoff";
+import { prepareImportCollection, type KeyedEditorDraft } from "./wordlist/dictionarySearchTabState";
+import { GlobalAssistantPanel } from "./wordlist/GlobalAssistantPanel";
+import { AssistantShortcutContext } from "@/components/navigation/AssistantShortcutContext";
+import { AssistantLauncherContext } from "@/components/navigation/AppUtilityNav";
+import { appDestinationLabel } from "@/components/navigation/AppDestinationNav";
 import { AppFrame } from "@/components/navigation/AppFrame";
 import { DevDatabaseWarning } from "@/components/DevDatabaseWarning";
 import { LibraryDestination } from "@/components/navigation/LibraryDestination";
@@ -133,6 +141,7 @@ import { TrainingHistoryDestination } from "@/components/navigation/TrainingHist
 import { StatisticsDestination } from "@/components/navigation/StatisticsDestination";
 import {
   TrainingTodaySetup,
+  type SavedTrainingEditIntent,
   DEFAULT_SESSION_SIZE,
   type TrainingMaterialIntent,
   type TrainingSetupDraft,
@@ -194,7 +203,9 @@ export function TrainingScreen(props: Props) {
     <ReadingPreferencesProvider userId={props.user.id}>
       <TrainingInteractionPreferencesProvider userId={props.user.id}><AccountPracticeAppearanceProvider userId={props.user.id}>
         <AccountCardSpacingProvider userId={props.user.id}><AccountPresentationReady language={props.startupSnapshot?.interfaceLanguage}><AccountMaterialProvider userId={props.user.id}>
-          <TrainingScreenContent {...props} />
+          <GlobalAssistantContextProvider key={props.user.id}>
+            <TrainingScreenContent {...props} />
+          </GlobalAssistantContextProvider>
         </AccountMaterialProvider></AccountPresentationReady></AccountCardSpacingProvider>
       </AccountPracticeAppearanceProvider></TrainingInteractionPreferencesProvider>
     </ReadingPreferencesProvider>
@@ -216,6 +227,12 @@ function TrainingScreenContent({
 }: Props) {
   useEffect(() => startTrainingDiagnostics(user.id, () => authenticatedJsonHeaders(user.id)), [user.id]);
   const feedbackOrigin = useRef<string>();
+  const [feedbackDraft, setFeedbackDraft] = useState<{ section: "feedback"; userId: string; text: string; origin: AppDestination }>();
+  const previousDestination = useRef(destination);
+  useEffect(() => {
+    if (previousDestination.current === "settings" && destination !== "settings") setFeedbackDraft(undefined);
+    previousDestination.current = destination;
+  }, [destination]);
   useEffect(() => {
     if (destination !== "settings") feedbackOrigin.current = destination;
   }, [destination]);
@@ -299,6 +316,7 @@ function TrainingScreenContent({
   const learnerConfiguration = useLearnerConfiguration(user.id);
   const [homeStartupSettled, setHomeStartupSettled] = useState(false);
   const handleHomeStartupReady = useCallback(() => setHomeStartupSettled(true), []);
+  const assistantTrainingFacts = useRef<import("@/lib/platform/personalCardAssistantContract").TrainingScreenFacts | null>(null);
   const [openTrainingEditor, setOpenTrainingEditor] = useState(false);
   const [platformProgressActionPending, setPlatformProgressActionPending] =
     useState(false);
@@ -518,14 +536,68 @@ function TrainingScreenContent({
     trainingGuard?: import("./library-v2/trainingArticleGuard").TrainingArticleGuard;
     currentCard?: import("@/lib/platform/trainingCurrentCardClient").CurrentTrainingCardContext;
   } | null>(null);
+  const libraryAssistantContext = useGlobalAssistantContext();
+
+  const [assistantVisibility, setAssistantVisibility] = useState<"unused" | "open" | "closed">("unused");
+  const assistantOpen = assistantVisibility === "open";
+  const assistantOpener = useRef<HTMLElement | null>(null);
+  const [shortcutHost, setShortcutHost] = useState<HTMLDivElement | null>(null);
+  const [shortcutOwner, setShortcutOwner] = useState<string | null>(null);
+  const activeShortcut = useRef<{owner:string; dismiss:() => void} | null>(null);
+  const resumeShortcut = useRef<((opener:HTMLButtonElement) => boolean) | null>(null);
+  const attachShortcut = React.useCallback((owner: string, opener: HTMLElement | null, dismiss: () => void,
+    resume: (opener:HTMLButtonElement) => boolean) => {
+    resumeShortcut.current = resume;
+    if (activeShortcut.current?.owner !== owner) activeShortcut.current?.dismiss();
+    activeShortcut.current = {owner, dismiss};
+    assistantOpener.current = opener;
+    setShortcutOwner(owner);
+    setAssistantVisibility("open");
+    return () => {
+      if (activeShortcut.current?.owner !== owner) return;
+      activeShortcut.current = null;
+      setShortcutOwner(null);
+      setAssistantVisibility("closed");
+    };
+  }, []);
+  const showGeneralAssistant = () => {
+    const shortcut = activeShortcut.current;
+    activeShortcut.current = null;
+    resumeShortcut.current = null;
+    shortcut?.dismiss();
+    setShortcutOwner(null);
+    setAssistantVisibility("open");
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('#global-assistant-panel[data-open="true"] [data-card-header-close]')?.focus({preventScroll:true}));
+  };
+  const closeAssistant = () => {
+    activeShortcut.current?.dismiss();
+    setAssistantVisibility("closed");
+    requestAnimationFrame(() => {
+      const opener = assistantOpener.current;
+      const visibleLauncher = opener?.getClientRects().length ? opener :
+        document.querySelector<HTMLButtonElement>('[data-app-header] [data-tour="global-assistant"]');
+      visibleLauncher?.focus({ preventScroll: true });
+    });
+  };
   const [detailInitialGroup, setDetailInitialGroup] =
     useState<PlatformHeadwordGroupV2 | null>(null);
   const [onboardingNavigation,setOnboardingNavigation]=useState(0);
   const [onboardingSection,setOnboardingSection]=useState<"onboarding"|"languages"|"appearance"|undefined>();
   const [onboardingSearch,setOnboardingSearch]=useState<{key:string;query:string}|null>(null);
-  const [historyMeaningIntent,setHistoryMeaningIntent]=React.useState<import('@/components/navigation/LibraryDestination').LibraryMeaningIntent|null>(null);
+  const [historyMeaningIntent,setHistoryMeaningIntent]=React.useState<import('@/components/navigation/LibraryDestination').LibraryNavigationIntent|null>(null);
+  function openAssistantDrafts(drafts: KeyedEditorDraft[], contentLanguageCode: string, query: string) {
+    if (!drafts.length || navigationBlocked || navigationGuardBlocked) return false;
+    setHistoryMeaningIntent({key: crypto.randomUUID(), ownerId: user.id, editorDrafts: drafts, query, contentLanguageCode});
+    onRequestDestination("library");
+    closeAssistant();
+    return true;
+  }
   const [statisticsMaterialIntent, setStatisticsMaterialIntent] =
     useState<TrainingMaterialIntent | null>(null);
+  const [savedTrainingEditIntent, setSavedTrainingEditIntent] = useState<SavedTrainingEditIntent | null>(null);
+  const consumeSavedTrainingEditIntent = useCallback((intent: SavedTrainingEditIntent) => {
+    setSavedTrainingEditIntent(current => current === intent ? null : current);
+  }, []);
   const [stats, setStats] = useState<DetailedStats>({
     newWordsToday: 0,
     newCardsToday: 0,
@@ -1243,9 +1315,13 @@ function TrainingScreenContent({
     [currentTrainingLanguage],
   );
 
+  const [presentedCard, setPresentedCard] = useState<import("./v2/useCurrentTrainingCard").PresentedTrainingCard | null>(null);
   const presentedTrainingCardRef = React.useRef<import("./v2/useCurrentTrainingCard").PresentedTrainingCard | null>(null);
+  const lastPresentedEntry = useRef<{ userId: string; sessionId: string; entryId: string } | null>(null);
   const handleCurrentCardContextChange = useCallback((value: import("./v2/useCurrentTrainingCard").PresentedTrainingCard | null) => {
     presentedTrainingCardRef.current = value;
+    if (value?.sessionId) lastPresentedEntry.current = {userId:value.userId, sessionId:value.sessionId, entryId:value.entry.entryId};
+    setPresentedCard(value);
   }, []);
 
   // Show details for the current training word
@@ -1257,7 +1333,7 @@ function TrainingScreenContent({
     }) => {
       const presented = presentedTrainingCardRef.current;
       const activeSessionId = activeExerciseFamily === "idiom" ? idiomSession?.sessionId : activeExerciseFamily === "sentence" ? sentenceSession?.sessionId : trainingSessionId;
-      if (!details && presented && presented.userId === user?.id && presented.currentCard.sessionId === activeSessionId && visibleDestination === "training" && (activeExerciseFamily !== "meaning" || presented.entry.entryId === currentWord?.id)) {
+      if (!details && presented && presented.userId === user?.id && presented.currentCard && presented.currentCard.sessionId === activeSessionId && visibleDestination === "training" && (activeExerciseFamily !== "meaning" || presented.entry.entryId === currentWord?.id)) {
         details = presented;
       }
       const entryId = details?.entry?.entryId ?? currentWord?.id;
@@ -2242,7 +2318,7 @@ function TrainingScreenContent({
         ? { kind: "status", message: nextCardOverrideNotice }
         : null;
   const appRelease = useAppRelease(user.id, navigationBlocked || (hasResumableSession && v2SessionLayoutVisible) || trainingPilot.status === "preparing", onboardingLang);
-  const studyTimeEnabled = destination === "training" && !detailsOpen && !showHotkeys && !showLanguageSelection && !navigationBlocked && !loadingWord && !sessionAuthorityChecking;
+  const studyTimeEnabled = destination === "training" && !assistantOpen && !detailsOpen && !showHotkeys && !showLanguageSelection && !navigationBlocked && !loadingWord && !sessionAuthorityChecking;
   const [premiumEntry, setPremiumEntry] = useState<"checking" | "onboarding" | "settings" | "assistant" | "dictation" | "personalMeanings" | "training" | null>(null);
   const sawOnboardingOffer = useRef(false);
   const premiumOpener = useRef<HTMLElement | null>(null);
@@ -2313,6 +2389,38 @@ function TrainingScreenContent({
   const firstRunAvailable = !initialPreferences.preferences.onboardingCompleted &&
     sessionResumeResolved && !invitationCode && !hasResumableSession && !runSelection &&
     !navigationBlocked && !wordId && accountMaterial?.status !== "loading";
+  const trainingEntry = presentedCard?.group.entries.find(entry => entry.kind === "sense-card" && entry.entryId === presentedCard.entry.entryId);
+  const trainingContext = visibleDestination === "training" && presentedCard?.userId === user.id &&
+    presentedCard && (presentedCard.sessionId ?? null) === (specializedSessionId ?? trainingSessionId ?? null) &&
+    (specializedSessionId || presentedCard.entry.entryId === currentWord?.id) && trainingEntry?.kind === "sense-card" ? (() => {
+      const languageCode = presentedCard.group.dictionary.sourceLanguageCode ?? currentTrainingLanguage;
+      const word = presentedCard.group.header.text;
+      const nodes = projectPlatformV2SenseContent(trainingEntry).orderedNodes;
+      const definition = nodes.find(node => node.contentNodeId === trainingEntry.summaryContentNodeId) ?? nodes.find(node => node.kind === "definition");
+      const translation = trainingEntry.translation?.status === "ready" && trainingEntry.translation.isFresh ? trainingEntry.translation : null;
+      const editable = Boolean(presentedCard.group.dictionary.isOwnPersonal);
+      return {
+        entryId: trainingEntry.entryId, word, languageCode, definition: definition?.text ?? "",
+        examples: nodes.filter(node => node.kind === "example").map(node => node.text),
+        translation: [translation?.text, ...(translation?.alternativeTexts ?? []), definition?.translation].filter(Boolean).join(" · ") || null,
+        ordinal: trainingEntry.meaningOrdinal, editable, exercise: presentedCard.exercise, cardSide: presentedCard.cardSide,
+        query: "", scope: "", searchCategory: "headwords" as const, libraryScope: {dictionaryIds:null},
+        cardTypeId: presentedCard.cardTypeId,
+        presentationIdentity: presentedCard.onOpenExclusion
+          ? JSON.stringify([presentedCard.sessionId, currentPresentationIdentity]) : undefined,
+        onOpenExclusion: presentedCard.onOpenExclusion ? () => {
+          if (presentedTrainingCardRef.current === presentedCard && !navigationBlocked && !navigationGuardBlocked) {
+            presentedCard.onOpenExclusion?.();
+          }
+        } : undefined,
+        onEditPersonal: editable ? () => {
+          if (navigationBlocked || navigationGuardBlocked) return;
+          setHistoryMeaningIntent({ownerId:user.id,key:crypto.randomUUID(),entryId:trainingEntry.entryId,headword:word,contentLanguageCode:languageCode,editPersonal:true});
+          onRequestDestination("library");
+        } : undefined,
+      };
+    })() : null;
+  const assistantContext = destination === "library" ? libraryAssistantContext : trainingContext;
   const trainingStartupVisible = !trainingTodaySetupEnabled || destination !== "training" ||
     (homeStartupSettled && trainingPilot.status !== "preparing" && trainingPilot.status !== "error");
   const languageChoices = learnerConfiguration.learningLanguageChoices;
@@ -2333,7 +2441,89 @@ function TrainingScreenContent({
       interfaceLanguage={onboardingLang}
     >
     <AppReleaseContext.Provider value={appRelease}>
+    <AssistantShortcutContext.Provider value={{host:shortcutHost, owner:shortcutOwner, attach:attachShortcut, showGeneral:showGeneralAssistant, close:closeAssistant}}>
+    <AssistantLauncherContext.Provider value={{
+      open: assistantOpen,
+      toggle: opener => {
+        if (assistantOpen) closeAssistant();
+        else if (!resumeShortcut.current?.(opener)) {
+          resumeShortcut.current = null;
+          assistantOpener.current = opener;
+          setAssistantVisibility("open");
+        }
+      },
+    }}>
     <AppFrame
+      assistantOpen={assistantOpen}
+      assistantPanel={assistantVisibility !== "unused" && (<>
+        <div ref={setShortcutHost} hidden={!shortcutOwner} className="h-full min-h-0"/>
+        <div hidden={Boolean(shortcutOwner)} className="h-full min-h-0">
+        <GlobalAssistantPanel active={assistantOpen && !shortcutOwner} userId={user.id} interfaceLanguage={onboardingLang}
+          destinationLabel={appDestinationLabel(onboardingLang, destination)}
+          translationLanguage={translationLang === "off" ? null : translationLang}
+          languageCode={assistantContext?.languageCode ?? currentTrainingLanguage}
+          context={assistantContext}
+          trainingFacts={destination === "training" ? assistantTrainingFacts : undefined}
+          onOpenFeedback={text => {
+            if (navigationBlocked || navigationGuardBlocked) return;
+            setFeedbackDraft({ section: "feedback", userId: user.id, text, origin: feedbackDraft?.origin ?? destination });
+            onRequestDestination("settings");
+            closeAssistant();
+          }}
+          onEditTraining={trainingTodaySetupEnabled ? trainingId => {
+            if (navigationBlocked || navigationGuardBlocked) return;
+            setStatisticsMaterialIntent(null);
+            setSavedTrainingEditIntent({ userId: user.id, trainingId });
+            trainingPilot.returnToToday();
+            onRequestDestination("training");
+            if (window.matchMedia("(max-width: 700px)").matches) closeAssistant();
+          } : undefined}
+          onPrepareTraining={trainingTodaySetupEnabled ? (collection, languageCode) => {
+            if (navigationBlocked || navigationGuardBlocked) return;
+            const source = librarySelectionToTraining({languageCode, query:"", filters:{parts:[],article:null},
+              collection:{id:collection.id,type:"user"}});
+            void refreshAvailableLists();
+            trainingPilot.returnToToday();
+            setSavedTrainingEditIntent(null);
+            setStatisticsMaterialIntent({key:Date.now(),userId:user.id,...source});
+            onRequestDestination("training");
+            if (window.matchMedia("(max-width: 700px)").matches) closeAssistant();
+          } : undefined}
+          onEditorDraft={(draft, language, key) => openAssistantDrafts([{...draft, sessionKey: key}], language, draft.word)}
+          onEditorDrafts={(drafts, language, key, target) => openAssistantDrafts(drafts.map(draft => ({
+            ...draft, importCollection: target && prepareImportCollection(target, key, draft.word),
+            sessionKey: JSON.stringify(["passage", key, draft.word.trim().normalize("NFC").toLowerCase()]),
+          })), language, "")}
+          onOpenDictionary={dictionary => {
+            if (navigationBlocked || navigationGuardBlocked) return;
+            setHistoryMeaningIntent({key:crypto.randomUUID(),ownerId:user.id,dictionaryId:dictionary.id,contentLanguageCode:dictionary.languageCode});
+            onRequestDestination("library");
+            if (window.matchMedia("(max-width: 700px)").matches) closeAssistant();
+          }}
+          onOpenCollection={(collection, contentLanguageCode) => {
+            if (navigationBlocked || navigationGuardBlocked) return;
+            setHistoryMeaningIntent({key:crypto.randomUUID(), ownerId:user.id, collection, contentLanguageCode});
+            onRequestDestination("library");
+            if (window.matchMedia("(max-width: 700px)").matches) closeAssistant();
+          }}
+          onSelect={(hit, languageCode) => {
+            if (navigationBlocked || navigationGuardBlocked) return;
+            setHistoryMeaningIntent({
+              key: crypto.randomUUID(), ownerId: user.id, entryId: hit.entryId, headword: hit.word,
+              contentLanguageCode: languageCode,
+              preserveSearch: assistantContext?.languageCode === languageCode,
+            });
+            onRequestDestination("library");
+            if (window.matchMedia("(max-width: 700px)").matches) closeAssistant();
+          }}
+          onClose={closeAssistant}
+          onPremiumRequired={(opener, feature) => {
+            premiumOpener.current = opener ?? null;
+            setPremiumEntry(feature === "dictation" ? "dictation" : "assistant");
+          }}
+        />
+        </div>
+      </>)}
       diagnostics={process.env.NODE_ENV === "development" ? <DevDatabaseWarning /> : undefined}
       activeDestination={destination}
       interfaceLanguage={onboardingLang}
@@ -2366,11 +2556,14 @@ function TrainingScreenContent({
       >
         {trainingTodaySetupEnabled && trainingPilot.surface !== "session" ? (
           <TrainingTodaySetup
+            assistantFacts={assistantTrainingFacts}
             onStartupReady={handleHomeStartupReady}
             onEditorVisibilityChange={setOpenTrainingEditor}
             startupPresentationManaged
             initialView={openTrainingEditor ? "setup" : "today"}
             materialIntent={statisticsMaterialIntent}
+            savedTrainingEditIntent={savedTrainingEditIntent}
+            onSavedTrainingEditIntentConsumed={consumeSavedTrainingEditIntent}
             onMaterialIntentConsumed={() => setStatisticsMaterialIntent(null)}
             userId={user.id}
             trainingLanguageCode={currentTrainingLanguage}
@@ -2603,6 +2796,10 @@ function TrainingScreenContent({
         />
       )}
       <LibraryDestination
+        activeTrainingEntryId={specializedSessionId
+          ? lastPresentedEntry.current?.userId === user.id && lastPresentedEntry.current.sessionId === specializedSessionId
+            ? lastPresentedEntry.current.entryId : null
+          : trainingSessionId ? currentWord?.id ?? null : null}
         premiumOfferOpen={premiumEntry === "assistant" || premiumEntry === "dictation" || premiumEntry === "personalMeanings"}
         onExplorePremium={(opener, feature) => {
           premiumOpener.current = opener ?? null;
@@ -2678,12 +2875,23 @@ function TrainingScreenContent({
         onThemeChange={setTheme}
         onInterfaceLanguageChange={saveOnboardingLanguageChoice}
         onTranslationLanguageChange={setTranslationLang}
+        onSectionChange={section => {
+          if (section !== "feedback") setFeedbackDraft(undefined);
+        }}
         feedbackOrigin={feedbackOrigin.current}
+        feedbackDraft={feedbackDraft?.userId === user.id ? feedbackDraft : undefined}
+        onCancelFeedback={() => {
+          if (!feedbackDraft || feedbackDraft.userId !== user.id) return;
+          setFeedbackDraft(undefined);
+          onRequestDestination(feedbackDraft.origin);
+        }}
         userEmail={user.email ?? ""}
         userId={user.id}
         onSignOut={handleSignOut}
       />
     </AppFrame>
+    </AssistantLauncherContext.Provider>
+    </AssistantShortcutContext.Provider>
     {premiumOpen && <PremiumOffer language={onboardingLang} entry={premiumEntry} onDismiss={() => {
       if (premiumEntry === "onboarding") {
         premiumOpener.current = trainingDestinationRef.current;

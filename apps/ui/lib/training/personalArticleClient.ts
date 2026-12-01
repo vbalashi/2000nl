@@ -1,3 +1,4 @@
+import type { ImportCollectionTarget, ImportCollectionReceipt } from "@/lib/platform/personalCardAssistantContract";
 import { supabase } from "../supabaseClient";
 
 export type PersonalField = {
@@ -59,6 +60,7 @@ export async function readPersonalEditor(anchor: string): Promise<PersonalEditor
 }
 
 export type PersonalSaveRequest = {
+  importCollection?: ImportCollectionTarget;
   requestId: string;
   expectedUserId?: string;
   changeArticleHeader: boolean;
@@ -73,11 +75,16 @@ export type PersonalSaveRequest = {
   beforeEntryId?: string | null;
 };
 export class PersonalSaveRejected extends Error {}
+export class PersonalImportAlreadySaved extends PersonalSaveRejected {
+  constructor(readonly entryId: string | null) { super("personal_import_item_changed"); }
+}
 
 export async function savePersonalArticle(
   input: PersonalSaveRequest,
-): Promise<{ ids: string[]; revision: string }> {
-  const { data, error } = await supabase.rpc("save_personal_article_v2", {
+): Promise<{ ids: string[]; revision: string; importCollection?: ImportCollectionReceipt }> {
+  const operation = input.importCollection ? "save_imported_personal_article_v1" : "save_personal_article_v2";
+  const { data, error } = await supabase.rpc(operation, {
+    ...(input.importCollection && { p_import: input.importCollection }),
     p_request_id: input.requestId,
     p_expected_revision: input.expectedRevision,
     p_language: input.languageCode,
@@ -95,6 +102,16 @@ export async function savePersonalArticle(
     p_anchor: input.anchorEntryId ?? null,
   });
   if (error) {
+    if (input.importCollection && error.message === "personal_import_item_changed") {
+      let entryId: string | null = null;
+      try {
+        const detail = JSON.parse(error.details);
+        if (typeof detail?.entryId === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(detail.entryId)) {
+          entryId = detail.entryId;
+        }
+      } catch { /* The confirmed entry can be unavailable. */ }
+      throw new PersonalImportAlreadySaved(entryId);
+    }
     // SQLSTATE responses report a rolled-back transaction. Network/proxy failures
     // can arrive after a commit and must retain the original request.
     if (/^[0-9A-Z]{5}$/.test(error.code ?? "")) throw new PersonalSaveRejected(error.message);
@@ -103,7 +120,13 @@ export async function savePersonalArticle(
   if (
     !Array.isArray(data?.ids) ||
     data.ids.length !== input.senses.length ||
-    typeof data.revision !== "string"
+    typeof data.revision !== "string" ||
+    (input.importCollection && (!data.importCollection || typeof data.importCollection.id !== "string" ||
+      typeof data.importCollection.name !== "string" || !Array.isArray(data.importCollection.labelIds) ||
+      !Array.isArray(data.importCollection.labelNames) || data.importCollection.labelNames.length !== data.importCollection.labelIds.length ||
+      !data.importCollection.labelNames.every((name: unknown) => typeof name === "string" && name.length > 0) ||
+      !data.importCollection.labelIds.every((id: unknown) => typeof id === "string") ||
+      !data.ids.every((id: unknown) => typeof id === "string" && id.length > 0)))
   )
     throw new Error("personal_article_receipt_unavailable");
   return data;

@@ -17,8 +17,9 @@ import { useAzureDictation } from "@/lib/audio/useAzureDictation";
 import s from "./assistantReplyFeedback.module.css";
 
 export function AssistantReplyFeedback({
-  replyRef, locale, getHistory, savedVote, onVoted, onAllowancesChanged, onDictationExhausted,
+  active = true, replyRef, locale, getHistory, savedVote, onVoted, onAllowancesChanged, onDictationExhausted,
 }: {
+  active?: boolean;
   replyRef: string;
   locale: OnboardingLanguage;
   getHistory: () => AssistantFeedbackExchange[];
@@ -47,6 +48,11 @@ export function AssistantReplyFeedback({
   useEffect(() => {
     if (formOpen) detailsForm.current?.scrollIntoView?.({ block: "nearest" });
   }, [formOpen]);
+
+  const cancelDictation = mic.cancel;
+  useEffect(() => {
+    if (!active) cancelDictation();
+  }, [active, cancelDictation]);
 
   async function send(vote: AssistantFeedbackVote, details = false) {
     setBusy(true);

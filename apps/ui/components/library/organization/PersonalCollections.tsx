@@ -133,6 +133,11 @@ export function PersonalCollections({active, userId, language, locale, collectio
   const hasOpenDetails=Boolean(details || editorialDetails);
   React.useEffect(()=>{if(!hasOpenDetails||editor||receivedEditor)return;const key=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!event.defaultPrevented&&!document.querySelector('dialog[open]')){setDetailsSelection(null);detailsFocus.current?.focus({preventScroll:true});}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[hasOpenDetails,editor,receivedEditor]);
   const labelRows = useMemo(() => projectLabelRows(snapshot,locale),[snapshot,locale]);
+  const labelNameCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const {label} of labelRows) counts.set(label.name, (counts.get(label.name) ?? 0) + 1);
+    return counts;
+  }, [labelRows]);
   const namesByCollection = useMemo(() => collectionLabelNames(snapshot),[snapshot]);
   const filteredLabels = labelRows.filter(({label,path})=>labelQuery.trim()?path.toLocaleLowerCase(locale).includes(labelQuery.trim().toLocaleLowerCase(locale)):(()=>{let parent=label.parent_id;while(parent){if(collapsedLabels.has(parent))return false;parent=snapshot?.labels.find(row=>row.id===parent)?.parent_id??null;}return true;})());
   const toggleCollapsed=(setter:React.Dispatch<React.SetStateAction<Set<string>>>,id:string)=>setter(value=>{const next=new Set(value);if(next.has(id))next.delete(id);else next.add(id);return next;});
@@ -189,11 +194,21 @@ export function PersonalCollections({active, userId, language, locale, collectio
     <div className={s.labelList}>
       <button type="button" aria-pressed={effectiveScope === "all"} onClick={()=>changeScope("all")}><Folders size={18}/><span>{t.all}</span></button>
       <button type="button" aria-pressed={effectiveScope === "unlabelled"} onClick={()=>changeScope("unlabelled")}><FileText size={18}/><span>{t.unlabelled}</span></button>
-      {filteredLabels.map(({label,depth,path,parents})=><div className={s.labelRow} key={label.id} style={{paddingInlineStart:Math.min(depth,4)*12}}>
-        {snapshot?.labels.some(row=>row.parent_id===label.id)?<button className={s.treeDisclosure} type="button" aria-label={label.name} aria-expanded={!collapsedLabels.has(label.id)} onClick={()=>toggleCollapsed(setCollapsedLabels,label.id)}>{collapsedLabels.has(label.id)?<ChevronRight size={14} className="rtl:-scale-x-100"/>:<ChevronDown size={14}/>}</button>:<span className={s.treeSpacer} aria-hidden="true"/>}
-        <button type="button" aria-label={label.name} aria-pressed={effectiveScope === label.id} title={path} onClick={()=>changeScope(label.id)}><CollectionAccessIcon kind="label" shared={isSharedLabel(label.id)} label={isSharedLabel(label.id)?t.shared:t.labels}/><span>{label.name}{labelQuery.trim() && parents ? ` · ${parents}` : ""}</span></button>
-        <button type="button" aria-label={`${t.more}: ${label.name}`} onClick={event=>setMenu({anchor:event.currentTarget,label})}><MoreHorizontal size={16} strokeWidth={1.5}/></button>
-      </div>)}
+      {filteredLabels.map(({label,depth,path,parents}) => {
+        const description = (labelNameCounts.get(label.name) ?? 0) > 1 ? label.description?.trim() : "";
+        const optionName = description ? label.name + " · " + description : label.name;
+        return <div className={s.labelRow} key={label.id} style={{paddingInlineStart:Math.min(depth,4)*12}}>
+          {snapshot?.labels.some(row=>row.parent_id===label.id)?<button className={s.treeDisclosure} type="button" aria-label={optionName} aria-expanded={!collapsedLabels.has(label.id)} onClick={()=>toggleCollapsed(setCollapsedLabels,label.id)}>{collapsedLabels.has(label.id)?<ChevronRight size={14} className="rtl:-scale-x-100"/>:<ChevronDown size={14}/>}</button>:<span className={s.treeSpacer} aria-hidden="true"/>}
+          <button type="button" aria-label={optionName} aria-pressed={effectiveScope === label.id} title={description ? path + " · " + description : path} onClick={()=>changeScope(label.id)}>
+            <CollectionAccessIcon kind="label" shared={isSharedLabel(label.id)} label={isSharedLabel(label.id)?t.shared:t.labels}/>
+            <span className={s.scopeLabelCopy}>
+              <span>{label.name}{labelQuery.trim() && parents ? ` · ${parents}` : ""}</span>
+              {description && <small>{description}</small>}
+            </span>
+          </button>
+          <button type="button" aria-label={`${t.more}: ${optionName}`} onClick={event=>setMenu({anchor:event.currentTarget,label})}><MoreHorizontal size={16} strokeWidth={1.5}/></button>
+        </div>;
+      })}
       {groupSharingEnabled&&publicationEnabled&&<ReceivedGroupScopes locale={locale} groups={sharedLabels.data?.received??[]} query={labelQuery} selectedId={selectedReceived?.id??null} onMenu={onOpenLabel ? (anchor,group)=>setMenu({anchor,receivedGroup:{id:group.labelId,name:group.name}}) : undefined} onSelect={group=>{setReceivedScope({userId,id:group.labelId,name:group.name});changeScope(`group:${group.labelId}`);}}/>}
       {!labelRows.length && !sharedLabels.data?.received.length && <p className={s.muted}>{t.noLabels}</p>}
     </div>

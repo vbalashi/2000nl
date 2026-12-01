@@ -13,7 +13,7 @@ it("offers separate stop and cancel actions and restores sending after transcrip
     <form onKeyDown={parentKeyDown}>
       <DictationComposer
         input={{ "aria-label": "Comment", defaultValue: "Existing draft" }}
-        dictation={{ status, cancel, toggle, supported: true, issue: null, analyser: undefined }}
+        dictation={{ status, cancel, toggle, dismissIssue: vi.fn(), supported: true, issue: null, analyser: undefined }}
         speech={speech}
         recordLabel="Dictate"
         leadingAction={<button type="button">Attach</button>}
@@ -44,4 +44,21 @@ it("offers separate stop and cancel actions and restores sending after transcrip
   rerender(renderComposer("idle"));
   expect(screen.getByRole("textbox")).toHaveValue("Existing draft");
   expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+});
+
+it("shows a quiet recognition error outside the input and keeps dictation available", () => {
+  const speech = getInterfaceCatalog("en").features.dictation;
+  const toggle = vi.fn();
+  const dismissIssue = vi.fn();
+  render(<DictationComposer quiet issueDismissLabel="Dismiss" input={{ "aria-label": "Draft", defaultValue: "Kept draft" }}
+    dictation={{ status: "idle", cancel: vi.fn(), toggle, dismissIssue, supported: true, issue: "noSpeech", analyser: undefined }}
+    speech={speech} recordLabel="Dictate" />);
+  const input = screen.getByRole("textbox");
+  const issue = screen.getByRole("status");
+  expect(issue).toHaveTextContent(speech.noSpeech);
+  fireEvent.click(screen.getByRole("button", {name:"Dismiss"}));
+  expect(dismissIssue).toHaveBeenCalledOnce();
+  expect(input).toHaveValue("Kept draft");
+  fireEvent.click(screen.getByRole("button", { name: "Dictate" }));
+  expect(toggle).toHaveBeenCalledOnce();
 });

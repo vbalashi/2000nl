@@ -101,13 +101,15 @@ test.each([null, "en"])("prepares the next latched sentence with additional %s w
 
 test("sentence session reveals the selected translation, grades the same identity and continues", async () => {
   const onProgress = vi.fn();
+  const presented = vi.fn();
   vi.mocked(fetchNextPlatformV2TranslationTrainingSessionExercise).mockResolvedValueOnce(candidate).mockResolvedValueOnce({ status: "completed", sessionId: session.sessionId, completedActions: 1, requestedTotal: 1 });
   vi.mocked(loadSentenceExerciseContent).mockResolvedValue({ state: "ready", content } as never);
   vi.mocked(performPlatformV2TranslationExerciseAction).mockResolvedValue({} as never);
-  render(<TrainingSentenceSession userId="user-1" session={session} contentLanguageCode="nl" translationTargetLanguageCode="ru" interfaceLanguage="en" onExit={vi.fn()} onProgress={onProgress} />);
+  render(<TrainingSentenceSession userId="user-1" session={session} contentLanguageCode="nl" translationTargetLanguageCode="ru" interfaceLanguage="en" onExit={vi.fn()} onProgress={onProgress} onCurrentCardContextChange={presented} />);
   expect(await screen.findByText("Переведённый пример.")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
   expect(screen.getByText(content.sentence.text)).toBeVisible();
+  expect(presented).toHaveBeenLastCalledWith(expect.objectContaining({cardSide:"back", exercise:{prompt:"Переведённый пример.", answer:content.sentence.text}}));
   expect(screen.getByTestId("training-question-reminder")).toHaveTextContent("Переведённый пример.");
   const answerTranslation = screen.getAllByText("Переведённый пример.").find(element => element.dataset.contentTranslation === "true");
   expect(answerTranslation).toBeVisible();

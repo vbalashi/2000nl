@@ -51,6 +51,7 @@ export function LibraryResultList({
 
 /** Presentation only: identifiers and selection stay with the search/session owner. */
 export function LibraryResultRow({
+  buttonRef,
   headword,
   article,
   parts,
@@ -69,6 +70,7 @@ export function LibraryResultRow({
   preview,
   testId,
 }: {
+  buttonRef?: React.Ref<HTMLButtonElement>;
   headword: string;
   article?: string | null;
   parts: string[];
@@ -95,6 +97,7 @@ export function LibraryResultRow({
   );
   return (
     <button
+      ref={buttonRef}
       type="button"
       className={s.row}
       aria-pressed={selected}

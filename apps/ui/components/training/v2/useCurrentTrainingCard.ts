@@ -132,7 +132,12 @@ export type PresentedTrainingCard = {
   userId: string;
   group: import("../../../../../packages/shared/types/platformV2").PlatformHeadwordGroupV2;
   entry: { entryId: string };
-  currentCard: CurrentTrainingCardContext;
+  currentCard?: CurrentTrainingCardContext;
+  exercise?: {prompt:string; answer:string};
+  cardSide: "front" | "back";
+  cardTypeId?: string;
+  onOpenExclusion?: () => void;
+  sessionId?: string | null;
 };
 
 /** A local bridge for the existing More keyboard shortcut; never a source of authority. */
@@ -141,10 +146,11 @@ export function usePresentedTrainingCard(
   onChange?: (value: PresentedTrainingCard | null) => void,
 ) {
   const key = JSON.stringify(value);
+  const openExclusion = value?.onOpenExclusion;
   useLayoutEffect(() => {
     onChange?.(value);
     return () => onChange?.(null);
     // Value identity is intentionally its content; render-created wrappers are not presentations.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, onChange]);
+  }, [key, openExclusion, onChange]);
 }

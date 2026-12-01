@@ -58,7 +58,9 @@ function AttachmentPreview({ file }: { file: File }) {
   return url ? <img src={url} alt="" width={60} height={48} /> : null;
 }
 
-export function SupportFeedback({ language, userId, email, origin, visible }: {
+export function SupportFeedback({ language, userId, email, origin, visible, draft, onCancel }: {
+  draft?: { userId: string; text: string };
+  onCancel?: () => void;
   language: OnboardingLanguage; userId: string; email: string; origin?: string; visible: boolean;
 }) {
   const copy = getUiMessages(language).supportFeedback;
@@ -81,6 +83,21 @@ export function SupportFeedback({ language, userId, email, origin, visible }: {
   const controllerRef = useRef<AbortController | null>(null);
   const [pending, setPending] = useState<SupportSubmission | null>(null);
   const [previousReceipt, setPreviousReceipt] = useState<"received" | "unconfirmed" | null>(null);
+  const lastDraft = useRef<typeof draft>();
+  const [suggestion, setSuggestion] = useState("");
+  useEffect(() => {
+    if (!visible || !draft || draft.userId !== userId || draft === lastDraft.current) return;
+    lastDraft.current = draft;
+    setTab("compose");
+    const text = draft.text.trim().slice(0, descriptionLimit);
+    if (!description && !attachments.length && !pending && !busy) {
+      setDescription(text);
+      setSuggestion("");
+      setReceipt("");
+    } else {
+      setSuggestion(text === description ? "" : text);
+    }
+  }, [visible, draft, userId, description, attachments.length, pending, busy]);
   const edited = pending && (
     pending.description !== description ||
     pending.includeDiagnostics !== includeDiagnostics ||
@@ -157,6 +174,7 @@ export function SupportFeedback({ language, userId, email, origin, visible }: {
         throw new Error("Submission failed");
       }
       setReceipt(attempt.id);
+      setSuggestion("");
       setDescription("");
       setAttachments([]);
       setPending(null);
@@ -192,6 +210,18 @@ export function SupportFeedback({ language, userId, email, origin, visible }: {
           addFiles(files);
         }
       }}>
+        {draft?.userId === userId && <>
+          <p>{copy.recipient}</p>
+          {suggestion && <div>
+            <p>{suggestion}</p>
+            <ActionButton type="button" disabled={busy || [description, suggestion].filter(Boolean).join("\n\n").length > descriptionLimit}
+              onClick={() => {
+                setDescription(value => [value, suggestion].filter(Boolean).join("\n\n"));
+                setSuggestion("");
+              }}>{copy.addToDraft}</ActionButton>
+          </div>}
+          <ActionButton type="button" disabled={busy} onClick={onCancel}>{getInterfaceCatalog(language).features.libraryOrganization.cancel}</ActionButton>
+        </>}
         <DictationComposer
           input={{
             className: styles.description,
