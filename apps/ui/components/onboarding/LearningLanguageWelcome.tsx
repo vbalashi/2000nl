@@ -146,7 +146,7 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onRetry 
             disabled={saving || !primary}>{saving ? copy.saving : copy.confirm}</ActionButton>
         </footer>
       </form>}
-      {pickerOpen && <Suspense fallback={<p role="status">{messages.languagePicker.loading}</p>}>
+      {pickerOpen && <Suspense fallback={null}>
         <LanguagePicker language={language} purpose="learning" title={copy.addLanguage}
           onChoose={item => {
             if (!offered.has(item.code) && !added.some(choice => choice.code === item.code)) {

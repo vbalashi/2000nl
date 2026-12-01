@@ -5,6 +5,11 @@ import { LearningLanguageWelcome } from "@/components/onboarding/LearningLanguag
 import { useLearnerConfiguration } from "@/lib/preferences/learnerConfiguration";
 
 const rpc = vi.hoisted(() => vi.fn());
+const pickerModule = vi.hoisted(() => ({ finishLoading: undefined as (() => void) | undefined }));
+vi.mock("@/components/practice/settings/LanguagePicker", async importOriginal => {
+  await new Promise<void>(resolve => { pickerModule.finishLoading = resolve; });
+  return importOriginal();
+});
 vi.mock("@/lib/supabaseClient", () => ({ supabase: { rpc } }));
 vi.mock("@/lib/languages/languageCatalog", () => {
   const italian = { code: "it", name: "Italian", native: "Italiano" };
@@ -75,11 +80,18 @@ test("an empty starter offer keeps the welcome open and retries until a dictiona
   expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
 });
 
-test("adds a sixth language from the catalog and sends it first when chosen to start", async () => {
+test("waits for the catalog without adding content to the welcome, then adds a sixth language", async () => {
   const confirm = vi.fn().mockResolvedValue(undefined);
   const five = ["nl", "en", "de", "es", "fr"].map(code => ({ code, paused: false }));
   render(<LearningLanguageWelcome language="en" options={five} onConfirm={confirm} onRetry={vi.fn()} />);
   fireEvent.click(screen.getByRole("button", { name: "Add another language" }));
+  await waitFor(() => expect(pickerModule.finishLoading).toBeDefined());
+  try {
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeVisible();
+  } finally {
+    pickerModule.finishLoading?.();
+  }
   fireEvent.change(await screen.findByRole("textbox", { name: "Search languages" }, { timeout: 5000 }), { target: { value: "Italian" } });
   fireEvent.click(await screen.findByRole("button", { name: /^Italian(?: Italiano)? it$/i }));
   expect(screen.getAllByRole("checkbox")).toHaveLength(6);
