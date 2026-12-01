@@ -193,7 +193,10 @@ for (const locale of locales) {
       });
       const languages = settingsNav.getByRole("button", { name: settings.languages, exact: true });
       await expect(languages).toBeVisible();
-      await expectNamesFit(page, ...await settingsNav.getByRole("button").all());
+      for (const section of await settingsNav.getByRole("button").all()) {
+        await section.scrollIntoViewIfNeeded();
+        await expectNamesFit(page, section);
+      }
       await languages.click();
       const picker = page.getByRole("button", { name: settings.interfaceLanguage, exact: true });
       await expect(picker).toHaveText(locale.name);
