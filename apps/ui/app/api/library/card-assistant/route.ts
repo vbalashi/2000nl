@@ -463,7 +463,7 @@ Use the request language (learning language) in the card fields. Use replyLangua
                     description: "Create a training without a source (create), find and open saved training settings (edit), or route other training operations (manage). For diagnosis, use diagnose_training when available.",
                     parameters: { type: "object", properties: {
                       action: { type: "string", enum: ["create", "edit", "manage"] },
-                      query: { type: "string", maxLength: 160, description: "For edit only: the original training title or fragment, if the learner supplied one." },
+                      query: { type: "string", maxLength: 160, description: "For edit only: the original training title or fragment. Exclude generic words surrounding the title (Bank practice training → Bank practice) unless part of its name." },
                     },
                       required: ["action"], additionalProperties: false } },
                 }] : []),
@@ -764,10 +764,23 @@ Discuss card loading only for a reported failure or an explicit question about l
           }
           const snapshot = await readAccountTrainingSetups(auth.supabase, accountId);
           if (!snapshot) return jsonNoStore({ error: "training_setups_unavailable" }, 503);
-          const normalizedQuery = query.normalize("NFC").toLowerCase();
           const nameOf = (name: string) => name.normalize("NFC").toLowerCase();
-          const matches = snapshot.document.trainings.filter(training => nameOf(training.name).includes(normalizedQuery));
-          matches.sort((a, b) => Number(nameOf(b.name) === normalizedQuery) - Number(nameOf(a.name) === normalizedQuery));
+          const find = (fragment: string) => snapshot.document.trainings.filter(training => nameOf(training.name).includes(fragment));
+          let fragment = nameOf(query);
+          let matches = find(fragment);
+          if (!matches.length) {
+            // The provider may include the generic noun preceding or following the title.
+            const words = fragment.split(/\s+/u);
+            const generic = /^(?:training(?:s|en)?|тренировк(?:а|у|и|е|ой)|тренування|тренуванні|тренуванням)$/u;
+            if (generic.test(words[0])) words.shift();
+            if (words.length && generic.test(words[words.length - 1])) words.pop();
+            const title = words.join(" ").replace(/^[«“„"']+|[»”"']+$/gu, "").trim();
+            if (title && title !== fragment) {
+              fragment = title;
+              matches = find(fragment);
+            }
+          }
+          matches.sort((a, b) => Number(nameOf(b.name) === fragment) - Number(nameOf(a.name) === fragment));
           const limit = 10;
           const trainings = matches.slice(0, limit).map(({ id, name, languageCode, draft }) => ({
             id, name, languageCode, sessionSize: draft.sessionSize,

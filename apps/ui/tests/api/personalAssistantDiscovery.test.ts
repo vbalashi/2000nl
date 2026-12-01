@@ -831,3 +831,27 @@ it("replaces a repeated selected-card example before offering it to the learner"
   expect(provider).toHaveBeenCalledTimes(2);
   expect(recordLookup).not.toHaveBeenCalled();
 });
+
+it.each([
+  ["Bank practice training", ["first", "second"]],
+  ["тренировку «Bank practice»", ["first", "second"]],
+  ["тренування «Bank practice»", ["first", "second"]],
+  ["training Bank practice", ["first", "second"]],
+  ["Strength training", ["literal"]],
+  ["Fishing training", []],
+])("preserves literal training matches before trimming a generic noun in %s", async (query, expected) => {
+  const draft = {scenarioId:"understanding", modes:["word-to-definition"], cardFilter:"both",
+    listValue:"curated:list-attribution", newReviewRatio:2, dateWindow:"all", sourceValue:"all", sessionSize:10};
+  const trainings = [["first","Bank practice"],["second","Bank practice"],["literal","Strength training"],["partial","Strength"]]
+    .map(([id,name]) => ({id,name,languageCode:"nl",draft}));
+  catalogRpc.mockResolvedValue({data:{starterStatus:"not_applicable",revision:1,document:{schemaVersion:1,mainTrainingId:"first",trainings}},error:null});
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({choices:[{message:{tool_calls:[{id:"find",function:{
+    name:"route_training_request", arguments:JSON.stringify({action:"edit",query}),
+  }}]}}]})));
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method:"POST",body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"en",
+      question:"Edit my training",word:"",definition:"",canPrepareTraining:true}),
+  }));
+  expect(response.status).toBe(200);
+  expect((await response.json()).trainings.map((item:{id:string}) => item.id)).toEqual(expected);
+});
