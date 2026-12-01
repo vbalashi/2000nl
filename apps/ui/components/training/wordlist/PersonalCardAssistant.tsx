@@ -1,4 +1,5 @@
 "use client";
+import { assistantSubtitleQuestionLimit, looksLikeSubtitles } from "@/lib/platform/subtitleImportLimits";
 import { CollectionAddition, type CollectionAdditionSubmission } from "./CollectionAddition";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -61,7 +62,7 @@ type GlobalChat = {
   onOpenFeedback?: (text: string) => void;
   onEditTraining?: (trainingId: string) => void;
   onPrepareTraining?: (collection: CreatedCollection, language: string) => void;
-  onEditorDrafts?: (drafts: import("@/lib/platform/personalCardAssistantContract").AssistantEditorDraft[], language: string, key: string) => void;
+  onEditorDrafts?: (drafts: import("@/lib/platform/personalCardAssistantContract").AssistantEditorDraft[], language: string, key: string, target?: import("@/lib/platform/personalCardAssistantContract").DraftImportCollection) => boolean | void;
   onEditorDraft?: (draft: import("@/lib/platform/personalCardAssistantContract").AssistantEditorDraft, language: string, key:string) => void;
   onOpenCollection: (collection: CreatedCollection, language: string) => void;
   onSelect: (hit: SourceHit) => void;
@@ -110,6 +111,8 @@ type Exchange = {
   selectionLanguage?: string;
   selectedCollectionId?: string;
   selectedPassageWords?: string[];
+  importCollectionName?: string;
+  importOpened?: boolean;
   trainingSource?: {collection:CreatedCollection; language:string};
   collectionSource?: string;
   additionSubmitted?: CollectionAdditionSubmission;
@@ -209,7 +212,9 @@ function Conversation({
   const readNumber = new Intl.NumberFormat(interfaceLanguage);
   const openPremium = (feature: AssistantAllowanceKind = "ai_reply") =>
     onPremiumRequired?.(document.activeElement instanceof HTMLElement ? document.activeElement : undefined, feature);
-  const questionLimit = globalChat ? assistantGlobalQuestionLimit : 1500;
+  const subtitleDraft = isGlobal && looksLikeSubtitles(draft);
+  const questionLimit = subtitleDraft ? assistantSubtitleQuestionLimit : globalChat ? assistantGlobalQuestionLimit : 1500;
+  const [subtitlePasteError, setSubtitlePasteError] = useState(false);
   const mic = useAzureDictation((text) => {
     setDraftIntent(undefined);
     setDraft(current => (current + (!current || /\s$/.test(current) ? "" : " ") + text).slice(0, questionLimit));
@@ -586,6 +591,12 @@ function Conversation({
     const found = turn.reply?.mode === "collectionSearch" ? selectedCollection(turn) : undefined;
     const resultLanguage = turn.selectionLanguage ?? languageCode;
     const passageDrafts = turn.reply?.passageDrafts;
+    const source = turn.reply?.importSource;
+    const sourceLabel = source?.kind === "subtitles" ? catalog.features.personalAssistant.subtitleTitle :
+      source?.kind === "web" ? catalog.features.collectionDetails.article : catalog.features.collectionDetails.text;
+    const firstLine = (passageDrafts?.[0]?.example ?? "").split(/\s+/u).slice(0,8).join(" ");
+    const collectionName = turn.importCollectionName ??
+      (source?.title || [sourceLabel,firstLine].filter(Boolean).join(" · ")).slice(0,120).trim();
     const selectedDrafts = passageDrafts?.filter(candidate => turn.selectedPassageWords?.includes(candidate.word));
     const prepareTraining = globalChat?.onPrepareTraining;
     const showCollection = collectionSource && !turns.slice(i + 1).some(item => item.collectionSource === turn.collectionSource);
@@ -594,7 +605,9 @@ function Conversation({
     return <div key={i} ref={globalChat && last ? questionAnchor : undefined}
       className={globalChat && last ? s.latestTurn : undefined}>
       {(!turn.attempt || turn.attempt.traceId !== turns[i - 1]?.attempt?.traceId) &&
-        <div>{showContext && turn.contextLabel && <small>{turn.contextLabel}</small>}<p className={s.bubble}>{turn.question}</p></div>}
+        <div>{showContext && turn.contextLabel && <small>{turn.contextLabel}</small>}{isGlobal && turn.question.length > 700 && looksLikeSubtitles(turn.question) ?
+          <details className={s.subtitleMessage}><summary>{catalog.features.personalAssistant.subtitleTitle}</summary>
+            <p className={s.bubble}>{turn.question}</p></details> : <p className={s.bubble}>{turn.question}</p>}</div>}
       {globalChat && last && pending && !turn.reply && !turn.error &&
         <p role="status" className={s.preparing}>{t.waiting}</p>}
       {turn.reply && (
@@ -626,13 +639,28 @@ function Conversation({
                   <span lang={resultLanguage}><strong>{candidate.word}</strong><small>{candidate.definition}</small></span>
                 </label>
               ))}
-              <ActionButton variant="primary" disabled={!selectedDrafts?.length} onClick={() => {
+              {source && <div className={s.importCollection}>
+                <label>{catalog.features.collectionDetails.collectionName}
+                  <input value={collectionName} maxLength={120} readOnly={turn.importOpened} onChange={event => {
+                    const value = event.currentTarget.value;
+                    setTurns(old => old.map(item => item.attempt?.attemptId === turnKey ? {...item,importCollectionName:value} : item));
+                  }} />
+                </label>
+                <small>{catalog.features.libraryOrganization.labels} · {[
+                  ...(source.kind === "subtitles" ? ["video","subtitles"] : [source.kind]),
+                  ...(source.platform ? [source.platform] : []),
+                ].join(" · ")}</small>
+                <small>{catalog.features.personalAssistant.importCollectionHint}</small>
+              </div>}
+              <ActionButton variant="primary" disabled={!selectedDrafts?.length || (!!source && !collectionName.trim())} onClick={() => {
                 if (!selectedDrafts?.length) return;
-                globalChat.onEditorDrafts?.(selectedDrafts.map(candidate => ({
+                const opened = globalChat.onEditorDrafts?.(selectedDrafts.map(candidate => ({
                   word: candidate.word, definition: candidate.definition, article: null, partOfSpeech: null,
                   kind: /\s/u.test(candidate.word) ? "expression" : "word",
                   fields: candidate.example ? [{kind: "example", text: candidate.example}] : [],
-                })), resultLanguage, turnKey);
+                })), resultLanguage, turnKey, source ? {name:collectionName.trim(), source:source.kind, platform:source.platform, materialTitle:source.title, url:source.url} : undefined);
+                if (source && opened !== false) setTurns(old => old.map(item => item.attempt?.attemptId === turnKey ?
+                  {...item,importCollectionName:collectionName.trim(),importOpened:true} : item));
               }}>{catalog.features.personalAssistant.passageOpen}</ActionButton>
             </fieldset>
           )}
@@ -979,6 +1007,7 @@ function Conversation({
           void ask(draft, draftIntent);
         }}
       >
+        {subtitlePasteError && <p role="alert">{catalog.features.personalAssistant.subtitleTooLong}</p>}
         <DictationComposer
           quiet={isGlobal}
           issueDismissLabel={isGlobal ? catalog.senseCard.dismiss : undefined}
@@ -992,11 +1021,25 @@ function Conversation({
             placeholder: showStarter ? t.promptHint : turns.length ? t.followUp : t.type,
             onPaste: event => {
               const input = event.currentTarget;
+              const pasted = event.clipboardData.getData("text/plain").replace(/\r\n?/g,"\n");
+              const combined = input.value.slice(0,input.selectionStart) + pasted + input.value.slice(input.selectionEnd);
+              if (isGlobal && looksLikeSubtitles(combined) && combined.length > assistantGlobalQuestionLimit) {
+                event.preventDefault();
+                setSubtitlePasteError(combined.length > assistantSubtitleQuestionLimit);
+                if (combined.length <= assistantSubtitleQuestionLimit) {
+                  setDraft(combined);
+                  setDraftIntent(undefined);
+                  pastedText.current = combined.trim() === pasted.trim() ? combined.trim() : "";
+                }
+                return;
+              }
+              setSubtitlePasteError(false);
               if (isGlobal && input.selectionEnd - input.selectionStart === input.value.length) {
-                pastedText.current = event.clipboardData.getData("text/plain").replace(/\r\n?/g,"\n").slice(0,questionLimit).trim();
+                pastedText.current = pasted.slice(0,questionLimit).trim();
               }
             },
             onChange: event => {
+              setSubtitlePasteError(false);
               if (event.currentTarget.value.trim() !== pastedText.current) pastedText.current = "";
               setDraft(event.currentTarget.value);
               setDraftIntent(undefined);

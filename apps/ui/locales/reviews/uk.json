@@ -2192,5 +2192,9 @@
   "ui.supportFeedback.addToDraft": {"source":"Add to draft","translationHash":"552d719c3569af1194f53637ec336500e303aa923a3780be4dc442a748ad59b7"},
   "features.personalAssistant.passageChoose": {"source":"Choose words for your card drafts.","translationHash":"3f26a47916711aa44e9071c869ce6d737f82ee66a792340e8510ece0fda0048e"},
   "features.personalAssistant.passageOpen": {"source":"Open selected drafts","translationHash":"b2e64992311419fa8050ed4a64311d9771ea5de15d7184e21601df2f5157c02a"},
-  "features.personalAssistant.articleUnavailable": {"source":"I couldn’t read the article at this link. You can paste its text here to choose words.","translationHash":"b0d29c28f9d16a77610a826b6944c22f1f404533ba24553be8e5198ecfc5228e"}
+  "features.personalAssistant.articleUnavailable": {"source":"I couldn’t read the article at this link. You can paste its text here to choose words.","translationHash":"b0d29c28f9d16a77610a826b6944c22f1f404533ba24553be8e5198ecfc5228e"},
+  "features.personalAssistant.subtitleUnavailable": {"source":"I couldn’t find any spoken lines in these subtitles. Paste SRT or WebVTT cues with their timecodes and dialogue.","translationHash":"9b5f9a7be510a2aa5f1d6e75c12efa24950dc9c9f78a932c1bdfb3902dd9e0c8"},
+  "features.personalAssistant.subtitleTooLong": {"source":"These subtitles are too long. Paste a shorter excerpt with its timecodes.","translationHash":"8b8d22d84560fa0f77b6daf8d122fef1e3721d8e7ebf072a85421c6ac48eaff8"},
+  "features.personalAssistant.subtitleTitle": {"source":"Subtitles","translationHash":"5addd0c1223ac0d0b6a3b39cdade24a2b7a55d48bfa2a6c31421eb77c80cbcf7"},
+  "features.personalAssistant.importCollectionHint": {"source":"When you save a card, its meaning is added to this collection.","translationHash":"8f51c589181047ad1841c8afd1b94606436e74c8280cd4b5f214b5426377009c"}
 }

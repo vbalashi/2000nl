@@ -93,6 +93,20 @@
   border: 0;
 }
 .passageSelection > button { justify-self: start; margin-block-start: 4px; }
+.importCollection { display: grid; gap: 4px; margin-block: 8px; }
+.importCollection label { display: grid; gap: 3px; }
+.importCollection input {
+  min-inline-size: 0;
+  padding: 8px;
+  border: 1px solid var(--practice-border);
+  border-radius: var(--practice-radius-control);
+  background: var(--practice-surface);
+  color: var(--practice-text);
+  font: inherit;
+}
+.importCollection small { color: var(--practice-text-secondary); }
+.subtitleMessage summary { cursor: pointer; }
+.subtitleMessage p { max-height: 12rem; overflow: auto; white-space: pre-wrap; }
 .passageOption {
   display: flex;
   align-items: flex-start;

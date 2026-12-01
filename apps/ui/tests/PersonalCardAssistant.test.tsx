@@ -527,3 +527,34 @@ it("keeps selections independent for two pasted passages with overlapping words"
   expect(first[1]).toBe("nl");
   expect(first[2]).not.toBe(second[2]);
 });
+
+it("pastes complete subtitles beyond the message limit and names their collection before opening drafts", async () => {
+  const request = vi.fn().mockResolvedValue(Response.json({mode:"provider",message:"Choose words.",suggestions:[],
+    importSource:{kind:"subtitles", title:"De brug"}, passageDrafts:[{word:"brug",definition:"een verbinding"}]}));
+  const open = vi.fn();
+  render(<PersonalCardAssistant userId="owner" word="" definition="" languageCode="nl" interfaceLanguage="en"
+    senseKey="global" ordinal={1} onClose={vi.fn()} onApply={vi.fn()} requestReply={request}
+    globalChat={{active:true,context:null,destinationLabel:"Library",translationLanguage:"en",onSelect:vi.fn(),
+      onOpenCollection:vi.fn(),onEditorDrafts:open}}/>);
+  const input = screen.getByRole("textbox",{name:"Message to the assistant"});
+  const cue = "00:00:00.000 --> 00:00:02.500\nDe brug is open.\n\n";
+  const raw = "WEBVTT\n\n"+cue.repeat(160)+"00:00:04.000 --> 00:00:06.000\nMijn laatste zin.";
+  fireEvent.paste(input,{clipboardData:{getData:()=>raw}});
+  expect(input).toHaveValue(raw);
+  fireEvent.keyDown(input,{key:"Enter"});
+  fireEvent.click(await screen.findByRole("checkbox",{name:"brug"}));
+  expect(JSON.parse(request.mock.calls[0][0].body).question).toBe(raw);
+  const name = screen.getByRole("textbox",{name:"Collection name"});
+  const button = screen.getByRole("button",{name:"Open selected drafts"});
+  expect(name).toHaveValue("De brug");
+  fireEvent.change(name,{target:{value:"  "}});
+  expect(button).toBeDisabled();
+  fireEvent.change(name,{target:{value:"Mijn film"}});
+  fireEvent.click(button);
+  expect(open.mock.calls[0][3]).toMatchObject({name:"Mijn film",source:"subtitles",materialTitle:"De brug"});
+  expect(name).toHaveAttribute("readonly");
+  fireEvent.change(input,{target:{value:"Keep this draft"}});
+  fireEvent.paste(input,{clipboardData:{getData:()=> "WEBVTT\n\n"+cue.repeat(4000)}});
+  expect(input).toHaveValue("Keep this draft");
+  expect(screen.getByText(/These subtitles are too long/)).toBeVisible();
+});
