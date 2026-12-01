@@ -42,7 +42,7 @@ test("An ambiguous card request can be clarified, then completed with an automat
   await word.fill("bank");
   await word.press("Enter");
   await page.getByRole("button", { name: "Ask AI", exact: true }).click();
-  const assistant = page.getByRole("complementary", { name: "Ask AI" });
+  const assistant = page.locator("#global-assistant-panel");
   const composer = assistant.getByRole("textbox", { name: "Message to the assistant" });
   await composer.fill("Maak een kaart voor bank.");
   await composer.press("Enter");
@@ -114,7 +114,7 @@ test("Library search can open a complete personal draft when the dictionary hit 
   await page.getByRole("textbox", { name: "Search words", exact: true }).fill("een lepel om soep op te scheppen");
   await page.getByRole("button", { name: "Help find the meaning", exact: true }).click();
   await page.getByRole("button", { name: /Go to draft/ }).click();
-  const assistant = page.getByRole("complementary", { name: "Ask AI" });
+  const assistant = page.locator("#global-assistant-panel");
   await expect(assistant.getByRole("button", { name: "Apply all", exact: true })).toBeInViewport();
   await assistant.screenshot({ animations: "disabled", path: testInfo.outputPath("assistant-first-draft.png") });
   await assistant.getByRole("button", { name: "Apply all", exact: true }).click();

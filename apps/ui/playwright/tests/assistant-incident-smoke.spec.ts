@@ -52,7 +52,7 @@ for (const viewport of [{ width: 1100, height: 830 }, { width: 390, height: 844 
     await word.fill("notitieboek");
     await word.press("Enter");
     await page.getByRole("button", { name: "Ask AI", exact: true }).click();
-    const composer = page.getByRole("textbox", { name: "Message to the assistant" });
+    const composer = page.locator("#global-assistant-panel").getByRole("textbox", { name: "Message to the assistant" });
     await composer.fill("Maak een kaart voor dit woord.");
     await composer.press("Enter");
     await page.getByRole("button", { name: "Retry", exact: true }).click();
