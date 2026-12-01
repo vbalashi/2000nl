@@ -12,9 +12,10 @@ import styles from "./AppFrame.module.css";
 
 export function appDestinationLabel(
   interfaceLanguage: OnboardingLanguage,
-  destination: PrimaryNavigationDestination,
+  destination: AppDestination,
 ) {
-  return getUiMessages(interfaceLanguage).navigation[destination];
+  const messages = getUiMessages(interfaceLanguage);
+  return destination === "billing" ? messages.settings.billing : messages.navigation[destination];
 }
 
 function DestinationIcon({
