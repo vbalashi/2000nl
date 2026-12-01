@@ -13,7 +13,7 @@ export function explicitPassage(question: string) {
   if (!importCommand.test(command) || !mentionsPassage.test(command)) return null;
   if (!/(?:слова|словосочетания|словосполучення|words|vocabulary|woorden|^импортируй|^import\b)/iu.test(command)) return null;
   const quote = /«([^»]+)»|“([^”]+)”|"([^"]+)"/u.exec(request);
-  const boundary = /[:\n]/u.exec(request);
+  const boundary = /:(?!\/\/)|\n/u.exec(request);
   if (boundary && (!quote || boundary.index < quote.index || boundary.index >= quote.index + quote[0].length)) {
     const source = request.slice(boundary.index+1).trim().split(/(?<=[.!?«»"“”])\s+(?=(?:дай выбрать|дайте выбрать|покажи слова|дозволь обрати|let me (?:choose|select)|laat me kiezen)(?:\s|[.!?]|$))/iu,1)[0].trim();
     // Only unwrap a quotation enclosing the entire passage. A dialogue can start with a short quotation.
