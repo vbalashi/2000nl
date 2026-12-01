@@ -625,3 +625,41 @@ it("grounds an example follow-up in the open draft and returns an actionable sen
   expect(await response.json()).toMatchObject({searched:false,sources:[],exampleDraft:example});
   expect(recordLookup).not.toHaveBeenCalled();
 });
+
+it.each([5, 10, 100])("preserves all %i input rows across a transient lookup failure and resubmission", async size => {
+  const terms = ["soep", "SOEP", "soeplepel", ...Array.from({ length: size - 3 }, (_, i) => "onbekend" + i)];
+  catalogRpc.mockClear().mockReturnValue({ abortSignal: async () => ({
+    data: { revision: 1, nextCursor: null, collections: [] }, error: null,
+  }) });
+  let failLadleLookup = true;
+  recordLookup.mockImplementation((_name, args) => {
+    if (args.p_query === "soeplepel" && failLadleLookup) throw new Error("temporary lookup failure");
+  });
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    choices: [{ message: { tool_calls: [{ id: "batch", function: {
+      name: "prepare_collection_addition", arguments: JSON.stringify({ terms }),
+    } }] } }],
+  })));
+  async function submit() {
+    const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+      method: "POST", body: JSON.stringify({ surface: "global", intent: "global-request", languageCode: "nl",
+        interfaceLanguage: "en", question: "Add these words to my collection: " + terms.join(", "),
+        word: "", definition: "" }),
+    }));
+    expect(response.status).toBe(200);
+    return (await response.json()).collectionAddition.rows;
+  }
+  try {
+    for (const failed of [true, false]) {
+      failLadleLookup = failed;
+      const rows = await submit();
+      expect(rows).toHaveLength(size);
+      expect(rows).toMatchObject(terms.map((term, i) => ({
+        term, status: ["found", "duplicate", failed ? "unavailable" : "found"][i] ?? "missing",
+      })));
+    }
+    expect(catalogRpc.mock.calls.map(([name]) => name)).toEqual(Array(2).fill("read_personal_collection_catalog_v2"));
+  } finally {
+    recordLookup.mockReset();
+  }
+});
