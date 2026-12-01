@@ -4981,9 +4981,9 @@ test('onboarding resume waits for the real screen navigation guard to clear', as
 });
 
 test.each([
-  { code: "nl", destination: "settings" },
-  { code: "en", destination: "library" },
-])("first sign-in saves $code, welcomes the learner and takes them to $destination", async ({ code, destination }) => {
+  { code: "nl", destination: "settings", welcomeAction: "Continue" },
+  { code: "en", destination: "library", welcomeAction: "Library" },
+])("first sign-in saves $code, welcomes the learner and takes them to $destination", async ({ code, destination, welcomeAction }) => {
   learnerConfigFixture.choices = [{ code: "nl", paused: false }, { code: "en", paused: true }];
   const dutchCatalog = defaultAvailableLearningLanguages.filter(item => item.code === "nl");
   fetchAvailableLearningLanguages.mockResolvedValue(dutchCatalog);
@@ -5003,7 +5003,10 @@ test.each([
   await waitFor(() => expect(learnerConfigFixture.confirm).toHaveBeenCalledWith({ p_languages: code === "en" ? ["en", "nl"] : [code] }));
   const introduction = await screen.findByRole("dialog", { name: "Welcome to 2000NL!" });
   expect(onRequestDestination).not.toHaveBeenCalledWith(destination);
-  fireEvent.click(within(introduction).getByRole("button", { name: "Continue" }));
+  if (welcomeAction === "Library") {
+    expect(within(introduction).getByRole("button", { name: "Learning languages" })).toBeVisible();
+  }
+  fireEvent.click(within(introduction).getByRole("button", { name: welcomeAction, exact: true }));
   await waitFor(() => expect(onRequestDestination).toHaveBeenCalledWith(destination));
   expect(screen.queryByRole("dialog", { name: "Which languages do you want to learn?" })).toBeNull();
 });
