@@ -1663,6 +1663,8 @@
       "resumePending": "Je opgeslagen sessie wordt gecontroleerd…",
       "resumeError": "Je opgeslagen sessie kon niet worden gecontroleerd.",
       "retryResume": "Sessiecontrole opnieuw proberen",
+      "chooseDictionaryOrCollection": "Kies een woordenboek of collectie",
+      "cardLookupFailed": "Er is een kaart geselecteerd, maar de inhoud kon niet worden geladen.",
       "cardError": "De volgende kaart kon niet worden voorbereid. Probeer opnieuw of pas de selectie aan.",
       "retryCard": "Kaart opnieuw voorbereiden",
       "startTimeout": "De gekozen training is niet gestart omdat de server te lang nodig had. Je selectie is hier bewaard; je kunt het opnieuw proberen.",

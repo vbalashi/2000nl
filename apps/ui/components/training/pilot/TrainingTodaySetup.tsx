@@ -72,6 +72,7 @@ const familyForDraft = (draft: Pick<TrainingSetupDraft, "family">): TrainingExer
   draft.family ?? "meaning";
 
 type Props = {
+  assistantFacts?: React.MutableRefObject<import("@/lib/platform/personalCardAssistantContract").TrainingScreenFacts | null>;
   emptyTraining?:{trainingId:string;message:string;canReviewAhead?:boolean;draftKey?:string};
   userId?: string;
   trainingLanguageCode?: string;
@@ -126,6 +127,7 @@ const copy = localizedSection("trainingSetup") satisfies Record<OnboardingLangua
 export function TrainingTodaySetup({
   userId,
   emptyTraining,
+  assistantFacts,
   trainingLanguageCode: actualTrainingLanguage,
   trainingLanguageOptions: readableLanguageOptions = [{ value: "nl", label: languageAutonym("nl") }],
   trainingLanguageLoading = false,
@@ -390,6 +392,23 @@ export function TrainingTodaySetup({
       ? t.startFailed
       : null;
 
+  const cardFailure = startErrorCopy ?? (startError === "platform_v2_lookup_failed" ? t.cardLookupFailed
+    : startError === "training_material_unavailable" ? t.materialUnavailable
+    : startError === "training_resume_failed" ? t.resumeError : t.cardError);
+  const preparationNotice = cardPreparationStatus === "error" &&
+    <p role="alert">{cardFailure} <button type="button" onClick={onRetryCard}>{t.retryCard}</button></p>;
+  useLayoutEffect(() => {
+    if (!assistantFacts) return;
+    assistantFacts.current = {
+      source: screen === "setup" ? selectedList ?? null : currentReferenceOption?.label ?? null,
+      studying: availability?.totalReviews ?? null, dueNow: availability?.dueToday ?? null,
+      newAvailable: availability?.stillNew ?? null,
+      sessionName: ownedSession ? activeSessionLabel ?? null : null,
+      sessionPlanned: ownedSession?.total ?? null, sessionCompleted: ownedSession?.completed ?? null,
+      error: cardPreparationStatus === "error" ? cardFailure : sessionResumeStatus === "error" ? t.resumeError : null,
+    };
+    return () => { assistantFacts.current = null; };
+  });
   useEffect(() => {
     if (!selectedIntent || selectedIntent.userId !== userId || selectedIntent.language !== trainingLanguageCode || trainingLanguageLoading || scenarioLoading || pendingLanguage || account.status !== "ready" || (selectedIntent.action === "launch" && startBlocked)) return;
     const selected = account.snapshot.document.trainings.find(item => item.id === selectedIntent.id && item.languageCode === trainingLanguageCode);
@@ -473,7 +492,7 @@ export function TrainingTodaySetup({
       {presetMessage&&<p role="status">{presetMessage}</p>}
       {startErrorCopy && failedStart && failedStartContextMatches && <p role="alert">{startErrorCopy} <strong>{failedStart.sessionName || failedStart.scopeLabel}</strong>{!startPending && <button type="button" onClick={() => void requestStart(failedStart.draft, failedStart.sessionName, failedStart.options)}>{t.retryStart}</button>}</p>}
       {sessionResumeStatus!=="ready"&&<p role={sessionResumeStatus==="error"?"alert":"status"}>{sessionResumeStatus==="pending"?t.resumePending:t.resumeError}{sessionResumeStatus==="error"&&<button onClick={onRetryResume}>{t.retryResume}</button>}</p>}
-      {cardPreparationStatus==="error"&&<p role="alert">{t.cardError}<button onClick={onRetryCard}>{t.retryCard}</button></p>}
+      {preparationNotice}
     </AccountTrainingOverview></TrainingScreenTransition>;
   }
 
@@ -526,7 +545,7 @@ export function TrainingTodaySetup({
     });
 
   return <TrainingScreenTransition screen="setup"><ApprovedTrainingBuilder
-    initialSection={editorSection} availability={availabilityResult} onAvailabilityRetry={availabilityResult.reload} onExplorePremium={onExplorePremium}
+    initialSection={editorSection} needsSource={!editingPresetId && !draftMaterialAvailable && !sourceReferenceBlocked && !trainingLanguageLoading && !pendingLanguage && !dictionariesLoading} availability={draftMaterialAvailable ? availabilityResult : undefined} onAvailabilityRetry={availabilityResult.reload} onExplorePremium={onExplorePremium}
     interfaceLanguage={interfaceLanguage} draft={draft} languageCode={trainingLanguageCode??"nl"} languageOptions={trainingLanguageOptions}
     lists={lists} dictionaries={dictionaries} sources={sources} scenarios={scenarios}
     languagePending={trainingLanguageLoading||Boolean(pendingLanguage)||Boolean(queuedLanguageStart)||startPending} dictionariesLoading={dictionariesLoading||foreignLanguage&&editorCatalog.status==="loading"} translationLanguage={translationTargetLanguageCode}
@@ -539,14 +558,14 @@ export function TrainingTodaySetup({
     onBeginSave={()=>setPresetMessage("")} onStart={()=>void requestStart(draft,trainingName??draft.librarySelection?.labelName,editingTraining&&!hasUnsavedTrainingChanges(editingTraining,{name:trainingName??selectedList??"",languageCode:trainingLanguageCode??"nl",draft})?{trainingId:editingTraining.id}:undefined)} canSave={canSaveAccount}
     saveDisabled={account.status!=="ready"||account.pending||!draftScenarioSupported||!draftMaterialAvailable||trainingLanguageLoading||Boolean(pendingLanguage)}
     startDisabled={emptyFreeCollection||(account.snapshot.starterStatus==="pending" && (!editingTraining || hasUnsavedTrainingChanges(editingTraining,{name:trainingName??selectedList??"",languageCode:trainingLanguageCode??"nl",draft})))||Boolean(queuedLanguageStart)||!canSaveAccount||account.status!=="ready"||account.pending||isTrainingSetupPaused(draft)||startPending||scenarioLoading||startBlocked||!material.currentLanguageAllowed||!draftScenarioSupported||!draftMaterialAvailable||trainingLanguageLoading||Boolean(pendingLanguage)}
-    saveLabel={editingPresetId?(localizedField("trainingSetup", "saveChanges"))[interfaceLanguage]:accountCopy.save} startLabel={material.status==="loading"||scenarioLoading?t.loading:!draftScenarioSupported?t.chooseGoal:!draftMaterialAvailable&&!sourceReferenceBlocked?t.materialUnavailable:(localizedField("trainingSetup", "start"))[interfaceLanguage]}
+    saveLabel={editingPresetId?(localizedField("trainingSetup", "saveChanges"))[interfaceLanguage]:accountCopy.save} startLabel={material.status==="loading"||scenarioLoading?t.loading:!draftScenarioSupported?t.chooseGoal:(localizedField("trainingSetup", "start"))[interfaceLanguage]}
     saveNotice={presetMessage} notice={<>
       {status === "error" && <p role="alert">{localizedField("trainingSetup", "languageMaterialError")[interfaceLanguage]} <button type="button" onClick={onRetry}>{localizedField("trainingSetup", "retry")[interfaceLanguage]}</button></p>}
       {sourceReferenceNotice}
       {materialNotice}
       {presetMessage&&<p role="status">{presetMessage}</p>}
       {sessionResumeStatus==="error"&&<p role="alert">{t.resumeError}<button onClick={onRetryResume}>{t.retryResume}</button></p>}
-      {cardPreparationStatus==="error"&&<p role="alert">{t.cardError}<button onClick={onRetryCard}>{t.retryCard}</button></p>}
+      {preparationNotice}
     </>}/></TrainingScreenTransition>
   ;
 

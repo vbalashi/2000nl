@@ -16,6 +16,7 @@ type Props = {
   interfaceLanguage: OnboardingLanguage;
   languageCode: string;
   destinationLabel: string;
+  trainingFacts?: React.RefObject<import("@/lib/platform/personalCardAssistantContract").TrainingScreenFacts | null>;
   translationLanguage: string | null;
   context: GlobalAssistantContext | null;
   onClose: () => void;
@@ -31,7 +32,7 @@ export function GlobalAssistantPanel(props: Props) {
 
 function AccountChat({
   active, userId, interfaceLanguage, languageCode, context, onClose, onSelect, onOpenCollection, onPrepareTraining,
-  onPremiumRequired, destinationLabel, translationLanguage,
+  onPremiumRequired, destinationLabel, translationLanguage, trainingFacts,
 }: Props) {
   const { allowances, refresh } = useAssistantAccess(userId, active);
   const [session] = useState<AssistantSession>(() => new Map());
@@ -99,7 +100,7 @@ function AccountChat({
       definition={context?.definition ?? ""} ordinal={1} userId={userId} interfaceLanguage={interfaceLanguage}
       languageCode={language} allowances={allowances} onAllowancesChanged={refresh} onPremiumRequired={onPremiumRequired}
       globalChat={{
-        active, context, destinationLabel, translationLanguage, actions, onOpenCollection, onPrepareTraining,
+        active, context, destinationLabel, translationLanguage, trainingFacts, actions, onOpenCollection, onPrepareTraining,
         onSelect: hit => onSelect(hit, language),
         onNote: notesEnabled ? openNote : undefined,
         noteEditor, noteOpen: Boolean(note), savedNoteTurns: savedTurns,

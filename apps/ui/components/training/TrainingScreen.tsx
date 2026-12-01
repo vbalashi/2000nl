@@ -305,6 +305,7 @@ function TrainingScreenContent({
   const learnerConfiguration = useLearnerConfiguration(user.id);
   const [homeStartupSettled, setHomeStartupSettled] = useState(false);
   const handleHomeStartupReady = useCallback(() => setHomeStartupSettled(true), []);
+  const assistantTrainingFacts = useRef<import("@/lib/platform/personalCardAssistantContract").TrainingScreenFacts | null>(null);
   const [openTrainingEditor, setOpenTrainingEditor] = useState(false);
   const [platformProgressActionPending, setPlatformProgressActionPending] =
     useState(false);
@@ -2364,6 +2365,7 @@ function TrainingScreenContent({
           translationLanguage={translationLang === "off" ? null : translationLang}
           languageCode={assistantContext?.languageCode ?? currentTrainingLanguage}
           context={assistantContext}
+          trainingFacts={destination === "training" ? assistantTrainingFacts : undefined}
           onPrepareTraining={trainingTodaySetupEnabled ? (collection, languageCode) => {
             if (navigationBlocked || navigationGuardBlocked) return;
             const source = librarySelectionToTraining({languageCode, query:"", filters:{parts:[],article:null},
@@ -2429,6 +2431,7 @@ function TrainingScreenContent({
       >
         {trainingTodaySetupEnabled && trainingPilot.surface !== "session" ? (
           <TrainingTodaySetup
+            assistantFacts={assistantTrainingFacts}
             onStartupReady={handleHomeStartupReady}
             onEditorVisibilityChange={setOpenTrainingEditor}
             startupPresentationManaged

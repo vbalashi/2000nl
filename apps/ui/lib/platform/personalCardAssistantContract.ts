@@ -27,6 +27,16 @@ export type SourceHit = {
   word: string;
   definition: string;
 };
+export type TrainingScreenFacts = {
+  source: string | null;
+  studying: number | null;
+  dueNow: number | null;
+  newAvailable: number | null;
+  sessionName: string | null;
+  sessionPlanned: number | null;
+  sessionCompleted: number | null;
+  error: string | null;
+};
 export type AssistantCollectionMatch = { id: string; name: string; ownership: "owned" | "received"; itemCount: number };
 export type AssistantReply = {
   mode: "provider" | "dictionary" | "preview" | "note" | "progress" | "collection" | "training" | "collectionSearch";

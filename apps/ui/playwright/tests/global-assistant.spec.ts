@@ -26,6 +26,7 @@ for (const width of [1240, 390]) {
       savedSelections.push(body.entryIds);
       return route.fulfill({ json:{ collectionId:bankId } });
     });
+    let failCardPreparation = false;
     let finishReply: (() => void) | undefined;
     const longAnswer = "First line of the long answer.\n" + "More explanation.\n".repeat(75);
     await page.route("**/api/library/card-assistant", async route => {
@@ -35,6 +36,11 @@ for (const width of [1240, 390]) {
       if (body.question === "Can you create a training for me?" && body.intent === "global-request") {
         return route.fulfill({ json: { mode: "provider", outOfScope: true, suggestions: [],
           message: "To create or edit a training, open Training. These actions are not available in chat yet." } });
+      }
+      if (body.question === "Why did my training fail?") {
+        expect(body.trainingScreen).toMatchObject({studying:0, dueNow:0, newAvailable:1, sessionPlanned:1,
+          sessionCompleted:0, error:"A card was selected, but its content could not be loaded."});
+        return route.fulfill({json:{mode:"provider",message:"Try preparing the selected card again.",suggestions:[]}});
       }
       if (body.question.startsWith("Find my collection")) {
         const empty = body.question.endsWith("Missing");
@@ -86,7 +92,8 @@ for (const width of [1240, 390]) {
       return route.fulfill({ json: { entryId, ...note } });
     });
     await setupAuthenticatedTrainingAttributionPage(page, 0, {
-      userId, visualProfile: "answer",
+      userId, visualProfile: "answer", useUuidSessionId: true,
+      newCollectionEntry: {id:seatId, headword:"bank", definition:sourceHits[0].definition},
       settingsOverrides: { preferences: { onboardingCompleted: true, onboardingLanguage: "en" } },
     });
     await page.route("**/rpc/get_available_word_lists", route => {
@@ -97,6 +104,10 @@ for (const width of [1240, 390]) {
     let releaseArticle: (() => void) | undefined;
     let pendingRead: Promise<void> | undefined;
     async function lookup(route: Route) {
+      if (route.request().postDataJSON()?.intent === "training-review") {
+        if (failCardPreparation) return route.fulfill({status:503,json:{error:"unavailable"}});
+        return route.fallback();
+      }
       if (pendingRead) await pendingRead;
       const body = route.request().postDataJSON();
       if (body.material?.kind === "collection") browsedCollection = body.material.id;
@@ -328,6 +339,18 @@ for (const width of [1240, 390]) {
       await ask("Make a training from my choice");
       await panel.getByText("Review the settings.", {exact:true}).locator("..").getByRole("button", {name:"Create training · Practice"}).click();
       await expect(page.getByRole("button", {name:"Save training",exact:true})).toBeEnabled();
+      const start = page.getByRole("button", {name:"Start training",exact:true});
+      failCardPreparation = true;
+      await start.click();
+      await expect(page.getByRole("alert").filter({hasText:"A card was selected"})).toBeVisible();
+      if (!await panel.isVisible()) await trigger.click();
+      await ask("Why did my training fail?");
+      await expect(panel.getByText("Try preparing the selected card again.")).toBeVisible();
+      if (width <= 700) await trigger.click();
+      failCardPreparation = false;
+      await page.getByRole("button",{name:"Retry card preparation"}).click();
+      await page.getByRole("button",{name:"Continue training"}).click();
+      await expect(page.getByTestId("training-sense-card-v2")).toContainText("bank");
     }
   });
 }

@@ -225,6 +225,7 @@ export async function setupAuthenticatedTrainingAttributionPage(
     forceOnDemandLookupEveryAction?: boolean;
     schedulerOutcomes?: Array<"statement-timeout" | "card" | "empty">;
     sessionPlannedTotal?: number;
+    newCollectionEntry?: { id: string; headword: string; definition: string };
     sessionOutcomes?: Array<"statement-timeout" | "card" | "empty">;
     /** One valid deterministic state used only for visual QA. */
     visualProfile?: TrainingVisualState;
@@ -241,7 +242,11 @@ export async function setupAuthenticatedTrainingAttributionPage(
 ) {
   const userSession = { ...defaultUserSession, id: options.userId ?? defaultUserSession.id };
   const fixtureSessionId = options.useUuidSessionId ? "40710000-0000-4000-8000-000000000001" : "training-session-fixture";
-  const entries = options.useUuidEntryIds ? fixtureEntries.map((entry, index) => ({
+  const collectionEntry = options.newCollectionEntry;
+  const plannedTotal = collectionEntry ? 1 : options.sessionPlannedTotal;
+  const entries: FixtureEntry[] = collectionEntry ? [{ ...fixtureEntries[0]!, id: collectionEntry.id, headword: collectionEntry.headword,
+    gender: "de", raw: { meanings: [{ definition: collectionEntry.definition, example: "", links: [] }] },
+  }] : options.useUuidEntryIds ? fixtureEntries.map((entry, index) => ({
     ...entry, id: `40700000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
   })) : fixtureEntries;
   let nextEntryIndex = 0;
@@ -263,13 +268,13 @@ export async function setupAuthenticatedTrainingAttributionPage(
   const progressActionReconciliationRequests: Record<string, unknown>[] = [];
   const projectionLookupRequests: Record<string, unknown>[] = [];
   const unavailableSessionRequests: Record<string, unknown>[] = [];
-  const sessionMembers = entries.slice(0, options.sessionPlannedTotal ?? 50);
+  const sessionMembers = entries.slice(0, plannedTotal ?? 50);
   const accountLanguageCode = options.accountLanguageCode ?? "nl";
   const defaultPlan = {
-    plannedNew: Math.ceil((options.sessionPlannedTotal ?? 50) * 0.6),
-    plannedReview: Math.floor((options.sessionPlannedTotal ?? 50) * 0.4),
+    plannedNew: Math.ceil((plannedTotal ?? 50) * 0.6),
+    plannedReview: Math.floor((plannedTotal ?? 50) * 0.4),
     plannedPractice: 0,
-    plannedTotal: options.sessionPlannedTotal ?? 50,
+    plannedTotal: plannedTotal ?? 50,
     plannedAt: new Date(0).toISOString(),
   };
   const consumedSessionEntryIds = new Set<string>();
@@ -294,8 +299,8 @@ export async function setupAuthenticatedTrainingAttributionPage(
   const visualBundle = options.visualProfile
     ? buildTrainingVisualFixtureBundle(options.visualProfile, entries, { diagnosticReportReady: options.useUuidEntryIds, definitionText: options.definitionText })
     : null;
-  const visualFixture = visualBundle && options.sessionPlannedTotal !== undefined
-    ? { ...visualBundle, plan: { ...visualBundle.plan, plannedNew: options.sessionPlannedTotal, plannedReview: 0, plannedTotal: options.sessionPlannedTotal } }
+  const visualFixture = visualBundle && plannedTotal !== undefined
+    ? { ...visualBundle, plan: { ...visualBundle.plan, plannedNew: plannedTotal, plannedReview: 0, plannedTotal: plannedTotal } }
     : visualBundle;
   const schedulerOutcomes = [...(options.schedulerOutcomes ?? [])];
   const sessionOutcomes = [...(options.sessionOutcomes ?? [])];
@@ -377,9 +382,9 @@ export async function setupAuthenticatedTrainingAttributionPage(
   });
   await page.route("**/api/training/availability", async (route) => {
     await fulfillJson(route, {
-      dueToday: 3,
-      totalReviews: 8,
-      newCards: 4,
+      dueToday: collectionEntry ? 0 : 3,
+      totalReviews: collectionEntry ? 0 : 8,
+      newCards: collectionEntry ? 1 : 4,
       studyDay: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString().slice(0, 10),
       timezone: "UTC",
       asOf: new Date().toISOString(),
@@ -435,7 +440,7 @@ export async function setupAuthenticatedTrainingAttributionPage(
           intent: "training-review",
         },
         groups: entry ? [(() => {
-          const group = visualFixture ? visualFixture.lookupGroups[entry.id]!
+          const group = collectionEntry ? buildLookupGroup(entry, false) : visualFixture ? visualFixture.lookupGroups[entry.id]!
             : buildLookupGroup(entry, entries.indexOf(entry) < 3, invalidEntryIds.has(entry.id));
           return options.transformLookupGroup?.(group) ?? group;
         })()] : [],
@@ -1093,7 +1098,7 @@ export async function setupAuthenticatedTrainingAttributionPage(
     resolveGroup: entryId => {
       const entry = entries.find(candidate => candidate.id === entryId);
       if (!entry) return undefined;
-      const group = visualFixture ? visualFixture.lookupGroups[entry.id]!
+      const group = collectionEntry ? buildLookupGroup(entry, false) : visualFixture ? visualFixture.lookupGroups[entry.id]!
         : buildLookupGroup(entry, entries.indexOf(entry) < 3, invalidEntryIds.has(entry.id));
       return options.transformLookupGroup?.(group) ?? group;
     },

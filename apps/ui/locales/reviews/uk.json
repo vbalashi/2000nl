@@ -2150,5 +2150,7 @@
   "features.personalAssistant.collectionCreated": {"source":"Created collection “{name}”.","translationHash":"e1f113df70347f71fc9c2837718ea0f8d1db6fd53b0d1e613c3270e426205ac8"},
   "features.personalAssistant.trainingPreview": {"source":"Review the settings in the editor and save the training.","translationHash":"6e9f5148a3c3f946a3b50cde4bf0bfbeedac57624fefa572b3c30f89b1445ff6"},
   "features.personalAssistant.collectionMatches": {"source":"Matching collections","translationHash":"56b72e97b4b1cc9150d5a9811f77f90398d0ac47615332e65e69fbfe02021b13"},
-  "features.personalAssistant.collectionSearchLimit": {"source":"Showing the first 10 collections. Narrow the name to find more.","translationHash":"77d3df2dd352d20f04e2eea0d8ccf88a69035df7c0dbe6e7d747d8c7937a898b"}
+  "features.personalAssistant.collectionSearchLimit": {"source":"Showing the first 10 collections. Narrow the name to find more.","translationHash":"77d3df2dd352d20f04e2eea0d8ccf88a69035df7c0dbe6e7d747d8c7937a898b"},
+  "features.trainingSetup.cardLookupFailed": {"source":"A card was selected, but its content could not be loaded.","translationHash":"59390e7ed47d6ecd72ee6ff7da008acdb82be560461711b4934d010ac611fc0f"},
+  "features.trainingSetup.chooseDictionaryOrCollection": {"source":"Choose a dictionary or collection","translationHash":"20742a4dc3d7e600f7cd84059600847124da3a93ac6e80a807352536305ab76b"}
 }

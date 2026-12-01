@@ -50,6 +50,7 @@ export type { Suggestion } from "@/lib/platform/personalCardAssistantContract";
 type GlobalChat = {
   active: boolean;
   destinationLabel: string;
+  trainingFacts?: React.RefObject<import("@/lib/platform/personalCardAssistantContract").TrainingScreenFacts | null>;
   translationLanguage: string | null;
   context: import("./GlobalAssistantContext").GlobalAssistantContext | null;
   onPrepareTraining?: (collection: CreatedCollection, language: string) => void;
@@ -333,6 +334,7 @@ function Conversation({
             collectionChoicePending: lastList?.reply?.mode === "collectionSearch" && !collection && Boolean(lastList.reply.collections?.length),
             savedCollectionName: trainingSource?.collection.name,
             progressSelectionSize: selection?.reply?.sources?.length ?? null,
+            trainingScreen: globalChat.trainingFacts?.current ?? undefined,
             screenLabel: globalChat.destinationLabel,
             screenContext: screen?.entryId ? { entryId: screen.entryId, translation: screen.translation, translationLanguage: globalChat.translationLanguage, ordinal: screen.ordinal } : undefined,
             libraryScope: screen?.libraryScope,

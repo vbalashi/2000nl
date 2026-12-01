@@ -1663,6 +1663,8 @@
       "resumePending": "Checking your saved session…",
       "resumeError": "Your saved session could not be checked.",
       "retryResume": "Retry session check",
+      "chooseDictionaryOrCollection": "Choose a dictionary or collection",
+      "cardLookupFailed": "A card was selected, but its content could not be loaded.",
       "cardError": "The next card could not be prepared. You can retry or adjust the setup.",
       "retryCard": "Retry card preparation",
       "startTimeout": "The selected training did not start because the server took too long. Your selection is saved here; you can retry it.",

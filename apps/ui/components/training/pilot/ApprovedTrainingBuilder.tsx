@@ -15,7 +15,7 @@ import {TrainingAvailabilityStrip} from "./TrainingAvailabilityStrip";
 import type {TrainingAvailabilityState} from "@/lib/training/availability/useTrainingAvailability";
 import {signalOnboarding} from "@/lib/onboarding/signals";
 import { SegmentedControl } from "@/components/practice/ui/SegmentedControl";
-import React, { useId, useState, useRef, useLayoutEffect } from "react";
+import React, { useId, useEffect, useState, useRef, useLayoutEffect } from "react";
 import {
   ArrowLeft,
   Check,
@@ -55,6 +55,7 @@ import { TrainingSessionSizePicker } from "@/components/training/pilot/TrainingS
 import s from "@/components/training/pilot/approvedTrainingBuilder.module.css";
 
 type Props = {
+  needsSource?: boolean;
   initialSection?: "session";
   availability?:TrainingAvailabilityState;
   onAvailabilityRetry?:()=>void;
@@ -155,6 +156,9 @@ export function ApprovedTrainingBuilder(p: Props) {
     };
   }, [p.saveLabel, p.startLabel]);
   const [open, setOpen] = useState<string[]>(p.initialSection?[p.initialSection]:[]);
+  useEffect(() => {
+    if (p.needsSource) setOpen(current => current.includes("source") ? current : [...current, "source"]);
+  }, [p.needsSource, p.languageCode]);
   useLayoutEffect(() => {
     if (p.initialSection !== "session") return;
     const frame=requestAnimationFrame(() => builderRef.current?.querySelector<HTMLElement>(`#${CSS.escape(uid+"-session-body")}`)?.parentElement?.scrollIntoView({block:"nearest"}));
@@ -209,7 +213,7 @@ export function ApprovedTrainingBuilder(p: Props) {
         ? c.newOnly
         : ratioLabel(p.draft.newReviewRatio);
   const materialMode = p.draft.materialMode ?? "collection";
-  const material = p.draft.librarySelection?.labelId ? p.draft.librarySelection.labelName??(localizedField("trainingBuilderActions", "selectedLabel"))[p.interfaceLanguage] :
+  const material = p.needsSource ? localizedField("trainingSetup", "chooseDictionaryOrCollection")[p.interfaceLanguage] : p.draft.librarySelection?.labelId ? p.draft.librarySelection.labelName??(localizedField("trainingBuilderActions", "selectedLabel"))[p.interfaceLanguage] :
     materialMode === "all-dictionaries"
       ? c.allDictionaries
       : materialMode === "selected-dictionaries"
