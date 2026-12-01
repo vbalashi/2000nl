@@ -1,6 +1,6 @@
 "use client";
 import { FolderCheck } from "lucide-react";
-import React, { useRef, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import { authenticatedJsonHeaders } from "@/lib/platform/platformV2Http";
@@ -36,8 +36,10 @@ export function CollectionAddition({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const busy = useRef(false);
-  const collection = preview.collections.find(item => item.id === (receipt?.collectionId ?? submitted?.collectionId ?? target));
+  const fieldId = useId();
   const owned = preview.collections.filter(item => item.ownership === "owned");
+  const collectionId = receipt?.collectionId ?? submitted?.collectionId ?? (owned.length === 1 ? owned[0].id : target);
+  const collection = owned.find(item => item.id === collectionId);
   const count = (status: string) => preview.rows.filter(row => row.status === status).length;
   const effectiveChoices = submitted?.choices ?? choices;
   const chosen = preview.rows.flatMap((row, index) =>
@@ -70,42 +72,47 @@ export function CollectionAddition({
     finally { busy.current = false; setPending(false); }
   }
 
-  const meanings = <ul>{preview.rows.map((row, index) => {
+  const meanings = <ul className={s.additionMeanings}>{preview.rows.map((row, index) => {
     const choice = effectiveChoices[index] ?? "";
     const selected = row.candidates.find(hit => hit.entryId === choice);
-    return <li key={index}>
+    const definition = row.candidates.length === 1 ? row.candidates[0].definition : selected?.definition;
+    if (row.candidates.length > 1 && !receipt) {
+      const severalSources = new Set(row.candidates.map(hit => hit.dictionaryId)).size > 1;
+      return <li key={index}>
+        <fieldset className={s.additionChoices} disabled={Boolean(submitted)}>
+          <legend>{formatUiMessage(t.collectionAddChooseMeaning, {word:row.term})}</legend>
+          {row.candidates.map(hit => <label className={s.additionOption} key={hit.entryId}>
+            <input type="radio" name={`${fieldId}-meaning-${index}`} value={hit.entryId}
+              checked={choice === hit.entryId}
+              onChange={() => setChoices(previous => ({...previous, [index]:hit.entryId}))} />
+            <span><span lang={language}>{hit.definition}</span>
+              {severalSources && <small>{hit.dictionary}</small>}
+            </span>
+          </label>)}
+          {preview.rows.length > 1 && <label className={`${s.additionOption} ${s.additionSkip}`}>
+            <input type="radio" name={`${fieldId}-meaning-${index}`} checked={choice === "skip"}
+              onChange={() => setChoices(previous => ({...previous, [index]:"skip"}))} />
+            <span>{t.collectionAddSkip}</span>
+          </label>}
+        </fieldset>
+      </li>;
+    }
+    const status = row.status === "missing" ? t.collectionAddMissing
+      : row.status === "duplicate" ? t.collectionAddDuplicate
+      : row.status === "unavailable" ? t.collectionAddUnavailable : t.collectionAddSkip;
+    return <li className={s.additionMeaning} key={index}>
       <strong lang={language}>{row.term}</strong>
-      {row.status !== "found" ? <> · {row.status === "missing" ? t.collectionAddMissing
-        : row.status === "duplicate" ? t.collectionAddDuplicate : t.collectionAddUnavailable}</>
-        : row.candidates.length === 1 ? <> · <span lang={language}>{row.candidates[0].definition}</span></>
-        : <>
-          {!receipt && <select aria-label={formatUiMessage(t.collectionAddChooseMeaning, {word:row.term})}
-            value={choice} disabled={Boolean(submitted)}
-            onChange={event => setChoices(previous => ({...previous, [index]:event.target.value}))}>
-            <option value="" disabled>{formatUiMessage(t.collectionAddChooseMeaning, {word:row.term})}</option>
-            {row.candidates.map(hit => <option key={hit.entryId} value={hit.entryId}>{hit.definition} · {hit.dictionary}</option>)}
-            <option value="skip">{t.collectionAddSkip}</option>
-          </select>}
-          {selected && <> · <span lang={language}>{selected.definition}</span></>}
-        </>}
+      {definition ? <span lang={language}>{definition}</span> : <small>{status}</small>}
     </li>;
   })}</ul>;
 
-  return <div className={s.collectionPreview}>
+  return <div className={s.collectionAddition}>
     {preview.estimatedA2 && <p>{t.collectionAddEstimated}</p>}
-    {receipt && collection ? <div role="status">
+    {receipt && collection && <div className={s.additionResult} role="status">
       <p>{formatUiMessage(t.collectionAddReceipt, {added:receipt.addedCount, existing:receipt.existingCount})}</p>
       <AssistantDestinationCard icon={FolderCheck} title={collection.name} action={catalog.senseCard.collections.open}
         onClick={() => onOpen(collection, language)} />
-    </div> : <>
-      {owned.length > 0 && <label>{catalog.ui.collections.name}
-        <select value={collection?.id ?? ""} disabled={Boolean(submitted) || pending} onChange={event => setTarget(event.target.value)}>
-          <option value="" disabled>{t.collectionAddChooseTarget}</option>
-          {owned.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-      </label>}
-      {!owned.length && <p>{preview.collections.length ? t.collectionAddReadOnly : t.collectionAddNoTarget}</p>}
-    </>}
+    </div>}
     {missing + unavailable > 0 && <p>{formatUiMessage(t.collectionAddMisses, {missing, unavailable})}</p>}
     {unavailable > 0 && <p>{t.collectionAddRetrySearch}</p>}
     {preview.rows.length === 1 ? meanings : <details open={preview.rows.length <= 10 || unresolved > 0 ? true : undefined}>
@@ -115,6 +122,20 @@ export function CollectionAddition({
       })}</summary>
       {meanings}
     </details>}
+    {!receipt && (owned.length > 1 && !submitted ? (
+      <fieldset className={s.additionChoices}>
+        <legend>{t.collectionAddChooseTarget}</legend>
+        {owned.map(item => <label className={s.additionOption} key={item.id}>
+          <input type="radio" name={`${fieldId}-collection`} value={item.id}
+            checked={target === item.id} onChange={() => setTarget(item.id)} />
+          <span>{item.name}</span>
+        </label>)}
+      </fieldset>
+    ) : collection ? (
+      <div className={s.additionTarget}><FolderCheck size={17} aria-hidden="true" />
+        <span><small>{catalog.ui.collections.name}</small><strong>{collection.name}</strong></span>
+      </div>
+    ) : <p>{preview.collections.length ? t.collectionAddReadOnly : t.collectionAddNoTarget}</p>)}
     {error && <p role="alert">{error}</p>}
     {!receipt && owned.length > 0 && <ActionButton type="button" variant="primary"
       disabled={pending || !collection || !(submitted?.entryIds.length ?? entryIds.length) || (!submitted && unresolved > 0)}

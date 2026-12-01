@@ -545,7 +545,7 @@ function Conversation({
                   : null}
             </small>
           )}
-          {(!showCollection || !collectionSource.createdCollection) && (turn.reply.mode !== "note" || !globalChat?.onNote || turn.entryId !== screen?.entryId) &&
+          {!turn.reply.collectionAddition && (!showCollection || !collectionSource.createdCollection) && (turn.reply.mode !== "note" || !globalChat?.onNote || turn.entryId !== screen?.entryId) &&
             <AssistantMessage message={turn.reply.message} terms={terms} className={globalChat && last ? s.newAnswer : undefined} />}
           {globalChat && turn.reply.collections && turn.reply.collections.length > 0 &&
             <div className={s.collectionMatches}>{turn.reply.collections.map((match, index, matches) => {
