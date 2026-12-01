@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useId, useRef, useState } from "react";
+import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
 import { getUiMessages } from "@/lib/uiMessages";
 import { languageDisplayName } from "@/lib/languages/languageDisplayName";
@@ -38,7 +39,7 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onRetry 
         <div className={styles.waiting}>
           <h2 id={title}>{copy.title}</h2>
           <p role="status" id={description}>{messages.materialPreferences.loading}</p>
-          <button type="button" onClick={onRetry}>{messages.materialPreferences.retry}</button>
+          <ActionButton variant="primary" onClick={onRetry}>{messages.materialPreferences.retry}</ActionButton>
         </div>
       ) : <form onSubmit={async event => {
         event.preventDefault();
@@ -81,7 +82,7 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onRetry 
           </fieldset>
         )}
         {failed && <p role="alert">{copy.error}</p>}
-        <button type="submit" disabled={saving || !primary}>{saving ? copy.saving : copy.confirm}</button>
+        <ActionButton variant="primary" type="submit" disabled={saving || !primary}>{saving ? copy.saving : copy.confirm}</ActionButton>
       </form>}
     </DialogSurface>
   );

@@ -12,6 +12,7 @@ CREATE TABLE private.starter_training_language_initializations (
   language_code text NOT NULL,
   status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','complete','superseded')),
   last_failure text,
+  training_id text,
   PRIMARY KEY (user_id, language_code)
 );
 ALTER TABLE private.starter_training_languages ENABLE ROW LEVEL SECURITY;
@@ -139,7 +140,8 @@ BEGIN
       AND NOT coalesce((NEW.material_preferences->'learningLanguages') @> jsonb_build_array(jsonb_build_object('code',j.language_code,'paused',false)),false);
     PERFORM private.queue_starter_language_v1(NEW.user_id, option->>'code')
     FROM jsonb_array_elements(NEW.material_preferences->'learningLanguages') option
-    WHERE option->'paused'='false'::jsonb AND NOT COALESCE((OLD.material_preferences->'learningLanguages') @> jsonb_build_array(option),false);
+    WHERE jsonb_array_length(OLD.material_preferences->'learningLanguages')>0
+      AND option->'paused'='false'::jsonb AND NOT COALESCE((OLD.material_preferences->'learningLanguages') @> jsonb_build_array(option),false);
   END IF;
   RETURN NEW;
 END;
@@ -158,8 +160,11 @@ BEGIN
   SELECT * INTO settings FROM public.user_settings WHERE user_id=principal FOR UPDATE;
   IF NOT FOUND OR (settings.material_preferences_revision=0 AND EXISTS
     (SELECT 1 FROM private.pending_learning_language_choices WHERE user_id=principal))
-    OR (settings.material_preferences IS NOT NULL AND NOT ((settings.material_preferences->'learningLanguages')
+    OR (jsonb_array_length(settings.material_preferences->'learningLanguages')>0 AND NOT ((settings.material_preferences->'learningLanguages')
       @> jsonb_build_array(jsonb_build_object('code',p_language,'paused',false)))) THEN RETURN 'not_applicable'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM private.starter_training_catalog_v1(principal) c WHERE c.language_code=p_language) THEN
+    RETURN 'not_applicable';
+  END IF;
   PERFORM private.queue_starter_language_v1(principal,p_language);
   SELECT status INTO result FROM private.starter_training_language_initializations
     WHERE user_id=principal AND language_code=p_language;
@@ -170,7 +175,7 @@ $$;
 CREATE OR REPLACE FUNCTION private.initialize_starter_training_v1(p_user_id uuid) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE settings public.user_settings%ROWTYPE; first_state private.starter_training_initializations%ROWTYPE;
-  job record; binding record; failure text; training_id text; recipe jsonb; doc jsonb; result text;
+  primary_job private.starter_training_language_initializations%ROWTYPE; job record; binding record; failure text; training_id text; recipe jsonb; doc jsonb; result text;
 BEGIN
   -- Same ordering as regular setup saves, language activation and welcome confirmation.
   SELECT * INTO settings FROM public.user_settings WHERE user_id=p_user_id FOR UPDATE;
@@ -228,12 +233,22 @@ BEGIN
       END IF;
     END IF;
     UPDATE private.starter_training_language_initializations SET status=CASE WHEN failure IS NULL THEN 'complete' ELSE 'pending' END,
-      last_failure=failure WHERE user_id=p_user_id AND language_code=job.language_code;
-    IF first_state.status='pending' AND settings.language_code=job.language_code THEN
-      UPDATE private.starter_training_initializations SET status=CASE WHEN failure IS NULL THEN 'complete' ELSE 'pending' END,
-        last_failure=failure,updated_at=now() WHERE user_id=p_user_id;
-    END IF;
+      last_failure=failure, training_id=CASE WHEN failure IS NULL THEN recipe->>'id' END
+      WHERE user_id=p_user_id AND language_code=job.language_code;
   END LOOP;
+  IF first_state.status='pending' THEN
+    -- The primary can change to an already completed secondary between retries.
+    SELECT * INTO primary_job FROM private.starter_training_language_initializations
+      WHERE user_id=p_user_id AND language_code=settings.language_code;
+    IF FOUND THEN
+      UPDATE private.starter_training_initializations SET status=primary_job.status,
+        last_failure=primary_job.last_failure, updated_at=now() WHERE user_id=p_user_id;
+      IF primary_job.status='complete' AND doc->>'mainTrainingId' IS NULL
+        AND EXISTS (SELECT 1 FROM jsonb_array_elements(doc->'trainings') t WHERE t->>'id'=primary_job.training_id) THEN
+        doc := jsonb_set(doc,'{mainTrainingId}',to_jsonb(primary_job.training_id));
+      END IF;
+    END IF;
+  END IF;
   IF doc IS DISTINCT FROM settings.training_setups THEN
     UPDATE public.user_settings SET training_setups=doc,training_setups_revision=training_setups_revision+1,updated_at=now() WHERE user_id=p_user_id;
   END IF;

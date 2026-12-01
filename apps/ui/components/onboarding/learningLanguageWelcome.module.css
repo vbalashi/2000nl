@@ -47,13 +47,4 @@
 
 .dialog button {
   justify-self: end;
-  min-height: 2.75rem;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--practice-border);
-  border-radius: 0.625rem;
-  font-weight: 650;
-}
-
-.dialog button:disabled {
-  opacity: 0.5;
 }

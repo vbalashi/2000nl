@@ -606,7 +606,7 @@
     {
       "migrationId": 415,
       "file": "db/migrations/415_multilingual_starter_training.sql",
-      "sha256": "686098ed692986b8ffddffb9541281f160c5548d13e232492c8071d43d423ba6"
+      "sha256": "6a8c4ecc7dba48e5e6fb4e386451ba4acec40a3800add5de1d65f65bfd891253"
     },
     {
       "migrationId": 416,

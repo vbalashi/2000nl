@@ -202,6 +202,73 @@ describe.skipIf(!url)('new learner starter training',()=>{
    expect(training_setups.trainings).toHaveLength(1);
    expect(training_setups.trainings[0]).toMatchObject({languageCode:"de",draft:{listValue:`curated:${german.list}`}});
  }));
+ test('an implicit catalog account enrolls only the language explicitly selected in training', () => withTransaction(pool, async db => {
+   await configured(db);
+   const german = await configured(db, "de");
+   const id = await account(db);
+   await identify(db, id);
+   await db.query("delete from private.starter_training_initializations where user_id=$1", [id]);
+   await db.query("update user_settings set material_preferences=jsonb_set(material_preferences,'{learningLanguages}','[]') where user_id=$1", [id]);
+   const original = await settings(db, id);
+   expect(await retry(db)).toBe("not_applicable");
+   expect(await settings(db, id)).toEqual(original);
+
+   expect((await db.query("select public.select_starter_training_language_v1('de') as status")).rows[0].status).toBe("pending");
+   expect(await retry(db)).toBe("complete");
+   const first = await settings(db, id);
+   expect(first.training_setups.trainings).toHaveLength(1);
+   expect(first.training_setups.trainings[0]).toMatchObject({
+     id:first.training_setups.mainTrainingId,languageCode:"de",draft:{listValue:`curated:${german.list}`},
+   });
+   expect(await retry(db)).toBe("complete");
+   expect(await settings(db, id)).toEqual(first);
+ }));
+ test('materializing the implicit catalog during a first Settings pause preserves the other languages without enrolling them', () => withTransaction(pool, async db => {
+   await configured(db);
+   await configured(db,"de");
+   await configured(db,"fr");
+   const id = await account(db);
+   await identify(db,id);
+   await db.query("delete from private.starter_training_initializations where user_id=$1", [id]);
+   await db.query("update user_settings set material_preferences=jsonb_set(material_preferences,'{learningLanguages}','[]') where user_id=$1",[id]);
+   const original = await settings(db,id);
+   const prefs = {schemaVersion:1,learningLanguages:[{code:"de",paused:false},{code:"nl",paused:false},{code:"fr",paused:true}],disabledDictionaryIds:[]};
+   await db.query("select public.save_account_material_preferences_v1(0,$1)",[prefs]);
+   expect(await retry(db)).toBe("not_applicable");
+   expect(await settings(db,id)).toEqual(original);
+   expect((await db.query("select language_code from private.starter_training_language_initializations where user_id=$1",[id])).rows).toEqual([]);
+
+   prefs.learningLanguages[2].paused=false;
+   await db.query("select public.save_account_material_preferences_v1(1,$1)",[prefs]);
+   expect(await retry(db)).toBe("complete");
+   expect((await settings(db,id)).training_setups.trainings.map((item:{languageCode:string})=>item.languageCode)).toEqual(["fr"]);
+ }));
+ test('switching to an already-created secondary settles the original signup marker and preserves both recipes across retries', () => withTransaction(pool, async db => {
+   await configured(db);
+   const german = await configured(db,"de");
+   const id = await registerWithOptions(db);
+   await db.query("select public.choose_initial_learning_languages_v1(array['de','nl'])");
+   await db.query("delete from word_list_items where list_id=$1",[german.list]);
+   expect(await retry(db)).toBe("pending");
+   const first = await settings(db,id);
+   const secondary = first.training_setups.trainings[0];
+   expect(secondary.languageCode).toBe("nl");
+   expect(first.training_setups.mainTrainingId).toBeNull();
+
+   await db.query("select public.update_learning_preferences($1,p_language_code=>'nl')",[id]);
+   expect(await retry(db)).toBe("pending");
+   expect(await state(db,id)).toEqual({status:"complete",last_failure:null});
+   const snapshot = async () => (await db.query("select public.read_account_starter_snapshot_v1() as value")).rows[0].value;
+   expect(await snapshot()).toMatchObject({starterStatus:"pending",pendingStarterLanguages:["de"],document:{mainTrainingId:secondary.id,trainings:[secondary]}});
+   await db.query("insert into word_list_items(list_id,word_id) select $1,id from word_entries where dictionary_id=$2",[german.list,german.dictionary]);
+   expect(await retry(db)).toBe("complete");
+   const complete = await snapshot();
+   expect(complete).toMatchObject({starterStatus:"complete",pendingStarterLanguages:null,document:{mainTrainingId:secondary.id}});
+   expect(complete.document.trainings).toHaveLength(2);
+   expect(complete.document.trainings).toContainEqual(secondary);
+   expect(await retry(db)).toBe("complete");
+   expect(await snapshot()).toEqual(complete);
+ }));
  test('persists one main recipe, survives reload and deletion',()=>withTransaction(pool,async c=>{
   const {list}=await configured(c),id=await account(c);
   expect(await state(c,id)).toEqual({status:'pending',last_failure:null});
