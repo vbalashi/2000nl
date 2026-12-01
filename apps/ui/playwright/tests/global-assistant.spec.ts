@@ -446,7 +446,7 @@ for (const width of [1240, 390]) {
     await page.reload();
     const saved = page.getByRole("region", { name: "Saved Trainings" });
     await saved.getByRole("button", { name: "Edit Bank practice", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Bank practice", exact: true })).toBeVisible();
+    await expect(page.locator('[data-onboarding="builder"]').getByRole("heading", { name: "Bank practice", exact: true })).toBeVisible();
     await expect(source).toBeVisible();
     expect(writes).toHaveLength(1);
   });
