@@ -26,6 +26,7 @@ export type DictionarySearchTabState = {
   dictionaryId: string | null;
   detailSelection: {
     searchResultKey?: string;
+    openingFromNavigation?: boolean;
     entryId: string;
     headword: string;
     contentLanguageCode: string;

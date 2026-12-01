@@ -10,6 +10,7 @@ vi.mock("@/lib/events/userEventHints",async importOriginal=>{
  }};
 });
 import React from "react";
+import { LibraryAssistantMeaning } from "@/components/training/wordlist/GlobalAssistantContext";
 import {
   act,
   fireEvent,
@@ -438,6 +439,39 @@ describe("LibrarySenseCardV2Session", () => {
     view.rerender(<LibrarySenseCardV2Session entryId={financeEntry.entryId} headword="bank" contentLanguageCode="nl" translationTargetLanguageCode={null} interfaceLanguage="en"/>);
     await waitFor(()=>expect(screen.queryByText("Review saved: Good")).not.toBeInTheDocument());
     expect(performAction).toHaveBeenCalledTimes(1);
+  });
+
+  test("updates the assistant context when a sibling meaning is selected and clears it on close", async () => {
+    const publish = vi.fn();
+    const view = render(
+      <LibraryAssistantMeaning.Provider value={publish}>
+        <LibrarySenseCardV2Session entryId={furnitureEntry.entryId} headword="bank"
+          contentLanguageCode="nl" translationTargetLanguageCode="en" interfaceLanguage="en" userId="reader" />
+      </LibraryAssistantMeaning.Provider>
+    );
+    const second = await screen.findByTestId(`library-sense-card-${financeEntry.entryId}`);
+    expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({
+      meaning: expect.objectContaining({ entryId: furnitureEntry.entryId, ordinal: 1 }),
+    }));
+    fireEvent.click(within(second).getByRole("button", { name: "Expand meaning" }));
+    expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({
+      meaning: expect.objectContaining({
+        entryId: financeEntry.entryId, ordinal: 2,
+        definition: "een instelling voor sparen, betalen en lenen",
+        translation: expect.stringContaining("financial institution"),
+      }),
+    }));
+    fetchGroup.mockResolvedValue({
+      ...multiSenseBankGroup,
+      entries: multiSenseBankGroup.entries.map(entry =>
+        entry.kind === "sense-card" && entry.entryId === financeEntry.entryId
+          ? { ...entry, noteMaterial: [{ noteId: "mine", ownerUserId: "reader", text: "My banking note", revision: "1", isOwn: true }] }
+          : entry),
+    });
+    act(() => { publish.mock.lastCall?.[0].meaning.onNoteSaved(); });
+    expect(await within(second).findByText("My banking note")).toBeInTheDocument();
+    view.unmount();
+    expect(publish).toHaveBeenLastCalledWith(null);
   });
 
   test("accepted grade with failed refresh blocks stale actions and Retry only reads",async()=>{

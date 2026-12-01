@@ -31,7 +31,7 @@ import type {
   WordListSummary,
 } from "@/lib/types";
 
-export type LibraryMeaningIntent = {ownerId:string;key:string;entryId:string;headword:string;contentLanguageCode:string};
+export type LibraryMeaningIntent = {ownerId:string;key:string;entryId:string;headword:string;contentLanguageCode:string;preserveSearch?:boolean};
 
 type Props = {
   onboardingSearch?:{key:string;query:string}|null;
@@ -110,8 +110,23 @@ function LibraryDestinationSession({
     if(!meaningIntent || meaningIntent.ownerId!==userId || lastIntent.current===meaningIntent.key)return;
     lastIntent.current=meaningIntent.key;
     setDestination("words");
-    setSearchState(current=>({...current,query:meaningIntent.headword,applyListFilter:false,collectionId:null,labelId:null,labelName:null,selectedHeadwordGroupId:null,detailSelection:{entryId:meaningIntent.entryId,headword:meaningIntent.headword,contentLanguageCode:meaningIntent.contentLanguageCode},mobileDetailOpen:true}));
-  },[meaningIntent,userId]);
+    setSearchState(current => {
+      const preserve = meaningIntent.preserveSearch && (current.languageCode ?? language) === meaningIntent.contentLanguageCode;
+      return {
+        ...(preserve ? current : createDictionarySearchTabState()),
+        query: preserve ? current.query : meaningIntent.headword,
+        languageCode: meaningIntent.contentLanguageCode,
+        selectedHeadwordGroupId: null,
+        detailSelection: {
+          entryId: meaningIntent.entryId,
+          openingFromNavigation: true,
+          headword: meaningIntent.headword,
+          contentLanguageCode: meaningIntent.contentLanguageCode,
+        },
+        mobileDetailOpen: true,
+      };
+    });
+  }, [meaningIntent, userId, language]);
   const lastOnboardingSearch=React.useRef<string>();
   useEffect(()=>{if(!onboardingSearch||lastOnboardingSearch.current===onboardingSearch.key)return;lastOnboardingSearch.current=onboardingSearch.key;setDestination('words');setSearchState({...createDictionarySearchTabState(),query:onboardingSearch.query});},[onboardingSearch]);
   const [hasOpened, setHasOpened] = useState(open);

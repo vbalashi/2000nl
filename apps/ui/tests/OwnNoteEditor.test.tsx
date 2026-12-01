@@ -30,3 +30,11 @@ test('closing corrupt recovery keeps typed note behind the normal discard confir
  expect(props.onClose).not.toHaveBeenCalled();expect(screen.getByRole('button',{name:'Keep editing'})).toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'Keep editing'}));expect(screen.getByRole('textbox')).toHaveValue('Draft');expect(mock.save).not.toHaveBeenCalled();
 });
+
+test('adds an assistant reply to the loaded note once and leaves the write to Save', () => {
+  const view = render(<OwnNoteEditor {...props} appendText="Explanation"/>);
+  view.rerender(<OwnNoteEditor {...props} appendText="Explanation"/>);
+  expect(mock.draft).toHaveBeenCalledOnce();
+  expect(mock.draft).toHaveBeenCalledWith('Draft\n\nExplanation');
+  expect(mock.save).not.toHaveBeenCalled();
+});

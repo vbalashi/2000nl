@@ -17,10 +17,16 @@ import s from '@/components/training/library-v2/AuthorEntryArchiveDialog.module.
 import n from './ownNoteEditor.module.css';
 const copy=localizedSection("personalNote");
 export const ownNoteEditorLabel=(locale:OnboardingLanguage)=>copy[locale].title;
-export function OwnNoteEditor({userId,entryId,locale,onClose,onSaved}:{userId:string;entryId:string;locale:OnboardingLanguage;onClose:()=>void;onSaved:()=>void}){
+export function OwnNoteEditor({userId,entryId,locale,onClose,onSaved,appendText}:{userId:string;entryId:string;locale:OnboardingLanguage;onClose:()=>void;onSaved:()=>void;appendText?:string}){
  const {state,setDraft,save,check,reload,valid,dirty,discard:discardDraft,repairLocal}=useOwnNoteEditor(userId,entryId);const t=copy[locale],common=organizationCopy(locale),title=useId();
  const [discard,setDiscard]=useState(false);const completed=useRef(false);
  useEffect(()=>{if(state.status==='saved'&&!completed.current){completed.current=true;onSaved();}},[state.status,onSaved]);
+ const appended=useRef(false);
+ useEffect(()=>{
+   if(!appendText || appended.current || !['editing','conflict'].includes(state.status))return;
+   appended.current=true;
+   setDraft([state.draft,appendText].filter(Boolean).join('\n\n'));
+ },[appendText,state.status,state.draft,setDraft]);
  const blocked=state.status==='saving';
  const close=()=>{if(blocked)return;if(state.status==='uncertain'){onClose();return;}if(dirty)setDiscard(true);else{discardDraft();onClose();}};
  return <section data-own-note-editor className={reading.contentSection} aria-labelledby={title}

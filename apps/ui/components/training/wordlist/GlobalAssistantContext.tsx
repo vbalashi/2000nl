@@ -1,0 +1,52 @@
+"use client";
+
+import React from "react";
+import type { DictionarySearchCategory } from "@/lib/platform/dictionaryCategorySearch";
+import type { LibrarySearchScope } from "@/lib/platform/librarySearchScope";
+
+export type AssistantMeaning = {
+  entryId: string;
+  word: string;
+  languageCode: string;
+  definition: string;
+  translation: string | null;
+  ordinal: number | null;
+  onNoteSaved?: () => void;
+};
+
+export type GlobalAssistantContext = Omit<AssistantMeaning, "entryId"> & {
+  entryId: string | null;
+  query: string;
+  scope: string;
+  searchCategory: DictionarySearchCategory;
+  libraryScope: LibrarySearchScope;
+};
+
+const Current = React.createContext<GlobalAssistantContext | null>(null);
+const Publish = React.createContext<((value: GlobalAssistantContext | null) => void) | null>(null);
+
+export function GlobalAssistantContextProvider({ children }: React.PropsWithChildren) {
+  const [context, setContext] = React.useState<GlobalAssistantContext | null>(null);
+  return (
+    <Publish.Provider value={setContext}>
+      <Current.Provider value={context}>{children}</Current.Provider>
+    </Publish.Provider>
+  );
+}
+
+export function useGlobalAssistantContext() {
+  return React.useContext(Current);
+}
+
+export function usePublishLibraryAssistantContext(context: GlobalAssistantContext | null) {
+  const publish = React.useContext(Publish);
+  React.useLayoutEffect(() => {
+    publish?.(context);
+    return () => publish?.(null);
+  }, [publish, context]);
+}
+
+// The article owns the active sense, which may change without selecting another search result.
+export const LibraryAssistantMeaning = React.createContext<
+  ((value: { articleId: string; userId?: string; meaning: AssistantMeaning } | null) => void) | null
+>(null);

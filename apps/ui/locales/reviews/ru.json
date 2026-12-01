@@ -2137,5 +2137,6 @@
   "features.personalAssistant.suggestSynonym": {"source":"Suggest a synonym","translationHash":"0a2898d6f5ce08d0565c3b21d278bb3660ec0553cf5778dafe522bb62683c2f1"},
   "features.personalAssistant.suggestReference": {"source":"Suggest a related article","translationHash":"cf51c0c29636fbb8f5b00b7ba946657f3c0447a88bd0703a5226fab981022298"},
   "features.personalAssistant.suggestExpression": {"source":"Suggest a related expression","translationHash":"cb37b5a1d54dbf92e2c76ea81edfe4e4965a261c6d40b7405dfe960e8501c73a"},
-  "features.personalAssistant.suggestNote": {"source":"Suggest a usage note","translationHash":"7cafd8c80fc1fc4b5ca5c9c59006088503df5ddc2b83395be8b3ef90f9ca8849"}
+  "features.personalAssistant.suggestNote": {"source":"Suggest a usage note","translationHash":"7cafd8c80fc1fc4b5ca5c9c59006088503df5ddc2b83395be8b3ef90f9ca8849"},
+  "features.personalNote.addReply": {"source":"Add reply to my note","translationHash":"4f563e747676a10eb0e4f97fbeaaa5ae2d888283d4398869a9232b8d44822c96"}
 }

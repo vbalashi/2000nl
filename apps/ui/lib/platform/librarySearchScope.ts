@@ -80,3 +80,14 @@ export function parseLibraryMaterialScope(value: unknown): LibraryMaterialScope 
     return { kind: "collection", id, collectionType: record.collectionType };
   return null;
 }
+
+/** Validate the full selection together so an invalid filter cannot widen a search. */
+export function parseLibrarySelection(value: unknown): LibrarySearchScope | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const input = value as Record<string, unknown>;
+  const scope = parseLibrarySearchScope(input.dictionaryIds);
+  const filters = parseLibraryEntryFilters(input.filters);
+  const material = parseLibraryMaterialScope(input.material);
+  if (!scope || filters === null || material === null || (material && scope.dictionaryIds !== null)) return null;
+  return { ...scope, filters, material };
+}

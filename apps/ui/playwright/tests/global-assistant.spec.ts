@@ -1,0 +1,115 @@
+import { expect, test, type Route } from "@playwright/test";
+import { financeEntry, furnitureEntry, multiSenseBankGroup } from "../../tests/platformV2LibraryFixture";
+import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
+
+const userId = "b764ef14-55c7-47ab-b691-8a962fccdfa0";
+const seatId = "68100000-0000-4000-8000-000000000001";
+const bankId = "68100000-0000-4000-8000-000000000002";
+const entries = [furnitureEntry, financeEntry].map((entry, index) => {
+  const entryId = index === 0 ? seatId : bankId;
+  return { ...entry, entryId, translation: entry.translation && { ...entry.translation, entryId } };
+});
+const sourceHits = entries.map(entry => ({
+  word: "bank", dictionary: "Example Dictionary", dictionaryId: "example",
+  entryId: entry.entryId, definition: entry.contentNodes[0].text,
+}));
+
+for (const width of [1240, 390]) {
+  test(`Global chat follows the selected meaning and saves its note at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const questions: { question: string; word: string; definition: string; screenContext?: { entryId?: string } }[] = [];
+    await page.route("**/api/library/card-assistant", async route => {
+      if (route.request().method() === "GET") return route.fulfill({ json: { userId, allowed: true } });
+      const body = route.request().postDataJSON();
+      questions.push(body);
+      const isSearch = body.question === "Find two meanings of bank";
+      return route.fulfill({ json: {
+        mode: "provider", message: isSearch ? "Two dictionary entries." : "Translation clarified.",
+        sources: isSearch ? sourceHits : [], suggestions: [],
+      } });
+    });
+    const notes = new Map<string, { revision: string; notes: string | null }>();
+    await page.route("**/api/library/entries/*/note", async route => {
+      const entryId = new URL(route.request().url()).pathname.split("/").at(-2)!;
+      let note = notes.get(entryId) ?? { revision: "0", notes: null };
+      if (route.request().method() === "PUT") {
+        const command = route.request().postDataJSON();
+        if (command.expectedRevision !== note.revision) return route.fulfill({ status: 409 });
+        note = { revision: String(Number(note.revision) + 1), notes: command.notes };
+        notes.set(entryId, note);
+      }
+      return route.fulfill({ json: { entryId, ...note } });
+    });
+    await setupAuthenticatedTrainingAttributionPage(page, 0, {
+      userId, visualProfile: "answer",
+      settingsOverrides: { preferences: { onboardingCompleted: true, onboardingLanguage: "en" } },
+    });
+    async function lookup(route: Route) {
+      const body = route.request().postDataJSON();
+      return route.fulfill({ json: {
+        contractVersion: "platform-lookup-v2", query: body.query ?? "", request: { contentLanguageCode: body.contentLanguageCode ?? body.languageCode, translationTargetLanguageCode: body.translationTargetLanguageCode ?? null, cardTypeId: "word-to-definition", intent: "dictionary-lookup" },
+        groups: [{ ...multiSenseBankGroup, entries }], page: { selectedTierComplete: true, nextGroupCursor: null },
+        librarySearch: { totalGroups: 1, totalMeanings: 2, matchingEntryIds: [seatId, bankId] },
+      } });
+    }
+    await page.route("**/api/platform/v2/lookup", lookup);
+    await page.route("**/api/library/search", lookup);
+    await page.route("**/api/library/articles", lookup);
+    await page.route("**/api/library/category-search", route => route.fulfill({ json: { groups: [{
+      id: route.request().postDataJSON().group, total: 2, wordGroupCount: 1,
+      items: sourceHits.map(hit => ({ resultKey: hit.entryId, headwordGroupId: multiSenseBankGroup.headwordGroupId,
+        entry: { id: hit.entryId, headword: hit.word, languageCode: "nl" } })),
+      page: { hasMore: false, nextCursor: null },
+    }] } }));
+    await page.getByRole("button", { name: "Statistics", exact: true }).click();
+    const trigger = page.locator('[data-tour="global-assistant"]');
+    const panel = page.locator("#global-assistant-panel");
+    await trigger.click();
+    const composer = panel.getByRole("textbox", { name: "Message to the assistant" });
+    async function ask(question: string) {
+      await composer.fill(question);
+      await composer.press("Enter");
+      await expect.poll(() => questions.at(-1)?.question).toBe(question);
+    }
+    await ask("Find two meanings of bank");
+    async function selectMeaning(index: number) {
+      await panel.getByRole("button", { name: "bank", exact: true }).nth(index).click();
+      if (width <= 700) {
+        await expect(page.getByTestId("library-sense-card-group")).toBeVisible();
+        await trigger.click();
+      }
+      await expect(panel.getByText(`bank · Meaning ${index + 1} · ${sourceHits[index].definition}`, { exact: true })).toBeVisible();
+    }
+    await selectMeaning(1);
+    await ask("What is the translation here?");
+    expect(questions.at(-1)).toMatchObject({ definition: sourceHits[1].definition, screenContext: { entryId: bankId, ordinal: 2, translation: financeEntry.translation?.text } });
+    const addReply = panel.getByRole("button", { name: "Add reply to my note" });
+    if (process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED === "true") await expect(addReply).toBeVisible();
+    await selectMeaning(0);
+    await expect(addReply).toHaveCount(0);
+    await ask("And what does it mean here?");
+    expect(questions.at(-1)).toMatchObject({ definition: sourceHits[0].definition, screenContext: { entryId: seatId, ordinal: 1, translation: furnitureEntry.translation?.text } });
+    if (process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED !== "true") {
+      await expect(panel.locator("[data-global-note]")).toHaveCount(0);
+      return;
+    }
+    await panel.locator("[data-global-note]").click();
+    const editor = panel.locator("[data-own-note-editor]");
+    const text = "A bank can be a piece of furniture.";
+    await editor.getByRole("textbox").fill(text);
+    await editor.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(() => notes.get(seatId)?.notes).toBe(text);
+    expect(notes.has(bankId)).toBe(false);
+    await expect(editor).toHaveCount(0);
+    await panel.locator("[data-global-note]").click();
+    await expect(editor.getByRole("textbox")).toHaveValue(text);
+    await trigger.click();
+    await page.getByRole("button", { name: "Statistics", exact: true }).click();
+    await trigger.click();
+    await expect(panel.locator("[data-global-note]")).toHaveCount(0);
+    await expect(addReply).toHaveCount(0);
+    await ask("Can you find another word?");
+    expect(questions.at(-1)?.screenContext).toBeUndefined();
+  });
+}

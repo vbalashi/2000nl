@@ -1,4 +1,9 @@
 "use client";
+import {
+  LibraryAssistantMeaning,
+  usePublishLibraryAssistantContext,
+  type AssistantMeaning,
+} from "./GlobalAssistantContext";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import {ActionButton} from "@/components/practice/ui/ActionButton";
 import {vocabularySelectionActive} from "@/lib/vocabulary/selection";
@@ -598,9 +603,15 @@ export function DictionarySearchTab({
     resetBulkSelection();
     if (browseReadDiscarded) setCountAnchor(null);
   }, [resetBulkSelection, browseReadDiscarded]);
-  const resetCategoryAccess = useCallback(() => {
+  const resetCategoryAccess = useCallback((reason?: "search-start") => {
     ++latestDetailRequestRef.current;
-    onSearchStateChange(current => ({...current, groupResults: [], wordResults: [], selectedHeadwordGroupId: null, detailSelection: null, mobileDetailOpen: false }));
+    onSearchStateChange(current => ({
+      ...current, groupResults: [], wordResults: [], selectedHeadwordGroupId: null,
+      // External navigation starts its own authenticated exact-meaning read.
+      // Initializing the results list must not dismiss that mobile drawer.
+      ...(reason === "search-start" && current.detailSelection?.openingFromNavigation
+        ? {} : { detailSelection: null, mobileDetailOpen: false }),
+    }));
     setCategoryAwaitingAuthorization(true);
     setCategoryBulkCount(null);
     setCountAnchor(null);
@@ -633,8 +644,11 @@ export function DictionarySearchTab({
   React.useEffect(()=>{if(!categorySearchActive && hasCurrentResults && !searchLoading && !searchError && searchMaterialReady)rememberHistory();},[categorySearchActive,hasCurrentResults,searchLoading,searchError,searchMaterialReady,rememberHistory]);
   const completeCategorySearch = useCallback(() => {
     setCategoryAwaitingAuthorization(false);
+    onSearchStateChange(current => current.detailSelection?.openingFromNavigation
+      ? { ...current, detailSelection: { ...current.detailSelection, openingFromNavigation: false } }
+      : current);
     rememberHistory();
-  }, [rememberHistory]);
+  }, [onSearchStateChange, rememberHistory]);
   const historyChoices=recentItems.filter(item=>recentLibraryScopeKey(item)!==recentLibraryScopeKey(historyScope)).slice(0,5);
   const historySource=(item:RecentLibraryScope)=>item.dictionaryId || item.collectionId || item.labelId ? item.sourceName : copy.allSources;
   const historyDescription=(item:RecentLibraryScope)=>{
@@ -728,6 +742,32 @@ export function DictionarySearchTab({
     </div>
   </div>;
   const closeDiscovery = () => {setDiscoveryKey(null);updateSearchState({mobileDetailOpen:false});};
+  const [assistantArticle, setAssistantArticle] = useState<{
+    articleId: string; userId?: string; meaning: AssistantMeaning;
+  } | null>(null);
+  const showingMeaning = open && !discoveryOpen && !personalEditing &&
+    !presentation?.organizerOpen && (!mobile || mobileDetailOpen);
+  const activeMeaning = showingMeaning && assistantArticle?.userId === userId &&
+    assistantArticle?.articleId === detailSelection?.entryId ? assistantArticle?.meaning : null;
+  const assistantContext = useMemo(() => open ? {
+    query,
+    scope: resultScopeLabel,
+    searchCategory: category,
+    libraryScope: {
+      dictionaryIds: !categoryMaterial && dictionaryId ? [dictionaryId] : null,
+      material: categoryMaterial,
+      filters: searchState.entryFilters ?? EMPTY_LIBRARY_ENTRY_FILTERS,
+    },
+    languageCode: searchLanguage,
+    entryId: null,
+    word: "",
+    definition: "",
+    translation: null,
+    ordinal: null,
+    ...activeMeaning,
+  } : null, [open, query, resultScopeLabel, category, categoryMaterial, dictionaryId,
+    searchState.entryFilters, searchLanguage, activeMeaning]);
+  usePublishLibraryAssistantContext(assistantContext);
   const discoveryPanel = discoveryOpen && chatContext && <PersonalCardAssistant key={chatContext.id} senseKey={chatContext.id}
     userId={userId}
     word={chatContext.word} languageCode={chatContext.language} definition="" ordinal={1} interfaceLanguage={interfaceLanguage}
@@ -1205,6 +1245,7 @@ export function DictionarySearchTab({
   );
 
   return (
+    <LibraryAssistantMeaning.Provider value={setAssistantArticle}>
     <div
       className={
         `${theme.theme} ${workspace.shell}`
@@ -1244,5 +1285,6 @@ export function DictionarySearchTab({
         />
       </div>
     </div>
+    </LibraryAssistantMeaning.Provider>
   );
 }

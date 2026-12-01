@@ -3,6 +3,8 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/library/card-assistant/route";
 
+const recordLookup = vi.hoisted(() => vi.fn());
+
 vi.mock("@/lib/platform/assistantAccess", () => ({
   readAssistantAccess: vi.fn(),
   withAssistantAllowance: async (_: Request, __: string, work: (auth: unknown) => Promise<Response>) => work({ principal: { userId: "test-user" } }),
@@ -11,19 +13,23 @@ vi.mock("@/lib/platform/serverSupabase", () => ({
   jsonNoStore: (body: unknown, status = 200) => Response.json(body, { status }),
   getPlatformServiceSupabase: () => ({
     supabase: {
-      rpc: () => ({
-        abortSignal: async () => ({
-          data: { groups: [{ items: [
-            { entry: { id: "soup", headword: "soep", summaryDefinition: "vloeibaar gerecht" }, dictionary: { id: "demo", name: "Demo" } },
-            { entry: { id: "ladle", headword: "soeplepel", summaryDefinition: "grote lepel om soep op te scheppen" }, dictionary: { id: "demo", name: "Demo" } },
-          ] }] },
-        }),
-      }),
+      rpc: (name: string, args: unknown) => {
+        recordLookup(name, args);
+        return {
+          abortSignal: async () => ({
+            data: { groups: [{ items: [
+              { entry: { id: "soup", headword: "soep", summaryDefinition: "vloeibaar gerecht" }, dictionary: { id: "demo", name: "Demo" } },
+              { entry: { id: "ladle", headword: "soeplepel", summaryDefinition: "grote lepel om soep op te scheppen" }, dictionary: { id: "demo", name: "Demo" } },
+            ] }] },
+          }),
+        };
+      },
     },
   }),
 }));
 
 beforeEach(() => {
+  recordLookup.mockClear();
   vi.stubEnv("AZURE_OPENAI_API_KEY", "");
   vi.stubEnv("OPENAI_API_KEY", "test");
   vi.stubEnv("TRANSLATION_PROMPTS_JSON", JSON.stringify({
@@ -36,7 +42,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-async function discover(matches?: unknown, reply: Record<string, unknown> = {}, intent = "find-meaning", nounArticle?: unknown) {
+async function discover(matches?: unknown, reply: Record<string, unknown> = {}, intent = "find-meaning", nounArticle?: unknown, libraryScope?: unknown) {
   const provider = vi.fn().mockResolvedValueOnce(Response.json({
     choices: [{ message: { tool_calls: [{
       id: "lookup",
@@ -52,6 +58,7 @@ async function discover(matches?: unknown, reply: Record<string, unknown> = {}, 
   return POST(new NextRequest("http://localhost/api/library/card-assistant", {
     method: "POST",
     body: JSON.stringify({
+      libraryScope,
       word: "soep",
       definition: "",
       question: "What is the word for a soup ladle?",
@@ -304,4 +311,50 @@ it("fills the article when classification changes an existing Dutch headword to 
   expect(JSON.parse(repair.messages[1].content)).toEqual({
     headword: "notitieboek", definition: "een boek om notities te maken",
   });
+});
+
+it("applies the visible collection and filters to initial and model-requested lookups", async () => {
+  const material = { kind: "collection", id: "00000000-0000-4000-8000-000000000001", collectionType: "user" };
+  const filters = { parts: ["noun"], article: "de" };
+  const response = await discover([], {}, "find-meaning", undefined, { dictionaryIds: null, material, filters });
+  expect(response.status).toBe(200);
+  expect(recordLookup).toHaveBeenCalledTimes(2);
+  for (const [, args] of recordLookup.mock.calls) {
+    expect(args).toMatchObject({ p_user_id: "test-user", p_material: material, p_filters: filters });
+  }
+});
+
+it("rejects malformed library context before any lookup", async () => {
+  const response = await discover([], {}, "find-meaning", undefined, { material: { kind: "collection" } });
+  expect(response.status).toBe(400);
+  expect(recordLookup).not.toHaveBeenCalled();
+});
+
+it("sends the visible meaning and translation, then clears both on leaving the library", async () => {
+  const complete = vi.fn(async (_url: string, _init: RequestInit) => Response.json({
+    choices: [{message: {content: JSON.stringify({message: "Explanation", matches: []})}}],
+  }));
+  vi.stubGlobal("fetch", complete);
+  const screens = [
+    {screenLabel: "Library", word: "bank", definition: "een zitmeubel", screenContext: {
+      entryId: "68100000-0000-4000-8000-000000000001", ordinal: 2, translation: "sofa", translationLanguage: "en",
+    }},
+    {screenLabel: "Statistics", word: "", definition: ""},
+  ];
+  for (const screen of screens) {
+    const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+      method: "POST",
+      body: JSON.stringify({surface:"global",intent:"find-meaning",languageCode:"nl",interfaceLanguage:"en",
+        question:"What does that mean?",history:[{role:"user",text:"Earlier we discussed money."}],...screen}),
+    }));
+    expect(response.status).toBe(200);
+  }
+  const inputs = complete.mock.calls.map(([,init]) => {
+    const {messages} = JSON.parse(String(init.body));
+    return JSON.parse(messages.at(-2).content);
+  });
+  expect(inputs[0]).toMatchObject({screenLabel:"Library",selectedMeaning:{
+    entryId:screens[0].screenContext!.entryId,word:"bank",definition:"een zitmeubel",displayedTranslation:"sofa",translationLanguage:"en",ordinal:2,
+  }});
+  expect(inputs[1]).toMatchObject({screenLabel:"Statistics",selectedMeaning:null});
 });

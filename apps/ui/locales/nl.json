@@ -1382,6 +1382,7 @@
       "out": "Uitloggen"
     },
     "personalNote": {
+      "addReply": "Antwoord aan mijn notitie toevoegen",
       "title": "Mijn notitie",
       "conflict": "Je notitie is elders gewijzigd. Vergelijk voordat je opslaat.",
       "current": "Huidige opgeslagen notitie",

@@ -2,6 +2,7 @@
 import { localizedSection } from "@/lib/i18n/catalog";
 
 import React from "react";
+import { AssistantLauncher } from "@/components/navigation/AppUtilityNav";
 import { History, X } from "lucide-react";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import type { CardFilter, TrainingMode } from "@/lib/types";
@@ -66,6 +67,7 @@ export function TrainingSessionChrome({
         {presentation.kind === "planned" ? ` / ${presentation.total}` : null}
       </span>}
       <div className={styles.utilities}>
+        <AssistantLauncher immersive language={interfaceLanguage} disabled={disabled} />
         {onHistory ? (
           <button
             ref={historyButtonRef}

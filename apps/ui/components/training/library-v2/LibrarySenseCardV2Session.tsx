@@ -9,6 +9,7 @@ import {clearPlatformNoteMaterial} from "@/lib/platform/noteMaterialPresentation
 
 import { useUserEventHints } from "@/lib/events/userEventHints";
 import React from "react";
+import { LibraryAssistantMeaning } from "../wordlist/GlobalAssistantContext";
 import { TrainingExclusionUndoNotice } from "../v2/TrainingExclusionUndoNotice";
 import { getUiMessages } from "@/lib/uiMessages";
 import { onDictionaryTranslationReady, onDictionaryTranslationRevalidate } from "@/lib/translation/dictionaryTranslationEvents";
@@ -514,6 +515,27 @@ function SenseCardV2Session({
     }
     return true;
   });
+
+  const publishMeaning = React.useContext(LibraryAssistantMeaning);
+  const selectedMeaning = model?.meanings.find(meaning => meaning.entryId === activeMeaningId);
+  React.useLayoutEffect(() => {
+    if (!publishMeaning || context !== "library" || !model || !selectedMeaning || lookupError || loading) return;
+    publishMeaning({
+      articleId: entryId,
+      userId,
+      meaning: {
+        entryId: selectedMeaning.entryId,
+        word: model.headword,
+        languageCode: group?.dictionary.sourceLanguageCode ?? contentLanguageCode,
+        definition: selectedMeaning.definition?.text ?? "",
+        translation: [selectedMeaning.entryTranslation, ...selectedMeaning.entryTranslationAlternatives, selectedMeaning.definition?.translation]
+          .filter(Boolean).join(" · ") || null,
+        ordinal: selectedMeaning.displayOrdinal,
+        onNoteSaved: () => { void refreshCard({ changed: true }); },
+      },
+    });
+    return () => publishMeaning(null);
+  }, [publishMeaning, context, model, selectedMeaning, lookupError, loading, entryId, userId, group, contentLanguageCode, refreshCard]);
 
   const flushCollectionHints = useUserEventHints(userId, ["collections.changed","notes.changed"], (actualChange = true) => {
     // Revoke old shared note authority before an invalidation can wait behind a read.

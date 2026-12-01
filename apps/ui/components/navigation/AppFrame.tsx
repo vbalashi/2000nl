@@ -28,10 +28,12 @@ export type AppFrameProps = {
   onOpenSettings: AppUtilityNavProps["onOpenSettings"];
   children: React.ReactNode;
   diagnostics?: React.ReactNode;
+  assistantPanel?: React.ReactNode;
+  assistantOpen?: boolean;
   className?: string;
 };
 
-type AppHeaderProps = Omit<AppFrameProps, "children" | "diagnostics" | "className" | "immersive" | "blockedByOverlay">;
+type AppHeaderProps = Omit<AppFrameProps, "children" | "assistantPanel" | "assistantOpen" | "diagnostics" | "className" | "immersive" | "blockedByOverlay">;
 
 const primaryDestination = (destination: AppDestination) =>
   destination === "training" || destination === "library" || destination === "statistics"
@@ -92,10 +94,29 @@ export function AppFrame({
   className,
   children,
   diagnostics,
+  assistantPanel,
+  assistantOpen = false,
   immersive = false,
   blockedByOverlay = false,
   ...headerProps
 }: AppFrameProps) {
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  const mainRef = React.useRef<HTMLElement>(null);
+  React.useLayoutEffect(() => {
+    if (assistantOpen) {
+      const target = panelRef.current?.querySelector<HTMLButtonElement>("[data-card-header-close]") ?? panelRef.current;
+      target?.focus({ preventScroll: true });
+    }
+    const main = mainRef.current;
+    const narrow = matchMedia("(max-width: 700px)");
+    const update = () => main?.toggleAttribute("inert", assistantOpen && narrow.matches);
+    update();
+    narrow.addEventListener?.("change", update);
+    return () => {
+      narrow.removeEventListener?.("change", update);
+      main?.removeAttribute("inert");
+    };
+  }, [assistantOpen]);
   const [keyboardOpen, setKeyboardOpen] = React.useState(false);
   const [landscapePhone, setLandscapePhone] = React.useState(false);
   const frameRef = React.useRef<HTMLDivElement>(null);
@@ -156,7 +177,15 @@ export function AppFrame({
       <div className={`${practiceTheme.theme} ${styles.releaseSurface}`} data-colour-mode="app">
         <MaintenanceOrReleaseBanner language={headerProps.interfaceLanguage} />
       </div>
-      <main className={styles.content}>{children}</main>
+      <div className={styles.workspace}>
+        <main className={styles.content} ref={mainRef}>{children}</main>
+        {assistantPanel && <div id="global-assistant-panel" ref={panelRef} tabIndex={-1}
+          hidden={!assistantOpen} data-global-assistant="" data-colour-mode="app"
+          data-training-hotkeys-suspended={assistantOpen || undefined}
+          className={`${practiceTheme.theme} ${styles.assistantPane}`}>
+          {assistantPanel}
+        </div>}
+      </div>
       <div className={styles.tabBar} data-app-mobile-navigation="tabs">
         <AppDestinationNav
           variant="tabs"

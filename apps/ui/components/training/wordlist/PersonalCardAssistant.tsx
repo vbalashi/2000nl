@@ -43,7 +43,17 @@ import { assistantFeedbackSourcesLimit, assistantFeedbackSourceTextLimit,
 import reading from "@/components/practice/article/articleContent.module.css";
 import s from "./personalCardAssistant.module.css";
 export type { Suggestion } from "@/lib/platform/personalCardAssistantContract";
+type GlobalChat = {
+  active: boolean;
+  destinationLabel: string;
+  translationLanguage: string | null;
+  context: import("./GlobalAssistantContext").GlobalAssistantContext | null;
+  onSelect: (hit: SourceHit) => void;
+  onNote?: (entryId: string, text: string) => void;
+  actions?: React.ReactNode;
+};
 type Props = {
+  globalChat?: GlobalChat;
   discovery?: {chat:SearchChat;storageKey:string; startSearch:boolean; category:string; scope:string; onClear:()=>void; onSelect:(hit:SourceHit)=>void; onDraft:(snapshot:AssistantSnapshot)=>void};
   word: string;
   definition: string;
@@ -63,6 +73,9 @@ type Props = {
 };
 type Exchange = {
   question: string;
+  entryId?: string | null;
+  contextLabel?: string;
+  contextKey?: string;
   intent?: string;
   reply?: AssistantReply;
   error?: boolean;
@@ -114,6 +127,7 @@ function Conversation({
   onClose,
   onApply,
   discovery,
+  globalChat,
   allowances,
   onAllowancesChanged,
   onPremiumRequired,
@@ -125,6 +139,13 @@ function Conversation({
     partOfSpeech: null,
     senses: [{ definition, fields: [] }],
   };
+  const screen = globalChat?.context;
+  const visibleTarget = screen?.entryId
+    ? [screen.word, screen.ordinal && `${t.sense} ${screen.ordinal}`, screen.definition]
+    : [screen?.query, screen?.scope];
+  const contextLabel = visibleTarget.filter(Boolean).join(" · ") || globalChat?.destinationLabel;
+  const contextKey = globalChat ? JSON.stringify([globalChat.destinationLabel, globalChat.translationLanguage, screen ?? null]) : undefined;
+  const openSource = globalChat?.onSelect ?? discovery?.onSelect;
   const restored = discovery?.chat ?? session?.get(senseKey);
   const free = allowances?.premium === false ? allowances : null;
   const discoveryPrompt = discovery?.startSearch && word ? recovery.prompt + " «" + word + "»" : null;
@@ -152,6 +173,10 @@ function Conversation({
     onAllowancesChanged?.();
     openPremium("dictation");
   });
+  const cancelDictation = mic.cancel;
+  useEffect(() => {
+    if (globalChat?.active === false) cancelDictation();
+  }, [globalChat?.active, cancelDictation]);
   const [edges, setEdges] = useState({ top: false, bottom: false });
   const history = useRef<HTMLDivElement>(null),
     list = useRef<HTMLDivElement>(null),
@@ -238,7 +263,7 @@ function Conversation({
             ]
           : [],
     );
-    setTurns((old) => [...old, { question, intent, attempt }]);
+    setTurns((old) => [...old, { question, intent, attempt, entryId: screen?.entryId, contextLabel, contextKey }]);
     setAnchor(null);
     if (!retry) {
       setDraft("");
@@ -246,7 +271,7 @@ function Conversation({
     }
     setPending(true);
     try {
-      const headers = new Headers(requestReply ? undefined : await authenticatedJsonHeaders());
+      const headers = new Headers(requestReply ? undefined : await authenticatedJsonHeaders(userId));
       headers.set(allowanceOperationHeader, operation);
       headers.set(assistantAttemptHeader, attempt.attemptId);
       headers.set(assistantTraceHeader, attempt.traceId);
@@ -258,16 +283,22 @@ function Conversation({
         headers,
         signal: controller.signal,
         body: JSON.stringify({
-          word:discovery && !word ? question.slice(0,300) : word,
+          word:(discovery || globalChat) && !word ? question.slice(0,300) : word,
           definition,
           article: context,
           selectedOrdinal: ordinal,
           question,
           languageCode,
           interfaceLanguage,
-          intent: discovery ? intent ?? "find-meaning" : intent,
-          searchCategory:discovery?.category,
-          searchScope:discovery?.scope,
+          intent: (discovery || globalChat) ? intent ?? "find-meaning" : intent,
+          ...(globalChat ? {
+            surface: "global",
+            screenLabel: globalChat.destinationLabel,
+            screenContext: screen?.entryId ? { entryId: screen.entryId, translation: screen.translation, translationLanguage: globalChat.translationLanguage, ordinal: screen.ordinal } : undefined,
+            libraryScope: screen?.libraryScope,
+          } : {}),
+          searchCategory:screen?.searchCategory ?? discovery?.category,
+          searchScope:screen?.scope ?? discovery?.scope,
           history: conversation
             .slice(-8)
             .map((t) => ({ ...t, text: t.text.slice(0, 1500) })),
@@ -383,7 +414,7 @@ function Conversation({
         : "smooth",
     });
   }
-  const showStarter = !discovery && turns.length === 0 && !!word.trim();
+  const showStarter = !globalChat && !discovery && turns.length === 0 && !!word.trim();
   const promptTemplates = {
     check: t.check, fill: t.fill, example: t.addExample, synonym: t.suggestSynonym,
     reference: t.suggestReference, expression: t.suggestExpression, note: t.suggestNote,
@@ -414,7 +445,7 @@ function Conversation({
   }
 
   const renderedTurns = turns.map((turn, i) => {
-    const proposals = discovery ? [] : turn.reply?.suggestions ?? [];
+    const proposals = discovery || globalChat ? [] : turn.reply?.suggestions ?? [];
     const applicable = proposals.flatMap((proposal, index) => canApply(turn, proposal, index) ? [index] : []);
     const targets = applicable.map(index => {
       const proposal = proposals[index];
@@ -427,7 +458,7 @@ function Conversation({
     const terms = [discovery ? "" : word, draftWord ?? "", ...(turn.reply?.sources ?? []).map(source => source.word)];
     return <div key={i}>
       {(!turn.attempt || turn.attempt.traceId !== turns[i - 1]?.attempt?.traceId) &&
-        <p className={s.bubble}>{turn.question}</p>}
+        <div>{turn.contextLabel && <small>{turn.contextLabel}</small>}<p className={s.bubble}>{turn.question}</p></div>}
       {turn.reply && (
         <>
           {turn.reply.mode !== "provider" && (
@@ -440,12 +471,14 @@ function Conversation({
             </small>
           )}
           <AssistantMessage message={turn.reply.message} terms={terms} />
+          {globalChat?.onNote && turn.entryId && turn.entryId === screen?.entryId && !turn.reply.outOfScope &&
+            <button type="button" className={s.inlineAction} onClick={() => globalChat.onNote?.(turn.entryId!, turn.reply!.message)}>{catalog.features.personalNote.addReply}</button>}
           {!!turn.reply.sources?.length && (
             <div className={s.sources}>
               <small>{t.sources}</small>
               {turn.reply.sources.map((hit) => (
                 <div key={hit.entryId}>
-                  {discovery ? <button type="button" className={s.sourceLink} onClick={()=>discovery.onSelect(hit)}>{hit.word}</button> : <strong>{hit.word}</strong>} · {hit.dictionary}
+                  {openSource ? <button type="button" className={s.sourceLink} onClick={()=>openSource(hit)}>{hit.word}</button> : <strong>{hit.word}</strong>} · {hit.dictionary}
                   <p lang={languageCode}>{hit.definition}</p>
                   {hit.example && <p lang={languageCode}><i>{hit.example}</i></p>}
                 </div>
@@ -509,7 +542,7 @@ function Conversation({
         </>
       )}
       {turn.reply?.feedback && (
-        <AssistantReplyFeedback replyRef={turn.reply.feedback.ref}
+        <AssistantReplyFeedback active={globalChat?.active} replyRef={turn.reply.feedback.ref}
           locale={interfaceLanguage} savedVote={turn.feedbackVote}
           getHistory={() => turns.flatMap<AssistantFeedbackExchange>(item => {
             const shared = { question: item.question, intent: item.intent, ...item.attempt };
@@ -535,7 +568,7 @@ function Conversation({
       {turn.error && (!turn.attempt || turn.attempt.traceId !== turns[i + 1]?.attempt?.traceId) && (
         <>
           <p role="alert">{turn.alreadyProcessed ? payment.operationAlreadyProcessed : t.error}</p>
-          {i === turns.length - 1 && !turn.alreadyProcessed && (
+          {i === turns.length - 1 && !turn.alreadyProcessed && (!globalChat || turn.contextKey === contextKey) && (
             <ActionButton
               disabled={pending || mic.status !== "idle"}
               onClick={() => void ask(turn.question, turn.intent, true)}
@@ -561,15 +594,15 @@ function Conversation({
       <header className={s.header}>
         <h3>
           <Sparkles size={16} />
-          {discovery ? recovery.chat : t.title}
+          {globalChat || discovery ? recovery.chat : t.title}
         </h3>
         <div className={s.headerActions}>
-          {discovery && (turns.length > 0 || draft) && (
+          {(globalChat || discovery) && (turns.length > 0 || draft) && (
             <button type="button" className={s.inlineAction} disabled={pending} onClick={() => {
               setTurns([]);
               setDraft("");
               setDraftIntent(undefined);
-              discovery.onClear();
+              discovery?.onClear();
               composer.current?.focus();
             }}>{recovery.clearChat}</button>
           )}
@@ -577,9 +610,10 @@ function Conversation({
         </div>
       </header>
       <p className={s.context}>
-        {discovery ? [word,discovery.scope].filter(Boolean).join(" · ") : <>{word || t.word} · {t.sense} {ordinal} · {definition || t.noDef}</>}
+        {globalChat ? contextLabel : discovery ? [word,discovery.scope].filter(Boolean).join(" · ") : <>{word || t.word} · {t.sense} {ordinal} · {definition || t.noDef}</>}
       </p>
-      {!discovery && <details className={s.articleContext}>
+      {globalChat?.actions}
+      {!globalChat && !discovery && <details className={s.articleContext}>
         <summary>
           {t.context} · {context.senses.length}
         </summary>
@@ -710,7 +744,7 @@ function Conversation({
           }}
           leadingAction={(
             <>
-              {!discovery && <IconAction
+              {!globalChat && !discovery && <IconAction
                 label={t.scenarios}
                 aria-expanded={!!anchor}
                 aria-haspopup="menu"
@@ -744,7 +778,7 @@ function Conversation({
             </>
           )}
         >
-          {!pending && !draft && mic.status === "idle" && composerPrompts.length > 0 && (
+          {!globalChat && !pending && !draft && mic.status === "idle" && composerPrompts.length > 0 && (
           <div className={s.composerPrompts}>
             {composerPrompts.map(({ label, intent }) => (
               <ActionButton key={intent} className={s.promptChip}

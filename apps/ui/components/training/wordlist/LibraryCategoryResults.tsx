@@ -40,7 +40,7 @@ export function LibraryCategoryResults({ emptyResult, hasMatchingDraft = false, 
   hasMatchingDraft?:boolean;
   emptyResult?:React.ReactNode;
   onWordResults?: (results: LibraryHeadwordGroupResult[]) => void;
-  onAuthorizationReset?: () => void;
+  onAuthorizationReset?: (reason?: "search-start") => void;
   onSearchComplete?: () => void;
   onWordCount?: (count:number|null)=>void;
   bulkSelected?: ReadonlySet<string>;bulkAll?:boolean;bulkExcludedCount?:number;
@@ -101,7 +101,7 @@ export function LibraryCategoryResults({ emptyResult, hasMatchingDraft = false, 
       });
     } else {
       observers.current.onWordResults?.([]);
-      if (!onlyQueryChanged) observers.current.onAuthorizationReset?.();
+      if (!onlyQueryChanged) observers.current.onAuthorizationReset?.("search-start");
       setCategories({});
       setWords({});
     }

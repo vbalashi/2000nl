@@ -121,6 +121,10 @@ import { TrainingMoreSenseCardV2Session } from "./library-v2/LibrarySenseCardV2S
 import type { FooterStatsProps } from "./FooterStats";
 import { HotkeyDialog } from "./HotkeyDialog";
 import { areTrainingHotkeysSuspended } from "./trainingHotkeys";
+import { GlobalAssistantContextProvider, useGlobalAssistantContext } from "./wordlist/GlobalAssistantContext";
+import { GlobalAssistantPanel } from "./wordlist/GlobalAssistantPanel";
+import { AssistantLauncherContext } from "@/components/navigation/AppUtilityNav";
+import { appDestinationLabel } from "@/components/navigation/AppDestinationNav";
 import { AppFrame } from "@/components/navigation/AppFrame";
 import { DevDatabaseWarning } from "@/components/DevDatabaseWarning";
 import { LibraryDestination } from "@/components/navigation/LibraryDestination";
@@ -193,7 +197,9 @@ export function TrainingScreen(props: Props) {
     <ReadingPreferencesProvider userId={props.user.id}>
       <TrainingInteractionPreferencesProvider userId={props.user.id}><AccountPracticeAppearanceProvider userId={props.user.id}>
         <AccountCardSpacingProvider userId={props.user.id}><AccountPresentationReady language={props.startupSnapshot?.interfaceLanguage}><AccountMaterialProvider userId={props.user.id}>
-          <TrainingScreenContent {...props} />
+          <GlobalAssistantContextProvider key={props.user.id}>
+            <TrainingScreenContent {...props} />
+          </GlobalAssistantContextProvider>
         </AccountMaterialProvider></AccountPresentationReady></AccountCardSpacingProvider>
       </AccountPracticeAppearanceProvider></TrainingInteractionPreferencesProvider>
     </ReadingPreferencesProvider>
@@ -516,6 +522,20 @@ function TrainingScreenContent({
     trainingGuard?: import("./library-v2/trainingArticleGuard").TrainingArticleGuard;
     currentCard?: import("@/lib/platform/trainingCurrentCardClient").CurrentTrainingCardContext;
   } | null>(null);
+  const libraryAssistantContext = useGlobalAssistantContext();
+  const assistantContext = destination === "library" ? libraryAssistantContext : null;
+  const [assistantVisibility, setAssistantVisibility] = useState<"unused" | "open" | "closed">("unused");
+  const assistantOpen = assistantVisibility === "open";
+  const assistantOpener = useRef<HTMLButtonElement | null>(null);
+  const closeAssistant = () => {
+    setAssistantVisibility("closed");
+    requestAnimationFrame(() => {
+      const opener = assistantOpener.current;
+      const visibleLauncher = opener?.getClientRects().length ? opener :
+        document.querySelector<HTMLButtonElement>('[data-app-header] [data-tour="global-assistant"]');
+      visibleLauncher?.focus({ preventScroll: true });
+    });
+  };
   const [detailInitialGroup, setDetailInitialGroup] =
     useState<PlatformHeadwordGroupV2 | null>(null);
   const [onboardingNavigation,setOnboardingNavigation]=useState(0);
@@ -2234,7 +2254,7 @@ function TrainingScreenContent({
         ? { kind: "status", message: nextCardOverrideNotice }
         : null;
   const appRelease = useAppRelease(user.id, navigationBlocked || (hasResumableSession && v2SessionLayoutVisible) || trainingPilot.status === "preparing", onboardingLang);
-  const studyTimeEnabled = destination === "training" && !detailsOpen && !showHotkeys && !showLanguageSelection && !navigationBlocked && !loadingWord && !sessionAuthorityChecking;
+  const studyTimeEnabled = destination === "training" && !assistantOpen && !detailsOpen && !showHotkeys && !showLanguageSelection && !navigationBlocked && !loadingWord && !sessionAuthorityChecking;
   const [premiumEntry, setPremiumEntry] = useState<"checking" | "onboarding" | "settings" | "assistant" | "dictation" | "personalMeanings" | "training" | null>(null);
   const sawOnboardingOffer = useRef(false);
   const premiumOpener = useRef<HTMLElement | null>(null);
@@ -2325,7 +2345,41 @@ function TrainingScreenContent({
       interfaceLanguage={onboardingLang}
     >
     <AppReleaseContext.Provider value={appRelease}>
+    <AssistantLauncherContext.Provider value={{
+      open: assistantOpen,
+      toggle: opener => {
+        if (assistantOpen) closeAssistant();
+        else {
+          assistantOpener.current = opener;
+          setAssistantVisibility("open");
+        }
+      },
+    }}>
     <AppFrame
+      assistantOpen={assistantOpen}
+      assistantPanel={assistantVisibility !== "unused" && (
+        <GlobalAssistantPanel active={assistantOpen} userId={user.id} interfaceLanguage={onboardingLang}
+          destinationLabel={appDestinationLabel(onboardingLang, destination)}
+          translationLanguage={translationLang === "off" ? null : translationLang}
+          languageCode={assistantContext?.languageCode ?? currentTrainingLanguage}
+          context={assistantContext}
+          onSelect={(hit, languageCode) => {
+            if (navigationBlocked || navigationGuardBlocked) return;
+            setHistoryMeaningIntent({
+              key: crypto.randomUUID(), ownerId: user.id, entryId: hit.entryId, headword: hit.word,
+              contentLanguageCode: languageCode,
+              preserveSearch: assistantContext?.languageCode === languageCode,
+            });
+            onRequestDestination("library");
+            if (window.matchMedia("(max-width: 700px)").matches) closeAssistant();
+          }}
+          onClose={closeAssistant}
+          onPremiumRequired={(opener, feature) => {
+            premiumOpener.current = opener ?? null;
+            setPremiumEntry(feature === "dictation" ? "dictation" : "assistant");
+          }}
+        />
+      )}
       diagnostics={process.env.NODE_ENV === "development" ? <DevDatabaseWarning /> : undefined}
       activeDestination={destination}
       interfaceLanguage={onboardingLang}
@@ -2675,6 +2729,7 @@ function TrainingScreenContent({
         onSignOut={handleSignOut}
       />
     </AppFrame>
+    </AssistantLauncherContext.Provider>
     {premiumOpen && <PremiumOffer language={onboardingLang} entry={premiumEntry} onDismiss={() => {
       if (premiumEntry === "onboarding") {
         premiumOpener.current = trainingDestinationRef.current;

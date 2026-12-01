@@ -155,7 +155,16 @@
   justify-content: flex-end;
 }
 
+.workspace {
+  display: flex;
+  flex: 1;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+}
+
 .content {
+  min-width: 0;
   overflow: hidden;
   display: flex;
   min-height: 0;
@@ -305,3 +314,32 @@
 }
 .portraitPrompt svg { width: 40px; height: 40px; }
 
+
+.assistantLauncher {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  color: var(--app-frame-ink);
+}
+.assistantLauncher:hover, .assistantLauncher[aria-expanded="true"] { background: var(--app-frame-control-surface); }
+.assistantLauncher:focus-visible { outline: 2px solid var(--practice-focus); }
+.frame .immersiveAssistant { display: none; }
+.assistantPane {
+  flex: 0 0 clamp(300px, 30vw, 430px);
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+  border-inline-start: 1px solid var(--app-frame-line);
+  background: var(--practice-canvas);
+  color: var(--practice-text);
+}
+@media (max-width: 700px) {
+  .assistantLauncher { width: 36px; height: 36px; }
+  .workspace:has(.assistantPane:not([hidden])) > .content { isolation: isolate; }
+  .assistantPane { position: absolute; inset: 0; z-index: 45; border: 0; }
+}
+@media (max-width: 700px), (max-width: 1024px) and (max-height: 500px) {
+  .frame[data-immersive="true"] .immersiveAssistant { display: inline-flex; }
+}

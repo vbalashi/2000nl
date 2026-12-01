@@ -274,3 +274,9 @@
   border-radius: 999px;
   background: var(--practice-surface-subtle);
 }
+
+.globalNote {
+  max-height: 45%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

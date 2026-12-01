@@ -1,3 +1,4 @@
+import { parseLibrarySelection, EMPTY_LIBRARY_ENTRY_FILTERS } from "@/lib/platform/librarySearchScope";
 import { observeAssistantReply } from "@/lib/platform/assistantAttemptMonitoring";
 import { readAssistantPolicy } from "@/lib/platform/assistantPolicy";
 import { readAssistantAccess, withAssistantAllowance } from "@/lib/platform/assistantAccess";
@@ -188,6 +189,9 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
     const ref = issueAssistantFeedbackRef(accountId, feedbackJourney, language);
     return jsonNoStore(ref ? { ...reply, feedback: { ref, journey: feedbackJourney } } : reply);
   };
+  const libraryScope = parseLibrarySelection(body.libraryScope === undefined ? {} : body.libraryScope);
+  if (!libraryScope) return jsonNoStore({ error: "invalid_library_scope" }, 400);
+  const { dictionaryIds, filters, material } = libraryScope;
   async function lookup(
     query: string,
     group: "definitions" | "headwords" | "examples",
@@ -200,9 +204,9 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
         p_user_id: accountId,
         p_query: query,
         p_language_code: language,
-        p_dictionary_ids: null,
-        p_filters: { parts: [], article: null },
-        p_material: null,
+        p_dictionary_ids: dictionaryIds,
+        p_filters: filters ?? EMPTY_LIBRARY_ENTRY_FILTERS,
+        p_material: material ?? null,
         p_group: group,
         p_limit: 6,
         p_cursor: null,
@@ -320,12 +324,20 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
   } catch {
     return jsonNoStore({ error: "assistant_unavailable" }, 503);
   }
+  const globalChat = body.surface === "global";
+  const screen = record(body.screenContext);
+  const selectedMeaning = globalChat && typeof screen.entryId === "string" ? {
+    entryId: bounded(screen.entryId, 64),
+    ordinal: Number.isSafeInteger(screen.ordinal) ? screen.ordinal : null,
+    word, definition, translationLanguage: bounded(screen.translationLanguage, 20), displayedTranslation: bounded(screen.translation, 8000),
+  } : null;
   const messages: Record<string, unknown>[] = [
     {
       role: "system",
       content: instructions + `
 
 Application response contract. Follow these output rules if earlier instructions differ.
+${globalChat ? "This is the application's general vocabulary chat. screenLabel identifies the current screen. selectedMeaning identifies its currently open meaning. When selectedMeaning is null, no meaning is selected on the current screen. Ask which word the learner means if the reference is unclear. Use it for follow-up questions about this word or its displayed translation, even when earlier turns discussed a different meaning. Explain translations in the conversational response. For a new search use the search tool and return confirmed matches. Do not claim to save a note. The learner can add a reply to the selected meaning's personal note in the interface." : ""}
 When the learner asks to find a usable word for a description, draft a card, fill it, or revise a field, include applicable structured suggestions in this very reply whenever the intended meaning or change is clear. Infer this intent from the learner's conversational wording and earlier turns. A definition, example, or correction mentioned in the message must also appear in suggestions when it is the content being proposed for the card. For a targeted revision, include just the fields being changed.
 For intent draft-in-editor or draft-from-search, use the meaning discussed in this conversation to prepare a new card. For a new card return cardDraft:true, with one headword (omit it if the editor already has one), one definition, at least one example, and one partOfSpeech using ${VOCABULARY_PARTS.map(part => part.code).join(", ")} or expression for a phrase, idiom or proverb. Include {kind:"nounArticle",text:"de"} or {kind:"nounArticle",text:"het"} for a Dutch noun, in a separate field. The noun headword is the lemma without its leading article. If the intended meaning is materially ambiguous or there is too little meaningful input to tell, set needsClarification:true, ask one focused question about what is missing, and leave suggestions empty. If only part of the request is unrelated, help with the vocabulary part. Leave suggestions empty for pure explanation or comparison.
 For explicit intent example, partOfSpeech, or nounArticle, use the current card as context. Add an example for intent example. Whenever you propose a Dutch noun or classify a Dutch card as a noun, return its nounArticle alongside it, including on partial or targeted proposals. Use the existing article only if it still fits the noun and sense.
@@ -338,6 +350,7 @@ Use the request language (learning language) in the card fields. Use replyLangua
       role: "user",
       content: JSON.stringify({
         word,
+        ...(globalChat ? {selectedMeaning, screenLabel: bounded(body.screenLabel, 250)} : {}),
         ...(discovery ? {searchCategory:originalGroup,originalHits,scope:bounded(body.searchScope,250)} : {article,selectedOrdinal}),
         intent: compare ? "compare-all-meanings" : body.intent,
         definition,

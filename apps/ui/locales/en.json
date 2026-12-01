@@ -1382,6 +1382,7 @@
       "out": "Sign out"
     },
     "personalNote": {
+      "addReply": "Add reply to my note",
       "title": "My note",
       "conflict": "Your note changed elsewhere. Compare before saving.",
       "current": "Current saved note",
