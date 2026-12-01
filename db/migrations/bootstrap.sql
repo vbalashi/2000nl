@@ -123,3 +123,4 @@
 \i db/migrations/416_multilingual_free_training.sql
 \i db/migrations/417_training_source_language.sql
 \i db/migrations/418_library_source_language.sql
+\i db/migrations/419_paddle_live_repurchase.sql

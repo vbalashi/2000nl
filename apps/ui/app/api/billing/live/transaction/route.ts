@@ -65,9 +65,10 @@ export async function POST(request: Request) {
       if (route === "website" && !website) return jsonNoStore({ error: "checkout_route_unavailable" }, 503);
       const claimId = randomUUID();
       const claimRoutine = process.env.DEPLOYMENT_ENV === "production"
-        ? "claim_enabled_paddle_live_checkout_v1" : "claim_paddle_live_checkout";
+        ? "claim_enabled_paddle_live_checkout_v2" : "claim_paddle_live_checkout_v2";
       const claim = await service.supabase.rpc(claimRoutine, {
         p_user: auth.user.id, p_claim: claimId, p_plan: body.plan, p_price: checkoutConfig.prices[body.plan],
+        p_canceled_subscription: snapshot.subscriptionId,
       });
       if (claim.error || !claim.data) return jsonNoStore({ error: "live_fulfillment_unavailable" }, 503);
       if (claim.data.status === "disabled") return jsonNoStore({ error: "checkout_unavailable" }, 404);
