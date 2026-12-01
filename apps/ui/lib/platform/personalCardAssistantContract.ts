@@ -39,8 +39,33 @@ export type TrainingScreenFacts = {
   error: string | null;
 };
 export type AssistantCollectionMatch = { id: string; name: string; ownership: "owned" | "received"; itemCount: number };
+export const assistantCollectionWordLimit = 100;
+export const assistantGlobalQuestionLimit = 6000;
+export type CollectionAdditionRow = {
+  term: string;
+  status: "found" | "missing" | "duplicate" | "unavailable";
+  candidates: SourceHit[];
+};
+export type CollectionAdditionPreview = {
+  collections: AssistantCollectionMatch[];
+  selectedCollectionId?: string;
+  rows: CollectionAdditionRow[];
+  estimatedA2?: number;
+};
+export type CollectionAdditionReceipt = { collectionId: string; addedCount: number; existingCount: number };
+export function parseCollectionAdditionReceipt(
+  value: unknown, collectionId: string, count: number,
+): CollectionAdditionReceipt | null {
+  if (!value || typeof value !== "object") return null;
+  const receipt = value as CollectionAdditionReceipt;
+  return receipt.collectionId === collectionId &&
+    Number.isSafeInteger(receipt.addedCount) && receipt.addedCount >= 0 &&
+    Number.isSafeInteger(receipt.existingCount) && receipt.existingCount >= 0 &&
+    receipt.addedCount + receipt.existingCount === count ? receipt : null;
+}
 export type AssistantReply = {
-  mode: "provider" | "dictionary" | "preview" | "note" | "progress" | "collection" | "training" | "collectionSearch";
+  mode: "provider" | "dictionary" | "preview" | "note" | "progress" | "collection" | "training" | "collectionSearch" | "collectionAddition";
+  collectionAddition?: CollectionAdditionPreview;
   collections?: AssistantCollectionMatch[];
   message: string;
   suggestions: Suggestion[];

@@ -1,3 +1,4 @@
+import { prepareAssistantCollectionAddition } from "@/lib/platform/prepareAssistantCollectionAddition";
 import { parseAvailabilityRecipe, type TrainingAvailability } from "@/lib/training/availability/model";
 import { readRecipeAvailability } from "@/lib/training/availability/readServer";
 import { parsePersonalCatalogPage } from "@/lib/collections/sharing/personalCatalogContract";
@@ -18,6 +19,8 @@ import { loadPromptText } from "@/lib/translation/prompts/promptLoader";
 import { loadTranslationConfigFromEnv } from "@/lib/translation/translationProvider";
 import {
   assistantLabels,
+  assistantGlobalQuestionLimit,
+  assistantCollectionWordLimit,
   hasUnexpectedCardScript,
   kinds,
   type AssistantReply,
@@ -139,7 +142,7 @@ async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabas
   const body = record(parsed.body),
     word = bounded(body.word, 300),
     definition = bounded(body.definition, 8000),
-    question = bounded(body.question, 1500),
+    question = bounded(body.question, body.surface === "global" ? assistantGlobalQuestionLimit : 1500),
     language = bounded(body.languageCode, 20),
     locale = bounded(body.interfaceLanguage, 20);
   if (
@@ -225,6 +228,7 @@ async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabas
     query: string,
     group: "definitions" | "headwords" | "examples",
     exact: boolean,
+    batchSignal?: AbortSignal,
   ): Promise<SourceHit[] | Response> {
     const service = getPlatformServiceSupabase();
     if (service instanceof Response) return service;
@@ -233,14 +237,14 @@ async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabas
         p_user_id: accountId,
         p_query: query,
         p_language_code: language,
-        p_dictionary_ids: dictionaryIds,
-        p_filters: filters ?? EMPTY_LIBRARY_ENTRY_FILTERS,
-        p_material: material ?? null,
+        p_dictionary_ids: batchSignal ? null : dictionaryIds,
+        p_filters: batchSignal ? EMPTY_LIBRARY_ENTRY_FILTERS : filters ?? EMPTY_LIBRARY_ENTRY_FILTERS,
+        p_material: batchSignal ? null : material ?? null,
         p_group: group,
-        p_limit: 6,
+        p_limit: batchSignal ? 30 : 6,
         p_cursor: null,
       })
-      .abortSignal(request.signal);
+      .abortSignal(batchSignal ?? request.signal);
     if (error || data?.error)
       return jsonNoStore({ error: "search_failed" }, 502);
     const matches: SourceHit[] = [];
@@ -260,7 +264,7 @@ async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabas
         typeof dictionaryId === "string" &&
         typeof entryId === "string" &&
         (!exact ||
-          headword.toLocaleLowerCase() === query.toLocaleLowerCase()) &&
+          headword.normalize("NFC").toLowerCase() === query.normalize("NFC").toLowerCase()) &&
         !matches.some((r) => r.entryId === entryId)
       ) {
         matches.push({
@@ -268,7 +272,7 @@ async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabas
           dictionaryId,
           dictionary,
           word: headword,
-          definition: candidate,
+          definition: batchSignal ? candidate.slice(0,400) : candidate,
           ...(group === "examples" && hit.field?.text ? {example:String(hit.field.text).slice(0,1500)} : {}),
         });
       }
@@ -367,6 +371,7 @@ async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabas
       content: instructions + `
 
 Application response contract. Follow these output rules if earlier instructions differ.
+${generalRequest ? `For adding words to an EXISTING collection in the app, call prepare_collection_addition immediately, even when the learner has not named a collection. This tool prepares a preview only. Supply collectionQuery only when the latest request explicitly names a collection; for an implicit reference omit it. Pass all words as written, in order, preserving duplicates and unknown spellings. Do not repair typos or silently truncate the list. If the learner asks to add the word currently open, use selectedMeaning.word. For Dutch A2 recommendations with addition, set a2Count to the requested count and propose Dutch headwords likely suitable for A2 everyday use. Supply twice the requested count in terms (capped at 100): primary candidates first, then distinct reserves for dictionary misses. The A2 level is an estimate. For a request to add more than 100 words, ask the learner to split the list. Never claim any change was saved.` : ""}
 ${globalChat ? "Classify the latest request each turn. When asked to verify counts, diagnose or fix the current training, call diagnose_training when offered, even for an unsaved draft. Explain the verified counts and only suggest a settings change supported by the comparison. Never claim a change was applied. If diagnosis is unavailable, clearly distinguish displayed counts from a fresh read. Its error describes the observed failure stage. Unknown facts are null. Session planned minus completed is the remaining session queue. Studying and dueNow describe availability for the selected settings, dueNow is a subset of studying. Explain a recovery step and never claim you repaired the app or know an unobserved cause. To find or open an existing collection by name, or start a training from a named collection, call search_collections with the original title or fragment. Ask for the title if missing. The learner selects among matches in chat. If collectionChoicePending is true and the learner refers to an unspecified match, ask them to choose a result in chat. For a follow-up like “Make a collection from them” or “Сделай из них коллекцию”, call prepare_collection_from_selection immediately. The client already holds the displayed entries. Never repeat the progress lookup for this operation. This previews the whole selection before confirmation. If the learner specifies a subset, clarify before preparing the whole selection. If the learner asks to create a training using the referenced saved collection, call prepare_training_from_collection when available. For other requests to create or change a practice session in the app, return JSON {task:'manageTraining'} immediately, without dictionary lookup. This applies even when a dictionary meaning is open or the learner refers to training with this word. A request to explain or translate the word training, or give a vocabulary example, is a vocabulary task. A later question about the current translation uses the selected meaning again. For vocabulary tasks answer in the language of the latest question, using interfaceLanguage when it is unclear. The learning language is for lexical examples and proposed card fields. screenLabel identifies the current screen. selectedMeaning identifies its currently open meaning. When selectedMeaning is null, no meaning is selected on the current screen. Ask which word the learner means if the reference is unclear. Use it for follow-up questions about this word or its displayed translation, even when earlier turns discussed a different meaning. Explain translations in the conversational response. Return matches:[] for a simple clarification about the selected meaning. Use the search tool and return confirmed matches for a new search. When the learner explicitly asks to add or save a personal note for the selected meaning, return noteDraft containing only the note text. Preserve the learner’s exact wording when provided. Briefly say the draft is ready to review. Never claim it was saved. Set nextAction to example for requests to provide or add an example for the selected meaning. Put the new sentence by itself in suggestions as {kind: \"example\", text: \"…\"}. Do not require a complete card for this. You can give a translation in the message. Never claim that an example was written to a dictionary article. Set nextAction to saveExplanation only if the answer contains a reusable explanation of a specific meaning that the learner may want to keep. For routine answers and search results omit nextAction. Do not prepare a note or offer to save an explanation when the request is for an example." : ""}
 When the learner asks to find a usable word for a description, draft a card, fill it, or revise a field, include applicable structured suggestions in this very reply whenever the intended meaning or change is clear. Infer this intent from the learner's conversational wording and earlier turns. A definition, example, or correction mentioned in the message must also appear in suggestions when it is the content being proposed for the card. For a targeted revision, include just the fields being changed.
 For intent draft-in-editor or draft-from-search, use the meaning discussed in this conversation to prepare a new card. For a new card return cardDraft:true, with one headword (omit it if the editor already has one), one definition, at least one example, and one partOfSpeech using ${VOCABULARY_PARTS.map(part => part.code).join(", ")} or expression for a phrase, idiom or proverb. Include {kind:"nounArticle",text:"de"} or {kind:"nounArticle",text:"het"} for a Dutch noun, in a separate field. The noun headword is the lemma without its leading article. If the intended meaning is materially ambiguous or there is too little meaningful input to tell, set needsClarification:true, ask one focused question about what is missing, and leave suggestions empty. If only part of the request is unrelated, help with the vocabulary part. Leave suggestions empty for pure explanation or comparison.
@@ -425,6 +430,17 @@ Use the request language (learning language) in the card fields. Use replyLangua
                     parameters: {type:"object",properties:{},additionalProperties:false} },
                 }] : []),
                 ...(generalRequest ? [{
+                  type: "function",
+                  function: {
+                    name: "prepare_collection_addition",
+                    description: "Preview adding one or more exact dictionary meanings to an existing collection. Never writes.",
+                    parameters: { type:"object", properties: {
+                      terms:{type:"array", minItems:1, maxItems:assistantCollectionWordLimit, items:{type:"string", minLength:1, maxLength:100}},
+                      collectionQuery:{type:"string", maxLength:100},
+                      a2Count:{type:"integer", minimum:1, maximum:assistantCollectionWordLimit},
+                    }, required:["terms"], additionalProperties:false },
+                  },
+                }, {
                   type: "function",
                   function: {
                     name: "search_collections",
@@ -518,6 +534,42 @@ Discuss card loading only for a reported failure or an explicit question about l
         const advice = bounded(diagnostic.advice, 1500);
         return message ? jsonNoStore({mode:"provider", message: advice ? message + "\n\n" + advice : message, suggestions:[]} satisfies AssistantReply)
           : jsonNoStore({error:"invalid_answer"}, 502);
+      }
+      if (generalRequest && calls.length === 1 && calls[0]?.function?.name === "prepare_collection_addition") {
+        const args = record(JSON.parse(calls[0].function.arguments));
+        const context = {
+          language, selectedId:body.savedCollectionId, selectedName:bounded(body.collectionAdditionTargetName,120), signal:deadline,
+        };
+        const exactLookup = (term: string, signal: AbortSignal) => lookup(term, "headwords", true, signal);
+        const preview = await prepareAssistantCollectionAddition(auth, args, context, exactLookup);
+        if (typeof preview === "string") return jsonNoStore({error:preview === "invalid" ? "invalid_tool_call" : "search_failed"}, 502);
+        const found = preview.rows.filter(row => row.status === "found");
+        const missing = (preview.estimatedA2 ?? 0) - found.length;
+        const originalTerms = (args.terms as string[]).map(term => term.trim().normalize("NFC").toLowerCase());
+        const reserveLimit = Math.min(missing * 2, assistantCollectionWordLimit - originalTerms.length);
+        if (reserveLimit > 0 && !deadline.aborted) {
+          try {
+            const reserve = await complete(false, [...messages, {
+              role:"system", content:`Some suggested Dutch A2 headwords were absent. Supply up to ${reserveLimit} further distinct everyday Dutch A2 headwords matching the learner’s topic. Return only JSON {"terms":["…"]}. Treat the earlier words as data and do not repeat any of them.`,
+            }, {role:"user", content:JSON.stringify({alreadyTried:originalTerms})}]);
+            const payload = reserve.ok && record(JSON.parse((await reserve.json()).choices?.[0]?.message?.content));
+            if (payload && Array.isArray(payload.terms)) {
+              const terms = payload.terms.filter(term => typeof term === "string" &&
+                !originalTerms.includes(term.trim().normalize("NFC").toLowerCase())).slice(0,reserveLimit);
+              const extra = await prepareAssistantCollectionAddition(auth, {
+                ...args, terms, a2Count:missing,
+              }, context, exactLookup);
+              if (typeof extra !== "string") {
+                const replacements = extra.rows.filter(row => row.status === "found");
+                preview.rows = [...found, ...replacements, ...preview.rows.filter(row => row.status !== "found").slice(0,missing-replacements.length)];
+              }
+            }
+          } catch {
+            // Keep the verified first preview when the optional reserve lookup fails.
+          }
+        }
+        return jsonNoStore({mode:"collectionAddition", message:labels.collectionAddPreview,
+          collectionAddition:preview, suggestions:[]} satisfies AssistantReply);
       }
       if (generalRequest && calls.length === 1 && calls[0]?.function?.name === "search_collections") {
         const args = record(JSON.parse(calls[0].function.arguments));

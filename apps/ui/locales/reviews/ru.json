@@ -2152,5 +2152,21 @@
   "features.personalAssistant.collectionMatches": {"source":"Matching collections","translationHash":"d7fc6eefd2287b5b75a6db081f32d4db1c7592f7a0df21d4b946ffa0491485d0"},
   "features.personalAssistant.collectionSearchLimit": {"source":"Showing the first 10 collections. Narrow the name to find more.","translationHash":"88ccb1818e95c91637d8dadf6eaa342d2c7cf4a2f6b64beae4f14d9a42bfb99d"},
   "features.trainingSetup.cardLookupFailed": {"source":"A card was selected, but its content could not be loaded.","translationHash":"fc1dfcff21a2d75d57a1215fde81858425985f774ce82c72c417681251d2e2fd"},
-  "features.trainingSetup.chooseDictionaryOrCollection": {"source":"Choose a dictionary or collection","translationHash":"b767efcae4aa633e3d27d89324f22c908ce26688525aebe77b7e95cf3c660eca"}
+  "features.trainingSetup.chooseDictionaryOrCollection": {"source":"Choose a dictionary or collection","translationHash":"b767efcae4aa633e3d27d89324f22c908ce26688525aebe77b7e95cf3c660eca"},
+  "features.personalAssistant.collectionAddPreview": {"source":"Review the meanings before adding them to a collection.","translationHash":"ec65a2304f8d255697b56f830663c09e792af2acba8530904a66b2ccd689445e"},
+  "features.personalAssistant.collectionAddEstimated": {"source":"A2 is the assistant’s estimate for these Dutch words.","translationHash":"6cc9b121b77af7be3b420f4bf76dad53f8fa7b49979f6ffbd2b1a50a7192191b"},
+  "features.personalAssistant.collectionAddReceipt": {"source":"Added {added} · Already in the collection {existing}","translationHash":"2444e826b21a0fa192a6dc8bb26c020b738d27c6354a7c7df5ba0f1fbff01031"},
+  "features.personalAssistant.collectionAddChooseTarget": {"source":"Choose a collection","translationHash":"2d7e41145fce2cc1860def8ef2d5ba79e91ff043d807b27ea48a45712a24a28e"},
+  "features.personalAssistant.collectionAddReadOnly": {"source":"You can open received collections in the library. To add meanings, choose a collection you own.","translationHash":"91db9d280d755c12d5efc8cd86cb9fcbb2b311b5c8256f8ff01d01c2ece72bc2"},
+  "features.personalAssistant.collectionAddNoTarget": {"source":"No matching collection. Send the request again with the collection name.","translationHash":"1d0c0e98cbbaa56cbf5a04f5a0fb7198a2ed6c5dca005faeaa81cdd1bc5ab9ae"},
+  "features.personalAssistant.collectionAddMisses": {"source":"Not found {missing} · Could not check {unavailable}","translationHash":"893c13af323a348b5be1a3609681a49be92415df60c932b2ccb314173aa7b54a"},
+  "features.personalAssistant.collectionAddRetrySearch": {"source":"Send the request again to retry the lookup.","translationHash":"d34627e4f1ae148bbc9a485e278c9b7e90e0be0fd728c9b925577c5ce05eb2eb"},
+  "features.personalAssistant.collectionAddDetails": {"source":"Selected {ready} · Repeats {duplicates} · To choose {unresolved} · Skipped {skipped}","translationHash":"390ecb5d8aecadd4a0482e0283dd36ab15734f9898321547d30b9fed0f387121"},
+  "features.personalAssistant.collectionAddMissing": {"source":"Not found","translationHash":"a1ee42257dc34b98df2468d9441a0675e01d2473dbf2611232e51a0ab19bc624"},
+  "features.personalAssistant.collectionAddDuplicate": {"source":"Repeated in the list","translationHash":"16154605944d456fbb802eb5faf0f7ea2cc54c1dfb75e712e2aa51c96588a97b"},
+  "features.personalAssistant.collectionAddUnavailable": {"source":"Could not check","translationHash":"41638a117b87419fe7974637fc4f141839c320b1b7c4698ebaa70b1ddc7d5547"},
+  "features.personalAssistant.collectionAddChooseMeaning": {"source":"Choose a meaning for {word}","translationHash":"9c6a0b3e066511f3524e5dafcff3035c3f08cdace4895b92b6a551cc772d4969"},
+  "features.personalAssistant.collectionAddSkip": {"source":"Skip this word","translationHash":"846fba61763904ac519aba1bd220ff42d677bb90a320458f98aaa0456b2ee8c8"},
+  "features.personalAssistant.collectionAddConfirm": {"source":"Add to collection","translationHash":"73db7dff7c8d91846dbfa37f6c3667c87f8329649c9ae5ad860d69e390cfc190"},
+  "features.personalAssistant.collectionAddShared": {"source":"Open this collection in the library to review who will receive the changes.","translationHash":"2f6b69543c35f7fe13bc34469a89c2d8980077f0ff0cd210507fd57d2799fcf8"}
 }

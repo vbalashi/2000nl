@@ -525,3 +525,55 @@ it.each(["mix","parts","unavailable"])("diagnoses the current draft with account
   expect(catalogRpc).toHaveBeenCalledTimes(scenario==="parts"?2:1);
   expect(catalogRpc).toHaveBeenCalledWith("read_training_recipe_availability_v1",expect.objectContaining({p_user_id:"test-user",p_list_id:listId}));
 });
+
+it("previews exact meanings, duplicate inputs and misses without writing", async () => {
+  const collectionId = "68100000-0000-4000-8000-000000000001";
+  catalogRpc.mockClear().mockReturnValue({abortSignal:async()=>({data:{
+    revision:1, nextCursor:null, collections:[{id:collectionId,name:"Practice",ownership:"owned",itemCount:0,
+      createdAt:"2026-01-01T00:00:00Z",isShared:false,labelIds:[]}],
+  },error:null})});
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({choices:[{message:{tool_calls:[{
+    id:"append",function:{name:"prepare_collection_addition",arguments:JSON.stringify({
+      collectionQuery:"Practice",terms:["soep","Soep","so","unknown"],
+    })},
+  }]}}]})));
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method:"POST",body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"en",
+      question:"Add soep, Soep, so, unknown to Practice",word:"soep",definition:""}),
+  }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({mode:"collectionAddition",collectionAddition:{
+    selectedCollectionId:collectionId,rows:[
+      {term:"soep",status:"found",candidates:[{entryId:"soup"}]},
+      {term:"Soep",status:"duplicate",candidates:[]},
+      {term:"so",status:"missing",candidates:[]},
+      {term:"unknown",status:"missing",candidates:[]},
+    ],
+  }});
+  expect(recordLookup.mock.calls.map(([,args])=>args.p_query)).toEqual(["soep","so","unknown"]);
+  expect(catalogRpc.mock.calls.map(([name])=>name)).toEqual(["read_personal_collection_catalog_v2"]);
+});
+
+it("fills an incomplete Dutch A2 estimate with a checked reserve", async () => {
+  catalogRpc.mockClear().mockReturnValue({abortSignal:async()=>({data:{
+    revision:1, nextCursor:null, collections:[],
+  },error:null})});
+  vi.stubGlobal("fetch", vi.fn()
+    .mockResolvedValueOnce(Response.json({choices:[{message:{tool_calls:[{
+      id:"append",function:{name:"prepare_collection_addition",arguments:JSON.stringify({
+        terms:["onbekend"],a2Count:1,
+      })},
+    }]}}]}))
+    .mockResolvedValueOnce(Response.json({choices:[{message:{content:JSON.stringify({
+      terms:["onbekend","soep"],
+    })}}]})));
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method:"POST",body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"en",
+      question:"Pick one Dutch A2 word and add it to my collection",word:"soep",definition:""}),
+  }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({mode:"collectionAddition",collectionAddition:{
+    estimatedA2:1,rows:[{term:"soep",status:"found",candidates:[{entryId:"soup"}]}],
+  }});
+  expect(recordLookup.mock.calls.map(([,args])=>args.p_query)).toEqual(["onbekend","soep"]);
+});

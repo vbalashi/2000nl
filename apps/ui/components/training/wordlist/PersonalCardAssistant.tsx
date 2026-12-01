@@ -1,4 +1,5 @@
 "use client";
+import { CollectionAddition, type CollectionAdditionSubmission } from "./CollectionAddition";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -23,6 +24,8 @@ import { useAzureDictation } from "@/lib/audio/useAzureDictation";
 import { authenticatedJsonHeaders } from "@/lib/platform/platformV2Http";
 import {
   assistantLabels,
+  assistantGlobalQuestionLimit,
+  type CollectionAdditionReceipt,
   type SourceHit,
   type AssistantTurn,
   type AssistantArticle,
@@ -100,11 +103,14 @@ type Exchange = {
   selectedCollectionId?: string;
   trainingSource?: {collection:CreatedCollection; language:string};
   collectionSource?: string;
+  additionSubmitted?: CollectionAdditionSubmission;
+  additionReceipt?: CollectionAdditionReceipt;
   createdCollection?: CreatedCollection | string;
   exampleCopy?: "copied" | "failed";
 };
 function selectedCollection(turn?: Exchange): CreatedCollection | undefined {
   const matches = turn?.reply?.collections;
+  if (turn?.additionReceipt) return turn.reply?.collectionAddition?.collections.find(item => item.id === turn.additionReceipt?.collectionId);
   if (matches) return matches.length === 1 ? matches[0] : matches.find(row => row.id === turn?.selectedCollectionId);
   return typeof turn?.createdCollection === "object" ? turn.createdCollection : undefined;
 }
@@ -269,11 +275,17 @@ function Conversation({
       return;
     }
     // A newer search (including an empty result) supersedes an earlier selection.
-    const lastList = turns.findLast(turn => turn.reply?.mode === "progress" || turn.reply?.mode === "collectionSearch" || turn.reply?.searched || turn.reply?.sources?.length);
+    const lastList = turns.findLast(turn => turn.reply?.mode === "progress" || turn.reply?.mode === "collectionSearch" || turn.reply?.searched || turn.reply?.sources?.length || turn.additionReceipt);
     const selection = lastList?.reply?.mode === "progress" ? lastList : undefined;
-    const collection = selectedCollection(lastList);
-    const trainingSource = globalChat?.onPrepareTraining && collection && (!lastList?.selectionLanguage || lastList.selectionLanguage === languageCode)
-      ? { collection, language: languageCode } : undefined;
+    const collectionTurn = turns.findLast(turn => turn.reply?.mode === "collectionSearch" ||
+      turn.additionReceipt || typeof turn.createdCollection === "object");
+    const previousCollection = selectedCollection(collectionTurn);
+    const collection = !collectionTurn?.selectionLanguage || collectionTurn.selectionLanguage === languageCode
+      ? previousCollection : undefined;
+    const trainingCollection = selectedCollection(lastList);
+    const trainingSource = globalChat?.onPrepareTraining && trainingCollection &&
+      (!lastList?.selectionLanguage || lastList.selectionLanguage === languageCode)
+      ? { collection: trainingCollection, language: languageCode } : undefined;
     const previous = retry ? turns.at(-1) : undefined;
     const operation = previous?.retryOperationId ?? crypto.randomUUID();
     const attemptId = crypto.randomUUID();
@@ -331,8 +343,10 @@ function Conversation({
           intent: intent ?? (globalChat ? "global-request" : discovery ? "find-meaning" : undefined),
           ...(globalChat ? {
             surface: "global",
-            collectionChoicePending: lastList?.reply?.mode === "collectionSearch" && !collection && Boolean(lastList.reply.collections?.length),
+            collectionChoicePending: collectionTurn?.reply?.mode === "collectionSearch" && !collection && Boolean(collectionTurn.reply.collections?.length),
             savedCollectionName: trainingSource?.collection.name,
+            collectionAdditionTargetName: collection?.name,
+            savedCollectionId: collection?.id,
             progressSelectionSize: selection?.reply?.sources?.length ?? null,
             trainingScreen: globalChat.trainingFacts?.current ?? undefined,
             screenLabel: globalChat.destinationLabel,
@@ -380,7 +394,7 @@ function Conversation({
       onAllowancesChanged?.();
       setTurns((old) =>
         old.map((turn, i) =>
-          i === old.length - 1 ? { ...turn, reply, trainingSource:reply.mode === "training" ? trainingSource : undefined, selectionLanguage: reply.mode === "progress" || reply.mode === "collectionSearch" ? languageCode : undefined, collectionSource: reply.mode === "collection" && !reply.outOfScope ? selection?.attempt?.attemptId : undefined } : turn,
+          i === old.length - 1 ? { ...turn, reply, trainingSource:reply.mode === "training" ? trainingSource : undefined, selectionLanguage: reply.mode === "progress" || reply.mode === "collectionSearch" || reply.mode === "collectionAddition" ? languageCode : undefined, collectionSource: reply.mode === "collection" && !reply.outOfScope ? selection?.attempt?.attemptId : undefined } : turn,
         ),
       );
     } catch {
@@ -555,6 +569,12 @@ function Conversation({
             <AssistantDestinationCard icon={Play} title={trainingSource.collection.name}
               action={catalog.ui.trainingOverview.create}
               onClick={() => prepareTraining(trainingSource.collection, trainingSource.language)} />}
+          {globalChat && userId && turn.attempt && turn.reply.collectionAddition &&
+            <CollectionAddition userId={userId} locale={interfaceLanguage} language={resultLanguage}
+              preview={turn.reply.collectionAddition} operationId={turn.attempt.attemptId}
+              submitted={turn.additionSubmitted} receipt={turn.additionReceipt} onOpen={globalChat.onOpenCollection}
+              onSubmit={additionSubmitted => setTurns(old => old.map(item => item.attempt?.attemptId === turnKey ? {...item, additionSubmitted} : item))}
+              onSaved={additionReceipt => setTurns(old => old.map(item => item.attempt?.attemptId === turnKey ? {...item, additionReceipt} : item))} />}
           {globalChat && showCollection && collectionSource?.reply?.sources && userId &&
             <CollectionFromSelection onOpen={globalChat.onOpenCollection} userId={userId} locale={interfaceLanguage} language={collectionSource.selectionLanguage ?? languageCode}
               operationId={turn.collectionSource!} entries={collectionSource.reply.sources} saved={collectionSource.createdCollection}
@@ -842,7 +862,7 @@ function Conversation({
             ref: composer,
             className: s.draft,
             value: draft,
-            maxLength: 1500,
+            maxLength: globalChat ? assistantGlobalQuestionLimit : 1500,
             rows: 2,
             "aria-label": t.type,
             placeholder: showStarter ? t.promptHint : turns.length ? t.followUp : t.type,
