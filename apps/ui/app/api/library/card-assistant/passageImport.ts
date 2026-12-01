@@ -5,12 +5,12 @@ export const passageCandidatesSchema = {type:"array", items:{type:"object",addit
 }};
 
 const importCommand = /^(?:(?:пожалуйста,?\s*)?(?:извлеки|выдели|выбери|найди|возьми|выпиши|импортируй)|(?:витягни|виокреми|випиши|обери)|(?:please\s+)?(?:extract|select|pick|import|find)|(?:haal|selecteer|kies|zoek))\s/iu;
-const mentionsPassage = /(?:абзац|текст|уривк|passage|paragraph|text|words from|alinea|tekst|woorden uit)/iu;
+const mentionsPassage = /(?:из (?:этого |следующего )?(?:абзаца|текста)|(?:з|із) (?:цього |наступного )?(?:абзацу|тексту|уривка)|(?:from|in) (?:this |the |the following |my )?(?:passage|paragraph|text)|words from$|woorden uit|^импортируй (?:абзац|текст)|^import (?:this |the )?(?:passage|paragraph|text))/iu;
 
 export function explicitPassage(question: string) {
   const request = question.trim();
-  if (!importCommand.test(request) || !mentionsPassage.test(request)) return null;
-  const command = request.split(/[«“":\n]/u,1)[0];
+  const command = request.split(/[«“":\n]/u,1)[0].trim();
+  if (!importCommand.test(command) || !mentionsPassage.test(command)) return null;
   if (!/(?:слова|словосочетания|словосполучення|words|vocabulary|woorden|^импортируй|^import\b)/iu.test(command)) return null;
   const quote = /«([^»]+)»|“([^”]+)”|"([^"]+)"/u.exec(request);
   const boundary = /[:\n]/u.exec(request);

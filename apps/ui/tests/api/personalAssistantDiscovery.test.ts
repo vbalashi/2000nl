@@ -555,6 +555,16 @@ it("delegates a multi-sentence Dutch question to the selected card instead of im
   expect(reply.passageDrafts).toBeUndefined();
 });
 
+it("keeps a dictionary definition search distinct from picking words out of a passage",async()=>{
+  const provider=vi.fn().mockResolvedValueOnce(Response.json({choices:[{message:{tool_calls:[{id:"lookup",function:{
+    name:"search_library",arguments:JSON.stringify({query:"soep",group:"definitions"}),
+  }}]}}]})).mockResolvedValueOnce(Response.json({choices:[{message:{content:'{"message":"Dictionary results.","matches":["soup"]}'}}]}));
+  vi.stubGlobal("fetch",provider);
+  const response=await passageRequest("Find words containing this text in their definitions: soep");
+  expect((await response.json()).sources.map((hit:{entryId:string})=>hit.entryId)).toEqual(["soup"]);
+  expect(recordLookup).toHaveBeenCalledWith("search_library_category_v1",expect.objectContaining({p_group:"definitions"}));
+});
+
 it("grounds a freely phrased import tool call in the quoted source excerpt",async()=>{
   const passage="De kat ziet een vogel.";
   const provider=vi.fn().mockResolvedValueOnce(Response.json({choices:[{message:{tool_calls:[{id:"words",function:{
