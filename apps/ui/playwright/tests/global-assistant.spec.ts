@@ -19,6 +19,13 @@ for (const width of [1240, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: width > 700 ? "no-preference" : "reduce" });
     const questions: { question: string; word: string; definition: string; screenContext?: { entryId?: string } }[] = [];
+    const savedSelections: string[][] = [];
+    await page.route("**/api/library/card-assistant/collection", route => {
+      const body = route.request().postDataJSON();
+      expect(body.name).toBe("Seats");
+      savedSelections.push(body.entryIds);
+      return route.fulfill({ json:{ collectionId:bankId } });
+    });
     let finishReply: (() => void) | undefined;
     const longAnswer = "First line of the long answer.\n" + "More explanation.\n".repeat(75);
     await page.route("**/api/library/card-assistant", async route => {
@@ -28,6 +35,11 @@ for (const width of [1240, 390]) {
       if (body.question === "Can you create a training for me?" && body.intent === "global-request") {
         return route.fulfill({ json: { mode: "provider", outOfScope: true, suggestions: [],
           message: "To create or edit a training, open Training. These actions are not available in chat yet." } });
+      }
+      if (body.question === "Make a collection from those") {
+        const ready = body.progressSelectionSize > 0;
+        return route.fulfill({json:{mode:"collection",message:ready ? "Review this collection" : "No cards to collect",
+          outOfScope:!ready,suggestions:[] }});
       }
       if (body.question === "Which cards have I never practised?" || body.question === "Check again") {
         const empty = body.question === "Check again";
@@ -142,8 +154,21 @@ for (const width of [1240, 390]) {
     await ask("Which cards have I never practised?");
     const progressTurn = panel.getByText("Your unpractised meanings").locator("..");
     await expect(progressTurn.getByRole("button", {name:"bank",exact:true})).toBeVisible();
+    await ask("Make a collection from those");
+    const form = panel.locator("form").filter({has:page.getByRole("textbox",{name:"Collection name"})});
+    await expect(form.locator("li")).toHaveText(["bank · " + sourceHits[0].definition]);
+    await form.getByRole("textbox").fill("Seats");
+    expect(savedSelections).toHaveLength(0);
+    await form.getByRole("button",{name:"Create",exact:true}).click();
+    await expect(panel.getByRole("status").filter({hasText:"Created collection “Seats”."})).toBeVisible();
+    await ask("Make a collection from those");
+    await expect(panel.getByRole("textbox",{name:"Collection name"})).toHaveCount(0);
+    expect(savedSelections).toEqual([[seatId]]);
     await ask("Check again");
     await expect(panel.getByText("No meanings without a rated attempt were found in your current selection.")).toBeVisible();
+    await ask("Make a collection from those");
+    await expect(panel.getByText("No cards to collect")).toBeVisible();
+    await expect(panel.getByRole("textbox",{name:"Collection name"})).toHaveCount(0);
     await ask("Can you create a training for me?");
     await expect(panel.getByText("To create or edit a training, open Training.", { exact: false })).toBeVisible();
     await ask("Почему здесь переводится как диван?");

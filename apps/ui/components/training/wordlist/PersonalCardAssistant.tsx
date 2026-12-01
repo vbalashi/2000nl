@@ -40,6 +40,7 @@ import { assistantAttemptHeader, assistantTraceHeader, readAssistantFailure,
   type AssistantAttempt, type AssistantFailureReason } from "@/lib/platform/assistantAttempt";
 import { assistantFeedbackSourcesLimit, assistantFeedbackSourceTextLimit,
   type AssistantFeedbackExchange, type AssistantFeedbackVote } from "@/lib/platform/assistantFeedbackContract";
+import { CollectionFromSelection, type CreatedCollection } from "./CollectionFromSelection";
 import reading from "@/components/practice/article/articleContent.module.css";
 import s from "./personalCardAssistant.module.css";
 export type { Suggestion } from "@/lib/platform/personalCardAssistantContract";
@@ -89,6 +90,9 @@ type Exchange = {
   retryOperationId?: string;
   applied?: number[];
   feedbackVote?: AssistantFeedbackVote;
+  selectionLanguage?: string;
+  collectionSource?: string;
+  createdCollection?: CreatedCollection;
   exampleCopy?: "copied" | "failed";
 };
 function reportBrowserFailure(headers: Headers, turn: Pick<Exchange, "attempt" | "failure" | "durationMs">) {
@@ -250,6 +254,9 @@ function Conversation({
       openPremium();
       return;
     }
+    // A newer search (including an empty result) supersedes an earlier selection.
+    const lastList = turns.findLast(turn => turn.reply?.mode === "progress" || turn.reply?.searched || turn.reply?.sources?.length);
+    const selection = lastList?.reply?.mode === "progress" ? lastList : undefined;
     const previous = retry ? turns.at(-1) : undefined;
     const operation = previous?.retryOperationId ?? crypto.randomUUID();
     const attemptId = crypto.randomUUID();
@@ -307,6 +314,7 @@ function Conversation({
           intent: intent ?? (globalChat ? "global-request" : discovery ? "find-meaning" : undefined),
           ...(globalChat ? {
             surface: "global",
+            progressSelectionSize: selection?.reply?.sources?.length ?? null,
             screenLabel: globalChat.destinationLabel,
             screenContext: screen?.entryId ? { entryId: screen.entryId, translation: screen.translation, translationLanguage: globalChat.translationLanguage, ordinal: screen.ordinal } : undefined,
             libraryScope: screen?.libraryScope,
@@ -352,7 +360,7 @@ function Conversation({
       onAllowancesChanged?.();
       setTurns((old) =>
         old.map((turn, i) =>
-          i === old.length - 1 ? { ...turn, reply } : turn,
+          i === old.length - 1 ? { ...turn, reply, selectionLanguage: reply.mode === "progress" ? languageCode : undefined, collectionSource: reply.mode === "collection" && !reply.outOfScope ? selection?.attempt?.attemptId : undefined } : turn,
         ),
       );
     } catch {
@@ -479,6 +487,8 @@ function Conversation({
     const last = i === turns.length - 1;
     const turnKey = turn.attempt?.attemptId ?? String(i);
     const noteSaved = globalChat?.savedNoteTurns?.has(turnKey);
+    const collectionSource = turn.collectionSource && turns.find(item => item.attempt?.attemptId === turn.collectionSource);
+    const showCollection = collectionSource && !turns.slice(i + 1).some(item => item.collectionSource === turn.collectionSource);
     const showContext = !globalChat || (turn.contextLabel !== contextLabel && turn.contextLabel !== turns[i - 1]?.contextLabel);
     return <div key={i} ref={globalChat && last ? questionAnchor : undefined}
       className={globalChat && last ? s.latestTurn : undefined}>
@@ -497,8 +507,13 @@ function Conversation({
                   : null}
             </small>
           )}
-          {(turn.reply.mode !== "note" || !globalChat?.onNote || turn.entryId !== screen?.entryId) &&
+          {(!showCollection || !collectionSource.createdCollection) && (turn.reply.mode !== "note" || !globalChat?.onNote || turn.entryId !== screen?.entryId) &&
             <AssistantMessage message={turn.reply.message} terms={terms} className={globalChat && last ? s.newAnswer : undefined} />}
+          {globalChat && showCollection && collectionSource?.reply?.sources && userId &&
+            <CollectionFromSelection userId={userId} locale={interfaceLanguage} language={collectionSource.selectionLanguage ?? languageCode}
+              operationId={turn.collectionSource!} entries={collectionSource.reply.sources} saved={collectionSource.createdCollection}
+              onSaved={createdCollection => setTurns(old => old.map(item => item.attempt?.attemptId === turn.collectionSource
+                ? {...item, createdCollection} : item))} />}
           {globalChat && turn.reply.exampleDraft && (
             <>
               {!turn.reply.message.includes(turn.reply.exampleDraft) && <p lang={languageCode}>{turn.reply.exampleDraft}</p>}

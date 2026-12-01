@@ -338,3 +338,19 @@
   flex-wrap: wrap;
   gap: 5px 12px;
 }
+
+.collectionPreview {
+  display: grid;
+  gap: .65rem;
+  justify-items: start;
+}
+.collectionPreview ul { padding-inline-start: 1.25rem; }
+.collectionPreview label { display: grid; width: 100%; gap: .25rem; }
+.collectionPreview input {
+  width: 100%;
+  border: 1px solid currentColor;
+  border-radius: .5rem;
+  padding: .4rem .6rem;
+  background: transparent;
+  color: inherit;
+}

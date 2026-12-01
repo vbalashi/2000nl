@@ -451,3 +451,18 @@ it.each(["list", "empty", "error"])("reads unpractised cards using the session p
     expect(reply.message).toMatch(scenario === "empty" ? /^No meanings/ : /up to 10/);
   }
 });
+
+it.each([2,0,null])("previews only the existing selection, without reading it again (size %s)", async size => {
+  vi.stubGlobal("fetch",vi.fn(async()=>Response.json({choices:[{message:{tool_calls:[{
+    id:"preview",function:{name:"prepare_collection_from_selection",arguments:"{}"}
+  }]}}]})));
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method:"POST",body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"en",
+      question:"Make a collection from those", word:"bank",definition:"seat",progressSelectionSize:size}),
+  }));
+  expect(response.status).toBe(200);
+  const reply = await response.json();
+  expect(reply.mode).toBe("collection");
+  expect(reply.message).toMatch(size ? /choose a collection name/ : /at least one meaning/);
+  expect(recordLookup).not.toHaveBeenCalled();
+});

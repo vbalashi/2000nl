@@ -2143,5 +2143,9 @@
   "features.personalAssistant.exampleToNote": {"source":"Add example to my note","translationHash":"48db36e425124ebbc7b43426010c8082a58d39f3e738c12881cce8469c68ee2d"},
   "features.personalAssistant.trainingRedirect": {"source":"To create or edit a training, open Training. These actions are not available in chat yet.","translationHash":"83bd515b5911d81194660049cdb21394057e0ee48d42c2a912ccb554d21c9019"},
   "features.personalAssistant.unpractisedList": {"source":"Here are up to 10 meanings in your current selection that you haven’t practised yet.","translationHash":"53c2d62e9d0b33c9575b3960654e499b75b031de9aef988031f13c16bca7795f"},
-  "features.personalAssistant.unpractisedEmpty": {"source":"No meanings without a rated attempt were found in your current selection.","translationHash":"d3466404bba96777622c9a3c3dc14057016032532e386bcb157b746bc6bfc6f0"}
+  "features.personalAssistant.unpractisedEmpty": {"source":"No meanings without a rated attempt were found in your current selection.","translationHash":"d3466404bba96777622c9a3c3dc14057016032532e386bcb157b746bc6bfc6f0"},
+  "features.personalAssistant.collectionPreview": {"source":"Review the meanings and choose a collection name.","translationHash":"610bd5502b87640a8195ecc7a99654026a46f3482797dfd785adf252a9d194c8"},
+  "features.personalAssistant.collectionNeedsSelection": {"source":"Ask for a list of unpractised cards first. The collection needs at least one meaning.","translationHash":"38165c5cc157be29e7ab5f8f056ce02b120901af3b4321a9773cc180592cf66e"},
+  "features.personalAssistant.collectionDefaultName": {"source":"To practise","translationHash":"29aa63efe1ab805c3b5dd31182a28ac70d41b968b880717049e0d8c416d1acde"},
+  "features.personalAssistant.collectionCreated": {"source":"Created collection “{name}”.","translationHash":"e1f113df70347f71fc9c2837718ea0f8d1db6fd53b0d1e613c3270e426205ac8"}
 }
