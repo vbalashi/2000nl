@@ -1,4 +1,4 @@
-import { appGuidanceReply, appGuidanceTool } from "@/lib/platform/assistantAppGuidance";
+import { appGuidanceReply, appGuidanceTool } from "./appGuidance";
 import { readAccountTrainingSetups } from "@/lib/training/setups/server";
 import { prepareAssistantCollectionAddition } from "@/lib/platform/prepareAssistantCollectionAddition";
 import { parseAvailabilityRecipe, type TrainingAvailability } from "@/lib/training/availability/model";

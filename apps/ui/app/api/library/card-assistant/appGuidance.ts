@@ -1,6 +1,6 @@
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import { formatUiMessage } from "@/lib/uiMessages";
-import type { AssistantReply } from "./personalCardAssistantContract";
+import type { AssistantReply } from "@/lib/platform/personalCardAssistantContract";
 
 export const appGuidanceTool = {
   type: "function",
