@@ -28,6 +28,7 @@ export type DictionarySearchTabState = {
   detailSelection: {
     searchResultKey?: string;
     openingFromNavigation?: boolean;
+    editPersonal?: boolean;
     addition?: {
       operationId:string;
       preview:import("@/lib/platform/personalCardAssistantContract").CollectionAdditionPreview;

@@ -13,6 +13,10 @@ export type AssistantMeaning = {
   translation: string | null;
   ordinal: number | null;
   editable?: boolean;
+  examples?: string[];
+  exercise?: {prompt:string; answer:string};
+  cardSide?: "front" | "back";
+  onEditPersonal?: () => void;
   onCopyToDictionary?: () => void;
   onNoteSaved?: (note: OwnNote) => void;
 };

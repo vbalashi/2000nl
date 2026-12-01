@@ -132,7 +132,10 @@ export type PresentedTrainingCard = {
   userId: string;
   group: import("../../../../../packages/shared/types/platformV2").PlatformHeadwordGroupV2;
   entry: { entryId: string };
-  currentCard: CurrentTrainingCardContext;
+  currentCard?: CurrentTrainingCardContext;
+  exercise?: {prompt:string; answer:string};
+  cardSide: "front" | "back";
+  sessionId?: string | null;
 };
 
 /** A local bridge for the existing More keyboard shortcut; never a source of authority. */

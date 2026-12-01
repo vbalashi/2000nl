@@ -31,7 +31,7 @@ import type {
   WordListSummary,
 } from "@/lib/types";
 
-export type LibraryMeaningIntent = {ownerId:string;key:string;entryId:string;headword:string;contentLanguageCode:string;preserveSearch?:boolean};
+export type LibraryMeaningIntent = {ownerId:string;key:string;entryId:string;headword:string;contentLanguageCode:string;editPersonal?:boolean;preserveSearch?:boolean};
 
 export type LibraryNavigationIntent = LibraryMeaningIntent | {ownerId:string; key:string; editorDraft:import("@/lib/platform/personalCardAssistantContract").AssistantEditorDraft; draftKey:string; contentLanguageCode:string} | { ownerId:string; key:string; collection:{id:string;name:string;ownership?:'owned'|'received'}; contentLanguageCode:string };
 
@@ -142,6 +142,7 @@ function LibraryDestinationSession({
         detailSelection: {
           entryId: meaningIntent.entryId,
           openingFromNavigation: true,
+          editPersonal: meaningIntent.editPersonal,
           headword: meaningIntent.headword,
           contentLanguageCode: meaningIntent.contentLanguageCode,
         },

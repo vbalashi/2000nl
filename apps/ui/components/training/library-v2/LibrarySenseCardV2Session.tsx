@@ -547,6 +547,8 @@ function SenseCardV2Session({
   const canCopyMeaning = context === "library" && !model?.isOwnPersonal &&
     process.env.NEXT_PUBLIC_INDEPENDENT_ENTRY_COPY_ENABLED === "true" &&
     Boolean(onOpenCopied && userId) && !loading && !lookupError && !copyReviewRequired;
+  const editPersonalRef = React.useRef(onEditPersonal);
+  editPersonalRef.current = onEditPersonal;
   const publishMeaning = React.useContext(LibraryAssistantMeaning);
   const selectedMeaning = model?.meanings.find(meaning => meaning.entryId === activeMeaningId);
   const verifiedSelection = React.useRef<string | null>(null);
@@ -580,6 +582,10 @@ function SenseCardV2Session({
           .filter(Boolean).join(" · ") || null,
         ordinal: selectedMeaning.displayOrdinal,
         editable: Boolean(model.isOwnPersonal),
+        examples: group?.entries.flatMap(entry => entry.kind === "sense-card" && entry.entryId === selectedMeaning.entryId
+          ? entry.contentNodes.filter(node => node.kind === "example").map(node => node.text) : []),
+        onEditPersonal: model.isOwnPersonal && selectedMeaning.canEditPersonal && editPersonalRef.current
+          ? () => editPersonalRef.current?.([selectedMeaning.entryId]) : undefined,
         onCopyToDictionary: canCopyMeaning ? () => setCopyEntryId(selectedMeaning.entryId) : undefined,
         onNoteSaved: showOwnNoteReceipt,
       },

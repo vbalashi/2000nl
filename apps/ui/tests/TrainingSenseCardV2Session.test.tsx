@@ -200,7 +200,8 @@ describe("TrainingSenseCardV2Session", () => {
     fetchSingleSense.mockResolvedValue({ state: "ready", group: singleSenseGroup, entry: singleSenseEntry });
     let finishContext!: (value: unknown) => void;
     loadContextPrompt.mockImplementation(() => new Promise(resolve => { finishContext = resolve; }));
-    render(<TestTrainingSenseCardV2Session word={word} mode="definition-to-word" wordInContext trainingSessionId="session-context"
+    const presented = vi.fn();
+    render(<TestTrainingSenseCardV2Session onCurrentCardContextChange={presented} word={word} mode="definition-to-word" wordInContext trainingSessionId="session-context"
       contentLanguageCode="nl" translationTargetLanguageCode="en" interfaceLanguage="en" onProgressActionAccepted={vi.fn()} />);
     await waitFor(() => expect(fetchSingleSense).toHaveBeenCalledOnce());
     await act(async () => { finishContext({ state: "ready", prompt: {
@@ -210,6 +211,7 @@ describe("TrainingSenseCardV2Session", () => {
     } }); });
     fireEvent.click(await screen.findByRole("button", { name: "Show answer" }));
     expect(screen.getByText("She held the letter firmly in her hand.")).toBeVisible();
+    expect(presented).toHaveBeenLastCalledWith(expect.objectContaining({cardSide:"back", exercise:{prompt:"She held the letter firmly in her hand.",answer:singleSenseEntry.contentNodes[1].text}}));
     expect(await screen.findByText("the end of your arm, where your fingers are attached")).toBeVisible();
     expect(fetchSingleSense).toHaveBeenLastCalledWith(expect.objectContaining({cardTypeId:"definition-to-word"}));
   });
@@ -3139,7 +3141,8 @@ test("a context translation finishing in another request resumes the card withou
   vi.useFakeTimers();
   try {
     loadContextPrompt.mockResolvedValueOnce({state:"translation-pending"}).mockResolvedValue({state:"ready",prompt:{text:"Позвонить маме",sourceText:"de moeder bellen",contentNodeId:"context-example",sourceTextFingerprint:"context-fingerprint"}});
-    render(<TestTrainingSenseCardV2Session word={word} mode="definition-to-word" wordInContext trainingSessionId="session-context" contentLanguageCode="nl" translationTargetLanguageCode="ru" interfaceLanguage="en" onProgressActionAccepted={vi.fn()} />);
+    const presented = vi.fn();
+    render(<TestTrainingSenseCardV2Session onCurrentCardContextChange={presented} word={word} mode="definition-to-word" wordInContext trainingSessionId="session-context" contentLanguageCode="nl" translationTargetLanguageCode="ru" interfaceLanguage="en" onProgressActionAccepted={vi.fn()} />);
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(screen.getByText(getUiMessages("en").trainingSession.contextPreparation.pending)).toBeVisible();
     await act(async () => { await vi.advanceTimersByTimeAsync(2000); });

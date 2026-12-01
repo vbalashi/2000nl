@@ -314,6 +314,7 @@ export function DictionarySearchTab({
   const editPersonal = async (ids:string[]) => {
     const existing = draftShelf.drafts.find(draft => draft.initialSenses?.some(sense => sense.entryId && ids.includes(sense.entryId)));
     if (existing) {
+      draftShelf.update(existing.sessionKey, {focusedEntryId:ids[0]});
       draftShelf.open(existing);
       setDraftClosed(false);
       editingRef.current = true;
@@ -328,7 +329,7 @@ export function DictionarySearchTab({
     const {snapshot,recovery} = current;
     setDraftClosed(false);
     editingRef.current = true;
-    draftShelf.open({sessionKey:ids[0],anchorEntryId:ids[0],word:snapshot.word,definition:snapshot.senses[0].definition,
+    draftShelf.open({sessionKey:ids[0],focusedEntryId:ids[0],anchorEntryId:ids[0],word:snapshot.word,definition:snapshot.senses[0].definition,
       partOfSpeech:snapshot.partOfSpeech,article:snapshot.article,kind:snapshot.kind,initialSenses:snapshot.senses,baseline:snapshot,recovery});
     updateSearchState({detailSelection:null,selectedHeadwordGroupId:null,mobileDetailOpen:true});
   };
@@ -765,6 +766,12 @@ export function DictionarySearchTab({
   const selectedArticle = showingMeaning && assistantArticle?.userId === userId &&
     assistantArticle?.articleId === detailSelection?.entryId ? assistantArticle : null;
   const activeMeaning = selectedArticle?.meaning;
+  useEffect(() => {
+    if (!detailSelection?.editPersonal || !activeMeaning || activeMeaning.entryId !== detailSelection.entryId) return;
+    updateSearchState({ detailSelection: { ...detailSelection, editPersonal: false } });
+    if (activeMeaning.onEditPersonal) activeMeaning.onEditPersonal();
+    else setEditLoadFailed(true);
+  }, [activeMeaning, detailSelection, updateSearchState]);
   const pendingMeaning = Boolean(showingMeaning && detailSelection && !selectedArticle);
   const assistantContext = useMemo(() => open ? {
     query,
@@ -1181,7 +1188,7 @@ export function DictionarySearchTab({
       key={personalDraft.sessionKey ?? "new"}
       baseline={personalDraft.baseline} recovery={personalDraft.recovery} initialPending={personalDraft.pending}
       onSaveState={(state) => draftShelf.checkpoint(personalDraft.sessionKey,state)}
-      anchorEntryId={personalDraft.anchorEntryId} initialSenses={personalDraft.initialSenses} initialPart={personalDraft.partOfSpeech} initialArticle={personalDraft.article} initialKind={personalDraft.kind}
+      anchorEntryId={personalDraft.anchorEntryId} focusedEntryId={personalDraft.focusedEntryId} initialSenses={personalDraft.initialSenses} initialPart={personalDraft.partOfSpeech} initialArticle={personalDraft.article} initialKind={personalDraft.kind}
       initiallyDirty={personalDraft.dirty} initialHeaderDirty={personalDraft.headerDirty}
       onDraftChange={(initialSenses,partOfSpeech,headerDirty,header) => draftShelf.update(personalDraft.sessionKey,{...header,initialSenses,partOfSpeech,dirty:true,headerDirty})}
       onPartialSave={(entry,initialSenses) => {

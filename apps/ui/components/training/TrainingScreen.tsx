@@ -121,6 +121,7 @@ import { TrainingMoreSenseCardV2Session } from "./library-v2/LibrarySenseCardV2S
 import type { FooterStatsProps } from "./FooterStats";
 import { HotkeyDialog } from "./HotkeyDialog";
 import { areTrainingHotkeysSuspended } from "./trainingHotkeys";
+import { projectPlatformV2SenseContent } from "@/lib/platform/projections/platformV2SenseContent";
 import { GlobalAssistantContextProvider, useGlobalAssistantContext } from "./wordlist/GlobalAssistantContext";
 import { librarySelectionToTraining } from "@/lib/vocabulary/libraryTrainingHandoff";
 import { GlobalAssistantPanel } from "./wordlist/GlobalAssistantPanel";
@@ -526,7 +527,7 @@ function TrainingScreenContent({
     currentCard?: import("@/lib/platform/trainingCurrentCardClient").CurrentTrainingCardContext;
   } | null>(null);
   const libraryAssistantContext = useGlobalAssistantContext();
-  const assistantContext = destination === "library" ? libraryAssistantContext : null;
+
   const [assistantVisibility, setAssistantVisibility] = useState<"unused" | "open" | "closed">("unused");
   const assistantOpen = assistantVisibility === "open";
   const assistantOpener = useRef<HTMLButtonElement | null>(null);
@@ -1262,9 +1263,11 @@ function TrainingScreenContent({
     [currentTrainingLanguage],
   );
 
+  const [presentedCard, setPresentedCard] = useState<import("./v2/useCurrentTrainingCard").PresentedTrainingCard | null>(null);
   const presentedTrainingCardRef = React.useRef<import("./v2/useCurrentTrainingCard").PresentedTrainingCard | null>(null);
   const handleCurrentCardContextChange = useCallback((value: import("./v2/useCurrentTrainingCard").PresentedTrainingCard | null) => {
     presentedTrainingCardRef.current = value;
+    setPresentedCard(value);
   }, []);
 
   // Show details for the current training word
@@ -1276,7 +1279,7 @@ function TrainingScreenContent({
     }) => {
       const presented = presentedTrainingCardRef.current;
       const activeSessionId = activeExerciseFamily === "idiom" ? idiomSession?.sessionId : activeExerciseFamily === "sentence" ? sentenceSession?.sessionId : trainingSessionId;
-      if (!details && presented && presented.userId === user?.id && presented.currentCard.sessionId === activeSessionId && visibleDestination === "training" && (activeExerciseFamily !== "meaning" || presented.entry.entryId === currentWord?.id)) {
+      if (!details && presented && presented.userId === user?.id && presented.currentCard && presented.currentCard.sessionId === activeSessionId && visibleDestination === "training" && (activeExerciseFamily !== "meaning" || presented.entry.entryId === currentWord?.id)) {
         details = presented;
       }
       const entryId = details?.entry?.entryId ?? currentWord?.id;
@@ -2332,6 +2335,30 @@ function TrainingScreenContent({
   const firstRunAvailable = !initialPreferences.preferences.onboardingCompleted &&
     sessionResumeResolved && !invitationCode && !hasResumableSession && !runSelection &&
     !navigationBlocked && !wordId && accountMaterial?.status !== "loading";
+  const trainingEntry = presentedCard?.group.entries.find(entry => entry.kind === "sense-card" && entry.entryId === presentedCard.entry.entryId);
+  const trainingContext = visibleDestination === "training" && presentedCard?.userId === user.id &&
+    presentedCard && (presentedCard.sessionId ?? null) === (specializedSessionId ?? trainingSessionId ?? null) &&
+    (specializedSessionId || presentedCard.entry.entryId === currentWord?.id) && trainingEntry?.kind === "sense-card" ? (() => {
+      const languageCode = presentedCard.group.dictionary.sourceLanguageCode ?? currentTrainingLanguage;
+      const word = presentedCard.group.header.text;
+      const nodes = projectPlatformV2SenseContent(trainingEntry).orderedNodes;
+      const definition = nodes.find(node => node.contentNodeId === trainingEntry.summaryContentNodeId) ?? nodes.find(node => node.kind === "definition");
+      const translation = trainingEntry.translation?.status === "ready" && trainingEntry.translation.isFresh ? trainingEntry.translation : null;
+      const editable = Boolean(presentedCard.group.dictionary.isOwnPersonal);
+      return {
+        entryId: trainingEntry.entryId, word, languageCode, definition: definition?.text ?? "",
+        examples: nodes.filter(node => node.kind === "example").map(node => node.text),
+        translation: [translation?.text, ...(translation?.alternativeTexts ?? []), definition?.translation].filter(Boolean).join(" · ") || null,
+        ordinal: trainingEntry.meaningOrdinal, editable, exercise: presentedCard.exercise, cardSide: presentedCard.cardSide,
+        query: "", scope: "", searchCategory: "headwords" as const, libraryScope: {dictionaryIds:null},
+        onEditPersonal: editable ? () => {
+          if (navigationBlocked || navigationGuardBlocked) return;
+          setHistoryMeaningIntent({ownerId:user.id,key:crypto.randomUUID(),entryId:trainingEntry.entryId,headword:word,contentLanguageCode:languageCode,editPersonal:true});
+          onRequestDestination("library");
+        } : undefined,
+      };
+    })() : null;
+  const assistantContext = destination === "library" ? libraryAssistantContext : trainingContext;
   const trainingStartupVisible = !trainingTodaySetupEnabled || destination !== "training" ||
     (homeStartupSettled && trainingPilot.status !== "preparing" && trainingPilot.status !== "error");
   const languageChoices = learnerConfiguration.learningLanguageChoices;

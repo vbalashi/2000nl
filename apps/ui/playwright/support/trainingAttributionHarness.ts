@@ -225,6 +225,7 @@ export async function setupAuthenticatedTrainingAttributionPage(
     forceOnDemandLookupEveryAction?: boolean;
     schedulerOutcomes?: Array<"statement-timeout" | "card" | "empty">;
     sessionPlannedTotal?: number;
+    sessionCardMode?: "word-to-definition" | "definition-to-word";
     newCollectionEntry?: { id: string; headword: string; definition: string };
     sessionOutcomes?: Array<"statement-timeout" | "card" | "empty">;
     /** One valid deterministic state used only for visual QA. */
@@ -635,7 +636,7 @@ export async function setupAuthenticatedTrainingAttributionPage(
             .map((entry, index) => ({
               ordinal: index + 1,
               entryId: entry.id,
-              cardTypeId: "word-to-definition",
+              cardTypeId: options.sessionCardMode ?? "word-to-definition",
               queueSource: index < plan.plannedNew ? "new" : "review",
               consumedAt: consumedSessionEntryIds.has(entry.id)
                 ? new Date(0).toISOString()
@@ -768,7 +769,7 @@ export async function setupAuthenticatedTrainingAttributionPage(
         return;
       }
       if (forcedOutcome === "card") {
-        await fulfillJson(route, buildSchedulerEntry(entries[nextEntryIndex]!), "session-card");
+        await fulfillJson(route, buildSchedulerEntry(entries[nextEntryIndex]!, options.sessionCardMode), "session-card");
         return;
       }
       const excludedCardKeys = Array.isArray(body.p_exclude_card_keys)
@@ -836,7 +837,7 @@ export async function setupAuthenticatedTrainingAttributionPage(
           );
       await fulfillJson(
         route,
-        entry ? buildSchedulerEntry(entry) : [],
+        entry ? buildSchedulerEntry(entry, options.sessionCardMode) : [],
         "session-card",
       );
       return;
@@ -1567,15 +1568,15 @@ function unionDuration(intervals: Array<{ start: number; end: number }>) {
   return Number(total.toFixed(1));
 }
 
-function buildSchedulerEntry(entry: FixtureEntry) {
+function buildSchedulerEntry(entry: FixtureEntry, mode: "word-to-definition" | "definition-to-word" = "word-to-definition") {
   return {
     ...entry,
-    mode: "word-to-definition",
+    mode,
     is_nt2_2000: true,
     meanings_count: 1,
     stats: {
       source: entry.id === entries[0]?.id ? "new" : "review",
-      mode: "word-to-definition",
+      mode,
       interval: null,
       stability: null,
       new_today: 0,

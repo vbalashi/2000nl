@@ -421,7 +421,11 @@ export function TrainingSenseCardV2Session({
     target: trainingSessionId && result ? { sessionId: trainingSessionId, entryId: result.entry.entryId,
       cardTypeId: mode, sourceVersion: result.entry.sourceVersion ?? 0,
       stateRevision: result.entry.card?.stateRevision ?? "untracked" } : null });
-  usePresentedTrainingCard(presentationActive && currentCard.ready && currentCard.context && result ? { userId: cacheOwnerId, group: result.group, entry: result.entry, currentCard: currentCard.context } : null, onCurrentCardContextChange);
+  const headword = model ? [model.article, model.plainHeadword ?? model.headword].filter(Boolean).join(" ") : "";
+  const meaningPrompt = model && selectTrainingReversePrompt([...model.definitions, ...model.examples])?.text;
+  const exercise = contextPrompt ? {prompt:contextPrompt.text, answer:contextPrompt.sourceText}
+    : meaningPrompt ? (mode === "definition-to-word" ? {prompt:meaningPrompt, answer:headword} : {prompt:headword, answer:meaningPrompt}) : undefined;
+  usePresentedTrainingCard(presentationActive && contentState === "ready" && currentCard.ready && result ? { userId: cacheOwnerId, group: result.group, entry: result.entry, sessionId: trainingSessionId, exercise, cardSide: cardSide === "answer" ? "back" : "front", currentCard: currentCard.context } : null, onCurrentCardContextChange);
   React.useLayoutEffect(() => {
     currentReadRef.current = currentCard.context ? { key: JSON.stringify(lookupInput), context: currentCard.context } : null;
   }, [currentCard.context, lookupInput]);

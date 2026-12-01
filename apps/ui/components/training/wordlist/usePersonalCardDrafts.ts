@@ -11,6 +11,7 @@ export type PersonalCardDraft = {
   definition: string;
   partOfSpeech: string | null;
   anchorEntryId?: string;
+  focusedEntryId?: string;
   article?: PersonalHeader["article"];
   kind?: PersonalHeader["kind"];
   initialSenses?: InitialPersonalSense[];

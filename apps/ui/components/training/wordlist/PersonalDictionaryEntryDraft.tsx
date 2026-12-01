@@ -96,6 +96,7 @@ type Props = {
   initialPart?: string | null;
   initialSenses?: InitialPersonalSense[];
   anchorEntryId?: string;
+  focusedEntryId?: string;
   baseline?: PersonalEditorSnapshot;
   initialPending?: PendingPersonalSave;
   recovery?: "confirmed"|"unknown";
@@ -173,7 +174,7 @@ export function PersonalDictionaryEntryDraft({
   initialHeaderDirty = false,
   onPartialSave, onDraftSense,
   onDraftChange,
-  anchorEntryId, baseline:initialBaseline, initialPending, recovery, onSaveState,
+  anchorEntryId, focusedEntryId, baseline:initialBaseline, initialPending, recovery, onSaveState,
   onClose,
   onDeleteDraft,
   onSaved,
@@ -239,7 +240,15 @@ export function PersonalDictionaryEntryDraft({
   const askButton = React.useRef<HTMLButtonElement | null>(null);
   const root = React.useRef<HTMLElement>(null);
   const chosen = senses.find((s) => s.key === assistant);
-  const activeSense = chosen ?? (senses.length === 1 ? senses[0] : null);
+  const requestedSenseKey = senses.find(sense => sense.entryId && sense.entryId === focusedEntryId)?.key;
+  const [focusedSenseKey, setFocusedSenseKey] = React.useState(requestedSenseKey);
+  React.useEffect(() => {
+    if (!requestedSenseKey || !root.current) return;
+    setFocusedSenseKey(requestedSenseKey);
+    Array.from(root.current.querySelectorAll<HTMLElement>("[data-sense-entry-id]"))
+      .find(node => node.dataset.senseEntryId === focusedEntryId)?.scrollIntoView?.({block:"nearest"});
+  }, [focusedEntryId, requestedSenseKey]);
+  const activeSense = chosen ?? senses.find(sense => sense.key === focusedSenseKey) ?? (senses.length === 1 ? senses[0] : null);
   React.useLayoutEffect(() => {
     if (!activeSense || !onDraftSense || !word.trim() || !activeSense.definition.trim() || busy || conflict || pending) return;
     const examples = activeSense.fields.filter(f => f.kind === "example").map(f => f.text);
@@ -709,6 +718,9 @@ export function PersonalDictionaryEntryDraft({
           {senses.map((sense, i) => (
             <React.Fragment key={sense.key}>
               <article
+                data-sense-entry-id={sense.entryId}
+                onFocus={() => setFocusedSenseKey(sense.key)}
+                onClick={() => setFocusedSenseKey(sense.key)}
                 className={`${surfaces.card} ${s.card}`}
                 lang={languageCode}
               >
