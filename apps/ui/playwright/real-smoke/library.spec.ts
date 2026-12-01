@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { getUiMessages } from '../../lib/uiMessages';
+import { tourCopy } from '../../lib/onboarding/model';
 import { organizationCopy } from '../../components/library/organization/copy';
 import { platformV2Message } from '../../lib/platform/platformV2ClientI18n';
 
@@ -20,9 +21,11 @@ test('collection persists through real browser, API and database', async ({ page
   const welcome = getUiMessages('en').learningLanguageWelcome;
   const languages = page.getByRole('dialog', { name: welcome.title });
   await expect(languages).toBeVisible({ timeout: 30_000 });
-  await expect(languages.getByRole('combobox')).toHaveValue('nl');
+  await expect(languages.getByRole('checkbox', { name: 'Dutch', exact: true })).toBeChecked();
   await languages.getByRole('button', { name: welcome.confirm }).click();
   await expect(languages).toBeHidden();
+  const introduction = page.getByRole('dialog', { name: tourCopy.en.welcomeTitle });
+  await introduction.getByRole('button', { name: tourCopy.en.continue, exact: true }).click();
   const pause = page.getByRole('button', { name: 'Pause tour' });
   await expect(pause).toBeVisible({ timeout: 30_000 });
   await pause.click();
