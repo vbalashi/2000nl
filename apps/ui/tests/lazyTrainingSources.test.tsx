@@ -47,3 +47,28 @@ test('recipe metadata requests only exact IDs, never enumerates a catalog, and a
  const wrapper=({children,user='reader'}:{children:React.ReactNode;user?:string})=><CollectionSelectionContext.Provider value={{...scope,userId:user}}>{children}</CollectionSelectionContext.Provider>;
  const hook=renderHook(()=>useTrainingSourceReferences(['user:'+id,'user:'+id]),{wrapper});await waitFor(()=>expect(mock.refs).toHaveBeenCalledOnce());expect(mock.refs.mock.calls[0][2]).toEqual([id]);expect(mock.page).not.toHaveBeenCalled();hook.unmount();expect(mock.refs.mock.calls[0][3].aborted).toBe(true);await act(async()=>settle([row]));expect(mock.resolved.mock.calls.every(call=>call[1].length===0)).toBe(true);
 });
+
+test('switching editor language hides stale sources until its catalog arrives',async()=>{
+ const {supabase}=await import('@/lib/supabaseClient');
+ let finish:(value:{data:string[];error:null})=>void=()=>{};
+ const rpc=vi.spyOn(supabase,'rpc').mockImplementation((name,args)=>{
+   expect(name).toBe('training_source_keys_v1');
+   return {abortSignal:()=>args.p_language_code==='nl'
+     ? Promise.resolve({data:['dictionary:d'],error:null})
+     : new Promise(resolve=>{finish=resolve;})} as unknown as ReturnType<typeof supabase.rpc>;
+ });
+ const fixture=(languageCode:string)=><CollectionSelectionContext.Provider value={scope}>
+   <TrainingSourcePicker languageCode={languageCode} locale="en" lists={[]} dictionaries={[{value:'d',label:'Dutch'},{value:'g',label:'German'}]}
+     draft={{family:'meaning',scenarioId:'understanding',modes:['word-to-definition'],cardFilter:'both',listValue:'',newReviewRatio:2,dateWindow:'all',sourceValue:'all',sessionSize:5}}
+     onChange={()=>{}}/>
+ </CollectionSelectionContext.Provider>;
+ try{
+  const view=render(fixture('nl'));
+  await screen.findByRole('button',{name:'Dutch'});
+  view.rerender(fixture('de'));
+  expect(screen.queryByRole('button',{name:'Dutch'})).toBeNull();
+  await act(async()=>finish({data:['dictionary:g'],error:null}));
+  await screen.findByRole('button',{name:'German'});
+  expect(screen.queryByRole('button',{name:'Dutch'})).toBeNull();
+ }finally{rpc.mockRestore();}
+});

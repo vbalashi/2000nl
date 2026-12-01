@@ -29,9 +29,9 @@ function TrainingFixture(){const[draft,setDraft]=useState<TrainingSetupDraft&{se
 test('Training source type binds server ownership',()=>{
  reads.labels.mockReturnValue({snapshot:null});reads.groups.mockReturnValue({status:'idle',data:null});
  reads.training.mockReturnValue({active:true,page:{collections:[],nextCursor:null},status:'ready',more:false,retry:vi.fn(),loadMore:vi.fn()});render(<TrainingFixture/>);
- fireEvent.click(screen.getByRole('button',{name:'Shared'}));expect(reads.training).toHaveBeenLastCalledWith('','received',true);
- fireEvent.click(screen.getByRole('button',{name:'Collections'}));expect(reads.training).toHaveBeenLastCalledWith('','owned',true);
- fireEvent.click(screen.getByRole('button',{name:'All'}));expect(reads.training).toHaveBeenLastCalledWith('','all',true);
+ fireEvent.click(screen.getByRole('button',{name:'Shared'}));expect(reads.training).toHaveBeenLastCalledWith('','received',true,undefined);
+ fireEvent.click(screen.getByRole('button',{name:'Collections'}));expect(reads.training).toHaveBeenLastCalledWith('','owned',true,undefined);
+ fireEvent.click(screen.getByRole('button',{name:'All'}));expect(reads.training).toHaveBeenLastCalledWith('','all',true,undefined);
 });
 
 test('Library label filter shows both personal labels and shared groups independently of collection pages',()=>{

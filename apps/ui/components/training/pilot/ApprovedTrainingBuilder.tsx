@@ -311,6 +311,7 @@ export function ApprovedTrainingBuilder(p: Props) {
                 </SegmentedControl>
               </section>
               <TrainingSourcePicker
+                languageCode={p.languageCode}
                 locale={p.interfaceLanguage}
                 lists={p.lists}
                 dictionaries={p.dictionaries}

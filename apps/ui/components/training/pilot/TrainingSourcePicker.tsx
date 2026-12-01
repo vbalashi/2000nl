@@ -1,4 +1,5 @@
 
+import {useTrainingSourceKeys} from "./useTrainingSourceKeys";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import { localizedField } from "@/lib/i18n/catalog";
 import {usePersonalLabels} from '@/components/library/organization/usePersonalLabels';
@@ -16,6 +17,7 @@ import {SourceTypeControl,sourceTypeMatches,type SourceKind} from "@/components/
 import { IconAction } from "@/components/practice/ui/IconAction";
 import { Search, BookOpen, Folder, Layers, Share2, Check, ChevronUp, ChevronDown } from "lucide-react";
 export function TrainingSourcePicker({
+  languageCode,
   locale,
   lists,
   dictionaries,
@@ -25,6 +27,7 @@ export function TrainingSourcePicker({
   renderSection,
   expanded = true,
 }: {
+  languageCode?: string;
   locale: OnboardingLanguage;
   lists: TrainingSetupOption[];
   dictionaries: TrainingSetupOption[];
@@ -63,8 +66,10 @@ export function TrainingSourcePicker({
     searchRef.current?.focus();
   };
   const showCollections=kind!=='dictionary'&&kind!=='label';
-  const remote=useTrainingSourcePage(query,kind==='shared'?'received':kind==='collection'?'owned':'all',showCollections);
+  const remote=useTrainingSourcePage(query,kind==='shared'?'received':kind==='collection'?'owned':'all',showCollections,languageCode);
   const {userId}=remote.scope??{userId:""};
+  const scoped = Boolean(userId && languageCode);
+  const eligibility = useTrainingSourceKeys(userId, languageCode, expanded);
   const ownLabelsEnabled=Boolean(userId)&&process.env.NEXT_PUBLIC_COLLECTION_ORGANIZATION_ENABLED==='true';
   const sharedLabelsEnabled=Boolean(userId)&&process.env.NEXT_PUBLIC_LABEL_SHARING_ENABLED==='true';
   const ownLabels=usePersonalLabels(expanded&&kind!=='dictionary'&&ownLabelsEnabled,userId);
@@ -82,13 +87,14 @@ export function TrainingSourcePicker({
   const [edges,setEdges]=useState({top:false,bottom:false});
   const updateEdges=()=>{const el=listRef.current;if(el)setEdges({top:el.scrollTop>1,bottom:el.scrollTop+el.clientHeight<el.scrollHeight-1});};
   const visible = entries.filter(x =>
+    (!scoped || eligibility.keys?.has(x.kind === "collection" ? x.value : x.kind + ":" + x.value)) &&
     sourceTypeMatches(kind,x.kind,x.ownership==='received') &&
     (!search||x.server||x.label.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale))),
   );
   const labelLoading=kind!=='dictionary'&&((kind!=='shared'&&ownLabelsEnabled&&ownLabels.loading)||sharedLabels.status==='loading');
   const ownLabelError=kind!=='dictionary'&&kind!=='shared'&&ownLabelsEnabled&&ownLabels.error;
   const entryKey=entries.map(x=>`${x.value}:${x.label}`).join("|");
-  useLayoutEffect(()=>{const el=listRef.current;if(!el)return;const observer=new ResizeObserver(updateEdges);observer.observe(el);updateEdges();return()=>observer.disconnect();},[query,kind,search,entryKey]);
+  useLayoutEffect(()=>{const el=listRef.current;if(!el)return;const observer=new ResizeObserver(updateEdges);observer.observe(el);updateEdges();return()=>observer.disconnect();},[query,kind,search,entryKey,eligibility.keys]);
   const scrollLabel=localizedField("sourcePicker", "scroll")[locale];
   const searchAction = (
     <IconAction
@@ -142,6 +148,8 @@ export function TrainingSourcePicker({
       <div ref={listRef} className={s.source_list} onScroll={updateEdges}>
         {showCollections&&remote.active&&remote.status==='loading'&&<DelayedReadNotice><p role="status">{localizedField("sourcePicker", "loading")[locale]}</p></DelayedReadNotice>}
         {showCollections&&remote.active&&remote.status==='error'&&<button type="button" onClick={()=>void remote.retry()}>{localizedField("sourcePicker", "retry")[locale]}</button>}
+        {scoped && eligibility.keys === undefined && <DelayedReadNotice><p role="status">{localizedField("sourcePicker", "loading")[locale]}</p></DelayedReadNotice>}
+        {scoped && eligibility.keys === null && <button type="button" onClick={eligibility.retry}>{labelCopy.retry}</button>}
         {labelLoading&&<DelayedReadNotice><p role="status">{labelCopy.loading}</p></DelayedReadNotice>}
         {ownLabelError&&<button type="button" onClick={()=>void ownLabels.refresh()}>{labelCopy.retry}</button>}
         {sharedLabels.status==='error'&&<button type="button" onClick={()=>void sharedLabels.refresh()}>{labelCopy.retry}</button>}
@@ -167,11 +175,11 @@ export function TrainingSourcePicker({
                   if(x.kind==='label')return {
                     ...current, materialMode:'all-dictionaries', listValue:'', dictionaryIds:undefined,
                     librarySelection:{query:criteria?.query??'',category:criteria?.category??'headwords',
-                      ...(criteria?.languageCode?{languageCode:criteria.languageCode}:{}),labelId:x.value,labelName:x.label},
+                      ...((languageCode || criteria?.languageCode) ? {languageCode:languageCode || criteria?.languageCode} : {}),labelId:x.value,labelName:x.label},
                   };
                   // A different source keeps independent Library search criteria.
                   const librarySelection=selection?.labelId?(criteria?.query||criteria?.languageCode?criteria:undefined):selection;
-                  if(x.kind==='collection')return {...current,materialMode:'collection',listValue:x.value,librarySelection};
+                  if(x.kind==='collection')return {...current,materialMode:'collection',listValue:x.value,librarySelection:languageCode ? {...(librarySelection ?? {query:'',category:'headwords'}),languageCode} : librarySelection};
                   const ids=current.materialMode==='selected-dictionaries'?current.dictionaryIds??[]:[];
                   return {...current,materialMode:'selected-dictionaries',librarySelection,
                     dictionaryIds:ids.includes(x.value)?ids.filter(id=>id!==x.value):[...ids,x.value]};
@@ -185,7 +193,7 @@ export function TrainingSourcePicker({
           );
         })}
         {showCollections&&remote.active&&remote.page.nextCursor&&<button type="button" disabled={remote.more} onClick={()=>void remote.loadMore()}>{localizedField("sourcePicker", "more")[locale]}</button>}
-        {!visible.length && !labelLoading && !ownLabelError && sharedLabels.status!=='error' && !(showCollections&&remote.active&&(remote.status==='loading'||remote.status==='error'||remote.page.nextCursor)) && <p className={s.empty}>{labels[4]}</p>}
+        {(!scoped || eligibility.keys) && !visible.length && !labelLoading && !ownLabelError && sharedLabels.status!=='error' && !(showCollections&&remote.active&&(remote.status==='loading'||remote.status==='error'||remote.page.nextCursor)) && <p className={s.empty}>{labels[4]}</p>}
       </div>
       {edges.bottom&&<button type="button" className={`${s.edge} ${s.edgeBottom}`} aria-label={scrollLabel[1]} onClick={()=>listRef.current?.scrollBy({top:180,behavior:"smooth"})}><ChevronDown size={14}/></button>}
       </div>

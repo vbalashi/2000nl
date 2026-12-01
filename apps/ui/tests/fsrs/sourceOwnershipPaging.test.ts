@@ -23,6 +23,26 @@ async function fixture(c:PoolClient){
 }
 (url?describe:describe.skip)('server ownership before source paging',()=>{
  const pool=new Pool({connectionString:url});beforeAll(()=>runMigrations(pool));afterAll(()=>pool.end());
+ test('language source keys follow contents, including nested and received labels',async()=>withTransaction(pool,async c=>{
+  const f=await fixture(c);
+  await c.query("update user_settings set material_preferences=jsonb_set(material_preferences,'{learningLanguages}','[]') where user_id=any($1::uuid[])",[[f.owner,f.reader]]);
+  const keys=async(language:string):Promise<string[]> =>
+   (await c.query('select training_source_keys_v1($1) keys',[language])).rows[0].keys;
+  await principal(c,f.owner);
+  const parent=randomUUID();
+  await c.query("insert into private.collection_labels(id,user_id,name) values($1,$2,'Parent')",[parent,f.owner]);
+  await c.query('update private.collection_labels set parent_id=$1 where id=$2',[parent,f.label]);
+  expect(await keys('en')).toEqual(expect.arrayContaining(['label:'+parent,'label:'+f.label,'user:'+f.shared[2]]));
+  expect(await keys('en')).not.toContain('user:'+f.shared[0]);
+  await principal(c,f.reader);
+  const received=await keys('en');
+  expect(received).toContain('label:'+f.label);
+  expect(received).not.toContain('label:'+parent);
+  expect(received).not.toContain('user:'+f.owned[0]);
+  expect(await keys('de')).not.toContain('label:'+f.label);
+  await principal(c,f.other);
+  expect(await keys('en')).not.toContain('label:'+f.label);
+ }));
  test('legacy personal all includes group-only sources without changing language authority',async()=>withTransaction(pool,async c=>{
   const f=await fixture(c);
   const page=(await c.query("select read_personal_collection_catalog_v1('Z received','name','all',null,'nl',null,50) value")).rows[0].value;
