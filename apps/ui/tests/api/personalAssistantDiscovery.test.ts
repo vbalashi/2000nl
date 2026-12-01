@@ -371,12 +371,13 @@ it("rejects malformed library context before any lookup", async () => {
 
 it("sends the visible meaning and translation, then clears both on leaving the library", async () => {
   const complete = vi.fn(async (_url: string, _init: RequestInit) => Response.json({
-    choices: [{message: {content: JSON.stringify({message: "Explanation", matches: []})}}],
+    choices: [{message: {content: JSON.stringify({action:"explain", message: "Explanation", matches: []})}}],
   }));
   vi.stubGlobal("fetch", complete);
   const screens = [
     {screenLabel: "Library", word: "bank", definition: "een zitmeubel", screenContext: {
       entryId: "68100000-0000-4000-8000-000000000001", ordinal: 2, translation: "sofa", translationLanguage: "en",
+      examples:["Wij zitten op de bank."], editable:false, cardSide:"front",
     }},
     {screenLabel: "Statistics", word: "", definition: ""},
   ];
@@ -394,6 +395,7 @@ it("sends the visible meaning and translation, then clears both on leaving the l
   });
   expect(inputs[0]).toMatchObject({screenLabel:"Library",selectedMeaning:{
     entryId:screens[0].screenContext!.entryId,word:"bank",definition:"een zitmeubel",displayedTranslation:"sofa",translationLanguage:"en",ordinal:2,
+    examples:["Wij zitten op de bank."],editable:false,cardSide:"front",
   }});
   expect(inputs[1]).toMatchObject({screenLabel:"Statistics",selectedMeaning:null});
 });
@@ -782,3 +784,50 @@ it.each(["matches", "no matches", "unnamed", "unavailable", "disabled", "invalid
     expect(reply.trainings.every((training: Record<string, unknown>) => !("draft" in training))).toBe(true);
   },
 );
+
+it.each(["search", "training"])("delegates a new %s task when a complete card is visible", async task => {
+  const calls = vi.fn(async (_url, init) => {
+    const input = JSON.parse(init.body);
+    let answer;
+    if (input.response_format.json_schema?.name === "selected_meaning_reply") {
+      expect(input.tools).toBeUndefined();
+      answer = {content:JSON.stringify({action:"delegate",message:"",example:null,noteText:null})};
+    } else if (task === "training") {
+      answer = {content:JSON.stringify({task:"manageTraining"})};
+    } else if (!input.messages.some((item:{role:string}) => item.role === "tool")) {
+      answer = {tool_calls:[{id:"find",function:{name:"search_library",arguments:JSON.stringify({query:"soep",group:"headwords"})}}]};
+    } else {
+      answer = {content:JSON.stringify({message:"Soup",matches:["soup"]})};
+    }
+    return Response.json({choices:[{message:answer}]});
+  });
+  vi.stubGlobal("fetch", calls);
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method:"POST",body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"en",
+      question:task === "training" ? "Add this word to my training" : "Find soep in the dictionary",
+      word:"bank",definition:"een zitmeubel",screenContext:{entryId:"seat",cardSide:"front",examples:[],editable:false}}),
+  }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject(task === "training" ? {outOfScope:true} : {searched:true});
+  expect(calls).toHaveBeenCalledTimes(task === "training" ? 2 : 3);
+});
+
+it("replaces a repeated selected-card example before offering it to the learner", async () => {
+  const previous = "We zitten op de bank.";
+  const fresh = "Mijn jas ligt op de bank.";
+  const answer = (example: string) => Response.json({choices:[{message:{content:JSON.stringify({
+    action:"example", message:"Вот пример.", example, noteText:null,
+  })}}]});
+  const provider = vi.fn().mockResolvedValueOnce(answer(previous)).mockResolvedValueOnce(answer(fresh));
+  vi.stubGlobal("fetch", provider);
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method:"POST",body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"ru",
+      question:"Другой пример?",word:"bank",definition:"een zitmeubel",screenContext:{
+        entryId:"seat",cardSide:"front",examples:[previous],editable:true,exercise:{prompt:"bank",answer:"een zitmeubel"},
+      }}),
+  }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({exampleDraft:fresh,searched:false,sources:[]});
+  expect(provider).toHaveBeenCalledTimes(2);
+  expect(recordLookup).not.toHaveBeenCalled();
+});

@@ -428,3 +428,34 @@ it("omits collection controls when none of the terms can be added", () => {
   expect(screen.queryByText("Practice")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
 });
+
+it("offers the current personal meaning's editor and note without reusing the action on another card", async () => {
+  const request = vi.fn(async (_init: RequestInit) => Response.json({
+    mode: "provider", message: "Bank here means a sofa.", offerNote: true, suggestions: [],
+  }));
+  const common = { word:"bank", definition:"een zitmeubel", languageCode:"nl", interfaceLanguage:"en",
+    senseKey:"nl", ordinal:1, onClose:vi.fn(), onApply:vi.fn(), requestReply:request };
+  const chat = { active:true, destinationLabel:"Training", translationLanguage:"en", onSelect:vi.fn(),
+    onOpenCollection:vi.fn(), onNote:vi.fn(), context:{entryId:"seat", word:"bank", definition:"een zitmeubel",
+      ordinal:2, languageCode:"nl", translation:"sofa", query:"", scope:"", searchCategory:"headwords" as const,
+      libraryScope:{dictionaryIds:null}, editable:true, onEditPersonal:vi.fn(), cardSide:"back" as const,
+      examples:["Wij zitten op de bank."]} };
+  const view = render(<PersonalCardAssistant {...common} globalChat={chat}/>);
+  const composer = screen.getByRole("textbox", {name:"Message to the assistant"});
+  fireEvent.change(composer, {target:{value:"What does the example mean?"}});
+  fireEvent.click(screen.getByRole("button", {name:"Send"}));
+  const edit = await screen.findByRole("button", {name:"Edit card · bank"});
+  const note = {name:"Add reply to my note"};
+  expect(screen.getByRole("button", note)).toBeEnabled();
+  expect(JSON.parse(String(request.mock.calls[0][0].body)).screenContext).toMatchObject({
+    editable:true, cardSide:"back", examples:chat.context.examples, entryId:"seat",
+  });
+  fireEvent.click(edit);
+  expect(chat.context.onEditPersonal).toHaveBeenCalledOnce();
+  view.rerender(<PersonalCardAssistant {...common} globalChat={{...chat, context:{...chat.context,editable:false}}}/>);
+  expect(screen.queryByRole("button", {name:"Edit card · bank"})).toBeNull();
+  expect(screen.getByRole("button", note)).toBeEnabled();
+  view.rerender(<PersonalCardAssistant {...common} globalChat={{...chat, context:{...chat.context,entryId:"money"}}}/>);
+  expect(screen.queryByRole("button", {name:"Edit card · bank"})).toBeNull();
+  expect(screen.queryByRole("button", note)).toBeNull();
+});

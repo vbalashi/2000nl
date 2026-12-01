@@ -362,7 +362,12 @@ function Conversation({
             progressSelectionSize: selection?.reply?.sources?.length ?? null,
             trainingScreen: globalChat.trainingFacts?.current ?? undefined,
             screenLabel: globalChat.destinationLabel,
-            screenContext: screen?.entryId ? { entryId: screen.entryId, translation: screen.translation, translationLanguage: globalChat.translationLanguage, ordinal: screen.ordinal } : undefined,
+            screenContext: screen?.entryId ? {
+              entryId: screen.entryId, translation: screen.translation, translationLanguage: globalChat.translationLanguage,
+              ordinal: screen.ordinal, examples: screen.examples?.slice(0, 12).map(text => text.slice(0, 1500)),
+              editable: screen.editable, cardSide: screen.cardSide,
+              exercise: screen.exercise && {prompt:screen.exercise.prompt.slice(0,1500), answer:screen.exercise.answer.slice(0,1500)},
+            } : undefined,
             libraryScope: screen?.libraryScope,
           } : {}),
           searchCategory:screen?.searchCategory ?? discovery?.category,
@@ -663,6 +668,10 @@ function Conversation({
               </div>
             </section>
           )}
+          {globalChat && turn.entryId && turn.entryId === screen?.entryId && screen.editable === true &&
+            screen.onEditPersonal && (turn.reply.offerNote || turn.reply.exampleDraft) && !turn.reply.outOfScope &&
+            <AssistantDestinationCard icon={FilePenLine} title={screen.word} action={catalog.features.personalCard.editCard}
+              onClick={() => { screen.onEditPersonal?.(); onClose(); }} />}
           {turn.exampleCopy === "failed" && <p role="alert">{t.error}</p>}
           {globalChat?.onNote && turn.entryId && turn.entryId === screen?.entryId && !turn.reply.outOfScope &&
             (turn.reply.noteDraft || turn.reply.offerNote) && !turn.reply.exampleDraft && !noteSaved &&
