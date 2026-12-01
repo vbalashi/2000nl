@@ -119,3 +119,4 @@
 \i db/migrations/412_personal_article_save.sql
 \i db/migrations/413_scoped_training_stats.sql
 \i db/migrations/414_shared_entry_query.sql
+\i db/migrations/418_assistant_unpractised.sql

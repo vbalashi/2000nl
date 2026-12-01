@@ -2141,5 +2141,7 @@
   "features.personalNote.addReply": {"source":"Add reply to my note","translationHash":"74a76725a727d31ff732247fca742abb58251c3833d230debb939a925b083d40"},
   "features.personalAssistant.readOnlyExample": {"source":"You can add examples to your own entries. This dictionary entry is read-only.","translationHash":"2fd87f62c96cbcbf4ba0e1e5373936d6ba5d7377387584a48c5b83f65bf82658"},
   "features.personalAssistant.exampleToNote": {"source":"Add example to my note","translationHash":"fac48b47b937a13583b49408abd505e23a24cf83c0dc7f09625cff71afa1ef4b"},
-  "features.personalAssistant.trainingRedirect": {"source":"To create or edit a training, open Training. These actions are not available in chat yet.","translationHash":"a622db5ae2c57a46720f1140b72c5344e379201dc47e456426b4eeefdeddaa5f"}
+  "features.personalAssistant.trainingRedirect": {"source":"To create or edit a training, open Training. These actions are not available in chat yet.","translationHash":"a622db5ae2c57a46720f1140b72c5344e379201dc47e456426b4eeefdeddaa5f"},
+  "features.personalAssistant.unpractisedList": {"source":"Here are up to 10 meanings in your current selection that you haven’t practised yet.","translationHash":"deaf5a83bdae3f7c1b5cb3b917878ba990b519d2c65c156e4dec541a56cecb56"},
+  "features.personalAssistant.unpractisedEmpty": {"source":"No meanings without a rated attempt were found in your current selection.","translationHash":"6538a75da742b2ce7a6d341daad2db0cc351868ae642989048182ba41dd73d02"}
 }

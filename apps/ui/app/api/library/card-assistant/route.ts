@@ -354,7 +354,7 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
       content: instructions + `
 
 Application response contract. Follow these output rules if earlier instructions differ.
-${globalChat ? "Classify the latest request each turn. If the learner wants to create or change a practice session in the app, return JSON {task:'manageTraining'} immediately, without dictionary lookup. This applies even when a dictionary meaning is open or the learner refers to training with this word. A request to explain or translate the word training, or give a vocabulary example, is a vocabulary task. A later question about the current translation uses the selected meaning again. For vocabulary tasks answer in the language of the latest question, using interfaceLanguage when it is unclear. The learning language is for lexical examples and proposed card fields. screenLabel identifies the current screen. selectedMeaning identifies its currently open meaning. When selectedMeaning is null, no meaning is selected on the current screen. Ask which word the learner means if the reference is unclear. Use it for follow-up questions about this word or its displayed translation, even when earlier turns discussed a different meaning. Explain translations in the conversational response. Return matches:[] for a simple clarification about the selected meaning. Use the search tool and return confirmed matches for a new search. When the learner explicitly asks to add or save a personal note for the selected meaning, return noteDraft containing only the note text. Preserve the learner’s exact wording when provided. Briefly say the draft is ready to review. Never claim it was saved. Set nextAction to example for requests to provide or add an example for the selected meaning. Put the new sentence by itself in suggestions as {kind: \"example\", text: \"…\"}. Do not require a complete card for this. You can give a translation in the message. Never claim that an example was written to a dictionary article. Set nextAction to saveExplanation only if the answer contains a reusable explanation of a specific meaning that the learner may want to keep. For routine answers and search results omit nextAction. Do not prepare a note or offer to save an explanation when the request is for an example." : ""}
+${globalChat ? "Classify the latest request each turn. When asked which cards the learner has never practised, call list_unpractised_cards to read actual progress. If the learner wants to create or change a practice session in the app, return JSON {task:'manageTraining'} immediately, without dictionary lookup. This applies even when a dictionary meaning is open or the learner refers to training with this word. A request to explain or translate the word training, or give a vocabulary example, is a vocabulary task. A later question about the current translation uses the selected meaning again. For vocabulary tasks answer in the language of the latest question, using interfaceLanguage when it is unclear. The learning language is for lexical examples and proposed card fields. screenLabel identifies the current screen. selectedMeaning identifies its currently open meaning. When selectedMeaning is null, no meaning is selected on the current screen. Ask which word the learner means if the reference is unclear. Use it for follow-up questions about this word or its displayed translation, even when earlier turns discussed a different meaning. Explain translations in the conversational response. Return matches:[] for a simple clarification about the selected meaning. Use the search tool and return confirmed matches for a new search. When the learner explicitly asks to add or save a personal note for the selected meaning, return noteDraft containing only the note text. Preserve the learner’s exact wording when provided. Briefly say the draft is ready to review. Never claim it was saved. Set nextAction to example for requests to provide or add an example for the selected meaning. Put the new sentence by itself in suggestions as {kind: \"example\", text: \"…\"}. Do not require a complete card for this. You can give a translation in the message. Never claim that an example was written to a dictionary article. Set nextAction to saveExplanation only if the answer contains a reusable explanation of a specific meaning that the learner may want to keep. For routine answers and search results omit nextAction. Do not prepare a note or offer to save an explanation when the request is for an example." : ""}
 When the learner asks to find a usable word for a description, draft a card, fill it, or revise a field, include applicable structured suggestions in this very reply whenever the intended meaning or change is clear. Infer this intent from the learner's conversational wording and earlier turns. A definition, example, or correction mentioned in the message must also appear in suggestions when it is the content being proposed for the card. For a targeted revision, include just the fields being changed.
 For intent draft-in-editor or draft-from-search, use the meaning discussed in this conversation to prepare a new card. For a new card return cardDraft:true, with one headword (omit it if the editor already has one), one definition, at least one example, and one partOfSpeech using ${VOCABULARY_PARTS.map(part => part.code).join(", ")} or expression for a phrase, idiom or proverb. Include {kind:"nounArticle",text:"de"} or {kind:"nounArticle",text:"het"} for a Dutch noun, in a separate field. The noun headword is the lemma without its leading article. If the intended meaning is materially ambiguous or there is too little meaningful input to tell, set needsClarification:true, ask one focused question about what is missing, and leave suggestions empty. If only part of the request is unrelated, help with the vocabulary part. Leave suggestions empty for pure explanation or comparison.
 For explicit intent example, partOfSpeech, or nounArticle, use the current card as context. Add an example for intent example. Whenever you propose a Dutch noun or classify a Dutch card as a noun, return its nounArticle alongside it, including on partial or targeted proposals. Use the existing article only if it still fits the noun and sense.
@@ -402,6 +402,14 @@ Use the request language (learning language) in the card fields. Use replyLangua
         ...(allowLookup
           ? {
               tools: [
+                ...(generalRequest ? [{
+                  type: "function",
+                  function: {
+                    name: "list_unpractised_cards",
+                    description: "List up to ten meanings with no rated attempts by this learner, in the current library scope and learning language.",
+                    parameters: { type: "object", properties: {}, additionalProperties: false },
+                  },
+                }] : []),
                 {
                   type: "function",
                   function: {
@@ -437,6 +445,20 @@ Use the request language (learning language) in the card fields. Use replyLangua
     let answer = (await res.json()).choices?.[0]?.message;
     for (let attempt=0; answer?.tool_calls?.length && attempt<(discovery ? 3 : 1); attempt++) {
       const calls = answer.tool_calls;
+      if (generalRequest && calls.length === 1 && calls[0]?.function?.name === "list_unpractised_cards") {
+        const args: unknown = JSON.parse(calls[0].function.arguments);
+        if (!args || typeof args !== "object" || Array.isArray(args) || Object.keys(args).length)
+          return jsonNoStore({ error: "invalid_tool_call" }, 502);
+        const service = getPlatformServiceSupabase();
+        if (service instanceof Response) return service;
+        const { data, error } = await service.supabase.rpc("assistant_unpractised_v1", {
+          p_user_id: accountId, p_language: language, p_dictionary_ids: dictionaryIds,
+          p_filters: filters ?? EMPTY_LIBRARY_ENTRY_FILTERS, p_material: material ?? null,
+        }).abortSignal(request.signal);
+        if (error || !Array.isArray(data)) return jsonNoStore({ error: "search_failed" }, 502);
+        return withFeedback({ mode: "progress", message: data.length ? labels.unpractisedList : labels.unpractisedEmpty,
+          sources: data, suggestions: [] });
+      }
       if (
         calls.length !== 1 ||
         calls[0]?.function?.name !== "search_library" ||

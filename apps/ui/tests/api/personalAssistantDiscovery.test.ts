@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/library/card-assistant/route";
 
 const recordLookup = vi.hoisted(() => vi.fn());
+const progressRead = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/platform/assistantAccess", () => ({
   readAssistantAccess: vi.fn(),
@@ -15,6 +16,7 @@ vi.mock("@/lib/platform/serverSupabase", () => ({
     supabase: {
       rpc: (name: string, args: unknown) => {
         recordLookup(name, args);
+        if (name === "assistant_unpractised_v1") return { abortSignal: progressRead };
         return {
           abortSignal: async () => ({
             data: { groups: [{ items: [
@@ -421,4 +423,31 @@ it("routes training management before applying selected-card actions or querying
   expect(await response.json()).toEqual({ mode: "provider", outOfScope: true, suggestions: [],
     message: "To create or edit a training, open Training. These actions are not available in chat yet." });
   expect(recordLookup).not.toHaveBeenCalled();
+});
+
+it.each(["list", "empty", "error"])("reads unpractised cards using the session principal and validated scope (%s)", async scenario => {
+  const entry = {entryId:"seat", dictionaryId:"test", dictionary:"Example", word:"bank", definition:"een zitmeubel"};
+  const entries = scenario === "list" ? [entry] : [];
+  progressRead.mockResolvedValue({data:entries,error:scenario === "error" ? {} : null});
+  const provider = vi.fn(async () => Response.json({choices:[{message:{tool_calls:[{
+    id:"progress",function:{name:"list_unpractised_cards",arguments:"{}"}
+  }]}}]}));
+  vi.stubGlobal("fetch", provider);
+  const scope = {dictionaryIds:["68100000-0000-4000-8000-000000000001"]};
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method:"POST", body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"en",
+      question:"Which words have I never practised?",word:"bank",definition:"seat",userId:"wrong",libraryScope:scope}),
+  }));
+  expect(recordLookup).toHaveBeenCalledWith("assistant_unpractised_v1", {
+    p_user_id:"test-user",p_language:"nl",p_dictionary_ids:scope.dictionaryIds,p_filters:{parts:[],article:null},p_material:null
+  });
+  expect(provider).toHaveBeenCalledTimes(1);
+  const reply = await response.json();
+  if (scenario === "error") {
+    expect(response.status).toBe(502);
+  } else {
+    expect(response.status).toBe(200);
+    expect(reply).toMatchObject({mode:"progress",sources:entries,suggestions:[]});
+    expect(reply.message).toMatch(scenario === "empty" ? /^No meanings/ : /up to 10/);
+  }
 });

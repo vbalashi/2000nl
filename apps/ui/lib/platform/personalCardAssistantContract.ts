@@ -28,7 +28,7 @@ export type SourceHit = {
   definition: string;
 };
 export type AssistantReply = {
-  mode: "provider" | "dictionary" | "preview" | "note";
+  mode: "provider" | "dictionary" | "preview" | "note" | "progress";
   message: string;
   suggestions: Suggestion[];
   sources?: SourceHit[];

@@ -473,7 +473,7 @@ function Conversation({
     const nounArticle = turn.reply?.suggestions.find(proposal => proposal.kind === "nounArticle")?.text;
     const displayedHeadword = nounArticle && draftWord ? nounArticle + " " + draftWord : draftWord;
     const replySources = turn.reply?.sources ?? [];
-    const visibleSources = globalChat && turn.entryId && replySources.every(source => source.entryId === turn.entryId)
+    const visibleSources = turn.reply?.mode !== "progress" && globalChat && turn.entryId && replySources.every(source => source.entryId === turn.entryId)
       ? [] : replySources;
     const terms = [discovery ? "" : word, draftWord ?? "", ...(turn.reply?.sources ?? []).map(source => source.word)];
     const last = i === turns.length - 1;

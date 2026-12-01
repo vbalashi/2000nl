@@ -29,6 +29,11 @@ for (const width of [1240, 390]) {
         return route.fulfill({ json: { mode: "provider", outOfScope: true, suggestions: [],
           message: "To create or edit a training, open Training. These actions are not available in chat yet." } });
       }
+      if (body.question === "Which cards have I never practised?" || body.question === "Check again") {
+        const empty = body.question === "Check again";
+        return route.fulfill({ json: { mode: "progress", suggestions: [], sources: empty ? [] : [sourceHits[0]],
+          message: empty ? "No meanings without a rated attempt were found in your current selection." : "Your unpractised meanings" } });
+      }
       const isSearch = body.question === "Find two meanings of bank";
       const long = body.question === "Explain in detail";
       if (long) await new Promise<void>(resolve => { finishReply = resolve; });
@@ -134,6 +139,11 @@ for (const width of [1240, 390]) {
     await selectMeaning(0);
     await expect(addReply).toHaveCount(0);
     await ask("What does bank mean here?");
+    await ask("Which cards have I never practised?");
+    const progressTurn = panel.getByText("Your unpractised meanings").locator("..");
+    await expect(progressTurn.getByRole("button", {name:"bank",exact:true})).toBeVisible();
+    await ask("Check again");
+    await expect(panel.getByText("No meanings without a rated attempt were found in your current selection.")).toBeVisible();
     await ask("Can you create a training for me?");
     await expect(panel.getByText("To create or edit a training, open Training.", { exact: false })).toBeVisible();
     await ask("Почему здесь переводится как диван?");
