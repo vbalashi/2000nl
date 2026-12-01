@@ -18,3 +18,14 @@ export function articleImportRequest(question: string): {url: string | null} | n
   const url = links[0][0];
   return {url:command ? url.replace(/[.,;!]$/u,"") : url};
 }
+
+
+export function articleSourceUrl(input: string): string | undefined {
+  const url = new URL(input);
+  if (!["http:","https:"].includes(url.protocol) || url.username || url.password) return undefined;
+  // Dropping an article ID or another functional query could point at a different page.
+  if ([...url.searchParams.keys()].some(key=>!/^utm_|^(?:gclid|fbclid)$/iu.test(key))) return undefined;
+  url.search="";
+  url.hash="";
+  return url.href;
+}

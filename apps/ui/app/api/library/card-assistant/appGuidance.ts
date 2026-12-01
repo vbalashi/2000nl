@@ -74,7 +74,7 @@ export function appGuidanceReply(args: Record<string, unknown>, language: string
       const source = explicitPassage(question) ?? args.passage.trim();
       const drafts = passageDrafts(source,args.candidates,learningLanguage);
       if (!drafts.length) return null;
-      return {mode:"provider",message:labels.passageChoose,passageDrafts:drafts,searched:false,suggestions:[]};
+      return {mode:"provider",message:labels.passageChoose,passageDrafts:drafts,importSource:{kind:"text"},searched:false,suggestions:[]};
     }
     default:
       return null;

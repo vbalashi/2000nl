@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { extractArticleText } from "@/app/api/library/card-assistant/extractArticleText";
+import { extractArticle, extractArticleText } from "@/app/api/library/card-assistant/extractArticleText";
 
 const first = "De veerboot vertrekt vroeg in de ochtend vanaf de oude kade.";
 const second = "Op het water zien we vogels en vissers aan het werk.";
@@ -48,4 +48,10 @@ it("keeps a list introduced by prose, including short clauses, and excludes link
     <ul><li><a href="/">Meer over de reis.</a></li><li><a href="/contact">Contact</a></li></ul>
     <div class="feedback-bar"><p>Heeft deze informatie u geholpen?</p></div></main>`;
   expect(extractArticleText(html)).toBe([first, lead, "genoeg water voor de reis;", "een broodje."].join("\n\n"));
+});
+
+
+it("returns the document title separately from the article body",()=>{
+  const html='<html><head><title>Cycling &amp; walking</title></head><body><main><p>'+first+'</p></main></body></html>';
+  expect(extractArticle(html)).toEqual({title:"Cycling & walking",text:first});
 });

@@ -1,6 +1,9 @@
-import { articleImportRequest } from "./articleImportRequest";
+import { assistantSubtitleQuestionLimit, assistantSubtitleTextLimit, looksLikeSubtitles } from "@/lib/platform/subtitleImportLimits";
+import { subtitleImport } from "./subtitleImport";
+import type { AssistantImportSource } from "@/lib/platform/personalCardAssistantContract";
+import { articleImportRequest, articleSourceUrl } from "./articleImportRequest";
 import { fetchArticleHtml } from "./fetchArticleHtml";
-import { extractArticleText } from "./extractArticleText";
+import { extractArticle } from "./extractArticleText";
 import { explicitPassage, passageCandidatesSchema, passageDrafts, possiblePassage } from "./passageImport";
 import { appGuidanceReply, appGuidanceTool, explicitAppGuidance } from "./appGuidance";
 import { readAccountTrainingSetups } from "@/lib/training/setups/server";
@@ -181,12 +184,15 @@ export async function POST(request: NextRequest) {
 
 async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabase) {
   const accountId = auth.principal.userId;
-  const parsed = await readBoundedJson(request, 320 * 1024);
+  const parsed = await readBoundedJson(request, 320 * 1024 + 4 * assistantSubtitleQuestionLimit);
   if ("error" in parsed) return jsonNoStore({ error: "invalid_request" }, 400);
-  const body = record(parsed.body),
-    word = bounded(body.word, 300),
+  const body = record(parsed.body);
+  const subtitleInput = body.surface === "global" && (body.intent === "global-request" || body.intent === "find-meaning") &&
+    typeof body.question === "string" && looksLikeSubtitles(body.question);
+  if (!subtitleInput && Buffer.byteLength(JSON.stringify(body)) > 320 * 1024) return jsonNoStore({error:"invalid_request"},400);
+  const word = bounded(body.word, 300),
     definition = bounded(body.definition, 8000),
-    question = bounded(body.question, body.surface === "global" ? assistantGlobalQuestionLimit : 1500),
+    question = subtitleInput && typeof body.question === "string" ? body.question.trim() : bounded(body.question, body.surface === "global" ? assistantGlobalQuestionLimit : 1500),
     language = bounded(body.languageCode, 20),
     locale = bounded(body.interfaceLanguage, 20);
   if (
@@ -227,7 +233,8 @@ async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabas
   const lastFreeQuestion = !generalRequest && body.intent && body.intent !== "find-meaning" && body.intent !== "draft-from-search"
     ? history.filter(turn => turn.role === "user").at(-1)?.text
     : question;
-  const requestWords = (lastFreeQuestion ?? "").split(/\r?\n/).filter(line => !/^\s*>/.test(line)).join(" ")
+  const learnerWords = subtitleInput ? (lastFreeQuestion ?? "").split(/\r?\n/u,1)[0] : lastFreeQuestion ?? "";
+  const requestWords = learnerWords.split(/\r?\n/).filter(line => !/^\s*>/.test(line)).join(" ")
     .replace(/«[^»]*»|“[^”]*”|„[^“]*“|"[^"]*"|`[^`]*`|(?<![\p{L}\p{N}])'[^']+'(?![\p{L}\p{N}])/gu, " ").trim();
   const russianRequest = /(?:^|[^\p{L}])(?:что|это|как|чем|чём|почему|где|открой|можно|найди|значения|слово|значит|объясни|объясните|сравни|разница|разницу|предложи|помоги|напиши|составь|карточку|русском|расскажи|дай|хочу|пожалуйста|подскажи|добавь|переведи)(?=$|[^\p{L}])/iu;
   const replyLocale = /[іїєґ]/iu.test(requestWords) ? "uk"
@@ -268,8 +275,12 @@ async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabas
     word, definition, translationLanguage: bounded(screen.translationLanguage, 20), displayedTranslation: bounded(screen.translation, 8000),
   } : null;
   const canOpenExclusion = !!selectedMeaning?.entryId && screen.canOpenExclusion === true;
-  const articleImport = generalRequest ? articleImportRequest(question) : null;
-  const sourcePassage = generalRequest && !articleImport ? explicitPassage(question) : null;
+  const subtitleTooLong = () => withFeedback({mode:"provider",message:labels.subtitleTooLong,outOfScope:true,searched:false,suggestions:[]});
+  if (subtitleInput && typeof body.question === "string" && body.question.length > assistantSubtitleQuestionLimit) return subtitleTooLong();
+  const subtitles = subtitleInput ? subtitleImport(question) : null;
+  if (subtitles && subtitles.utterances.join("\n").length > assistantSubtitleTextLimit) return subtitleTooLong();
+  const articleImport = generalRequest && !subtitles ? articleImportRequest(question) : null;
+  const sourcePassage = generalRequest && !subtitles && !articleImport ? explicitPassage(question) : null;
   const appRequest = generalRequest ? explicitAppGuidance(question) : null;
   if (appRequest) {
     const reply = appGuidanceReply(appRequest, replyLocale ?? locale, question, canOpenExclusion, language);
@@ -357,8 +368,10 @@ async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabas
       sources:page.hits, searched:true, suggestions:[]});
   }
   const articleUnavailable = () => withFeedback({mode:"provider",message:labels.articleUnavailable,outOfScope:true,searched:false,suggestions:[]});
+  const subtitleUnavailable = () => withFeedback({mode:"provider",message:labels.subtitleUnavailable,outOfScope:true,searched:false,suggestions:[]});
+  if (subtitles && !subtitles.utterances.length) return subtitleUnavailable();
   if (articleImport && !articleImport.url) return articleUnavailable();
-  if (articleImport && !apiKey) return jsonNoStore({error:"assistant_unavailable"},503);
+  if ((articleImport || subtitles) && !apiKey) return jsonNoStore({error:"assistant_unavailable"},503);
   const originalHits = discovery && !(generalRequest && apiKey) && word && word.length <= 200 ? await lookup(word, originalGroup, false) : [];
   if (originalHits instanceof Response) return originalHits;
   if (discovery && !apiKey) {
@@ -591,10 +604,13 @@ Use the request language (learning language) in the card fields. Write the conve
     });
   }
   try {
-    let passage = sourcePassage;
+    let passage = subtitles?.utterances.join("\n") ?? sourcePassage;
+    let importSource: AssistantImportSource = subtitles?.source ?? {kind:"text"};
     if (articleImport?.url) {
       try {
-        passage = extractArticleText(await fetchArticleHtml(articleImport.url, deadline)).trim();
+        const article = extractArticle(await fetchArticleHtml(articleImport.url, deadline));
+        passage = article.text.trim();
+        importSource = {kind:"web",title:article.title,url:articleSourceUrl(articleImport.url)};
       } catch {
         if (request.signal.aborted) return jsonNoStore({error:"assistant_operation_cancelled"},499);
         return articleUnavailable();
@@ -610,9 +626,9 @@ Use the request language (learning language) in the card fields. Write the conve
       if (!selection.ok) return jsonNoStore({error:"provider_failed"},502);
       const payload = record(JSON.parse((await selection.json()).choices?.[0]?.message?.content));
       if (passage || payload.delegate === false) {
-        const drafts = passageDrafts(source,payload.candidates,language);
-        if (!drafts.length) return articleImport ? articleUnavailable() : jsonNoStore({error:"invalid_answer"},502);
-        return withFeedback({mode:"provider",message:labels.passageChoose,passageDrafts:drafts,searched:false,suggestions:[]});
+        const drafts = passageDrafts(subtitles?.utterances ?? source,payload.candidates,language);
+        if (!drafts.length) return subtitles ? subtitleUnavailable() : articleImport ? articleUnavailable() : jsonNoStore({error:"invalid_answer"},502);
+        return withFeedback({mode:"provider",message:labels.passageChoose,passageDrafts:drafts,importSource,searched:false,suggestions:[]});
       }
     }
     // An example for the open draft needs only the supplied sense. Keep library

@@ -508,7 +508,7 @@ it.each([
   vi.stubGlobal("fetch",provider);
   const response=await passageRequest(question,{entryId:"seat",cardSide:"front",examples:["Een ander voorbeeld."]},"nl-zzzzzzzzzz");
   expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({mode:"provider",searched:false,suggestions:[],passageDrafts:[
+  expect(await response.json()).toMatchObject({mode:"provider",searched:false,suggestions:[],importSource:{kind:"text"},passageDrafts:[
     {word:"kat",definition:"Een klein huisdier.",example:katExample},{word:"vogel",definition:"Een dier met veren.",example:vogelExample},
   ]});
   const body=JSON.parse(provider.mock.calls[0][1].body);

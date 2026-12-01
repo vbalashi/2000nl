@@ -30,7 +30,8 @@ function regionPriority(element: Element, labels: string) {
   return 0;
 }
 
-export function extractArticleText(html: string): string {
+export function extractArticle(html: string): {text:string;title?:string} {
+  let title: string | undefined;
   const regions: Region[] = [];
   function newRegion(priority: number) {
     const region: Region = {priority, paragraphs: [], length: 0};
@@ -70,6 +71,13 @@ export function extractArticleText(html: string): string {
     let block = false;
     if ("tagName" in node) {
       const labels = [attr(node, "class"), attr(node, "id")].filter(Boolean).join(" ");
+      if (node.tagName === "head") {
+        const element = node.childNodes.find(child=>"tagName" in child && child.tagName==="title");
+        if (element && "childNodes" in element) {
+          const value=element.childNodes.map(child=>"value" in child ? child.value : "").join("").replace(/\s+/gu," ").trim();
+          if (value) title=value.slice(0,200);
+        }
+      }
       if (hiddenOrChrome(node, labels)) return;
       const priority = regionPriority(node, labels);
       block = textBlocks.has(node.tagName) || priority > 0;
@@ -89,10 +97,14 @@ export function extractArticleText(html: string): string {
     (region.priority > 0 || region.paragraphs.length >= 2 || region.length >= 110));
   candidates.sort((left, right) => right.priority - left.priority || right.length - left.length);
   const article = candidates[0];
-  if (!article) return "";
+  if (!article) return {text:""};
   const result = article.paragraphs.join("\n\n");
-  if (result.length <= outputLimit) return result;
+  if (result.length <= outputLimit) return {text:result,title};
   const prefix = result.slice(0, outputLimit);
   const end = Math.max(...Array.from(prefix.matchAll(/[.!?…。！？؟।](?=\s|$)|[。！？]/gu), match => match.index + 1), 0);
-  return prefix.slice(0, end);
+  return {text:prefix.slice(0,end),title};
+}
+
+export function extractArticleText(html: string): string {
+  return extractArticle(html).text;
 }

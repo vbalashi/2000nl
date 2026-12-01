@@ -37,10 +37,10 @@ export function possiblePassage(question: string, learningLanguage: string, requ
   return sentencesOf(question,language).filter(sentence => /\p{L}/u.test(sentence)).length > 1;
 }
 
-export function passageDrafts(source: string, candidates: unknown, language: string): AssistantPassageDraft[] {
+export function passageDrafts(source: string | string[], candidates: unknown, language: string): AssistantPassageDraft[] {
   if (!Array.isArray(candidates)) return [];
-  const text = source.normalize("NFC");
-  const sentences = sentencesOf(text,language);
+  const segments = typeof source === "string" ? [source] : source;
+  const sentences = segments.flatMap(text=>sentencesOf(text.normalize("NFC"),language));
   const drafts = new Map<string,AssistantPassageDraft>();
   for (const candidate of candidates.slice(0,20)) {
     if (!candidate || typeof candidate.word !== "string" || typeof candidate.definition !== "string") continue;

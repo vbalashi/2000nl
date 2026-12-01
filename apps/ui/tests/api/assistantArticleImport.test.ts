@@ -1,6 +1,7 @@
 /** @vitest-environment node */
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { articleSourceUrl } from "@/app/api/library/card-assistant/articleImportRequest";
 import { explicitPassage } from "@/app/api/library/card-assistant/passageImport";
 import { POST } from "@/app/api/library/card-assistant/route";
 
@@ -8,7 +9,7 @@ const {fetchHtml, extract, allowance, service} = vi.hoisted(()=>({
   fetchHtml:vi.fn(), extract:vi.fn(), allowance:vi.fn(), service:vi.fn(),
 }));
 vi.mock("@/app/api/library/card-assistant/fetchArticleHtml",()=>({fetchArticleHtml:fetchHtml}));
-vi.mock("@/app/api/library/card-assistant/extractArticleText",()=>({extractArticleText:extract}));
+vi.mock("@/app/api/library/card-assistant/extractArticleText",()=>({extractArticle:(html:string)=>({text:extract(html),title:"Test article"})}));
 vi.mock("@/lib/platform/assistantAccess",()=>({withAssistantAllowance:allowance}));
 vi.mock("@/lib/platform/serverSupabase",()=>({
   getPlatformServiceSupabase:service, jsonNoStore:(value:unknown,status=200)=>Response.json(value,{status}),
@@ -44,7 +45,7 @@ it.each([
   vi.stubGlobal("fetch",provider);
   const response=await post(question);
   expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({searched:false,feedback:{journey:"search"},passageDrafts:[
+  expect(await response.json()).toMatchObject({searched:false,feedback:{journey:"search"},importSource:{kind:"web",title:"Test article"},passageDrafts:[
     {word:"brood",definition:"Eten van meel.",example:"De bakker verkoopt brood."},
     {word:"winkel",definition:"Een plaats waar je iets koopt.",example:"De winkel opent vroeg."},
   ]});
@@ -125,4 +126,14 @@ it("imports a lone www address via HTTPS and leaves a domain mentioned in a ques
 
 it("does not interpret the colon in a URL scheme as the start of a pasted passage",()=>{
   expect(explicitPassage("Find words in this text with an illustration from https://example.org/kaart")).toBeNull();
+});
+
+
+it("retains a web source address without credentials, tracking parameters or fragments",async()=>{
+  const provider=vi.fn().mockResolvedValue(providerReply({delegate:false,candidates}));
+  vi.stubGlobal("fetch",provider);
+  const response=await post("https://example.org/article?utm_source=local#section");
+  expect((await response.json()).importSource).toEqual({kind:"web",title:"Test article",url:"https://example.org/article"});
+  expect(articleSourceUrl(url)).toBeUndefined();
+  expect(articleSourceUrl("https://user:password@example.org/article")).toBeUndefined();
 });
