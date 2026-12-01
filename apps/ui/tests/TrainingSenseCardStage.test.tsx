@@ -966,3 +966,13 @@ test('live rollout removes a visible question reminder without resetting the car
  expect(screen.queryByTestId('training-question-reminder')).toBeNull();
  expect(screen.getByTestId('training-answer-scroll')).toBeInTheDocument();
 });
+
+
+test("joins an elided French article on the training face and answer reminder", () => {
+  const model = {...buildTrainingSenseCardModel({group:singleSenseGroup,entry:singleSenseEntry,interfaceLanguage:"en"}),
+    article:"l’",headword:"œuf",plainHeadword:"œuf"};
+  render(<TrainingSenseCardStage model={model} mode="word-to-definition" contentLanguage="fr" interfaceLanguage="en" onAction={vi.fn()} />);
+  expect(screen.getByRole("heading",{name:"œuf"}).parentElement).toHaveClass("gap-0");
+  fireEvent.click(screen.getByRole("button",{name:"Show answer"}));
+  expect(screen.getByTestId("training-question-reminder")).toHaveTextContent("l’œuf");
+});

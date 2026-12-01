@@ -1,3 +1,4 @@
+import { searchResultArticle } from "@/lib/languages/nounArticle";
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
@@ -41,3 +42,12 @@ test("shared list retains article/content language, localized count and independ
   fireEvent.doubleClick(row);
   expect(expand).toHaveBeenCalledTimes(1);
 });
+
+
+test.each([["l’","eau","l’eau"], ["l'","œuf","l'œuf"], ["la","gare","la gare"]])(
+  "preserves the article boundary in a French Library result: %s %s", (article, headword, expected) => {
+    render(<LibraryResultRow article={searchResultArticle("fr",article)} headword={headword} parts={[]} source="Fixture" meaningCount={1}
+      contentLanguage="fr" language="en" selected={false} onSelect={vi.fn()} />);
+    expect(screen.getByRole("button").querySelector('[lang="fr"]')?.textContent).toBe(expected);
+  },
+);

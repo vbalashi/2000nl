@@ -1,3 +1,4 @@
+import {articleSeparator} from "@/lib/languages/nounArticle";
 import {useTrainingInteractions} from "@/components/practice/ui/TrainingInteractionPreferences";
 import React from "react";
 import {MeaningIndicator, type MeaningPosition} from "./MeaningIndicator";
@@ -62,6 +63,8 @@ export function SenseCardHeadwordLockup({
     : answer
       ? "text-[length:var(--reading-headword-answer-size,44px)]"
       : "text-[length:var(--reading-headword-face-size,48px)]";
+  const wordGap = article && !articleSeparator(article) ? "gap-0"
+    : training && variant !== "article" ? "gap-[0.22rem]" : "gap-[0.22em]";
   const primaryText = chrome.headword;
   const mutedText = chrome.article;
   const metadataVisible =
@@ -124,7 +127,7 @@ export function SenseCardHeadwordLockup({
             <div
               ref={fit.row}
               style={meaning && variant === "training-face" ? {display:"grid",gridTemplateColumns:"minmax(0, 1fr) auto minmax(0, 1fr)"} : undefined}
-              className={`flex w-full min-w-0 items-baseline ${variant === "training-face" ? "justify-center text-center" : ""} ${training ? `${trainingWordSize} ${variant === "article" ? "gap-[0.22em]" : "gap-[0.22rem]"}` : "gap-[0.22em]"} ${
+              className={`flex w-full min-w-0 items-baseline ${variant === "training-face" ? "justify-center text-center" : ""} ${training ? trainingWordSize : ""} ${wordGap} ${
                 longHeadword ? "flex-1" : ""
               }`}
             >

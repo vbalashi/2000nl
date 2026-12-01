@@ -1,4 +1,5 @@
 "use client";
+import { headwordWithArticle } from "@/lib/languages/nounArticle";
 import { localizedField, localizedSection } from "@/lib/i18n/catalog";
 
 import type { CurrentTrainingCardContext } from "@/lib/platform/trainingCurrentCardClient";
@@ -128,7 +129,7 @@ export function TrainingSenseCardStage({
   const contextTarget = contextPrompt ? (contextPrompt.recallTarget?.trim() || model.entryTranslation?.trim()) : undefined;
   const contextTargets = contextTarget ? [contextTarget, ...(model.entryTranslationAlternatives ?? [])].map(value => value.trim()).filter((value,index,all) => value && all.indexOf(value) === index) : [];
   const questionCopy = localizedSection("interactionSettings")[interfaceLanguage];
-  const question = contextPrompt ? (contextTargets.length ? {title:questionCopy.questionTranslation,text:contextTargets.join(" · ")} : undefined) : mode === "word-to-definition" ? {title:questionCopy.questionWordMeaning,text:[model.article,model.plainHeadword ?? model.headword].filter(Boolean).join(" ")} : mode === "definition-to-word" && reversePrompt?.text ? {title:questionCopy.questionMeaningWord,text:reversePrompt.text} : undefined;
+  const question = contextPrompt ? (contextTargets.length ? {title:questionCopy.questionTranslation,text:contextTargets.join(" · ")} : undefined) : mode === "word-to-definition" ? {title:questionCopy.questionWordMeaning,text:headwordWithArticle(model.article,model.plainHeadword ?? model.headword)} : mode === "definition-to-word" && reversePrompt?.text ? {title:questionCopy.questionMeaningWord,text:reversePrompt.text} : undefined;
   const listeningMode = mode === "listen-recognize";
   const { capture, moving } = useTrainingPromptReveal({ root: stageRef, revealed: answerVisible,
     enabled: !listeningMode, identity: model.entryId });
