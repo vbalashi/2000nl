@@ -955,6 +955,7 @@ beforeEach(() => {
   fetchAvailableLearningLanguages
     .mockReset()
     .mockResolvedValue(defaultAvailableLearningLanguages);
+  vi.mocked(fetchMaterialLanguages).mockReset().mockResolvedValue(defaultAvailableLearningLanguages);
   fetchNextTrainingWordByScenario.mockReset().mockResolvedValue(mockWord);
   fetchStats.mockReset().mockResolvedValue(defaultTrainingStats);
   mockV2SessionState = "ready";
@@ -4982,11 +4983,11 @@ test('onboarding resume waits for the real screen navigation guard to clear', as
 test.each([
   { code: "nl", destination: "settings" },
   { code: "en", destination: "library" },
-])("first sign-in saves $code and takes the learner to $destination", async ({ code, destination }) => {
+])("first sign-in saves $code, welcomes the learner and takes them to $destination", async ({ code, destination }) => {
   learnerConfigFixture.choices = [{ code: "nl", paused: false }, { code: "en", paused: true }];
   const dutchCatalog = defaultAvailableLearningLanguages.filter(item => item.code === "nl");
   fetchAvailableLearningLanguages.mockResolvedValue(dutchCatalog);
-  vi.mocked(fetchMaterialLanguages).mockResolvedValueOnce(dutchCatalog);
+  vi.mocked(fetchMaterialLanguages).mockResolvedValue(dutchCatalog);
   const onRequestDestination = vi.fn();
   render(<ProductionTrainingScreen user={user} destination="training" onRequestDestination={onRequestDestination}
     trainingTodaySetupEnabled={false} startupSnapshot={{
@@ -5001,6 +5002,9 @@ test.each([
   }
   fireEvent.click(welcome.getByRole("button", { name: "Continue" }));
   await waitFor(() => expect(learnerConfigFixture.confirm).toHaveBeenCalledWith({ p_languages: code === "en" ? ["en", "nl"] : [code] }));
+  const introduction = await screen.findByRole("dialog", { name: "Welcome to 2000NL!" });
+  expect(onRequestDestination).not.toHaveBeenCalledWith(destination);
+  fireEvent.click(within(introduction).getByRole("button", { name: "Continue" }));
   await waitFor(() => expect(onRequestDestination).toHaveBeenCalledWith(destination));
   expect(screen.queryByRole("dialog", { name: "Which languages do you want to learn?" })).toBeNull();
 });

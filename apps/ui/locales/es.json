@@ -2397,6 +2397,8 @@
     }
   },
   "tour": {
+    "welcomeTitle": "¡Te damos la bienvenida a 2000NL!",
+    "welcomeBody": "Explora la aplicación y empieza a aprender el idioma que elegiste.",
     "progress": "INTRODUCCIÓN · {step} DE {total}",
     "close": "Cerrar introducción",
     "continue": "Continuar",

@@ -7,11 +7,15 @@ imports neither its controllers, fixture cards nor preview storage.
 
 ## Behavior
 
-- First use starts with the saved supported interface language (English fallback).
+- When a new learner has a pending learning-language offer, first use starts with
+  the language grid. A successful account save opens a welcome message. Continue
+  starts the training guide when the chosen language has eligible training material
+  and opens Library otherwise.
+- The guide uses the saved supported interface language (English fallback).
   Language controls write the existing account preferences and translate the tour
-  immediately. The translation language is independent; the second language is
-  mentioned as a later option. A pending invitation or resumable session does not
-  trigger an automatic interruption.
+  immediately. Learners can choose their translation language independently and
+  add a second one later. Invitations and resumable sessions take priority over
+  automatic onboarding.
 - The short introduction opens a real training, introduces its word/question,
   reveals the answer, explains Learn or rating, and waits for an accepted learning
   action before guiding the learner out of the session.

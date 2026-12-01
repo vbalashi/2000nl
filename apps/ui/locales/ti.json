@@ -2397,6 +2397,8 @@
     }
   },
   "tour": {
+    "welcomeTitle": "ናብ 2000NL ብደሓን መጻእኩም!",
+    "welcomeBody": "ነቲ መተግበሪ ተላለይዎ፣ ዝመረጽኩምዎ ቋንቋ ድማ ምምሃር ጀምሩ።",
     "progress": "መላለዪ · {step} ካብ {total}",
     "close": "መላለዪ ዕጾ",
     "continue": "ቀጽል",

@@ -2140,5 +2140,7 @@
   "ui.learningLanguageWelcome.addLanguage": {"source":"Add another language","translationHash":"1d8da6b0b1cf81423d62836c5a9af96421b3483f0fc24b07f09116d72f002dec"},
   "ui.learningLanguageWelcome.changeStart": {"source":"Change","translationHash":"42e37604b638b62790fde6210fe9af90567961220206ec36e2739e075c85a7ae"},
   "ui.learningLanguageWelcome.startWith": {"source":"Which one will you start with?","translationHash":"91224bc2912f3d9d7f06f08e994f95bf306c118bec28f4c66f122213709336c6"},
-  "ui.learningLanguageWelcome.settingsHint": {"source":"You can add other languages later in Settings → Languages.","translationHash":"ae9ee000ebc5fca87b2e89fe7e4ff3606842b43c2cb4b62d82a10e4cc712cea5"}
+  "ui.learningLanguageWelcome.settingsHint": {"source":"You can add other languages later in Settings → Languages.","translationHash":"ae9ee000ebc5fca87b2e89fe7e4ff3606842b43c2cb4b62d82a10e4cc712cea5"},
+  "tour.welcomeTitle": {"source":"Welcome to 2000NL!","translationHash":"403a6de5dfb388801df0cbbeb1c4b4d0cbc5f6c49500cc6ebb16dbb9731fdc61"},
+  "tour.welcomeBody": {"source":"Explore the app and start learning the language you chose.","translationHash":"86459fbe93918209205f390fe8f738eb19b6dd7ecea1bc5c27ac91a46d176928"}
 }

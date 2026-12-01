@@ -2397,6 +2397,8 @@
     }
   },
   "tour": {
+    "welcomeTitle": "Welkom bij 2000NL!",
+    "welcomeBody": "Ontdek de app en begin met het leren van de taal die je hebt gekozen.",
     "progress": "INTRODUCTIE · {step} VAN {total}",
     "close": "Introductie sluiten",
     "continue": "Verder",

@@ -1,24 +1,33 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
+import { buildFakeSupabaseSession, installSupabaseSession } from "../utils/supabaseTestSession";
 
 const offered = ["nl", "en", "de", "es", "fr"].map(code => ({ code, paused: code !== "nl" }));
 
-test("six languages fit the mobile welcome and the catalog start is saved first", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+const learner = { id: "learning-language-welcome-user", email: "welcome@2000nl.test" };
+
+async function setupFirstRun(page: Page, saved: () => boolean) {
   await setupAuthenticatedTrainingAttributionPage(page, 0, {
-    devTestLogin: false,
+    deferNavigation: true,
+    userId: learner.id,
     visualProfile: "answer",
     settingsOverrides: { preferences: { onboardingLanguage: "en", onboardingCompleted: false } },
   });
-  let confirmed = false;
+  await installSupabaseSession(page, buildFakeSupabaseSession(learner));
   await page.route("**/rest/v1/rpc/read_learner_configuration_v1", route => route.fulfill({
-    json: { trainingQuestionReminder: false, learningLanguageChoices: confirmed ? null : offered },
+    json: { trainingQuestionReminder: false, learningLanguageChoices: saved() ? null : offered },
   }));
+}
+
+test("six languages fit and a catalog-only language goes through welcome to Library", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let confirmed = false;
+  await setupFirstRun(page, () => confirmed);
   await page.route("**/rest/v1/rpc/choose_initial_learning_languages_v2", route => {
     confirmed = true;
     return route.fulfill({ json: "saved" });
   });
-  await page.reload();
+  await page.goto("/");
 
   const welcome = page.getByRole("dialog", { name: "Which languages do you want to learn?" });
   await expect(welcome.getByRole("checkbox", { name: "Dutch", exact: true })).toBeChecked();
@@ -54,4 +63,44 @@ test("six languages fit the mobile welcome and the catalog start is saved first"
     p_added_languages: ["it"],
   });
   await expect(welcome).toHaveCount(0);
+  const introduction = page.getByRole("dialog", { name: "Welcome to 2000NL!" });
+  await expect(introduction).toBeVisible();
+  await introduction.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("button", { name: "Library", exact: true }).first())
+    .toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "Choose your interface language" })).toHaveCount(0);
+});
+
+test("starter guide waits for a successful save and the welcome", async ({ page }) => {
+  let confirmed = false;
+  await setupFirstRun(page, () => confirmed);
+  let attempts = 0;
+  await page.route("**/rest/v1/rpc/choose_initial_learning_languages_v1", route => {
+    expect(route.request().postDataJSON()).toEqual({ p_languages: ["nl"] });
+    if (++attempts === 1) return route.fulfill({ status: 503, json: { message: "Unavailable" } });
+    confirmed = true;
+    return route.fulfill({ json: "saved" });
+  });
+  await page.goto("/");
+
+  const languageChoice = page.getByRole("dialog", { name: "Which languages do you want to learn?" });
+  const introduction = page.getByRole("dialog", { name: "Welcome to 2000NL!" });
+  const guide = page.getByRole("heading", { name: "Choose your interface language" });
+  const confirm = languageChoice.getByRole("button", { name: "Continue" });
+  await expect(languageChoice).toBeVisible();
+  await expect(introduction).toHaveCount(0);
+  await expect(guide).toHaveCount(0);
+
+  await confirm.click();
+  await expect(languageChoice.getByRole("alert")).toBeVisible();
+  await expect(languageChoice.getByRole("checkbox", { name: "Dutch", exact: true })).toBeChecked();
+  await expect(introduction).toHaveCount(0);
+  await expect(guide).toHaveCount(0);
+
+  await confirm.click();
+  await expect(languageChoice).toHaveCount(0);
+  await expect(introduction).toBeVisible();
+  await expect(guide).toHaveCount(0);
+  await introduction.getByRole("button", { name: "Continue" }).click();
+  await expect(guide).toBeVisible();
 });
