@@ -1265,8 +1265,10 @@ function TrainingScreenContent({
 
   const [presentedCard, setPresentedCard] = useState<import("./v2/useCurrentTrainingCard").PresentedTrainingCard | null>(null);
   const presentedTrainingCardRef = React.useRef<import("./v2/useCurrentTrainingCard").PresentedTrainingCard | null>(null);
+  const lastPresentedEntry = useRef<{ userId: string; sessionId: string; entryId: string } | null>(null);
   const handleCurrentCardContextChange = useCallback((value: import("./v2/useCurrentTrainingCard").PresentedTrainingCard | null) => {
     presentedTrainingCardRef.current = value;
+    if (value?.sessionId) lastPresentedEntry.current = {userId:value.userId, sessionId:value.sessionId, entryId:value.entry.entryId};
     setPresentedCard(value);
   }, []);
 
@@ -2351,6 +2353,14 @@ function TrainingScreenContent({
         translation: [translation?.text, ...(translation?.alternativeTexts ?? []), definition?.translation].filter(Boolean).join(" · ") || null,
         ordinal: trainingEntry.meaningOrdinal, editable, exercise: presentedCard.exercise, cardSide: presentedCard.cardSide,
         query: "", scope: "", searchCategory: "headwords" as const, libraryScope: {dictionaryIds:null},
+        cardTypeId: presentedCard.cardTypeId,
+        presentationIdentity: presentedCard.onOpenExclusion
+          ? JSON.stringify([presentedCard.sessionId, currentPresentationIdentity]) : undefined,
+        onOpenExclusion: presentedCard.onOpenExclusion ? () => {
+          if (presentedTrainingCardRef.current === presentedCard && !navigationBlocked && !navigationGuardBlocked) {
+            presentedCard.onOpenExclusion?.();
+          }
+        } : undefined,
         onEditPersonal: editable ? () => {
           if (navigationBlocked || navigationGuardBlocked) return;
           setHistoryMeaningIntent({ownerId:user.id,key:crypto.randomUUID(),entryId:trainingEntry.entryId,headword:word,contentLanguageCode:languageCode,editPersonal:true});
@@ -2717,6 +2727,10 @@ function TrainingScreenContent({
         />
       )}
       <LibraryDestination
+        activeTrainingEntryId={specializedSessionId
+          ? lastPresentedEntry.current?.userId === user.id && lastPresentedEntry.current.sessionId === specializedSessionId
+            ? lastPresentedEntry.current.entryId : null
+          : trainingSessionId ? currentWord?.id ?? null : null}
         premiumOfferOpen={premiumEntry === "assistant" || premiumEntry === "dictation" || premiumEntry === "personalMeanings"}
         onExplorePremium={(opener, feature) => {
           premiumOpener.current = opener ?? null;

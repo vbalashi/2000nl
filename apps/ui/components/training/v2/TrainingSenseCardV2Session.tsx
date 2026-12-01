@@ -425,7 +425,6 @@ export function TrainingSenseCardV2Session({
   const meaningPrompt = model && selectTrainingReversePrompt([...model.definitions, ...model.examples])?.text;
   const exercise = contextPrompt ? {prompt:contextPrompt.text, answer:contextPrompt.sourceText}
     : meaningPrompt ? (mode === "definition-to-word" ? {prompt:meaningPrompt, answer:headword} : {prompt:headword, answer:meaningPrompt}) : undefined;
-  usePresentedTrainingCard(presentationActive && contentState === "ready" && currentCard.ready && result ? { userId: cacheOwnerId, group: result.group, entry: result.entry, sessionId: trainingSessionId, exercise, cardSide: cardSide === "answer" ? "back" : "front", currentCard: currentCard.context } : null, onCurrentCardContextChange);
   React.useLayoutEffect(() => {
     currentReadRef.current = currentCard.context ? { key: JSON.stringify(lookupInput), context: currentCard.context } : null;
   }, [currentCard.context, lookupInput]);
@@ -733,6 +732,21 @@ export function TrainingSenseCardV2Session({
     },
   });
 
+  const openKnownChoice = React.useCallback(() => {
+    // Match the footprint of the current footer, including wrapped grading buttons.
+    const dock = knownActionRef.current?.closest("footer");
+    if (dock) setKnownChoiceDockHeight(dock.getBoundingClientRect().height);
+    setKnownChoiceReturnIdentity(null);
+    setKnownChoiceIdentity(JSON.stringify([cacheOwnerId, trainingSessionId, cardIdentity]));
+  }, [cacheOwnerId, trainingSessionId, cardIdentity]);
+  const canOpenKnownChoice = ordinaryRecall && !wordInContext && exclusion.available && !knownChoiceOpen &&
+    !busy && !exclusion.busy && !exclusion.failed && !interactionDisabled && !acceptedActionRecoveryPending;
+  usePresentedTrainingCard(presentationActive && sessionState === "ready" && result ? {
+    userId: cacheOwnerId, group: result.group, entry: result.entry, sessionId: trainingSessionId,
+    exercise, cardTypeId: mode, cardSide: cardSide === "answer" ? "back" : "front", currentCard: currentCard.context,
+    onOpenExclusion: canOpenKnownChoice ? openKnownChoice : undefined,
+  } : null, onCurrentCardContextChange);
+
   useRecordedStudyTime({ ownerId: cacheOwnerId, sessionId: trainingSessionId, family: "meaning", entryId: word.id, cardTypeId: mode,
     enabled: !knownChoiceOpen && studyTimeEnabled && sessionState === "ready" && !busy && !interactionDisabled && !acceptedActionRecoveryPending && !exclusion.busy && !exclusion.failed });
 
@@ -879,11 +893,7 @@ export function TrainingSenseCardV2Session({
           exclusionAction={exclusion.available ? (
             <TrainingExcludeAction language={interfaceLanguage}
               buttonRef={knownActionRef}
-              onChooseKnown={ordinaryRecall ? ()=>{
-                // Preserve the current action footprint, including wrapped review buttons.
-                const dock=knownActionRef.current?.closest("footer");
-                if(dock)setKnownChoiceDockHeight(dock.getBoundingClientRect().height);
-                setKnownChoiceReturnIdentity(null);setKnownChoiceIdentity(JSON.stringify([cacheOwnerId,trainingSessionId,cardIdentity]));} : undefined}
+              onChooseKnown={ordinaryRecall ? openKnownChoice : undefined}
               scope={mode === "word-to-definition" || mode === "definition-to-word" ? "headword" : "pair"}
               knownAction={model.markKnownCapability ? {
                 label: platformV2Message(interfaceLanguage, model.markKnownCapability.messageKey),

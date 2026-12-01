@@ -135,6 +135,8 @@ export type PresentedTrainingCard = {
   currentCard?: CurrentTrainingCardContext;
   exercise?: {prompt:string; answer:string};
   cardSide: "front" | "back";
+  cardTypeId?: string;
+  onOpenExclusion?: () => void;
   sessionId?: string | null;
 };
 
@@ -144,10 +146,11 @@ export function usePresentedTrainingCard(
   onChange?: (value: PresentedTrainingCard | null) => void,
 ) {
   const key = JSON.stringify(value);
+  const openExclusion = value?.onOpenExclusion;
   useLayoutEffect(() => {
     onChange?.(value);
     return () => onChange?.(null);
     // Value identity is intentionally its content; render-created wrappers are not presentations.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, onChange]);
+  }, [key, openExclusion, onChange]);
 }
