@@ -11,6 +11,8 @@ export type AssistantMeaning = {
   definition: string;
   translation: string | null;
   ordinal: number | null;
+  editable?: boolean;
+  onCopyToDictionary?: () => void;
   onNoteSaved?: () => void;
 };
 

@@ -2281,6 +2281,8 @@
       "checkFieldLanguage": "Controleer of het woord, de definitie en de voorbeelden in de taal van het woordenboek staan."
     },
     "personalAssistant": {
+      "readOnlyExample": "Je kunt voorbeelden toevoegen aan je eigen artikelen. Dit woordenboekartikel is alleen-lezen.",
+      "exampleToNote": "Voorbeeld toevoegen aan mijn notitie",
       "context": "Artikelcontext",
       "selected": "Geselecteerd",
       "compare": "Betekenissen vergelijken",

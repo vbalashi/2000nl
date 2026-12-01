@@ -333,3 +333,8 @@
 @media (forced-colors: active) {
   .history .preparing { animation: none; background: none; color: CanvasText; }
 }
+.exampleActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}

@@ -137,6 +137,30 @@ for (const width of [1240, 390]) {
     await ask("Could you add an example?");
     await expect(panel.getByText("We zitten samen op de bank.", { exact: true })).toBeVisible();
     await expect(addReply).toHaveCount(0);
+    await expect(panel.getByText("This dictionary entry is read-only.", { exact: false })).toBeVisible();
+    if (process.env.NEXT_PUBLIC_INDEPENDENT_ENTRY_COPY_ENABLED === "true") {
+      let requestedCopy = false;
+      await page.route("**/api/library/entry-copies?**", route => {
+        requestedCopy = new URL(route.request().url()).searchParams.get("sourceEntryId") === seatId;
+        return route.fulfill({ json: {
+          sourceEntryId: seatId, revision: "a".repeat(64), headword: "bank",
+          languageCode: "nl", sourceDictionaryName: "Example Dictionary", meaningCount: 2,
+        } });
+      });
+      await panel.getByRole("button", { name: "Copy to my dictionary", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Copy “bank”?" });
+      await expect(dialog).toBeVisible();
+      await expect.poll(() => requestedCopy).toBe(true);
+      await expect(dialog.getByRole("button", { name: "Copy", exact: true })).toBeEnabled();
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    }
+    if (process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED === "true") {
+      await panel.getByRole("button", { name: "Add example to my note", exact: true }).click();
+      const note = panel.locator("[data-own-note-editor]");
+      await expect(note.getByRole("textbox")).toHaveValue("We zitten samen op de bank.");
+      await note.getByRole("button", { name: "Save", exact: true }).click();
+      await expect.poll(() => notes.get(seatId)?.notes).toBe("We zitten samen op de bank.");
+    }
     await panel.getByRole("button", { name: "Example · Copy", exact: true }).click();
     expect(await page.evaluate(() => sessionStorage.getItem("copied-example"))).toBe("We zitten samen op de bank.");
     await ask("And what does it mean here?");
@@ -144,7 +168,7 @@ for (const width of [1240, 390]) {
     if (process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED === "true") {
       await ask("Save this note: a comfortable seat");
       const editor = panel.locator("[data-own-note-editor]");
-      await expect(editor.getByRole("textbox")).toHaveValue("a comfortable seat");
+      await expect(editor.getByRole("textbox")).toHaveValue("We zitten samen op de bank.\n\na comfortable seat");
       await expect(panel.getByRole("log").locator("[data-own-note-editor]")).toHaveCount(1);
       const text = "A bank can be a piece of furniture.";
       await editor.getByRole("textbox").fill(text);

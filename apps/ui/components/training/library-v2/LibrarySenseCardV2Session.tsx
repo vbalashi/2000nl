@@ -516,6 +516,9 @@ function SenseCardV2Session({
     return true;
   });
 
+  const canCopyMeaning = context === "library" && !model?.isOwnPersonal &&
+    process.env.NEXT_PUBLIC_INDEPENDENT_ENTRY_COPY_ENABLED === "true" &&
+    Boolean(onOpenCopied && userId) && !loading && !lookupError && !copyReviewRequired;
   const publishMeaning = React.useContext(LibraryAssistantMeaning);
   const selectedMeaning = model?.meanings.find(meaning => meaning.entryId === activeMeaningId);
   const verifiedSelection = React.useRef<string | null>(null);
@@ -548,10 +551,12 @@ function SenseCardV2Session({
         translation: [selectedMeaning.entryTranslation, ...selectedMeaning.entryTranslationAlternatives, selectedMeaning.definition?.translation]
           .filter(Boolean).join(" · ") || null,
         ordinal: selectedMeaning.displayOrdinal,
+        editable: Boolean(model.isOwnPersonal),
+        onCopyToDictionary: canCopyMeaning ? () => setCopyEntryId(selectedMeaning.entryId) : undefined,
         onNoteSaved: () => { void refreshCard({ changed: true }); },
       },
     });
-  }, [publishMeaning, context, model, selectedMeaning, lookupError, loading, entryId, userId, group, contentLanguageCode, refreshCard, selectionKey]);
+  }, [publishMeaning, context, model, selectedMeaning, lookupError, loading, entryId, userId, group, contentLanguageCode, refreshCard, selectionKey, canCopyMeaning]);
 
   const flushCollectionHints = useUserEventHints(userId, ["collections.changed","notes.changed"], (actualChange = true) => {
     // Revoke old shared note authority before an invalidation can wait behind a read.
@@ -1086,7 +1091,7 @@ function SenseCardV2Session({
           }}
           onProgressChanged={async()=>{await load();}}
           onEditPersonal={context === "library" && onEditPersonal ? () => onEditPersonal(model.meanings.map(meaning => meaning.entryId)) : undefined}
-          onCopy={context === "library" && !model.isOwnPersonal && process.env.NEXT_PUBLIC_INDEPENDENT_ENTRY_COPY_ENABLED === "true" && onOpenCopied && userId && !loading && !lookupError && !copyReviewRequired ? meaning => setCopyEntryId(meaning.entryId) : undefined}
+          onCopy={canCopyMeaning ? meaning => setCopyEntryId(meaning.entryId) : undefined}
           onArchive={context === "library" && process.env.NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED === "true" && onArchived && userId ? meaning => { if (meaning.canArchive) setArchiveEntryId(meaning.entryId); } : undefined}
           onAction={(capability) => void handleAction(capability)}
           onReport={meaning => {

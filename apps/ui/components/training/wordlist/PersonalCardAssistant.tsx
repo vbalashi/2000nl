@@ -500,14 +500,28 @@ function Conversation({
           {globalChat && turn.reply.exampleDraft && (
             <>
               {!turn.reply.message.includes(turn.reply.exampleDraft) && <p lang={languageCode}>{turn.reply.exampleDraft}</p>}
-              <button type="button" className={s.inlineAction} onClick={async () => {
-                let exampleCopy: Exchange["exampleCopy"] = "copied";
-                try { await navigator.clipboard.writeText(turn.reply!.exampleDraft!); }
-                catch { exampleCopy = "failed"; }
-                setTurns(old => old.map(item => item === turn ? { ...item, exampleCopy } : item));
-              }}>
-                {turn.exampleCopy === "copied" ? t.copied : `${t.example} · ${t.copy}`}
-              </button>
+              {turn.entryId && turn.entryId === screen?.entryId && screen.editable === false && <small>{t.readOnlyExample}</small>}
+              <div className={s.exampleActions}>
+                {turn.entryId && turn.entryId === screen?.entryId && globalChat.onNote && (
+                  <button type="button" className={s.inlineAction} disabled={globalChat.noteOpen}
+                    onClick={() => globalChat.onNote?.(turn.entryId!, turn.reply!.exampleDraft!, turnKey)}>
+                    {t.exampleToNote}
+                  </button>
+                )}
+                {turn.entryId && turn.entryId === screen?.entryId && screen.onCopyToDictionary && (
+                  <button type="button" className={s.inlineAction} onClick={screen.onCopyToDictionary}>
+                    {catalog.features.independentEntryCopy.action}
+                  </button>
+                )}
+                <button type="button" className={s.inlineAction} onClick={async () => {
+                  let exampleCopy: Exchange["exampleCopy"] = "copied";
+                  try { await navigator.clipboard.writeText(turn.reply!.exampleDraft!); }
+                  catch { exampleCopy = "failed"; }
+                  setTurns(old => old.map(item => item === turn ? { ...item, exampleCopy } : item));
+                }}>
+                  {turn.exampleCopy === "copied" ? t.copied : `${t.example} · ${t.copy}`}
+                </button>
+              </div>
             </>
           )}
           {turn.exampleCopy === "failed" && <p role="alert">{t.error}</p>}
@@ -760,6 +774,7 @@ function Conversation({
         }}
       >
         <DictationComposer
+          quiet={isGlobal}
           input={{
             ref: composer,
             className: s.draft,

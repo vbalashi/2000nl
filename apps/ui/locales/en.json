@@ -2281,6 +2281,8 @@
       "checkFieldLanguage": "Check that the word, definition and examples are in the dictionary language."
     },
     "personalAssistant": {
+      "readOnlyExample": "You can add examples to your own entries. This dictionary entry is read-only.",
+      "exampleToNote": "Add example to my note",
       "context": "Article context",
       "selected": "Selected",
       "compare": "Compare meanings",

@@ -2138,5 +2138,7 @@
   "features.personalAssistant.suggestReference": {"source":"Suggest a related article","translationHash":"cf51c0c29636fbb8f5b00b7ba946657f3c0447a88bd0703a5226fab981022298"},
   "features.personalAssistant.suggestExpression": {"source":"Suggest a related expression","translationHash":"cb37b5a1d54dbf92e2c76ea81edfe4e4965a261c6d40b7405dfe960e8501c73a"},
   "features.personalAssistant.suggestNote": {"source":"Suggest a usage note","translationHash":"7cafd8c80fc1fc4b5ca5c9c59006088503df5ddc2b83395be8b3ef90f9ca8849"},
-  "features.personalNote.addReply": {"source":"Add reply to my note","translationHash":"4f563e747676a10eb0e4f97fbeaaa5ae2d888283d4398869a9232b8d44822c96"}
+  "features.personalNote.addReply": {"source":"Add reply to my note","translationHash":"4f563e747676a10eb0e4f97fbeaaa5ae2d888283d4398869a9232b8d44822c96"},
+  "features.personalAssistant.readOnlyExample": {"source":"You can add examples to your own entries. This dictionary entry is read-only.","translationHash":"8e0516e1ccdeac2add55833a46c882c56f6feb92c4c7535749c7ced68af8f576"},
+  "features.personalAssistant.exampleToNote": {"source":"Add example to my note","translationHash":"8487b20572454a42ec3f8cbd0d30e41514e7f5b1cd0fc2ec2e63b2328016f7bb"}
 }

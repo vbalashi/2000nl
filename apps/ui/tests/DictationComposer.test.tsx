@@ -45,3 +45,18 @@ it("offers separate stop and cancel actions and restores sending after transcrip
   expect(screen.getByRole("textbox")).toHaveValue("Existing draft");
   expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
 });
+
+it("shows a quiet recognition error outside the input and keeps dictation available", () => {
+  const speech = getInterfaceCatalog("en").features.dictation;
+  const toggle = vi.fn();
+  render(<DictationComposer quiet input={{ "aria-label": "Draft", defaultValue: "Kept draft" }}
+    dictation={{ status: "idle", cancel: vi.fn(), toggle, supported: true, issue: "noSpeech", analyser: undefined }}
+    speech={speech} recordLabel="Dictate" />);
+  const input = screen.getByRole("textbox");
+  const issue = screen.getByRole("status");
+  expect(issue).toHaveTextContent(speech.noSpeech);
+  expect(input.closest("[data-quiet]")).not.toContainElement(issue);
+  expect(input).toHaveValue("Kept draft");
+  fireEvent.click(screen.getByRole("button", { name: "Dictate" }));
+  expect(toggle).toHaveBeenCalledOnce();
+});
