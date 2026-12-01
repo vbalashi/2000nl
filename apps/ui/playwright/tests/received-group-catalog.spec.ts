@@ -9,6 +9,9 @@ for(const width of [350,390,1200])test(`received group uses main catalog at ${wi
  test.skip(process.env.NEXT_PUBLIC_LABEL_SHARING_ENABLED!=='true'||process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED!=='true','Dedicated sharing-enabled browser phase');
  await page.setViewportSize({width,height:844});
  await setupAuthenticatedTrainingAttributionPage(page,0,{devTestLogin:false,visualProfile:'answer',settingsOverrides:{preferences:{onboardingLanguage:'en'}}});
+ await page.route('**/rest/v1/rpc/training_source_keys_v1',route=>route.fulfill({
+  json:route.request().postDataJSON().p_language_code==='nl'?['label:'+groupId,'user:'+lessonId]:[],
+ }));
  await page.route('**/api/library/collection-labels',route=>route.fulfill({json:{revision:0,labels:[],assignments:[]}}));
  await page.route('**/api/library/label-sharing/catalog',route=>route.fulfill({json:{owned:[],received:[{labelId:groupId,name:'333',collectionCount:1}]}}));
  const wordScopes:unknown[]=[];
