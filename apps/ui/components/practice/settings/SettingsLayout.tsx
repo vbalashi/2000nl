@@ -84,7 +84,7 @@ export function SettingsLayout<Key extends string>({
             label={mobileDetail ? copy.backSettings : copy.backApp}
             onClick={back}
           >
-            <ArrowLeft size={22} />
+            <ArrowLeft size={22} className="rtl:-scale-x-100" />
           </IconAction>
           <h2 ref={heading} tabIndex={-1}>
             {mobileDetail
@@ -106,7 +106,7 @@ export function SettingsLayout<Key extends string>({
               <Icon size={20} />
               <span>{label}</span>
               {badge}
-              <ChevronRight size={17} />
+              <ChevronRight size={17} className="rtl:-scale-x-100" />
             </button>
           ))}
         </nav>

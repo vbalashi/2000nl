@@ -103,7 +103,7 @@ export function LibraryResultRow({
       onClick={onSelect}
       onDoubleClick={onExpandAll}
     >
-      <span className={s.word} lang={contentLanguage}>
+      <span className={s.word} lang={contentLanguage} dir="auto">
         <WordIdentity article={article} headword={headword} />
         {homographNumber && <sup>{homographNumber}</sup>}
       </span>
@@ -120,7 +120,7 @@ export function LibraryResultRow({
         <span className={s.count}>{count}</span>
       </span>
       {preview && (
-        <span className={s.preview} lang={contentLanguage}>
+        <span className={s.preview} lang={contentLanguage} dir="auto">
           {preview}
         </span>
       )}
@@ -134,7 +134,7 @@ export function LibraryContextResultRow({text,headword,source,contentLanguage,se
   text:React.ReactNode;headword:string;source?:string;contentLanguage:string;selected:boolean;onSelect:()=>void;
 }) {
   return <button type="button" className={s.row} aria-pressed={selected} onClick={onSelect}>
-    <span className={s.context} lang={contentLanguage}>{text}</span>
-    <span className={s.metadata}><span lang={contentLanguage}>{headword}</span>{source && <span className={s.source}>· {source}</span>}</span>
+    <span className={s.context} lang={contentLanguage} dir="auto">{text}</span>
+    <span className={s.metadata}><span lang={contentLanguage} dir="auto">{headword}</span>{source && <span className={s.source}>· {source}</span>}</span>
   </button>;
 }

@@ -11,7 +11,7 @@
   background: var(--practice-surface);
   color: var(--practice-text-secondary);
   padding: 10px;
-  text-align: left;
+  text-align: start;
   font: inherit;
   cursor: pointer;
 }

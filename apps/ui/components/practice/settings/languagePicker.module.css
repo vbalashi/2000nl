@@ -72,7 +72,7 @@
   align-items: flex-start;
   gap: 12px;
   width: 100%;
-  text-align: left;
+  text-align: start;
   padding: 10px;
   border: 1px solid transparent;
   border-radius: var(--practice-radius-control);

@@ -5,7 +5,7 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        display: ["Lexend", "sans-serif"],
+        display: ["var(--font-interface-script-fallback)", "Lexend", "sans-serif"],
         "sense-sans": [
           "var(--font-sense-sans)",
           "Inter",

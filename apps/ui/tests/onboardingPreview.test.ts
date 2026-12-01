@@ -3,11 +3,11 @@ import { previewLocales, previewSteps, progressLabel } from "@/app/dev/onboardin
 import { PREVIEW_PREFERENCES_KEY, readPreviewPreferences, resolvePreviewPreferences, savePreviewPreferences } from "@/app/dev/onboarding-preview/preferences";
 
 describe("onboarding preview language contract", () => {
-  test.each(["en", "nl", "ru"] as const)("keeps supported saved interface %s", language => {
+  test.each(["en", "nl", "ru", "de"] as const)("keeps supported saved interface %s", language => {
     expect(resolvePreviewPreferences(null, language).interfaceLanguage).toBe(language);
   });
 
-  test.each([undefined, null, "de", "EN", "", { language: "ru" }])("uses English for unsupported or missing saved choice %j", value => {
+  test.each([undefined, null, "zz", "EN", "", { language: "ru" }])("uses English for unsupported or missing saved choice %j", value => {
     expect(resolvePreviewPreferences(null, value).interfaceLanguage).toBe("en");
   });
 

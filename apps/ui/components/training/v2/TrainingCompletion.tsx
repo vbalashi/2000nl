@@ -38,9 +38,9 @@ export function TrainingCompletion({ interfaceLanguage, completedCount, onExit, 
  <span className={styles.check} aria-hidden="true">{empty?<BookOpen size={36}/>:<Check size={36} />}</span>
  <h2 className={styles.title} role="status">{empty?emptyCopy.title:t.title}</h2>
  <p className={styles.summary}>{empty?(emptyDetail??emptyCopy.detail):<>{completedCount} {t.cards}{seconds !== null ? ` · ${Math.floor(seconds/60)} ${t.min} ${seconds%60} ${t.sec}` : ""}</>}</p>
- {onRestart && !empty ? <button className={styles.primary} disabled={pending} onClick={onRestart}>{typeof sessionSize === "number" ? formatUiCount(interfaceLanguage, sessionSize, t, "next") : t.unlimited}<ArrowRight size={20} aria-hidden="true" /></button> : null}
+ {onRestart && !empty ? <button className={styles.primary} disabled={pending} onClick={onRestart}>{typeof sessionSize === "number" ? formatUiCount(interfaceLanguage, sessionSize, t, "next") : t.unlimited}<ArrowRight size={20} className="rtl:-scale-x-100" aria-hidden="true" /></button> : null}
  {startFailed && !pending && !empty ? <p role="alert">{localizedField("trainingCompletion", "restartError")[interfaceLanguage]}</p> : null}
- {onEdit ? <button className={empty?styles.primary:styles.secondary} disabled={pending} onClick={onEdit}>{t.edit}{empty?<ArrowRight size={20} aria-hidden="true"/>:null}</button> : null}
+ {onEdit ? <button className={empty?styles.primary:styles.secondary} disabled={pending} onClick={onEdit}>{t.edit}{empty?<ArrowRight size={20} className="rtl:-scale-x-100" aria-hidden="true"/>:null}</button> : null}
  <button className={styles.home} disabled={pending} onClick={onExit}>{t.home}</button>
  </div></section>;
 }

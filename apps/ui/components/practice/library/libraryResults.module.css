@@ -15,7 +15,7 @@
   border: 0;
   border-bottom: 1px solid var(--practice-border);
   background: var(--practice-surface);
-  text-align: left;
+  text-align: start;
   color: inherit;
   position: relative;
   transition: background 0.15s;
@@ -44,7 +44,7 @@
   font-family: var(--practice-font-ui);
   font-size: var(--practice-text-label);
   color: var(--practice-text-muted);
-  margin-left: 5px;
+  margin-inline-start: 5px;
 }
 .metadata {
   display: flex;
@@ -97,7 +97,7 @@
 }
 .count::before {
   content: "·";
-  margin-right: 6px;
+  margin-inline-end: 6px;
 }
 .preview {
   font-size: var(--practice-text-caption);
@@ -120,11 +120,11 @@
   display: none;
 }
 .list[data-count-position="edge"][data-has-detail="false"] .row {
-  padding-right: 110px;
+  padding-inline-end: 110px;
 }
 .list[data-count-position="edge"][data-has-detail="false"] .count {
   position: absolute;
-  right: 14px;
+  inset-inline-end: 14px;
   top: 50%;
   transform: translateY(-50%);
 }
@@ -140,7 +140,7 @@
     display: none;
   }
   .list[data-count-position="edge"][data-has-detail="false"] .row {
-    padding-right: 14px;
+    padding-inline-end: 14px;
   }
   .list[data-count-position="edge"][data-has-detail="false"] .count {
     position: static;

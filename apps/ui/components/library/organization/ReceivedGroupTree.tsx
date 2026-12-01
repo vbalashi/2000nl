@@ -37,7 +37,7 @@ export function ReceivedGroupTree<Row extends {id:string}>({tree,rootId,rows,loc
    const open=!collapsed.has(label.id);
    return <section key={label.id} className={s.collectionSection} style={depth>0&&depth<=4?{paddingInlineStart:12}:undefined}>
     <button className={s.sectionHeading} type="button" aria-expanded={open} onClick={()=>toggle(label.id)}>
-     {open?<ChevronDown size={16} aria-hidden="true"/>:<ChevronRight size={16} aria-hidden="true"/>}
+     {open?<ChevronDown size={16} aria-hidden="true"/>:<ChevronRight size={16} className="rtl:-scale-x-100" aria-hidden="true"/>}
      <Folder size={18} aria-hidden="true"/><span>{label.name}</span>
     </button>
     {open&&<>{collections.get(label.id)?.map(renderCollection)}{renderBranches(label.id,depth+1)}</>}

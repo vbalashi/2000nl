@@ -18,5 +18,40 @@
     "name": "Українська",
     "direction": "ltr",
     "formatLocale": "uk-UA"
+  },
+  "es": {
+    "name": "Español",
+    "direction": "ltr",
+    "formatLocale": "es-ES"
+  },
+  "fr": {
+    "name": "Français",
+    "direction": "ltr",
+    "formatLocale": "fr-FR"
+  },
+  "de": {
+    "name": "Deutsch",
+    "direction": "ltr",
+    "formatLocale": "de-DE"
+  },
+  "tr": {
+    "name": "Türkçe",
+    "direction": "ltr",
+    "formatLocale": "tr-TR"
+  },
+  "ar": {
+    "name": "العربية",
+    "direction": "rtl",
+    "formatLocale": "ar"
+  },
+  "fa": {
+    "name": "فارسی",
+    "direction": "rtl",
+    "formatLocale": "fa-IR"
+  },
+  "ti": {
+    "name": "ትግርኛ",
+    "direction": "ltr",
+    "formatLocale": "ti"
   }
 }

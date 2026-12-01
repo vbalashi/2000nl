@@ -81,3 +81,21 @@ test("checks CSS generated prose and imperative DOM text while allowing spacing 
  expect(result.issues.map((issue:{text:string})=>issue.text)).toEqual(expect.arrayContaining(["AI translations may contain errors","New settings explanation"]));
  expect(result.issues).toHaveLength(2);
 });
+
+test("allows a named dictionary map without allowing a second inline interface catalog", () => {
+  const file = "lib/dictionaryCopy.ts";
+  const f = fixture({
+    "locales/registry.json": JSON.stringify({en: {}, fr: {}, de: {}}),
+    "locales/copy-audit-exceptions.json": JSON.stringify([{
+      file, rule: "catalog",
+      text: "Inline interface-language catalog (glossary.verb); move copy to locales/.",
+      reason: "Tooltip in the dictionary translation target.",
+    }]),
+    [file]: 'export const glossary = {verb: {en: "verb", fr: "verbe", de: "Verb"}};',
+  });
+  expect(f.run()).toMatchObject({status: 0, issues: []});
+  f.save(file, 'export const glossary = {verb: {en: "verb", fr: "verbe", de: "Verb"}}; export const titles = {en: "Settings", fr: "Paramètres", de: "Einstellungen"};');
+  expect(f.run()).toMatchObject({status: 1, issues: [{
+    rule: "catalog", text: "Inline interface-language catalog (titles); move copy to locales/.",
+  }]});
+});

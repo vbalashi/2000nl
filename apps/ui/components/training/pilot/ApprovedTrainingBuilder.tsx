@@ -280,7 +280,7 @@ export function ApprovedTrainingBuilder(p: Props) {
           <div className={s.main}>
             <header className={s.header}>
               <button type="button" onClick={p.onBack}>
-                <ArrowLeft size={16} /> <span>{b.back}</span>
+                <ArrowLeft size={16} className="rtl:-scale-x-100" /> <span>{b.back}</span>
               </button>
               <h1 className={s.visuallyHidden}>{b.title}</h1>
             </header>

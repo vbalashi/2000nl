@@ -66,6 +66,12 @@
     "reason": "Illustrative learning-language sentences and headwords, selected by dictionary/translation language rather than interface locale."
   },
   {
+    "file": "lib/training/directionExamples.ts",
+    "rule": "catalog",
+    "text": "Inline interface-language catalog (sentences); move copy to locales/.",
+    "reason": "Illustrative learning-language sentences and headwords, selected by dictionary/translation language rather than interface locale."
+  },
+  {
     "file": "components/practice/vocabulary/PartOfSpeechSelection.tsx",
     "rule": "property",
     "text": "de",
@@ -142,5 +148,71 @@
     "rule": "property",
     "text": "het",
     "reason": "Dutch noun article from the learning language. Display its original spelling in every interface locale."
+  },
+  {
+    "file": "lib/badgeTooltips.ts",
+    "rule": "catalog",
+    "text": "Inline interface-language catalog (POS_TOOLTIP_TRANSLATIONS.zn); move copy to locales/.",
+    "reason": "Glossary entries selected by the dictionary translation target."
+  },
+  {
+    "file": "lib/badgeTooltips.ts",
+    "rule": "catalog",
+    "text": "Inline interface-language catalog (POS_TOOLTIP_TRANSLATIONS.ww); move copy to locales/.",
+    "reason": "Glossary entries selected by the dictionary translation target."
+  },
+  {
+    "file": "lib/badgeTooltips.ts",
+    "rule": "catalog",
+    "text": "Inline interface-language catalog (POS_TOOLTIP_TRANSLATIONS.bn); move copy to locales/.",
+    "reason": "Glossary entries selected by the dictionary translation target."
+  },
+  {
+    "file": "lib/badgeTooltips.ts",
+    "rule": "catalog",
+    "text": "Inline interface-language catalog (POS_TOOLTIP_TRANSLATIONS.bw); move copy to locales/.",
+    "reason": "Glossary entries selected by the dictionary translation target."
+  },
+  {
+    "file": "lib/badgeTooltips.ts",
+    "rule": "catalog",
+    "text": "Inline interface-language catalog (POS_TOOLTIP_TRANSLATIONS.vz); move copy to locales/.",
+    "reason": "Glossary entries selected by the dictionary translation target."
+  },
+  {
+    "file": "lib/badgeTooltips.ts",
+    "rule": "catalog",
+    "text": "Inline interface-language catalog (POS_TOOLTIP_TRANSLATIONS.lidw); move copy to locales/.",
+    "reason": "Glossary entries selected by the dictionary translation target."
+  },
+  {
+    "file": "lib/badgeTooltips.ts",
+    "rule": "catalog",
+    "text": "Inline interface-language catalog (POS_TOOLTIP_TRANSLATIONS.vnw); move copy to locales/.",
+    "reason": "Glossary entries selected by the dictionary translation target."
+  },
+  {
+    "file": "lib/badgeTooltips.ts",
+    "rule": "catalog",
+    "text": "Inline interface-language catalog (POS_TOOLTIP_TRANSLATIONS.tw); move copy to locales/.",
+    "reason": "Glossary entries selected by the dictionary translation target."
+  },
+  {
+    "file": "lib/badgeTooltips.ts",
+    "rule": "catalog",
+    "text": "Inline interface-language catalog (GENERIC_BADGE_TOOLTIPS.idiom); move copy to locales/.",
+    "reason": "Glossary entries selected by the dictionary translation target."
+  },
+  {
+    "file": "lib/badgeTooltips.ts",
+    "rule": "catalog",
+    "text": "Inline interface-language catalog (GENERIC_BADGE_TOOLTIPS.idiom_definition); move copy to locales/.",
+    "reason": "Glossary entries selected by the dictionary translation target."
+  },
+  {
+    "file": "lib/dictionary/conjugationPresentation.ts",
+    "rule": "catalog",
+    "text": "Inline interface-language catalog (personOrders); move copy to locales/.",
+    "reason": "Ordering for grammatical person keys in the learning language."
   }
 ]
