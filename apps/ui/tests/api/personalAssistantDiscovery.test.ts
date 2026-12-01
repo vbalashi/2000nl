@@ -403,3 +403,22 @@ it("returns an example on its own and keeps the note action out of example repli
   expect(reply).not.toHaveProperty("noteDraft");
   expect(reply).not.toHaveProperty("offerNote");
 });
+
+it("routes training management before applying selected-card actions or querying the dictionary", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    choices: [{ message: { content: JSON.stringify({
+      task: "manageTraining", noteDraft: "unrelated", suggestions: [{ kind: "example", text: "bank" }],
+    }) } }],
+  })));
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method: "POST", body: JSON.stringify({
+      surface: "global", intent: "global-request", languageCode: "nl", interfaceLanguage: "en",
+      word: "bank", definition: "een zitmeubel", question: "Can you create a training for me?",
+      screenContext: { entryId: "seat" },
+    }),
+  }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ mode: "provider", outOfScope: true, suggestions: [],
+    message: "To create or edit a training, open Training. These actions are not available in chat yet." });
+  expect(recordLookup).not.toHaveBeenCalled();
+});

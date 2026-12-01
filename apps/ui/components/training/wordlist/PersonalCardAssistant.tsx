@@ -304,7 +304,7 @@ function Conversation({
           question,
           languageCode,
           interfaceLanguage,
-          intent: (discovery || globalChat) ? intent ?? "find-meaning" : intent,
+          intent: intent ?? (globalChat ? "global-request" : discovery ? "find-meaning" : undefined),
           ...(globalChat ? {
             surface: "global",
             screenLabel: globalChat.destinationLabel,

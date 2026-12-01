@@ -2332,6 +2332,7 @@
       "searchHistory": "Search history",
       "expandChat": "Expand chat",
       "collapseChat": "Collapse chat",
+      "trainingRedirect": "To create or edit a training, open Training. These actions are not available in chat yet.",
       "searchRedirect": "I can help you find a word or expression or explain its meaning. What would you like to look up?",
       "draftRedirect": "I can help with this card. Which word, meaning or example would you like to work on?",
       "feedback": {

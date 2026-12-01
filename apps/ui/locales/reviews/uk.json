@@ -2140,5 +2140,6 @@
   "features.personalAssistant.suggestNote": {"source":"Suggest a usage note","translationHash":"8abc9014b46c844d0003b1e477355b07e5a5f4d281c1a92e25499f4140496ef5"},
   "features.personalNote.addReply": {"source":"Add reply to my note","translationHash":"f6864a9d44e743cdaa6177c9edf052c8834cb782baf004c1010255f486fed03f"},
   "features.personalAssistant.readOnlyExample": {"source":"You can add examples to your own entries. This dictionary entry is read-only.","translationHash":"f28d30ee509106213abb890312a208ea5a7f2d6a9b623ded19dcae895ca9ffd1"},
-  "features.personalAssistant.exampleToNote": {"source":"Add example to my note","translationHash":"48db36e425124ebbc7b43426010c8082a58d39f3e738c12881cce8469c68ee2d"}
+  "features.personalAssistant.exampleToNote": {"source":"Add example to my note","translationHash":"48db36e425124ebbc7b43426010c8082a58d39f3e738c12881cce8469c68ee2d"},
+  "features.personalAssistant.trainingRedirect": {"source":"To create or edit a training, open Training. These actions are not available in chat yet.","translationHash":"83bd515b5911d81194660049cdb21394057e0ee48d42c2a912ccb554d21c9019"}
 }

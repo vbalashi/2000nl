@@ -25,6 +25,10 @@ for (const width of [1240, 390]) {
       if (route.request().method() === "GET") return route.fulfill({ json: { userId, allowed: true } });
       const body = route.request().postDataJSON();
       questions.push(body);
+      if (body.question === "Can you create a training for me?" && body.intent === "global-request") {
+        return route.fulfill({ json: { mode: "provider", outOfScope: true, suggestions: [],
+          message: "To create or edit a training, open Training. These actions are not available in chat yet." } });
+      }
       const isSearch = body.question === "Find two meanings of bank";
       const long = body.question === "Explain in detail";
       if (long) await new Promise<void>(resolve => { finishReply = resolve; });
@@ -129,6 +133,12 @@ for (const width of [1240, 390]) {
     }
     await selectMeaning(0);
     await expect(addReply).toHaveCount(0);
+    await ask("What does bank mean here?");
+    await ask("Can you create a training for me?");
+    await expect(panel.getByText("To create or edit a training, open Training.", { exact: false })).toBeVisible();
+    await ask("Почему здесь переводится как диван?");
+    expect(questions.at(-1)).toMatchObject({ intent: "global-request", word: "bank",
+      definition: sourceHits[0].definition, screenContext: { entryId: seatId, ordinal: 1 } });
     await page.evaluate(() => {
       Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
         writeText: async (text: string) => { sessionStorage.setItem("copied-example", text); },

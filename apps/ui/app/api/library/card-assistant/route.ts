@@ -169,24 +169,27 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
       if ((role === "user" || role === "assistant") && typeof text === "string")
         history.push({ role, text: text.slice(0, 1500) });
     }
+  const globalChat = body.surface === "global";
+  const generalRequest = globalChat && (body.intent === "global-request" || body.intent === "find-meaning");
   // Quoted card text is in the learning language; use the learner's own words for the reply hint.
-  const lastFreeQuestion = body.intent && body.intent !== "find-meaning" && body.intent !== "draft-from-search"
+  const lastFreeQuestion = !generalRequest && body.intent && body.intent !== "find-meaning" && body.intent !== "draft-from-search"
     ? history.filter(turn => turn.role === "user").at(-1)?.text
     : question;
   const requestWords = lastFreeQuestion?.split(/\r?\n/).filter(line => !/^\s*>/.test(line)).join(" ") ?? "";
   const russianRequest = /(?:^|[^\p{L}])(?:что|это|как|чем|чём|почему|можно|слово|значит|объясни|объясните|сравни|разница|разницу|предложи|помоги|напиши|составь|карточку|русском|расскажи|дай|хочу|пожалуйста|подскажи|добавь|переведи)(?=$|[^\p{L}])/iu;
   const replyLocale = /[іїєґ]/iu.test(requestWords) ? "uk"
     : russianRequest.test(requestWords) || (locale === "ru" && /\p{Script=Cyrillic}/u.test(requestWords)) ? "ru"
+    : generalRequest && /^(?:what|why|how|where|which|could you|can you|please)\b/i.test(requestWords.trim()) ? "en"
     : undefined;
   const replyLanguageHint = replyLocale === "ru" ? "Russian (ru)"
-    : replyLocale === "uk" ? "Ukrainian (uk)" : undefined;
+    : replyLocale === "uk" ? "Ukrainian (uk)" : replyLocale === "en" ? "English (en)" : undefined;
   const labels = assistantLabels(replyLocale ?? locale),
     config = loadTranslationConfigFromEnv(),
     apiKey = config.apiKeys.openai;
   const similar = body.intent === "similar",
     compare = body.intent === "compare";
   const draftFromSearch = body.intent === "draft-from-search";
-  const discovery = body.intent === "find-meaning" || draftFromSearch;
+  const discovery = generalRequest || body.intent === "find-meaning" || draftFromSearch;
   const originalGroup = body.searchCategory === "examples" || body.searchCategory === "definitions" ? body.searchCategory : "headwords";
   const search = body.intent === "search" || similar;
   const feedbackJourney = discovery ? "search" : "draft";
@@ -196,7 +199,6 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
   };
   const libraryScope = parseLibrarySelection(body.libraryScope === undefined ? {} : body.libraryScope);
   if (!libraryScope) return jsonNoStore({ error: "invalid_library_scope" }, 400);
-  const globalChat = body.surface === "global";
   const screen = record(body.screenContext);
   const selectedMeaning = globalChat && typeof screen.entryId === "string" ? {
     entryId: bounded(screen.entryId, 64),
@@ -268,7 +270,7 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
     }
     return matches;
   }
-  const originalHits = discovery && word && word.length <= 200 ? await lookup(word, originalGroup, false) : [];
+  const originalHits = discovery && !(generalRequest && apiKey) && word && word.length <= 200 ? await lookup(word, originalGroup, false) : [];
   if (originalHits instanceof Response) return originalHits;
   if (discovery && !apiKey) {
     return withFeedback({mode:"dictionary", message:originalHits.length ? labels.results : labels.none, sources:originalHits, suggestions:[]});
@@ -352,7 +354,7 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
       content: instructions + `
 
 Application response contract. Follow these output rules if earlier instructions differ.
-${globalChat ? "This is the application's general vocabulary chat. screenLabel identifies the current screen. selectedMeaning identifies its currently open meaning. When selectedMeaning is null, no meaning is selected on the current screen. Ask which word the learner means if the reference is unclear. Use it for follow-up questions about this word or its displayed translation, even when earlier turns discussed a different meaning. Explain translations in the conversational response. Return matches:[] for a simple clarification about the selected meaning. Use the search tool and return confirmed matches for a new search. When the learner explicitly asks to add or save a personal note for the selected meaning, return noteDraft containing only the note text. Preserve the learner’s exact wording when provided. Briefly say the draft is ready to review. Never claim it was saved. Set nextAction to example for requests to provide or add an example for the selected meaning. Put the new sentence by itself in suggestions as {kind: \"example\", text: \"…\"}. Do not require a complete card for this. You can give a translation in the message. Never claim that an example was written to a dictionary article. Set nextAction to saveExplanation only if the answer contains a reusable explanation of a specific meaning that the learner may want to keep. For routine answers and search results omit nextAction. Do not prepare a note or offer to save an explanation when the request is for an example." : ""}
+${globalChat ? "Classify the latest request each turn. If the learner wants to create or change a practice session in the app, return JSON {task:'manageTraining'} immediately, without dictionary lookup. This applies even when a dictionary meaning is open or the learner refers to training with this word. A request to explain or translate the word training, or give a vocabulary example, is a vocabulary task. A later question about the current translation uses the selected meaning again. For vocabulary tasks answer in the language of the latest question, using interfaceLanguage when it is unclear. The learning language is for lexical examples and proposed card fields. screenLabel identifies the current screen. selectedMeaning identifies its currently open meaning. When selectedMeaning is null, no meaning is selected on the current screen. Ask which word the learner means if the reference is unclear. Use it for follow-up questions about this word or its displayed translation, even when earlier turns discussed a different meaning. Explain translations in the conversational response. Return matches:[] for a simple clarification about the selected meaning. Use the search tool and return confirmed matches for a new search. When the learner explicitly asks to add or save a personal note for the selected meaning, return noteDraft containing only the note text. Preserve the learner’s exact wording when provided. Briefly say the draft is ready to review. Never claim it was saved. Set nextAction to example for requests to provide or add an example for the selected meaning. Put the new sentence by itself in suggestions as {kind: \"example\", text: \"…\"}. Do not require a complete card for this. You can give a translation in the message. Never claim that an example was written to a dictionary article. Set nextAction to saveExplanation only if the answer contains a reusable explanation of a specific meaning that the learner may want to keep. For routine answers and search results omit nextAction. Do not prepare a note or offer to save an explanation when the request is for an example." : ""}
 When the learner asks to find a usable word for a description, draft a card, fill it, or revise a field, include applicable structured suggestions in this very reply whenever the intended meaning or change is clear. Infer this intent from the learner's conversational wording and earlier turns. A definition, example, or correction mentioned in the message must also appear in suggestions when it is the content being proposed for the card. For a targeted revision, include just the fields being changed.
 For intent draft-in-editor or draft-from-search, use the meaning discussed in this conversation to prepare a new card. For a new card return cardDraft:true, with one headword (omit it if the editor already has one), one definition, at least one example, and one partOfSpeech using ${VOCABULARY_PARTS.map(part => part.code).join(", ")} or expression for a phrase, idiom or proverb. Include {kind:"nounArticle",text:"de"} or {kind:"nounArticle",text:"het"} for a Dutch noun, in a separate field. The noun headword is the lemma without its leading article. If the intended meaning is materially ambiguous or there is too little meaningful input to tell, set needsClarification:true, ask one focused question about what is missing, and leave suggestions empty. If only part of the request is unrelated, help with the vocabulary part. Leave suggestions empty for pure explanation or comparison.
 For explicit intent example, partOfSpeech, or nounArticle, use the current card as context. Add an example for intent example. Whenever you propose a Dutch noun or classify a Dutch card as a noun, return its nounArticle alongside it, including on partial or targeted proposals. Use the existing article only if it still fits the noun and sense.
@@ -367,7 +369,7 @@ Use the request language (learning language) in the card fields. Use replyLangua
         word,
         ...(globalChat ? {selectedMeaning, screenLabel: bounded(body.screenLabel, 250)} : {}),
         ...(discovery ? {searchCategory:originalGroup,originalHits,scope:bounded(body.searchScope,250)} : {article,selectedOrdinal}),
-        intent: compare ? "compare-all-meanings" : body.intent,
+        intent: generalRequest ? "global-request" : compare ? "compare-all-meanings" : body.intent,
         definition,
         language,
         interfaceLanguage: locale,
@@ -477,6 +479,11 @@ Use the request language (learning language) in the card fields. Use replyLangua
     if (typeof content !== "string" || !content.trim())
       return jsonNoStore({ error: "invalid_answer" }, 502);
     const reply = record(JSON.parse(content));
+    if (generalRequest && reply.task === "manageTraining") {
+      return jsonNoStore({
+        mode: "provider", message: labels.trainingRedirect, suggestions: [], outOfScope: true,
+      } satisfies AssistantReply);
+    }
     if (reply.outOfScope === true) {
       return withFeedback({
         mode: "provider",
