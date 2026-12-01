@@ -6,7 +6,7 @@ import {AssistantDictionaryMatches} from "@/components/training/wordlist/Assista
 
 vi.mock("@/lib/platform/platformV2Http",()=>({authenticatedJsonHeaders:vi.fn(async()=>({"content-type":"application/json"}))}));
 const matches=["one","two"].map((id,i)=>({id,name:"Shared title",languageCode:"nl",entryCount:i+1}));
-afterEach(()=>vi.unstubAllGlobals());
+afterEach(()=>{vi.unstubAllGlobals();});
 
 it("opens only the exact selected dictionary after the account recheck",async()=>{
   const fetcher=vi.fn().mockResolvedValue(Response.json({id:"two",languageCode:"nl"}));
