@@ -18,11 +18,16 @@ const url = getDbUrl();
     }
     for (const id of [owner, other]) await ensureUserWithSettings(client, id);
     const fresh = await entry(owner, "bank"), reviewed = await entry(owner, "huis");
-    await entry(other, "private");
+    const foreign = await entry(other, "private");
+    const dictionaries = (await client.query<{dictionary_id: string}>(
+      "select distinct dictionary_id from word_entries where id=any($1::uuid[])",
+      [[fresh, reviewed, foreign]],
+    )).rows.map(row => row.dictionary_id);
     const list = (await client.query("insert into user_word_lists(user_id,name) values($1,'QA') returning id",[owner])).rows[0].id;
     await client.query("insert into user_word_list_items(list_id,word_id) values($1,$2)",[list, fresh]);
     const read = async (material: unknown = null, language = "nl") => (await client.query(
-      "select * from assistant_unpractised_v1($1,$2,null,$3,$4)", [owner, language, {parts:[],article:null}, material])).rows;
+      "select * from assistant_unpractised_v1($1,$2,$3,$4,$5)",
+      [owner, language, dictionaries, {parts:[],article:null}, material])).rows;
     const review = (user: string, id: string) => client.query(
       "insert into user_review_log(user_id,word_id,mode,grade,review_type) values($1,$2,'word-to-definition',1,'new')", [user,id]);
     await review(other, fresh);
