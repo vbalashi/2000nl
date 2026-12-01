@@ -32,7 +32,7 @@ export function TrainingExerciseKnownChoice(p:Props){
      knownLabel={t.known} learningLabel={t.learning} actionLabel={isKnown?t.returnToLearning:t.markKnown}
      disabled={busy||Boolean(p.disabled)||Boolean(frozen.current)}
      onToggle={()=>setKnown(current=>isKnown?current.filter(v=>v!==d):[...current,d])}>
-     <DirectionCard label={label} labelIcon={reverse?<ArrowLeft size={14}/>:<ArrowRight size={14}/>} selected={false} prompt={reverse?p.answer:p.prompt} answer={reverse?p.prompt:p.answer} promptLanguage={p.family==='translation'?p.translationLanguage:p.contentLanguage} answerLanguage={p.contentLanguage} classes={{card:s.preview,heading:`${builder.directionHeading} ${s.heading}`,headingLabel:builder.directionHeadingLabel,check:'hidden',prompt:builder.prompt,arrow:`${builder.directionArrow} ${s.arrow}`,answer:builder.answer}}/>
+     <DirectionCard label={label} labelIcon={reverse?<ArrowLeft size={14} className="rtl:-scale-x-100"/>:<ArrowRight size={14} className="rtl:-scale-x-100"/>} selected={false} prompt={reverse?p.answer:p.prompt} answer={reverse?p.prompt:p.answer} promptLanguage={p.family==='translation'?p.translationLanguage:p.contentLanguage} answerLanguage={p.contentLanguage} classes={{card:s.preview,heading:`${builder.directionHeading} ${s.heading}`,headingLabel:builder.directionHeadingLabel,check:'hidden',prompt:builder.prompt,arrow:`${builder.directionArrow} ${s.arrow}`,answer:builder.answer}}/>
     </TrainingKnownDirection>;
    })}</div>:null}
    {error?<p role="alert" className={s.error}>{t[error]}</p>:null}</div>

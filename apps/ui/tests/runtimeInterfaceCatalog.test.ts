@@ -17,20 +17,20 @@ afterEach(()=>{installInterfaceSnapshot(bundledInterfaceSnapshot);for(const dire
 const sha=(value:unknown)=>createHash('sha256').update(canonicalJson(value)).digest('hex');
 function fixture() {
  const directory=mkdtempSync(path.join(tmpdir(),'interface-runtime-'));directories.push(directory);
- const payload:InterfaceSnapshot=structuredClone({...bundledInterfaceSnapshot,registry:{...bundledInterfaceSnapshot.registry,fr:{name:'Français',direction:'ltr' as const,formatLocale:'fr-FR'}},catalogs:{...bundledInterfaceSnapshot.catalogs,fr:bundledInterfaceSnapshot.catalogs.en}});
- payload.catalogs.en.ui.navigation.library='Word library';payload.catalogs.fr.ui.navigation.library='Bibliothèque';payload.catalogs.fr.tour.interfaceTitle='Langue';payload.catalogs.fr.features.releases.about='À propos';
+ const payload:InterfaceSnapshot=structuredClone({...bundledInterfaceSnapshot,registry:{...bundledInterfaceSnapshot.registry,it:{name:'Italiano',direction:'ltr' as const,formatLocale:'it-IT'}},catalogs:{...bundledInterfaceSnapshot.catalogs,it:bundledInterfaceSnapshot.catalogs.en}});
+ payload.catalogs.en.ui.navigation.library='Word library';payload.catalogs.it.ui.navigation.library='Biblioteca';payload.catalogs.it.tour.interfaceTitle='Lingua';payload.catalogs.it.features.releases.about='Informazioni';
  const snapshot={...payload,revision:sha(snapshotPayload(payload))};
  const save=(value:unknown)=>{const temporary=path.join(directory,'next.tmp');writeFileSync(temporary,JSON.stringify(value));renameSync(temporary,path.join(directory,`${snapshot.contract}.json`));};
  save(snapshot);return {directory,snapshot,save};
 }
 test('a locale absent from the build works through registry, module-level adapters and tours',()=>{
  const section=localizedSection('releases'),field=localizedField('releases','about'),mapped=mapInterfaceCatalogs(c=>c.ui.navigation.library);
- const f=fixture();expect(isInterfaceLanguage('fr')).toBe(false);installInterfaceSnapshot(f.snapshot);
- expect(isInterfaceLanguage('fr')).toBe(true);expect(interfaceLanguages.find(item=>item.code==='fr')?.name).toBe('Français');
- expect(getInterfaceCatalog('fr').ui.navigation.library).toBe('Bibliothèque');
- expect(section.fr.about).toBe('À propos');expect(field.fr).toBe('À propos');expect(mapped.fr).toBe('Bibliothèque');expect(tourCopy.fr.interfaceTitle).toBe('Langue');
- expect(searchCatalogLanguages('anglais','fr').some(item=>item.code==='en')).toBe(true);
- expect(Object.keys(section)).toContain('fr');expect(getInterfaceCatalog('__proto__')).toBe(getInterfaceCatalog('en'));
+ const f=fixture();expect(isInterfaceLanguage('it')).toBe(false);installInterfaceSnapshot(f.snapshot);
+ expect(isInterfaceLanguage('it')).toBe(true);expect(interfaceLanguages.find(item=>item.code==='it')?.name).toBe('Italiano');
+ expect(getInterfaceCatalog('it').ui.navigation.library).toBe('Biblioteca');
+ expect(section.it.about).toBe('Informazioni');expect(field.it).toBe('Informazioni');expect(mapped.it).toBe('Biblioteca');expect(tourCopy.it.interfaceTitle).toBe('Lingua');
+ expect(searchCatalogLanguages('inglese','it').some(item=>item.code==='en')).toBe(true);
+ expect(Object.keys(section)).toContain('it');expect(getInterfaceCatalog('__proto__')).toBe(getInterfaceCatalog('en'));
 });
 test('text changes keep a contract; parameter and key changes need a separate contract',()=>{
  const source=bundledInterfaceSnapshot.catalogs.en,changed=structuredClone(source);
@@ -41,11 +41,11 @@ test('broken catalogs, registry values and wrong compatibility contracts are rej
  const {snapshot}=fixture(),source=bundledInterfaceSnapshot.catalogs.en;
  expect(validSnapshot(snapshot,source,snapshot.contract)).toBe(true);
  for(const mutate of [
-  (s:InterfaceSnapshot)=>{Reflect.deleteProperty(s.catalogs.fr.ui.navigation,"library");},
-  (s:InterfaceSnapshot)=>{s.catalogs.fr.ui.navigation.library=' ';},
-  (s:InterfaceSnapshot)=>{s.catalogs.fr.ui.navigation.library='{unknown}';},
-  (s:InterfaceSnapshot)=>{s.registry.fr.direction='invalid' as 'ltr';},
-  (s:InterfaceSnapshot)=>{s.registry.fr.formatLocale='not_a_locale';},
+  (s:InterfaceSnapshot)=>{Reflect.deleteProperty(s.catalogs.it.ui.navigation,"library");},
+  (s:InterfaceSnapshot)=>{s.catalogs.it.ui.navigation.library=' ';},
+  (s:InterfaceSnapshot)=>{s.catalogs.it.ui.navigation.library='{unknown}';},
+  (s:InterfaceSnapshot)=>{s.registry.it.direction='invalid' as 'ltr';},
+  (s:InterfaceSnapshot)=>{s.registry.it.formatLocale='not_a_locale';},
   (s:InterfaceSnapshot)=>{s.contract='incompatible';},
  ]) {const copy=structuredClone(snapshot);mutate(copy);expect(validSnapshot(copy,source,snapshot.contract)).toBe(false);}
 });
@@ -60,7 +60,7 @@ test('reader adopts atomic edits and rollback, retains last good on corruption, 
  directory=path.join(f.directory,'empty');mkdirSync(directory);expect((await read()).catalogs.en.ui.navigation.library).toBe(bundledInterfaceSnapshot.catalogs.en.ui.navigation.library);
 });
 test('bootstrap is JSON data and cannot terminate its script element',()=>{
- const {snapshot}=fixture();snapshot.registry.fr.name='</script><script>alert(1)</script>\u2028';
+ const {snapshot}=fixture();snapshot.registry.it.name='</script><script>alert(1)</script>\u2028';
  const text=interfaceSnapshotScript(snapshot);expect(text).not.toContain('</script>');expect(text).toContain('\\u003c');expect(text).toContain('\\u2028');
 });
 test('publisher validates review state, preserves revisions and reactivates a previous snapshot without a build',()=>{

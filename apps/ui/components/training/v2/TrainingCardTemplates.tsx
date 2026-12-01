@@ -153,7 +153,7 @@ function CompactAnswerReading({compact,label,scrollMoreLabel,onReachEnd,children
 }
 
 export function TrainingQuestionReminder({title,text}: {title:string; text:string}) {
- return <section className={approved.questionReminder} data-testid="training-question-reminder"><h3>{title}</h3><p>{text}</p></section>;
+ return <section className={approved.questionReminder} data-testid="training-question-reminder"><h3>{title}</h3><p dir="auto">{text}</p></section>;
 }
 
 const reviewTone = {
@@ -336,7 +336,7 @@ export function TrainingCardFace({
               {label}
             </span>
           ) : null}
-          {recallTarget ? <p data-face-fit data-testid="training-face-recall-target" className={approved.recallTarget}>{recallTarget}</p> : null}
+          {recallTarget ? <p data-face-fit dir="auto" data-testid="training-face-recall-target" className={approved.recallTarget}>{recallTarget}</p> : null}
           {contextLabel ? <p className={approved.faceInstruction}>{contextLabel}</p> : null}
         </div>
         <div className={approved.facePrompt} data-testid="training-main-prompt">
@@ -345,6 +345,7 @@ export function TrainingCardFace({
               <p
                 data-face-fit
                 data-testid="reverse-prompt"
+                dir="auto"
                 className={contextLabel ? approved.faceContext : "max-w-[34rem] text-center font-sense-serif text-[length:var(--reading-body-prompt-size,clamp(1.55rem,5cqi,2.4rem))] leading-[1.22] text-slate-900 dark:text-slate-50"}
               >
                 {prompt.text}
@@ -368,7 +369,7 @@ export function TrainingCardFace({
             <p className={approved.faceHintLabel}>
               {hintLabel}
             </p>
-            <p data-face-fit className={approved.faceHintText}>
+            <p data-face-fit dir="auto" className={approved.faceHintText}>
               {hint.text}
             </p>
           </aside>

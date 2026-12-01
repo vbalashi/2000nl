@@ -46,7 +46,7 @@
   flex: 1 1 auto;
 }
 .headerRow > :last-child {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .primary {
   display: flex;
@@ -324,8 +324,8 @@
 }
 .faceHintText {
   margin: 0;
-  border-left: 3px solid var(--practice-border);
-  padding-left: 12px;
+  border-inline-start: 3px solid var(--practice-border);
+  padding-inline-start: 12px;
   font-family: var(--practice-font-reading);
   font-size: var(--reading-hint-size, var(--practice-text-lead));
   line-height: var(--reading-hint-leading, 1.5);

@@ -4,8 +4,8 @@ import {canonicalJson,snapshotPayload} from '@/lib/i18n/snapshot-contract.mjs';
 import {bundledInterfaceSnapshot,type InterfaceSnapshot} from '@/lib/i18n/runtime';
 const make=(label:string):InterfaceSnapshot=>{
  const value=structuredClone(bundledInterfaceSnapshot);
- value.registry.fr={name:'Français',direction:'ltr',formatLocale:'fr-FR'};
- value.catalogs.fr=structuredClone(value.catalogs.en);value.catalogs.fr.ui.navigation.library=label;
+ value.registry.it={name:'Italiano',direction:'ltr',formatLocale:'it-IT'};
+ value.catalogs.it=structuredClone(value.catalogs.en);value.catalogs.it.ui.navigation.library=label;
  value.revision=createHash('sha256').update(canonicalJson(snapshotPayload(value))).digest('hex');return value;
 };
 const key=`2000nl:interface-catalog:${bundledInterfaceSnapshot.contract}`;
@@ -13,20 +13,20 @@ const setBootstrap=(value:unknown)=>{(window as Window&{__2000NL_INTERFACE_CATAL
 beforeEach(()=>{vi.resetModules();localStorage.clear();setBootstrap(undefined);vi.stubGlobal('crypto',webcrypto);});
 afterEach(()=>{setBootstrap(undefined);vi.restoreAllMocks();vi.unstubAllGlobals();});
 test('bootstrap installs a new language before consumers mount and pins that snapshot for the document',async()=>{
- const snapshot=make('Bibliothèque');setBootstrap(snapshot);const fetch=vi.fn();vi.stubGlobal('fetch',fetch);
+ const snapshot=make('Biblioteca');setBootstrap(snapshot);const fetch=vi.fn();vi.stubGlobal('fetch',fetch);
  const {localizedSection,getInterfaceCatalog}=await import('@/lib/i18n/catalog');
  const section=localizedSection('releases');
  const {initializeInterfaceSnapshot}=await import('@/lib/i18n/clientSnapshot');await initializeInterfaceSnapshot();
- expect((await import('@/lib/i18n/registry')).isInterfaceLanguage('fr')).toBe(true);
- expect(section.fr.about).toBeDefined();expect(getInterfaceCatalog('fr').ui.navigation.library).toBe('Bibliothèque');expect(fetch).not.toHaveBeenCalled();
+ expect((await import('@/lib/i18n/registry')).isInterfaceLanguage('it')).toBe(true);
+ expect(section.it.about).toBeDefined();expect(getInterfaceCatalog('it').ui.navigation.library).toBe('Biblioteca');expect(fetch).not.toHaveBeenCalled();
  expect(JSON.parse(localStorage.getItem(key)!).revision).toBe(snapshot.revision);
- setBootstrap(make('A later revision'));await initializeInterfaceSnapshot();expect(getInterfaceCatalog('fr').ui.navigation.library).toBe('Bibliothèque');
+ setBootstrap(make('A later revision'));await initializeInterfaceSnapshot();expect(getInterfaceCatalog('it').ui.navigation.library).toBe('Biblioteca');
 });
 test('a broken bootstrap and unavailable endpoint use only a verified compatible cached snapshot',async()=>{
  const snapshot=make('Cached library');localStorage.setItem(key,JSON.stringify(snapshot));setBootstrap({...snapshot,revision:'0'.repeat(64)});
  vi.stubGlobal('fetch',vi.fn().mockRejectedValue(new TypeError('offline')));
  await (await import('@/lib/i18n/clientSnapshot')).initializeInterfaceSnapshot();
- expect((await import('@/lib/i18n/catalog')).getInterfaceCatalog('fr').ui.navigation.library).toBe('Cached library');
+ expect((await import('@/lib/i18n/catalog')).getInterfaceCatalog('it').ui.navigation.library).toBe('Cached library');
 });
 test('corrupt cache and blocked storage cannot prevent bundled startup',async()=>{
  localStorage.setItem(key,'{"invalid":true}');vi.stubGlobal('fetch',vi.fn().mockRejectedValue(new TypeError('offline')));
@@ -38,6 +38,6 @@ test('corrupt cache and blocked storage cannot prevent bundled startup',async()=
 test('a valid server rollback wins over a newer local copy',async()=>{
  localStorage.setItem(key,JSON.stringify(make('Newer cached text')));const rollback=make('Rolled back text');setBootstrap(rollback);
  vi.stubGlobal('fetch',vi.fn());await (await import('@/lib/i18n/clientSnapshot')).initializeInterfaceSnapshot();
- expect((await import('@/lib/i18n/catalog')).getInterfaceCatalog('fr').ui.navigation.library).toBe('Rolled back text');
+ expect((await import('@/lib/i18n/catalog')).getInterfaceCatalog('it').ui.navigation.library).toBe('Rolled back text');
  expect(JSON.parse(localStorage.getItem(key)!).revision).toBe(rollback.revision);
 });

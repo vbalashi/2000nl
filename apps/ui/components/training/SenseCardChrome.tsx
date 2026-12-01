@@ -126,6 +126,7 @@ export function SenseCardHeadwordLockup({
           <div className="flex min-w-0 items-center font-sense-serif">
             <div
               ref={fit.row}
+              dir="auto"
               style={meaning && variant === "training-face" ? {display:"grid",gridTemplateColumns:"minmax(0, 1fr) auto minmax(0, 1fr)"} : undefined}
               className={`flex w-full min-w-0 items-baseline ${variant === "training-face" ? "justify-center text-center" : ""} ${training ? trainingWordSize : ""} ${wordGap} ${
                 longHeadword ? "flex-1" : ""

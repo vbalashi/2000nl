@@ -59,7 +59,7 @@ export function CollectionDetailsPanel({details,publisher,labelNames,locale,isSh
   const text=raw(key);if(!text)return <span className={s.emptyDetail}>{copy.notSpecified}</span>;
   if(key==='materialKind')return copy[text as NonNullable<CollectionSourceDetails['materialKind']>];
   if(key==='originKind')return text==='local_file'?copy.localFile:copy[text as Exclude<NonNullable<CollectionSourceDetails['originKind']>,'local_file'>];
-  if(key==='publishedOn')return new Intl.DateTimeFormat(locale,{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'}).format(new Date(`${text}T12:00:00Z`));
+  if(key==='publishedOn')return new Intl.DateTimeFormat(locale,{year:'numeric',month:'long',day:'numeric',timeZone:'UTC',calendar:'gregory'}).format(new Date(`${text}T12:00:00Z`));
   if(key==='url'&&safeLink(text))return <a href={safeLink(text)!} target="_blank" rel="noreferrer">{text}</a>;
   return text;
  };

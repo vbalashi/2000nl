@@ -40,7 +40,8 @@ export function ActionMenu({ anchor, title, language, items, onClose, notice, fo
     const menu = ref.current;
     if (!menu) return;
     const box = menu.getBoundingClientRect(), trigger = anchor.getBoundingClientRect();
-    const left = Math.max(12, Math.min(trigger.right - box.width, window.innerWidth - box.width - 12));
+    const inlineEnd = getComputedStyle(anchor).direction === "rtl" ? trigger.left : trigger.right - box.width;
+    const left = Math.max(12, Math.min(inlineEnd, window.innerWidth - box.width - 12));
     const top = trigger.bottom + 8 + box.height <= window.innerHeight - 12
       ? trigger.bottom + 8 : Math.max(12, trigger.top - box.height - 8);
     setPosition(current => current?.left === left && current.top === top ? current : {left,top});

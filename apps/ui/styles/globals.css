@@ -2,7 +2,28 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: "Noto Sans Arabic";
+  src: url("./fonts/noto-sans-arabic.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+}
+
+@font-face {
+  font-family: "Noto Sans Ethiopic";
+  src: url("./fonts/noto-sans-ethiopic.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+030E, U+1200-1399, U+2D80-2DDE, U+AB01-AB2E, U+1E7E0-1E7FE;
+}
+
 :root {
+  --font-interface-script-fallback: "Noto Sans Arabic", "Noto Sans Ethiopic";
+  --font-sense-sans: var(--font-interface-script-fallback), var(--font-inter);
+  --font-sense-serif: var(--font-interface-script-fallback), var(--font-newsreader);
   --practice-startup-font-ui: var(--font-sense-sans), sans-serif;
   --practice-startup-text-size: 14px;
   --practice-startup-failure-size: 16px;

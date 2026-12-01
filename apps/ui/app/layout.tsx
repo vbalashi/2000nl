@@ -20,13 +20,13 @@ import { DiagnosticReportOutboxBootstrap } from "@/components/feedback/Diagnosti
 
 const senseSans = Inter({
   subsets: ["latin", "cyrillic"],
-  variable: "--font-sense-sans",
+  variable: "--font-inter",
   display: "swap",
 });
 
 const senseSerif = Newsreader({
   subsets: ["latin"],
-  variable: "--font-sense-serif",
+  variable: "--font-newsreader",
   style: ["normal", "italic"],
   display: "swap",
   adjustFontFallback: false,

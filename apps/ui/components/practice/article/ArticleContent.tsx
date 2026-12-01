@@ -55,7 +55,7 @@ export function ArticleTranslation({text,literalText,visible,pending=false,faile
   const literalLabel = getUiMessages(literalLanguage).article.literally;
   return <SenseCardReveal open={visible}>
    {value ? <p
-    lang={code}
+    lang={code} dir="auto"
     data-testid={code === language ? testId : undefined}
     data-content-translation={markContentTranslation ? "true" : undefined}
     data-translation-language={code}
@@ -84,7 +84,7 @@ export function ArticleContentNode({node,interfaceLanguage,contentLanguage,trans
  if(node.kind==="usage-note" && node.noteParagraphs?.length) {
   return <div className={classes.contentSection} data-content-node-id={node.contentNodeId}>
    {node.noteParagraphs.map((text,index)=><div key={index} className={classes.contentNode} data-kind={node.kind} data-content-kind={node.kind}>
-    <div className={classes.contentPair}><p lang={contentLanguage} className={classes.explanation}>{text}</p></div>
+    <div className={classes.contentPair}><p lang={contentLanguage} dir="auto" className={classes.explanation}>{text}</p></div>
    </div>)}
    {translation}
    {children}
@@ -93,7 +93,7 @@ export function ArticleContentNode({node,interfaceLanguage,contentLanguage,trans
  return <div className={classes.contentNode} data-kind={node.kind} data-content-kind={node.kind} data-content-node-id={node.contentNodeId} data-parent-content-node-id={node.parentContentNodeId??undefined}>
   <div className={classes.contentPair}>
    {!lead&&<span className={classes.nodeRole} data-role={node.kind==="example"?"example":"explanation"}>{node.kind==="example"?copy.example:node.kind==="idiom-explanation"||node.kind==="definition"?copy.explanation:copy.note}</span>}
-   <p lang={contentLanguage} className={lead?classes.definitionText:literary?classes.literary:node.kind==="usage-pattern"?classes.usagePattern:classes.explanation}>{node.text}</p>
+   <p lang={contentLanguage} dir="auto" className={lead?classes.definitionText:literary?classes.literary:node.kind==="usage-pattern"?classes.usagePattern:classes.explanation}>{node.text}</p>
    {translation}
   </div>
   {children}
@@ -116,7 +116,7 @@ export function ArticleNoteMaterial({notes,interfaceLanguage,onEditOwnNote,class
  const copy=getUiMessages(interfaceLanguage).article;
  return <>{[...(notes??[])].sort((a,b)=>Number(a.isOwn)-Number(b.isOwn)).map(note=><section key={note.noteId} className={classes.contentSection} data-note-id={note.noteId} data-note-origin={note.isOwn?"own":"shared"}>
   <h3>{note.isOwn?<StickyNote size={13} aria-hidden="true"/>:<Quote size={12} aria-hidden="true"/>}<span>{note.isOwn?copy.myNote:copy.authorNote}</span></h3>
-  <p lang="" className={`${classes.explanation} ${s.noteMaterialText} ${note.isOwn?s.ownNoteRail:''}`}>{note.text}{note.isOwn&&onEditOwnNote&&<button type="button" aria-label={copy.myNote} className={s.notePencil} onClick={onEditOwnNote}><Pencil size={13} aria-hidden="true"/></button>}</p>
+  <p lang="" dir="auto" className={`${classes.explanation} ${s.noteMaterialText} ${note.isOwn?s.ownNoteRail:''}`}>{note.text}{note.isOwn&&onEditOwnNote&&<button type="button" aria-label={copy.myNote} className={s.notePencil} onClick={onEditOwnNote}><Pencil size={13} aria-hidden="true"/></button>}</p>
  </section>)}</>;
 }
 

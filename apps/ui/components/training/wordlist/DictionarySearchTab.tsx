@@ -927,7 +927,7 @@ export function DictionarySearchTab({
       >
         {visibleDrafts.length>0 && <>
           <button type="button" aria-expanded={draftsExpanded} className={workspace.personalAdd} onClick={()=>setDraftsExpanded(value=>!value)}>
-            {draftsExpanded ? <ChevronDown size={15}/> : <ChevronRight size={15}/>}
+            {draftsExpanded ? <ChevronDown size={15}/> : <ChevronRight size={15} className="rtl:-scale-x-100"/>}
             {personalCopy.drafts} ({number(visibleDrafts.length)})
           </button>
           {draftsExpanded && <LibraryResultList language={interfaceLanguage} appearance="plain" showSource>
@@ -1035,7 +1035,7 @@ export function DictionarySearchTab({
           workspace.pagination
         }
       >
-        {<span className={workspace.pageIndicator}>{number(page)} / {number(Math.max(1,Math.ceil((!groupedSearchActive ? wordTotal : (groupTotal ?? 0))/pageSize)))}</span>}
+        {<bdi dir="ltr" className={workspace.pageIndicator}>{number(page)} / {number(Math.max(1,Math.ceil((!groupedSearchActive ? wordTotal : (groupTotal ?? 0))/pageSize)))}</bdi>}
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -1051,7 +1051,7 @@ export function DictionarySearchTab({
               workspace.button
             }
           >
-            {<ChevronLeft size={18} aria-hidden="true"/>}
+            {<ChevronLeft size={18} aria-hidden="true" className="rtl:-scale-x-100"/>}
           </button>
           <button
             type="button"
@@ -1069,7 +1069,7 @@ export function DictionarySearchTab({
               workspace.button
             }
           >
-            {<ChevronRight size={18} aria-hidden="true"/>}
+            {<ChevronRight size={18} aria-hidden="true" className="rtl:-scale-x-100"/>}
           </button>
         </div>
       </div>}
