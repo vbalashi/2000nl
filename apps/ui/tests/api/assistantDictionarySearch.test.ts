@@ -94,3 +94,12 @@ it("keeps lexical noun phrases on the word-lookup route and accepts explicitly n
   expect(titleRequest("Show me the dictionary definition of bank")).toBeNull();
   expect(titleRequest("Open the dictionary titled Definitions for Beginners")).toEqual({query:"Definitions for Beginners"});
 });
+
+it.each([
+  ["Покажи доступные словари.", "Выберите словарь, чтобы открыть его в библиотеке."],
+  ["Покажи словники.", "Виберіть словник, щоб відкрити його в бібліотеці."],
+])("answers the dictionary list in the request language on an English interface: %s", async (question,message)=>{
+  const reply=await (await post(question)).json();
+  expect(reply).toMatchObject({mode:"dictionarySearch",message});
+  expect(reply.dictionaries.length).toBeGreaterThan(0);
+});

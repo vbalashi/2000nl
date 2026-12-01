@@ -238,11 +238,14 @@ async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabas
   const requestWords = learnerWords.split(/\r?\n/).filter(line => !/^\s*>/.test(line)).join(" ")
     .replace(/«[^»]*»|“[^”]*”|„[^“]*“|"[^"]*"|`[^`]*`|(?<![\p{L}\p{N}])'[^']+'(?![\p{L}\p{N}])/gu, " ").trim();
   const russianRequest = /(?:^|[^\p{L}])(?:что|это|как|чем|чём|почему|где|открой|можно|найди|значения|слово|значит|объясни|объясните|сравни|разница|разницу|предложи|помоги|напиши|составь|карточку|русском|расскажи|дай|хочу|пожалуйста|подскажи|добавь|переведи)(?=$|[^\p{L}])/iu;
-  const replyLocale = /[іїєґ]/iu.test(requestWords) ? "uk"
+  // The shared imperative "покажи" occurs in both languages; the requested noun distinguishes them.
+  const dictionaryCommand = /^(?:покажи|какие|перечисли|перелічи)\s+(?:(?:мне|мені|все|всі|усі|мои|мої|доступные|доступні)\s+)*(словарь|словари|словник|словники)(?=$|[^\p{L}])/iu.exec(requestWords);
+  const dictionaryCommandLocale = dictionaryCommand ? (/^словар/iu.test(dictionaryCommand[1]) ? "ru" : "uk") : undefined;
+  const replyLocale = dictionaryCommandLocale ?? (/[іїєґ]/iu.test(requestWords) ? "uk"
     : russianRequest.test(requestWords) || (locale === "ru" && /\p{Script=Cyrillic}/u.test(requestWords)) ? "ru"
     : /^(?:wat|waarom|welke|hoe|zoek|toon|kun je|kunt u|ik wil|sluit|open het)\b/iu.test(requestWords) ? "nl"
     : generalRequest && /^(?:what|why|how|where|which|could you|can you|i want to|i would like to|send feedback|report a problem|open the|please)\b/i.test(requestWords.trim()) ? "en"
-    : undefined;
+    : undefined);
   const replyLanguageHint = replyLocale === "ru" ? "Russian (ru)"
     : replyLocale === "uk" ? "Ukrainian (uk)" : replyLocale === "en" ? "English (en)"
     : replyLocale === "nl" ? "Dutch (nl)" : undefined;
