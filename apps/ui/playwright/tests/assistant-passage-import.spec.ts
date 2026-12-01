@@ -193,8 +193,17 @@ for (const { width, source, question, importSource } of cases) {
       const openCollection = main.getByRole("button", { name: `Open collection · ${collectionName}`, exact: true });
       await openCollection.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath("saved-in-collection.png") });
-      await openCollection.click();
-      await expect.poll(() => collectionReads).toContain(collectionId);
+      if (width === 390 && source === "SRT subtitles") {
+        await close.click();
+        const remaining = row("plein");
+        await expect(remaining).toBeFocused();
+        await remaining.click();
+        await expect(main.getByText(candidates[2].definition, { exact: true })).toBeVisible();
+        expect(importedWords).toEqual([revisedHeadword]);
+      } else {
+        await openCollection.click();
+        await expect.poll(() => collectionReads).toContain(collectionId);
+      }
 
       // Reusing the same selection skips the saved word and keeps its sibling editable.
       const trigger = page.locator('[data-tour="global-assistant"]:visible').last();
