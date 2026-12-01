@@ -18,7 +18,10 @@ export function LearningLanguagesHelp({ language }: { language: OnboardingLangua
   const title = getUiMessages(language).learningLanguagesHelp.title;
   return <div>
     <button type="button" className={styles.link} aria-haspopup="dialog" aria-expanded={open}
-      onClick={() => setOpen(true)}>{title}</button>
+      onClick={event => {
+        event.currentTarget.focus({ preventScroll: true });
+        setOpen(true);
+      }}>{title}</button>
     {open && <LearningLanguagesHelpDialog language={language} onClose={() => setOpen(false)} />}
   </div>;
 }
