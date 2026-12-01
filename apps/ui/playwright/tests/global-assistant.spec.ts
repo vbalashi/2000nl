@@ -317,9 +317,11 @@ for (const width of [1240, 390]) {
     await expect(panel.getByText(/^First line of the long answer/)).toBeInViewport();
     const question = panel.getByText("Explain in detail", { exact: true });
     await expect(question).toBeInViewport();
-    const logTop = (await panel.getByRole("log").boundingBox())!.y;
-    const questionTop = (await question.boundingBox())!.y;
-    expect(questionTop - logTop).toBeLessThan(35);
+    await expect.poll(async () => {
+      const logTop = (await panel.getByRole("log").boundingBox())!.y;
+      const questionTop = (await question.boundingBox())!.y;
+      return questionTop - logTop;
+    }).toBeLessThan(35);
     const send = (await panel.getByRole("button", { name: "Send", exact: true }).boundingBox())!;
     const panelBox = (await panel.boundingBox())!;
     expect(panelBox.y + panelBox.height - (send.y + send.height)).toBeGreaterThan(10);
