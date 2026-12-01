@@ -14,12 +14,12 @@ export const kinds = [
   "nounArticle",
 ] as const;
 export type DraftCollectionTarget = Pick<CollectionAdditionPreview,"collections" | "selectedCollectionId">;
+export type AssistantImportSource = {kind:"subtitles" | "web" | "text"; title?:string; url?:string; platform?:"youtube"};
 export type DraftImportCollection = {
-  name: string; source: "subtitles" | "web" | "text"; platform?: "youtube"; materialTitle?: string; url?: string;
+  name: string; source: AssistantImportSource["kind"]; platform?: AssistantImportSource["platform"]; materialTitle?: string; url?: string;
 };
 export type ImportCollectionTarget = DraftImportCollection & { importId: string; itemKey: string };
 export type ImportCollectionReceipt = { id: string; name: string; labelIds: string[]; labelNames: string[] };
-export type AssistantImportSource = {kind:"subtitles" | "web" | "text"; title?:string; url?:string; platform?:"youtube"};
 export type AssistantPassageDraft = {word:string;definition:string;example?:string};
 export type AssistantEditorDraft = {collectionTarget?:DraftCollectionTarget; word:string; definition:string; partOfSpeech:string | null; article:"de" | "het" | null; kind:"word" | "expression"; fields:PersonalField[]};
 export type Suggestion = { kind: (typeof kinds)[number]; text: string; replaces?: { ordinal: number; text: string } };
