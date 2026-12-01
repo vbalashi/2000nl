@@ -43,6 +43,18 @@ async function fixture(c:PoolClient){
   await principal(c,f.other);
   expect(await keys('en')).not.toContain('label:'+f.label);
  }));
+ test('library sources include readable shared material and hide empty or foreign labels',async()=>withTransaction(pool,async c=>{
+  const f=await fixture(c);
+  const keys=async(language:string):Promise<string[]> =>
+   (await c.query('select library_source_keys_v1($1) keys',[language])).rows[0].keys;
+  await c.query('set local role authenticated');
+  expect(await keys('en')).toEqual(expect.arrayContaining(['label:'+f.label,'collection:'+f.shared[2]]));
+  expect(await keys('en')).not.toContain('collection:'+f.shared[0]);
+  expect(await keys('nl')).not.toContain('collection:'+f.owned[0]);
+  expect(await keys('de')).not.toContain('label:'+f.label);
+  await principal(c,f.other);
+  expect(await keys('en')).not.toContain('label:'+f.label);
+ }));
  test('legacy personal all includes group-only sources without changing language authority',async()=>withTransaction(pool,async c=>{
   const f=await fixture(c);
   const page=(await c.query("select read_personal_collection_catalog_v1('Z received','name','all',null,'nl',null,50) value")).rows[0].value;

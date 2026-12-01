@@ -1,4 +1,5 @@
 "use client";
+import {useLanguageSourceKeys} from "@/lib/collections/useLanguageSourceKeys";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import {BrowseCollectionSources} from '@/components/library/sharing/BrowseCollectionSources';
 import {useCollectionSelectionScope} from '@/components/library/sharing/CollectionSelectionContext';
@@ -63,10 +64,11 @@ export function AccountLibraryFilters({ value, query, locale, collection, collec
   const labels = usePersonalLabels(labelsEnabled && Boolean(account?.userId), account?.userId ?? "");
   const sharedLabelsEnabled=process.env.NEXT_PUBLIC_LABEL_SHARING_ENABLED==='true';
   const sharedLabels=useLabelSharingCatalog(account?.userId??"",sharedLabelsEnabled&&Boolean(account?.userId));
+  const sourceKeys = useLanguageSourceKeys(account?.userId ?? "", draft.languageCode, Boolean(account?.userId), "library");
   const labelOptions = [
     ...(labelsEnabled?labelRows(labels.snapshot, locale).map(({label,path}) => ({id:label.id,label:path})):[]),
     ...(sharedLabels.data?.received ?? []).map(group=>({id:group.labelId,label:group.name,received:true})),
-  ];
+  ].filter(option => !account?.userId || sourceKeys.keys?.has("label:" + option.id));
   const selectedLabel = labels.snapshot?.labels.find(label => label.id === draft.labelId);
   const selectedGroup=sharedLabels.data?.received.find(group=>group.labelId===draft.labelId);
   const labelCopy = organizationCopy(locale);
@@ -176,15 +178,18 @@ export function AccountLibraryFilters({ value, query, locale, collection, collec
   return <LibraryFilters
     value={value}
     collectionLabel={collection ? collection.name : undefined}
-    renderSources={process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED==='true'&&account?.userId?props=><BrowseCollectionSources {...props} userId={account.userId!} language={draft.languageCode} curatedIds={collections.filter(row=>row.type==='curated').map(row=>row.id)} onSelect={row=>setCatalogChoice({userId:account.userId!,language:draft.languageCode,row})}/>:undefined}
-    collectionOptions={[...collections.filter(item=>item.id!==freshChoice?.id).map(item=>({id:item.id,label:item.name})),...(freshChoice?[{id:freshChoice.id,label:freshChoice.name}]:[])]}
+    renderSources={process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED==='true'&&account?.userId?props=><BrowseCollectionSources {...props} userId={account.userId!} language={draft.languageCode} sourceKeys={sourceKeys.keys} filterAvailableSources curatedIds={collections.filter(row=>row.type==='curated').map(row=>row.id)} onSelect={row=>setCatalogChoice({userId:account.userId!,language:draft.languageCode,row})}/>:undefined}
+    collectionOptions={[...collections.filter(item=>item.id!==freshChoice?.id).map(item=>({id:item.id,label:item.name})),...(freshChoice?[{id:freshChoice.id,label:freshChoice.name}]:[])].filter(item=>!account?.userId||sourceKeys.keys?.has("collection:"+item.id))}
     locale={locale}
     onDraftChange={setDraft}
     onClose={onClose}
     onApply={next=>{if(freshChoice&&next.collectionId===freshChoice.id)selectionScope?.onBrowseSelected?.(freshChoice);onApply(next);}}
     canApply={ready}
     countContent={countContent}
-    sourceNotice={<>{sourceNotice}{labelsEnabled && labels.error ? <p className={f.help} role="alert">{labelCopy.error} <button type="button" className={f.reset} onClick={() => void labels.refresh()}>{labelCopy.retry}</button></p> : null}{sharedLabels.status==='error'&&<p className={f.help} role="alert">{labelCopy.sharingStatusError} <button type="button" onClick={()=>void sharedLabels.refresh()}>{labelCopy.retry}</button></p>}</>}
+    sourceNotice={<>{sourceNotice}{account?.userId && material?.status === "ready" && sourceKeys.keys === undefined &&
+      <DelayedReadNotice><p className={f.help} role="status">{labelCopy.loading}</p></DelayedReadNotice>}
+      {account?.userId && sourceKeys.keys === null &&
+      <p className={f.help} role="alert">{labelCopy.error} <button type="button" className={f.reset} onClick={sourceKeys.retry}>{labelCopy.retry}</button></p>}{labelsEnabled && labels.error ? <p className={f.help} role="alert">{labelCopy.error} <button type="button" className={f.reset} onClick={() => void labels.refresh()}>{labelCopy.retry}</button></p> : null}{sharedLabels.status==='error'&&<p className={f.help} role="alert">{labelCopy.sharingStatusError} <button type="button" onClick={()=>void sharedLabels.refresh()}>{labelCopy.retry}</button></p>}</>}
     showLabels={labelsEnabled||sharedLabelsEnabled}
     labelOptions={labelOptions}
     languageOptions={(material?.languages ?? []).map(language => ({ id: language.code, label: language.label }))}
