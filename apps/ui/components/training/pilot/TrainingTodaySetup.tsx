@@ -592,14 +592,15 @@ export function TrainingTodaySetup({
     });
 
   return <TrainingScreenTransition screen="setup"><ApprovedTrainingBuilder
+    sourceUnavailable={collectionValue(draft).startsWith("user:") && !draftMaterialAvailable && !sourceReferenceBlocked && material.status === "ready" && !trainingLanguageLoading && !pendingLanguage}
     initialSection={editorSection} needsSource={!editingPresetId && !draftMaterialAvailable && !sourceReferenceBlocked && !trainingLanguageLoading && !pendingLanguage && !dictionariesLoading} availability={draftMaterialAvailable ? availabilityResult : undefined} onAvailabilityRetry={availabilityResult.reload} onExplorePremium={onExplorePremium}
     interfaceLanguage={interfaceLanguage} draft={draft} languageCode={trainingLanguageCode??"nl"} languageOptions={trainingLanguageOptions}
     lists={lists} dictionaries={dictionaries} sources={sources} scenarios={scenarios}
     languagePending={trainingLanguageLoading||Boolean(pendingLanguage)||Boolean(queuedLanguageStart)||startPending} dictionariesLoading={dictionariesLoading||foreignLanguage&&editorCatalog.status==="loading"} translationLanguage={translationTargetLanguageCode}
-    name={trainingName??selectedList??""} onNameChange={setTrainingName} onLanguageChange={language=>{if(language!==trainingLanguageCode){setPendingLanguage(language);if(editorLanguage)setEditorLanguage({owner:userId,code:language});else onTrainingLanguageChange?.(language);}}}
+    name={trainingName??selectedList??getUiMessages(interfaceLanguage).builder.customTraining} onNameChange={setTrainingName} onLanguageChange={language=>{if(language!==trainingLanguageCode){setPendingLanguage(language);if(editorLanguage)setEditorLanguage({owner:userId,code:language});else onTrainingLanguageChange?.(language);}}}
     onDraftChange={setDraft} onSelectFamily={selectFamily} onToggleMode={toggleMode} onMixChange={changeMix} onBack={()=>{setQueuedLanguageStart(null);setEditorLanguage(null);setPendingLanguage(null);setScreen("today");}}
     hasUnsavedChanges={unsavedChanges}
-    editing={Boolean(editingPresetId)} onSave={()=>savePreset()} onSaveAs={name=>savePreset(name)}
+    editing={Boolean(editingPresetId)} onSave={savePreset} onSaveAs={savePreset}
     onDelete={editingTraining?async()=>{const removed=await accountAction(()=>account.remove(editingTraining.id));if(removed){setEditingPresetId(null);setScreen("today");}return removed;}:undefined}
     deletionChangesMain={Boolean(editingTraining && account.snapshot.document.mainTrainingId===editingTraining.id && account.snapshot.document.trainings.length>1)} deleteDisabled={account.pending||account.status!=="ready"}
     onBeginSave={()=>setPresetMessage("")} onStart={()=>void requestStart(draft,trainingName??draft.librarySelection?.labelName,editingTraining&&!hasUnsavedTrainingChanges(editingTraining,{name:trainingName??selectedList??"",languageCode:trainingLanguageCode??"nl",draft})?{trainingId:editingTraining.id}:undefined)} canSave={canSaveAccount}

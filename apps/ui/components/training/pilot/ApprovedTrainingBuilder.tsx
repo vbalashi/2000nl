@@ -56,6 +56,7 @@ import s from "@/components/training/pilot/approvedTrainingBuilder.module.css";
 
 type Props = {
   needsSource?: boolean;
+  sourceUnavailable?: boolean;
   initialSection?: "session";
   availability?:TrainingAvailabilityState;
   onAvailabilityRetry?:()=>void;
@@ -83,7 +84,7 @@ type Props = {
   onToggleMode: (mode: TrainingMode) => void;
   onMixChange: (index: number) => void;
   onBack: () => void;
-  onSave: () => Promise<boolean>;
+  onSave: (newName?: string) => Promise<boolean>;
   editing?: boolean;
   hasUnsavedChanges?: boolean;
   onSaveAs?: (newName: string) => Promise<boolean>;
@@ -167,7 +168,7 @@ export function ApprovedTrainingBuilder(p: Props) {
   const [saveOpen, setSaveOpen] = useState(false),
     [copyOpen, setCopyOpen] = useState(false),
     [deleteOpen, setDeleteOpen] = useState(false),
-    [copyName, setCopyName] = useState(""),
+    [dialogName, setDialogName] = useState(""),
     [saving, setSaving] = useState(false);
   const toggle = (key: string) => {
     setOpen((current) =>
@@ -262,7 +263,7 @@ export function ApprovedTrainingBuilder(p: Props) {
   const save = async () => {
     setSaving(true);
     try {
-      if (copyOpen ? await p.onSaveAs?.(copyName.trim()) : await p.onSave()) {
+      if (copyOpen ? await p.onSaveAs?.(dialogName.trim()) : await p.onSave(saveOpen ? dialogName : undefined)) {
         signalOnboarding("training-saved");
         setSaveOpen(false);
         setCopyOpen(false);
@@ -326,7 +327,7 @@ export function ApprovedTrainingBuilder(p: Props) {
                   <BuilderSection
                     id={`${uid}-source`}
                     title={b.source}
-                    summary={material}
+                    summary={p.sourceUnavailable ? c.materialUnavailable : material}
                     open={open.includes("source")}
                     onToggle={() => toggle("source")}
                     headerChoices={toolbar}
@@ -599,7 +600,7 @@ export function ApprovedTrainingBuilder(p: Props) {
                   onClick={() => {
                     p.onBeginSave();
                     if (p.editing) void save();
-                    else setSaveOpen(true);
+                    else { setDialogName(p.name); setSaveOpen(true); }
                   }}
                 >
                   {p.hasUnsavedChanges && <span className={s.unsavedDot} role="status" aria-label={(localizedField("trainingBuilderActions", "unsaved"))[p.interfaceLanguage]} title={(localizedField("trainingBuilderActions", "unsaved"))[p.interfaceLanguage]} />}
@@ -640,7 +641,7 @@ export function ApprovedTrainingBuilder(p: Props) {
                           menu?.removeAttribute("open");
                           menu?.querySelector("summary")?.focus();
                           p.onBeginSave();
-                          setCopyName(p.name);
+                          setDialogName(p.name);
                           setCopyOpen(true);
                         }}
                       >
@@ -718,12 +719,8 @@ export function ApprovedTrainingBuilder(p: Props) {
               className={s.input}
               data-onboarding="training-name" aria-label={b.trainingName}
               maxLength={160}
-              value={copyOpen ? copyName : p.name}
-              onChange={(event) =>
-                copyOpen
-                  ? setCopyName(event.target.value)
-                  : p.onNameChange(event.target.value)
-              }
+              value={dialogName}
+              onChange={(event) => setDialogName(event.target.value)}
               placeholder={b.namePlaceholder}
             />
           </label>
@@ -748,7 +745,7 @@ export function ApprovedTrainingBuilder(p: Props) {
               type="button"
               className={s.primary}
               disabled={
-                saving || p.saveDisabled || (copyOpen && !copyName.trim())
+                saving || p.saveDisabled || (copyOpen && !dialogName.trim())
               }
               data-onboarding="confirm-training-save" onClick={() => void save()}
             >

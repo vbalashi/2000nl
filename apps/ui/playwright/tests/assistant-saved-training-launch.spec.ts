@@ -4,8 +4,8 @@ import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAt
 
 const userId = "b764ef14-55c7-47ab-b691-8a962fccdfa0";
 
-for (const width of [390, 1240]) {
-  test(`Start uses the saved changes to the training chosen in chat at ${width}px`, async ({ page }) => {
+for (const width of [320, 1240]) {
+  test(`Start uses the saved changes to the training chosen in chat at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     const main: SavedTraining = {
@@ -45,7 +45,10 @@ for (const width of [390, 1240]) {
     const composer = panel.getByRole("textbox", { name: "Message to the assistant" });
     await composer.fill("Edit my Bank practice training");
     await composer.press("Enter");
-    await panel.getByRole("button", { name: /Edit training.*Up to 20.*Bank practice/ }).click();
+    const option = panel.getByRole("button", { name: /Edit training.*Up to 20.*Bank practice/ });
+    await option.scrollIntoViewIfNeeded();
+    await page.screenshot({path: info.outputPath("saved-training-choice.png")});
+    await option.click();
     await page.getByRole("button", { name: /^Session .*20/ }).click();
     await page.locator("#training-session-size").press("ArrowRight");
     await expect(page.getByRole("button", { name: /^Session .*30/ })).toBeVisible();
@@ -61,5 +64,6 @@ for (const width of [390, 1240]) {
       JSON.parse(localStorage.getItem("2000nl:training-session:" + owner) ?? "null"), userId))
       .toMatchObject({ trainingId: chosen.id, sessionName: chosen.name, sessionSize: 30 });
     await expect(page.getByTestId("training-sense-card-v2")).toBeVisible();
+    await page.screenshot({path: info.outputPath("started-training.png")});
   });
 }
