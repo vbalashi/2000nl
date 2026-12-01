@@ -1,7 +1,8 @@
 import { NextRequest } from "next/server";
 import { readBoundedJson } from "@/lib/http/readBoundedJson";
 import { getAuthenticatedSupabase, jsonNoStore } from "@/lib/platform/serverSupabase";
-import { availabilityRpcScope, parseAvailabilityRecipe, parseTrainingAvailability } from "@/lib/training/availability/model";
+import { parseAvailabilityRecipe } from "@/lib/training/availability/model";
+import { readRecipeAvailability } from "@/lib/training/availability/readServer";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -15,10 +16,7 @@ export async function POST(request: NextRequest) {
   const recipe = parseAvailabilityRecipe(parsed.body);
   if (!recipe) return jsonNoStore({ error: "invalid_training_recipe" }, 400);
   try {
-    const { data, error } = await auth.supabase.rpc("read_training_recipe_availability_v1", {
-      p_user_id: auth.user.id, ...availabilityRpcScope(recipe),
-    }).abortSignal(request.signal);
-    const result = error ? null : parseTrainingAvailability(data);
+    const result = await readRecipeAvailability(auth, recipe, request.signal);
     return result ? jsonNoStore(result) : jsonNoStore({ error: "training_availability_unavailable" }, 503);
   } catch { return jsonNoStore({ error: "training_availability_unavailable" }, 503); }
 }

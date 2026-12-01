@@ -28,6 +28,7 @@ export type SourceHit = {
   definition: string;
 };
 export type TrainingScreenFacts = {
+  recipe?: import("@/lib/training/availability/model").TrainingAvailabilityRecipe;
   source: string | null;
   studying: number | null;
   dueNow: number | null;

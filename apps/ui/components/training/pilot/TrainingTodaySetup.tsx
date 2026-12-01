@@ -400,6 +400,10 @@ export function TrainingTodaySetup({
   useLayoutEffect(() => {
     if (!assistantFacts) return;
     assistantFacts.current = {
+      recipe: availabilityRecipe && !pendingLanguage && !trainingLanguageLoading && material.status === "ready" &&
+        availabilityRecipe.languageCode === trainingLanguageCode && material.currentLanguageAllowed &&
+        isTrainingSetupMaterialAvailable(availabilityRecipe.draft, lists, dictionaries)
+        ? {languageCode:availabilityRecipe.languageCode, draft:availabilityRecipe.draft} : undefined,
       source: screen === "setup" ? selectedList ?? null : currentReferenceOption?.label ?? null,
       studying: availability?.totalReviews ?? null, dueNow: availability?.dueToday ?? null,
       newAvailable: availability?.stillNew ?? null,

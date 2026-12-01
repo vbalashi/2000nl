@@ -9,7 +9,7 @@ const progressRead = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/platform/assistantAccess", () => ({
   readAssistantAccess: vi.fn(),
-  withAssistantAllowance: async (_: Request, __: string, work: (auth: unknown) => Promise<Response>) => work({ principal: { userId: "test-user" }, supabase: { rpc: catalogRpc } }),
+  withAssistantAllowance: async (_: Request, __: string, work: (auth: unknown) => Promise<Response>) => work({ user: { id: "test-user" }, principal: { userId: "test-user" }, supabase: { rpc: catalogRpc } }),
 }));
 vi.mock("@/lib/platform/serverSupabase", () => ({
   jsonNoStore: (body: unknown, status = 200) => Response.json(body, { status }),
@@ -493,4 +493,34 @@ it.each(["matches", "empty", "error"])("searches the signed-in learner's collect
   if (scenario === "error") expect(response.status).toBe(502);
   else expect(reply).toMatchObject({mode:"collectionSearch", collections:scenario === "empty" ? [] :
     rows.map(({id,name,ownership,itemCount}) => ({id,name,ownership,itemCount}))});
+});
+
+it.each(["mix","parts","unavailable"])("diagnoses the current draft with account-scoped availability (%s)", async scenario => {
+  const listId = "68100000-0000-4000-8000-000000000001";
+  const values = {dueToday:0,totalReviews:0,newCards:2,studyDay:"2026-12-01",timezone:"UTC",asOf:"2026-12-01T10:00:00Z"};
+  catalogRpc.mockClear().mockImplementation((_name, scope) => ({abortSignal:async () => ({
+    data:{...values,newCards:scope.p_training_filter.partOfSpeech ? 0 : 2}, error:scenario==="unavailable" ? {} : null,
+  })}));
+  const provider = vi.fn(async (_url, init) => {
+    const input=JSON.parse(init.body);
+    if(input.tools) {
+      expect(input.tools.map((tool:{function:{name:string}})=>tool.function.name)).toContain("diagnose_training");
+      return Response.json({choices:[{message:{tool_calls:[{id:"check",function:{name:"diagnose_training",arguments:"{}"}}]}}]});
+    }
+    const observation=JSON.parse(input.messages.findLast((message:{role:string})=>message.role==="tool").content);
+    if(scenario==="unavailable") expect(observation.status).toBe("unavailable");
+    else expect(observation).toMatchObject({eligibleBeforeSessionLimit:0,alternative:{
+      change:scenario==="mix"?"cardFilter=both":"clear part-of-speech filter",eligible:2,
+    }});
+    return Response.json({choices:[{message:{content:JSON.stringify({message:"Checked."})}}]});
+  });
+  vi.stubGlobal("fetch",provider);
+  const draft={scenarioId:"understanding",modes:["word-to-definition"],cardFilter:scenario==="parts"?"both":"review",
+    listValue:"user:"+listId,sessionSize:10,newReviewRatio:2,dateWindow:"all",sourceValue:"all",...(scenario==="parts"?{partOfSpeech:["zn"]}:{})};
+  const response=await POST(new NextRequest("http://localhost/api/library/card-assistant",{method:"POST",
+    body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"en",word:"",definition:"",
+      question:"Why is this training empty?",trainingScreen:{recipe:{languageCode:"nl",draft}}})}));
+  expect(response.status).toBe(200);
+  expect(catalogRpc).toHaveBeenCalledTimes(scenario==="parts"?2:1);
+  expect(catalogRpc).toHaveBeenCalledWith("read_training_recipe_availability_v1",expect.objectContaining({p_user_id:"test-user",p_list_id:listId}));
 });

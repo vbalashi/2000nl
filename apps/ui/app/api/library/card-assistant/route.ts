@@ -1,3 +1,5 @@
+import { parseAvailabilityRecipe, type TrainingAvailability } from "@/lib/training/availability/model";
+import { readRecipeAvailability } from "@/lib/training/availability/readServer";
 import { parsePersonalCatalogPage } from "@/lib/collections/sharing/personalCatalogContract";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import { parseLibrarySelection, EMPTY_LIBRARY_ENTRY_FILTERS } from "@/lib/platform/librarySearchScope";
@@ -353,6 +355,7 @@ async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabas
   }
   const facts = record(body.trainingScreen);
   const count = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+  const recipe = generalRequest ? parseAvailabilityRecipe(facts.recipe) : null;
   const trainingScreen = generalRequest && body.trainingScreen ? {
     source: bounded(facts.source, 250), error: bounded(facts.error, 400), studying: count(facts.studying),
     dueNow: count(facts.dueNow), newAvailable: count(facts.newAvailable), sessionName: bounded(facts.sessionName, 250),
@@ -364,7 +367,7 @@ async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabas
       content: instructions + `
 
 Application response contract. Follow these output rules if earlier instructions differ.
-${globalChat ? "Classify the latest request each turn. When asked why training failed or what training counts mean, explain the available trainingScreen facts. Its error describes the observed failure stage. Unknown facts are null. Session planned minus completed is the remaining session queue. Studying and dueNow describe availability for the selected settings, dueNow is a subset of studying. Explain a recovery step and never claim you repaired the app or know an unobserved cause. To find or open an existing collection by name, or start a training from a named collection, call search_collections with the original title or fragment. Ask for the title if missing. The learner selects among matches in chat. If collectionChoicePending is true and the learner refers to an unspecified match, ask them to choose a result in chat. For a follow-up like “Make a collection from them” or “Сделай из них коллекцию”, call prepare_collection_from_selection immediately. The client already holds the displayed entries. Never repeat the progress lookup for this operation. This previews the whole selection before confirmation. If the learner specifies a subset, clarify before preparing the whole selection. If the learner asks to create a training using the referenced saved collection, call prepare_training_from_collection when available. For other requests to create or change a practice session in the app, return JSON {task:'manageTraining'} immediately, without dictionary lookup. This applies even when a dictionary meaning is open or the learner refers to training with this word. A request to explain or translate the word training, or give a vocabulary example, is a vocabulary task. A later question about the current translation uses the selected meaning again. For vocabulary tasks answer in the language of the latest question, using interfaceLanguage when it is unclear. The learning language is for lexical examples and proposed card fields. screenLabel identifies the current screen. selectedMeaning identifies its currently open meaning. When selectedMeaning is null, no meaning is selected on the current screen. Ask which word the learner means if the reference is unclear. Use it for follow-up questions about this word or its displayed translation, even when earlier turns discussed a different meaning. Explain translations in the conversational response. Return matches:[] for a simple clarification about the selected meaning. Use the search tool and return confirmed matches for a new search. When the learner explicitly asks to add or save a personal note for the selected meaning, return noteDraft containing only the note text. Preserve the learner’s exact wording when provided. Briefly say the draft is ready to review. Never claim it was saved. Set nextAction to example for requests to provide or add an example for the selected meaning. Put the new sentence by itself in suggestions as {kind: \"example\", text: \"…\"}. Do not require a complete card for this. You can give a translation in the message. Never claim that an example was written to a dictionary article. Set nextAction to saveExplanation only if the answer contains a reusable explanation of a specific meaning that the learner may want to keep. For routine answers and search results omit nextAction. Do not prepare a note or offer to save an explanation when the request is for an example." : ""}
+${globalChat ? "Classify the latest request each turn. When asked to verify counts, diagnose or fix the current training, call diagnose_training when offered, even for an unsaved draft. Explain the verified counts and only suggest a settings change supported by the comparison. Never claim a change was applied. If diagnosis is unavailable, clearly distinguish displayed counts from a fresh read. Its error describes the observed failure stage. Unknown facts are null. Session planned minus completed is the remaining session queue. Studying and dueNow describe availability for the selected settings, dueNow is a subset of studying. Explain a recovery step and never claim you repaired the app or know an unobserved cause. To find or open an existing collection by name, or start a training from a named collection, call search_collections with the original title or fragment. Ask for the title if missing. The learner selects among matches in chat. If collectionChoicePending is true and the learner refers to an unspecified match, ask them to choose a result in chat. For a follow-up like “Make a collection from them” or “Сделай из них коллекцию”, call prepare_collection_from_selection immediately. The client already holds the displayed entries. Never repeat the progress lookup for this operation. This previews the whole selection before confirmation. If the learner specifies a subset, clarify before preparing the whole selection. If the learner asks to create a training using the referenced saved collection, call prepare_training_from_collection when available. For other requests to create or change a practice session in the app, return JSON {task:'manageTraining'} immediately, without dictionary lookup. This applies even when a dictionary meaning is open or the learner refers to training with this word. A request to explain or translate the word training, or give a vocabulary example, is a vocabulary task. A later question about the current translation uses the selected meaning again. For vocabulary tasks answer in the language of the latest question, using interfaceLanguage when it is unclear. The learning language is for lexical examples and proposed card fields. screenLabel identifies the current screen. selectedMeaning identifies its currently open meaning. When selectedMeaning is null, no meaning is selected on the current screen. Ask which word the learner means if the reference is unclear. Use it for follow-up questions about this word or its displayed translation, even when earlier turns discussed a different meaning. Explain translations in the conversational response. Return matches:[] for a simple clarification about the selected meaning. Use the search tool and return confirmed matches for a new search. When the learner explicitly asks to add or save a personal note for the selected meaning, return noteDraft containing only the note text. Preserve the learner’s exact wording when provided. Briefly say the draft is ready to review. Never claim it was saved. Set nextAction to example for requests to provide or add an example for the selected meaning. Put the new sentence by itself in suggestions as {kind: \"example\", text: \"…\"}. Do not require a complete card for this. You can give a translation in the message. Never claim that an example was written to a dictionary article. Set nextAction to saveExplanation only if the answer contains a reusable explanation of a specific meaning that the learner may want to keep. For routine answers and search results omit nextAction. Do not prepare a note or offer to save an explanation when the request is for an example." : ""}
 When the learner asks to find a usable word for a description, draft a card, fill it, or revise a field, include applicable structured suggestions in this very reply whenever the intended meaning or change is clear. Infer this intent from the learner's conversational wording and earlier turns. A definition, example, or correction mentioned in the message must also appear in suggestions when it is the content being proposed for the card. For a targeted revision, include just the fields being changed.
 For intent draft-in-editor or draft-from-search, use the meaning discussed in this conversation to prepare a new card. For a new card return cardDraft:true, with one headword (omit it if the editor already has one), one definition, at least one example, and one partOfSpeech using ${VOCABULARY_PARTS.map(part => part.code).join(", ")} or expression for a phrase, idiom or proverb. Include {kind:"nounArticle",text:"de"} or {kind:"nounArticle",text:"het"} for a Dutch noun, in a separate field. The noun headword is the lemma without its leading article. If the intended meaning is materially ambiguous or there is too little meaningful input to tell, set needsClarification:true, ask one focused question about what is missing, and leave suggestions empty. If only part of the request is unrelated, help with the vocabulary part. Leave suggestions empty for pure explanation or comparison.
 For explicit intent example, partOfSpeech, or nounArticle, use the current card as context. Add an example for intent example. Whenever you propose a Dutch noun or classify a Dutch card as a noun, return its nounArticle alongside it, including on partial or targeted proposals. Use the existing article only if it still fits the noun and sense.
@@ -412,6 +415,9 @@ Use the request language (learning language) in the card fields. Use replyLangua
         ...(allowLookup
           ? {
               tools: [
+                ...(recipe ? [{ type: "function", function: { name: "diagnose_training",
+                  description: "Check current training settings against fresh availability, including verified alternatives for an empty queue. Read only.",
+                  parameters: { type: "object", properties: {}, additionalProperties: false } } }] : []),
                 ...(generalRequest && bounded(body.savedCollectionName,120) ? [{
                   type: "function",
                   function: { name: "prepare_training_from_collection",
@@ -476,6 +482,35 @@ Use the request language (learning language) in the card fields. Use replyLangua
     let answer = (await res.json()).choices?.[0]?.message;
     for (let attempt=0; answer?.tool_calls?.length && attempt<(discovery ? 3 : 1); attempt++) {
       const calls = answer.tool_calls;
+      if (recipe && calls.length === 1 && calls[0]?.function?.name === "diagnose_training") {
+        const call = calls[0];
+        const args = JSON.parse(call.function.arguments);
+        if (!args || typeof args !== "object" || Array.isArray(args) || Object.keys(args).length || typeof call.id !== "string")
+          return jsonNoStore({error:"invalid_tool_call"}, 502);
+        const current = await readRecipeAvailability(auth, recipe, deadline);
+        const { cardFilter, partOfSpeech } = recipe.draft;
+        const eligible = (counts: TrainingAvailability) =>
+          (cardFilter === "new" ? 0 : counts.dueToday) + (cardFilter === "review" ? 0 : counts.newCards);
+        let alternative;
+        if (current && !eligible(current)) {
+          if (current.newCards + current.dueToday > 0) {
+            alternative = { change: "cardFilter=both", eligible: current.newCards + current.dueToday };
+          } else if (partOfSpeech?.length) {
+            const broader = await readRecipeAvailability(auth, { ...recipe, draft: { ...recipe.draft, partOfSpeech: [] } }, deadline);
+            if (broader && eligible(broader)) alternative = { change: "clear part-of-speech filter", eligible: eligible(broader) };
+          }
+        }
+        const result = current ? { settings: recipe, counts: current, eligibleBeforeSessionLimit: eligible(current), alternative } :
+          { status: "unavailable", instruction: "Tell the learner the fresh check failed. Do not infer zero or a cause." };
+        res = await complete(false, [...messages, {role:"assistant", content:null, tool_calls:calls},
+          {role:"tool", tool_call_id:call.id, content:JSON.stringify(result)},
+          {role:"system", content:"Return JSON with a message in the learner’s language. Report the fresh check and verified changes only. A nonempty pool does not establish that a card loaded. Use the screen error to describe a separate failure stage. Do not expose internal IDs."}]);
+        if (!res.ok) return jsonNoStore({error:"provider_failed"}, 502);
+        answer = (await res.json()).choices?.[0]?.message;
+        const message = bounded(record(JSON.parse(answer?.content)).message, 6000);
+        return message ? jsonNoStore({mode:"provider", message, suggestions:[]} satisfies AssistantReply)
+          : jsonNoStore({error:"invalid_answer"}, 502);
+      }
       if (generalRequest && calls.length === 1 && calls[0]?.function?.name === "search_collections") {
         const args = record(JSON.parse(calls[0].function.arguments));
         const query = bounded(args.query, 100);
