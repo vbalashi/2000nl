@@ -1,9 +1,27 @@
-import type { AssistantEditorDraft } from "@/lib/platform/personalCardAssistantContract";
+import type { AssistantEditorDraft, DraftImportCollection, ImportCollectionTarget } from "@/lib/platform/personalCardAssistantContract";
 import type { LibraryEntryFilters } from "@/lib/platform/librarySearchScope";
 import type { DictionaryEntry } from "@/lib/types";
 import type { LibraryHeadwordGroupResult } from "./libraryHeadwordGroupResults";
 
-export type KeyedEditorDraft = AssistantEditorDraft & { sessionKey: string };
+export type KeyedEditorDraft = AssistantEditorDraft & { sessionKey: string; importCollection?: ImportCollectionTarget };
+
+export function prepareImportCollection(target: DraftImportCollection, importId: string): ImportCollectionTarget {
+  const name = target.name.trim();
+  const materialTitle = target.materialTitle?.trim().slice(0, 300);
+  const collection: ImportCollectionTarget = {importId, name, source: target.source,
+    ...(materialTitle && {materialTitle}), ...(target.source === "subtitles" && target.platform && {platform:target.platform})};
+  if (target.source === "web" && target.url) {
+    try {
+      const url = new URL(target.url);
+      url.search = "";
+      url.hash = "";
+      if (["https:", "http:"].includes(url.protocol) && !url.username && !url.password && url.href.length <= 2048) {
+        collection.url = url.href;
+      }
+    } catch { /* The collection can still use the material title. */ }
+  }
+  return collection;
+}
 
 export type DictionarySearchTabState = {
   query: string;
@@ -32,6 +50,7 @@ export type DictionarySearchTabState = {
     searchResultKey?: string;
     openingFromNavigation?: boolean;
     editPersonal?: boolean;
+    importedCollection?: {id:string; name:string};
     addition?: {
       operationId:string;
       preview:import("@/lib/platform/personalCardAssistantContract").CollectionAdditionPreview;

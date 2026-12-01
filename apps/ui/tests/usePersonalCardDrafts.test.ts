@@ -1,5 +1,6 @@
 import {act, renderHook} from "@testing-library/react";
 import {expect, test} from "vitest";
+import {prepareImportCollection} from "@/components/training/wordlist/dictionarySearchTabState";
 import {usePersonalCardDrafts} from "@/components/training/wordlist/usePersonalCardDrafts";
 
 test("a late save completes only its own draft even after another draft opens",()=>{
@@ -59,4 +60,31 @@ test("selected passage drafts share a shelf with manual edits and reopen in the 
   expect(view.result.current.drafts).toEqual([]);
   view.rerender({ owner: "passage-owner", language: "nl" });
   expect(view.result.current.drafts.map(draft => draft.word)).toEqual(["Edited boat", "zeil", "mijn"]);
+});
+
+test("confirmed import entries reopen by ID within the original language and account", () => {
+  const {result, rerender} = renderHook(({user}) => usePersonalCardDrafts(user,"nl"), {initialProps:{user:"import-owner"}});
+  act(() => result.current.markImportSaved("key", "exact-entry"));
+  rerender({user:"another-owner"});
+  expect(result.current.savedImport("key")).toBeUndefined();
+  rerender({user:"import-owner"});
+  expect(result.current.savedImport("key")).toBe("exact-entry");
+});
+
+test("reopening an existing local draft can attach its import destination without replacing its edits", () => {
+  const {result} = renderHook(() => usePersonalCardDrafts("legacy-import", "nl"));
+  const draft = {sessionKey:"same-turn-word",word:"edited",definition:"mine",partOfSpeech:null};
+  const importCollection = {importId:"turn",name:"Watersport",source:"web" as const};
+  act(() => result.current.open(draft));
+  act(() => result.current.openMany([{...draft,word:"original",importCollection}]));
+  expect(result.current.active).toMatchObject({...draft,importCollection});
+});
+
+test("web import metadata contains only a public page address and a bounded material title", () => {
+  const target = {name:" Web ",source:"web" as const,materialTitle:"A".repeat(420)};
+  expect(prepareImportCollection({...target,url:"https://site.test/a?token=private#section"}, "turn")).toEqual({
+    importId:"turn",name:"Web",source:"web",materialTitle:"A".repeat(300),url:"https://site.test/a",
+  });
+  expect(prepareImportCollection({...target,url:"https://me:password@site.test/a"}, "turn").url).toBeUndefined();
+  expect(prepareImportCollection({...target,source:"text",url:"https://site.test/a"}, "turn").url).toBeUndefined();
 });

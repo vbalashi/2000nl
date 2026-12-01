@@ -14,6 +14,11 @@ export const kinds = [
   "nounArticle",
 ] as const;
 export type DraftCollectionTarget = Pick<CollectionAdditionPreview,"collections" | "selectedCollectionId">;
+export type DraftImportCollection = {
+  name: string; source: "subtitles" | "web" | "text"; platform?: "youtube"; materialTitle?: string; url?: string;
+};
+export type ImportCollectionTarget = DraftImportCollection & { importId: string };
+export type ImportCollectionReceipt = { id: string; name: string; labelIds: string[] };
 export type AssistantPassageDraft = {word:string;definition:string;example?:string};
 export type AssistantEditorDraft = {collectionTarget?:DraftCollectionTarget; word:string; definition:string; partOfSpeech:string | null; article:"de" | "het" | null; kind:"word" | "expression"; fields:PersonalField[]};
 export type Suggestion = { kind: (typeof kinds)[number]; text: string; replaces?: { ordinal: number; text: string } };

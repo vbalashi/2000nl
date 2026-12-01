@@ -15,7 +15,8 @@ import {ChoiceSelect} from "@/components/library/organization/ChoiceSelect";
 import {SearchField} from "@/components/practice/ui/SearchField";
 import {formatLibraryCounts} from "@/lib/platform/libraryCountLabel";
 import { languageAutonym } from "@/lib/languages/languageDisplayName";
-import { localizedField } from "@/lib/i18n/catalog";
+import { AssistantDestinationCard } from "./AssistantDestinationCard";
+import { getInterfaceCatalog, localizedField } from "@/lib/i18n/catalog";
 
 import {useRecentLibraryScopes} from "./useRecentLibraryScopes";
 import {recentLibraryScopeKey,type RecentLibraryScope} from "./recentLibraryScopes";
@@ -611,7 +612,7 @@ export function DictionarySearchTab({
       ...current, groupResults: [], wordResults: [], selectedHeadwordGroupId: null,
       // A personal draft and its saved-addition handoff are independent of
       // the selected collection's search results. Keep their mobile drawer open.
-      ...(editingRef.current || current.detailSelection?.addition ||
+      ...(editingRef.current || current.detailSelection?.addition || current.detailSelection?.importedCollection ||
           (reason === "search-start" && current.detailSelection?.openingFromNavigation)
         ? {} : { detailSelection: null, mobileDetailOpen: false }),
     }));
@@ -729,7 +730,20 @@ export function DictionarySearchTab({
   useEffect(() => {
     const drafts = searchState.editorDrafts;
     if (!open || !drafts?.length || !draftShelf.ready) return;
-    draftShelf.openMany(drafts.map(({fields, ...header}) => ({
+    const pending = drafts.filter(draft => !draft.importCollection || !draftShelf.savedImport(draft.sessionKey) ||
+      draftShelf.drafts.some(existing => existing.sessionKey === draft.sessionKey && hasDraftChanges(existing)));
+    if (!pending.length) {
+      const first = drafts[0];
+      setDraftClosed(true);
+      editingRef.current = false;
+      setAssistantOpen(false);
+      setDiscoveryKey(null);
+      updateSearchState({editorDrafts:undefined, selectedHeadwordGroupId:null, mobileDetailOpen:true,
+        detailSelection:{entryId:draftShelf.savedImport(first.sessionKey)!, headword:first.word,
+          contentLanguageCode:searchLanguage, openingFromNavigation:true}});
+      return;
+    }
+    draftShelf.openMany(pending.map(({fields, ...header}) => ({
       ...header, initialSenses: [{key: header.sessionKey, definition: header.definition, fields}],
     })));
     setDraftClosed(false);
@@ -738,7 +752,7 @@ export function DictionarySearchTab({
     setDiscoveryKey(null);
     editingRef.current = true;
     updateSearchState({editorDrafts:undefined,detailSelection:null,selectedHeadwordGroupId:null,mobileDetailOpen:true});
-  },[open,searchState.editorDrafts,draftShelf,setDraftsExpanded,updateSearchState]);
+  },[open,searchState.editorDrafts,draftShelf,searchLanguage,setDraftsExpanded,updateSearchState]);
   const recovery = searchRecoveryCopy(interfaceLanguage);
   const personalCopy = personalCardCopy(interfaceLanguage);
   const scoped = !!(dictionaryId || categoryMaterial);
@@ -1192,6 +1206,13 @@ export function DictionarySearchTab({
       anchorEntryId={personalDraft.anchorEntryId} focusedEntryId={personalDraft.focusedEntryId} initialSenses={personalDraft.initialSenses} initialPart={personalDraft.partOfSpeech} initialArticle={personalDraft.article} initialKind={personalDraft.kind}
       initiallyDirty={personalDraft.dirty} initialHeaderDirty={personalDraft.headerDirty}
       onDraftChange={(initialSenses,partOfSpeech,headerDirty,header) => draftShelf.update(personalDraft.sessionKey,{...header,initialSenses,partOfSpeech,dirty:true,headerDirty})}
+      importedSenseKey={personalDraft.sessionKey} importCollection={personalDraft.importCollection}
+      onImportSaved={(entryId, importedCollection) => {
+        draftShelf.update(personalDraft.sessionKey, {importedCollection});
+        draftShelf.markImportSaved(personalDraft.sessionKey, entryId);
+        void reloadLists().catch(() => undefined);
+        notifyListsUpdated();
+      }}
       onPartialSave={(entry,initialSenses) => {
         draftShelf.update(personalDraft.sessionKey,{anchorEntryId:personalDraft.anchorEntryId ?? entry.id,initialSenses,headerDirty:false});
         refreshAfterPersonalSave();
@@ -1225,7 +1246,7 @@ export function DictionarySearchTab({
         const hit = target && saved ? {entryId:saved.id, word:entry.word, definition:saved.definition, dictionary:"", dictionaryId:""} : null;
         const addition = hit && target ? {operationId:crypto.randomUUID(),preview:{...target,
           rows:[{term:entry.word,status:"found" as const,candidates:[hit]}]}} : undefined;
-        updateSearchState({detailSelection:{entryId:hit?.entryId ?? entry.id,headword:entry.word,contentLanguageCode:searchLanguage,addition},mobileDetailOpen:true,selectedHeadwordGroupId:null});
+        updateSearchState({detailSelection:{entryId:hit?.entryId ?? entry.id,headword:entry.word,contentLanguageCode:searchLanguage,addition,importedCollection:entry.importCollection ?? personalDraft.importedCollection},mobileDetailOpen:true,selectedHeadwordGroupId:null});
       }}/>
   );
   const addition = detailSelection?.addition;
@@ -1236,14 +1257,21 @@ export function DictionarySearchTab({
       return {...current,detailSelection:{...detail,addition:{...detail.addition,...patch}}};
     });
   }
-  const savedMeaningAddition = addition && <div className="max-h-full overflow-auto p-4">
+  function openSavedCollection(collection: {id:string}) {
+    onSearchStateChange({...createDictionarySearchTabState(),languageCode:searchLanguage,applyListFilter:true,
+      collectionId:collection.id,collectionOwnership:"owned"});
+    void reloadLists().catch(() => undefined);
+  }
+  const importedCollection = detailSelection?.importedCollection;
+  const savedMeaningAddition = importedCollection ? <div className="space-y-3 p-4">
+    <p role="status">{detailSelection.headword} · {personalCopy.saved}</p>
+    <AssistantDestinationCard icon={Folder} title={importedCollection.name}
+      action={getInterfaceCatalog(interfaceLanguage).senseCard.collections.open}
+      onClick={() => openSavedCollection(importedCollection)} />
+  </div> : addition && <div className="max-h-full overflow-auto p-4">
     <CollectionAddition key={addition.operationId} userId={userId} locale={interfaceLanguage} language={searchLanguage}
       {...addition} onSubmit={submitted => updateAddition({submitted})} onSaved={receipt => updateAddition({receipt})}
-      onOpen={collection => {
-        onSearchStateChange({...createDictionarySearchTabState(),languageCode:searchLanguage,applyListFilter:true,
-          collectionId:collection.id,collectionOwnership:"owned"});
-        void reloadLists();
-      }} />
+      onOpen={openSavedCollection} />
   </div>;
   const detail = (
     <aside className={workspace.detail}>

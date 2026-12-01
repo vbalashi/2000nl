@@ -76,6 +76,7 @@ type DraftSense = {
 };
 export type PersonalHeader = { article: "de" | "het" | null; kind: "word" | "expression" };
 type SavedSense = PersonalHeader & {
+  importCollection?: import("@/lib/platform/personalCardAssistantContract").ImportCollectionReceipt;
   senseKey?:string;
   id: string;
   word: string;
@@ -83,6 +84,9 @@ type SavedSense = PersonalHeader & {
   partOfSpeech: string | null;
 };
 type Props = {
+  importCollection?: PersonalSaveRequest["importCollection"];
+  importedSenseKey?: string;
+  onImportSaved?: (entryId: string, collection: NonNullable<SavedSense["importCollection"]>) => void;
   onDraftSense?: (value:import("./GlobalAssistantContext").AssistantDraftSense | null)=>void;
   userId?: string;
   word: string;
@@ -169,7 +173,7 @@ export function PersonalDictionaryEntryDraft({
   initialArticle = null,
   initialKind = "word",
   onRead,
-  initialSenses,
+  initialSenses, importCollection, importedSenseKey, onImportSaved,
   initiallyDirty = false,
   initialHeaderDirty = false,
   onPartialSave, onDraftSense,
@@ -318,6 +322,7 @@ export function PersonalDictionaryEntryDraft({
     let base = baseline;
     let currentSenses = senses;
     let entryId = sense.entryId;
+    let savedCollection: SavedSense["importCollection"];
     const fields = sense.fields
       .filter((field) => field.text.trim())
       .map((field) => ({
@@ -333,6 +338,7 @@ export function PersonalDictionaryEntryDraft({
         base.kind !== kind;
       return {
         requestId: crypto.randomUUID(),
+        ...(!entryId && sense.key === importedSenseKey && importCollection && { importCollection }),
         changeArticleHeader,
         expectedUserId: userId,
         expectedRevision: base?.revision ?? null,
@@ -365,6 +371,10 @@ export function PersonalDictionaryEntryDraft({
       if (!mounted.current) return false;
       forgetPersonalSave(userId, request.anchorEntryId ?? undefined, request.requestId);
       entryId = receipt.ids[0];
+      if (receipt.importCollection) {
+        savedCollection = receipt.importCollection;
+        onImportSaved?.(entryId, savedCollection);
+      }
       currentAnchor ??= entryId;
       base = applySavedSense(base, request, entryId, receipt.revision);
       currentSenses = currentSenses.map((item) => (item.key === sense.key ? { ...item, entryId } : item));
@@ -395,6 +405,7 @@ export function PersonalDictionaryEntryDraft({
       }
       const saved = {
         id: entryId!,
+        ...(savedCollection && { importCollection: savedCollection }),
         word: word.trim(),
         definition: sense.definition.trim(),
         partOfSpeech: part,

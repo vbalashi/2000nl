@@ -1,3 +1,4 @@
+import type { ImportCollectionTarget, ImportCollectionReceipt } from "@/lib/platform/personalCardAssistantContract";
 import { supabase } from "../supabaseClient";
 
 export type PersonalField = {
@@ -59,6 +60,7 @@ export async function readPersonalEditor(anchor: string): Promise<PersonalEditor
 }
 
 export type PersonalSaveRequest = {
+  importCollection?: ImportCollectionTarget;
   requestId: string;
   expectedUserId?: string;
   changeArticleHeader: boolean;
@@ -76,8 +78,10 @@ export class PersonalSaveRejected extends Error {}
 
 export async function savePersonalArticle(
   input: PersonalSaveRequest,
-): Promise<{ ids: string[]; revision: string }> {
-  const { data, error } = await supabase.rpc("save_personal_article_v2", {
+): Promise<{ ids: string[]; revision: string; importCollection?: ImportCollectionReceipt }> {
+  const operation = input.importCollection ? "save_imported_personal_article_v1" : "save_personal_article_v2";
+  const { data, error } = await supabase.rpc(operation, {
+    ...(input.importCollection && { p_import: input.importCollection }),
     p_request_id: input.requestId,
     p_expected_revision: input.expectedRevision,
     p_language: input.languageCode,
@@ -103,7 +107,11 @@ export async function savePersonalArticle(
   if (
     !Array.isArray(data?.ids) ||
     data.ids.length !== input.senses.length ||
-    typeof data.revision !== "string"
+    typeof data.revision !== "string" ||
+    (input.importCollection && (!data.importCollection || typeof data.importCollection.id !== "string" ||
+      typeof data.importCollection.name !== "string" || !Array.isArray(data.importCollection.labelIds) ||
+      !data.importCollection.labelIds.every((id: unknown) => typeof id === "string") ||
+      !data.ids.every((id: unknown) => typeof id === "string" && id.length > 0)))
   )
     throw new Error("personal_article_receipt_unavailable");
   return data;

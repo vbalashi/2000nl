@@ -124,7 +124,7 @@ import { areTrainingHotkeysSuspended } from "./trainingHotkeys";
 import { projectPlatformV2SenseContent } from "@/lib/platform/projections/platformV2SenseContent";
 import { GlobalAssistantContextProvider, useGlobalAssistantContext } from "./wordlist/GlobalAssistantContext";
 import { librarySelectionToTraining } from "@/lib/vocabulary/libraryTrainingHandoff";
-import type { KeyedEditorDraft } from "./wordlist/dictionarySearchTabState";
+import { prepareImportCollection, type KeyedEditorDraft } from "./wordlist/dictionarySearchTabState";
 import { GlobalAssistantPanel } from "./wordlist/GlobalAssistantPanel";
 import { AssistantLauncherContext } from "@/components/navigation/AppUtilityNav";
 import { appDestinationLabel } from "@/components/navigation/AppDestinationNav";
@@ -554,10 +554,11 @@ function TrainingScreenContent({
   const [onboardingSearch,setOnboardingSearch]=useState<{key:string;query:string}|null>(null);
   const [historyMeaningIntent,setHistoryMeaningIntent]=React.useState<import('@/components/navigation/LibraryDestination').LibraryNavigationIntent|null>(null);
   function openAssistantDrafts(drafts: KeyedEditorDraft[], contentLanguageCode: string, query: string) {
-    if (!drafts.length || navigationBlocked || navigationGuardBlocked) return;
+    if (!drafts.length || navigationBlocked || navigationGuardBlocked) return false;
     setHistoryMeaningIntent({key: crypto.randomUUID(), ownerId: user.id, editorDrafts: drafts, query, contentLanguageCode});
     onRequestDestination("library");
     closeAssistant();
+    return true;
   }
   const [statisticsMaterialIntent, setStatisticsMaterialIntent] =
     useState<TrainingMaterialIntent | null>(null);
@@ -2447,8 +2448,9 @@ function TrainingScreenContent({
             if (window.matchMedia("(max-width: 700px)").matches) closeAssistant();
           } : undefined}
           onEditorDraft={(draft, language, key) => openAssistantDrafts([{...draft, sessionKey: key}], language, draft.word)}
-          onEditorDrafts={(drafts, language, key) => openAssistantDrafts(drafts.map(draft => ({
-            ...draft, sessionKey: JSON.stringify(["passage", key, draft.word.trim().normalize("NFC").toLowerCase()]),
+          onEditorDrafts={(drafts, language, key, target) => openAssistantDrafts(drafts.map(draft => ({
+            ...draft, importCollection: target && prepareImportCollection(target, key),
+            sessionKey: JSON.stringify(["passage", key, draft.word.trim().normalize("NFC").toLowerCase()]),
           })), language, "")}
           onOpenCollection={(collection, contentLanguageCode) => {
             if (navigationBlocked || navigationGuardBlocked) return;

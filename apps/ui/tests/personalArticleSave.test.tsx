@@ -249,3 +249,29 @@ test("an unchanged new draft retries the identical request once and returns its 
   expect(save.mock.calls).toHaveLength(2);
   expect(save.mock.calls[0]).toEqual(save.mock.calls[1]);
 });
+
+test("an imported sense replays its exact target on retry and adds only the originally confirmed meaning", async () => {
+  const target = {importId: "import", name: "Les op de fiets", source: "subtitles" as const, platform: "youtube" as const};
+  const collection = {id:"collection", name:"Les op de fiets (2)", labelIds:["video", "subtitles", "youtube"]};
+  const save = vi.fn<[PersonalSaveRequest], Promise<{ids:string[]; revision:string; importCollection?:typeof collection}>>()
+    .mockRejectedValueOnce(new TypeError("response lost"))
+    .mockResolvedValueOnce({ids:["saved-entry"], revision:"r1", importCollection:collection})
+    .mockResolvedValueOnce({ids:["saved-entry"], revision:"r2"});
+  const confirmed = vi.fn();
+  render(<PersonalDictionaryEntryDraft {...props} importedSenseKey="original" importCollection={target}
+    initialSenses={[{key:"original",definition:"gebouw"}]} saveArticle={save} onImportSaved={confirmed} />);
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(saveButton());
+  await screen.findByRole("alert");
+  editDefinition("woongebouw");
+  fireEvent.click(saveButton());
+  await waitFor(() => expect(props.onSaved).toHaveBeenCalled());
+  const [first, retry, update] = save.mock.calls.map(([request]) => request);
+  expect(first.importCollection).toEqual(target);
+  expect(retry).toEqual(first);
+  expect(update.importCollection).toBeUndefined();
+  expect(update.senses[0].entryId).toBe("saved-entry");
+  expect(confirmed).toHaveBeenCalledTimes(1);
+  expect(confirmed).toHaveBeenCalledWith("saved-entry", collection);
+  expect(props.onSaved).toHaveBeenCalledWith(expect.objectContaining({id:"saved-entry", importCollection:collection}));
+});
