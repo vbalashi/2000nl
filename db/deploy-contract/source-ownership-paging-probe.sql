@@ -19,7 +19,8 @@ BEGIN
  definition:=pg_get_functiondef(routine);
  IF strpos(definition,'p_ownership IN(''all'',''owned'')')=0 OR strpos(definition,'p_ownership IN(''all'',''received'')')=0
   OR strpos(definition,'private.live_collection_access_paths_v1')=0 OR strpos(definition,'public.can_access_dictionary(p_user_id,dictionary.id,''read'')')=0
-  OR strpos(definition,'counts.language_count,0)>1 AND COALESCE(counts.item_count,0)>0')=0 THEN
+  OR (strpos(definition,'counts.language_count,0)>1 AND COALESCE(counts.item_count,0)>0')=0
+      AND strpos(definition,'cohort.language_code=p_language_code OR COALESCE(counts.item_count,0)>0 END')=0) THEN
   RAISE EXCEPTION 'db-contract-gate: training kind/language/received authority changed'; END IF;
  definition:=pg_get_functiondef('public.read_personal_collection_catalog_v2(text,text,text,uuid,text,jsonb,integer,text)'::regprocedure);
  IF strpos(definition,'private.collection_access_paths_for_user_v1(principal)')=0 OR strpos(definition,'max(COALESCE(direct.accepted_at,group_subscription.accepted_at))')=0

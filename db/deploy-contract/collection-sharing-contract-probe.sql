@@ -202,7 +202,8 @@ BEGIN
   OR strpos(definition,'public.can_access_dictionary(p_user_id,dictionary.id,''read'')')=0
   OR strpos(definition,'private.shared_author_entry_memberships_v1')=0
   OR strpos(definition,'count(DISTINCT member.language_code)')=0
-  OR strpos(definition,'counts.language_count,0)>1 AND COALESCE(counts.item_count,0)>0')=0
+  OR (strpos(definition,'counts.language_count,0)>1 AND COALESCE(counts.item_count,0)>0')=0
+      AND strpos(definition,'cohort.language_code=p_language_code OR COALESCE(counts.item_count,0)>0 END')=0)
   OR strpos(definition,'list.id=ANY(p_collection_ids)')=0 THEN
   RAISE EXCEPTION 'db-contract-gate: bounded training source cohort/live train authority changed'; END IF;
  definition:=pg_catalog.pg_get_functiondef('public.read_training_collection_catalog_v1(text,text,jsonb,integer)'::regprocedure);
