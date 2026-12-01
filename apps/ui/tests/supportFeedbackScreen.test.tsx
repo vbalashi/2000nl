@@ -153,3 +153,36 @@ it("keeps the edited draft when the receipt check fails and retries only the loo
   expect(description).toHaveValue("Changes to keep");
   expect(request.mock.calls.filter(([, init]) => init.method === "POST")).toHaveLength(1);
 });
+
+it("opens only the current account’s chat draft once and lets the learner edit and cancel", () => {
+  const request = vi.fn();
+  const onCancel = vi.fn();
+  vi.stubGlobal("fetch", request);
+  const props = { language: "en" as const, userId: "account", email: "", visible: true, onCancel };
+  const draft = { userId: "account", text: "Statistics are empty." };
+  const form = render(<SupportFeedback {...props} draft={{ ...draft, userId: "other" }} />);
+  const field = screen.getByRole("textbox");
+  expect(field).toHaveValue("");
+  form.rerender(<SupportFeedback {...props} draft={draft} />);
+  expect(field).toHaveValue(draft.text);
+  fireEvent.change(field, { target: { value: "Only Tuesday is empty." } });
+  form.rerender(<SupportFeedback {...props} draft={draft} />);
+  expect(field).toHaveValue("Only Tuesday is empty.");
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(onCancel).toHaveBeenCalledOnce();
+  expect(request).not.toHaveBeenCalled();
+});
+
+it("keeps the existing feedback draft and appends the suggestion only on request", () => {
+  const request = vi.fn();
+  vi.stubGlobal("fetch", request);
+  const props = { language: "en" as const, userId: "account", email: "", visible: true };
+  const form = render(<SupportFeedback {...props} />);
+  const field = screen.getByRole("textbox");
+  fireEvent.change(field, { target: { value: "My first question." } });
+  form.rerender(<SupportFeedback {...props} draft={{ userId: "account", text: "My second question." }} />);
+  expect(field).toHaveValue("My first question.");
+  fireEvent.click(screen.getByRole("button", { name: "Add to draft" }));
+  expect(field).toHaveValue("My first question.\n\nMy second question.");
+  expect(request).not.toHaveBeenCalled();
+});

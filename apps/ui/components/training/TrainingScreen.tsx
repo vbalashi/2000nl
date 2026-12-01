@@ -224,6 +224,12 @@ function TrainingScreenContent({
 }: Props) {
   useEffect(() => startTrainingDiagnostics(user.id, () => authenticatedJsonHeaders(user.id)), [user.id]);
   const feedbackOrigin = useRef<string>();
+  const [feedbackDraft, setFeedbackDraft] = useState<{ section: "feedback"; userId: string; text: string; origin: AppDestination }>();
+  const previousDestination = useRef(destination);
+  useEffect(() => {
+    if (previousDestination.current === "settings" && destination !== "settings") setFeedbackDraft(undefined);
+    previousDestination.current = destination;
+  }, [destination]);
   useEffect(() => {
     if (destination !== "settings") feedbackOrigin.current = destination;
   }, [destination]);
@@ -2408,6 +2414,12 @@ function TrainingScreenContent({
           languageCode={assistantContext?.languageCode ?? currentTrainingLanguage}
           context={assistantContext}
           trainingFacts={destination === "training" ? assistantTrainingFacts : undefined}
+          onOpenFeedback={text => {
+            if (navigationBlocked || navigationGuardBlocked) return;
+            setFeedbackDraft({ section: "feedback", userId: user.id, text, origin: feedbackDraft?.origin ?? destination });
+            onRequestDestination("settings");
+            closeAssistant();
+          }}
           onEditTraining={trainingTodaySetupEnabled ? trainingId => {
             if (navigationBlocked || navigationGuardBlocked) return;
             setStatisticsMaterialIntent(null);
@@ -2806,7 +2818,16 @@ function TrainingScreenContent({
         onThemeChange={setTheme}
         onInterfaceLanguageChange={saveOnboardingLanguageChoice}
         onTranslationLanguageChange={setTranslationLang}
+        onSectionChange={section => {
+          if (section !== "feedback") setFeedbackDraft(undefined);
+        }}
         feedbackOrigin={feedbackOrigin.current}
+        feedbackDraft={feedbackDraft?.userId === user.id ? feedbackDraft : undefined}
+        onCancelFeedback={() => {
+          if (!feedbackDraft || feedbackDraft.userId !== user.id) return;
+          setFeedbackDraft(undefined);
+          onRequestDestination(feedbackDraft.origin);
+        }}
         userEmail={user.email ?? ""}
         userId={user.id}
         onSignOut={handleSignOut}

@@ -20,6 +20,7 @@ type Props = {
   translationLanguage: string | null;
   context: GlobalAssistantContext | null;
   onClose: () => void;
+  onOpenFeedback?: (text: string) => void;
   onEditTraining?: (trainingId: string) => void;
   onPrepareTraining?: (collection: import("./CollectionFromSelection").CreatedCollection, language: string) => void;
   onEditorDraft?: (draft: import("@/lib/platform/personalCardAssistantContract").AssistantEditorDraft, language: string, key:string) => void;
@@ -33,7 +34,7 @@ export function GlobalAssistantPanel(props: Props) {
 }
 
 function AccountChat({
-  active, userId, interfaceLanguage, languageCode, context, onClose, onSelect, onOpenCollection, onPrepareTraining, onEditTraining, onEditorDraft,
+  active, userId, interfaceLanguage, languageCode, context, onClose, onSelect, onOpenCollection, onPrepareTraining, onEditTraining, onEditorDraft, onOpenFeedback,
   onPremiumRequired, destinationLabel, translationLanguage, trainingFacts,
 }: Props) {
   const { allowances, refresh } = useAssistantAccess(userId, active);
@@ -106,7 +107,7 @@ function AccountChat({
       definition={context?.definition ?? ""} ordinal={1} userId={userId} interfaceLanguage={interfaceLanguage}
       languageCode={language} allowances={allowances} onAllowancesChanged={refresh} onPremiumRequired={onPremiumRequired}
       globalChat={{
-        active, context, destinationLabel, translationLanguage, trainingFacts, onOpenCollection, onPrepareTraining, onEditTraining, onEditorDraft,
+        active, context, destinationLabel, translationLanguage, trainingFacts, onOpenCollection, onPrepareTraining, onEditTraining, onEditorDraft, onOpenFeedback,
         onSelect: hit => onSelect(hit, language),
         onNote: notesEnabled ? openNote : undefined,
         noteEditor, noteOpen: Boolean(note), savedNoteTurns: savedTurns,

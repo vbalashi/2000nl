@@ -22,9 +22,11 @@ export function SettingsLayout<Key extends string>({
   children,
   className = "",
   initialSection,
+  sectionRequest,
   onSectionChange,
 }: {
   initialSection?: Key;
+  sectionRequest?: { section: Key };
   onSectionChange?: (section: Key) => void;
   active: boolean;
   language: OnboardingLanguage;
@@ -52,7 +54,24 @@ export function SettingsLayout<Key extends string>({
   useEffect(() => {
     if (active) setMobileDetail(Boolean(initialSection));
   }, [active, initialSection]);
+  const previousView = useRef<{ section: Key; mobileDetail: boolean } | null>(null);
+  const currentView = useRef({ section, mobileDetail });
+  currentView.current = { section, mobileDetail };
+  useEffect(() => {
+    if (active && sectionRequest) {
+      previousView.current ??= currentView.current;
+      setSection(sectionRequest.section);
+      setMobileDetail(true);
+    } else if (previousView.current) {
+      if (active) {
+        setSection(previousView.current.section);
+        setMobileDetail(previousView.current.mobileDetail);
+      }
+      previousView.current = null;
+    }
+  }, [active, sectionRequest]);
   const navigate = (id: Key, mobile: boolean) => {
+    previousView.current = null;
     setSection(id);
     onSectionChange?.(id);
     setMobileDetail(mobile);

@@ -26,6 +26,8 @@ export type SettingsDestinationProps = {
   userEmail: string;
   userId?: string;
   feedbackOrigin?: string;
+  feedbackDraft?: { userId: string; text: string; section: "feedback" };
+  onCancelFeedback?: () => void;
   onSignOut: () => void | Promise<void>;
 };
 
