@@ -57,7 +57,13 @@ for (const width of [390, 1240]) {
       expect(exercise?.[mode === "definition-to-word" ? "prompt" : "answer"]).toBe(body.definition);
       const label = panel.getByRole("status").filter({hasText:exercise!.prompt});
       await expect(label).toHaveText(cardSide === "front" ? exercise!.prompt : [exercise!.prompt,exercise!.answer].join(" · "));
-      if (cardSide === "front") await expect(panel).not.toContainText(exercise!.answer);
+      if (cardSide === "front") {
+        await expect(panel).not.toContainText(exercise!.answer);
+        if (mode === "definition-to-word") {
+          await expect(panel.getByRole("button",{name:`Edit card · ${exercise!.prompt}`,exact:true})).toBeVisible();
+          await expect(panel.getByRole("button",{name:`Edit card · ${body.word}`,exact:true})).toHaveCount(0);
+        }
+      }
       else await expect(panel.getByRole("log")).not.toContainText(exercise!.answer);
       await expect(panel.getByText("Explanation",{exact:true}).last()).toBeVisible();
       if (width === 1240 && cardSide === "back") {

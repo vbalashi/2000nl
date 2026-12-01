@@ -674,7 +674,7 @@ function Conversation({
           )}
           {globalChat && turn.entryId && turn.entryId === screen?.entryId && screen.editable === true &&
             screen.onEditPersonal && (turn.reply.offerNote || turn.reply.exampleDraft) && !turn.reply.outOfScope &&
-            <AssistantDestinationCard icon={FilePenLine} title={screen.word} action={catalog.features.personalCard.editCard}
+            <AssistantDestinationCard icon={FilePenLine} title={screen.cardSide === "front" ? screen.exercise?.prompt || globalChat.destinationLabel : screen.word} action={catalog.features.personalCard.editCard}
               onClick={() => { screen.onEditPersonal?.(); onClose(); }} />}
           {turn.exampleCopy === "failed" && <p role="alert">{t.error}</p>}
           {globalChat?.onNote && turn.entryId && turn.entryId === screen?.entryId && !turn.reply.outOfScope &&

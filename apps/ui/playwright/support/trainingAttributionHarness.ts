@@ -905,6 +905,10 @@ export async function setupAuthenticatedTrainingAttributionPage(
       );
       return;
     }
+    if (pathname.endsWith("/rpc/get_user_list_memberships_for_entries")) {
+      await fulfillJson(route, [], "entry-list-memberships");
+      return;
+    }
     if (pathname.endsWith("/rpc/get_available_word_lists")) {
       await fulfillJson(
         route,
