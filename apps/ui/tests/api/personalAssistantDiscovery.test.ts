@@ -4,11 +4,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/library/card-assistant/route";
 
 const recordLookup = vi.hoisted(() => vi.fn());
+const catalogRpc = vi.hoisted(() => vi.fn());
 const progressRead = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/platform/assistantAccess", () => ({
   readAssistantAccess: vi.fn(),
-  withAssistantAllowance: async (_: Request, __: string, work: (auth: unknown) => Promise<Response>) => work({ principal: { userId: "test-user" } }),
+  withAssistantAllowance: async (_: Request, __: string, work: (auth: unknown) => Promise<Response>) => work({ principal: { userId: "test-user" }, supabase: { rpc: catalogRpc } }),
 }));
 vi.mock("@/lib/platform/serverSupabase", () => ({
   jsonNoStore: (body: unknown, status = 200) => Response.json(body, { status }),
@@ -465,4 +466,31 @@ it.each([2,0,null])("previews only the existing selection, without reading it ag
   expect(reply.mode).toBe("collection");
   expect(reply.message).toMatch(size ? /choose a collection name/ : /at least one meaning/);
   expect(recordLookup).not.toHaveBeenCalled();
+});
+
+it.each(["matches", "empty", "error"])("searches the signed-in learner's collection catalog (%s)", async scenario => {
+  vi.stubEnv("NEXT_PUBLIC_COLLECTION_SHARING_ENABLED", "true");
+  const rows = ["owned", "received"].map((ownership, index) => ({
+    id: "68100000-0000-4000-8000-00000000000" + (index + 1), name: "Seats", ownership,
+    itemCount: index + 1, createdAt: "2026-01-01T00:00:00Z", isShared: ownership === "received", labelIds: [],
+  }));
+  catalogRpc.mockReturnValue({ abortSignal: async () => ({
+    data: { revision: 1, collections: scenario === "matches" ? rows : [], nextCursor: null },
+    error: scenario === "error" ? {} : null,
+  }) });
+  vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+    expect(JSON.parse(init.body).tools.some((tool: {function: {name: string}}) => tool.function.name === "search_collections")).toBe(true);
+    return Response.json({choices:[{message:{tool_calls:[{id:"find",function:{name:"search_collections",arguments:'{"query":"Seat"}'}}]}}]});
+  }));
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method:"POST",body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"en",
+      question:"Find my collection Seats",word:"bank",definition:"seat"}),
+  }));
+  expect(catalogRpc).toHaveBeenCalledWith("read_personal_collection_catalog_v2", {
+    p_query:"Seat",p_language_code:"nl",p_ownership:"all",p_sort:"name",p_scope:"all",p_label_id:null,p_cursor:null,p_limit:10,
+  });
+  const reply = await response.json();
+  if (scenario === "error") expect(response.status).toBe(502);
+  else expect(reply).toMatchObject({mode:"collectionSearch", collections:scenario === "empty" ? [] :
+    rows.map(({id,name,ownership,itemCount}) => ({id,name,ownership,itemCount}))});
 });

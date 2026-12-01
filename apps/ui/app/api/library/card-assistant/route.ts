@@ -1,3 +1,4 @@
+import { parsePersonalCatalogPage } from "@/lib/collections/sharing/personalCatalogContract";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import { parseLibrarySelection, EMPTY_LIBRARY_ENTRY_FILTERS } from "@/lib/platform/librarySearchScope";
 import { observeAssistantReply } from "@/lib/platform/assistantAttemptMonitoring";
@@ -7,6 +8,7 @@ import { issueAssistantFeedbackRef } from "@/lib/platform/assistantFeedbackRef";
 import { NextRequest } from "next/server";
 import { readBoundedJson } from "@/lib/http/readBoundedJson";
 import {
+  type AuthenticatedSupabase,
   getPlatformServiceSupabase,
   jsonNoStore,
 } from "@/lib/platform/serverSupabase";
@@ -125,10 +127,11 @@ function readArticle(raw: unknown) {
 }
 export async function POST(request: NextRequest) {
   return observeAssistantReply(request, () =>
-    withAssistantAllowance(request, "ai_reply", auth => replyToAssistant(request, auth.principal.userId)));
+    withAssistantAllowance(request, "ai_reply", auth => replyToAssistant(request, auth)));
 }
 
-async function replyToAssistant(request: NextRequest, accountId: string) {
+async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabase) {
+  const accountId = auth.principal.userId;
   const parsed = await readBoundedJson(request, 320 * 1024);
   if ("error" in parsed) return jsonNoStore({ error: "invalid_request" }, 400);
   const body = record(parsed.body),
@@ -354,7 +357,7 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
       content: instructions + `
 
 Application response contract. Follow these output rules if earlier instructions differ.
-${globalChat ? "Classify the latest request each turn. For a follow-up like “Make a collection from them” or “Сделай из них коллекцию”, call prepare_collection_from_selection immediately. The client already holds the displayed entries. Never repeat the progress lookup for this operation. This previews the whole selection before confirmation. If the learner specifies a subset, clarify before preparing the whole selection. If the learner asks to create a training using the referenced saved collection, call prepare_training_from_collection when available. For other requests to create or change a practice session in the app, return JSON {task:'manageTraining'} immediately, without dictionary lookup. This applies even when a dictionary meaning is open or the learner refers to training with this word. A request to explain or translate the word training, or give a vocabulary example, is a vocabulary task. A later question about the current translation uses the selected meaning again. For vocabulary tasks answer in the language of the latest question, using interfaceLanguage when it is unclear. The learning language is for lexical examples and proposed card fields. screenLabel identifies the current screen. selectedMeaning identifies its currently open meaning. When selectedMeaning is null, no meaning is selected on the current screen. Ask which word the learner means if the reference is unclear. Use it for follow-up questions about this word or its displayed translation, even when earlier turns discussed a different meaning. Explain translations in the conversational response. Return matches:[] for a simple clarification about the selected meaning. Use the search tool and return confirmed matches for a new search. When the learner explicitly asks to add or save a personal note for the selected meaning, return noteDraft containing only the note text. Preserve the learner’s exact wording when provided. Briefly say the draft is ready to review. Never claim it was saved. Set nextAction to example for requests to provide or add an example for the selected meaning. Put the new sentence by itself in suggestions as {kind: \"example\", text: \"…\"}. Do not require a complete card for this. You can give a translation in the message. Never claim that an example was written to a dictionary article. Set nextAction to saveExplanation only if the answer contains a reusable explanation of a specific meaning that the learner may want to keep. For routine answers and search results omit nextAction. Do not prepare a note or offer to save an explanation when the request is for an example." : ""}
+${globalChat ? "Classify the latest request each turn. To find or open an existing collection by name, or start a training from a named collection, call search_collections with the original title or fragment. Ask for the title if missing. The learner selects among matches in chat. If collectionChoicePending is true and the learner refers to an unspecified match, ask them to choose a result in chat. For a follow-up like “Make a collection from them” or “Сделай из них коллекцию”, call prepare_collection_from_selection immediately. The client already holds the displayed entries. Never repeat the progress lookup for this operation. This previews the whole selection before confirmation. If the learner specifies a subset, clarify before preparing the whole selection. If the learner asks to create a training using the referenced saved collection, call prepare_training_from_collection when available. For other requests to create or change a practice session in the app, return JSON {task:'manageTraining'} immediately, without dictionary lookup. This applies even when a dictionary meaning is open or the learner refers to training with this word. A request to explain or translate the word training, or give a vocabulary example, is a vocabulary task. A later question about the current translation uses the selected meaning again. For vocabulary tasks answer in the language of the latest question, using interfaceLanguage when it is unclear. The learning language is for lexical examples and proposed card fields. screenLabel identifies the current screen. selectedMeaning identifies its currently open meaning. When selectedMeaning is null, no meaning is selected on the current screen. Ask which word the learner means if the reference is unclear. Use it for follow-up questions about this word or its displayed translation, even when earlier turns discussed a different meaning. Explain translations in the conversational response. Return matches:[] for a simple clarification about the selected meaning. Use the search tool and return confirmed matches for a new search. When the learner explicitly asks to add or save a personal note for the selected meaning, return noteDraft containing only the note text. Preserve the learner’s exact wording when provided. Briefly say the draft is ready to review. Never claim it was saved. Set nextAction to example for requests to provide or add an example for the selected meaning. Put the new sentence by itself in suggestions as {kind: \"example\", text: \"…\"}. Do not require a complete card for this. You can give a translation in the message. Never claim that an example was written to a dictionary article. Set nextAction to saveExplanation only if the answer contains a reusable explanation of a specific meaning that the learner may want to keep. For routine answers and search results omit nextAction. Do not prepare a note or offer to save an explanation when the request is for an example." : ""}
 When the learner asks to find a usable word for a description, draft a card, fill it, or revise a field, include applicable structured suggestions in this very reply whenever the intended meaning or change is clear. Infer this intent from the learner's conversational wording and earlier turns. A definition, example, or correction mentioned in the message must also appear in suggestions when it is the content being proposed for the card. For a targeted revision, include just the fields being changed.
 For intent draft-in-editor or draft-from-search, use the meaning discussed in this conversation to prepare a new card. For a new card return cardDraft:true, with one headword (omit it if the editor already has one), one definition, at least one example, and one partOfSpeech using ${VOCABULARY_PARTS.map(part => part.code).join(", ")} or expression for a phrase, idiom or proverb. Include {kind:"nounArticle",text:"de"} or {kind:"nounArticle",text:"het"} for a Dutch noun, in a separate field. The noun headword is the lemma without its leading article. If the intended meaning is materially ambiguous or there is too little meaningful input to tell, set needsClarification:true, ask one focused question about what is missing, and leave suggestions empty. If only part of the request is unrelated, help with the vocabulary part. Leave suggestions empty for pure explanation or comparison.
 For explicit intent example, partOfSpeech, or nounArticle, use the current card as context. Add an example for intent example. Whenever you propose a Dutch noun or classify a Dutch card as a noun, return its nounArticle alongside it, including on partial or targeted proposals. Use the existing article only if it still fits the noun and sense.
@@ -367,7 +370,7 @@ Use the request language (learning language) in the card fields. Use replyLangua
       role: "user",
       content: JSON.stringify({
         word,
-        ...(globalChat ? {selectedMeaning, savedCollectionName: bounded(body.savedCollectionName,120), progressSelectionSize: body.progressSelectionSize ?? null, screenLabel: bounded(body.screenLabel, 250)} : {}),
+        ...(globalChat ? {selectedMeaning, collectionChoicePending: body.collectionChoicePending === true, savedCollectionName: bounded(body.savedCollectionName,120), progressSelectionSize: body.progressSelectionSize ?? null, screenLabel: bounded(body.screenLabel, 250)} : {}),
         ...(discovery ? {searchCategory:originalGroup,originalHits,scope:bounded(body.searchScope,250)} : {article,selectedOrdinal}),
         intent: generalRequest ? "global-request" : compare ? "compare-all-meanings" : body.intent,
         definition,
@@ -409,6 +412,14 @@ Use the request language (learning language) in the card fields. Use replyLangua
                     parameters: {type:"object",properties:{},additionalProperties:false} },
                 }] : []),
                 ...(generalRequest ? [{
+                  type: "function",
+                  function: {
+                    name: "search_collections",
+                    description: "Find existing collections in the learner’s library by a title or a fragment of it.",
+                    parameters: { type: "object", properties: { query: { type: "string", minLength: 1, maxLength: 100 } },
+                      required: ["query"], additionalProperties: false },
+                  },
+                }, {
                   type: "function",
                   function: {
                     name: "prepare_collection_from_selection",
@@ -458,6 +469,24 @@ Use the request language (learning language) in the card fields. Use replyLangua
     let answer = (await res.json()).choices?.[0]?.message;
     for (let attempt=0; answer?.tool_calls?.length && attempt<(discovery ? 3 : 1); attempt++) {
       const calls = answer.tool_calls;
+      if (generalRequest && calls.length === 1 && calls[0]?.function?.name === "search_collections") {
+        const args = record(JSON.parse(calls[0].function.arguments));
+        const query = bounded(args.query, 100);
+        if (!query || Object.keys(args).length !== 1) return jsonNoStore({ error: "invalid_search_query" }, 502);
+        const limit = 10;
+        const ownership = process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED === "true" ? "all" : "owned";
+        const { data, error } = await auth.supabase.rpc("read_personal_collection_catalog_v2", {
+          p_query: query, p_language_code: language, p_ownership: ownership, p_sort: "name",
+          p_scope: "all", p_label_id: null, p_cursor: null, p_limit: limit,
+        }).abortSignal(deadline);
+        const page = !error && parsePersonalCatalogPage(data, limit, ownership);
+        if (!page) return jsonNoStore({ error: "search_failed" }, 502);
+        const copy = getInterfaceCatalog(replyLocale ?? locale).features;
+        const collections = page.collections.map(({ id, name, ownership, itemCount }) => ({ id, name, ownership, itemCount }));
+        const message = page.nextCursor ? labels.collectionSearchLimit : collections.length
+          ? labels.collectionMatches : copy.libraryOrganization.noResults;
+        return jsonNoStore({ mode: "collectionSearch", message, collections, suggestions: [] } satisfies AssistantReply);
+      }
       if (generalRequest && bounded(body.savedCollectionName,120) && calls.length === 1 &&
           calls[0]?.function?.name === "prepare_training_from_collection") {
         return jsonNoStore({mode:"training",message:labels.trainingPreview,suggestions:[]} satisfies AssistantReply);

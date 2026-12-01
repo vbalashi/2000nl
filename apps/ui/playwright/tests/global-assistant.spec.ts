@@ -36,6 +36,18 @@ for (const width of [1240, 390]) {
         return route.fulfill({ json: { mode: "provider", outOfScope: true, suggestions: [],
           message: "To create or edit a training, open Training. These actions are not available in chat yet." } });
       }
+      if (body.question.startsWith("Find my collection")) {
+        const empty = body.question.endsWith("Missing");
+        return route.fulfill({ json: { mode: "collectionSearch", message: empty ? "No matching collections" : "Matching collections",
+          suggestions: [], collections: empty ? [] : [
+            {id:seatId,name:"Practice",ownership:"received",itemCount:4},
+            {id:bankId,name:"Practice",ownership:"owned",itemCount:1},
+          ] } });
+      }
+      if (body.question === "Make a training from my choice") {
+        expect(body.savedCollectionName).toBe("Practice");
+        return route.fulfill({json:{mode:"training",message:"Review the settings.",suggestions:[]}});
+      }
       if (body.question === "Make a training from that collection") {
         expect(body.savedCollectionName).toBe("Seats");
         return route.fulfill({ json:{ mode:"training",message:"Review the settings in the editor.",suggestions:[] } });
@@ -300,6 +312,22 @@ for (const width of [1240, 390]) {
       expect(document.trainings.find((item:{name:string})=>item.name==="Seat practice")?.draft)
         .toMatchObject({materialMode:"collection",listValue:"user:"+bankId});
     }
-
+    if (!await panel.isVisible()) await trigger.click();
+    await ask("Find my collection Missing");
+    await expect(panel.getByText("No matching collections")).toBeVisible();
+    await ask("Find my collection Practice");
+    const results = panel.getByText("Matching collections", {exact:true}).locator("..");
+    await expect(results.getByRole("button", {name:"Open collection · Practice"})).toHaveCount(0);
+    await results.getByRole("button", {name:/2 · Personal · 1 meaning/}).click();
+    await expect(results.getByRole("button", {pressed:true})).toHaveCount(1);
+    browsedCollection = undefined;
+    await results.getByRole("button", {name:"Open collection · Practice"}).click();
+    await expect.poll(()=>browsedCollection).toBe(bankId);
+    if (trainingEnabled) {
+      if (!await panel.isVisible()) await trigger.click();
+      await ask("Make a training from my choice");
+      await panel.getByText("Review the settings.", {exact:true}).locator("..").getByRole("button", {name:"Create training · Practice"}).click();
+      await expect(page.getByRole("button", {name:"Save training",exact:true})).toBeEnabled();
+    }
   });
 }

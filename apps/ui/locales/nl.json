@@ -2336,6 +2336,8 @@
       "unpractisedEmpty": "In je huidige selectie zijn geen betekenissen zonder beoordeelde poging gevonden.",
       "collectionPreview": "Controleer de betekenissen en kies een naam voor de collectie.",
       "collectionNeedsSelection": "Vraag eerst om ongeoefende kaarten. De collectie heeft minstens één betekenis nodig.",
+      "collectionMatches": "Gevonden collecties",
+      "collectionSearchLimit": "Je ziet de eerste 10 collecties. Zoek op een specifieker deel van de naam voor andere resultaten.",
       "collectionDefaultName": "Om te oefenen",
       "collectionCreated": "Collectie ‘{name}’ is gemaakt.",
       "trainingPreview": "Controleer de instellingen in de editor en sla de training op.",

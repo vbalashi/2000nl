@@ -33,7 +33,7 @@ import type {
 
 export type LibraryMeaningIntent = {ownerId:string;key:string;entryId:string;headword:string;contentLanguageCode:string;preserveSearch?:boolean};
 
-export type LibraryNavigationIntent = LibraryMeaningIntent | { ownerId:string; key:string; collection:{id:string;name:string}; contentLanguageCode:string };
+export type LibraryNavigationIntent = LibraryMeaningIntent | { ownerId:string; key:string; collection:{id:string;name:string;ownership?:'owned'|'received'}; contentLanguageCode:string };
 
 type Props = {
   onboardingSearch?:{key:string;query:string}|null;
@@ -117,11 +117,12 @@ function LibraryDestinationSession({
     lastIntent.current=meaningIntent.key;
     setDestination("words");
     if ("collection" in meaningIntent) {
-      const row = {...meaningIntent.collection,type:"user" as const,ownership:"owned" as const};
-      setReceivedSourceId(null);
-      refreshOwnChoice({userId,row,pending:true,error:false,fresh:true});
+      const row = {...meaningIntent.collection, type:"user" as const, ownership:meaningIntent.collection.ownership ?? "owned"};
+      setReceivedSourceId(row.ownership === "received" ? row.id : null);
+      if (row.ownership === "owned") refreshOwnChoice({userId,row,pending:true,error:false,fresh:true});
+      else setPickedOwn(null);
       setSearchState({...createDictionarySearchTabState(), languageCode:meaningIntent.contentLanguageCode,
-        applyListFilter:true, collectionId:row.id, collectionOwnership:"owned"});
+        applyListFilter:true, collectionId:row.id, collectionOwnership:row.ownership});
       return;
     }
     setSearchState(current => {

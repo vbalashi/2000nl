@@ -27,8 +27,10 @@ export type SourceHit = {
   word: string;
   definition: string;
 };
+export type AssistantCollectionMatch = { id: string; name: string; ownership: "owned" | "received"; itemCount: number };
 export type AssistantReply = {
-  mode: "provider" | "dictionary" | "preview" | "note" | "progress" | "collection" | "training";
+  mode: "provider" | "dictionary" | "preview" | "note" | "progress" | "collection" | "training" | "collectionSearch";
+  collections?: AssistantCollectionMatch[];
   message: string;
   suggestions: Suggestion[];
   sources?: SourceHit[];

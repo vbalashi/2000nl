@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   FilePenLine,
+  FolderCheck,
   ChevronDown,
   ChevronUp,
   Link2,
@@ -30,7 +31,7 @@ import {
 } from "@/lib/platform/personalCardAssistantContract";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { allowanceOperationHeader, type AssistantAllowanceKind, type AssistantAllowances } from "@/lib/platform/assistantAllowanceContract";
-import { formatUiMessage, getPartOfSpeechLabel } from "@/lib/uiMessages";
+import { formatUiCount, formatUiMessage, getPartOfSpeechLabel } from "@/lib/uiMessages";
 import { partId } from "@/lib/vocabulary/partsOfSpeech";
 import {saveSearchChat,type SearchChat} from "./lastSearchChat";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
@@ -95,11 +96,18 @@ type Exchange = {
   applied?: number[];
   feedbackVote?: AssistantFeedbackVote;
   selectionLanguage?: string;
+  selectedCollectionId?: string;
   trainingSource?: {collection:CreatedCollection; language:string};
   collectionSource?: string;
   createdCollection?: CreatedCollection | string;
   exampleCopy?: "copied" | "failed";
 };
+function selectedCollection(turn?: Exchange): CreatedCollection | undefined {
+  const matches = turn?.reply?.collections;
+  if (matches) return matches.length === 1 ? matches[0] : matches.find(row => row.id === turn?.selectedCollectionId);
+  return typeof turn?.createdCollection === "object" ? turn.createdCollection : undefined;
+}
+
 function reportBrowserFailure(headers: Headers, turn: Pick<Exchange, "attempt" | "failure" | "durationMs">) {
   if (!turn.attempt || turn.durationMs === undefined ||
     (turn.failure !== "client_request_failed" && turn.failure !== "client_invalid_response" && turn.failure !== "http_error")) return;
@@ -260,10 +268,11 @@ function Conversation({
       return;
     }
     // A newer search (including an empty result) supersedes an earlier selection.
-    const lastList = turns.findLast(turn => turn.reply?.mode === "progress" || turn.reply?.searched || turn.reply?.sources?.length);
+    const lastList = turns.findLast(turn => turn.reply?.mode === "progress" || turn.reply?.mode === "collectionSearch" || turn.reply?.searched || turn.reply?.sources?.length);
     const selection = lastList?.reply?.mode === "progress" ? lastList : undefined;
-    const trainingSource = globalChat?.onPrepareTraining && selection && typeof selection.createdCollection === "object"
-      ? {collection:selection.createdCollection, language:selection.selectionLanguage ?? languageCode} : undefined;
+    const collection = selectedCollection(lastList);
+    const trainingSource = globalChat?.onPrepareTraining && collection && (!lastList?.selectionLanguage || lastList.selectionLanguage === languageCode)
+      ? { collection, language: languageCode } : undefined;
     const previous = retry ? turns.at(-1) : undefined;
     const operation = previous?.retryOperationId ?? crypto.randomUUID();
     const attemptId = crypto.randomUUID();
@@ -321,6 +330,7 @@ function Conversation({
           intent: intent ?? (globalChat ? "global-request" : discovery ? "find-meaning" : undefined),
           ...(globalChat ? {
             surface: "global",
+            collectionChoicePending: lastList?.reply?.mode === "collectionSearch" && !collection && Boolean(lastList.reply.collections?.length),
             savedCollectionName: trainingSource?.collection.name,
             progressSelectionSize: selection?.reply?.sources?.length ?? null,
             screenLabel: globalChat.destinationLabel,
@@ -368,7 +378,7 @@ function Conversation({
       onAllowancesChanged?.();
       setTurns((old) =>
         old.map((turn, i) =>
-          i === old.length - 1 ? { ...turn, reply, trainingSource:reply.mode === "training" ? trainingSource : undefined, selectionLanguage: reply.mode === "progress" ? languageCode : undefined, collectionSource: reply.mode === "collection" && !reply.outOfScope ? selection?.attempt?.attemptId : undefined } : turn,
+          i === old.length - 1 ? { ...turn, reply, trainingSource:reply.mode === "training" ? trainingSource : undefined, selectionLanguage: reply.mode === "progress" || reply.mode === "collectionSearch" ? languageCode : undefined, collectionSource: reply.mode === "collection" && !reply.outOfScope ? selection?.attempt?.attemptId : undefined } : turn,
         ),
       );
     } catch {
@@ -497,6 +507,8 @@ function Conversation({
     const noteSaved = globalChat?.savedNoteTurns?.has(turnKey);
     const collectionSource = turn.collectionSource && turns.find(item => item.attempt?.attemptId === turn.collectionSource);
     const trainingSource = turn.trainingSource;
+    const found = turn.reply?.mode === "collectionSearch" ? selectedCollection(turn) : undefined;
+    const resultLanguage = turn.selectionLanguage ?? languageCode;
     const prepareTraining = globalChat?.onPrepareTraining;
     const showCollection = collectionSource && !turns.slice(i + 1).some(item => item.collectionSource === turn.collectionSource);
     const showContext = !globalChat || (turn.contextLabel !== contextLabel && turn.contextLabel !== turns[i - 1]?.contextLabel);
@@ -519,6 +531,24 @@ function Conversation({
           )}
           {(!showCollection || !collectionSource.createdCollection) && (turn.reply.mode !== "note" || !globalChat?.onNote || turn.entryId !== screen?.entryId) &&
             <AssistantMessage message={turn.reply.message} terms={terms} className={globalChat && last ? s.newAnswer : undefined} />}
+          {globalChat && turn.reply.collections && turn.reply.collections.length > 0 &&
+            <div className={s.collectionMatches}>{turn.reply.collections.map((match, index, matches) => {
+              const labels = catalog.features.libraryOrganization;
+              const count = formatUiCount(interfaceLanguage, match.itemCount, labels, "meaning");
+              const origin = match.ownership === "received" ? labels.received : labels.private;
+              const chosen = found?.id === match.id;
+              return <React.Fragment key={match.id}>
+                {matches.length > 1 && <AssistantDestinationCard pressed={chosen} icon={FolderCheck} title={match.name}
+                  action={`${index + 1} · ${origin} · ${count}`}
+                  onClick={() => setTurns(old => old.map((item, n) => n === i ? { ...item, selectedCollectionId: match.id } : item))} />}
+                {chosen && <>
+                  <AssistantDestinationCard icon={FolderCheck} title={match.name} action={catalog.senseCard.collections.open}
+                    onClick={() => globalChat.onOpenCollection(match, resultLanguage)} />
+                  {prepareTraining && <AssistantDestinationCard icon={Play} title={match.name} action={catalog.ui.trainingOverview.create}
+                    onClick={() => prepareTraining(match, resultLanguage)} />}
+                </>}
+              </React.Fragment>;
+            })}</div>}
           {prepareTraining && trainingSource &&
             <AssistantDestinationCard icon={Play} title={trainingSource.collection.name}
               action={catalog.ui.trainingOverview.create}

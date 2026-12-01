@@ -9,7 +9,7 @@ import { copyUuid } from "@/lib/platform/independentEntryCopyContract";
 import { AssistantDestinationCard } from "./AssistantDestinationCard";
 import s from "./personalCardAssistant.module.css";
 
-export type CreatedCollection = { id: string; name: string };
+export type CreatedCollection = { id: string; name: string; ownership?: "owned" | "received" };
 
 type Props = {
   userId: string; language: string; locale: string; operationId: string;

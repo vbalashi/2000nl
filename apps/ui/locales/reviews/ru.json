@@ -2148,5 +2148,7 @@
   "features.personalAssistant.collectionNeedsSelection": {"source":"Ask for a list of unpractised cards first. The collection needs at least one meaning.","translationHash":"c99f5585fb3e06b52126fa85403ad80fa62801ede4102a845ec7a181501577de"},
   "features.personalAssistant.collectionDefaultName": {"source":"To practise","translationHash":"74266b6656fa390c16275fbbd73a81e4ea5789f6a44e433124a06c2332685903"},
   "features.personalAssistant.collectionCreated": {"source":"Created collection “{name}”.","translationHash":"f823f7863bdab9ef25c545027d393c2ddf4a7fada0ad036cb7f16ab1665541d3"},
-  "features.personalAssistant.trainingPreview": {"source":"Review the settings in the editor and save the training.","translationHash":"5e1ec5b954714c9e3eb014ac646f2791ed78a1f254d2a32be14ca383e5ab02cf"}
+  "features.personalAssistant.trainingPreview": {"source":"Review the settings in the editor and save the training.","translationHash":"5e1ec5b954714c9e3eb014ac646f2791ed78a1f254d2a32be14ca383e5ab02cf"},
+  "features.personalAssistant.collectionMatches": {"source":"Matching collections","translationHash":"d7fc6eefd2287b5b75a6db081f32d4db1c7592f7a0df21d4b946ffa0491485d0"},
+  "features.personalAssistant.collectionSearchLimit": {"source":"Showing the first 10 collections. Narrow the name to find more.","translationHash":"88ccb1818e95c91637d8dadf6eaa342d2c7cf4a2f6b64beae4f14d9a42bfb99d"}
 }

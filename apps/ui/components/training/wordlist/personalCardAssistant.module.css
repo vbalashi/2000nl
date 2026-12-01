@@ -355,6 +355,7 @@
   color: inherit;
 }
 
+.collectionMatches { display: grid; gap: .45rem; }
 .destinationCard {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -380,5 +381,5 @@
 .destinationText { display: grid; gap: .2rem; overflow-wrap: anywhere; }
 .destinationText strong { font-family: var(--practice-font-reading); font-size: 1.12em; }
 .destinationText small, .destinationCard > svg { color: var(--practice-text-secondary); }
-.destinationCard:hover { border-color: var(--practice-accent); }
+.destinationCard[aria-pressed="true"], .destinationCard:hover { border-color: var(--practice-accent); }
 .destinationCard:focus-visible { outline: 2px solid var(--practice-focus); outline-offset: 2px; }

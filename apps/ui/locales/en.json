@@ -2336,6 +2336,8 @@
       "unpractisedEmpty": "No meanings without a rated attempt were found in your current selection.",
       "collectionPreview": "Review the meanings and choose a collection name.",
       "collectionNeedsSelection": "Ask for a list of unpractised cards first. The collection needs at least one meaning.",
+      "collectionMatches": "Matching collections",
+      "collectionSearchLimit": "Showing the first 10 collections. Narrow the name to find more.",
       "collectionDefaultName": "To practise",
       "collectionCreated": "Created collection “{name}”.",
       "trainingPreview": "Review the settings in the editor and save the training.",
