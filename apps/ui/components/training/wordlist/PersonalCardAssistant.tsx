@@ -49,6 +49,7 @@ type GlobalChat = {
   destinationLabel: string;
   translationLanguage: string | null;
   context: import("./GlobalAssistantContext").GlobalAssistantContext | null;
+  onOpenCollection: (collection: CreatedCollection, language: string) => void;
   onSelect: (hit: SourceHit) => void;
   onNote?: (entryId: string, text: string, key: string, automatic?: boolean) => void;
   noteEditor?: (key: string) => React.ReactNode;
@@ -92,7 +93,7 @@ type Exchange = {
   feedbackVote?: AssistantFeedbackVote;
   selectionLanguage?: string;
   collectionSource?: string;
-  createdCollection?: CreatedCollection;
+  createdCollection?: CreatedCollection | string;
   exampleCopy?: "copied" | "failed";
 };
 function reportBrowserFailure(headers: Headers, turn: Pick<Exchange, "attempt" | "failure" | "durationMs">) {
@@ -510,7 +511,7 @@ function Conversation({
           {(!showCollection || !collectionSource.createdCollection) && (turn.reply.mode !== "note" || !globalChat?.onNote || turn.entryId !== screen?.entryId) &&
             <AssistantMessage message={turn.reply.message} terms={terms} className={globalChat && last ? s.newAnswer : undefined} />}
           {globalChat && showCollection && collectionSource?.reply?.sources && userId &&
-            <CollectionFromSelection userId={userId} locale={interfaceLanguage} language={collectionSource.selectionLanguage ?? languageCode}
+            <CollectionFromSelection onOpen={globalChat.onOpenCollection} userId={userId} locale={interfaceLanguage} language={collectionSource.selectionLanguage ?? languageCode}
               operationId={turn.collectionSource!} entries={collectionSource.reply.sources} saved={collectionSource.createdCollection}
               onSaved={createdCollection => setTurns(old => old.map(item => item.attempt?.attemptId === turn.collectionSource
                 ? {...item, createdCollection} : item))} />}

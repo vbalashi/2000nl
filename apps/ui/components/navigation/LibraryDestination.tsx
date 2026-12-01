@@ -33,11 +33,13 @@ import type {
 
 export type LibraryMeaningIntent = {ownerId:string;key:string;entryId:string;headword:string;contentLanguageCode:string;preserveSearch?:boolean};
 
+export type LibraryNavigationIntent = LibraryMeaningIntent | { ownerId:string; key:string; collection:{id:string;name:string}; contentLanguageCode:string };
+
 type Props = {
   onboardingSearch?:{key:string;query:string}|null;
   invitationCode?: string | null;
   onInvitationConsumed?:()=>void;
-  meaningIntent?: LibraryMeaningIntent | null;
+  meaningIntent?: LibraryNavigationIntent | null;
   premiumOfferOpen?: boolean;
   onExplorePremium?: (opener?: HTMLElement, feature?: AssistantAllowanceKind) => void;
   onExplorePersonalMeanings?: (opener?: HTMLElement) => void;
@@ -105,11 +107,23 @@ function LibraryDestinationSession({
   const receivedSource:WordListSummary|null=receivedRead.source?{id:receivedRead.source.id,name:receivedRead.source.name,type:'user',ownership:'received',created_at:receivedRead.source.createdAt}:null;
   const closeInvitation=()=>{onInvitationConsumed?.();try{forgetShareInvitation(window.sessionStorage);}catch{}setPendingCode(null);setInputOpen(false);setSharedView('received');setDestination('shared');};
   const copy = organizationCopy(interfaceLanguage);
+  const refreshOwnChoice=React.useCallback((choice:NonNullable<typeof pickedOwn>)=>{
+    const waiting={...choice,pending:true,error:false};setPickedOwn(waiting);
+    void Promise.resolve().then(()=>onReloadLists()).then(()=>setPickedOwn(current=>current===waiting?{...waiting,pending:false,fresh:false}:current)).catch(()=>setPickedOwn(current=>current===waiting?{...waiting,pending:false,fresh:false,error:true}:current));
+  },[onReloadLists]);
   const lastIntent = React.useRef<string>();
   useEffect(()=>{
     if(!meaningIntent || meaningIntent.ownerId!==userId || lastIntent.current===meaningIntent.key)return;
     lastIntent.current=meaningIntent.key;
     setDestination("words");
+    if ("collection" in meaningIntent) {
+      const row = {...meaningIntent.collection,type:"user" as const,ownership:"owned" as const};
+      setReceivedSourceId(null);
+      refreshOwnChoice({userId,row,pending:true,error:false,fresh:true});
+      setSearchState({...createDictionarySearchTabState(), languageCode:meaningIntent.contentLanguageCode,
+        applyListFilter:true, collectionId:row.id, collectionOwnership:"owned"});
+      return;
+    }
     setSearchState(current => {
       const preserve = meaningIntent.preserveSearch && (current.languageCode ?? language) === meaningIntent.contentLanguageCode;
       return {
@@ -126,7 +140,7 @@ function LibraryDestinationSession({
         mobileDetailOpen: true,
       };
     });
-  }, [meaningIntent, userId, language]);
+  }, [meaningIntent, userId, language, refreshOwnChoice]);
   const lastOnboardingSearch=React.useRef<string>();
   useEffect(()=>{if(!onboardingSearch||lastOnboardingSearch.current===onboardingSearch.key)return;lastOnboardingSearch.current=onboardingSearch.key;setDestination('words');setSearchState({...createDictionarySearchTabState(),query:onboardingSearch.query});},[onboardingSearch]);
   const [hasOpened, setHasOpened] = useState(open);
@@ -136,10 +150,6 @@ function LibraryDestinationSession({
   const viewedList = activeList ?? lists[0] ?? null;
   const ownChoice=pickedOwn?.userId===userId&&pickedOwn.row.id===searchState.collectionId?pickedOwn:null;
   const sourceLists=ownChoice?.pending&&ownChoice.fresh&&!lists.some(row=>row.id===ownChoice.row.id)?[...lists,ownChoice.row]:lists;
-  const refreshOwnChoice=(choice:NonNullable<typeof pickedOwn>)=>{
-    const waiting={...choice,pending:true,error:false};setPickedOwn(waiting);
-    void Promise.resolve().then(()=>onReloadLists()).then(()=>setPickedOwn(current=>current===waiting?{...waiting,pending:false,fresh:false}:current)).catch(()=>setPickedOwn(current=>current===waiting?{...waiting,pending:false,fresh:false,error:true}:current));
-  };
   // The catalog supplies authorized curated lists. Only the Dutch starter is included by default.
   const editorialStarter = lists.find(list =>
     list.type === "curated" && list.language_code === "nl" && list.name === "Dilum 100",

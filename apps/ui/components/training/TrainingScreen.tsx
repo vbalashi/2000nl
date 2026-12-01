@@ -541,7 +541,7 @@ function TrainingScreenContent({
   const [onboardingNavigation,setOnboardingNavigation]=useState(0);
   const [onboardingSection,setOnboardingSection]=useState<"onboarding"|"languages"|"appearance"|undefined>();
   const [onboardingSearch,setOnboardingSearch]=useState<{key:string;query:string}|null>(null);
-  const [historyMeaningIntent,setHistoryMeaningIntent]=React.useState<import('@/components/navigation/LibraryDestination').LibraryMeaningIntent|null>(null);
+  const [historyMeaningIntent,setHistoryMeaningIntent]=React.useState<import('@/components/navigation/LibraryDestination').LibraryNavigationIntent|null>(null);
   const [statisticsMaterialIntent, setStatisticsMaterialIntent] =
     useState<TrainingMaterialIntent | null>(null);
   const [stats, setStats] = useState<DetailedStats>({
@@ -2363,6 +2363,12 @@ function TrainingScreenContent({
           translationLanguage={translationLang === "off" ? null : translationLang}
           languageCode={assistantContext?.languageCode ?? currentTrainingLanguage}
           context={assistantContext}
+          onOpenCollection={(collection, contentLanguageCode) => {
+            if (navigationBlocked || navigationGuardBlocked) return;
+            setHistoryMeaningIntent({key:crypto.randomUUID(), ownerId:user.id, collection, contentLanguageCode});
+            onRequestDestination("library");
+            if (window.matchMedia("(max-width: 700px)").matches) closeAssistant();
+          }}
           onSelect={(hit, languageCode) => {
             if (navigationBlocked || navigationGuardBlocked) return;
             setHistoryMeaningIntent({

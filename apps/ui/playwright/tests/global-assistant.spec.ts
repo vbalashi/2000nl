@@ -73,11 +73,17 @@ for (const width of [1240, 390]) {
       userId, visualProfile: "answer",
       settingsOverrides: { preferences: { onboardingCompleted: true, onboardingLanguage: "en" } },
     });
+    await page.route("**/rpc/get_available_word_lists", route => {
+      if (!savedSelections.length || route.request().postDataJSON().p_list_type !== "user") return route.fallback();
+      return route.fulfill({ json:[{ id:bankId, name:"Seats", language_code:"nl", user_word_list_items:[{count:1}] }] });
+    });
+    let browsedCollection: string | undefined;
     let releaseArticle: (() => void) | undefined;
     let pendingRead: Promise<void> | undefined;
     async function lookup(route: Route) {
       if (pendingRead) await pendingRead;
       const body = route.request().postDataJSON();
+      if (body.material?.kind === "collection") browsedCollection = body.material.id;
       return route.fulfill({ json: {
         contractVersion: "platform-lookup-v2", query: body.query ?? "", request: { contentLanguageCode: body.contentLanguageCode ?? body.languageCode, translationTargetLanguageCode: body.translationTargetLanguageCode ?? null, cardTypeId: "word-to-definition", intent: "dictionary-lookup" },
         groups: [{ ...multiSenseBankGroup, entries }], page: { selectedTierComplete: true, nextGroupCursor: null },
@@ -160,7 +166,7 @@ for (const width of [1240, 390]) {
     await form.getByRole("textbox").fill("Seats");
     expect(savedSelections).toHaveLength(0);
     await form.getByRole("button",{name:"Create",exact:true}).click();
-    await expect(panel.getByRole("status").filter({hasText:"Created collection “Seats”."})).toBeVisible();
+    await expect(panel.getByRole("button",{name:"Open collection · Seats"})).toBeVisible();
     await ask("Make a collection from those");
     await expect(panel.getByRole("textbox",{name:"Collection name"})).toHaveCount(0);
     expect(savedSelections).toEqual([[seatId]]);
@@ -265,6 +271,9 @@ for (const width of [1240, 390]) {
     const send = (await panel.getByRole("button", { name: "Send", exact: true }).boundingBox())!;
     const panelBox = (await panel.boundingBox())!;
     expect(panelBox.y + panelBox.height - (send.y + send.height)).toBeGreaterThan(10);
+    await panel.getByRole("button",{name:"Open collection · Seats"}).click();
+    await expect.poll(()=>browsedCollection).toBe(bankId);
+    if (width <= 700) await expect(panel).not.toBeVisible();
 
   });
 }

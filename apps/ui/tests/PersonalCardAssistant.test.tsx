@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { PersonalCardAssistant, type AssistantSnapshot } from "@/components/training/wordlist/PersonalCardAssistant";
 
+import { CollectionFromSelection } from "@/components/training/wordlist/CollectionFromSelection";
 import { PersonalDictionaryEntryDraft } from "@/components/training/wordlist/PersonalDictionaryEntryDraft";
 import { savePersonalArticle } from "@/lib/training/personalArticleClient";
 
@@ -351,7 +352,7 @@ it("keeps a follow-up unsent until the newly selected meaning is ready", async (
     onClose: vi.fn(), onApply: vi.fn(), requestReply: request,
   };
   const chat = {
-    active: true, destinationLabel:"Library", translationLanguage:"en", onSelect:vi.fn(),
+    active: true, destinationLabel:"Library", translationLanguage:"en", onSelect:vi.fn(), onOpenCollection:vi.fn(),
     context: {
       query:"bank",scope:"All",word:"bank",languageCode:"nl",definition:"",ordinal:null,translation:null,
       entryId:null, pendingMeaning:true, searchCategory:"headwords" as const,libraryScope:{dictionaryIds:null},
@@ -373,4 +374,21 @@ it("keeps a follow-up unsent until the newly selected meaning is ready", async (
   expect(JSON.parse(String(request.mock.calls[0][0].body))).toMatchObject({
     definition:"een zitmeubel",screenContext:{entryId:"new-entry"},
   });
+});
+
+it("opens a name-only collection receipt by replaying its original confirmation", async () => {
+  const operationId = "68100000-0000-4000-8000-000000000001";
+  const id = "68100000-0000-4000-8000-000000000002";
+  const request = vi.fn(async (_url: string, _init: RequestInit) => Response.json({collectionId:id}));
+  vi.stubGlobal("fetch", request);
+  const open = vi.fn();
+  render(<CollectionFromSelection userId="learner" language="nl" locale="ru" operationId={operationId}
+    entries={[{entryId:id,dictionaryId:id,dictionary:"Dutch",word:"bank",definition:"seat"}]}
+    saved="Для практики" onSaved={vi.fn()} onOpen={open}/>);
+  const card = screen.getByRole("button",{name:"Открыть коллекцию · Для практики"});
+  expect(card).toHaveTextContent("Для практики");
+  expect(request).not.toHaveBeenCalled();
+  fireEvent.click(card);
+  await waitFor(()=>expect(open).toHaveBeenCalledWith({id,name:"Для практики"},"nl"));
+  expect(JSON.parse(String(request.mock.calls[0][1].body))).toEqual({operationId,language:"nl",name:"Для практики",entryIds:[id]});
 });
