@@ -66,6 +66,7 @@ import type {
 } from "@/lib/types";
 import { hidePerfectParticiple } from "@/lib/definitionFormat";
 import { getAllMeanings } from "@/lib/wordUtils";
+import { SenseCardHeaderAction } from "../SenseCardChrome";
 import { WordDetailsCloseProvider } from "../WordDetailsHeader";
 import { authorEntryArchiveCopy } from "@/lib/platform/authorEntryArchiveCopy";
 import { WordDetailDrawer } from "./WordDetailDrawer";
@@ -254,6 +255,20 @@ export function DictionarySearchTab({
     AvailableDictionarySource[]
   >([]);
   const onboardingQueryLocked=useOnboardingQueryLocked();
+  const draftRowButtons = useRef(new Map<string, HTMLButtonElement>());
+  const resultsRegion = useRef<HTMLDivElement>(null);
+  const receiptFocus = useRef<HTMLDivElement>(null);
+  const returnFromReceipt = useRef<{key?:string}>();
+  React.useLayoutEffect(() => {
+    const target = returnFromReceipt.current;
+    if (!target || mobileDetailOpen || detailSelection?.importedCollection || detailSelection?.addition) return;
+    returnFromReceipt.current = undefined;
+    const row = target.key && draftRowButtons.current.get(target.key);
+    (row || resultsRegion.current)?.focus();
+  }, [mobileDetailOpen, detailSelection]);
+  React.useLayoutEffect(() => {
+    if (open && (!mobile || mobileDetailOpen)) receiptFocus.current?.focus({preventScroll:true});
+  }, [open, mobile, mobileDetailOpen, detailSelection?.entryId, detailSelection?.importedCollection?.id]);
   const queryRef = useRef<HTMLInputElement | null>(null);
   const latestDetailRequestRef = useRef(0);
   const copyToOpen = useRef<{entryId:string; dictionaryId:string; userId:string} | null>(null);
@@ -1001,6 +1016,8 @@ export function DictionarySearchTab({
       </div>
 
       <div
+        ref={resultsRegion}
+        tabIndex={-1}
         className={
           workspace.results
         }
@@ -1012,7 +1029,10 @@ export function DictionarySearchTab({
           </button>
           {draftsExpanded && <LibraryResultList language={interfaceLanguage} appearance="plain" showSource>
             {visibleDrafts.map(draft=>(
-            <LibraryResultRow key={draft.sessionKey} headword={draft.word || personalCopy.word}
+            <LibraryResultRow key={draft.sessionKey} buttonRef={button => {
+              if (button) draftRowButtons.current.set(draft.sessionKey, button);
+              else draftRowButtons.current.delete(draft.sessionKey);
+            }} headword={draft.word || personalCopy.word}
               source={personalCopy.source}
               article={draft.article}
               core={personalCopy.draft}
@@ -1248,7 +1268,7 @@ export function DictionarySearchTab({
         const hit = target && saved ? {entryId:saved.id, word:entry.word, definition:saved.definition, dictionary:"", dictionaryId:""} : null;
         const addition = hit && target ? {operationId:crypto.randomUUID(),preview:{...target,
           rows:[{term:entry.word,status:"found" as const,candidates:[hit]}]}} : undefined;
-        updateSearchState({detailSelection:{entryId:hit?.entryId ?? entry.id,headword:entry.word,contentLanguageCode:searchLanguage,addition,importedCollection:entry.importCollection ?? personalDraft.importedCollection},mobileDetailOpen:true,selectedHeadwordGroupId:null});
+        updateSearchState({detailSelection:{entryId:hit?.entryId ?? entry.id,headword:entry.word,contentLanguageCode:searchLanguage,addition,importBatchId:personalDraft.importCollection?.importId,importedCollection:entry.importCollection ?? personalDraft.importedCollection},mobileDetailOpen:true,selectedHeadwordGroupId:null});
       }}/>
   );
   const addition = detailSelection?.addition;
@@ -1265,7 +1285,7 @@ export function DictionarySearchTab({
     void reloadLists().catch(() => undefined);
   }
   const importedCollection = detailSelection?.importedCollection;
-  const savedMeaningAddition = importedCollection ? <div className="space-y-3 p-4">
+  const receiptContent = importedCollection ? <div className="space-y-3 p-4">
     <p role="status">{detailSelection.headword} · {personalCopy.saved}</p>
     {importedCollection.labelNames?.length > 0 && <p>
       {getInterfaceCatalog(interfaceLanguage).features.libraryOrganization.labels} · {importedCollection.labelNames.join(" · ")}
@@ -1277,6 +1297,22 @@ export function DictionarySearchTab({
     <CollectionAddition key={addition.operationId} userId={userId} locale={interfaceLanguage} language={searchLanguage}
       {...addition} onSubmit={submitted => updateAddition({submitted})} onSaved={receipt => updateAddition({receipt})}
       onOpen={openSavedCollection} />
+  </div>;
+  function closeSavedMeaning() {
+    const batch = detailSelection?.importBatchId;
+    const next = (batch && visibleDrafts.find(draft => draft.importCollection?.importId === batch)) || visibleDrafts[0];
+    returnFromReceipt.current = {key: next?.sessionKey};
+    if (next) setDraftsExpanded(true);
+    updateSearchState({mobileDetailOpen:false, detailSelection:null, selectedHeadwordGroupId:null});
+  }
+  const savedMeaningAddition = receiptContent && <div ref={receiptFocus} tabIndex={-1}
+    className="max-h-full overflow-auto" onKeyDown={event => {
+      if (event.key === "Escape") { event.stopPropagation(); closeSavedMeaning(); }
+    }}>
+    <div className="flex justify-end px-3 pt-2" data-card-header-close="">
+      <SenseCardHeaderAction label={personalCopy.close} onClick={closeSavedMeaning}><X size={18}/></SenseCardHeaderAction>
+    </div>
+    {receiptContent}
   </div>;
   const detail = (
     <aside className={workspace.detail}>

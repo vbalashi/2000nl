@@ -11,6 +11,7 @@ import type { DictionaryEntry } from "@/lib/types";
 import * as categorySearch from "@/lib/platform/dictionaryCategorySearch";
 import {buildLibraryHeadwordGroupResults} from '@/components/training/wordlist/libraryHeadwordGroupResults';
 
+vi.mock("@/components/training/wordlist/DraftWordAudio", () => ({ DraftWordAudio: () => null }));
 const fetchGroupPage = vi.fn();
 const countLibraryGroups = vi.fn().mockResolvedValue(0);
 const readableSources = vi.fn();
@@ -215,6 +216,30 @@ describe("DictionarySearchTab Headword Group results", () => {
     expect(await screen.findByText("Labels · video · subtitles")).toBeVisible();
     expect(screen.getByText(/fiets · Saved/i)).toBeVisible();
     expect(screen.getByRole("button", {name:/Lesson/})).toBeVisible();
+  });
+
+  test.each(["click", "Escape"])("closing a save receipt with %s restores focus to its next draft", async method => {
+    const key = '2000nl.personal-card-drafts.v1.["user-1","nl"]';
+    const draft = {word:"goed plein", definition:"Een open ruimte.", sessionKey:"next", partOfSpeech:null,
+      importCollection:{importId:"batch",itemKey:"plein",source:"text",name:"Lesson"}};
+    const original = sessionStorage.getItem(key);
+    sessionStorage.setItem(key,JSON.stringify([{...draft,sessionKey:"manual",word:"goed manual",importCollection:undefined},draft]));
+    try {
+      render(<Harness locale="en" initial={{mobileDetailOpen:true,
+        detailSelection:{entryId:"saved-id",headword:"fiets",contentLanguageCode:"nl",importBatchId:"batch",
+          importedCollection:{id:"collection",name:"Lesson",labelIds:["text-id"],labelNames:["text"]}}}} />);
+      const close = await screen.findByRole("button",{name:"Close card"});
+      const next = await screen.findByRole("button",{name:/goed plein/});
+      if (method === "click") fireEvent.click(close);
+      else fireEvent.keyDown(close,{key:"Escape"});
+      expect(close).not.toBeInTheDocument();
+      expect(next).toHaveFocus();
+      fireEvent.click(next);
+      expect(await screen.findByRole("button",{name:"Save meaning"})).toBeVisible();
+    } finally {
+      if (original === null) sessionStorage.removeItem(key);
+      else sessionStorage.setItem(key, original);
+    }
   });
 
   test("desktop shows one goed row per headwordGroupId and paginates by opaque group cursor", async () => {

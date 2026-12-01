@@ -50,6 +50,7 @@ export type DictionarySearchTabState = {
     searchResultKey?: string;
     openingFromNavigation?: boolean;
     editPersonal?: boolean;
+    importBatchId?: string;
     importedCollection?: import("@/lib/platform/personalCardAssistantContract").ImportCollectionReceipt;
     addition?: {
       operationId:string;
