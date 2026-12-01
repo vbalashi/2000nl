@@ -122,3 +122,4 @@
 \i db/migrations/418_assistant_unpractised.sql
 \i db/migrations/419_assistant_collection.sql
 \i db/migrations/420_assistant_collection_add.sql
+\i db/migrations/421_personal_import_collection.sql
