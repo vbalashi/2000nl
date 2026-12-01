@@ -2,6 +2,7 @@
 import {NextRequest} from "next/server";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {POST} from "@/app/api/library/card-assistant/route";
+import {titleRequest} from "@/app/api/library/card-assistant/dictionarySearch";
 import {GET} from "@/app/api/library/card-assistant/dictionary/route";
 
 const {authenticate,catalog,settings,service}=vi.hoisted(()=>({authenticate:vi.fn(),catalog:vi.fn(),settings:vi.fn(),service:vi.fn()}));
@@ -86,4 +87,10 @@ it("fails closed on account denial and invalid selection IDs",async()=>{
   expect((await post("Open the dictionary Van Dale")).status).toBe(401);
   expect((await open(ids[0])).status).toBe(401);
   expect(catalog).not.toHaveBeenCalled();
+});
+
+it("keeps lexical noun phrases on the word-lookup route and accepts explicitly named titles",()=>{
+  expect(titleRequest("Find dictionary entries for bank")).toBeNull();
+  expect(titleRequest("Show me the dictionary definition of bank")).toBeNull();
+  expect(titleRequest("Open the dictionary titled Definitions for Beginners")).toEqual({query:"Definitions for Beginners"});
 });

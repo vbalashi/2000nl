@@ -12,6 +12,8 @@ export const dictionarySearchTool = {type:"function",function:{
 export function titleRequest(question: string): {query?:string;listAll?:boolean} | null {
   const request = question.trim().replace(/[.!?]+$/u,"").trim();
   if (/^(?:(?:покажи|перечисли|какие) (?:мне )?(?:все |мои )?(?:доступные )?словари(?: мне доступны| доступны)?|(?:show|list) (?:me )?(?:all |my |the )?(?:available )?dictionaries|(?:toon|welke) (?:alle |mijn |de )?(?:beschikbare )?woordenboeken(?: zijn beschikbaar)?|(?:покажи|перелічи) (?:мені )?(?:усі |всі |мої )?(?:доступні )?словники)$/iu.test(request)) return {listAll:true};
+  // In English "dictionary" can also modify the object of a word lookup.
+  if (/^(?:find|open|show) (?:me )?(?:a |the )?dictionary (?:entries|entry|definitions?|meanings?|translations?|examples?) (?:of|for|containing|with)\b/iu.test(request)) return null;
   const match = /^(?:(?:найди|открой|покажи) (?:мне )?словарь(?: по названию| с названием)?|(?:find|open|show) (?:me )?(?:a |the )?dictionary(?: (?:titled|named|called|by (?:its )?title))?|(?:знайди|відкрий|покажи) (?:мені )?словник(?: за назвою| з назвою)?|(?:zoek|open|toon) (?:het |een )?woordenboek(?: (?:met de titel|met de naam))?)(?:\s*:\s*|\s+|$)(.*)$/iu.exec(request);
   if (!match) return null;
   const query = match[1].trim().replace(/^[«“"](.+)[»”"]$/u,"$1").trim();
