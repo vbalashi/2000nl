@@ -162,8 +162,11 @@ async function fixture(c:PoolClient){
   expect((await catalog(c,'Mixed own')).collections).toEqual([{id:mixed,name:'Mixed own lesson',ownership:'owned',availableItemCount:1}]);
   expect(await select(c,f.viewer,mixed)).toMatchObject({active_list_id:mixed,is_valid:true});expect(await selected(c,f.viewer)).toMatchObject({active_list_id:mixed,is_valid:true});
   expect((await catalog(c,'Mixed own','de')).collections).toEqual([]);
-  expect((await catalog(c,'False mixed')).collections).toEqual([]);
-  await c.query('savepoint closed_mixed_select');await expect(select(c,f.viewer,falseMixed)).rejects.toThrow('user list is not available');await c.query('rollback to savepoint closed_mixed_select');
+  // The accessible Dutch member qualifies this collection even though its declared
+  // primary language is English. The inaccessible English member contributes nothing.
+  expect((await catalog(c,'False mixed')).collections).toEqual([{id:falseMixed,name:'False mixed lesson',ownership:'owned',availableItemCount:1}]);
+  expect(await select(c,f.viewer,falseMixed)).toMatchObject({active_list_id:falseMixed,is_valid:true});
+  expect((await c.query("select training_source_keys_v1('en') keys")).rows[0].keys).not.toContain('user:'+falseMixed);
   await c.query('savepoint missing_mixed_language');await expect(c.query("select update_active_training_scope($1,'de',$2,'user')",[f.viewer,mixed])).rejects.toThrow('user list is not available');await c.query('rollback to savepoint missing_mixed_language');
  }));
  (process.env.SHARED_ACCESS_SCALE==='1'?test:test.skip)('training picker stays bounded on a100k-entry/1000-resource scope',async()=>{
