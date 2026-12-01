@@ -2183,5 +2183,11 @@
   "features.personalNote.writesDisabled": {"source":"Saving notes is temporarily turned off. You can keep editing and save again later.","translationHash":"8217b7515f14e521b2ef621abfe0e572add1e7a8413d001e00e01850cdbdd402"},
   "features.personalAssistant.exactEntryCount": {"source":"Dictionary matches shown for “{word}”: {count}.","translationHash":"834b374cf5e215a9f565b9a301917220c72b517acf5eb334e1463e1c7258aec6"},
   "features.personalAssistant.exactEntryMore": {"source":"More search results are available in the library.","translationHash":"38dcba2c8baacf7493f5d54c01193bc11a7b776ec9201e5f21b57672bf34e47e"},
-  "features.personalAssistant.exactEntryDutchLanguage": {"source":"Switch your learning language to Dutch to search Dutch dictionaries.","translationHash":"d2c763ca6b11f36d7853165b0a3a51b33ca69932d17d90cafbbeecab2094d04b"}
+  "features.personalAssistant.exactEntryDutchLanguage": {"source":"Switch your learning language to Dutch to search Dutch dictionaries.","translationHash":"d2c763ca6b11f36d7853165b0a3a51b33ca69932d17d90cafbbeecab2094d04b"},
+  "features.personalAssistant.excludeMeaningAction": {"source":"Review exclusion","translationHash":"41629285477dffce43c7f6b751afcedcce3214dbc5b1572d9406b39e851f3179"},
+  "features.personalAssistant.openFeedbackAction": {"source":"Open feedback form","translationHash":"5adaabfb548ad48719b451fd21fcbb03aa1bcfcd2c87a5c86651d08dbe8a7e49"},
+  "features.personalAssistant.excludeMeaningGuide": {"source":"You can review the exclusion for this meaning before confirming it.","translationHash":"1b3fc14465f28c199e7f7a89614e3ea65d625c30b1ea0091d7f3cb315980e1fc"},
+  "features.personalAssistant.openFeedbackGuide": {"source":"You can review your feedback in the form before sending it.","translationHash":"2991b806a3665c9990d68e166ecd125eefbfb8d65e12dc70ea0dea6f1f03aa3b"},
+  "ui.supportFeedback.recipient": {"source":"To the 2000NL support team","translationHash":"62b64ee1cfb8c7c74fe5e59ee45dd906f528ec45c28a76d1a8b1166b69a97314"},
+  "ui.supportFeedback.addToDraft": {"source":"Add to draft","translationHash":"ae714564703523419e4262199ef05166efc89ab39ae58955f7b7a26f4c8d3c34"}
 }

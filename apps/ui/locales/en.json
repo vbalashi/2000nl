@@ -1315,6 +1315,8 @@
       "saving": "Saving…"
     },
     "supportFeedback": {
+      "recipient": "To the 2000NL support team",
+      "addToDraft": "Add to draft",
       "title": "Feedback",
       "description": "Describe what happened or what you’d like to change",
       "dictate": "Dictate",
@@ -2399,6 +2401,10 @@
       "exactEntryMore": "More search results are available in the library.",
       "trainingEditLimit": "Showing the first 10 matches. Narrow the name to find more.",
       "trainingEditDraftOpen": "Save or close the current draft before opening another training.",
+      "excludeMeaningAction": "Review exclusion",
+      "openFeedbackAction": "Open feedback form",
+      "excludeMeaningGuide": "You can review the exclusion for this meaning before confirming it.",
+      "openFeedbackGuide": "You can review your feedback in the form before sending it.",
       "appExcludeGuide": "In Library, open the actions for the meaning you want. Choose “{single}” for the current direction or “{both}” for both directions of this meaning. During ordinary word training, you can select the directions before pressing Next.",
       "appFeedbackGuide": "I can help draft a report here. Chat does not send it or create an issue. For a problem with a particular meaning, open its actions in Library and choose “{action}”.",
       "appDictionaryGuide": "Chat cannot search dictionary titles yet. Open the dictionary selector in Library to see the available dictionaries.",

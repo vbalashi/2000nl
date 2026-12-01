@@ -1315,6 +1315,8 @@
       "saving": "Opslaan…"
     },
     "supportFeedback": {
+      "recipient": "Aan het supportteam van 2000NL",
+      "addToDraft": "Toevoegen aan concept",
       "title": "Feedback",
       "description": "Beschrijf wat er gebeurde of wat je wilt veranderen",
       "dictate": "Dicteren",
@@ -2399,6 +2401,10 @@
       "exactEntryMore": "Er zijn meer zoekresultaten in de bibliotheek.",
       "trainingEditLimit": "De eerste 10 resultaten worden getoond. Zoek op een specifiekere naam.",
       "trainingEditDraftOpen": "Sla het huidige concept op of sluit het voordat je een andere training opent.",
+      "excludeMeaningAction": "Uitsluiting bekijken",
+      "openFeedbackAction": "Feedbackformulier openen",
+      "excludeMeaningGuide": "Bekijk de uitsluiting voor deze betekenis voordat je die bevestigt.",
+      "openFeedbackGuide": "Je kunt je feedback in het formulier controleren voordat je die verstuurt.",
       "appExcludeGuide": "Open in de bibliotheek het actiemenu van de gewenste betekenis. Kies ‘{single}’ voor de huidige richting of ‘{both}’ voor beide richtingen van deze betekenis. Bij gewone woordtraining kun je de richtingen selecteren voordat je op Volgende drukt.",
       "appFeedbackGuide": "Ik kan hier helpen met de tekst van een melding. De chat verstuurt die niet en maakt geen ticket aan. Open bij een probleem met een betekenis het actiemenu ervan in de bibliotheek en kies ‘{action}’.",
       "appDictionaryGuide": "De chat kan nog niet op woordenboektitel zoeken. Open de woordenboekkeuze in de bibliotheek om de beschikbare woordenboeken te bekijken.",

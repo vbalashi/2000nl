@@ -979,3 +979,71 @@ it("explains the language mismatch before searching a French library for Dutch d
   expect(await result.json()).toMatchObject({searched:false,sources:[],message:expect.stringMatching(/switch.*Dutch/iu)});
   expect(recordLookup).not.toHaveBeenCalled();
 });
+
+const appActionRequest = (question: string, screenContext?: Record<string,unknown>, interfaceLanguage = "en") => POST(new NextRequest("http://localhost/api/library/card-assistant", {
+  method:"POST",body:JSON.stringify({surface:"global",intent:"global-request",word:"bank",definition:"een zitmeubel",languageCode:"nl",
+    interfaceLanguage,question,screenContext,history:[{role:"user",text:"A previous message contains private details."}]}),
+}));
+const exclusionScreen = {entryId:"seat",cardSide:"front",examples:["Ik zit op de bank."],cardTypeId:"definition-to-word",canOpenExclusion:true};
+
+it.each([
+  ["Где исключить это слово из повторения?", "ru"],
+  ["How can I exclude this meaning from review?", "en"],
+  ["Де виключити це слово з повторення?", "uk"],
+  ["Hoe kan ik dit woord uitsluiten van herhaling?", "nl"],
+])("opens exclusion only when the selected meaning offers the action (%s)", async (question,language) => {
+  const provider=vi.fn();
+  vi.stubGlobal("fetch",provider);
+  const ready=await appActionRequest(question,exclusionScreen,language);
+  expect(await ready.json()).toMatchObject({appAction:"exclude_meaning",searched:false,suggestions:[]});
+  for (const screen of [undefined, {...exclusionScreen,canOpenExclusion:false},{canOpenExclusion:true}]) {
+    const reply=await (await appActionRequest(question,screen,language)).json();
+    expect(reply.appAction).toBeUndefined();
+    expect(reply.message.length).toBeGreaterThan(30);
+  }
+  expect(provider).not.toHaveBeenCalled();
+  expect(recordLookup).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["я хочу отправить отзыв", "ru", ""],
+  ["Хочу сообщить об ошибке: пример не отображается. Покажи, кому отправишь сообщение, и дождись моего подтверждения.", "ru", "пример не отображается"],
+  ["Открой форму обратной связи: Поиск зависает.", "ru", "Поиск зависает."],
+  ["I want to report a problem. The sound keeps stopping.", "en", "The sound keeps stopping."],
+  ["Хочу надіслати відгук: Зник звук.", "uk", "Зник звук."],
+  ["Ik wil feedback geven — Het geluid stopt.", "nl", "Het geluid stopt."],
+])("prepares feedback from the current message without attaching earlier messages (%s)", async (question,lang,feedbackDraft) => {
+  const provider=vi.fn();
+  vi.stubGlobal("fetch",provider);
+  const reply=await (await appActionRequest(question,exclusionScreen,lang)).json();
+  expect(reply).toMatchObject({appAction:"open_feedback",feedbackDraft,searched:false});
+  expect(JSON.stringify(reply)).not.toContain("private details");
+  expect(provider).not.toHaveBeenCalled();
+  expect(recordLookup).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["Letters overlap in the example.", "Letters overlap in the example."],
+  ["A previous message contains private details.", ""],
+  ["An invented diagnostic.", ""],
+])("validates the feedback excerpt after delegation from an open card (%s)", async (proposal,expected) => {
+  const provider=vi.fn().mockResolvedValueOnce(Response.json({choices:[{message:{content:JSON.stringify({action:"delegate",message:"",example:null,noteText:null})}}]}))
+    .mockResolvedValueOnce(Response.json({choices:[{message:{tool_calls:[{id:"feedback",function:{name:"explain_app_action",
+      arguments:JSON.stringify({topic:"open_feedback",feedbackDraft:proposal})}}]}}]}));
+  vi.stubGlobal("fetch",provider);
+  const reply=await (await appActionRequest("Could you pull up somewhere to leave a report? Letters overlap in the example.",exclusionScreen)).json();
+  expect(reply).toMatchObject({appAction:"open_feedback",feedbackDraft:expected});
+  expect(provider).toHaveBeenCalledTimes(2);
+  expect(recordLookup).not.toHaveBeenCalled();
+});
+
+it("keeps a vocabulary question about giving feedback on the current meaning", async () => {
+  const provider=vi.fn().mockResolvedValueOnce(Response.json({choices:[{message:{content:JSON.stringify({
+    action:"explain",message:"Het gaat om een reactie.",example:null,noteText:null,
+  })}}]}));
+  vi.stubGlobal("fetch",provider);
+  const reply=await (await appActionRequest('What does “I want to send feedback” mean in this example?',exclusionScreen)).json();
+  expect(reply).toMatchObject({offerNote:true,searched:false});
+  expect(reply.appAction).toBeUndefined();
+  expect(provider).toHaveBeenCalledTimes(1);
+});

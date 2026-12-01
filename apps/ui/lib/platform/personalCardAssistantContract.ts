@@ -79,6 +79,8 @@ export type AssistantReply = {
   noteDraft?: string;
   exampleDraft?: string;
   offerNote?: boolean;
+  appAction?: "exclude_meaning" | "open_feedback";
+  feedbackDraft?: string;
   policyRevision?: string;
   cardDraft?: boolean;
   editorDraft?: AssistantEditorDraft;
