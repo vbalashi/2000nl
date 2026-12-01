@@ -74,6 +74,7 @@ export async function POST(request: NextRequest) {
     const artifact = await resolveTtsAudio({
       text,
       quality: body?.quality,
+      languageCode,
       accountId: auth.user.id,
     });
     recordProviderEvent({ kind: "audio_resolution", source: artifact.cached ? "cache" : "generated", purpose: "resolve" });

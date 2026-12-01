@@ -1,4 +1,5 @@
 import { providerFetch } from "../../providers/providerTransport";
+import type { EntryAudioLanguage } from "../entryAudioLanguage";
 import type { IAudioProvider } from "../audioProvider";
 import type { AudioQuality } from "../types";
 
@@ -37,7 +38,7 @@ export class AzureTtsProvider implements IAudioProvider {
     return "premium";
   }
 
-  async generateAudio(text: string) {
+  async generateAudio(text: string, language?: EntryAudioLanguage) {
     const key = process.env.AZURE_SPEECH_KEY || process.env.AZURE_TTS_API_KEY;
     const region = this.region || process.env.AZURE_SPEECH_REGION;
     const endpoint =
@@ -54,7 +55,7 @@ export class AzureTtsProvider implements IAudioProvider {
     // Dutch (Netherlands) neural voices. Allow env override; fallback to a small known-good set.
     const preferredVoice =
       this.voiceName || process.env.AZURE_TTS_VOICE_PREMIUM || "nl-NL-FennaNeural";
-    const fallbackVoices = [
+    const fallbackVoices = language ? [language.azureVoice] : [
       preferredVoice,
       "nl-NL-MaartenNeural",
       "nl-NL-FennaNeural",
@@ -70,7 +71,7 @@ export class AzureTtsProvider implements IAudioProvider {
     const escapedText = escapeXml(text);
 
     const trySynthesize = async (voiceName: string) => {
-      const ssml = `<speak version="1.0" xml:lang="nl-NL" xmlns="http://www.w3.org/2001/10/synthesis"><voice name="${voiceName}">${escapedText}</voice></speak>`;
+      const ssml = `<speak version="1.0" xml:lang="${language?.locale ?? "nl-NL"}" xmlns="http://www.w3.org/2001/10/synthesis"><voice name="${voiceName}">${escapedText}</voice></speak>`;
 
       const res = await providerFetch(endpoint, {
         method: "POST",

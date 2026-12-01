@@ -72,3 +72,22 @@ test("an unresolved shared audio claim returns retryable503 after a bounded wait
    await rejected;expect(generate).not.toHaveBeenCalled();
  }finally{await rm(folder,{recursive:true,force:true});}
 });
+
+test("homographs use the entry language for synthesis and cache reuse", async () => {
+  const { folder, cache } = await fixture();
+  try {
+    for (const language of ["nl", "de", "en", "es", "fr"]) {
+      expect((await cache.resolvePrivateEntryTtsAudio("Gift", "owner", language)).cached).toBe(false);
+      expect((await cache.resolvePrivateEntryTtsAudio("Gift", "viewer", language)).cached).toBe(true);
+    }
+    expect(generate.mock.calls.map(([, language]) => language?.locale)).toEqual([
+      undefined, "de-DE", "en-GB", "es-ES", "fr-FR",
+    ]);
+    const german = await cache.resolveTtsAudio({ text: "Gift", accountId: "owner", languageCode: "de" });
+    const english = await cache.resolveTtsAudio({ text: "Gift", accountId: "owner", languageCode: "en" });
+    expect(german.cacheKey).not.toBe(english.cacheKey);
+    expect((await cache.resolveTtsAudio({ text: "Gift", accountId: "viewer", languageCode: "de-DE" })).cached).toBe(true);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+});

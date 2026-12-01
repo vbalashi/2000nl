@@ -2,6 +2,7 @@ import { assertProviderInput, ProviderWorkError, providerWorkIdentity, readProvi
 import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
+import { getEntryAudioLanguage, type EntryAudioLanguage } from "./entryAudioLanguage";
 import { createAudioProvider } from "@/lib/audio/audioProviderFactory";
 import type { IAudioProvider } from "@/lib/audio/audioProvider";
 import type { AudioQuality, PremiumAudioProviderId } from "@/lib/audio/types";
@@ -52,8 +53,11 @@ export function getCacheKey(params: {
   text: string;
   quality: AudioQuality;
   providerId: TtsProviderId;
+  language?: EntryAudioLanguage;
 }): string {
-  const input = `${params.quality}:${params.providerId}:${params.text.trim()}`;
+  const input = params.language
+    ? JSON.stringify([params.quality, params.providerId, params.language.locale, params.text.trim()])
+    : `${params.quality}:${params.providerId}:${params.text.trim()}`;
   return crypto.createHash("sha256").update(input).digest("hex").slice(0, 16);
 }
 
@@ -86,12 +90,12 @@ export async function readCachedAudio(cacheKey: string): Promise<Buffer | null> 
   await writeLocalAudio(cacheKey, audio).catch(() => {});
   return audio;
 }
-async function generateSharedAudio(text: string, cacheKey: string, provider: IAudioProvider, accountId: string) {
+async function generateSharedAudio(text: string, cacheKey: string, provider: IAudioProvider, accountId: string, language?: EntryAudioLanguage) {
   const inputCharacters = assertProviderInput("audio", [text]);
   const input = {
     kind: sharedKind(cacheKey), identity: sharedIdentity(cacheKey), accountId, inputCharacters,
     execute: async () => {
-      const { audioMp3 } = await provider.generateAudio(text);
+      const { audioMp3 } = await provider.generateAudio(text, language);
       if (!audioMp3.length || audioMp3.length > MAX_AUDIO_BYTES) throw new Error("invalid_audio_output");
       return { audioBase64: audioMp3.toString("base64") };
     },
@@ -139,12 +143,14 @@ export function resolveTtsProvider(qualityRaw?: unknown) {
 export async function resolveTtsAudio(params: {
   text: string;
   quality?: unknown;
+  languageCode?: string;
   accountId: string;
 }): Promise<TtsAudioArtifact> {
   const text = params.text.trim();
   assertProviderInput("audio", [text]);
   const { provider, quality, providerId } = resolveTtsProvider(params.quality);
-  const cacheKey = getCacheKey({ text, quality, providerId });
+  const language = getEntryAudioLanguage(params.languageCode);
+  const cacheKey = getCacheKey({ text, quality, providerId, language });
   const cachedUrl = await getCachedAudio(cacheKey);
   if (cachedUrl) {
     return {
@@ -156,7 +162,7 @@ export async function resolveTtsAudio(params: {
     };
   }
 
-  const generated = await generateSharedAudio(text, cacheKey, provider, params.accountId);
+  const generated = await generateSharedAudio(text, cacheKey, provider, params.accountId, language);
   const url = getCacheUrl(cacheKey);
   return {
     url,
@@ -170,11 +176,14 @@ export async function resolveTtsAudio(params: {
 /** Entry audio has a separate namespace that the public 16-character TTS GET
  * cannot serve. Callers must authorize before work and again before delivery.
  */
-export async function resolvePrivateEntryTtsAudio(text: string, accountId: string) {
+export async function resolvePrivateEntryTtsAudio(text: string, accountId: string, languageCode?: string | null) {
   assertProviderInput("audio", [text]);
   const { provider, quality, providerId } = resolveTtsProvider();
-  const cacheKey = crypto.createHash("sha256").update(JSON.stringify(["private-entry-audio-v1",quality,providerId,text.trim()])).digest("hex");
+  const language = getEntryAudioLanguage(languageCode);
+  const identity = ["private-entry-audio-v1", quality, providerId, text.trim()];
+  if (language) identity.push(language.locale);
+  const cacheKey = crypto.createHash("sha256").update(JSON.stringify(identity)).digest("hex");
   const cached = await readCachedAudio(cacheKey);
   if (cached) return { audio: cached, cached: true };
-  return generateSharedAudio(text.trim(), cacheKey, provider, accountId);
+  return generateSharedAudio(text.trim(), cacheKey, provider, accountId, language);
 }
