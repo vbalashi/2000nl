@@ -512,7 +512,7 @@ it.each(["mix","parts","unavailable"])("diagnoses the current draft with account
     else expect(observation).toMatchObject({eligibleBeforeSessionLimit:0,alternative:{
       change:scenario==="mix"?"cardFilter=both":"clear part-of-speech filter",eligible:2,
     }});
-    return Response.json({choices:[{message:{content:JSON.stringify({message:"Checked."})}}]});
+    return Response.json({choices:[{message:{content:JSON.stringify({message:"Checked.", advice:"Try this change."})}}]});
   });
   vi.stubGlobal("fetch",provider);
   const draft={scenarioId:"understanding",modes:["word-to-definition"],cardFilter:scenario==="parts"?"both":"review",
@@ -521,6 +521,7 @@ it.each(["mix","parts","unavailable"])("diagnoses the current draft with account
     body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"en",word:"",definition:"",
       question:"Why is this training empty?",trainingScreen:{recipe:{languageCode:"nl",draft}}})}));
   expect(response.status).toBe(200);
+  expect((await response.json()).message).toBe("Checked.\n\nTry this change.");
   expect(catalogRpc).toHaveBeenCalledTimes(scenario==="parts"?2:1);
   expect(catalogRpc).toHaveBeenCalledWith("read_training_recipe_availability_v1",expect.objectContaining({p_user_id:"test-user",p_list_id:listId}));
 });

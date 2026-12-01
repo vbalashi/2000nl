@@ -504,11 +504,18 @@ Use the request language (learning language) in the card fields. Use replyLangua
           { status: "unavailable", instruction: "Tell the learner the fresh check failed. Do not infer zero or a cause." };
         res = await complete(false, [...messages, {role:"assistant", content:null, tool_calls:calls},
           {role:"tool", tool_call_id:call.id, content:JSON.stringify(result)},
-          {role:"system", content:"Return JSON with a message in the learner’s language. Report the fresh check and verified changes only. A nonempty pool does not establish that a card loaded. Use the screen error to describe a separate failure stage. Do not expose internal IDs."}]);
+          {role:"system", content: `Return JSON with a required "message" for the finding and an optional "advice" for the next step, both in the learner’s language. Write as a helpful person speaking directly to the learner.
+On a successful check, start in the first person (in Russian, “Я проверил”). Lead with what they can practise now or why the selection is empty.
+Use 2–3 short sentences, and bold at most one useful result with **...**. Put all advice in the separate "advice" field. Offer only the most relevant option, favouring a verified filter change over choosing another collection.
+Use ordinary words and match the learner’s form of address. Mention each count only once unless a comparison needs it. A numeric session size is an upper limit, never the number actually queued.
+Report only verified counts and filter effects. A larger collection can be suggested as an option without promising a count. Never claim a change was applied.
+Discuss card loading only for a reported failure or an explicit question about loading. If the read failed, say you could not check and invite a retry. Omit internal IDs, headings and stock caveats.`}]);
         if (!res.ok) return jsonNoStore({error:"provider_failed"}, 502);
         answer = (await res.json()).choices?.[0]?.message;
-        const message = bounded(record(JSON.parse(answer?.content)).message, 6000);
-        return message ? jsonNoStore({mode:"provider", message, suggestions:[]} satisfies AssistantReply)
+        const diagnostic = record(JSON.parse(answer?.content));
+        const message = bounded(diagnostic.message, 6000);
+        const advice = bounded(diagnostic.advice, 1500);
+        return message ? jsonNoStore({mode:"provider", message: advice ? message + "\n\n" + advice : message, suggestions:[]} satisfies AssistantReply)
           : jsonNoStore({error:"invalid_answer"}, 502);
       }
       if (generalRequest && calls.length === 1 && calls[0]?.function?.name === "search_collections") {
