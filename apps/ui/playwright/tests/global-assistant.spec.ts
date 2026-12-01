@@ -80,6 +80,7 @@ for (const width of [1240, 390]) {
         sources: isSearch ? sourceHits : [], suggestions: [],
       } });
     });
+    let rejectNoteWrite = false;
     let loseNoteResponse = false;
     let noteWrites = 0;
     const notes = new Map<string, { revision: string; notes: string | null }>();
@@ -88,6 +89,7 @@ for (const width of [1240, 390]) {
       let note = notes.get(entryId) ?? { revision: "0", notes: null };
       if (route.request().method() === "PUT") {
         noteWrites++;
+        if (rejectNoteWrite) return route.fulfill({ status: 503, json: { error: "sharing_writes_disabled" } });
         const command = route.request().postDataJSON();
         if (command.expectedRevision !== note.revision) return route.fulfill({ status: 409 });
         note = { revision: String(Number(note.revision) + 1), notes: command.notes };
@@ -270,6 +272,13 @@ for (const width of [1240, 390]) {
       await expect(panel.getByRole("log").locator("[data-own-note-editor]")).toHaveCount(1);
       const text = "A bank can be a piece of furniture.";
       await editor.getByRole("textbox").fill(text);
+      rejectNoteWrite = true;
+      await editor.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(editor.getByRole("alert")).toContainText("Saving notes is temporarily turned off.");
+      await expect(editor.getByRole("textbox")).toBeEnabled();
+      await expect(editor.getByRole("textbox")).toHaveValue(text);
+      expect(notes.get(seatId)?.notes).toBe("We zitten samen op de bank.");
+      rejectNoteWrite = false;
       loseNoteResponse = true;
       await editor.getByRole("button", { name: "Save", exact: true }).click();
       await expect(editor.getByRole("alert")).toBeVisible();
@@ -278,7 +287,7 @@ for (const width of [1240, 390]) {
       await expect.poll(() => notes.get(seatId)?.notes).toBe(text);
       expect(notes.has(bankId)).toBe(false);
       await expect(editor).toHaveCount(0);
-      expect(noteWrites).toBe(2);
+      expect(noteWrites).toBe(3);
     } else {
       await expect(panel.locator("[data-global-note]")).toHaveCount(0);
     }

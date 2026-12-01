@@ -1382,6 +1382,7 @@
       "out": "Sign out"
     },
     "personalNote": {
+      "writesDisabled": "Saving notes is temporarily turned off. You can keep editing and save again later.",
       "loadFailed": "Could not load your note.",
       "storageFailed": "Could not save your draft on this device.",
       "addReply": "Add reply to my note",

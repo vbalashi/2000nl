@@ -56,3 +56,14 @@ test('failed opening reports a read error and retries the read',()=>{
  expect(mock.reload).toHaveBeenCalledOnce();
  expect(mock.save).not.toHaveBeenCalled();
 });
+
+test('when note writes are disabled the editor explains the rejection and keeps the text editable', () => {
+  mock.hook.mockReturnValue({state:{...state,writesDisabled:true},save:mock.save,valid:true,dirty:true});
+  render(<OwnNoteEditor {...props}/>);
+  expect(screen.getByRole('alert')).toHaveTextContent('Saving notes is temporarily turned off.');
+  expect(screen.getByRole('textbox')).toBeEnabled();
+  expect(screen.getByRole('textbox')).toHaveValue('Draft');
+  expect(screen.queryByRole('button',{name:'Check result'})).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Save'}));
+  expect(mock.save).toHaveBeenCalledOnce();
+});

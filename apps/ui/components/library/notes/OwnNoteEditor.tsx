@@ -39,6 +39,7 @@ export function OwnNoteEditor({userId,entryId,locale,onClose,onSaved,appendText,
  {state.status==='loading'?<DelayedReadNotice><p role="status" className={s.body}>{common.loading}</p></DelayedReadNotice>:state.status==='error'?<p role="alert" className={s.body}>{t.loadFailed}</p>:<>
  {state.status==='conflict'&&<><p role="alert" className={s.body}>{t.conflict}</p><label className={n.label}>{t.current}<div className={n.current}>{state.server?.notes??'—'}</div></label></>}
  <label className={n.label}>{state.status==='conflict'&&t.mine}<textarea aria-label={state.status==='conflict'?t.mine:t.title} className={n.textarea} autoFocus={autoFocus} rows={3} value={state.draft} disabled={blocked||state.status==='uncertain'||state.status==='saved'} onChange={event=>setDraft(event.target.value)}/></label>
+ {state.writesDisabled&&<p role="alert" className={s.body}>{t.writesDisabled}</p>}
  {state.storageError&&<p role="alert" className={s.body}>{t.storageFailed}</p>}
  {!valid&&<p role="alert" className={s.body}>{t.invalid}</p>}{state.status==='uncertain'&&<p role="alert" className={s.body}>{t.uncertain}</p>}
  </>}

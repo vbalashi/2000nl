@@ -1382,6 +1382,7 @@
       "out": "Uitloggen"
     },
     "personalNote": {
+      "writesDisabled": "Notities opslaan is tijdelijk uitgeschakeld. Je kunt verder schrijven en later opnieuw opslaan.",
       "loadFailed": "Je notitie kon niet worden geladen.",
       "storageFailed": "Je concept kon niet op dit apparaat worden opgeslagen.",
       "addReply": "Antwoord aan mijn notitie toevoegen",

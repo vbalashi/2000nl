@@ -46,3 +46,37 @@ test('storage denial prevents a save from being sent and keeps the in-memory dra
  const hook=await editor();act(()=>hook.result.current.setDraft('Mine'));const deny=vi.spyOn(Object.getPrototypeOf(window.sessionStorage),'setItem').mockImplementation(()=>{throw new Error('denied');});
  try{await act(async()=>{await hook.result.current.save();});expect(mock.write).not.toHaveBeenCalled();expect(hook.result.current.state).toMatchObject({status:'editing',draft:'Mine',storageError:true});}finally{deny.mockRestore();}
 });
+
+test('a refused write stays editable and reopens as an unsent draft until the next explicit save', async () => {
+  mock.write.mockResolvedValueOnce({state:'disabled'}).mockResolvedValueOnce(note('1', 'Updated note'));
+  const first = await editor();
+  act(() => first.result.current.setDraft('My note'));
+  await act(async () => { await first.result.current.save(); });
+  expect(first.result.current.state).toMatchObject({status:'editing', writesDisabled:true, draft:'My note', sent:null});
+  await act(async () => { await first.result.current.check(); });
+  expect(mock.read).toHaveBeenCalledTimes(1);
+  first.unmount();
+  const restored = await editor();
+  expect(restored.result.current.state.draft).toBe('My note');
+  expect(mock.write).toHaveBeenCalledTimes(1);
+  act(() => restored.result.current.setDraft('Updated note'));
+  await act(async () => { await restored.result.current.save(); });
+  expect(mock.write.mock.calls[1][2]).toEqual({expectedRevision:'0', notes:'Updated note'});
+  expect(restored.result.current.state.status).toBe('saved');
+});
+
+test('refusing an overwrite retains the original conflict after reopening', async () => {
+  mock.write.mockResolvedValueOnce({state:'changed'}).mockResolvedValueOnce({state:'disabled'});
+  const first = await editor();
+  act(() => first.result.current.setDraft('My version'));
+  mock.read.mockResolvedValue(note('2','Their version'));
+  await act(async () => { await first.result.current.save(); });
+  await act(async () => { await first.result.current.save(true); });
+  expect(first.result.current.state).toMatchObject({status:'conflict', writesDisabled:true, server:{notes:'Their version'}});
+  first.unmount();
+  const restored = renderHook(() => useOwnNoteEditor('reader',id));
+  await waitFor(() => expect(restored.result.current.state.status).toBe('conflict'));
+  expect(restored.result.current.state.draft).toBe('My version');
+  await act(async () => { await restored.result.current.save(); });
+  expect(mock.write).toHaveBeenCalledTimes(2);
+});

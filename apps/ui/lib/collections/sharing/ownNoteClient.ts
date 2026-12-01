@@ -39,7 +39,12 @@ async function requestOwnNote(
   if (!response.ok) {
     if (response.status === 409) return { state: 'changed' };
     if ([401, 403, 404].includes(response.status)) return { state: 'unavailable' };
-    if (response.status === 503) return { state: 'disabled' };
+    if (command && response.status === 503) {
+      const problem = await response.json().catch(() => null);
+      await platformV2AuthenticatedJsonHeaders(userId);
+      assertActive();
+      return { state: problem?.error === 'sharing_writes_disabled' ? 'disabled' : 'uncertain' };
+    }
     if ([400, 422].includes(response.status)) return { state: 'invalid' };
     return { state: 'uncertain' };
   }
