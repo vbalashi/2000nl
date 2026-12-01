@@ -131,7 +131,12 @@ try:
     if output(*psql, '-At', '-c', "select to_regclass('public.word_entries') is not null") != 'f':
         raise RuntimeError('Refusing to bootstrap a populated database')
     bootstrap_log = tmp / 'bootstrap.log'
-    for f in ['db/migrations/bootstrap.sql', 'db/test-fixtures/search_multisource.sql', 'db/test-fixtures/training_smoke.sql']:
+    for f in [
+        'db/migrations/bootstrap.sql',
+        'db/test-fixtures/search_multisource.sql',
+        'db/test-fixtures/training_smoke.sql',
+        'db/test-fixtures/paddle_live_checkout_reservations.test.sql',
+    ]:
         run_logged([*psql, '-f', f], bootstrap_log)
     run_logged([*psql, '-c', 'SELECT public.refresh_dictionary_search_document(id, 2) FROM public.word_entries'], bootstrap_log)
     run_logged([*psql, '-f', contract['postflightProbe']], bootstrap_log)

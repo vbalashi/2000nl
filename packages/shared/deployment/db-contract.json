@@ -629,9 +629,9 @@
       "sha256": "b58110c525e6e4ca1058a1a22c7ee01162f3bc7f4543046cfa01de83e404dfbb"
     }
   ],
-  "postflightProbe": "db/deploy-contract/postflight-418.sql",
+  "postflightProbe": "db/deploy-contract/postflight-419.sql",
   "readOnlyPostflightProbe": {
-    "file": "db/deploy-contract/read-only-postflight-418.sql",
-    "sha256": "040a1339f8eb275485c600ad4564dc4568dc435e9a5a98f6ae6fb8c0c47eb2f4"
+    "file": "db/deploy-contract/read-only-postflight-419.sql",
+    "sha256": "0436cc87df5de3f9ad54400b1feabdd8004a894c8d592652278975da65581ac5"
   }
 }
