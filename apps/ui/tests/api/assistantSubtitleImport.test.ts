@@ -17,7 +17,7 @@ const post = (question: string) => POST(new NextRequest("http://localhost/api/li
 }));
 const vtt = [
   "\uFEFFWEBVTT", "Title: Naar de markt", "Source: YouTube", "", "NOTE https://example.org/a", "geen notitiewoord", "", "STYLE", "::cue {color: red}", "", "REGION", "id: gebied", "", "caption-id",
-  "00:00.100 --> 00:01.221 align:start", "<v Anna><i>De kat</i> zit", "op de bank", "", "volgende-id", "00:01.222 --> 00:03.140",
+  "00:00.100 --> 00:01.221 align:start", "<v Anna><c.yellow><i>De kat</i> <00:00.150>zit</c>", "op de bank", "", "volgende-id", "00:01.222 --> 00:03.140",
   "<v Boris>De vogel vliegt</v><v Eva>Ik ben 18 jaar.</v>", "",
 ].join("\r\n");
 const srt = ["1", "0:00:00,01 --> 0:00:02,9", "- ANNA: Een stoel", "in het huis", "- BORIS: Een tafel &amp; een bank", "", "2", "00:00:03,000-->00:00:04,992", "{\\an8}<font color='red'>De klok</font> tikt. [muziek]"].join("\n");
@@ -29,7 +29,7 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 it("imports only cue speech and retains separate examples from a marked WebVTT source", async () => {
-  const words = ["kat", "vogel", "jaar", "bank De vogel", "vliegt Ik", "caption-id", "YouTube", "gebied", "Anna", "notitiewoord", "titel", "NOTE", "align", "red"];
+  const words = ["kat", "vogel", "jaar", "bank De vogel", "vliegt Ik", "caption-id", "YouTube", "gebied", "Anna", "notitiewoord", "titel", "NOTE", "align", "red", "yellow"];
   const provider = vi.fn().mockResolvedValue(Response.json({
     choices: [{
       message: {
