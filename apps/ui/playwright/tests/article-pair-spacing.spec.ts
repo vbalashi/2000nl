@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { rename, rm, writeFile } from "node:fs/promises";
 import bundledSpacing from "../../config/article-pair-spacing.json";
 import type { CardSpacing } from "../../components/practice/ui/cardSpacing";
-import type { PlatformHeadwordGroupV2 } from "../../../../packages/shared/types/platformV2";
+import type { PlatformContentNodeV2, PlatformHeadwordGroupV2 } from "../../../../packages/shared/types/platformV2";
 import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
 import { buildTrainingVisualFixtureBundle } from "../support/trainingVisualFixtureProfile";
 
@@ -55,44 +55,58 @@ function tab(page: Page, name: "Library" | "Training") {
 }
 
 async function openTrainingExample(page: Page) {
-  await page.getByRole("button", { name: "Start training", exact: true }).click();
-  const card = page.getByTestId("training-sense-card-stage");
-  await card.getByRole("button", { name: "Show answer", exact: true }).click();
-  await card.getByRole("button", { name: "Translate", exact: true }).click();
+  const card = await openTrainingCard(page);
   const translation = card.locator(example).filter({ hasText: exampleTranslation });
   await expect(translation).toBeVisible();
   return translation;
 }
 
+async function openTrainingCard(page: Page) {
+  await page.getByRole("button", { name: "Start training", exact: true }).click();
+  const card = page.getByTestId("training-sense-card-stage");
+  await card.getByRole("button", { name: "Show answer", exact: true }).click();
+  await card.getByRole("button", { name: "Translate", exact: true }).click();
+  return card;
+}
+
 async function openLibraryExample(page: Page) {
+  const card = await openLibraryCard(page, libraryGroup, "en");
+  const translation = card.locator(example).filter({ hasText: exampleTranslation });
+  await expect(translation).toBeVisible();
+  return translation;
+}
+
+async function openLibraryCard(page: Page, group: PlatformHeadwordGroupV2, targetLanguage: "en" | "ru") {
+  const entry = group.entries.find(entry => entry.kind === "sense-card")!;
+  const { text: headword } = group.header;
   const result = {
     contractVersion: "platform-lookup-v2",
-    query: "bank",
+    query: headword,
     request: {
       contentLanguageCode: "nl",
-      translationTargetLanguageCode: "en",
+      translationTargetLanguageCode: targetLanguage,
       cardTypeId: "word-to-definition",
       intent: "dictionary-lookup",
     },
-    groups: [libraryGroup],
+    groups: [group],
     page: { selectedTierComplete: true, nextGroupCursor: null },
   };
   await page.route("**/api/library/search", route => route.fulfill({
-    json: { ...result, librarySearch: { totalGroups: 1, totalMeanings: 1, matchingEntryIds: [libraryEntryId] } },
+    json: { ...result, librarySearch: { totalGroups: 1, totalMeanings: 1, matchingEntryIds: [entry.entryId] } },
   }));
   await page.route("**/api/library/category-search", async route => {
-    const { group } = route.request().postDataJSON();
+    const { group: category } = route.request().postDataJSON();
     await route.fulfill({
       json: {
         groups: [{
-          id: group,
+          id: category,
           total: 1,
           wordGroupCount: 1,
           items: [{
-            headwordGroupId: libraryGroup.headwordGroupId,
-            resultKey: libraryEntryId,
-            entry: { id: libraryEntryId, headword: "bank" },
-            field: { text: "bank" },
+            headwordGroupId: group.headwordGroupId,
+            resultKey: entry.entryId,
+            entry: { id: entry.entryId, headword },
+            field: { text: headword },
           }],
           page: { hasMore: false, nextCursor: null },
         }],
@@ -100,18 +114,16 @@ async function openLibraryExample(page: Page) {
     });
   });
   await page.route("**/api/library/articles", route => route.fulfill({ json: result }));
-  await page.route("**/api/platform/v2/lookup", route => route.request().postDataJSON()?.entryId === libraryEntryId
+  await page.route("**/api/platform/v2/lookup", route => route.request().postDataJSON()?.entryId === entry.entryId
     ? route.fulfill({ json: result })
     : route.fallback());
 
   await tab(page, "Library").click();
-  await page.getByTestId("library-workspace").getByPlaceholder("Find a word…").fill("bank");
-  await page.getByTestId(`library-headword-group-${libraryGroup.headwordGroupId}`).click();
+  await page.getByTestId("library-workspace").getByPlaceholder("Find a word…").fill(headword);
+  await page.getByTestId(`library-headword-group-${group.headwordGroupId}`).click();
   const card = page.getByTestId("library-sense-card-group");
   await card.getByRole("button", { name: "Translate", exact: true }).click();
-  const translation = card.locator(example).filter({ hasText: exampleTranslation });
-  await expect(translation).toBeVisible();
-  return translation;
+  return card;
 }
 
 async function expectExampleGap(translation: Locator, gap: number, mobile: boolean) {
@@ -149,6 +161,139 @@ for (const [spacing, size, scale, mobile] of [
     await expectExampleGap(await openTrainingExample(page), gap, mobile);
   });
 }
+
+const usageNote = {
+  source: "Deze bank staat buiten. In het voorbeeld geeft de plaats aan over welke bank het gaat.",
+  translation: "Эта скамейка стоит на улице. В примере место подсказывает, о какой скамейке идёт речь.",
+};
+const nestedNote = {
+  source: "Hier zitten twee mensen naast elkaar.",
+  translation: "Здесь два человека сидят рядом.",
+};
+const comparisonDefinition = {
+  source: "Een lange zitplaats voor meer dan één persoon.",
+  translation: "Длинное сиденье для нескольких человек.",
+};
+const comparisonExample = {
+  source: "Onze gele bank staat naast de kleine perenboom.",
+  translation: "Наша жёлтая скамейка стоит рядом с маленькой грушей.",
+};
+const personalNote = {
+  noteId: "00000000-0000-4000-8000-000000000210",
+  ownerUserId: "00000000-0000-4000-8000-000000000211",
+  text: "A private reminder to review this word tomorrow.",
+  isOwn: true,
+  revision: "1",
+};
+
+function withUsageNotes(group: PlatformHeadwordGroupV2): PlatformHeadwordGroupV2 {
+  const note = (
+    contentNodeId: string, text: typeof usageNote, order: number, parentContentNodeId: string | null,
+  ): PlatformContentNodeV2 => ({
+    contentNodeId,
+    parentContentNodeId,
+    kind: "usage-note",
+    order,
+    text: text.source,
+    sourceTextFingerprint: contentNodeId,
+    translations: [{
+      translationId: `${contentNodeId}-translation`,
+      text: text.translation,
+      targetLanguageCode: "ru",
+      status: "ready",
+      sourceTextFingerprint: contentNodeId,
+      translationPolicyVersion: "attribution-fixture-v1",
+    }],
+  });
+  return {
+    ...group,
+    header: { ...group.header, text: "bank" },
+    entries: group.entries.map(entry => entry.kind === "sense-card" ? {
+      ...entry,
+      translation: entry.translation && { ...entry.translation, text: "скамейка", targetLanguageCode: "ru" },
+      noteMaterial: [personalNote],
+      contentNodes: [
+        ...entry.contentNodes.map(node => {
+          const text = node.kind === "definition" ? comparisonDefinition : comparisonExample;
+          return {
+            ...node,
+            text: text.source,
+            translations: [{
+              translationId: `${node.contentNodeId}-translation`,
+              text: text.translation,
+              targetLanguageCode: "ru",
+              status: "ready" as const,
+              sourceTextFingerprint: node.sourceTextFingerprint,
+              translationPolicyVersion: "attribution-fixture-v1",
+            }],
+          };
+        }),
+        note("usage-note", usageNote, 2, null),
+        note("nested-usage-note", nestedNote, 3, `example-${entry.entryId}`),
+      ],
+    } : entry),
+  };
+}
+
+async function expectUsageNotes(card: Locator) {
+  const text = (value: string) => card.getByText(value, { exact: true });
+  const color = (value: string) => text(value).evaluate(element => getComputedStyle(element).color);
+  const sourceColor = await color(comparisonExample.source);
+  const translationColor = await color(comparisonExample.translation);
+  expect(sourceColor).not.toBe(await color(comparisonDefinition.source));
+  expect(sourceColor).not.toBe(translationColor);
+
+  for (const [note, size] of [[usageNote, "24px"], [nestedNote, "26px"]] as const) {
+    const source = text(note.source);
+    const translation = text(note.translation);
+    await expect(source).toBeVisible();
+    await expect(translation).toBeVisible();
+    await expect(source).toHaveCSS("color", sourceColor);
+    await expect(source).toHaveCSS("font-weight", "500");
+    await expect(translation).toHaveCSS("color", translationColor);
+    await expect(translation).toHaveCSS("font-weight", "400");
+    await expect(source).toHaveCSS("font-size", size);
+    await expect(translation).toHaveCSS("font-size", size);
+  }
+
+  const ownNote = card.locator('[data-note-origin="own"]');
+  const ownText = ownNote.getByText(personalNote.text, { exact: true });
+  await expect(ownText).toBeVisible();
+  await expect(ownText).toHaveCSS("font-size", "24px");
+  await expect(ownText).toHaveCSS("font-weight", "400");
+  await expect(ownNote.locator('[data-content-translation]')).toHaveCount(0);
+}
+
+test("dictionary usage notes separate source and translation in Library and Training", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.route("**/api/library/entries/*/note-material", route => route.fulfill({
+    json: { entryId: new URL(route.request().url()).pathname.split("/").at(-2), notes: [personalNote] },
+  }));
+  await setupAuthenticatedTrainingAttributionPage(page, 0, {
+    devTestLogin: false,
+    userId: personalNote.ownerUserId,
+    useUuidEntryIds: true,
+    visualProfile: "answer",
+    transformLookupGroup: withUsageNotes,
+    settingsOverrides: {
+      practice_palette: "indigo",
+      translation_lang: "ru",
+      reading_size_desktop: "extra",
+      reading_size_phone: "extra",
+      preferences: { onboardingLanguage: "en" },
+    },
+  });
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  const library = await openLibraryCard(page, withUsageNotes(libraryGroup), "ru");
+  const notesSection = library.locator('[data-section="notes"]');
+  await expect(notesSection.getByText(usageNote.translation, { exact: true })).toBeVisible();
+  await expectUsageNotes(library);
+
+  await tab(page, "Training").press("Enter");
+  const training = await openTrainingCard(page);
+  await expectUsageNotes(training);
+});
 
 test("live publication changes new documents and keeps the open Training answer stable", async ({ page, context }) => {
   const file = process.env.PLAYWRIGHT_ARTICLE_PAIR_SPACING_FILE;

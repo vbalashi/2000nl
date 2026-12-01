@@ -172,6 +172,12 @@
 
 .literalTranslation{font-size:var(--practice-literal-translation-size);font-style:italic}
 
+/* Use the same ink as example sources for dictionary notes. */
+.detail [data-kind=usage-note][data-content-node-id] > .contentPair > .explanation {
+  color: var(--practice-text-secondary);
+  font-weight: 500;
+}
+
 /* A note and its translation share a reading size, including nested notes. */
 .detail [data-kind=usage-note]>.contentPair>p,
 .detail [data-kind=usage-note]>.contentPair .translation{font-size:var(--practice-reading-caption)}
