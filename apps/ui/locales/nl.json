@@ -2338,6 +2338,7 @@
       "collectionNeedsSelection": "Vraag eerst om ongeoefende kaarten. De collectie heeft minstens één betekenis nodig.",
       "collectionDefaultName": "Om te oefenen",
       "collectionCreated": "Collectie ‘{name}’ is gemaakt.",
+      "trainingPreview": "Controleer de instellingen in de editor en sla de training op.",
       "trainingRedirect": "Open Training om een training te maken of te wijzigen. Dat kan nog niet via de chat.",
       "searchRedirect": "Ik kan je helpen een woord of uitdrukking te vinden of de betekenis uit te leggen. Wat wil je opzoeken?",
       "draftRedirect": "Ik kan je helpen met deze kaart. Aan welk woord, welke betekenis of welk voorbeeld wil je werken?",

@@ -49,6 +49,7 @@ type GlobalChat = {
   destinationLabel: string;
   translationLanguage: string | null;
   context: import("./GlobalAssistantContext").GlobalAssistantContext | null;
+  onPrepareTraining?: (collection: CreatedCollection, language: string) => void;
   onOpenCollection: (collection: CreatedCollection, language: string) => void;
   onSelect: (hit: SourceHit) => void;
   onNote?: (entryId: string, text: string, key: string, automatic?: boolean) => void;
@@ -92,6 +93,7 @@ type Exchange = {
   applied?: number[];
   feedbackVote?: AssistantFeedbackVote;
   selectionLanguage?: string;
+  trainingSource?: {collection:CreatedCollection; language:string};
   collectionSource?: string;
   createdCollection?: CreatedCollection | string;
   exampleCopy?: "copied" | "failed";
@@ -258,6 +260,8 @@ function Conversation({
     // A newer search (including an empty result) supersedes an earlier selection.
     const lastList = turns.findLast(turn => turn.reply?.mode === "progress" || turn.reply?.searched || turn.reply?.sources?.length);
     const selection = lastList?.reply?.mode === "progress" ? lastList : undefined;
+    const trainingSource = globalChat?.onPrepareTraining && selection && typeof selection.createdCollection === "object"
+      ? {collection:selection.createdCollection, language:selection.selectionLanguage ?? languageCode} : undefined;
     const previous = retry ? turns.at(-1) : undefined;
     const operation = previous?.retryOperationId ?? crypto.randomUUID();
     const attemptId = crypto.randomUUID();
@@ -315,6 +319,7 @@ function Conversation({
           intent: intent ?? (globalChat ? "global-request" : discovery ? "find-meaning" : undefined),
           ...(globalChat ? {
             surface: "global",
+            savedCollectionName: trainingSource?.collection.name,
             progressSelectionSize: selection?.reply?.sources?.length ?? null,
             screenLabel: globalChat.destinationLabel,
             screenContext: screen?.entryId ? { entryId: screen.entryId, translation: screen.translation, translationLanguage: globalChat.translationLanguage, ordinal: screen.ordinal } : undefined,
@@ -361,7 +366,7 @@ function Conversation({
       onAllowancesChanged?.();
       setTurns((old) =>
         old.map((turn, i) =>
-          i === old.length - 1 ? { ...turn, reply, selectionLanguage: reply.mode === "progress" ? languageCode : undefined, collectionSource: reply.mode === "collection" && !reply.outOfScope ? selection?.attempt?.attemptId : undefined } : turn,
+          i === old.length - 1 ? { ...turn, reply, trainingSource:reply.mode === "training" ? trainingSource : undefined, selectionLanguage: reply.mode === "progress" ? languageCode : undefined, collectionSource: reply.mode === "collection" && !reply.outOfScope ? selection?.attempt?.attemptId : undefined } : turn,
         ),
       );
     } catch {
@@ -510,6 +515,10 @@ function Conversation({
           )}
           {(!showCollection || !collectionSource.createdCollection) && (turn.reply.mode !== "note" || !globalChat?.onNote || turn.entryId !== screen?.entryId) &&
             <AssistantMessage message={turn.reply.message} terms={terms} className={globalChat && last ? s.newAnswer : undefined} />}
+          {globalChat?.onPrepareTraining && turn.trainingSource &&
+            <ActionButton variant="primary" onClick={()=>globalChat.onPrepareTraining?.(turn.trainingSource!.collection,turn.trainingSource!.language)}>
+              {catalog.ui.trainingOverview.create} · {turn.trainingSource.collection.name}
+            </ActionButton>}
           {globalChat && showCollection && collectionSource?.reply?.sources && userId &&
             <CollectionFromSelection onOpen={globalChat.onOpenCollection} userId={userId} locale={interfaceLanguage} language={collectionSource.selectionLanguage ?? languageCode}
               operationId={turn.collectionSource!} entries={collectionSource.reply.sources} saved={collectionSource.createdCollection}

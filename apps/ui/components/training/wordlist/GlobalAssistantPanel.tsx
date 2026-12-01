@@ -19,6 +19,7 @@ type Props = {
   translationLanguage: string | null;
   context: GlobalAssistantContext | null;
   onClose: () => void;
+  onPrepareTraining?: (collection: import("./CollectionFromSelection").CreatedCollection, language: string) => void;
   onOpenCollection: (collection: import("./CollectionFromSelection").CreatedCollection, language: string) => void;
   onSelect: (hit: SourceHit, languageCode: string) => void;
   onPremiumRequired?: (opener?: HTMLElement, feature?: AssistantAllowanceKind) => void;
@@ -29,7 +30,7 @@ export function GlobalAssistantPanel(props: Props) {
 }
 
 function AccountChat({
-  active, userId, interfaceLanguage, languageCode, context, onClose, onSelect, onOpenCollection,
+  active, userId, interfaceLanguage, languageCode, context, onClose, onSelect, onOpenCollection, onPrepareTraining,
   onPremiumRequired, destinationLabel, translationLanguage,
 }: Props) {
   const { allowances, refresh } = useAssistantAccess(userId, active);
@@ -98,7 +99,7 @@ function AccountChat({
       definition={context?.definition ?? ""} ordinal={1} userId={userId} interfaceLanguage={interfaceLanguage}
       languageCode={language} allowances={allowances} onAllowancesChanged={refresh} onPremiumRequired={onPremiumRequired}
       globalChat={{
-        active, context, destinationLabel, translationLanguage, actions, onOpenCollection,
+        active, context, destinationLabel, translationLanguage, actions, onOpenCollection, onPrepareTraining,
         onSelect: hit => onSelect(hit, language),
         onNote: notesEnabled ? openNote : undefined,
         noteEditor, noteOpen: Boolean(note), savedNoteTurns: savedTurns,

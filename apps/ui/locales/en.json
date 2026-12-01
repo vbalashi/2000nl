@@ -2338,6 +2338,7 @@
       "collectionNeedsSelection": "Ask for a list of unpractised cards first. The collection needs at least one meaning.",
       "collectionDefaultName": "To practise",
       "collectionCreated": "Created collection “{name}”.",
+      "trainingPreview": "Review the settings in the editor and save the training.",
       "trainingRedirect": "To create or edit a training, open Training. These actions are not available in chat yet.",
       "searchRedirect": "I can help you find a word or expression or explain its meaning. What would you like to look up?",
       "draftRedirect": "I can help with this card. Which word, meaning or example would you like to work on?",

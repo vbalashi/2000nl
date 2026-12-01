@@ -36,6 +36,10 @@ for (const width of [1240, 390]) {
         return route.fulfill({ json: { mode: "provider", outOfScope: true, suggestions: [],
           message: "To create or edit a training, open Training. These actions are not available in chat yet." } });
       }
+      if (body.question === "Make a training from that collection") {
+        expect(body.savedCollectionName).toBe("Seats");
+        return route.fulfill({ json:{ mode:"training",message:"Review the settings in the editor.",suggestions:[] } });
+      }
       if (body.question === "Make a collection from those") {
         const ready = body.progressSelectionSize > 0;
         return route.fulfill({json:{mode:"collection",message:ready ? "Review this collection" : "No cards to collect",
@@ -170,6 +174,9 @@ for (const width of [1240, 390]) {
     await ask("Make a collection from those");
     await expect(panel.getByRole("textbox",{name:"Collection name"})).toHaveCount(0);
     expect(savedSelections).toEqual([[seatId]]);
+    const trainingEnabled = await page.locator('[data-training-today-setup="enabled"]').count() > 0;
+    if (process.env.NEXT_PUBLIC_TRAINING_TODAY_SETUP_V1 === "true") expect(trainingEnabled).toBe(true);
+    if (trainingEnabled) await ask("Make a training from that collection");
     await ask("Check again");
     await expect(panel.getByText("No meanings without a rated attempt were found in your current selection.")).toBeVisible();
     await ask("Make a collection from those");
@@ -274,6 +281,20 @@ for (const width of [1240, 390]) {
     await panel.getByRole("button",{name:"Open collection · Seats"}).click();
     await expect.poll(()=>browsedCollection).toBe(bankId);
     if (width <= 700) await expect(panel).not.toBeVisible();
+    if (trainingEnabled) {
+      if (width <= 700) await trigger.click();
+      await panel.getByRole("button",{name:"Create training · Seats"}).click();
+      const save = page.getByRole("button",{name:"Save training",exact:true});
+      await expect(save).toBeEnabled();
+      await save.click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("textbox").fill("Seat practice");
+      const write = page.waitForRequest(req=>req.url().endsWith("/api/training/setups") && req.method()==="PUT");
+      await dialog.getByRole("button",{name:"Save training",exact:true}).click();
+      const document = (await write).postDataJSON().document;
+      expect(document.trainings.find((item:{name:string})=>item.name==="Seat practice")?.draft)
+        .toMatchObject({materialMode:"collection",listValue:"user:"+bankId});
+    }
 
   });
 }

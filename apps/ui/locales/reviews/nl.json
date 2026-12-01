@@ -2147,5 +2147,6 @@
   "features.personalAssistant.collectionPreview": {"source":"Review the meanings and choose a collection name.","translationHash":"26e520e0d44f85016a8370600b221a8cd6bdd67289789b85da1be9071577f916"},
   "features.personalAssistant.collectionNeedsSelection": {"source":"Ask for a list of unpractised cards first. The collection needs at least one meaning.","translationHash":"2f7a8f9dc7ee58777329361445c2d03a252e6bd5159529ee7fe5773fe02911e6"},
   "features.personalAssistant.collectionDefaultName": {"source":"To practise","translationHash":"6040e33418b7ae0bc5cb3dc46557c01c1da48c7c0ef7ce9cd5e59decb451c040"},
-  "features.personalAssistant.collectionCreated": {"source":"Created collection “{name}”.","translationHash":"4e3d94a794d18f21620c16a3f74e8e3c0fc3fffd4e9c21a2adc84bdd5458ac17"}
+  "features.personalAssistant.collectionCreated": {"source":"Created collection “{name}”.","translationHash":"4e3d94a794d18f21620c16a3f74e8e3c0fc3fffd4e9c21a2adc84bdd5458ac17"},
+  "features.personalAssistant.trainingPreview": {"source":"Review the settings in the editor and save the training.","translationHash":"44dd1bb16d758a89871364a6a1b6e9affe01ba0d4e95c214f651cf5781b9d42f"}
 }

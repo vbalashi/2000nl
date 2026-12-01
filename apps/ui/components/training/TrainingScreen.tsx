@@ -122,6 +122,7 @@ import type { FooterStatsProps } from "./FooterStats";
 import { HotkeyDialog } from "./HotkeyDialog";
 import { areTrainingHotkeysSuspended } from "./trainingHotkeys";
 import { GlobalAssistantContextProvider, useGlobalAssistantContext } from "./wordlist/GlobalAssistantContext";
+import { librarySelectionToTraining } from "@/lib/vocabulary/libraryTrainingHandoff";
 import { GlobalAssistantPanel } from "./wordlist/GlobalAssistantPanel";
 import { AssistantLauncherContext } from "@/components/navigation/AppUtilityNav";
 import { appDestinationLabel } from "@/components/navigation/AppDestinationNav";
@@ -2363,6 +2364,16 @@ function TrainingScreenContent({
           translationLanguage={translationLang === "off" ? null : translationLang}
           languageCode={assistantContext?.languageCode ?? currentTrainingLanguage}
           context={assistantContext}
+          onPrepareTraining={trainingTodaySetupEnabled ? (collection, languageCode) => {
+            if (navigationBlocked || navigationGuardBlocked) return;
+            const source = librarySelectionToTraining({languageCode, query:"", filters:{parts:[],article:null},
+              collection:{id:collection.id,type:"user"}});
+            void refreshAvailableLists();
+            trainingPilot.returnToToday();
+            setStatisticsMaterialIntent({key:Date.now(),userId:user.id,...source});
+            onRequestDestination("training");
+            if (window.matchMedia("(max-width: 700px)").matches) closeAssistant();
+          } : undefined}
           onOpenCollection={(collection, contentLanguageCode) => {
             if (navigationBlocked || navigationGuardBlocked) return;
             setHistoryMeaningIntent({key:crypto.randomUUID(), ownerId:user.id, collection, contentLanguageCode});
