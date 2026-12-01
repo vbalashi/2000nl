@@ -85,7 +85,8 @@ jobs:
         run: scripts/test-notification-smtp.sh
   database:
     needs: profile
-    if: ${{ !cancelled() && (needs.profile.result != 'success' || needs.profile.outputs.name != 'article-pair-spacing') }}
+    # Release promotion requires an actual successful run on main.
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.profile.result != 'success' || needs.profile.outputs.name != 'article-pair-spacing') }}
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -176,7 +177,7 @@ jobs:
           retention-days: 7
   importer:
     needs: profile
-    if: ${{ !cancelled() && (needs.profile.result != 'success' || needs.profile.outputs.name != 'article-pair-spacing') }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.profile.result != 'success' || needs.profile.outputs.name != 'article-pair-spacing') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

@@ -20,9 +20,11 @@ to the bundled original–translation spacing in
 contain exactly `balanced` and `airy` as integers from 0 to 16. At least one
 value must change, and the file must already exist as a regular file. CI runs
 the interface standard and the Library and Training checks in
-`apps/ui/playwright/tests/article-pair-spacing.spec.ts`. Unrelated database,
-importer, and real Supabase jobs are skipped for this profile. Required check
-names remain the same.
+`apps/ui/playwright/tests/article-pair-spacing.spec.ts`. This profile skips
+the real Supabase smoke job. The database and importer jobs only skip on pull
+requests with this profile. They run their usual suites on every push to
+`main` because promotion requires successful conclusions for all four required
+jobs.
 
 CI runs the selector from the base revision against the exact checked-out
 candidate, including GitHub's merge commit for a pull request. Adding the

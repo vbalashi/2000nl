@@ -1,6 +1,6 @@
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
-import {chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {test} from 'node:test';
@@ -170,5 +170,19 @@ test('the existing release allowlist still excludes shared or ambiguous paths', 
     repo.git('reset', '--quiet', '--hard', release);
     repo.write(file, '// Additional change\n');
     assert.equal(repo.profile(base, repo.commit()), 'full', file);
+  }
+});
+
+test('database and importer skips are limited to confirmed spacing pull requests', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/checks.yml', import.meta.url), 'utf8');
+  for (const [job, suite] of [
+    ['database', 'npm run test:database'],
+    ['importer', 'python -m pytest packages/ingestion/tests'],
+  ]) {
+    const jobSource = workflow.match(new RegExp(`^  ${job}:\\n((?: {4}[^\\n]*\\n)+)`, 'm'))?.[1];
+    assert.ok(jobSource, `Missing ${job} job`);
+    const condition = jobSource.match(/^    if: \$\{\{ (.+) \}\}$/m)?.[1];
+    assert.equal(condition, "!cancelled() && (github.event_name != 'pull_request' || needs.profile.result != 'success' || needs.profile.outputs.name != 'article-pair-spacing')");
+    assert.ok(jobSource.includes(`run: ${suite}`), `Missing ${job} suite`);
   }
 });
