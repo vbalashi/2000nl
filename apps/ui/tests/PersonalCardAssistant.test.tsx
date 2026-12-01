@@ -509,13 +509,17 @@ it("keeps selections independent for two pasted passages with overlapping words"
     fireEvent.change(composer,{target:{value:text}});
     fireEvent.keyDown(composer,{key:"Enter"});
   }
-  send("Ik zit op de bank. De deur staat open.");
+  const passage = "Ik zit op de bank. De deur staat open.";
+  fireEvent.paste(composer, {clipboardData:{getData:() => passage}});
+  send(passage);
   fireEvent.click(await screen.findByRole("checkbox", {name:"bank"}));
   send("Ik breng geld naar de bank. Het is er druk.");
   fireEvent.click(await screen.findByRole("checkbox", {name:"geld"}));
   const buttons = screen.getAllByRole("button", {name:"Open selected drafts"});
   fireEvent.click(buttons[1]);
   fireEvent.click(buttons[0]);
+  expect(JSON.parse(request.mock.calls[0][0].body).pastedPassage).toBe(true);
+  expect(JSON.parse(request.mock.calls[1][0].body).pastedPassage).toBeUndefined();
   const [second, first] = open.mock.calls;
   expect(second[0]).toEqual([expect.objectContaining({word:"geld", definition:"een betaalmiddel"})]);
   expect(first[0]).toEqual([expect.objectContaining({word:"bank", definition:"een zitmeubel",

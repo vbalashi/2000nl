@@ -91,6 +91,7 @@ type Props = {
 };
 type Exchange = {
   question: string;
+  pastedPassage?: boolean;
   entryId?: string | null;
   exclusionTarget?: string;
   draftTarget?:string;
@@ -282,6 +283,7 @@ function Conversation({
       input.style.height = input.scrollHeight + "px";
     }
   }, [draft]);
+  const pastedText = useRef("");
   const activeGlobalChat = useRef(globalChat);
   activeGlobalChat.current = globalChat;
   const ask = async (value: string, intent?: string, retry = false) => {
@@ -333,7 +335,9 @@ function Conversation({
             ]
           : [],
     );
-    setTurns((old) => [...old, { question, intent, attempt, entryId: screen?.entryId, exclusionTarget, draftTarget, contextLabel, contextKey }]);
+    const pastedPassage = retry ? previous?.pastedPassage : isGlobal && pastedText.current === question;
+    pastedText.current = "";
+    setTurns((old) => [...old, { question, pastedPassage, intent, attempt, entryId: screen?.entryId, exclusionTarget, draftTarget, contextLabel, contextKey }]);
     setAnchor(null);
     if (!retry) {
       setDraft("");
@@ -359,6 +363,7 @@ function Conversation({
             fields:screen.draftSense.examples.map(text => ({kind:"example",text}))}]} : context,
           selectedOrdinal: ordinal,
           question,
+          pastedPassage: pastedPassage || undefined,
           languageCode,
           interfaceLanguage,
           intent: intent ?? (globalChat ? "global-request" : discovery ? "find-meaning" : undefined),
@@ -985,7 +990,14 @@ function Conversation({
             rows: 2,
             "aria-label": t.type,
             placeholder: showStarter ? t.promptHint : turns.length ? t.followUp : t.type,
+            onPaste: event => {
+              const input = event.currentTarget;
+              if (isGlobal && input.selectionEnd - input.selectionStart === input.value.length) {
+                pastedText.current = event.clipboardData.getData("text/plain").replace(/\r\n?/g,"\n").slice(0,questionLimit).trim();
+              }
+            },
             onChange: event => {
+              if (event.currentTarget.value.trim() !== pastedText.current) pastedText.current = "";
               setDraft(event.currentTarget.value);
               setDraftIntent(undefined);
             },
