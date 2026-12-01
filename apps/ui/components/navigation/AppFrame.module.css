@@ -327,6 +327,8 @@
 .assistantLauncher:focus-visible { outline: 2px solid var(--practice-focus); }
 .frame .immersiveAssistant { display: none; }
 .assistantPane {
+  --assistant-duration: 380ms;
+  --assistant-easing: cubic-bezier(0.25, 0.65, 0.3, 1);
   --assistant-width: clamp(300px, 30vw, 430px);
   flex: 0 0 0;
   min-height: 0;
@@ -335,7 +337,7 @@
   outline: none;
   background: var(--practice-canvas);
   color: var(--practice-text);
-  transition: flex-basis 250ms ease, visibility 0s linear 250ms;
+  transition: flex-basis var(--assistant-duration) var(--assistant-easing), visibility 0s linear var(--assistant-duration);
 }
 .assistantPane[data-open="true"] {
   flex-basis: var(--assistant-width);
@@ -348,7 +350,7 @@
   border-inline-start: 1px solid var(--app-frame-line);
 }
 @media (min-width: 701px) and (prefers-reduced-motion: no-preference) {
-  .assistantPaneInner { transform: translateX(24px); transition: transform 250ms ease; }
+  .assistantPaneInner { transform: translateX(36px); transition: transform var(--assistant-duration) var(--assistant-easing); }
   .assistantPane[data-open="true"] > .assistantPaneInner { transform: translateX(0); }
 }
 @media (max-width: 700px) {
@@ -361,7 +363,7 @@
     inset: 0;
     z-index: 45;
     transform: translateX(100%);
-    transition: transform 250ms ease, visibility 0s linear 250ms;
+    transition: transform var(--assistant-duration) var(--assistant-easing), visibility 0s linear var(--assistant-duration);
   }
   .assistantPane[data-open="true"] { transform: translateX(0); }
   .assistantPaneInner { border: 0; }

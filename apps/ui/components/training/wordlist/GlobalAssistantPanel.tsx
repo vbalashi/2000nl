@@ -1,5 +1,5 @@
 "use client";
-import React, { useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { OwnNoteEditor } from "@/components/library/notes/OwnNoteEditor";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
@@ -54,20 +54,29 @@ function AccountChat({
     setNote(previous => previous?.entryId === id ? previous : { entryId: id, text, key, automatic });
   }
 
+  const focusNote = useCallback((element: HTMLDivElement | null) => {
+    element?.focus({ preventScroll: true });
+  }, []);
+
   function noteEditor(key: string) {
     if (!notesEnabled || !entryId || note?.entryId !== entryId || note.key !== key) {
       return saved === key && <p role="status">{catalog.features.personalCard.saved}</p>;
     }
     return (
-      <div className={s.globalNote}>
-        <OwnNoteEditor key={entryId} userId={userId} entryId={entryId} locale={interfaceLanguage}
-          appendText={note.text} autoFocus={!note.automatic}
-          onClose={() => setNote(null)}
-          onSaved={() => {
-            context?.onNoteSaved?.();
-            setSaved(key);
-            setNote(null);
-          }} />
+      <div className={s.noteReveal}>
+        <div className={s.noteRevealContent}>
+          <div className={s.globalNote} tabIndex={-1}
+            ref={note.automatic ? undefined : focusNote}>
+            <OwnNoteEditor key={entryId} userId={userId} entryId={entryId} locale={interfaceLanguage}
+              appendText={note.text} autoFocus={false}
+              onClose={() => setNote(null)}
+              onSaved={() => {
+                context?.onNoteSaved?.();
+                setSaved(key);
+                setNote(null);
+              }} />
+          </div>
+        </div>
       </div>
     );
   }

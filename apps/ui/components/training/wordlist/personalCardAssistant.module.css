@@ -293,24 +293,43 @@
   border-radius: var(--practice-radius-control);
   background: var(--practice-surface-subtle);
 }
+.noteReveal {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.noteRevealContent {
+  min-block-size: 0;
+  overflow: clip;
+}
 .history .preparing {
   width: fit-content;
-  padding: 4px 8px;
-  border-radius: var(--practice-radius-control);
   color: var(--practice-text-muted);
-  background: linear-gradient(110deg, var(--practice-surface-subtle) 30%, var(--practice-selected) 50%, var(--practice-surface-subtle) 70%);
-  background-size: 240% 100%;
-  animation: preparing 1.6s ease infinite;
-}
-@keyframes preparing {
-  to { background-position: -240% 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .history .preparing { animation: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .newAnswer { animation: answer-in 220ms ease-out; }
+  .history .preparing {
+    background-image: linear-gradient(110deg,
+      var(--practice-text-muted) 35%,
+      color-mix(in srgb, var(--practice-text-muted) 55%, var(--practice-canvas)) 50%,
+      var(--practice-text-muted) 65%);
+    background-size: 240% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: preparing 1.8s linear infinite;
+  }
+  .noteReveal { animation: note-in 360ms cubic-bezier(0.25, 0.65, 0.3, 1) both; }
+  .newAnswer { animation: answer-in 300ms ease-out; }
+  @keyframes preparing {
+    from { background-position: 100% 0; }
+    to { background-position: 0 0; }
+  }
+  @keyframes note-in {
+    from { grid-template-rows: 0fr; opacity: 0; }
+    to { grid-template-rows: 1fr; opacity: 1; }
+  }
   @keyframes answer-in {
     from { opacity: 0; transform: translateY(3px); }
   }
+}
+@media (forced-colors: active) {
+  .history .preparing { animation: none; background: none; color: CanvasText; }
 }

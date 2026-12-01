@@ -17,7 +17,7 @@ const sourceHits = entries.map(entry => ({
 for (const width of [1240, 390]) {
   test(`Global chat follows the selected meaning and saves its note at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.emulateMedia({ reducedMotion: width > 700 ? "no-preference" : "reduce" });
     const questions: { question: string; word: string; definition: string; screenContext?: { entryId?: string } }[] = [];
     let finishReply: (() => void) | undefined;
     const longAnswer = "First line of the long answer.\n" + "More explanation.\n".repeat(75);
@@ -74,6 +74,10 @@ for (const width of [1240, 390]) {
     const trigger = page.locator('[data-tour="global-assistant"]');
     const panel = page.locator("#global-assistant-panel");
     await trigger.click();
+    await expect(panel).toBeVisible();
+    if (width > 700) {
+      expect(await panel.evaluate(node => getComputedStyle(node).transitionDuration)).toContain("0.38s");
+    }
     const composer = panel.getByRole("textbox", { name: "Message to the assistant" });
     async function ask(question: string) {
       await composer.fill(question);
@@ -110,7 +114,15 @@ for (const width of [1240, 390]) {
     const addReply = panel.getByRole("button", { name: "Add reply to my note" });
     if (process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED === "true") {
       await addReply.click();
-      await expect(addReply.locator("..").locator("[data-own-note-editor]").getByRole("textbox"))
+      const inlineNote = addReply.locator("..").locator("[data-own-note-editor]");
+      const reveal = inlineNote.locator("../../..");
+      const revealStyle = await reveal.evaluate(node => {
+        const style = getComputedStyle(node);
+        return { name: style.animationName, duration: parseFloat(style.animationDuration) };
+      });
+      if (width > 700) expect(revealStyle.duration).toBe(0.36);
+      else expect(revealStyle.name).toBe("none");
+      await expect(inlineNote.getByRole("textbox"))
         .toHaveValue("Translation clarified.");
     }
     await selectMeaning(0);
@@ -143,6 +155,17 @@ for (const width of [1240, 390]) {
     await ask("Explain in detail");
     const waiting = panel.getByRole("log").getByRole("status");
     await expect(waiting).toHaveCount(1);
+    const indicator = await waiting.evaluate(node => {
+      const style = getComputedStyle(node);
+      return { fill: style.backgroundColor, clip: style.backgroundClip, animation: style.animationName };
+    });
+    expect(indicator.fill).toBe("rgba(0, 0, 0, 0)");
+    if (width > 700) {
+      expect(indicator.clip).toBe("text");
+      expect(indicator.animation).not.toBe("none");
+    } else {
+      expect(indicator.animation).toBe("none");
+    }
     finishReply?.();
     await expect(waiting).toHaveCount(0);
     await expect(panel.getByText(/^First line of the long answer/)).toBeInViewport();
