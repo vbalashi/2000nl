@@ -31,6 +31,8 @@ for (const width of [1240, 390]) {
       return route.fulfill({ json: {
         mode: "provider", message: isSearch ? "Two dictionary entries." : long ? longAnswer : "Translation clarified.",
         ...(body.question === "Save this note: a comfortable seat" ? { noteDraft: "a comfortable seat" } : {}),
+        ...(body.question === "What is the translation here?" ? { offerNote: true } : {}),
+        ...(body.question === "Could you add an example?" ? { exampleDraft: "We zitten samen op de bank." } : {}),
         sources: isSearch ? sourceHits : [], suggestions: [],
       } });
     });
@@ -127,6 +129,16 @@ for (const width of [1240, 390]) {
     }
     await selectMeaning(0);
     await expect(addReply).toHaveCount(0);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+        writeText: async (text: string) => { sessionStorage.setItem("copied-example", text); },
+      } });
+    });
+    await ask("Could you add an example?");
+    await expect(panel.getByText("We zitten samen op de bank.", { exact: true })).toBeVisible();
+    await expect(addReply).toHaveCount(0);
+    await panel.getByRole("button", { name: "Example · Copy", exact: true }).click();
+    expect(await page.evaluate(() => sessionStorage.getItem("copied-example"))).toBe("We zitten samen op de bank.");
     await ask("And what does it mean here?");
     expect(questions.at(-1)).toMatchObject({ definition: sourceHits[0].definition, screenContext: { entryId: seatId, ordinal: 1, translation: furnitureEntry.translation?.text } });
     if (process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED === "true") {

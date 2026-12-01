@@ -88,6 +88,7 @@ type Exchange = {
   retryOperationId?: string;
   applied?: number[];
   feedbackVote?: AssistantFeedbackVote;
+  exampleCopy?: "copied" | "failed";
 };
 function reportBrowserFailure(headers: Headers, turn: Pick<Exchange, "attempt" | "failure" | "durationMs">) {
   if (!turn.attempt || turn.durationMs === undefined ||
@@ -496,7 +497,22 @@ function Conversation({
           )}
           {(turn.reply.mode !== "note" || !globalChat?.onNote || turn.entryId !== screen?.entryId) &&
             <AssistantMessage message={turn.reply.message} terms={terms} className={globalChat && last ? s.newAnswer : undefined} />}
+          {globalChat && turn.reply.exampleDraft && (
+            <>
+              {!turn.reply.message.includes(turn.reply.exampleDraft) && <p lang={languageCode}>{turn.reply.exampleDraft}</p>}
+              <button type="button" className={s.inlineAction} onClick={async () => {
+                let exampleCopy: Exchange["exampleCopy"] = "copied";
+                try { await navigator.clipboard.writeText(turn.reply!.exampleDraft!); }
+                catch { exampleCopy = "failed"; }
+                setTurns(old => old.map(item => item === turn ? { ...item, exampleCopy } : item));
+              }}>
+                {turn.exampleCopy === "copied" ? t.copied : `${t.example} · ${t.copy}`}
+              </button>
+            </>
+          )}
+          {turn.exampleCopy === "failed" && <p role="alert">{t.error}</p>}
           {globalChat?.onNote && turn.entryId && turn.entryId === screen?.entryId && !turn.reply.outOfScope &&
+            (turn.reply.noteDraft || turn.reply.offerNote) && !turn.reply.exampleDraft &&
             <button type="button" disabled={globalChat.noteOpen} className={s.inlineAction}
               onClick={() => globalChat.onNote?.(turn.entryId!, turn.reply!.noteDraft ?? turn.reply!.message, turnKey)}>
               {turn.reply.noteDraft ? catalog.features.personalNote.title : catalog.features.personalNote.addReply}

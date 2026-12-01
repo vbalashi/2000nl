@@ -379,3 +379,27 @@ it("keeps dictated note text and offers a draft only for an open meaning", async
   expect(await send(body)).toMatchObject({ noteDraft: "дома — диван, в парке — скамейка.", sources: [] });
   expect(await send({ ...body, screenContext: undefined })).not.toHaveProperty("noteDraft");
 });
+
+it("returns an example on its own and keeps the note action out of example replies", async () => {
+  const example = "We zitten samen op de bank.";
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    choices: [{ message: { content: JSON.stringify({
+      message: example, nextAction: "example",
+      suggestions: [{ kind: "example", text: example }],
+      noteDraft: "Unrelated note.",
+    }) } }],
+  })));
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method: "POST",
+    body: JSON.stringify({
+      surface: "global", intent: "find-meaning", languageCode: "nl", interfaceLanguage: "ru",
+      word: "bank", definition: "een zitmeubel", question: "можешь пример добавить какой-нибудь,",
+      screenContext: { entryId: "68100000-0000-4000-8000-000000000001" },
+    }),
+  }));
+  expect(response.status).toBe(200);
+  const reply = await response.json();
+  expect(reply).toMatchObject({ exampleDraft: example, suggestions: [] });
+  expect(reply).not.toHaveProperty("noteDraft");
+  expect(reply).not.toHaveProperty("offerNote");
+});

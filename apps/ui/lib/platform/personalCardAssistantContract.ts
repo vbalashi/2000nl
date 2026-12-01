@@ -34,6 +34,8 @@ export type AssistantReply = {
   sources?: SourceHit[];
   searched?: boolean;
   noteDraft?: string;
+  exampleDraft?: string;
+  offerNote?: boolean;
   policyRevision?: string;
   cardDraft?: boolean;
   outOfScope?: boolean;
