@@ -7,6 +7,7 @@ import type { LibraryFilterDraft } from "@/components/practice/library/LibraryFi
 import {CollectionSelectionContext} from '@/components/library/sharing/CollectionSelectionContext';
 vi.mock('@/components/library/sharing/BrowseCollectionSources',()=>({BrowseCollectionSources:({onSelect,select}:{onSelect:(row:any)=>void;select:(id:string)=>void})=><button onClick={()=>{const row={id:'75600000-0000-4000-8000-000000000001',name:'Fresh remote lesson',ownership:'received',isShared:true,itemCount:2,labelIds:[],createdAt:'2026-01-01T00:00:00Z'};onSelect(row);select('collection:'+row.id);}}>Choose remote lesson</button>}));
 const mocked = vi.hoisted(() => ({
+  sourceKeys: vi.fn(),
   fetchPage: vi.fn(), fetchList:vi.fn(), categoryRead:vi.fn(),
   labels: {snapshot:null as null | {revision:number;labels:{id:string;parent_id:null;name:string;description:null;created_at:string;updated_at:string}[];assignments:[]},loading:false,error:null as string|null,refresh:vi.fn()},
   material: {
@@ -16,6 +17,7 @@ const mocked = vi.hoisted(() => ({
     reload: vi.fn(),
   },
 }));
+vi.mock("@/lib/collections/useLanguageSourceKeys", () => ({ useLanguageSourceKeys: mocked.sourceKeys }));
 vi.mock("@/components/library/organization/usePersonalLabels",()=>({usePersonalLabels:()=>mocked.labels}));
 vi.mock("@/components/practice/material/AccountMaterialProvider", () => ({
   useAccountMaterial: () => ({ userId: "user", snapshot: { revision: 1 } }),
@@ -36,11 +38,13 @@ const props = { value, query: "goed", locale: "en" as const, onClose: vi.fn(), o
 afterEach(()=>{vi.unstubAllEnvs();});
 
 beforeEach(() => {
+  mocked.sourceKeys.mockReset().mockReturnValue({keys:new Set(["label:label", "collection:75600000-0000-4000-8000-000000000001"]),retry:vi.fn()});
   mocked.fetchPage.mockReset();
   mocked.categoryRead.mockReset();
   mocked.labels.snapshot=null;mocked.labels.error=null;mocked.labels.loading=false;
   vi.stubEnv("NEXT_PUBLIC_COLLECTION_ORGANIZATION_ENABLED","false");
   mocked.material.status = "ready";
+  mocked.material.languages = [{ code: "nl", label: "Dutch" }];
   mocked.material.currentLanguageAllowed = true;
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
     configurable: true, value: function(this: HTMLDialogElement) { this.setAttribute("open", ""); },
@@ -173,4 +177,29 @@ test('unchanged idle rerenders retain the library count without restarting the p
  view.rerender(<AccountLibraryFilters {...props} query=""/>);
  expect(screen.getByText('73 articles · 191 meanings')).toBeInTheDocument();
  expect(mocked.fetchPage).toHaveBeenCalledTimes(1);
+});
+
+test("source choices omit labels and collections without readable material in the draft language", async () => {
+  vi.stubEnv("NEXT_PUBLIC_COLLECTION_ORGANIZATION_ENABLED", "true");
+  mocked.labels.snapshot = {
+    revision: 1, assignments: [],
+    labels: [{ id: "label", parent_id: null, name: "YouTube", description: null, created_at: "", updated_at: "" }],
+  };
+  mocked.material.languages = [{code:"nl",label:"Dutch"},{code:"de",label:"German"}];
+  mocked.sourceKeys.mockImplementation((_owner, language) => ({
+    keys: new Set(language === "nl" ? ["label:label", "collection:dutch"] : ["collection:german"]),
+    retry: vi.fn(),
+  }));
+  mocked.fetchPage.mockResolvedValue({librarySearch:{totalGroups:1}});
+  render(<AccountLibraryFilters {...props} collections={[
+    {id:"dutch",name:"Dutch lesson",type:"curated",created_at:""},
+    {id:"german",name:"German lesson",type:"curated",created_at:""},
+  ]}/>);
+  fireEvent.click(screen.getByRole("button",{name:/^Source/}));
+  expect(screen.getByRole("button",{name:"YouTube"})).toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"Dutch lesson"})).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"German"}));
+  expect(screen.queryByRole("button",{name:"YouTube"})).toBeNull();
+  expect(screen.queryByRole("button",{name:"Dutch lesson"})).toBeNull();
+  expect(screen.getByRole("button",{name:"German lesson"})).toBeInTheDocument();
 });

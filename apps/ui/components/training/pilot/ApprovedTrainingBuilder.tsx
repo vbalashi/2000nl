@@ -69,6 +69,7 @@ type Props = {
   scenarios: TrainingSetupOption[];
   languagePending: boolean;
   dictionariesLoading: boolean;
+  sourceLoading?: boolean;
   translationLanguage: string | null | undefined;
   name: string;
   onNameChange: (name: string) => void;
@@ -209,7 +210,8 @@ export function ApprovedTrainingBuilder(p: Props) {
         ? c.newOnly
         : ratioLabel(p.draft.newReviewRatio);
   const materialMode = p.draft.materialMode ?? "collection";
-  const material = p.draft.librarySelection?.labelId ? p.draft.librarySelection.labelName??(localizedField("trainingBuilderActions", "selectedLabel"))[p.interfaceLanguage] :
+  const sourceLoading = p.sourceLoading ?? (p.languagePending || p.dictionariesLoading);
+  const material = sourceLoading ? "" : p.draft.librarySelection?.labelId ? p.draft.librarySelection.labelName??(localizedField("trainingBuilderActions", "selectedLabel"))[p.interfaceLanguage] :
     materialMode === "all-dictionaries"
       ? c.allDictionaries
       : materialMode === "selected-dictionaries"
@@ -317,22 +319,22 @@ export function ApprovedTrainingBuilder(p: Props) {
                 dictionaries={p.dictionaries}
                 draft={p.draft}
                 onChange={p.onDraftChange}
-                disabled={p.languagePending || p.dictionariesLoading}
+                disabled={p.languagePending || sourceLoading}
+                materialLoading={sourceLoading}
                 expanded={open.includes("source")}
                 renderSection={({ toolbar, content }) => (
                   <BuilderSection
                     id={`${uid}-source`}
                     title={b.source}
-                    summary={material}
+                    summary={sourceLoading && !open.includes("source") ? <DelayedReadNotice>{c.loadingDictionaries}</DelayedReadNotice> : material}
                     open={open.includes("source")}
                     onToggle={() => toggle("source")}
                     headerChoices={toolbar}
                   >
-                    {p.dictionariesLoading && <DelayedReadNotice><p role="status" className={s.help}>{c.loadingDictionaries}</p></DelayedReadNotice>}
                     {content}
                     {materialMode === "selected-dictionaries" &&
                       (p.draft.dictionaryIds ?? []).some(id => !p.dictionaries.some(option => option.value === id)) &&
-                      !p.dictionariesLoading && <p role="status" className={s.help}>{c.partialDictionaryAccess}</p>}
+                      !sourceLoading && <p role="status" className={s.help}>{c.partialDictionaryAccess}</p>}
                   </BuilderSection>
                 )}
               />
