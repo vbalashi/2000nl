@@ -80,15 +80,19 @@ for (const width of [1240, 390]) {
         sources: isSearch ? sourceHits : [], suggestions: [],
       } });
     });
+    let loseNoteResponse = false;
+    let noteWrites = 0;
     const notes = new Map<string, { revision: string; notes: string | null }>();
     await page.route("**/api/library/entries/*/note", async route => {
       const entryId = new URL(route.request().url()).pathname.split("/").at(-2)!;
       let note = notes.get(entryId) ?? { revision: "0", notes: null };
       if (route.request().method() === "PUT") {
+        noteWrites++;
         const command = route.request().postDataJSON();
         if (command.expectedRevision !== note.revision) return route.fulfill({ status: 409 });
         note = { revision: String(Number(note.revision) + 1), notes: command.notes };
         notes.set(entryId, note);
+        if (loseNoteResponse) return route.abort("connectionreset");
       }
       return route.fulfill({ json: { entryId, ...note } });
     });
@@ -266,10 +270,15 @@ for (const width of [1240, 390]) {
       await expect(panel.getByRole("log").locator("[data-own-note-editor]")).toHaveCount(1);
       const text = "A bank can be a piece of furniture.";
       await editor.getByRole("textbox").fill(text);
+      loseNoteResponse = true;
       await editor.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(editor.getByRole("alert")).toBeVisible();
+      await expect(editor.getByRole("textbox")).toHaveValue(text);
+      await editor.getByRole("button", { name: /check/i }).click();
       await expect.poll(() => notes.get(seatId)?.notes).toBe(text);
       expect(notes.has(bankId)).toBe(false);
       await expect(editor).toHaveCount(0);
+      expect(noteWrites).toBe(2);
     } else {
       await expect(panel.locator("[data-global-note]")).toHaveCount(0);
     }

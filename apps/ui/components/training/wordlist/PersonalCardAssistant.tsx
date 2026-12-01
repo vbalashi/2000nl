@@ -201,9 +201,10 @@ function Conversation({
   const readNumber = new Intl.NumberFormat(interfaceLanguage);
   const openPremium = (feature: AssistantAllowanceKind = "ai_reply") =>
     onPremiumRequired?.(document.activeElement instanceof HTMLElement ? document.activeElement : undefined, feature);
+  const questionLimit = globalChat ? assistantGlobalQuestionLimit : 1500;
   const mic = useAzureDictation((text) => {
     setDraftIntent(undefined);
-    setDraft(current => (current + (!current || /\s$/.test(current) ? "" : " ") + text).slice(0, 1500));
+    setDraft(current => (current + (!current || /\s$/.test(current) ? "" : " ") + text).slice(0, questionLimit));
     onAllowancesChanged?.();
   }, () => {
     onAllowancesChanged?.();
@@ -795,7 +796,7 @@ function Conversation({
       className={s.panel}
       aria-label={t.title}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && !anchor) {
+        if (e.key === "Escape" && !e.nativeEvent.isComposing && !anchor) {
           e.stopPropagation();
           onClose();
         }
@@ -809,6 +810,7 @@ function Conversation({
         <div className={s.headerActions}>
           {(globalChat || discovery) && (turns.length > 0 || draft) && (
             <button type="button" className={s.inlineAction} disabled={pending || globalChat?.noteOpen} onClick={() => {
+              mic.cancel();
               setTurns([]);
               setDraft("");
               setDraftIntent(undefined);
@@ -928,7 +930,7 @@ function Conversation({
             ref: composer,
             className: s.draft,
             value: draft,
-            maxLength: globalChat ? assistantGlobalQuestionLimit : 1500,
+            maxLength: questionLimit,
             rows: 2,
             "aria-label": t.type,
             placeholder: showStarter ? t.promptHint : turns.length ? t.followUp : t.type,

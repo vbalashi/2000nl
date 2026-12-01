@@ -459,3 +459,16 @@ it("offers the current personal meaning's editor and note without reusing the ac
   expect(screen.queryByRole("button", {name:"Edit card · bank"})).toBeNull();
   expect(screen.queryByRole("button", note)).toBeNull();
 });
+
+it("appends dictation up to the global composer's input limit without truncating the draft", () => {
+  render(<PersonalCardAssistant word="" definition="" languageCode="nl" interfaceLanguage="en"
+    senseKey="global" ordinal={1} onClose={vi.fn()} onApply={vi.fn()} globalChat={{
+      active: true, context: null, destinationLabel: "Library", translationLanguage: "en",
+      onSelect: vi.fn(), onOpenCollection: vi.fn(),
+    }} />);
+  const input = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message to the assistant" });
+  const draft = "a".repeat(input.maxLength - 8);
+  fireEvent.change(input, { target: { value: draft } });
+  fireEvent.click(screen.getByRole("button", { name: "Dictate" }));
+  expect(input).toHaveValue(draft + " " + transcript.slice(0, 7));
+});
