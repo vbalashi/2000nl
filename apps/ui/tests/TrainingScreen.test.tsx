@@ -4998,7 +4998,6 @@ test.each([
   expect(welcome.getByRole("checkbox", { name: "Dutch" })).toBeChecked();
   if (code === "en") {
     fireEvent.click(welcome.getByRole("checkbox", { name: "English" }));
-    fireEvent.click(welcome.getByRole("radio", { name: "English" }));
   }
   fireEvent.click(welcome.getByRole("button", { name: "Continue" }));
   await waitFor(() => expect(learnerConfigFixture.confirm).toHaveBeenCalledWith({ p_languages: code === "en" ? ["en", "nl"] : [code] }));

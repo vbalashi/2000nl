@@ -26,19 +26,17 @@ afterEach(() => {
 const options = [{ code: "nl", paused: false }, { code: "en", paused: true }];
 const response = (data: unknown) => ({ abortSignal: () => Promise.resolve({ data, error: null }) });
 
-test("first-run dialog submits the chosen primary first and keeps the choices after a failed save", async () => {
+test("the first deliberate selection goes first and choices survive a failed save", async () => {
   const confirm = vi.fn().mockRejectedValueOnce(new Error("failed")).mockResolvedValue(undefined);
   render(<LearningLanguageWelcome language="en" options={options} onConfirm={confirm} onRetry={vi.fn()} />);
   const next = screen.getByRole("button", { name: "Continue" });
   const dutch = screen.getByRole("checkbox", { name: "Dutch" });
   expect(dutch).toBeChecked();
-  expect(screen.queryByRole("radio")).toBeNull();
   fireEvent.click(screen.getByRole("checkbox", { name: "English" }));
-  const primary = screen.getByRole("radio", { name: "English" });
-  fireEvent.click(primary);
+  const primary = screen.getByRole("button", { name: "English Change" });
   fireEvent.click(next);
   expect(await screen.findByRole("alert")).toHaveTextContent("Try again");
-  expect(primary).toBeChecked();
+  expect(primary).toBeVisible();
   expect(dutch).toBeChecked();
   fireEvent.click(next);
   await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
@@ -96,25 +94,28 @@ test("waits for the catalog without adding content to the welcome, then adds a s
   fireEvent.click(await screen.findByRole("button", { name: /^Italian(?: Italiano)? it$/i }));
   expect(screen.getAllByRole("checkbox")).toHaveLength(6);
   expect(screen.getByRole("checkbox", { name: "Italian" })).toBeChecked();
-  expect(screen.getAllByRole("radio")).toHaveLength(6);
-  fireEvent.click(screen.getByRole("radio", { name: "Italian" }));
+  expect(screen.queryByRole("button", { name: "Add another language" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Italian Change" }));
+  expect(screen.getAllByRole("menuitemradio")).toHaveLength(6);
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Dutch" }));
+  fireEvent.click(screen.getByRole("button", { name: "Dutch Change" }));
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Italian" }));
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   await waitFor(() => expect(confirm).toHaveBeenCalledWith(["it", "nl", "en", "de", "es", "fr"], ["it"]));
 }, 12000);
 
-test("chooses a start language from a compact menu when fifteen languages are selected", async () => {
+test("limits the starter offer to five tiles and changes the start in the compact menu", async () => {
   const confirm = vi.fn().mockResolvedValue(undefined);
   const fifteen = ["nl", "en", "de", "es", "fr", "it", "sv", "pl", "uk", "tr", "ro", "da", "pt", "el", "ja"];
   render(<LearningLanguageWelcome language="en" options={fifteen.map(code => ({ code, paused: false }))}
     onConfirm={confirm} onRetry={vi.fn()} />);
-  expect(screen.getAllByRole("checkbox")).toHaveLength(15);
-  expect(screen.queryByRole("radio")).toBeNull();
+  expect(screen.getAllByRole("checkbox")).toHaveLength(5);
   fireEvent.click(screen.getByRole("button", { name: "Dutch Change" }));
-  expect(screen.getAllByRole("radio")).toHaveLength(15);
-  fireEvent.click(screen.getByRole("radio", { name: "Japanese" }));
-  expect(screen.getByRole("button", { name: "Japanese Change" })).toBeVisible();
+  expect(screen.getAllByRole("menuitemradio")).toHaveLength(5);
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "French" }));
+  expect(screen.getByRole("button", { name: "French Change" })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  await waitFor(() => expect(confirm).toHaveBeenCalledWith(["ja", ...fifteen.slice(0, -1)], []));
+  await waitFor(() => expect(confirm).toHaveBeenCalledWith(["fr", ...fifteen.slice(0, 4)], []));
 });
 
 test("periodic refresh recovers an empty offer without treating it as a completed choice", async () => {

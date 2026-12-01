@@ -24,63 +24,84 @@ test("the interface language can change before the learning language is saved", 
   await page.goto("/");
   const choice = page.getByRole("dialog", { name: "Which languages do you want to learn?" });
   await choice.getByRole("checkbox", { name: "German", exact: true }).locator("..").click();
-  await choice.getByRole("combobox", { name: "Interface language" }).selectOption("ru");
+  await choice.getByRole("button", { name: "Interface language" }).click();
+  await page.getByRole("menuitemradio", { name: "Русский" }).click();
   const translated = page.getByRole("dialog", { name: "Какие языки вы хотите изучать?" });
   await expect(translated.getByRole("checkbox", { name: "Немецкий", exact: true })).toBeChecked();
-  await expect(translated.getByRole("combobox", { name: "Язык интерфейса" })).toHaveValue("ru");
+  await expect(translated.getByRole("button", { name: "Язык интерфейса" })).toContainText("Русский");
 });
 
-test("six languages fit and a catalog-only language goes through welcome to Library", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  let confirmed = false;
-  await setupFirstRun(page, () => confirmed);
-  await page.route("**/rest/v1/rpc/choose_initial_learning_languages_v2", route => {
-    confirmed = true;
-    return route.fulfill({ json: "saved" });
-  });
-  await page.goto("/");
+for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+  test(`six fixed slots and the catalog route to Library at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    let confirmed = false;
+    await setupFirstRun(page, () => confirmed);
+    await page.route("**/rest/v1/rpc/choose_initial_learning_languages_v2", route => {
+      confirmed = true;
+      return route.fulfill({ json: "saved" });
+    });
+    await page.goto("/");
 
-  const welcome = page.getByRole("dialog", { name: "Which languages do you want to learn?" });
-  await expect(welcome.getByRole("checkbox", { name: "Dutch", exact: true })).toBeChecked();
-  await expect(welcome.getByRole("radio")).toHaveCount(0);
-  for (const name of ["English", "German", "Spanish", "French"]) {
-    await welcome.getByRole("checkbox", { name, exact: true }).locator("..").click();
-  }
-  await welcome.getByRole("button", { name: "Add another language" }).click();
-  const picker = page.getByRole("dialog", { name: "Add another language" });
-  await picker.getByRole("textbox", { name: "Search languages" }).fill("Italian");
-  await picker.getByRole("button", { name: /^Italian(?: Italiano)? it$/i }).click();
-  await expect(welcome.getByRole("checkbox", { checked: true })).toHaveCount(6);
-  await expect(welcome.getByRole("radio")).toHaveCount(6);
-  await welcome.getByRole("radio", { name: "Italian", exact: true }).check();
+    const welcome = page.getByRole("dialog", { name: "Which languages do you want to learn?" });
+    await expect(welcome).toBeVisible({ timeout: 15_000 });
+    await expect(welcome.getByRole("checkbox", { name: "Dutch", exact: true })).toBeChecked();
+    await page.evaluate(() => document.fonts.ready);
+    const initialBounds = await welcome.boundingBox();
+    expect(initialBounds).not.toBeNull();
+    await expect(welcome.getByRole("button", { name: "Dutch Change" })).toBeVisible();
+    for (const name of ["English", "German", "Spanish", "French"]) {
+      await welcome.getByRole("checkbox", { name, exact: true }).locator("..").click();
+      expect(await welcome.boundingBox()).toEqual(initialBounds);
+    }
+    await expect(welcome.getByRole("button", { name: "English Change" })).toBeVisible();
+    await welcome.getByRole("button", { name: "Add another language" }).click();
+    const picker = page.getByRole("dialog", { name: "Add another language" });
+    await picker.getByRole("textbox", { name: "Search languages" }).fill("Italian");
+    await picker.getByRole("button", { name: /^Italian(?: Italiano)? it$/i }).click();
+    await expect(welcome.getByRole("checkbox", { checked: true })).toHaveCount(6);
+    await expect(welcome.getByRole("button", { name: "Add another language" })).toHaveCount(0);
+    expect(await welcome.boundingBox()).toEqual(initialBounds);
+    await welcome.getByRole("button", { name: "English Change" }).click();
+    await page.getByRole("menuitemradio", { name: "Italian", exact: true }).click();
+    await expect(welcome.getByRole("button", { name: "Italian Change" })).toBeVisible();
+    expect(await welcome.boundingBox()).toEqual(initialBounds);
+    await welcome.getByRole("checkbox", { name: "Italian", exact: true }).locator("..").click();
+    await expect(welcome.getByRole("button", { name: "English Change" })).toBeVisible();
+    expect(await welcome.boundingBox()).toEqual(initialBounds);
+    await welcome.getByRole("button", { name: "Add another language" }).click();
+    await picker.getByRole("textbox", { name: "Search languages" }).fill("Italian");
+    await picker.getByRole("button", { name: /^Italian(?: Italiano)? it$/i }).click();
+    await welcome.getByRole("button", { name: "English Change" }).click();
+    await page.getByRole("menuitemradio", { name: "Italian", exact: true }).click();
 
-  const metrics = await welcome.evaluate(dialog => {
-    const next = dialog.querySelector("button[type=submit]")!;
-    return {
-      horizontalOverflow: dialog.scrollWidth - dialog.clientWidth,
-      verticalOverflow: dialog.scrollHeight - dialog.clientHeight,
-      nextBottom: next.getBoundingClientRect().bottom,
-      viewportBottom: window.innerHeight,
-    };
-  });
-  expect(metrics.horizontalOverflow).toBe(0);
-  expect(metrics.verticalOverflow).toBe(0);
-  expect(metrics.nextBottom).toBeLessThanOrEqual(metrics.viewportBottom);
+    const metrics = await welcome.evaluate(dialog => {
+      const next = dialog.querySelector("button[type=submit]")!;
+      return {
+        horizontalOverflow: dialog.scrollWidth - dialog.clientWidth,
+        verticalOverflow: dialog.scrollHeight - dialog.clientHeight,
+        nextBottom: next.getBoundingClientRect().bottom,
+        viewportBottom: window.innerHeight,
+      };
+    });
+    expect(metrics.horizontalOverflow).toBe(0);
+    expect(metrics.verticalOverflow).toBe(0);
+    expect(metrics.nextBottom).toBeLessThanOrEqual(metrics.viewportBottom);
 
-  const request = page.waitForRequest("**/rest/v1/rpc/choose_initial_learning_languages_v2");
-  await welcome.getByRole("button", { name: "Continue" }).click();
-  expect((await request).postDataJSON()).toEqual({
-    p_languages: ["it", "nl", "en", "de", "es", "fr"],
-    p_added_languages: ["it"],
+    const request = page.waitForRequest("**/rest/v1/rpc/choose_initial_learning_languages_v2");
+    await welcome.getByRole("button", { name: "Continue" }).click();
+    expect((await request).postDataJSON()).toEqual({
+      p_languages: ["it", "nl", "en", "de", "es", "fr"],
+      p_added_languages: ["it"],
+    });
+    await expect(welcome).toHaveCount(0);
+    const introduction = page.getByRole("dialog", { name: "Welcome to 2000NL!" });
+    await expect(introduction).toBeVisible();
+    await introduction.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("button", { name: "Library", exact: true }).first())
+      .toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { name: "Choose your interface language" })).toHaveCount(0);
   });
-  await expect(welcome).toHaveCount(0);
-  const introduction = page.getByRole("dialog", { name: "Welcome to 2000NL!" });
-  await expect(introduction).toBeVisible();
-  await introduction.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("button", { name: "Library", exact: true }).first())
-    .toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: "Choose your interface language" })).toHaveCount(0);
-});
+}
 
 test("starter guide waits for a successful save and the welcome", async ({ page }) => {
   let confirmed = false;
