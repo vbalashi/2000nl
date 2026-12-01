@@ -16,7 +16,8 @@ vi.mock("@/lib/platform/serverSupabase", () => ({
   getPlatformServiceSupabase: () => ({
     supabase: {
       rpc: (name: string, args: unknown) => {
-        recordLookup(name, args);
+        const override = recordLookup(name, args);
+        if (override) return { abortSignal: async () => override };
         if (name === "assistant_unpractised_v1") return { abortSignal: progressRead };
         return {
           abortSignal: async () => ({
@@ -611,6 +612,26 @@ it("fills an incomplete Dutch A2 estimate with a checked reserve", async () => {
     estimatedA2:1,rows:[{term:"soep",status:"found",candidates:[{entryId:"soup"}]}],
   }});
   expect(recordLookup.mock.calls.map(([,args])=>args.p_query)).toEqual(["onbekend","soep"]);
+});
+
+it.each([10, 3])("selects only available distinct dictionary entries when guesses miss (available: %s)", async count => {
+  catalogRpc.mockReturnValue({abortSignal:async()=>({data:{revision:1,nextCursor:null,collections:[]},error:null})});
+  const words = ["afspraak","boodschap","buurt","sleutel","winkel","betalen","reizen","begrijpen","vergeten","beginnen"].slice(0,count);
+  recordLookup.mockImplementation((_name, args) => ({data:{groups:[{items:args.p_group === "alphabetical" ? words.map((word, i) => ({
+    entry:{id:`id-${i}`,headword:word,summaryDefinition:`Betekenis ${i}`},dictionary:{id:"demo",name:"Demo"},
+  })) : []}]}}));
+  vi.stubGlobal("fetch", vi.fn()
+    .mockResolvedValueOnce(Response.json({choices:[{message:{tool_calls:[{id:"append",function:{name:"prepare_collection_addition",arguments:JSON.stringify({terms:["unknown"],a2Count:10})}}]}}]}))
+    .mockResolvedValueOnce(Response.json({choices:[{message:{content:JSON.stringify({terms:["absent"]})}}]}))
+    .mockResolvedValueOnce(Response.json({choices:[{message:{content:JSON.stringify({terms:[...words, words[0], "invented"]})}}]})));
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {method:"POST",body:JSON.stringify({
+    surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"en",question:"Pick 10 Dutch A2 words for my collection",word:"",definition:""})}));
+  expect(response.status).toBe(200);
+  const rows = (await response.json()).collectionAddition.rows;
+  expect(rows.filter((row: {status:string}) => row.status === "found").map((row: {term:string}) => row.term)).toEqual(words);
+  expect(rows.filter((row: {status:string}) => row.status !== "found")).toHaveLength(count === 10 ? 0 : 1);
+  expect(rows.filter((row: {status:string}) => row.status === "found").every((row: {candidates:unknown[]}) => row.candidates.length === 1)).toBe(true);
+  recordLookup.mockReset();
 });
 
 it.each([false,true])("grounds an example follow-up in the open draft (repeated first proposal: %s)", async repeated => {
