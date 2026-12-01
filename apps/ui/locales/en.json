@@ -1308,12 +1308,15 @@
       "pending": "The result is not available yet. Check again before retrying."
     },
     "learningLanguageWelcome": {
-      "title": "Which language would you like to start with?",
-      "description": "You can change your languages later in Settings → Languages.",
+      "title": "Which languages do you want to learn?",
+      "description": "You can choose more than one.",
       "error": "We couldn’t save your languages. Try again.",
       "confirm": "Continue",
       "saving": "Saving…",
-      "additional": "Other languages (optional)"
+      "addLanguage": "Add another language",
+      "changeStart": "Change",
+      "startWith": "Which one will you start with?",
+      "settingsHint": "You can add other languages later in Settings → Languages."
     },
     "supportFeedback": {
       "title": "Feedback",

@@ -4993,15 +4993,14 @@ test.each([
       ...defaultStartupSnapshot,
       preferences: { ...defaultStartupSnapshot.preferences, preferences: { onboardingLanguage: "en", onboardingCompleted: false } },
     }} />);
-  const welcome = within(await screen.findByRole("dialog", { name: "Which language would you like to start with?" }));
-  const primary = welcome.getByRole("combobox");
-  expect(primary).toHaveValue("nl");
+  const welcome = within(await screen.findByRole("dialog", { name: "Which languages do you want to learn?" }, { timeout: 5000 }));
+  expect(welcome.getByRole("checkbox", { name: "Dutch" })).toBeChecked();
   if (code === "en") {
-    fireEvent.change(primary, { target: { value: "en" } });
-    fireEvent.click(welcome.getByRole("checkbox", { name: "Dutch" }));
+    fireEvent.click(welcome.getByRole("checkbox", { name: "English" }));
+    fireEvent.click(welcome.getByRole("radio", { name: "English" }));
   }
   fireEvent.click(welcome.getByRole("button", { name: "Continue" }));
   await waitFor(() => expect(learnerConfigFixture.confirm).toHaveBeenCalledWith({ p_languages: code === "en" ? ["en", "nl"] : [code] }));
   await waitFor(() => expect(onRequestDestination).toHaveBeenCalledWith(destination));
-  expect(screen.queryByRole("dialog", { name: "Which language would you like to start with?" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: "Which languages do you want to learn?" })).toBeNull();
 });

@@ -2695,8 +2695,8 @@ function TrainingScreenContent({
     </TrainingStartupGate>
       {languageChoices && firstRunAvailable && (
         <LearningLanguageWelcome language={onboardingLang} options={languageChoices} onRetry={learnerConfiguration.retry}
-          onConfirm={async codes => {
-            if (await learnerConfiguration.confirmLanguages(codes)) {
+          onConfirm={async (codes, addedCodes) => {
+            if (await learnerConfiguration.confirmLanguages(codes, addedCodes)) {
               const primary = codes[0];
               setChosenTrainingLanguage({ owner: user.id, code: primary });
               announceStarterLanguageSelection(user.id);

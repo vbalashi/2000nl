@@ -39,6 +39,7 @@
     "@supabase/ssr": "0.8.0",
     "@supabase/supabase-js": "^2.45.0",
     "clsx": "^1.2.1",
+    "country-flag-icons": "1.6.13",
     "lucide-react": "^1.31.0",
     "next": "15.5.28",
     "nodemailer": "10.5.0",

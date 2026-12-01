@@ -1118,8 +1118,8 @@
   "ui.collectionComposition.failed": {"source":"Could not update this collection. Review it and try again.","translationHash":"fdf052e434b193670f4aaaa6318246721a1ace586d5de9d181c1245b10856218"},
   "ui.collectionComposition.storage": {"source":"Could not save the confirmation on this device. Try again.","translationHash":"7d6054becfb24a6e639542cf1a2f3a6e14f799ebb11881cb0011505246522e8e"},
   "ui.collectionComposition.pending": {"source":"The result is not available yet. Check again before retrying.","translationHash":"44e4eb3961f7a947fedd5cce5a0bff29c0a5053f0a93950c42612f572240fdd9"},
-  "ui.learningLanguageWelcome.title": {"source":"Which language would you like to start with?","translationHash":"1553f7583a22b09f91a9681cc7074056fd46524e939568b117a0177eee71a18c"},
-  "ui.learningLanguageWelcome.description": {"source":"You can change your languages later in Settings → Languages.","translationHash":"2e8f932a73718c230552feba43dd43fc1e56b64377d1cc9c837323a67fb86c3e"},
+  "ui.learningLanguageWelcome.title": {"source":"Which languages do you want to learn?","translationHash":"1cb76167724730f7f0c2b800526917115e24f7e9c1e605bb7cb62573b1eca7d1"},
+  "ui.learningLanguageWelcome.description": {"source":"You can choose more than one.","translationHash":"4998d29b2adf63e69bccba9be7e28920f25378cd80866bd879efb0c8b6754f92"},
   "ui.learningLanguageWelcome.error": {"source":"We couldn’t save your languages. Try again.","translationHash":"66ec65de9b36db180d64dc066e028b8058918b3b7ac1e69a970fa0b9532ba1d1"},
   "ui.learningLanguageWelcome.confirm": {"source":"Continue","translationHash":"3bc3807f225b2e66992b91a2092dd23b0c1190fdacfd4a2435bc0b7158b7650e"},
   "ui.learningLanguageWelcome.saving": {"source":"Saving…","translationHash":"0f02d9ec0f505050e203ed63827861abb73d27fffae395a33e64abfe69df69c4"},
@@ -2136,5 +2136,9 @@
   "tour.storageError": {"source":"Could not save your place on this device. The guide can continue, but may not resume after reloading.","translationHash":"7bd679a384ea57461abd2a1b7ed2e234b8e73a3472140ba24e076ca753dfb611"},
   "tour.deviceHint": {"source":"Your place in the guide is saved on this device. Closing tips keeps your collections and learning progress.","translationHash":"10355a908908a510924ca34585e44c7a727328d0c8a259308097da72d36da1f7"},
   "tour.returnTrainingTitle": {"source":"Open Training","translationHash":"ec9a6809e78dfdcea796ae25e5ab3e9a7022a8f310b785db6507dba23ca6a274"},
-  "tour.returnTrainingBody": {"source":"Return to Training using the highlighted navigation button.","translationHash":"00bdd9e058f5e7e48360ef7857f74d18f743f748d231e84cf8c233c088af44f5"}
+  "tour.returnTrainingBody": {"source":"Return to Training using the highlighted navigation button.","translationHash":"00bdd9e058f5e7e48360ef7857f74d18f743f748d231e84cf8c233c088af44f5"},
+  "ui.learningLanguageWelcome.addLanguage": {"source":"Add another language","translationHash":"1d8da6b0b1cf81423d62836c5a9af96421b3483f0fc24b07f09116d72f002dec"},
+  "ui.learningLanguageWelcome.changeStart": {"source":"Change","translationHash":"42e37604b638b62790fde6210fe9af90567961220206ec36e2739e075c85a7ae"},
+  "ui.learningLanguageWelcome.startWith": {"source":"Which one will you start with?","translationHash":"91224bc2912f3d9d7f06f08e994f95bf306c118bec28f4c66f122213709336c6"},
+  "ui.learningLanguageWelcome.settingsHint": {"source":"You can add other languages later in Settings → Languages.","translationHash":"ae9ee000ebc5fca87b2e89fe7e4ff3606842b43c2cb4b62d82a10e4cc712cea5"}
 }

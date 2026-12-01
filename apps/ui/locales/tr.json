@@ -1308,12 +1308,15 @@
       "pending": "Sonuç henüz hazır değil. Yeniden denemeden önce tekrar kontrol edin."
     },
     "learningLanguageWelcome": {
-      "title": "Hangi dille başlamak istersiniz?",
-      "description": "Dillerinizi daha sonra Ayarlar → Diller bölümünden değiştirebilirsiniz.",
+      "title": "Hangi dilleri öğrenmek istersiniz?",
+      "description": "Birden fazla dil seçebilirsiniz.",
       "error": "Dilleriniz kaydedilemedi. Yeniden deneyin.",
       "confirm": "Devam et",
       "saving": "Kaydediliyor…",
-      "additional": "Diğer diller (isteğe bağlı)"
+      "addLanguage": "Başka bir dil ekle",
+      "changeStart": "Değiştir",
+      "startWith": "Hangi dille başlayalım?",
+      "settingsHint": "Daha sonra Ayarlar → Diller bölümünden başka diller ekleyebilirsiniz."
     },
     "supportFeedback": {
       "title": "Geri bildirim",

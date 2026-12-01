@@ -1308,12 +1308,15 @@
       "pending": "El resultado aún no está disponible. Compruébalo antes de volver a intentarlo."
     },
     "learningLanguageWelcome": {
-      "title": "¿Con qué idioma quieres empezar?",
-      "description": "Podrás cambiar tus idiomas más adelante en Ajustes → Idiomas.",
+      "title": "¿Qué idiomas quieres aprender?",
+      "description": "Puedes elegir más de un idioma.",
       "error": "No pudimos guardar tus idiomas. Vuelve a intentarlo.",
       "confirm": "Continuar",
       "saving": "Guardando…",
-      "additional": "Otros idiomas (opcional)"
+      "addLanguage": "Añadir otro idioma",
+      "changeStart": "Cambiar",
+      "startWith": "¿Con cuál quieres empezar?",
+      "settingsHint": "Puedes añadir otros idiomas más adelante en Ajustes → Idiomas."
     },
     "supportFeedback": {
       "title": "Comentarios",

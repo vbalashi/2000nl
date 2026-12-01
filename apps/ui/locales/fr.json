@@ -1308,12 +1308,15 @@
       "pending": "Le résultat est encore indisponible. Vérifiez à nouveau avant de réessayer."
     },
     "learningLanguageWelcome": {
-      "title": "Par quelle langue souhaitez-vous commencer ?",
-      "description": "Vous pourrez modifier vos langues dans Paramètres → Langues.",
+      "title": "Quelles langues souhaitez-vous apprendre ?",
+      "description": "Vous pouvez choisir plusieurs langues.",
       "error": "Impossible d’enregistrer vos langues. Réessayez.",
       "confirm": "Continuer",
       "saving": "Enregistrement…",
-      "additional": "Autres langues (facultatif)"
+      "addLanguage": "Ajouter une autre langue",
+      "changeStart": "Modifier",
+      "startWith": "Par laquelle souhaitez-vous commencer ?",
+      "settingsHint": "Vous pourrez ajouter d’autres langues dans Paramètres → Langues."
     },
     "supportFeedback": {
       "title": "Commentaires",

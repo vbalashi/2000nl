@@ -1308,12 +1308,15 @@
       "pending": "ውጽኢት ገና ኣይርከብን። ደጊምካ ቅድሚ ምፍታን ፈትሽ።"
     },
     "learningLanguageWelcome": {
-      "title": "በየናይ ቋንቋ ክትጅምር ትደሊ፧",
-      "description": "ጸኒሕካ ኣብ ቅጥዕታት → ቋንቋታት ቋንቋታትካ ክትቅይር ትኽእል።",
+      "title": "ኣየኖት ቋንቋታት ክትመሃር ትደሊ፧",
+      "description": "ልዕሊ ሓደ ቋንቋ ክትመርጽ ትኽእል።",
       "error": "ቋንቋታትካ ክዕቀቡ ኣይከኣሉን። ደጊምካ ፈትን።",
       "confirm": "ቀጽል",
       "saving": "ይዕቀብ ኣሎ…",
-      "additional": "ካልኦት ቋንቋታት (እንተ ደሊኻ)"
+      "addLanguage": "ካልእ ቋንቋ ወስኽ",
+      "changeStart": "ቀይር",
+      "startWith": "በየናይ ቋንቋ ክትጅምር ትደሊ፧",
+      "settingsHint": "ጸኒሕካ ኣብ ቅጥዕታት → ቋንቋታት ካልኦት ቋንቋታት ክትውስኽ ትኽእል።"
     },
     "supportFeedback": {
       "title": "ርእይቶ",
