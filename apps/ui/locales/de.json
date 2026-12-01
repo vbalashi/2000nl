@@ -2399,6 +2399,7 @@
   "tour": {
     "welcomeTitle": "Willkommen bei 2000NL!",
     "welcomeBody": "Entdecke die App und lerne die Sprache, die du ausgewählt hast.",
+    "noStarterBody": "Für diese Sprache gibt es noch kein Einstiegstraining. Öffne die Bibliothek, um eigene Wörter hinzuzufügen, oder wähle eine andere Lernsprache.",
     "progress": "EINFÜHRUNG · {step} VON {total}",
     "close": "Einführung schließen",
     "continue": "Fortfahren",

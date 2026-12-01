@@ -2142,5 +2142,6 @@
   "ui.learningLanguageWelcome.startWith": {"source":"Which one will you start with?","translationHash":"231ef89481dfaf2857e4420a4720d001e97488391c100a36c61c835a0ac9cbbb"},
   "ui.learningLanguageWelcome.settingsHint": {"source":"You can add other languages later in Settings → Languages.","translationHash":"a705091d71028eb5b24eb4683f0d7a518ccfd064549394e0626de27fd2855560"},
   "tour.welcomeTitle": {"source":"Welcome to 2000NL!","translationHash":"5da22d8b024bb7f79a7404425ec8c68fa8a9064c90464ba9a09bdb814bd010ac"},
-  "tour.welcomeBody": {"source":"Explore the app and start learning the language you chose.","translationHash":"06deeb442dc25eb9886263196868ac53fee5e4fdf647a2f9c9088a52a694ede5"}
+  "tour.welcomeBody": {"source":"Explore the app and start learning the language you chose.","translationHash":"06deeb442dc25eb9886263196868ac53fee5e4fdf647a2f9c9088a52a694ede5"},
+  "tour.noStarterBody": {"source":"There is no starter training for this language yet. Open Library to add your own words, or choose another learning language.","translationHash":"b5ed8aece6d116701b5c559996212eb7c5be674e4ab422c4c43d29a2782799a3"}
 }

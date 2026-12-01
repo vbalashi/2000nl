@@ -2315,6 +2315,11 @@ function TrainingScreenContent({
     if(['collections','stats'].includes(topic)&&step===0)setOnboardingSearch({key:crypto.randomUUID(),query:currentWord?.headword??(currentTrainingLanguage==='nl'?'bank':'')});
   };
   const pauseOnboarding=()=>{setOnboardingNavigation(value=>value+1);setOnboardingSection('onboarding');onRequestDestination('settings');};
+  const openLearningLanguages = () => {
+    setOnboardingNavigation(value => value + 1);
+    setOnboardingSection("languages");
+    onRequestDestination("settings");
+  };
   const firstRunAvailable = !initialPreferences.preferences.onboardingCompleted &&
     sessionResumeResolved && !invitationCode && !hasResumableSession && !runSelection &&
     !navigationBlocked && !wordId && accountMaterial?.status !== "loading";
@@ -2384,6 +2389,8 @@ function TrainingScreenContent({
             trainingLanguageOptions={trainingLanguageOptions}
             trainingLanguageLoading={!trainingLanguagesResolved || !listHydrated || hydratedLanguage !== currentTrainingLanguage}
             onTrainingLanguageChange={handleTrainingLanguageChange}
+            onManageLanguages={openLearningLanguages}
+            onOpenLibrary={() => onRequestDestination("library")}
             interfaceLanguage={onboardingLang}
             translationTargetLanguageCode={translationLang === "off" ? null : translationLang}
             status={trainingPilot.status}
@@ -2718,7 +2725,11 @@ function TrainingScreenContent({
           }} />
       )}
       {firstRunConfirmation?.status === "welcoming" && (
-        <FirstRunWelcome language={onboardingLang} onContinue={() => {
+        <FirstRunWelcome language={onboardingLang} onManageLanguages={accountMaterial?.status === "ready" &&
+          !hasTrainingMaterial(firstRunConfirmation.code) ? () => {
+            setLanguageConfirmation(undefined);
+            openLearningLanguages();
+          } : undefined} onContinue={() => {
           setLanguageConfirmation(undefined);
           if (!hasTrainingMaterial(firstRunConfirmation.code)) onRequestDestination("library");
         }} />

@@ -3,6 +3,7 @@ import { isStarterPendingForLanguage } from "@/lib/training/setups/model";
 import React, {useEffect,useState} from "react";
 import {localizedField} from "@/lib/i18n/catalog";
 import {TrainingOverview, type TrainingOverviewItem,type TrainingOverviewAvailability} from "@/components/practice/TrainingOverview";
+import type { TrainingRecoveryOptions } from "@/components/practice/TrainingRecoveryLanguages";
 import {ProductionArticleReading} from "@/components/practice/article/ProductionArticleReading";
 import type {OnboardingLanguage} from "@/lib/onboardingI18n";
 import {getUiMessages} from "@/lib/uiMessages";
@@ -22,6 +23,8 @@ type Props={
  snapshot:TrainingSetupsSnapshot; accountStatus:"idle"|"loading"|"ready"|"error";
  initialDraft:TrainingSetupDraft; ownedSession?:OwnedTrainingOverviewSession; activeSessionLabel?:string;
  launchPending?:boolean; pending:boolean; ready:boolean; continueDisabled:boolean;
+ sourcesSettled?:boolean; onManageLanguages?:()=>void; onOpenLibrary?:()=>void;
+ recoveryOptions?:TrainingRecoveryOptions;
  materialUnavailable:string; partialMaterialNotice:string; setupUnavailable:string; translationUnavailable:string; translationLanguage:string|null|undefined;
  onSelect:(training:SavedTraining,action:"edit"|"edit-session"|"load"|"launch")=>void;
  onCreate:()=>void; onEditCurrentSession?:()=>void; onDefaultLaunch:()=>void; onContinue:()=>void; onRetry:()=>void;
@@ -55,6 +58,7 @@ export function AccountTrainingOverview(p:Props){
   return {sourceKind,sourceLabel,draftKey:JSON.stringify([training.languageCode,canonicalDraft(training.draft)]),id:training.id,name:training.name,language:language(training.languageCode),...metadata,accessibleSummary:[language(training.languageCode),sourceLabel,metadata.accessibleDescription].join(' · '),
    cardFilter:training.draft.cardFilter,completedToday:null,meaningCount:null,notice:partial?p.partialMaterialNotice:undefined,sessionSize:size==="all-due-today"?copy.allDue:size,
    canLaunch:!sentencePaused&&p.ready&&!p.pending&&languageAvailable&&materialAvailable&&supported&&translationAvailable,
+   needsMaterial:p.sourcesSettled&&(!languageAvailable||!materialAvailable),
    unavailableReason:sentencePaused?copy.sentencePaused:!languageAvailable?p.materialUnavailable:!materialAvailable?p.materialUnavailable:!supported?p.setupUnavailable:!translationAvailable?p.translationUnavailable:undefined};
  };
  const defaultTraining:SavedTraining={id:"current-setup",name:material(p.initialDraft)||copy.mainTraining,languageCode:p.languageCode,draft:p.initialDraft};
@@ -73,6 +77,7 @@ export function AccountTrainingOverview(p:Props){
  };
  return <div className={s.viewport}><div className={s.reading}><ProductionArticleReading>
   <TrainingOverview launchPending={p.launchPending} interfaceLanguage={p.interfaceLanguage}
+   onManageLanguages={p.onManageLanguages} onOpenLibrary={p.onOpenLibrary} recoveryOptions={p.recoveryOptions}
    state={p.accountStatus==="error"?{status:"error",message:accountCopy.loadFailed}:p.accountStatus!=="ready"?{status:"loading"}:{status:"ready",trainings:items,availability:p.availability,mainId:selectedId??defaultTraining.id,emptyTraining:p.emptyTraining,
     resume:p.ownedSession?{sessionId:p.ownedSession.id,trainingId:savedSessionTraining?.id??sessionTraining.id,completed:p.ownedSession.completed,total:p.ownedSession.total,training:{...item(sessionTraining),id:savedSessionTraining?.id??sessionTraining.id,canLaunch:!p.continueDisabled}}:undefined}}
    onAvailabilityRetry={p.onAvailabilityRetry} onSelect={id=>select(id,"load")} onEarlyReview={p.onEarlyReview?id=>{const selectedTraining=trainings.find(training=>training.id===id)??(id===defaultTraining.id?defaultTraining:undefined);if(selectedTraining)p.onEarlyReview?.(selectedTraining);}:undefined} onLaunch={id=>select(id,"launch")} onEdit={(id,section)=>select(id,section==="session"?"edit-session":"edit")} onCreate={p.onCreate} onRetry={p.onRetry} onResume={p.onContinue}/>

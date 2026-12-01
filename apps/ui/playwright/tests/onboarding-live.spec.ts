@@ -1,6 +1,7 @@
 import {expect,test,type Locator} from '@playwright/test';
 import {tourCopy,tourFlows} from '../../lib/onboarding/model';
 import {setupAuthenticatedTrainingAttributionPage} from '../support/trainingAttributionHarness';
+import {buildFakeSupabaseSession,installSupabaseSession} from '../utils/supabaseTestSession';
 
 async function expectTourActionAccessible(guide:Locator,action:Locator){
  await expect.poll(async()=>{
@@ -33,6 +34,42 @@ test('existing learner keeps the ordinary overview and can start onboarding from
  await page.locator('[data-tour="settings-button"]').click();
  await page.getByRole('button',{name:'Start again',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Choose your interface language'})).toBeVisible();
+});
+
+test("the guide pauses at a missing training source and opens learning languages", async ({ page }) => {
+  await setupAuthenticatedTrainingAttributionPage(page, 0, {
+    devTestLogin: false,
+    deferNavigation: true,
+    visualProfile: "answer",
+    settingsOverrides: { preferences: { onboardingCompleted: false, onboardingLanguage: "en" } },
+  });
+  await page.route("**/api/training/setups", route => route.fulfill({
+    json: { revision: 1, document: { schemaVersion: 1, mainTrainingId: "starter", trainings: [{
+      id: "starter", name: "Dilum 100", languageCode: "nl",
+      draft: {
+        family: "meaning", scenarioId: "understanding", modes: ["word-to-definition"],
+        cardFilter: "both", materialMode: "collection", listValue: "curated:removed-list",
+        newReviewRatio: 2, dateWindow: "all", sourceValue: "all", sessionSize: 10,
+      },
+    }] } },
+  }));
+  await installSupabaseSession(page, buildFakeSupabaseSession({
+    id: "training-attribution-user", email: "test@2000nl.test",
+  }));
+  await page.goto("/");
+
+  const guide = page.locator('[data-training-hotkeys-suspended="true"]');
+  await expect(guide).toContainText("1 / 10");
+  await guide.getByRole("button", { name: "Continue", exact: true }).click();
+  await guide.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.locator('[data-onboarding="nav-training"]:visible').click();
+
+  const blocked = page.locator('[data-onboarding="launch-unavailable"]');
+  await expect(blocked).toContainText("Selected material is unavailable");
+  await expect(guide).toHaveCount(0);
+  await expect(blocked.getByRole("button", { name: "Library", exact: true })).toBeEnabled();
+  await blocked.getByRole("button", { name: "Learning languages" }).click();
+  await expect(page.getByRole("heading", { name: "Learning languages" })).toBeVisible();
 });
 
 test('guide stays within mobile safe areas and remains scrollable on a short viewport',async({page})=>{

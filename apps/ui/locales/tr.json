@@ -2399,6 +2399,7 @@
   "tour": {
     "welcomeTitle": "2000NL’ye hoş geldiniz!",
     "welcomeBody": "Uygulamayı keşfedin ve seçtiğiniz dili öğrenmeye başlayın.",
+    "noStarterBody": "Bu dil için henüz başlangıç alıştırması yok. Kendi kelimelerinizi eklemek için kütüphaneyi açın veya öğrenmek için başka bir dil seçin.",
     "progress": "TANITIM · {step} / {total}",
     "close": "Tanıtımı kapat",
     "continue": "Devam et",

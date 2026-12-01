@@ -10,8 +10,9 @@ imports neither its controllers, fixture cards nor preview storage.
 - When a new learner has a pending learning-language offer, first use starts with
   the language grid. The grid uses the saved or detected interface language and
   provides an interface-language selector. A successful account save opens a welcome message. Continue
-  starts the training guide when the chosen language has eligible training material
-  and opens Library otherwise.
+  starts the training guide when the chosen language has eligible training material.
+  Without starter material, the welcome explains the situation and offers Library
+  and Learning languages.
 - The guide uses the saved supported interface language (English fallback).
   Language controls write the existing account preferences and translate the tour
   immediately. Learners can choose their translation language independently and
@@ -36,6 +37,9 @@ imports neither its controllers, fixture cards nor preview storage.
   no fabricated code or auto-acceptance in the application. The normal backend
   rollout/permission fences remain authoritative.
 - Missing/disabled targets expose pause/restart recovery after a bounded wait.
+  A training with a confirmed missing source pauses the guide at the launch step
+  and shows Library and Learning languages. The training screen also offers a
+  direct switch when another active language has training material.
   Native dialogs and popover menus keep their usual close/confirmation behavior.
   Pausing closes transient panels using their existing dismiss callbacks; resume
   reopens them through the real control. Unsaved mounted training drafts stay owned

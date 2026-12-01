@@ -81,6 +81,8 @@ type Props = {
   trainingLanguageOptions?: TrainingSetupOption[];
   trainingLanguageLoading?: boolean;
   onTrainingLanguageChange?: (language: string) => void;
+  onManageLanguages?: () => void;
+  onOpenLibrary?: () => void;
   interfaceLanguage: OnboardingLanguage;
   translationTargetLanguageCode?: string | null;
   status: TrainingPilotStatus;
@@ -134,6 +136,8 @@ export function TrainingTodaySetup({
   trainingLanguageOptions: readableLanguageOptions = [{ value: "nl", label: languageAutonym("nl") }],
   trainingLanguageLoading = false,
   onTrainingLanguageChange,
+  onManageLanguages,
+  onOpenLibrary,
   interfaceLanguage,
   translationTargetLanguageCode,
   status,
@@ -448,12 +452,23 @@ export function TrainingTodaySetup({
     setScreen("setup");
   }, [materialIntent, onMaterialIntentConsumed, userId, material.status, trainingLanguageOptions, trainingLanguageCode, trainingLanguageLoading, pendingLanguage, onTrainingLanguageChange, initialDraft, t.materialUnavailable,hasOwnedSession,screen,ownedSession?.draft,selectedTraining?.draft,draft]);
 
+  const recoveryOptions = onTrainingLanguageChange && accountMaterial?.status === "ready" ? {
+    languages: trainingLanguageOptions.filter(option => option.value !== trainingLanguageCode &&
+      accountMaterial.catalog.some(item => item.code === option.value && item.hasTrainingEligibleLists)),
+    onChoose: onTrainingLanguageChange,
+  } : undefined;
+
   if (screen === "today" && status !== "ready") {
     if (status === "empty" || status === "first-use") {
+      const noMaterial = material.status === "ready" && !trainingLanguageLoading && !dictionariesLoading &&
+        (!material.currentLanguageAllowed || (!lists.some(list => !list.disabled) && !dictionaries.length));
       return <TrainingSetupEmptyState
         interfaceLanguage={interfaceLanguage}
         status={status}
         onSetUp={openSetup}
+        materialRecovery={noMaterial && onManageLanguages && onOpenLibrary
+          ? { onManageLanguages, onOpenLibrary } : undefined}
+        recoveryOptions={recoveryOptions}
       />;
     }
     if (startupPresentationManaged) return null;
@@ -467,6 +482,8 @@ export function TrainingTodaySetup({
   if (screen === "today") {
     return <TrainingScreenTransition screen="today"><AccountTrainingOverview availability={availability} onAvailabilityRetry={availabilityResult.reload} selectedTrainingId={selectedTrainingId} ownerId={userId} emptyTraining={emptyTraining} onEarlyReview={training=>void requestStart({...training.draft,cardFilter:"review"},training.name,{...(training.id === "current-setup" ? {} : {trainingId:training.id}),reviewTiming:"early"})} interfaceLanguage={interfaceLanguage} languageCode={trainingLanguageCode??"nl"}
       languageOptions={trainingLanguageOptions} lists={lists} dictionaries={dictionaries} scenarios={scenarios}
+      sourcesSettled={material.status==="ready"&&!trainingLanguageLoading&&!dictionariesLoading}
+      onManageLanguages={onManageLanguages} onOpenLibrary={onOpenLibrary} recoveryOptions={recoveryOptions}
       snapshot={account.snapshot} accountStatus={account.status} initialDraft={initialDraft}
       ownedSession={hasOwnedSession?ownedSession:undefined} activeSessionLabel={activeSessionLabel}
       launchPending={startPending} pending={startPending||scenarioLoading||Boolean(selectedIntent)} ready={!startBlocked&&!trainingLanguageLoading}

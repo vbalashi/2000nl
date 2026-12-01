@@ -14,6 +14,7 @@ import type {TrainingMode} from "@/lib/types";
 import {AddAction} from "./ui/AddAction";
 import {ChevronDown,ChevronUp,Play,Plus,ListOrdered,BookOpen,Layers,Share2} from "lucide-react";
 import {IconAction} from "./ui/IconAction";
+import { TrainingRecoveryLanguages, type TrainingRecoveryOptions } from "./TrainingRecoveryLanguages";
 import type {OnboardingLanguage} from "@/lib/onboardingI18n";
 import {formatUiMessage,getUiMessages} from "@/lib/uiMessages";
 import s from "./trainingOverview.module.css";
@@ -22,7 +23,7 @@ import s from "./trainingOverview.module.css";
 export type TrainingOverviewItem={
  id:string;name:string;language:string;description:string;summary:string;sourceKind?:"dictionary"|"collection"|"shared";sourceLabel?:string;accessibleDescription?:string;accessibleSummary?:string;directionLabel?:string;directionModes?:readonly TrainingMode[];frequencyProfile?:FrequencyProfile;frequencyLabel?:string;meaningLabel?:string;meaningLimit?:number|"all";sessionLimitLabel?:string;sessionLimitValue?:number;mixSelectionLabel?:string;mixAccessibleLabel?:string;mixFilter?:"new"|"review"|"both";mixRatio?:number;
  completedToday:number|null;meaningCount:number|null;sessionSize:number|string;cardFilter?:"new"|"review"|"both";
- draftKey?:string;saved?:boolean;canLaunch:boolean;unavailableReason?:string;notice?:string;
+ draftKey?:string;saved?:boolean;canLaunch:boolean;unavailableReason?:string;needsMaterial?:boolean;notice?:string;
 };
 export type TrainingOverviewAvailability={trainingId:string;status:"loading"|"ready"|"error";dueToday:number|null;totalReviews:number|null;stillNew:number|null;message?:string};
 export type TrainingOverviewState=
@@ -33,6 +34,8 @@ export type TrainingOverviewProps={
  state:TrainingOverviewState;launchPending?:boolean;interfaceLanguage?:OnboardingLanguage;
  onSelect?:(id:string)=>void;onLaunch:(id:string)=>void;onResume:(sessionId:string)=>void;
  onAvailabilityRetry?:()=>void;onEarlyReview?:(id:string)=>void;onEdit:(id:string,section?:"session")=>void;onCreate:()=>void;onRetry:()=>void;
+ onManageLanguages?:()=>void;onOpenLibrary?:()=>void;
+ recoveryOptions?:TrainingRecoveryOptions;
 };
 function SourceKindIcon({kind}:{kind:"dictionary"|"collection"|"shared"}){const Icon=kind==="dictionary"?BookOpen:kind==="shared"?Share2:Layers;return <Icon size={14} aria-hidden="true"/>;}
 function OverviewSummary({item,text,accessibleText}:{item:TrainingOverviewItem;text:string;accessibleText?:string}){
@@ -49,7 +52,7 @@ function OverviewSummary({item,text,accessibleText}:{item:TrainingOverviewItem;t
 function EditGlyph(){return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M9 3v6M15 15v6"/></svg>;}
 function LoadGlyph(){return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18m-9 9V12m-3 3 3-3 3 3"/></svg>;}
 function SelectedGlyph(){return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>;}
-export function TrainingOverview({state:incomingState,launchPending=false,interfaceLanguage="en",onSelect,onLaunch,onResume,onEdit,onCreate,onRetry,onEarlyReview,onAvailabilityRetry}:TrainingOverviewProps){
+export function TrainingOverview({state:incomingState,launchPending=false,interfaceLanguage="en",onSelect,onLaunch,onResume,onEdit,onCreate,onRetry,onEarlyReview,onAvailabilityRetry,onManageLanguages,onOpenLibrary,recoveryOptions}:TrainingOverviewProps){
  const reasonId=React.useId();
  // Accepted session data must not replace the launch hero during preparation.
  const settledState=useRef(incomingState);
@@ -57,6 +60,7 @@ export function TrainingOverview({state:incomingState,launchPending=false,interf
  const state=launchPending?settledState.current:incomingState;
  const copy=getUiMessages(interfaceLanguage).trainingOverview;
  const navigation=getUiMessages(interfaceLanguage).navigation;
+ const settings=getUiMessages(interfaceLanguage).settings;
  const list=useRef<HTMLDivElement>(null);
  const [more,setMore]=useState(false);
  const [above,setAbove]=useState(false);
@@ -72,6 +76,7 @@ export function TrainingOverview({state:incomingState,launchPending=false,interf
  const resumable=state.resume&&canContinueTrainingSession({completedActions:state.resume.completed,plannedTotal:state.resume.total})?state.resume:undefined;
  const main=resumable?.training??state.trainings.find(item=>item.id===(resumable?.trainingId||state.mainId));
  const resume=main&&resumable?.trainingId===main.id?resumable:undefined;
+ const recoverMaterial=!resume&&main?.needsMaterial&&onManageLanguages&&onOpenLibrary;
  const empty=main&&state.emptyTraining?.trainingId===main.id&&(!state.emptyTraining.draftKey||state.emptyTraining.draftKey===main.draftKey)?state.emptyTraining:undefined;
  const availability=main&&state.availability?.trainingId===main.id?state.availability:undefined;
  const total=resume?.total??null;
@@ -93,15 +98,22 @@ export function TrainingOverview({state:incomingState,launchPending=false,interf
   {main?<section className={s.hero} data-recipe="selected" data-resuming={resume ? "true" : undefined} aria-label={resume?copy.currentTraining:copy.mainTraining}>
    <div className={s.heroTop}><span className={s.eyebrow}>{main.language}{main.sourceKind&&<span className={s.sourceIcon} role="img" aria-label={main.sourceLabel} title={main.sourceLabel}><SourceKindIcon kind={main.sourceKind}/></span>}{resume?` · ${copy.inProgress}`:""}</span><IconAction className={s.icon} label={formatUiMessage(copy.edit,{name:main.name})} onClick={()=>onEdit(main.id)}><EditGlyph/></IconAction></div>
    <div className={s.heroIntro}><h2 title={main.name}>{main.name}</h2><p className={s.description} title={main.accessibleDescription??main.description}><OverviewSummary item={main} text={main.description} accessibleText={main.accessibleDescription}/></p></div>
-   <dl className={s.numbers} aria-busy={pending} style={{"--metrics-count":metrics.length} as React.CSSProperties}>{metrics.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{pending?<span className={s.pulse} aria-label={copy.loading}/>:<span key={`${main.id}:${value}`} className={s.count}>{value??"—"}</span>}</dd></div>)}</dl>
+   {!recoverMaterial&&<dl className={s.numbers} aria-busy={pending} style={{"--metrics-count":metrics.length} as React.CSSProperties}>{metrics.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{pending?<span className={s.pulse} aria-label={copy.loading}/>:<span key={`${main.id}:${value}`} className={s.count}>{value??"—"}</span>}</dd></div>)}</dl>}
    {resume&&total!==null&&total>0&&<div className={s.progress} role="progressbar" aria-label={copy.sessionProgress} aria-valuemin={0} aria-valuemax={total} aria-valuenow={completed}><span style={{width:`${completed/total*100}%`}}/></div>}
    {!resume&&availability?.status==="error"&&<p className={s.emptyMessage} role="status">{availability.message??copy.availabilityFailed}{onAvailabilityRetry&&<button className={s.retry} onClick={onAvailabilityRetry}>{copy.retry}</button>}</p>}
-   <div className={s.heroActions} title={emptyMessage}>{includeNew?<button type="button" className={s.start} disabled={launchPending} onClick={()=>onEdit(main.id,"session")}>{copy.adjustMix}</button>:readyEarly?<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} onClick={()=>onEarlyReview?.(main.id)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>:readyEdit?emptyAction:empty&&!known?onEarlyReview&&empty.canReviewAhead?<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} onClick={()=>onEarlyReview(main.id)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>:emptyAction:<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} data-onboarding="launch" onClick={()=>resume?onResume(resume.sessionId):onLaunch(main.id)}><Play size={16} fill="currentColor"/>{resume?copy.continue:copy.start}</button>}
+   {recoverMaterial ? <div className={s.materialRecovery} data-onboarding="launch-unavailable">
+    <p className={s.description} role="status">{main.unavailableReason}</p>
+    <div className={s.heroActions}>
+     <button type="button" className={s.start} onClick={onManageLanguages}>{settings.learningLanguages}</button>
+     <button type="button" className={s.retry} onClick={onOpenLibrary}>{navigation.library}</button>
+    </div>
+    <TrainingRecoveryLanguages language={interfaceLanguage} options={recoveryOptions}/>
+   </div> : <div className={s.heroActions} title={emptyMessage}>{includeNew?<button type="button" className={s.start} disabled={launchPending} onClick={()=>onEdit(main.id,"session")}>{copy.adjustMix}</button>:readyEarly?<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} onClick={()=>onEarlyReview?.(main.id)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>:readyEdit?emptyAction:empty&&!known?onEarlyReview&&empty.canReviewAhead?<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} onClick={()=>onEarlyReview(main.id)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>:emptyAction:<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} data-onboarding="launch" onClick={()=>resume?onResume(resume.sessionId):onLaunch(main.id)}><Play size={16} fill="currentColor"/>{resume?copy.continue:copy.start}</button>}
     {emptyMessage&&<p id={reasonId} className={s.srOnly} role="status">{emptyMessage}</p>}
     {includeNew&&readyEarly&&<button type="button" className={s.retry} disabled={launchPending||!main.canLaunch} onClick={()=>onEarlyReview?.(main.id)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>}
-   </div>
+   </div>}
    {main.notice&&<p className={s.description} role="status">{main.notice}</p>}
-   {!main.canLaunch&&main.unavailableReason&&<p className={s.description} role="status">{main.unavailableReason}</p>}
+   {!recoverMaterial&&!main.canLaunch&&main.unavailableReason&&<p className={s.description} role="status">{main.unavailableReason}</p>}
   </section>:!state.trainings.length?<section className={s.hero}><h2>{copy.firstTraining}</h2><button type="button" className={s.start} data-onboarding="create-training" onClick={onCreate}><Plus size={16}/>{copy.create}</button></section>:null}
   <section className={s.saved} aria-label={copy.saved}>
    <div className={s.savedHeading}><h2>{copy.saved}</h2><span data-onboarding="create-training"><AddAction onClick={onCreate}>{copy.create}</AddAction></span></div>

@@ -96,7 +96,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }
     await expect(welcome).toHaveCount(0);
     const introduction = page.getByRole("dialog", { name: "Welcome to 2000NL!" });
     await expect(introduction).toBeVisible();
-    await introduction.getByRole("button", { name: "Continue" }).click();
+    await expect(introduction).toContainText("There is no starter training for this language yet.");
+    await expect(introduction.getByRole("button", { name: "Learning languages" })).toBeVisible();
+    await introduction.getByRole("button", { name: "Library" }).click();
     await expect(page.getByRole("button", { name: "Library", exact: true }).first())
       .toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: "Choose your interface language" })).toHaveCount(0);

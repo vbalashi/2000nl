@@ -32,7 +32,8 @@ function useTour(userId:string,autoStart:boolean,language:OnboardingLanguage,por
  useEffect(()=>{if(!ready||!record)return;try{localStorage.setItem(tourStorageKey(userId),JSON.stringify(record));setSaveError(false);}catch{setSaveError(true);}},[record,ready,userId]);
  const start=useCallback((topic:TourTopic,remaining:TourTopic[]=[])=>{const prev=recordRef.current;const next:TourRecord={version:1,topic,step:0,status:'paused',remaining,coreCompleted:prev?.coreCompleted??!autoStart,completedTopics:prev?.completedTopics??(prev?.status==='complete'?[prev.topic]:[])};requested.current=false;setRecord(next);setPending(next);},[autoStart]);
  useEffect(()=>{if(ready&&!record&&autoStart&&!autoStarted.current){autoStarted.current=true;start('core');}},[ready,record,autoStart,start]);
- const pause=useCallback(()=>{setPending(null);requested.current=false;window.dispatchEvent(new Event(ONBOARDING_PAUSE));setRecord(prev=>prev?{...prev,status:'paused',step:pausePoint(prev)}:prev);portRef.current.pause();},[]);
+ const suspend=useCallback(()=>{setPending(null);requested.current=false;window.dispatchEvent(new Event(ONBOARDING_PAUSE));setRecord(prev=>prev?{...prev,status:'paused',step:pausePoint(prev)}:prev);},[]);
+ const pause=useCallback(()=>{suspend();portRef.current.pause();},[suspend]);
  const advance=useCallback(()=>{setRecord(prev=>{if(!prev||prev.status!=='running')return prev;const last=prev.step===tourFlows[prev.topic].length-1;const selected=prev.topic==='collections'&&tourFlows[prev.topic][prev.step].id==='membership'?document.querySelector<HTMLInputElement>('[data-onboarding=member-option]:checked')?.value:undefined;return {...prev,...(selected?{collectionId:selected}:{}),step:last?prev.step:prev.step+1,status:last?'complete':'running',coreCompleted:prev.coreCompleted||last&&prev.topic==='core',completedTopics:last?Array.from(new Set([...(prev.completedTopics??[]),prev.topic])):prev.completedTopics};});},[]);
  useEffect(()=>{if(record?.status==='running')portRef.current.enter?.(record.topic,record.step);},[record]);
  useEffect(()=>{if(record?.status==='complete'&&!wasCompleted.current){wasCompleted.current=true;window.dispatchEvent(new Event(ONBOARDING_PAUSE));const showNextScreen=record.topic==='core'&&portRef.current.completeCore();if(record.remaining?.length){const [next,...rest]=record.remaining;start(next,rest);}else if(!showNextScreen)portRef.current.pause();}else if(record&&record.status!=='complete')wasCompleted.current=false;},[record,start]);
@@ -40,7 +41,7 @@ function useTour(userId:string,autoStart:boolean,language:OnboardingLanguage,por
  useEffect(()=>{if(!pending)return;if(port.canNavigate===false){requested.current=false;return;}if(!requested.current){requested.current=true;port.prepare(pending.topic,pending.step);}if(!port.isPrepared||port.isPrepared(pending.topic,pending.step)){setRecord({...pending,status:'running'});setPending(null);}},[pending,port]);
  const previousDestination=useRef(port.destination);
  useEffect(()=>{const previous=previousDestination.current;previousDestination.current=port.destination;if(previous!==undefined&&previous!==port.destination&&record?.status==='running'&&port.interrupted?.(record.topic,record.step))pause();},[record,port.destination,port.interrupted,pause]);
- return {record,ready,saveError,start,pause,advance,resume,copy,language};
+ return {record,ready,saveError,start,pause,suspend,advance,resume,copy,language};
 }
 export function OnboardingProvider({userId,autoStart,language,port,children}:{userId:string;autoStart:boolean;language:OnboardingLanguage;port:TourPort;children:React.ReactNode}){
  const tour=useTour(userId,autoStart,language,port);return <TourContext.Provider value={tour}>{children}<TourOverlay/></TourContext.Provider>;
@@ -99,7 +100,7 @@ function Tooltip({step,tooltipProps}:TooltipRenderProps){
 }
 export function useOnboardingQueryLocked(){const tour=React.useContext(TourContext);return tour?.record?.status==='running'&&['collections','stats'].includes(tour.record.topic);}
 function TourOverlay(){
- const tour=React.useContext(TourContext)!;const {record,copy,advance,pause}=tour;
+ const tour=React.useContext(TourContext)!;const {record,copy,advance,pause,suspend}=tour;
  const origin=useRef<HTMLSpanElement>(null);
  const baseStep=record?tourFlows[record.topic][record.step]:null;
  const step=React.useMemo(()=>baseStep&&baseStep.id==='source-pick'&&record?.collectionId?{...baseStep,target:`[data-onboarding=source-option][data-source-value="user:${record.collectionId}"]`}:baseStep,[baseStep,record?.collectionId]);
@@ -143,6 +144,7 @@ function TourOverlay(){
   const timeout=window.setTimeout(()=>{if(!cancelled)setWaiting(true);},12000);
   const sample=()=>{
    if(cancelled)return;
+   if(step.id==='launch'&&visible('[data-onboarding="launch-unavailable"]')){suspend();return;}
    if(step.bypass&&visible(step.bypass)){advance();return;}
    if(armed&&isStepReady(step)){advance();return;}
    setTopLayer(visible('dialog[open]')??visible('[popover]:popover-open'));
@@ -154,7 +156,7 @@ function TourOverlay(){
    frame=requestAnimationFrame(sample);
   };frame=requestAnimationFrame(sample);
   return()=>{cancelled=true;cancelAnimationFrame(frame);clearTimeout(timeout);document.removeEventListener('click',click,true);window.removeEventListener(ONBOARDING_SIGNAL,signal);};
- },[running,step,advance,tour.language]);
+ },[running,step,advance,suspend,tour.language]);
  useEffect(()=>{
   if(!running||!target)return;
   target.classList.add(s.target);
