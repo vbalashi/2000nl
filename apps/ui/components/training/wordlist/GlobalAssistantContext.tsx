@@ -16,6 +16,9 @@ export type AssistantMeaning = {
   examples?: string[];
   exercise?: {prompt:string; answer:string};
   cardSide?: "front" | "back";
+  cardTypeId?: string | null;
+  presentationIdentity?: string;
+  onOpenExclusion?: () => void;
   onEditPersonal?: () => void;
   onCopyToDictionary?: () => void;
   onNoteSaved?: (note: OwnNote) => void;
@@ -66,6 +69,8 @@ export type AssistantArticleSelection = {
   userId?: string;
   meaning: AssistantMeaning | null;
 };
+
+export const LibraryActiveTrainingEntry = React.createContext<string | null>(null);
 
 export const LibraryAssistantMeaning = React.createContext<
   ((value: AssistantArticleSelection | null) => void) | null

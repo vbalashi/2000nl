@@ -10,7 +10,7 @@ vi.mock("@/lib/events/userEventHints",async importOriginal=>{
  }};
 });
 import React from "react";
-import { LibraryAssistantMeaning } from "@/components/training/wordlist/GlobalAssistantContext";
+import { LibraryActiveTrainingEntry, LibraryAssistantMeaning } from "@/components/training/wordlist/GlobalAssistantContext";
 import {
   act,
   fireEvent,
@@ -466,6 +466,49 @@ describe("LibrarySenseCardV2Session", () => {
     await waitFor(() => expect(within(second).getByText("My banking note")).toBeInTheDocument());
     view.unmount();
     expect(publish).toHaveBeenLastCalledWith(null);
+  });
+
+  test("chat confirms the selected meaning and direction, and rejects stale or protected targets", async () => {
+    const publish = vi.fn();
+    const renderCard = (protectedId: string | null) => (
+      <LibraryActiveTrainingEntry.Provider value={protectedId}><LibraryAssistantMeaning.Provider value={publish}>
+        <LibrarySenseCardV2Session entryId={furnitureEntry.entryId} headword="bank" contentLanguageCode="nl"
+          translationTargetLanguageCode={null} interfaceLanguage="en" userId="reader" />
+      </LibraryAssistantMeaning.Provider></LibraryActiveTrainingEntry.Provider>
+    );
+    const view = render(renderCard(null));
+    const first = await screen.findByTestId(`library-sense-card-${furnitureEntry.entryId}`);
+    const second = screen.getByTestId(`library-sense-card-${financeEntry.entryId}`);
+    const selection = () => publish.mock.lastCall?.[0]?.meaning;
+    expect(selection()?.onOpenExclusion).toBeUndefined();
+    fireEvent.click(within(second).getByRole("button", {name:"Expand meaning"}));
+    const open = selection().onOpenExclusion;
+    expect(selection()).toMatchObject({entryId:financeEntry.entryId,cardTypeId:"word-to-definition"});
+    act(open);
+    const dialog = screen.getByRole("dialog",{name:"Mark as known"});
+    expect(dialog).toHaveTextContent(financeEntry.contentNodes[0].text);
+    expect(dialog).toHaveTextContent("Word → Meaning");
+    fireEvent.click(within(dialog).getByRole("button",{name:"Cancel"}));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(performAction).not.toHaveBeenCalled();
+    act(open);
+    view.rerender(renderCard(financeEntry.entryId));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(selection()?.onOpenExclusion).toBeUndefined();
+    act(open);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    view.rerender(renderCard(null));
+    fireEvent.click(within(first).getByRole("button",{name:/Expand meaning|Collapse meaning/}));
+    expect(selection().entryId).toBe(furnitureEntry.entryId);
+    act(open);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(performAction).not.toHaveBeenCalled();
+    fireEvent.click(within(second).getByRole("button",{name:/Expand meaning|Collapse meaning/}));
+    act(selection().onOpenExclusion);
+    performAction.mockResolvedValue({accepted:true,card:financeEntry.card});
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:"Mark as known"}));
+    await waitFor(()=>expect(performAction).toHaveBeenCalledOnce());
+    expect(performAction).toHaveBeenCalledWith(financeEntry.capabilities.find(cap=>cap.actionId==="mark-known"));
   });
 
   test("retains verified assistant meaning during same-article hydration but clears it while another article loads", async () => {

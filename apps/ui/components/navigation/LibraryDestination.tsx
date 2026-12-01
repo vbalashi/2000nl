@@ -1,6 +1,7 @@
 "use client";
 import { localizedField } from "@/lib/i18n/catalog";
 
+import { LibraryActiveTrainingEntry } from "@/components/training/wordlist/GlobalAssistantContext";
 import { dictionarySourceProfile } from "@/lib/dictionary/sourceProfile";
 import {CollectionSelectionContext} from "@/components/library/sharing/CollectionSelectionContext";
 
@@ -36,6 +37,7 @@ export type LibraryMeaningIntent = {ownerId:string;key:string;entryId:string;hea
 export type LibraryNavigationIntent = LibraryMeaningIntent | {ownerId:string; key:string; editorDraft:import("@/lib/platform/personalCardAssistantContract").AssistantEditorDraft; draftKey:string; contentLanguageCode:string} | { ownerId:string; key:string; collection:{id:string;name:string;ownership?:'owned'|'received'}; contentLanguageCode:string };
 
 type Props = {
+  activeTrainingEntryId?: string | null;
   onboardingSearch?:{key:string;query:string}|null;
   invitationCode?: string | null;
   onInvitationConsumed?:()=>void;
@@ -62,7 +64,7 @@ export function LibraryDestination(props: Props) {
 }
 
 function LibraryDestinationSession({
-  open,
+  activeTrainingEntryId, open,
   invitationCode,
   onInvitationConsumed,
   userId,
@@ -204,6 +206,7 @@ function LibraryDestinationSession({
         {destination === "words" && trainingNotice && <p role="status" className="px-3 py-2">{trainingNotice}</p>}
         <div className={destination === "words" ? "min-h-0 flex-1 overflow-hidden" : "hidden"}>
           {hasOpened || open ? (
+            <LibraryActiveTrainingEntry.Provider value={activeTrainingEntryId ?? null}>
             <DictionarySearchTab
               open={open && destination === "words"}
               preload={false}
@@ -228,6 +231,7 @@ function LibraryDestinationSession({
               searchState={searchState}
               onSearchStateChange={setSearchState}
             />
+            </LibraryActiveTrainingEntry.Provider>
           ) : null}
         </div>
       </div>

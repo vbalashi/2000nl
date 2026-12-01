@@ -10,7 +10,10 @@ import {clearPlatformNoteMaterial} from "@/lib/platform/noteMaterialPresentation
 
 import { useUserEventHints } from "@/lib/events/userEventHints";
 import React from "react";
-import { LibraryAssistantMeaning } from "../wordlist/GlobalAssistantContext";
+import { DialogSurface } from "@/components/practice/ui/DialogSurface";
+import { organizationCopy } from "@/components/library/organization/copy";
+import dialog from "./AuthorEntryArchiveDialog.module.css";
+import { LibraryActiveTrainingEntry, LibraryAssistantMeaning } from "../wordlist/GlobalAssistantContext";
 import { TrainingExclusionUndoNotice } from "../v2/TrainingExclusionUndoNotice";
 import { getUiMessages } from "@/lib/uiMessages";
 import { onDictionaryTranslationReady, onDictionaryTranslationRevalidate } from "@/lib/translation/dictionaryTranslationEvents";
@@ -551,6 +554,19 @@ function SenseCardV2Session({
   editPersonalRef.current = onEditPersonal;
   const publishMeaning = React.useContext(LibraryAssistantMeaning);
   const selectedMeaning = model?.meanings.find(meaning => meaning.entryId === activeMeaningId);
+  const activeTrainingEntryId = React.useContext(LibraryActiveTrainingEntry) ?? trainingGuard?.entryId;
+  const selectedCard = group?.entries.find(entry => entry.kind === "sense-card" && entry.entryId === activeMeaningId);
+  const selectedCardTypeId = selectedCard?.kind === "sense-card" ? selectedCard.card?.cardTypeId : null;
+  const markKnown = selectedMeaning?.markKnown;
+  const progress = selectedMeaning?.meaningProgress;
+  const alreadyKnown = progress?.exclusionId || progress?.directions.some(direction =>
+    direction.cardTypeId === selectedCardTypeId && direction.knownMarkId);
+  const exclusionKey = context === "library" && userId && !loading && !lookupError && !acceptedRefreshFailed &&
+    !busyIdentity && !alreadyKnown && markKnown && markKnown.target.entryId === activeMeaningId && activeTrainingEntryId !== activeMeaningId &&
+    markKnown.target.cardTypeId === selectedCardTypeId && (selectedCardTypeId === "word-to-definition" || selectedCardTypeId === "definition-to-word")
+    ? JSON.stringify([detailIdentity, markKnown.target]) : null;
+  const [exclusionConfirmation, setExclusionConfirmation] = React.useState<string | null>(null);
+  if (exclusionConfirmation && exclusionConfirmation !== exclusionKey) setExclusionConfirmation(null);
   const verifiedSelection = React.useRef<string | null>(null);
   const selectionKey = JSON.stringify([detailIdentity, activeMeaningId]);
   React.useLayoutEffect(() => () => {
@@ -581,6 +597,9 @@ function SenseCardV2Session({
         translation: [selectedMeaning.entryTranslation, ...selectedMeaning.entryTranslationAlternatives, selectedMeaning.definition?.translation]
           .filter(Boolean).join(" · ") || null,
         ordinal: selectedMeaning.displayOrdinal,
+        cardTypeId: selectedCardTypeId ?? null,
+        presentationIdentity: markKnown?.target.stateRevision,
+        onOpenExclusion: exclusionKey ? () => setExclusionConfirmation(exclusionKey) : undefined,
         editable: Boolean(model.isOwnPersonal),
         examples: group?.entries.flatMap(entry => entry.kind === "sense-card" && entry.entryId === selectedMeaning.entryId
           ? entry.contentNodes.filter(node => node.kind === "example").map(node => node.text) : []),
@@ -590,7 +609,7 @@ function SenseCardV2Session({
         onNoteSaved: showOwnNoteReceipt,
       },
     });
-  }, [publishMeaning, context, model, selectedMeaning, lookupError, loading, entryId, userId, group, contentLanguageCode, showOwnNoteReceipt, selectionKey, canCopyMeaning]);
+  }, [publishMeaning, context, model, selectedMeaning, lookupError, loading, entryId, userId, group, contentLanguageCode, showOwnNoteReceipt, selectionKey, canCopyMeaning, selectedCardTypeId, exclusionKey, markKnown]);
 
   const flushCollectionHints = useUserEventHints(userId, ["collections.changed","notes.changed"], (actualChange = true) => {
     // Revoke old shared note authority before an invalidation can wait behind a read.
@@ -1139,6 +1158,21 @@ function SenseCardV2Session({
           reportableEntryIds={reportableEntryIds}
         />
       </div>
+      {exclusionConfirmation && exclusionKey === exclusionConfirmation && markKnown && selectedMeaning && (
+        <DialogSurface className={dialog.dialog} lang={interfaceLanguage} aria-label={getUiMessages(interfaceLanguage).cardActions.known}
+          onDismiss={() => setExclusionConfirmation(null)}>
+          <h2 className={dialog.title}>{getUiMessages(interfaceLanguage).cardActions.known}</h2>
+          <p className={dialog.body} lang={contentLanguageCode}><strong>{model.headword}</strong> · {selectedMeaning.definition?.text}</p>
+          <p className={dialog.body}>{getUiMessages(interfaceLanguage).cardActions.knownHelp} · {getUiMessages(interfaceLanguage).trainingSession.knownChoice[selectedCardTypeId === "word-to-definition" ? "direct" : "reverse"]}</p>
+          <div className={dialog.actions}>
+            <button type="button" className={dialog.button} autoFocus onClick={() => setExclusionConfirmation(null)}>{organizationCopy(interfaceLanguage).cancel}</button>
+            <button type="button" className={`${dialog.button} ${dialog.primary}`} onClick={() => {
+              setExclusionConfirmation(null);
+              void handleAction(markKnown);
+            }}>{getUiMessages(interfaceLanguage).cardActions.known}</button>
+          </div>
+        </DialogSurface>
+      )}
       {copyEntryId && userId && onOpenCopied && context === "library" ? <IndependentEntryCopyDialog key={`${detailIdentity}:copy`} entryId={copyEntryId} headword={model.headword} dictionaryName={model.dictionaryName ?? ""} contentLanguageCode={contentLanguageCode} userId={userId} language={interfaceLanguage} onClose={()=>setCopyEntryId(null)} onReviewSource={()=>{copyReviewGeneration.current++;setCopyReviewRequired(true);setCopyEntryId(null);setLookupRetry(current=>current+1);}} onOpen={copy=>{setCopyEntryId(null);onOpenCopied(copy);}}/> : null}
       {archiveEntryId && userId && context === "library" ? <AuthorEntryArchiveDialog key={detailIdentity} entryId={archiveEntryId} headword={model.headword} userId={userId} language={interfaceLanguage} onCancel={() => setArchiveEntryId(null)} onArchived={() => { setArchiveEntryId(null); onArchived?.(archiveEntryId); }} /> : null}
       {reportSnapshot ? <SenseCardReportSheet snapshot={reportSnapshot} interfaceLanguage={interfaceLanguage} onClose={() => setReportSnapshot(null)} /> : null}
