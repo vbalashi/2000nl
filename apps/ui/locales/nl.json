@@ -2402,6 +2402,7 @@
       "trainingEditLimit": "De eerste 10 resultaten worden getoond. Zoek op een specifiekere naam.",
       "trainingEditDraftOpen": "Sla het huidige concept op of sluit het voordat je een andere training opent.",
       "excludeMeaningAction": "Uitsluiting bekijken",
+      "articleUnavailable": "Ik kon het artikel via deze link niet lezen. Je kunt de tekst hier plakken om woorden te kiezen.",
       "passageChoose": "Kies woorden voor je conceptkaarten.",
       "passageOpen": "Geselecteerde concepten openen",
       "openFeedbackAction": "Feedbackformulier openen",

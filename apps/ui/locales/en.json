@@ -2402,6 +2402,7 @@
       "trainingEditLimit": "Showing the first 10 matches. Narrow the name to find more.",
       "trainingEditDraftOpen": "Save or close the current draft before opening another training.",
       "excludeMeaningAction": "Review exclusion",
+      "articleUnavailable": "I couldn’t read the article at this link. You can paste its text here to choose words.",
       "passageChoose": "Choose words for your card drafts.",
       "passageOpen": "Open selected drafts",
       "openFeedbackAction": "Open feedback form",

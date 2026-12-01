@@ -2191,5 +2191,6 @@
   "ui.supportFeedback.recipient": {"source":"To the 2000NL support team","translationHash":"62b64ee1cfb8c7c74fe5e59ee45dd906f528ec45c28a76d1a8b1166b69a97314"},
   "ui.supportFeedback.addToDraft": {"source":"Add to draft","translationHash":"ae714564703523419e4262199ef05166efc89ab39ae58955f7b7a26f4c8d3c34"},
   "features.personalAssistant.passageChoose": {"source":"Choose words for your card drafts.","translationHash":"0c8427e6a54ceca8d1dff9b80242199c53b691608f52cce8d84f6dae5be2bafe"},
-  "features.personalAssistant.passageOpen": {"source":"Open selected drafts","translationHash":"7d852aae26956065a8856fe7d1448990f175a441b57505cc31a96cc65a65e308"}
+  "features.personalAssistant.passageOpen": {"source":"Open selected drafts","translationHash":"7d852aae26956065a8856fe7d1448990f175a441b57505cc31a96cc65a65e308"},
+  "features.personalAssistant.articleUnavailable": {"source":"I couldn’t read the article at this link. You can paste its text here to choose words.","translationHash":"ea6f884a0b262b94a373cbe68e57ef900142ced0b262e5f0c3de42c6ed9ffeca"}
 }
