@@ -608,9 +608,10 @@ export function DictionarySearchTab({
     ++latestDetailRequestRef.current;
     onSearchStateChange(current => ({
       ...current, groupResults: [], wordResults: [], selectedHeadwordGroupId: null,
-      // External navigation starts its own authenticated exact-meaning read.
-      // Initializing the results list must not dismiss that mobile drawer.
-      ...(reason === "search-start" && current.detailSelection?.openingFromNavigation
+      // A personal draft and its saved-addition handoff are independent of
+      // the selected collection's search results. Keep their mobile drawer open.
+      ...(editingRef.current || current.detailSelection?.addition ||
+          (reason === "search-start" && current.detailSelection?.openingFromNavigation)
         ? {} : { detailSelection: null, mobileDetailOpen: false }),
     }));
     setCategoryAwaitingAuthorization(true);

@@ -18,6 +18,14 @@ for (const width of [390,1240]) {
       settingsOverrides:{preferences:{onboardingCompleted:true,onboardingLanguage:"ru"}},
     });
     const fromCollection = width === 390;
+    let releaseSearch!: () => void;
+    let searchStarted = 0;
+    const searchGate = new Promise<void>(resolve => { releaseSearch = resolve; });
+    if (fromCollection) await page.route("**/api/library/category-search", async route => {
+      searchStarted++;
+      await searchGate;
+      await route.fulfill({status:403,json:{error:"dictionary_search_access_changed"}}).catch(() => {});
+    });
     const collection = {id:collectionId,name:"Practice",ownership:"owned",itemCount:0};
     await page.route("**/api/library/card-assistant", async route => {
       if (route.request().method() === "GET") return route.fulfill({json:{userId,allowed:true}});
@@ -82,6 +90,12 @@ for (const width of [390,1240]) {
     const save = page.getByRole("button",{name:"Сохранить значение",exact:true});
     await expect(save).toBeVisible();
     await expect(page.getByText(original,{exact:true})).toBeVisible();
+    if (fromCollection) {
+      await expect.poll(() => searchStarted).toBeGreaterThan(0);
+      releaseSearch();
+      await expect(page.getByText("Эта коллекция или метка больше недоступна.")).toHaveCount(1);
+      await expect(save).toBeVisible();
+    }
     await trigger.click();
     await ask("А если мне хочется другой пример?");
     const card = panel.getByRole("region",{name:"Пример",exact:true});
