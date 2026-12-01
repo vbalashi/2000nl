@@ -418,9 +418,13 @@ test("changing builder language waits for its catalog and launches only English 
   const view = render(<TrainingTodaySetup {...props} />);
   fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
   fireEvent.click(screen.getByRole("button", { name: /^Source/ }));
+  const previousSource = screen.getByRole("button", { name: "NT2 2000" });
   fireEvent.click(screen.getByRole("button", { name: "English" }));
   expect(onTrainingLanguageChange).toHaveBeenCalledWith("en");
   view.rerender(<TrainingTodaySetup {...props} trainingLanguageCode="en" trainingLanguageLoading lists={[]} initialDraft={{ ...initialDraft, listValue: "user:english" }} />);
+  expect(previousSource).toBeVisible();
+  expect(previousSource).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Source NT2 2000" })).toBeVisible();
   expect(screen.queryByText("Selected material is unavailable. Choose another before starting.")).toBeNull();
   expect(screen.getByRole("button", { name: "Start training" })).toBeDisabled();
   const loading = await screen.findByRole("status");
@@ -430,6 +434,7 @@ test("changing builder language waits for its catalog and launches only English 
   expect(onStart).not.toHaveBeenCalled();
   view.rerender(<TrainingTodaySetup {...props} trainingLanguageCode="en" lists={[{ value: "user:english", label: "English collection" }]} initialDraft={{ ...initialDraft, listValue: "user:english" }} />);
   expect(await screen.findByRole("button", { name: "English collection" })).toBeEnabled();
+  expect(previousSource).not.toBeInTheDocument();
   expect(screen.queryByText("Selected material is unavailable. Choose another before starting.")).toBeNull();
   await calculateAndStart();
   expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ listValue: "user:english" }));

@@ -22,3 +22,4 @@
 .sourceMeta{margin-inline-start:auto;display:inline-flex;align-items:center;gap:7px;flex:none}.sourceMeta small{margin:0}.checkHidden{visibility:hidden}.checkVisible{visibility:visible}
 
 .empty{margin:0;padding:9px;color:var(--practice-text-muted);font:400 var(--practice-text-caption)/1.5 var(--practice-font-ui)}
+.loadingNotice{position:absolute;inset-block-start:0;inset-inline-end:0;z-index:2;margin:0;padding:4px 8px;border-radius:8px;background:var(--practice-surface);color:var(--practice-text-muted);font:400 var(--practice-text-caption)/1.5 var(--practice-font-ui);pointer-events:none}

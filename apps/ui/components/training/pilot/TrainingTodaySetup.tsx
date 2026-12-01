@@ -542,7 +542,7 @@ export function TrainingTodaySetup({
 
   const sourceLoading = Boolean(pendingLanguage) || trainingLanguageLoading || dictionariesLoading ||
     material.status === "loading" || (sourceReferenceBlocked && collectionReferences.status !== "error");
-  return <TrainingScreenTransition screen="setup"><ApprovedTrainingBuilder
+  return <TrainingScreenTransition screen="setup"><ApprovedTrainingBuilder key={userId}
     initialSection={editorSection} availability={availabilityResult} onAvailabilityRetry={availabilityResult.reload} onExplorePremium={onExplorePremium}
     interfaceLanguage={interfaceLanguage} draft={draft} languageCode={trainingLanguageCode??"nl"} languageOptions={trainingLanguageOptions}
     lists={lists} dictionaries={dictionaries} sources={sources} scenarios={scenarios}
