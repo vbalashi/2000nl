@@ -120,9 +120,9 @@ export function TrainingSourcePicker({
   const displayedDraft = retained?.draft ?? draft;
   const controlsDisabled = disabled || retained !== null;
   const loadingMessage = localizedField("sourcePicker", "loading")[locale];
-  const summary = loading
-    ? expanded ? retained?.summary : <DelayedReadNotice>{loadingMessage}</DelayedReadNotice>
-    : sourceSummary;
+  const summary = retained?.summary ?? (materialLoading
+    ? expanded ? null : <DelayedReadNotice>{loadingMessage}</DelayedReadNotice>
+    : sourceSummary);
   const ownLabelError=kind!=='dictionary'&&kind!=='shared'&&ownLabelsEnabled&&ownLabels.error;
   const entryKey=entries.map(x=>`${x.value}:${x.label}`).join("|");
   useLayoutEffect(() => {
