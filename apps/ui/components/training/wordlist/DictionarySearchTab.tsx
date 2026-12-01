@@ -727,17 +727,18 @@ export function DictionarySearchTab({
   }
   useEffect(()=>{setDiscoveryKey(null);},[discoveryScope]);
   useEffect(() => {
-    const draft = searchState.editorDraft;
-    if (!open || !draft || !draftShelf.ready) return;
-    const {fields, ...header} = draft;
-    draftShelf.open({...header, initialSenses:[{key:draft.sessionKey,definition:draft.definition, fields}]});
+    const drafts = searchState.editorDrafts;
+    if (!open || !drafts?.length || !draftShelf.ready) return;
+    draftShelf.openMany(drafts.map(({fields, ...header}) => ({
+      ...header, initialSenses: [{key: header.sessionKey, definition: header.definition, fields}],
+    })));
     setDraftClosed(false);
     setDraftsExpanded(true);
     setAssistantOpen(false);
     setDiscoveryKey(null);
     editingRef.current = true;
-    updateSearchState({editorDraft:undefined,detailSelection:null,selectedHeadwordGroupId:null,mobileDetailOpen:true});
-  },[open,searchState.editorDraft,draftShelf,setDraftsExpanded,updateSearchState]);
+    updateSearchState({editorDrafts:undefined,detailSelection:null,selectedHeadwordGroupId:null,mobileDetailOpen:true});
+  },[open,searchState.editorDrafts,draftShelf,setDraftsExpanded,updateSearchState]);
   const recovery = searchRecoveryCopy(interfaceLanguage);
   const personalCopy = personalCardCopy(interfaceLanguage);
   const scoped = !!(dictionaryId || categoryMaterial);

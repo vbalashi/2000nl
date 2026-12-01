@@ -35,3 +35,28 @@ test("a fresh draft persists the immutable request synchronously and restores th
   const reopened=renderHook(()=>usePersonalCardDrafts(owner,"nl"));
   expect(reopened.result.current.drafts).toEqual([{...draft,...patch}]);
 });
+
+test("selected passage drafts share a shelf with manual edits and reopen in the requested order", () => {
+  const view = renderHook(({ owner, language }) => usePersonalCardDrafts(owner, language), {
+    initialProps: { owner: "passage-owner", language: "nl" },
+  });
+  const manual = { sessionKey: "manual", word: "mijn", definition: "My unfinished card", partOfSpeech: null };
+  const first = { ...manual, sessionKey: "one", word: "boot", definition: "A boat" };
+  const second = { ...manual, sessionKey: "two", word: "zeil", definition: "A sail" };
+  act(() => view.result.current.open(manual));
+  act(() => view.result.current.openMany([first, second]));
+  expect(view.result.current.drafts).toEqual([first, second, manual]);
+  expect(view.result.current.active).toEqual(first);
+  act(() => view.result.current.update(first.sessionKey, { word: "Edited boat" }));
+  act(() => view.result.current.openMany([second, first, second]));
+  expect(view.result.current.active).toEqual(second);
+  act(() => view.result.current.openMany([first]));
+  expect(view.result.current.active?.word).toBe("Edited boat");
+  expect(view.result.current.drafts).toHaveLength(3);
+  view.rerender({ owner: "different-owner", language: "nl" });
+  expect(view.result.current.drafts).toEqual([]);
+  view.rerender({ owner: "passage-owner", language: "fr" });
+  expect(view.result.current.drafts).toEqual([]);
+  view.rerender({ owner: "passage-owner", language: "nl" });
+  expect(view.result.current.drafts.map(draft => draft.word)).toEqual(["Edited boat", "zeil", "mijn"]);
+});

@@ -61,13 +61,23 @@ export function usePersonalCardDrafts(userId:string, language:string) {
 
   const drafts = shelf.scope===scope ? shelf.drafts : [];
   const active = drafts.find(d=>d.sessionKey===shelf.selected) ?? null;
-  function open(draft:PersonalCardDraft) {
-    setShelf(current=>{
-      if(current.scope!==scope) return current;
-      const retained = current.drafts.filter(d=>d.sessionKey===draft.sessionKey || keepDraft(d));
-      const existing = retained.some(d=>d.sessionKey===draft.sessionKey);
-      return {...current,drafts:existing ? retained : [draft,...retained],selected:draft.sessionKey};
+  function openMany(selected: PersonalCardDraft[]) {
+    if (!selected.length) return;
+    setShelf(current => {
+      if (current.scope !== scope) return current;
+      const keys = new Set(selected.map(draft => draft.sessionKey));
+      const retained = current.drafts.filter(draft => keys.has(draft.sessionKey) || keepDraft(draft));
+      const existing = new Set(retained.map(draft => draft.sessionKey));
+      const added = selected.filter(draft => {
+        if (existing.has(draft.sessionKey)) return false;
+        existing.add(draft.sessionKey);
+        return true;
+      });
+      return { ...current, drafts: [...added, ...retained], selected: selected[0].sessionKey };
     });
+  }
+  function open(draft: PersonalCardDraft) {
+    openMany([draft]);
   }
   function update(key:string, patch:Partial<PersonalCardDraft>) {
     setShelf(current=>current.scope!==scope ? current : {...current,drafts:current.drafts.map(d=>d.sessionKey===key ? {...d,...patch} : d)});
@@ -85,5 +95,5 @@ export function usePersonalCardDrafts(userId:string, language:string) {
   function remove(key:string) {
     setShelf(current=>current.scope!==scope ? current : {...current,drafts:current.drafts.filter(d=>d.sessionKey!==key),selected:current.selected===key ? null : current.selected});
   }
-  return {ready:shelf.scope === scope, drafts, active, open, update, checkpoint, remove};
+  return {ready:shelf.scope === scope, drafts, active, open, openMany, update, checkpoint, remove};
 }

@@ -124,6 +124,7 @@ import { areTrainingHotkeysSuspended } from "./trainingHotkeys";
 import { projectPlatformV2SenseContent } from "@/lib/platform/projections/platformV2SenseContent";
 import { GlobalAssistantContextProvider, useGlobalAssistantContext } from "./wordlist/GlobalAssistantContext";
 import { librarySelectionToTraining } from "@/lib/vocabulary/libraryTrainingHandoff";
+import type { KeyedEditorDraft } from "./wordlist/dictionarySearchTabState";
 import { GlobalAssistantPanel } from "./wordlist/GlobalAssistantPanel";
 import { AssistantLauncherContext } from "@/components/navigation/AppUtilityNav";
 import { appDestinationLabel } from "@/components/navigation/AppDestinationNav";
@@ -552,6 +553,12 @@ function TrainingScreenContent({
   const [onboardingSection,setOnboardingSection]=useState<"onboarding"|"languages"|"appearance"|undefined>();
   const [onboardingSearch,setOnboardingSearch]=useState<{key:string;query:string}|null>(null);
   const [historyMeaningIntent,setHistoryMeaningIntent]=React.useState<import('@/components/navigation/LibraryDestination').LibraryNavigationIntent|null>(null);
+  function openAssistantDrafts(drafts: KeyedEditorDraft[], contentLanguageCode: string, query: string) {
+    if (!drafts.length || navigationBlocked || navigationGuardBlocked) return;
+    setHistoryMeaningIntent({key: crypto.randomUUID(), ownerId: user.id, editorDrafts: drafts, query, contentLanguageCode});
+    onRequestDestination("library");
+    closeAssistant();
+  }
   const [statisticsMaterialIntent, setStatisticsMaterialIntent] =
     useState<TrainingMaterialIntent | null>(null);
   const [savedTrainingEditIntent, setSavedTrainingEditIntent] = useState<SavedTrainingEditIntent | null>(null);
@@ -2439,12 +2446,10 @@ function TrainingScreenContent({
             onRequestDestination("training");
             if (window.matchMedia("(max-width: 700px)").matches) closeAssistant();
           } : undefined}
-          onEditorDraft={(editorDraft, contentLanguageCode, draftKey) => {
-            if (navigationBlocked || navigationGuardBlocked) return;
-            setHistoryMeaningIntent({key:crypto.randomUUID(), ownerId:user.id, editorDraft,draftKey, contentLanguageCode});
-            onRequestDestination("library");
-            closeAssistant();
-          }}
+          onEditorDraft={(draft, language, key) => openAssistantDrafts([{...draft, sessionKey: key}], language, draft.word)}
+          onEditorDrafts={(drafts, language, key) => openAssistantDrafts(drafts.map(draft => ({
+            ...draft, sessionKey: JSON.stringify(["passage", key, draft.word.trim().normalize("NFC").toLowerCase()]),
+          })), language, "")}
           onOpenCollection={(collection, contentLanguageCode) => {
             if (navigationBlocked || navigationGuardBlocked) return;
             setHistoryMeaningIntent({key:crypto.randomUUID(), ownerId:user.id, collection, contentLanguageCode});

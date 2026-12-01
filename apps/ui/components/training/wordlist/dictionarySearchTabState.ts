@@ -1,10 +1,13 @@
+import type { AssistantEditorDraft } from "@/lib/platform/personalCardAssistantContract";
 import type { LibraryEntryFilters } from "@/lib/platform/librarySearchScope";
 import type { DictionaryEntry } from "@/lib/types";
 import type { LibraryHeadwordGroupResult } from "./libraryHeadwordGroupResults";
 
+export type KeyedEditorDraft = AssistantEditorDraft & { sessionKey: string };
+
 export type DictionarySearchTabState = {
   query: string;
-  editorDraft?: import("@/lib/platform/personalCardAssistantContract").AssistantEditorDraft & {sessionKey:string};
+  editorDrafts?: KeyedEditorDraft[];
   searchCategory?: import("@/lib/platform/dictionaryCategorySearch").DictionarySearchCategory;
   applyListFilter: boolean;
   collectionId?: string | null;
