@@ -5006,7 +5006,7 @@ test.each([
   if (welcomeAction === "Library") {
     expect(within(introduction).getByRole("button", { name: "Learning languages" })).toBeVisible();
   }
-  fireEvent.click(within(introduction).getByRole("button", { name: welcomeAction, exact: true }));
+  fireEvent.click(within(introduction).getByRole("button", { name: new RegExp(`^${welcomeAction}$`) }));
   await waitFor(() => expect(onRequestDestination).toHaveBeenCalledWith(destination));
   expect(screen.queryByRole("dialog", { name: "Which languages do you want to learn?" })).toBeNull();
 });
