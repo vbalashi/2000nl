@@ -928,6 +928,11 @@ export async function setupAuthenticatedTrainingAttributionPage(
       );
       return;
     }
+    if (pathname.endsWith("/rpc/training_source_keys_v1")) {
+      const keys = body.p_language_code === accountLanguageCode ? [`curated:${wordListSummary(accountLanguageCode).id}`] : [];
+      await fulfillJson(route, keys, "training-source-keys");
+      return;
+    }
     if (pathname.endsWith("/rpc/get_enabled_curated_training_list_ids_v1")) {
       await fulfillJson(route, [{ id: wordListSummary(accountLanguageCode).id }], "training-lists");
       return;

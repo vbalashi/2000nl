@@ -188,6 +188,11 @@ const restHandler = async (route: any) => {
     return;
   }
 
+  if (pathname.endsWith("/rpc/training_source_keys_v1")) {
+    await route.fulfill({ json: ["curated:list-1", "dictionary:dictionary-1"] });
+    return;
+  }
+
   if (pathname.endsWith("/rpc/get_enabled_curated_training_list_ids_v1")) {
     await route.fulfill({ json: [{ id: "list-1" }] });
     return;
