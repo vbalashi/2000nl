@@ -16,6 +16,8 @@ for (const width of [390, 1240]) for (const owned of [true, false]) {
     const group = { ...multiSenseBankGroup, entries, dictionary: { ...multiSenseBankGroup.dictionary, isOwnPersonal: owned } };
     const hits = entries.map(entry => ({ entryId: entry.entryId, word: "bank", definition: entry.contentNodes[0].text,
       dictionaryId: group.dictionary.dictionaryId, dictionary: group.dictionary.displayName }));
+    const explanation = owned ? "This is the financial institution." :
+      "This meaning refers to a financial institution where people can deposit money or take out loans. ".repeat(18).trim();
     const reads: string[] = [];
     await setupAuthenticatedTrainingAttributionPage(page, 0, {
       userId, visualProfile: "answer", useUuidSessionId: true,
@@ -39,13 +41,18 @@ for (const width of [390, 1240]) for (const owned of [true, false]) {
         raw: { definition: hit.definition, personalFields: index === 1 ? [{kind:"example", text:example}] : [] },
       })) } });
     });
+    let savedNote: string | null = null;
+    await page.route("**/api/library/entries/*/note", route => {
+      if (route.request().method() === "PUT") savedNote = route.request().postDataJSON().notes;
+      return route.fulfill({ json:{entryId:ids[1],revision:savedNote ? "1":"0",notes:savedNote} });
+    });
     await page.route("**/api/library/card-assistant", route => {
       if (route.request().method() === "GET") return route.fulfill({json:{userId, allowed:true}});
       const body = route.request().postDataJSON();
       if (body.question === "Find bank") return route.fulfill({json:{mode:"provider", message:"Found", sources:hits, suggestions:[]}});
       if (body.question === "Explain this meaning") {
         expect(body.screenContext).toMatchObject({ entryId: ids[1], ordinal: 2, editable: owned });
-        return route.fulfill({json:{mode:"provider", message:"This is the financial institution.", offerNote:true, suggestions:[]}});
+        return route.fulfill({json:{mode:"provider", message:explanation, offerNote:true, suggestions:[]}});
       }
       expect(body).toMatchObject({question:"Explain this example", editingDraft:true, definition:hits[1].definition,
         article:{senses:[{definition:hits[1].definition, fields:[{kind:"example",text:example}]}]}});
@@ -69,11 +76,19 @@ for (const width of [390, 1240]) for (const owned of [true, false]) {
     }
     await expect(panel.getByText(`bank · Meaning 2 · ${hits[1].definition}`, {exact:true})).toBeVisible();
     await ask("Explain this meaning");
-    await expect(panel.getByText("This is the financial institution.", {exact:true})).toBeVisible();
+    await expect(panel.getByText(explanation, {exact:true})).toBeVisible();
     const edit = panel.getByRole("button", {name:"Edit card · bank"});
     if (!owned) {
       await expect(edit).toHaveCount(0);
       await expect(panel.getByRole("button", {name:"Add reply to my note"})).toBeVisible();
+      await panel.getByRole("button",{name:"Add reply to my note"}).click();
+      const note = panel.getByRole("region",{name:"My note"});
+      await expect(note.getByRole("textbox")).toHaveValue(explanation);
+      const save = note.getByRole("button",{name:"Save",exact:true});
+      await expect(save).toBeInViewport({ratio:0.98});
+      await expect(note.getByRole("button",{name:"Cancel",exact:true})).toBeInViewport({ratio:0.98});
+      await save.click();
+      await expect.poll(() => savedNote).toBe(explanation);
       expect(reads).toEqual([]);
       return;
     }

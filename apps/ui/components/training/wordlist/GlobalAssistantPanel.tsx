@@ -1,5 +1,5 @@
 "use client";
-import React, { useCallback, useRef, useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { OwnNoteEditor } from "@/components/library/notes/OwnNoteEditor";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
@@ -58,9 +58,23 @@ function AccountChat({
     setNote(previous => previous?.entryId === id ? previous : { entryId: id, text, key, automatic });
   }
 
-  const focusNote = useCallback((element: HTMLDivElement | null) => {
-    element?.focus({ preventScroll: true });
-  }, []);
+  const noteReveal = useRef<HTMLDivElement>(null);
+  const noteBody = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const reveal = noteReveal.current;
+    const element = noteBody.current;
+    if (!element || !reveal || note?.automatic) return;
+    element.focus({ preventScroll: true });
+    // Keep the requested editor visible as the disclosure opens and its note loads.
+    const show = () => {
+      if (document.activeElement === element) reveal.scrollIntoView?.({ block: "nearest", behavior: "instant" });
+    };
+    show();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(show);
+    observer.observe(reveal);
+    return () => observer.disconnect();
+  }, [note]);
 
   function noteEditor(key: string) {
     if (!notesEnabled || !entryId || note?.entryId !== entryId || note.key !== key) {
@@ -69,10 +83,10 @@ function AccountChat({
       );
     }
     return (
-      <div className={s.noteReveal}>
+      <div ref={noteReveal} className={s.noteReveal}>
         <div className={s.noteRevealContent}>
           <div className={s.globalNote} tabIndex={-1}
-            ref={note.automatic ? undefined : focusNote}>
+            ref={noteBody}>
             <OwnNoteEditor key={entryId} userId={userId} entryId={entryId} locale={interfaceLanguage}
               appendText={note.text} autoFocus={false}
               onClose={() => setNote(null)}

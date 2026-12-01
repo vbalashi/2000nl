@@ -294,6 +294,7 @@
   background: var(--practice-surface-subtle);
 }
 .noteReveal {
+  scroll-margin-block: 28px;
   display: grid;
   grid-template-rows: 1fr;
 }

@@ -173,7 +173,9 @@ function Conversation({
   };
   const screen = globalChat?.context;
   const draftTarget = screen?.draftSense && JSON.stringify([screen.draftSense.key,word,definition]);
-  const visibleTarget = screen?.entryId || screen?.draftSense
+  const visibleTarget = screen?.cardSide === "front" ? [screen.exercise?.prompt]
+    : screen?.cardSide === "back" && screen.exercise ? [screen.exercise.prompt, screen.exercise.answer]
+    : screen?.entryId || screen?.draftSense
     ? [screen.word, screen.ordinal && `${t.sense} ${screen.ordinal}`, screen.definition]
     : [screen?.query, screen?.scope];
   const contextLabel = visibleTarget.filter(Boolean).join(" · ") || globalChat?.destinationLabel;
@@ -565,7 +567,8 @@ function Conversation({
     const resultLanguage = turn.selectionLanguage ?? languageCode;
     const prepareTraining = globalChat?.onPrepareTraining;
     const showCollection = collectionSource && !turns.slice(i + 1).some(item => item.collectionSource === turn.collectionSource);
-    const showContext = !globalChat || (turn.contextLabel !== contextLabel && turn.contextLabel !== turns[i - 1]?.contextLabel);
+    const hiddenAnswer = screen?.cardSide === "front" && turn.entryId === screen.entryId;
+    const showContext = !globalChat || (!hiddenAnswer && turn.contextLabel !== contextLabel && turn.contextLabel !== turns[i - 1]?.contextLabel);
     return <div key={i} ref={globalChat && last ? questionAnchor : undefined}
       className={globalChat && last ? s.latestTurn : undefined}>
       {(!turn.attempt || turn.attempt.traceId !== turns[i - 1]?.attempt?.traceId) &&
