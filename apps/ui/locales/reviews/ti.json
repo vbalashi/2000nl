@@ -1539,7 +1539,7 @@
   "features.trainingScreen.noMatchingCards": {"source":"No cards match this training.","translationHash":"de146f7de6ceff25a06f2a644098e3e0c6751fc50c387a6ba8b8afe443a9958d"},
   "features.trainingScreen.idiomTraining": {"source":"Idiom training","translationHash":"3b3db5c739f05bf9980d9534b930d4a45a5b2ed27b257084866c3cbea6544e77"},
   "features.trainingBuilderActions.saveAs": {"source":"Save as…","translationHash":"f0422fad73def7760d3aa9f9040b9cbc7edba65650ae5331bb1df9d7583a14be"},
-  "features.trainingBuilderActions.delete": {"source":"Delete training","translationHash":"3006e4d8c36d4b7528af2476d4b1eed4216d5bbab4998323fdedb1eeb98a625e"},
+  "features.trainingBuilderActions.delete": {"source":"Delete training","translationHash":"414de75fd9e1f7f4b7af6600ab5cd61e8bb587643ebef49b839dec38aadb5de8"},
   "features.trainingBuilderActions.all": {"source":"All","translationHash":"132b9d05a724dbbdf7ac1ba927e3e020d127c064855ad9a7f356edd051dd530c"},
   "features.trainingBuilderActions.unsaved": {"source":"Unsaved changes","translationHash":"0c6168d9e350e4f4946b64db044932e9cea783830b45866ee7c709acf95fce16"},
   "features.trainingBuilderActions.availabilityHint": {"source":"Actual session size and new/review balance depend on available cards.","translationHash":"2c9e403c6e3ce9cb00d49f3c90781bb5489f7fa05dd06a173708412a4fbec7f7"},
