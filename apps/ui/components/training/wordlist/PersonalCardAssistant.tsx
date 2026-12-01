@@ -352,6 +352,7 @@ function Conversation({
             surface: "global",
             editingDraft: Boolean(screen?.draftSense),
             collectionChoicePending: collectionTurn?.reply?.mode === "collectionSearch" && !collection && Boolean(collectionTurn.reply.collections?.length),
+            canPrepareTraining: Boolean(globalChat.onPrepareTraining),
             savedCollectionName: trainingSource?.collection.name,
             collectionAdditionTargetName: collection?.name,
             savedCollectionId: collection?.id,

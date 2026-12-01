@@ -504,26 +504,39 @@ it.each([2,0,null])("previews only the existing selection, without reading it ag
   expect(recordLookup).not.toHaveBeenCalled();
 });
 
-it.each(["matches", "empty", "error"])("searches the signed-in learner's collection catalog (%s)", async scenario => {
+it.each(["matches", "empty", "error", "training", "training disabled", "training edit"])("reads the signed-in learner's collection catalog (%s)", async scenario => {
   vi.stubEnv("NEXT_PUBLIC_COLLECTION_SHARING_ENABLED", "true");
+  const forTraining = scenario.startsWith("training");
+  const trainingDisabled = scenario === "training disabled";
+  const trainingEdit = scenario === "training edit";
+  catalogRpc.mockClear();
   const rows = ["owned", "received"].map((ownership, index) => ({
     id: "68100000-0000-4000-8000-00000000000" + (index + 1), name: "Seats", ownership,
     itemCount: index + 1, createdAt: "2026-01-01T00:00:00Z", isShared: ownership === "received", labelIds: [],
   }));
   catalogRpc.mockReturnValue({ abortSignal: async () => ({
-    data: { revision: 1, collections: scenario === "matches" ? rows : [], nextCursor: null },
+    data: { revision: 1, collections: forTraining || scenario === "matches" ? rows : [], nextCursor: null },
     error: scenario === "error" ? {} : null,
   }) });
   vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
-    expect(JSON.parse(init.body).tools.some((tool: {function: {name: string}}) => tool.function.name === "search_collections")).toBe(true);
-    return Response.json({choices:[{message:{tool_calls:[{id:"find",function:{name:"search_collections",arguments:'{"query":"Seat"}'}}]}}]});
+    const name = forTraining ? "route_training_request" : "search_collections";
+    expect(JSON.parse(init.body).tools.some((tool: {function: {name: string}}) => tool.function.name === name)).toBe(true);
+    return Response.json({choices:[{message:{tool_calls:[{id:"find",function:{name,arguments:forTraining ? JSON.stringify({action:trainingEdit ? "manage" : "create"}) : '{"query":"Seat"}'}}]}}]});
   }));
   const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
     method:"POST",body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"en",
-      question:"Find my collection Seats",word:"bank",definition:"seat"}),
+      question:trainingEdit ? "Can you edit my existing training?" : forTraining ? "Can you create a training for me?" : "Find my collection Seats",
+      word:"bank",definition:"seat",canPrepareTraining:forTraining && !trainingDisabled,
+      screenContext:{entryId:rows[0].id,ordinal:1}}),
   }));
+  expect(recordLookup).not.toHaveBeenCalled();
+  if (trainingDisabled || trainingEdit) {
+    expect(catalogRpc).not.toHaveBeenCalled();
+    expect(await response.json()).toMatchObject({mode:"provider", outOfScope:true});
+    return;
+  }
   expect(catalogRpc).toHaveBeenCalledWith("read_personal_collection_catalog_v2", {
-    p_query:"Seat",p_language_code:"nl",p_ownership:"all",p_sort:"name",p_scope:"all",p_label_id:null,p_cursor:null,p_limit:10,
+    p_query:forTraining ? "" : "Seat",p_language_code:"nl",p_ownership:"all",p_sort:"name",p_scope:"all",p_label_id:null,p_cursor:null,p_limit:10,
   });
   const reply = await response.json();
   if (scenario === "error") expect(response.status).toBe(502);

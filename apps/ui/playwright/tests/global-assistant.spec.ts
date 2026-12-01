@@ -33,7 +33,7 @@ for (const width of [1240, 390]) {
       if (route.request().method() === "GET") return route.fulfill({ json: { userId, allowed: true } });
       const body = route.request().postDataJSON();
       questions.push(body);
-      if (body.question === "Can you create a training for me?" && body.intent === "global-request") {
+      if (body.question === "Can you edit my existing training?" && body.intent === "global-request") {
         return route.fulfill({ json: { mode: "provider", outOfScope: true, suggestions: [],
           message: "To create or edit a training, open Training. These actions are not available in chat yet." } });
       }
@@ -137,6 +137,7 @@ for (const width of [1240, 390]) {
     const composer = panel.getByRole("textbox", { name: "Message to the assistant" });
     async function ask(question: string) {
       await composer.fill(question);
+      await expect(panel.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
       await composer.press("Enter");
       await expect.poll(() => questions.at(-1)?.question).toBe(question);
     }
@@ -209,7 +210,7 @@ for (const width of [1240, 390]) {
     await ask("Make a collection from those");
     await expect(panel.getByText("No cards to collect")).toBeVisible();
     await expect(panel.getByRole("textbox",{name:"Collection name"})).toHaveCount(0);
-    await ask("Can you create a training for me?");
+    await ask("Can you edit my existing training?");
     await expect(panel.getByText("To create or edit a training, open Training.", { exact: false })).toBeVisible();
     await ask("Почему здесь переводится как диван?");
     expect(questions.at(-1)).toMatchObject({ intent: "global-request", word: "bank",
@@ -354,5 +355,98 @@ for (const width of [1240, 390]) {
       await page.getByRole("button",{name:"Continue training"}).click();
       await expect(page.getByTestId("training-sense-card-v2")).toContainText("bank");
     }
+  });
+
+  test(`Global chat creates and reopens training from a collection chosen with bank open at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const practiceId = "68100000-0000-4000-8000-000000000003";
+    const collections = [
+      { id: bankId, name: "First collection", ownership: "owned", itemCount: 1 },
+      { id: practiceId, name: "Chosen collection", ownership: "owned", itemCount: 2 },
+    ];
+    const writes: unknown[] = [];
+    page.on("request", request => {
+      if (request.url().endsWith("/api/training/setups") && request.method() === "PUT") {
+        writes.push(request.postDataJSON().document);
+      }
+    });
+    await setupAuthenticatedTrainingAttributionPage(page, 0, {
+      userId, visualProfile: "answer", useUuidSessionId: true,
+      settingsOverrides: { preferences: { onboardingCompleted: true, onboardingLanguage: "en" } },
+    });
+    await page.route("**/rpc/get_available_word_lists", route => {
+      if (route.request().postDataJSON().p_list_type !== "user") return route.fallback();
+      return route.fulfill({ json: collections.map(({ id, name, itemCount }) => ({
+        id, name, language_code: "nl", user_word_list_items: [{ count: itemCount }],
+      })) });
+    });
+    await page.route("**/api/library/card-assistant", route => {
+      if (route.request().method() === "GET") return route.fulfill({ json: { userId, allowed: true } });
+      const body = route.request().postDataJSON();
+      if (body.question === "Find bank") {
+        return route.fulfill({ json: { mode: "provider", message: "Bank found", sources: [sourceHits[0]], suggestions: [] } });
+      }
+      expect(body).toMatchObject({
+        question: "Can you create a training for me?", intent: "global-request", canPrepareTraining: true,
+        word: "bank", definition: sourceHits[0].definition, screenContext: { entryId: seatId, ordinal: 1 },
+      });
+      return route.fulfill({ json: { mode: "collectionSearch", message: "Matching collections", collections, suggestions: [] } });
+    });
+    const group = { ...multiSenseBankGroup, entries };
+    const lookup = (route: Route) => route.fulfill({ json: {
+      contractVersion: "platform-lookup-v2", query: "",
+      request: { contentLanguageCode: "nl", translationTargetLanguageCode: null, cardTypeId: "word-to-definition", intent: "dictionary-lookup" },
+      groups: [group], page: { selectedTierComplete: true, nextGroupCursor: null },
+    } });
+    await page.route("**/api/library/articles", lookup);
+    await page.route("**/api/platform/v2/lookup", lookup);
+    await page.route("**/api/library/category-search", route => route.fulfill({ json: { groups: [] } }));
+
+    await expect(page.locator('[data-training-today-setup="enabled"]')).toBeAttached();
+    await page.getByRole("button", { name: "Statistics", exact: true }).click();
+    const trigger = page.locator('[data-tour="global-assistant"]');
+    const panel = page.locator("#global-assistant-panel");
+    const composer = panel.getByRole("textbox", { name: "Message to the assistant" });
+    await trigger.click();
+    await composer.fill("Find bank");
+    await composer.press("Enter");
+    await panel.getByRole("button", { name: "bank", exact: true }).click();
+    await expect(page.getByTestId("library-sense-card-group")).toBeVisible();
+    if (width <= 700) await trigger.click();
+    await expect(panel.getByText(`bank · Meaning 1 · ${sourceHits[0].definition}`, { exact: true })).toBeVisible();
+
+    await composer.fill("Can you create a training for me?");
+    await composer.press("Enter");
+    const choice = panel.getByRole("button", { name: /2 meanings · Chosen collection/ });
+    await expect(choice).toBeVisible();
+    await expect(panel.getByRole("button", { name: /^Create training ·/ })).toHaveCount(0);
+    await choice.click();
+    await expect(choice).toHaveAttribute("aria-pressed", "true");
+    await panel.getByRole("button", { name: "Create training · Chosen collection", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Session builder" })).toBeVisible();
+    const source = page.getByRole("button", { name: /^Source .*Chosen collection/ });
+    await expect(source).toBeVisible();
+
+    await page.getByRole("button", { name: "Save training", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Save training" });
+    await dialog.getByRole("textbox", { name: "Training name" }).fill("Bank practice");
+    expect(writes).toEqual([]);
+    const savedResponse = page.waitForResponse(response => response.url().endsWith("/api/training/setups") &&
+      response.request().method() === "PUT" && response.ok());
+    await dialog.getByRole("button", { name: "Save training", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Bank practice", exact: true })).toBeVisible();
+    await savedResponse;
+    expect(writes).toEqual([expect.objectContaining({ trainings: [expect.objectContaining({
+      name: "Bank practice", languageCode: "nl",
+      draft: expect.objectContaining({ materialMode: "collection", listValue: "user:" + practiceId }),
+    })] })]);
+
+    await page.reload();
+    const saved = page.getByRole("region", { name: "Saved Trainings" });
+    await saved.getByRole("button", { name: "Edit Bank practice", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Bank practice", exact: true })).toBeVisible();
+    await expect(source).toBeVisible();
+    expect(writes).toHaveLength(1);
   });
 }

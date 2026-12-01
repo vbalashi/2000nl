@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:assistant": "vitest run tests/api/personalAssistantDiscovery.test.ts tests/PersonalCardAssistant.test.tsx tests/personalArticleSave.test.tsx tests/DictationComposer.test.tsx tests/OwnNoteEditor.test.tsx tests/useOwnNoteEditor.test.tsx tests/ownNoteClient.test.ts",
-    "test:assistant:browser": "NEXT_PUBLIC_COLLECTION_SHARING_ENABLED=true playwright test global-assistant.spec.ts assistant-draft-journey.spec.ts assistant-two-senses.spec.ts assistant-next-actions.spec.ts assistant-incident-smoke.spec.ts --workers=1",
+    "test:assistant:browser": "NEXT_PUBLIC_TRAINING_TODAY_SETUP_V1=true NEXT_PUBLIC_COLLECTION_SHARING_ENABLED=true playwright test global-assistant.spec.ts assistant-draft-journey.spec.ts assistant-two-senses.spec.ts assistant-next-actions.spec.ts assistant-incident-smoke.spec.ts --workers=1",
     "test:assistant:db": "node -e \"if (!process.env.FSRS_TEST_DB_URL?.trim()) throw Error('FSRS_TEST_DB_URL is required')\" && vitest run tests/fsrs/assistantCollectionAddition.test.ts tests/fsrs/assistantCollection.test.ts tests/fsrs/assistantUnpractised.test.ts tests/fsrs/personalArticleSave.test.ts",
     "test:platform": "vitest run tests/api/platform*.test.ts",
     "test:watch": "vitest --watch",
