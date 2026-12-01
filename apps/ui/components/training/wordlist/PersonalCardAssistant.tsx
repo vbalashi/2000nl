@@ -541,6 +541,12 @@ function Conversation({
     const visibleSources = turn.reply?.mode !== "progress" && globalChat && turn.entryId && replySources.every(source => source.entryId === turn.entryId)
       ? [] : replySources;
     const terms = [discovery ? "" : word, draftWord ?? "", ...(turn.reply?.sources ?? []).map(source => source.word)];
+    const sentence = globalChat && turn.reply?.exampleDraft;
+    const message = turn.reply?.message ?? "";
+    const sentenceAt = sentence ? message.indexOf(sentence) : -1;
+    const introduction = sentenceAt < 0 ? message : message.slice(0,sentenceAt).replace(/[“«"*_]+$/u,"").trim();
+    const explanation = sentence && sentenceAt >= 0
+      ? message.slice(sentenceAt + sentence.length).replace(/^[”»"*_]+/u,"").trim().replace(/^—\s+/u,"") : "";
     const last = i === turns.length - 1;
     const turnKey = turn.attempt?.attemptId ?? String(i);
     const noteSaved = globalChat?.savedNoteTurns?.has(turnKey);
@@ -568,8 +574,8 @@ function Conversation({
                   : null}
             </small>
           )}
-          {!turn.reply.collectionAddition && (!showCollection || !collectionSource.createdCollection) && (turn.reply.mode !== "note" || !globalChat?.onNote || turn.entryId !== screen?.entryId) &&
-            <AssistantMessage message={turn.reply.message} terms={terms} className={globalChat && last ? s.newAnswer : undefined} />}
+          {introduction && !turn.reply.collectionAddition && (!showCollection || !collectionSource.createdCollection) && (turn.reply.mode !== "note" || !globalChat?.onNote || turn.entryId !== screen?.entryId) &&
+            <AssistantMessage message={introduction} terms={terms} className={globalChat && last ? s.newAnswer : undefined} />}
           {globalChat && turn.reply.collections && turn.reply.collections.length > 0 &&
             <div className={s.collectionMatches}>{turn.reply.collections.map((match, index, matches) => {
               const labels = catalog.features.libraryOrganization;
@@ -609,8 +615,10 @@ function Conversation({
             icon={FilePenLine} title={turn.reply.editorDraft.word} action={t.openCardDraft}
             onClick={() => globalChat.onEditorDraft?.(turn.reply!.editorDraft!,resultLanguage,turn.attempt!.attemptId)} />}
           {globalChat && turn.reply.exampleDraft && (
-            <>
-              {!turn.reply.message.includes(turn.reply.exampleDraft) && <p lang={languageCode}>{turn.reply.exampleDraft}</p>}
+            <section className={s.exampleCard} aria-label={t.example}>
+              <span className={s.exampleLabel}>{t.example}</span>
+              <blockquote lang={resultLanguage}>{turn.reply.exampleDraft}</blockquote>
+              {explanation && <AssistantMessage message={explanation} terms={terms}/>}
               {turn.entryId && turn.entryId === screen?.entryId && screen.editable === false && <small>{t.readOnlyExample}</small>}
               <div className={s.exampleActions}>
                 {screen?.draftSense && turn.draftTarget === draftTarget &&
@@ -639,7 +647,7 @@ function Conversation({
                   {turn.exampleCopy === "copied" ? t.copied : `${t.example} · ${t.copy}`}
                 </button>
               </div>
-            </>
+            </section>
           )}
           {turn.exampleCopy === "failed" && <p role="alert">{t.error}</p>}
           {globalChat?.onNote && turn.entryId && turn.entryId === screen?.entryId && !turn.reply.outOfScope &&

@@ -333,6 +333,27 @@
 @media (forced-colors: active) {
   .history .preparing { animation: none; background: none; color: CanvasText; }
 }
+.exampleCard {
+  display: grid;
+  gap: .55rem;
+  padding: .8rem 1rem;
+  margin-block: .5rem;
+  border-radius: var(--practice-radius-control);
+  background: var(--practice-surface-subtle);
+}
+.exampleLabel {
+  color: var(--practice-text-muted);
+  font-size: var(--practice-text-label);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.exampleCard blockquote {
+  margin: 0;
+  font-family: var(--practice-font-reading);
+  font-size: var(--practice-literary-size);
+  font-style: italic;
+  line-height: var(--practice-literary-leading);
+}
 .exampleActions {
   display: flex;
   flex-wrap: wrap;
