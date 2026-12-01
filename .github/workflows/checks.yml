@@ -158,9 +158,14 @@ jobs:
           NODE
       - if: env.CHECK_PROFILE == 'release'
         run: npx playwright test playwright/tests/release-updates.spec.ts
-      - name: Check Library and Training article spacing
-        if: env.CHECK_PROFILE == 'article-pair-spacing'
-        run: npx playwright test playwright/tests/article-pair-spacing.spec.ts
+      - name: Check Library and Training article spacing and live publication
+        if: env.CHECK_PROFILE != 'release'
+        run: |
+          spacing_dir=$(mktemp -d)
+          trap 'rm -rf -- "$spacing_dir"' EXIT
+          export ARTICLE_PAIR_SPACING_PATH="$spacing_dir/spacing.json"
+          export PLAYWRIGHT_ARTICLE_PAIR_SPACING_FILE="$ARTICLE_PAIR_SPACING_PATH"
+          npx playwright test playwright/tests/article-pair-spacing.spec.ts --workers=1
       - if: env.CHECK_PROFILE != 'release' && env.CHECK_PROFILE != 'article-pair-spacing'
         run: npm run test:e2e:received-groups
       - if: env.CHECK_PROFILE != 'release' && env.CHECK_PROFILE != 'article-pair-spacing'
