@@ -2168,5 +2168,7 @@
   "features.personalAssistant.collectionAddChooseMeaning": {"source":"Choose a meaning for {word}","translationHash":"402b57bb37cf740de33e7bec6d00d8e889497dfeb03a6dc4443399cbb41b9095"},
   "features.personalAssistant.collectionAddSkip": {"source":"Skip this word","translationHash":"4a9ea9ca935d00be9d1288e5724f75047285a66f37d42567b0177693a94e4e99"},
   "features.personalAssistant.collectionAddConfirm": {"source":"Add to collection","translationHash":"7ea126a9c817f39aeca72caab0754a59f24b27e8d2395712cd0540f9296daa42"},
-  "features.personalAssistant.collectionAddShared": {"source":"Open this collection in the library to review who will receive the changes.","translationHash":"21d1d92d2693d3962c24db516f66f1ef784746d09d6dd187527c1701e172e7bb"}
+  "features.personalAssistant.collectionAddShared": {"source":"Open this collection in the library to review who will receive the changes.","translationHash":"21d1d92d2693d3962c24db516f66f1ef784746d09d6dd187527c1701e172e7bb"},
+  "features.personalNote.loadFailed": {"source":"Could not load your note.","translationHash":"f8b298e32fd24f6e819e161d135c09e42ca83e7bff5d5f131e47cbad72d0384d"},
+  "features.personalNote.storageFailed": {"source":"Could not save your draft on this device.","translationHash":"913d4985a3cdf9d242a3cc712f8d418cf3d5ceb3aa0b1be6d3c6dcbe4204907d"}
 }

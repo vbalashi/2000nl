@@ -1382,6 +1382,8 @@
       "out": "Uitloggen"
     },
     "personalNote": {
+      "loadFailed": "Je notitie kon niet worden geladen.",
+      "storageFailed": "Je concept kon niet op dit apparaat worden opgeslagen.",
       "addReply": "Antwoord aan mijn notitie toevoegen",
       "title": "Mijn notitie",
       "conflict": "Je notitie is elders gewijzigd. Vergelijk voordat je opslaat.",

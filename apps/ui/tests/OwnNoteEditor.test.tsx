@@ -47,3 +47,12 @@ test('does not append a sentence already present as a line in the personal note'
   render(<OwnNoteEditor {...props} appendText="We zitten samen op de bank." />);
   expect(mock.draft).not.toHaveBeenCalled();
 });
+
+test('failed opening reports a read error and retries the read',()=>{
+ mock.hook.mockReturnValue({state:{...state,status:'error',draft:'',base:null},reload:mock.reload,save:mock.save,valid:true,dirty:false});
+ render(<OwnNoteEditor {...props} locale="ru"/>);
+ expect(screen.getByRole('alert')).toHaveTextContent('Не удалось загрузить личную заметку.');
+ fireEvent.click(screen.getByRole('button',{name:'Обновить'}));
+ expect(mock.reload).toHaveBeenCalledOnce();
+ expect(mock.save).not.toHaveBeenCalled();
+});

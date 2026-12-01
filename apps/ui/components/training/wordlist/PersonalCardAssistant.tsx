@@ -64,7 +64,6 @@ type GlobalChat = {
   noteEditor?: (key: string) => React.ReactNode;
   noteOpen?: boolean;
   savedNoteTurns?: ReadonlySet<string>;
-  actions?: React.ReactNode;
 };
 type Props = {
   globalChat?: GlobalChat;
@@ -745,7 +744,6 @@ function Conversation({
           )}
         </>
       )}
-      {last && globalChat?.noteEditor?.("manual")}
     </div>;
   });
   return (
@@ -780,7 +778,6 @@ function Conversation({
       <p className={s.context} role={globalChat ? "status" : undefined}>
         {screen?.pendingMeaning ? catalog.senseCard.details.loading : globalChat ? contextLabel : discovery ? [word,discovery.scope].filter(Boolean).join(" · ") : <>{word || t.word} · {t.sense} {ordinal} · {definition || t.noDef}</>}
       </p>
-      {globalChat?.actions}
       {!globalChat && !discovery && <details className={s.articleContext}>
         <summary>
           {t.context} · {context.senses.length}
@@ -849,7 +846,6 @@ function Conversation({
               </details>
             )}
             {renderedTurns.slice(searchTurnCount)}
-            {!turns.length && globalChat?.noteEditor?.("manual")}
             {!globalChat && pending && <p role="status">{t.waiting}</p>}
           </div>
         </div>

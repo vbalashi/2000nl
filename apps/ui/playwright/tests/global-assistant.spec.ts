@@ -165,6 +165,10 @@ for (const width of [1240, 390]) {
       await expect(panel.getByText(`bank · Meaning ${index + 1} · ${sourceHits[index].definition}`, { exact: true })).toBeVisible();
     }
     await selectMeaning(1);
+    await panel.getByRole("button",{name:"Clear history"}).click();
+    await expect(panel.getByRole("button",{name:"My note",exact:true})).toHaveCount(0);
+    await expect(panel.locator("[data-own-note-editor]")).toHaveCount(0);
+    await ask("Find two meanings of bank");
     await ask("What is the translation here?");
     expect(questions.at(-1)).toMatchObject({ definition: sourceHits[1].definition, screenContext: { entryId: bankId, ordinal: 2, translation: financeEntry.translation?.text } });
     const addReply = panel.getByRole("button", { name: "Add reply to my note" });
@@ -264,8 +268,6 @@ for (const width of [1240, 390]) {
       await expect.poll(() => notes.get(seatId)?.notes).toBe(text);
       expect(notes.has(bankId)).toBe(false);
       await expect(editor).toHaveCount(0);
-      await panel.locator("[data-global-note]").click();
-      await expect(editor.getByRole("textbox")).toHaveValue(text);
     } else {
       await expect(panel.locator("[data-global-note]")).toHaveCount(0);
     }

@@ -1382,6 +1382,8 @@
       "out": "Sign out"
     },
     "personalNote": {
+      "loadFailed": "Could not load your note.",
+      "storageFailed": "Could not save your draft on this device.",
       "addReply": "Add reply to my note",
       "title": "My note",
       "conflict": "Your note changed elsewhere. Compare before saving.",

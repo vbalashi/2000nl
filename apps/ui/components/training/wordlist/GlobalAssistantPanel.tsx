@@ -40,11 +40,9 @@ function AccountChat({
   const entryId = context?.entryId;
   const [note, setNote] = useState<{entryId: string; text: string; key: string; automatic: boolean} | null>(null);
   const [savedTurns, setSavedTurns] = useState<ReadonlySet<string>>(() => new Set());
-  const [manualSaved, setManualSaved] = useState(false);
   const [previousEntry, setPreviousEntry] = useState(entryId);
   if (previousEntry !== entryId) {
     setPreviousEntry(entryId);
-    setManualSaved(false);
     setNote(null);
   }
 
@@ -55,8 +53,7 @@ function AccountChat({
   currentEntry.current = entryId;
   function openNote(id: string, text: string, key: string, automatic = false) {
     if (id !== currentEntry.current) return;
-    if (key !== "manual" && savedTurns.has(key)) return;
-    if (key === "manual") setManualSaved(false);
+    if (savedTurns.has(key)) return;
     setNote(previous => previous?.entryId === id ? previous : { entryId: id, text, key, automatic });
   }
 
@@ -66,7 +63,7 @@ function AccountChat({
 
   function noteEditor(key: string) {
     if (!notesEnabled || !entryId || note?.entryId !== entryId || note.key !== key) {
-      return (key === "manual" ? manualSaved : savedTurns.has(key)) && (
+      return savedTurns.has(key) && (
         <p role="status">{catalog.features.personalNote.title} · {catalog.features.personalCard.saved}</p>
       );
     }
@@ -80,8 +77,7 @@ function AccountChat({
               onClose={() => setNote(null)}
               onSaved={receipt => {
                 context?.onNoteSaved?.(receipt);
-                if (key === "manual") setManualSaved(true);
-                else setSavedTurns(previous => new Set(previous).add(key));
+                setSavedTurns(previous => new Set(previous).add(key));
                 setNote(null);
               }} />
           </div>
@@ -89,19 +85,13 @@ function AccountChat({
       </div>
     );
   }
-  const actions = notesEnabled && entryId && (
-    <button type="button" className={s.inlineAction} data-global-note disabled={Boolean(note)}
-      onClick={() => openNote(entryId, "", "manual")}>
-      {catalog.features.personalNote.title}
-    </button>
-  );
   return (
     <PersonalCardAssistant
       senseKey={language} session={session} word={entryId ? context.word : context?.query ?? ""}
       definition={context?.definition ?? ""} ordinal={1} userId={userId} interfaceLanguage={interfaceLanguage}
       languageCode={language} allowances={allowances} onAllowancesChanged={refresh} onPremiumRequired={onPremiumRequired}
       globalChat={{
-        active, context, destinationLabel, translationLanguage, trainingFacts, actions, onOpenCollection, onPrepareTraining, onEditorDraft,
+        active, context, destinationLabel, translationLanguage, trainingFacts, onOpenCollection, onPrepareTraining, onEditorDraft,
         onSelect: hit => onSelect(hit, language),
         onNote: notesEnabled ? openNote : undefined,
         noteEditor, noteOpen: Boolean(note), savedNoteTurns: savedTurns,
