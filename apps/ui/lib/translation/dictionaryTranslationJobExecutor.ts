@@ -183,7 +183,7 @@ export async function executeDictionaryTranslationJob(
                   fallback?.primaryFailure ?? meta?.primaryFailure,
               }
             : {}),
-          promptFingerprint: getDictionaryMeaningPromptFingerprint(used),
+          promptFingerprint: getDictionaryMeaningPromptFingerprint(used, identity.request.sourceLanguageCode),
           translatedPaths: dictionaryMeaningTranslatedPaths(identity.request),
         },
       }) ?? {},

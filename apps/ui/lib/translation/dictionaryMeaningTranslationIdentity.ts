@@ -24,9 +24,6 @@ export async function dictionaryMeaningTranslationIdentity(input: {
     normalizeDictionaryContent(input.word),
   );
   const sourceContentRevision = contentFingerprint(sourceContent);
-  const providerRevision = getDictionaryMeaningPromptFingerprint(
-    input.provider,
-  );
   const request = (fullSourceDictionaryTranslationEnabled()?buildDictionaryMeaningTranslationInventory:buildDictionaryMeaningTranslationRequest)({
     entryId: input.wordEntryId,
     sourceContentFingerprint: sourceContentRevision,
@@ -37,6 +34,7 @@ export async function dictionaryMeaningTranslationIdentity(input: {
     targetLanguageCode: input.dbLang,
     word: input.word,
   });
+  const providerRevision = getDictionaryMeaningPromptFingerprint(input.provider, request.sourceLanguageCode);
   return {
     request,
     sourceContentRevision,

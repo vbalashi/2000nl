@@ -4,12 +4,34 @@ import { dictionaryTranslationProfile } from "@/lib/translation/dictionaryTransl
 import { loadTranslationConfigFromEnv, createTranslator } from "@/lib/translation/translationProvider";
 import { getOpenAiDictionaryMeaningPromptFingerprint, getOpenAiTranslationPromptFingerprint } from "@/lib/translation/prompts/promptFingerprint";
 import { loadPromptText } from "@/lib/translation/prompts/promptLoader";
-import { buildDictionaryMeaningTranslationMessages, type DictionaryMeaningTranslationRequestV1 } from "@/lib/translation/dictionaryMeaningTranslationContract";
+import { buildDictionaryMeaningTranslationMessages, buildDictionaryMeaningTranslationInventory, type DictionaryMeaningTranslationRequestV1 } from "@/lib/translation/dictionaryMeaningTranslationContract";
 const request:DictionaryMeaningTranslationRequestV1={contractVersion:"dictionary-meaning-translation-v1",entryId:"synthetic",sourceContentFingerprint:"synthetic-v1",sourceLanguageCode:"nl",targetLanguageCode:"ru",headword:{text:"test",article:null,partOfSpeech:null,partOfSpeechCode:null},content:[{fieldId:"definition",role:"definition",text:"een proef"}]};
 afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();vi.restoreAllMocks();});
 beforeEach(()=>{vi.stubEnv("AZURE_OPENAI_GPT6_LUNA_MODEL","gpt-6-luna");vi.stubEnv("AZURE_OPENAI_GPT41_MODEL","gpt-4.1");});
 function azure(){vi.stubEnv("AZURE_OPENAI_ENDPOINT","https://legacy.openai.azure.com");vi.stubEnv("AZURE_OPENAI_API_KEY","legacy-secret");vi.stubEnv("AZURE_OPENAI_DEPLOYMENT","gpt-4.1");vi.stubEnv("AZURE_OPENAI_GPT41_MODEL","gpt-4.1");vi.stubEnv("AZURE_OPENAI_GPT6_LUNA_MODEL","gpt-6-luna");vi.stubEnv("AZURE_OPENAI_GPT6_LUNA_ENDPOINT","https://luna.openai.azure.com");vi.stubEnv("AZURE_OPENAI_GPT6_LUNA_API_KEY_PRIMARY","luna-secret");vi.stubEnv("TRANSLATION_PROVIDER","openai");}
 describe("one coherent dictionary translation profile",()=>{
+ test("keeps the released Dutch instructions and selects multilingual resources for other sources", () => {
+  for (const id of ["luna6", "gpt41", "legacy"]) {
+   vi.stubEnv("DICTIONARY_TRANSLATION_PROFILE", id);
+   const nlFingerprint = getOpenAiDictionaryMeaningPromptFingerprint();
+   expect(getOpenAiDictionaryMeaningPromptFingerprint("nl-BE")).toBe(nlFingerprint);
+   const selected = dictionaryTranslationProfile("de");
+   expect(getOpenAiDictionaryMeaningPromptFingerprint("de")).not.toBe(nlFingerprint);
+   for (const sourceLanguageCode of ["de", "en", "es", "fr-CA"]) {
+    const [system, user] = buildDictionaryMeaningTranslationMessages({...request, sourceLanguageCode});
+    expect(system.content).toBe(loadPromptText(selected.systemFile).trim());
+    expect(JSON.parse(user.content)).toMatchObject({sourceLanguageCode, instructions: loadPromptText(selected.userFile).trim()});
+   }
+  }
+ });
+ test("keeps German source article and POS evidence without inferring a Dutch POS label", () => {
+  const built = buildDictionaryMeaningTranslationInventory({
+   entryId:"source", sourceContentFingerprint:"revision", sourceLanguageCode:"de", targetLanguageCode:"ru",
+   word:{headword:"Probe", gender:"die", part_of_speech:"noun", raw:{meanings:[{definition:"Ein Test.", examples:["Die Probe beginnt."]}]}}
+  });
+  expect(built.headword).toMatchObject({article:"die", partOfSpeechCode:"noun", partOfSpeech:null});
+  expect(built.content.map(field => field.fieldId)).toEqual(["definition", "example:0"]);
+ });
  test("defaults dictionary to Luna without switching generic phrase translation",()=>{
   azure();vi.stubEnv("DICTIONARY_TRANSLATION_PROFILE","");
   expect(dictionaryTranslationProfile().model).toBe("gpt-6-luna");

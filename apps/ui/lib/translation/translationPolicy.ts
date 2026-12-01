@@ -27,14 +27,15 @@ export function translationPolicyVersion(
   request: DictionaryMeaningTranslationRequestV1,
 ) {
   return `${translationPipelineVersion(request)}:${getDictionaryMeaningPromptFingerprint(
-    provider,
+    provider, request.sourceLanguageCode,
   )}`;
 }
 
 export function ordinaryTranslationPolicyVersion(
   provider: TranslationProviderName,
+  sourceLanguageCode = "nl",
 ) {
   return `${fullSourceDictionaryTranslationEnabled() ? TRANSLATION_PIPELINE_VERSION : "dictionary_meaning_full_budget_v3"}:${getDictionaryMeaningPromptFingerprint(
-    provider,
+    provider, sourceLanguageCode,
   )}`;
 }
