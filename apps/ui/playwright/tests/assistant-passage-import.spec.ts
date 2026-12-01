@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { AssistantImportSource } from "../../lib/platform/personalCardAssistantContract";
 import { getInterfaceCatalog } from "../../lib/i18n/catalog";
 import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
 
@@ -12,13 +13,36 @@ const candidates = [
   { word: "plein", definition: "Een open ruimte in een stad.", example: lastSentence },
 ];
 const unavailableQuestion = "Pick words from this article: https://example.test/missing-article";
-const cases = [390, 1240].flatMap(width => [
-  { width, source: "a passage", question: `Pick words for my cards from this passage: ${passage}` },
-  { width, source: "an article link", question: "Pick words from this article: https://example.test/cycling-in-town" },
-]);
+const subtitleTitle = "Cycling in town";
+const collectionName = "Dutch cycling vocabulary";
+const collectionId = "68100000-0000-4000-8000-000000000910";
+const savedId = "68100000-0000-4000-8000-000000000911";
+const sources: { source: string; question: string; importSource?: AssistantImportSource }[] = [
+  { source: "a passage", question: `Pick words for my cards from this passage: ${passage}` },
+  { source: "an article link", question: "Pick words from this article: https://example.test/cycling-in-town" },
+  { source: "SRT subtitles", importSource: { kind: "subtitles" },
+    question: `1
+00:00:01,000 --> 00:00:04,000
+<i>${firstSentence}</i>
+
+2
+00:00:05,000 --> 00:00:07,000
+${lastSentence}` },
+  { source: "WebVTT subtitles", importSource: { kind: "subtitles", title: subtitleTitle, platform: "youtube" },
+    question: `WEBVTT
+Title: ${subtitleTitle}
+Source: YouTube
+
+00:00:01.000 --> 00:00:04.000
+<v Noor>${firstSentence}</v>
+
+00:00:05.000 --> 00:00:07.000
+${lastSentence}` },
+];
+const cases = [390, 1240].flatMap(width => sources.map(input => ({ ...input, width })));
 const revisedDefinition = "Iemand die zich met de fiets verplaatst.";
 
-for (const { width, source, question } of cases) {
+for (const { width, source, question, importSource } of cases) {
   test(`Import only checked words from ${source} into editable personal drafts at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -34,7 +58,7 @@ for (const { width, source, question } of cases) {
       expect(submitted).toBe(question);
       return route.fulfill({ json: {
         mode: "provider", message: labels.passageChoose, suggestions: [], searched: false,
-        passageDrafts: candidates,
+        passageDrafts: candidates, importSource,
       } });
     });
     await setupAuthenticatedTrainingAttributionPage(page, 0, {
@@ -46,6 +70,31 @@ for (const { width, source, question } of cases) {
       cardWrites.push(route.request().url());
       return route.abort();
     });
+
+    const importedWords: string[] = [];
+    const collectionReads: string[] = [];
+    if (importSource) {
+      await page.route("**/rpc/save_imported_personal_article_v1", route => {
+        const body = route.request().postDataJSON();
+        importedWords.push(body.p_headword);
+        expect(body.p_senses[0]).toMatchObject({ definition: revisedDefinition,
+          fields: [{ kind: "example", text: firstSentence }] });
+        expect(body.p_import).toMatchObject({ importId: expect.stringMatching(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i), source: "subtitles", name: collectionName });
+        expect(body.p_import.platform).toBe(importSource.platform);
+        return route.fulfill({ json: { ids: [savedId], revision: "a".repeat(64),
+          importCollection: { id: collectionId, name: collectionName, labelIds: [] } } });
+      });
+      await page.route("**/rpc/get_available_word_lists", route => {
+        if (!importedWords.length || route.request().postDataJSON().p_list_type !== "user") return route.fallback();
+        return route.fulfill({ json: [{ id: collectionId, name: collectionName, language_code: "nl",
+          user_word_list_items: [{ count: 1 }] }] });
+      });
+      page.on("request", request => {
+        if (request.method() !== "POST" || !/\/api\/(library\/(articles|category-search|search)|platform\/v2\/lookup)$/.test(request.url())) return;
+        const material = request.postDataJSON()?.material;
+        if (material?.kind === "collection") collectionReads.push(material.id);
+      });
+    }
 
     await page.getByRole("button", { name: "Statistics", exact: true }).click();
     await page.locator('[data-tour="global-assistant"]:visible').last().click();
@@ -66,6 +115,14 @@ for (const { width, source, question } of cases) {
     await composer.press("Enter");
     await expect(open).toBeDisabled();
     await expect(chat.getByRole("checkbox")).toHaveCount(candidates.length);
+    if (importSource) {
+      const name = chat.getByRole("textbox", { name: "Collection name", exact: true });
+      if (importSource.title) await expect(name).toHaveValue(importSource.title);
+      else await expect(name).not.toHaveValue("");
+      const tags = ["video", "subtitles", ...(importSource.platform ? [importSource.platform] : [])];
+      const labelsHeading = getInterfaceCatalog("en").features.libraryOrganization.labels;
+      await expect(chat.getByText([labelsHeading, ...tags].join(" · "), { exact: true })).toBeVisible();
+    }
     const middle = chat.getByRole("checkbox", { name: "brug", exact: true });
     await middle.check();
     await expect(open).toBeEnabled();
@@ -77,7 +134,15 @@ for (const { width, source, question } of cases) {
       await row.check();
     }
     await middle.uncheck();
+    if (importSource) {
+      const name = chat.getByRole("textbox", { name: "Collection name", exact: true });
+      await name.fill(" ");
+      await expect(open).toBeDisabled();
+      await name.fill(collectionName);
+    }
     await expect(open).toBeEnabled();
+    await open.scrollIntoViewIfNeeded();
+    await expect(open).toBeInViewport({ ratio: 0.99 });
     await page.screenshot({ path: info.outputPath("selected-words.png") });
     expect(cardWrites).toEqual([]);
     await open.click();
@@ -108,6 +173,16 @@ for (const { width, source, question } of cases) {
     await row("fietser").click();
     await expect(main.getByText(revisedDefinition, { exact: true })).toBeVisible();
     await expect(save).toBeEnabled();
+    expect(importedWords).toEqual([]);
+    if (importSource) {
+      await save.click();
+      await expect.poll(() => importedWords).toEqual(["fietser"]);
+      const openCollection = main.getByRole("button", { name: `Open collection · ${collectionName}`, exact: true });
+      await openCollection.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath("saved-in-collection.png") });
+      await openCollection.click();
+      await expect.poll(() => collectionReads).toContain(collectionId);
+    }
     expect(questions).toEqual(source === "an article link" ? [unavailableQuestion, question] : [question]);
     expect(cardWrites).toEqual([]);
   });
