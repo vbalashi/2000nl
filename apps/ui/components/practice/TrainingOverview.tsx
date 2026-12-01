@@ -15,6 +15,7 @@ import {AddAction} from "./ui/AddAction";
 import {ChevronDown,ChevronUp,Play,Plus,ListOrdered,BookOpen,Layers,Share2} from "lucide-react";
 import {IconAction} from "./ui/IconAction";
 import { TrainingRecoveryLanguages, type TrainingRecoveryOptions } from "./TrainingRecoveryLanguages";
+import { LearningLanguagesHelp } from "./material/LearningLanguagesHelp";
 import type {OnboardingLanguage} from "@/lib/onboardingI18n";
 import {formatUiMessage,getUiMessages} from "@/lib/uiMessages";
 import s from "./trainingOverview.module.css";
@@ -108,6 +109,7 @@ export function TrainingOverview({state:incomingState,launchPending=false,interf
      <button type="button" className={s.retry} onClick={onOpenLibrary}>{navigation.library}</button>
     </div>
     <TrainingRecoveryLanguages language={interfaceLanguage} options={recoveryOptions}/>
+    <LearningLanguagesHelp language={interfaceLanguage} />
    </div> : <div className={s.heroActions} title={emptyMessage}>{includeNew?<button type="button" className={s.start} disabled={launchPending} onClick={()=>onEdit(main.id,"session")}>{copy.adjustMix}</button>:readyEarly?<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} onClick={()=>onEarlyReview?.(main.id)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>:readyEdit?emptyAction:empty&&!known?onEarlyReview&&empty.canReviewAhead?<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} onClick={()=>onEarlyReview(main.id)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>:emptyAction:<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} data-onboarding="launch" onClick={()=>resume?onResume(resume.sessionId):onLaunch(main.id)}><Play size={16} fill="currentColor"/>{resume?copy.continue:copy.start}</button>}
     {emptyMessage&&<p id={reasonId} className={s.srOnly} role="status">{emptyMessage}</p>}
     {includeNew&&readyEarly&&<button type="button" className={s.retry} disabled={launchPending||!main.canLaunch} onClick={()=>onEarlyReview?.(main.id)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>}

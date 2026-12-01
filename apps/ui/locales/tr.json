@@ -1307,6 +1307,12 @@
       "storage": "Onay bu cihazda kaydedilemedi. Yeniden deneyin.",
       "pending": "Sonuç henüz hazır değil. Yeniden denemeden önce tekrar kontrol edin."
     },
+    "learningLanguagesHelp": {
+      "title": "Hangi diller kullanılabilir?",
+      "body": "Bir dil için başlangıç kelime seti hazırlandığında başlangıç alıştırması kullanılabilir. Sözlükleri ve başlangıç setlerini zamanla ekliyoruz. Diğer diller için kütüphaneye kendi kelimelerinizi ekleyebilirsiniz.",
+      "starters": "Başlangıç alıştırması olan diller",
+      "empty": "Şu anda başlangıç alıştırması yok."
+    },
     "learningLanguageWelcome": {
       "title": "Hangi dilleri öğrenmek istersiniz?",
       "description": "Birden fazla dil seçebilirsiniz.",

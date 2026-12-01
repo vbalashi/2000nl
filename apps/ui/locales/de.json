@@ -1307,6 +1307,12 @@
       "storage": "Die Bestätigung konnte nicht auf diesem Gerät gespeichert werden. Versuche es erneut.",
       "pending": "Das Ergebnis liegt noch nicht vor. Prüfe es vor einem erneuten Versuch."
     },
+    "learningLanguagesHelp": {
+      "title": "Welche Sprachen sind verfügbar?",
+      "body": "Ein Einstiegstraining ist verfügbar, sobald es eine vorbereitete Wortsammlung für die Sprache gibt. Wir ergänzen nach und nach Wörterbücher und Einstiegssets. Für andere Sprachen kannst du eigene Wörter in der Bibliothek hinzufügen.",
+      "starters": "Sprachen mit Einstiegstraining",
+      "empty": "Zurzeit sind keine Einstiegstrainings verfügbar."
+    },
     "learningLanguageWelcome": {
       "title": "Welche Sprachen möchtest du lernen?",
       "description": "Du kannst mehrere Sprachen auswählen.",

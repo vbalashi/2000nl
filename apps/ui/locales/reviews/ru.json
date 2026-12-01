@@ -2145,5 +2145,9 @@
   "ui.learningLanguageWelcome.changeStart": {"source":"Change","translationHash":"b8b151d4174391f0dfe8dfae88406ba4a6823105247e3ac4e4ac4955d0df656d"},
   "tour.welcomeTitle": {"source":"Welcome to 2000NL!","translationHash":"e3e3e3d3c614458d644df8084663829cf06c44a77ceb398e27b39643171d7799"},
   "tour.welcomeBody": {"source":"Explore the app and start learning the language you chose.","translationHash":"32612feb4ff5002a469dc1e6eb11c94971b200d40eee48e341694bf7f96324b7"},
-  "tour.noStarterBody": {"source":"There is no starter training for this language yet. Open Library to add your own words, or choose another learning language.","translationHash":"af16c335ffce604f48a45c7e44b12c75dcef2b2dfed6e96870632c435736080f"}
+  "tour.noStarterBody": {"source":"There is no starter training for this language yet. Open Library to add your own words, or choose another learning language.","translationHash":"af16c335ffce604f48a45c7e44b12c75dcef2b2dfed6e96870632c435736080f"},
+  "ui.learningLanguagesHelp.title": {"source":"Which languages are available?","translationHash":"ce3308734b7449d945b4fa0dc3fb7adba8234a2626ec297fd4396b860c0817e7"},
+  "ui.learningLanguagesHelp.body": {"source":"Starter training is available once a language has a prepared set of words. We’re gradually adding dictionaries and starter sets. For other languages, you can add your own words in Library.","translationHash":"f1788e72df26c410f3dc46694d44d811a60fa2e2311b9c29e56f7a5c3f8114c1"},
+  "ui.learningLanguagesHelp.starters": {"source":"Languages with a starter training","translationHash":"620efbf5a970e3231dd86f37ad6b43e238021810bce07f3100dad152b2517eeb"},
+  "ui.learningLanguagesHelp.empty": {"source":"No starter training is currently available.","translationHash":"b9ca10d5295e88a3a6673c303f952dec0d64ff70c56399a5b406866af9a2190c"}
 }

@@ -1307,6 +1307,12 @@
       "storage": "Could not save the confirmation on this device. Try again.",
       "pending": "The result is not available yet. Check again before retrying."
     },
+    "learningLanguagesHelp": {
+      "title": "Which languages are available?",
+      "body": "Starter training is available once a language has a prepared set of words. We’re gradually adding dictionaries and starter sets. For other languages, you can add your own words in Library.",
+      "starters": "Languages with a starter training",
+      "empty": "No starter training is currently available."
+    },
     "learningLanguageWelcome": {
       "title": "Which languages do you want to learn?",
       "description": "You can choose more than one.",

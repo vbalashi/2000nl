@@ -7,6 +7,7 @@ import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { getUiMessages } from "@/lib/uiMessages";
 import { tourCopy } from "@/lib/onboarding/model";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
+import { LearningLanguagesHelp } from "@/components/practice/material/LearningLanguagesHelp";
 import { TrainingRecoveryLanguages, type TrainingRecoveryOptions } from "@/components/practice/TrainingRecoveryLanguages";
 
 const copy = localizedSection("trainingSetupEmpty") satisfies Record<OnboardingLanguage, Record<string, string>>;
@@ -32,6 +33,7 @@ export function TrainingSetupEmptyState({ interfaceLanguage, status, onSetUp, ma
         <ActionButton onClick={materialRecovery.onOpenLibrary}>{messages.navigation.library}</ActionButton>
         <TrainingRecoveryLanguages language={interfaceLanguage} options={recoveryOptions} />
       </div> : <button type="button" onClick={onSetUp} className={styles.action}>{empty ? t.adjustFilters : t.setUp}</button>}
+      {materialRecovery && <LearningLanguagesHelp language={interfaceLanguage} />}
     </section>
   </div>;
 }

@@ -12,5 +12,5 @@ import fa from "@/locales/fa.json";
 import ti from "@/locales/ti.json";
 import type { InterfaceLanguage } from "./registry";
 export type MessageCatalog = typeof en;
-export const interfaceCatalogContract = "17b078463791d60fc74e48b4eb0a59592d2bafdfb3f998fd3fda7e054db93100";
+export const interfaceCatalogContract = "214b091e2580dd346f4eed7ce9d505053e73105f4e151d62e02e22841df6e555";
 export const interfaceCatalogs = { en, ru, nl, uk, es, fr, de, tr, ar, fa, ti } satisfies Record<InterfaceLanguage, MessageCatalog>;

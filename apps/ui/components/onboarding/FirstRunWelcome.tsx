@@ -3,6 +3,7 @@
 import React, { useId } from "react";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
+import { LearningLanguagesHelp } from "@/components/practice/material/LearningLanguagesHelp";
 import theme from "@/components/practice/ui/practiceTheme.module.css";
 import { tourCopy } from "@/lib/onboarding/model";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
@@ -31,6 +32,7 @@ export function FirstRunWelcome({ language, onContinue, onManageLanguages }: {
           {onManageLanguages ? messages.navigation.library : copy.continue}
         </ActionButton>
         {onManageLanguages && <ActionButton onClick={onManageLanguages}>{messages.settings.learningLanguages}</ActionButton>}
+        {onManageLanguages && <LearningLanguagesHelp language={language} />}
       </div>
     </DialogSurface>
   );

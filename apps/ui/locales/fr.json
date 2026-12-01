@@ -1307,6 +1307,12 @@
       "storage": "Impossible d’enregistrer la confirmation sur cet appareil. Réessayez.",
       "pending": "Le résultat est encore indisponible. Vérifiez à nouveau avant de réessayer."
     },
+    "learningLanguagesHelp": {
+      "title": "Quelles langues sont disponibles ?",
+      "body": "Un entraînement de démarrage est disponible lorsqu’une sélection de mots a été préparée pour la langue. Nous ajoutons progressivement des dictionnaires et des listes de départ. Pour les autres langues, vous pouvez ajouter vos mots dans la bibliothèque.",
+      "starters": "Langues avec un entraînement de démarrage",
+      "empty": "Aucun entraînement de démarrage n’est disponible pour le moment."
+    },
     "learningLanguageWelcome": {
       "title": "Quelles langues souhaitez-vous apprendre ?",
       "description": "Vous pouvez choisir plusieurs langues.",

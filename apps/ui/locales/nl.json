@@ -1307,6 +1307,12 @@
       "storage": "De bevestiging kon niet op dit apparaat worden bewaard. Probeer opnieuw.",
       "pending": "Het resultaat is nog niet beschikbaar. Controleer opnieuw voordat u het opnieuw probeert."
     },
+    "learningLanguagesHelp": {
+      "title": "Welke talen zijn beschikbaar?",
+      "body": "Een starttraining is beschikbaar zodra er een startset met woorden voor een taal is samengesteld. We voegen geleidelijk woordenboeken en startsets toe. Voor andere talen kun je eigen woorden toevoegen in de bibliotheek.",
+      "starters": "Talen met een starttraining",
+      "empty": "Er zijn momenteel geen starttrainingen beschikbaar."
+    },
     "learningLanguageWelcome": {
       "title": "Welke talen wil je leren?",
       "description": "Je kunt meerdere talen kiezen.",

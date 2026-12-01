@@ -31,6 +31,45 @@ test("the interface language can change before the learning language is saved", 
   await expect(translated.getByRole("button", { name: "Язык интерфейса" })).toContainText("Русский");
 });
 
+test("language help lists published starter packs from welcome and Settings", async ({ page }) => {
+  let confirmed = false;
+  await setupFirstRun(page, () => confirmed);
+  await page.route("**/rest/v1/rpc/get_available_word_lists", route => {
+    const { p_language_code, p_list_type } = route.request().postDataJSON();
+    if (p_language_code !== null || p_list_type !== "curated") return route.fallback();
+    const curated = (id: string, language_code: string, is_starter: boolean) => ({
+      id, language_code, is_starter, name: "Dilum 100", word_list_items: [{ count: 100 }],
+    });
+    return route.fulfill({ json: [
+      curated("starter-nl", "nl", true), curated("starter-de", "de", true),
+      curated("starter-de-duplicate", "de", true), curated("ordinary-it", "it", false),
+    ] });
+  });
+  await page.route("**/rest/v1/rpc/choose_initial_learning_languages_v2", route => {
+    confirmed = true;
+    return route.fulfill({ json: "saved" });
+  });
+  await page.goto("/");
+
+  const choice = page.getByRole("dialog", { name: "Which languages do you want to learn?" });
+  await choice.getByRole("button", { name: "Add another language" }).click();
+  const picker = page.getByRole("dialog", { name: "Add another language" });
+  await picker.getByRole("textbox", { name: "Search languages" }).fill("Italian");
+  await picker.getByRole("button", { name: /^Italian(?: Italiano)? it$/i }).click();
+  await choice.getByRole("button", { name: "Continue" }).click();
+
+  const welcome = page.getByRole("dialog", { name: "Welcome to 2000NL!" });
+  const helpName = "Which languages are available?";
+  const help = page.getByRole("dialog", { name: helpName });
+  await welcome.getByRole("button", { name: helpName }).click();
+  await expect(help.getByRole("listitem")).toHaveText(["Dutch", "German"]);
+  await help.getByRole("button", { name: "Close" }).click();
+  await expect(welcome.getByRole("button", { name: helpName })).toBeFocused();
+  await welcome.getByRole("button", { name: "Learning languages" }).click();
+  await page.getByRole("button", { name: helpName }).click();
+  await expect(help.getByRole("listitem")).toHaveText(["Dutch", "German"]);
+});
+
 for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
   test(`six fixed slots and the catalog route to Library at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
