@@ -2141,7 +2141,7 @@
   "features.personalNote.addReply": {"source":"Add reply to my note","translationHash":"f6864a9d44e743cdaa6177c9edf052c8834cb782baf004c1010255f486fed03f"},
   "features.personalAssistant.readOnlyExample": {"source":"You can add examples to your own entries. This dictionary entry is read-only.","translationHash":"f28d30ee509106213abb890312a208ea5a7f2d6a9b623ded19dcae895ca9ffd1"},
   "features.personalAssistant.exampleToNote": {"source":"Add example to my note","translationHash":"48db36e425124ebbc7b43426010c8082a58d39f3e738c12881cce8469c68ee2d"},
-  "features.personalAssistant.trainingRedirect": {"source":"To create or edit a training, open Training. These actions are not available in chat yet.","translationHash":"83bd515b5911d81194660049cdb21394057e0ee48d42c2a912ccb554d21c9019"},
+  "features.personalAssistant.trainingRedirect": {"source":"This training action is unavailable in chat. Open Training to review your settings.","translationHash":"d0bdc9e5e2ae7e0e0dd010016a06cc6e465874e3e54e73ddabc51fc51448a900"},
   "features.personalAssistant.unpractisedList": {"source":"Here are up to 10 meanings in your current selection that you haven’t practised yet.","translationHash":"53c2d62e9d0b33c9575b3960654e499b75b031de9aef988031f13c16bca7795f"},
   "features.personalAssistant.unpractisedEmpty": {"source":"No meanings without a rated attempt were found in your current selection.","translationHash":"d3466404bba96777622c9a3c3dc14057016032532e386bcb157b746bc6bfc6f0"},
   "features.personalAssistant.collectionPreview": {"source":"Review the meanings and choose a collection name.","translationHash":"610bd5502b87640a8195ecc7a99654026a46f3482797dfd785adf252a9d194c8"},
@@ -2175,5 +2175,9 @@
   "features.personalAssistant.trainingEditChoose": {"source":"Choose a saved training to edit.","translationHash":"4b4d2b2a6013eeed6ac6fa480933ca97a5d2cc4918a236e9a5e2d09a017f2b20"},
   "features.personalAssistant.trainingEditNoMatches": {"source":"No matching saved trainings.","translationHash":"50e841f832076dc70b21895e4175e0c357f719637e47545f36e14fef77a1496c"},
   "features.personalAssistant.trainingEditLimit": {"source":"Showing the first 10 matches. Narrow the name to find more.","translationHash":"7dca24cc7734c27ff28875773faf8526446fa419ffb58984e915e36863a3c912"},
-  "features.personalAssistant.trainingEditDraftOpen": {"source":"Save or close the current draft before opening another training.","translationHash":"23a16284bd49ddb1015b4762ecccaacf0658a71489ef3740f20779bb59ae999b"}
+  "features.personalAssistant.trainingEditDraftOpen": {"source":"Save or close the current draft before opening another training.","translationHash":"23a16284bd49ddb1015b4762ecccaacf0658a71489ef3740f20779bb59ae999b"},
+  "features.personalAssistant.appExcludeGuide": {"source":"In Library, open the actions for the meaning you want. Choose “{single}” for the current direction or “{both}” for both directions of this meaning. During ordinary word training, you can select the directions before pressing Next.","translationHash":"224e7b46964da4e3a7b9c635ef8bc4480e05152fc3cc6d9e34cfdbcffc01a86f"},
+  "features.personalAssistant.appFeedbackGuide": {"source":"I can help draft a report here. Chat does not send it or create an issue. For a problem with a particular meaning, open its actions in Library and choose “{action}”.","translationHash":"e343ad06d78962c8dece28960f83e23e0aac630c8106efa83301f2e8ea3d5447"},
+  "features.personalAssistant.appDictionaryGuide": {"source":"Chat cannot search dictionary titles yet. Open the dictionary selector in Library to see the available dictionaries.","translationHash":"e8f5b75f7377013d3c60dab84a5a34394d57879b42bafc24aa4904dd71d8f376"},
+  "features.personalAssistant.appTextWords": {"source":"Words from the passage: {words}. Which word would you like to prepare as a personal card?","translationHash":"9b49120ea44e8772298a1f7e19f8dbb5b980c5966b51c89ee1c3523cb88309f4"}
 }

@@ -2346,7 +2346,7 @@
       "collectionDefaultName": "Om te oefenen",
       "collectionCreated": "Collectie ‘{name}’ is gemaakt.",
       "trainingPreview": "Controleer de instellingen in de editor en sla de training op.",
-      "trainingRedirect": "Open Training om een training te maken of te wijzigen. Dat kan nog niet via de chat.",
+      "trainingRedirect": "Deze trainingsactie is nog niet beschikbaar in de chat. Open Training voor je instellingen.",
       "searchRedirect": "Ik kan je helpen een woord of uitdrukking te vinden of de betekenis uit te leggen. Wat wil je opzoeken?",
       "draftRedirect": "Ik kan je helpen met deze kaart. Aan welk woord, welke betekenis of welk voorbeeld wil je werken?",
       "feedback": {
@@ -2394,7 +2394,11 @@
       "trainingEditChoose": "Kies een opgeslagen training om te bewerken.",
       "trainingEditNoMatches": "Geen overeenkomende opgeslagen trainingen.",
       "trainingEditLimit": "De eerste 10 resultaten worden getoond. Zoek op een specifiekere naam.",
-      "trainingEditDraftOpen": "Sla het huidige concept op of sluit het voordat je een andere training opent."
+      "trainingEditDraftOpen": "Sla het huidige concept op of sluit het voordat je een andere training opent.",
+      "appExcludeGuide": "Open in de bibliotheek het actiemenu van de gewenste betekenis. Kies ‘{single}’ voor de huidige richting of ‘{both}’ voor beide richtingen van deze betekenis. Bij gewone woordtraining kun je de richtingen selecteren voordat je op Volgende drukt.",
+      "appFeedbackGuide": "Ik kan hier helpen met de tekst van een melding. De chat verstuurt die niet en maakt geen ticket aan. Open bij een probleem met een betekenis het actiemenu ervan in de bibliotheek en kies ‘{action}’.",
+      "appDictionaryGuide": "De chat kan nog niet op woordenboektitel zoeken. Open de woordenboekkeuze in de bibliotheek om de beschikbare woordenboeken te bekijken.",
+      "appTextWords": "Woorden uit de tekst: {words}. Van welk woord wil je een persoonlijke kaart maken?"
     },
     "dictation": {
       "stop": "Dicteren stoppen",

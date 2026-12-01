@@ -460,8 +460,42 @@ it("routes training management before applying selected-card actions or querying
   }));
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ mode: "provider", outOfScope: true, suggestions: [],
-    message: "To create or edit a training, open Training. These actions are not available in chat yet." });
+    message: "This training action is unavailable in chat. Open Training to review your settings." });
   expect(recordLookup).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["exclude_meaning", "Mark both directions as known"],
+  ["report_problem", "does not send it"],
+  ["find_dictionary", "dictionary selector"],
+])("explains %s without a dictionary lookup or user data mutation", async (topic, instruction) => {
+  catalogRpc.mockClear();
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({choices:[{message:{tool_calls:[{
+    id:"guide", function:{name:"explain_app_action", arguments:JSON.stringify({topic})}
+  }]}}]})));
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method:"POST", body:JSON.stringify({ surface:"global", intent:"global-request",
+      languageCode:"nl", interfaceLanguage:"en", question:"Where is this action?", word:"bank", definition:"seat" }),
+  }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({mode:"provider", message:expect.stringContaining(instruction), searched:false, suggestions:[]});
+  expect(recordLookup).not.toHaveBeenCalled();
+  expect(catalogRpc).not.toHaveBeenCalled();
+});
+
+it("offers only whole words present in the pasted text before card creation", async () => {
+  catalogRpc.mockClear();
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({choices:[{message:{tool_calls:[{
+    id:"words", function:{name:"explain_app_action", arguments:JSON.stringify({topic:"extract_words", words:["kat","vogel","at","muis","kat"]})}
+  }]}}]})));
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method:"POST", body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"en",
+      question:"Extract words from: De kat ziet een vogel.",word:"bank",definition:"seat"}),
+  }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({mode:"provider",message:"Words from the passage: kat, vogel. Which word would you like to prepare as a personal card?", searched:false, suggestions:[]});
+  expect(recordLookup).not.toHaveBeenCalled();
+  expect(catalogRpc).not.toHaveBeenCalled();
 });
 
 it.each(["list", "empty", "error"])("reads unpractised cards using the session principal and validated scope (%s)", async scenario => {

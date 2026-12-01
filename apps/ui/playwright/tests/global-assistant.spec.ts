@@ -36,7 +36,7 @@ for (const width of [1240, 390]) {
       questions.push(body);
       if (body.question === "Can you add this word to my training?" && body.intent === "global-request") {
         return route.fulfill({ json: { mode: "provider", outOfScope: true, suggestions: [],
-          message: "To create or edit a training, open Training. These actions are not available in chat yet." } });
+          message: "This training action is unavailable in chat. Open Training to review your settings." } });
       }
       if (body.question === "Why did my training fail?") {
         expect(body.trainingScreen).toMatchObject({studying:0, dueNow:0, newAvailable:1, sessionPlanned:1,
@@ -212,7 +212,7 @@ for (const width of [1240, 390]) {
     await expect(panel.getByText("No cards to collect")).toBeVisible();
     await expect(panel.getByRole("textbox",{name:"Collection name"})).toHaveCount(0);
     await ask("Can you add this word to my training?");
-    await expect(panel.getByText("To create or edit a training, open Training.", { exact: false })).toBeVisible();
+    await expect(panel.getByText("This training action is unavailable in chat.", { exact: false })).toBeVisible();
     await ask("Почему здесь переводится как диван?");
     expect(questions.at(-1)).toMatchObject({ intent: "global-request", word: "bank",
       definition: sourceHits[0].definition, screenContext: { entryId: seatId, ordinal: 1 } });

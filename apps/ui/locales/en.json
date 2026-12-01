@@ -2346,7 +2346,7 @@
       "collectionDefaultName": "To practise",
       "collectionCreated": "Created collection “{name}”.",
       "trainingPreview": "Review the settings in the editor and save the training.",
-      "trainingRedirect": "To create or edit a training, open Training. These actions are not available in chat yet.",
+      "trainingRedirect": "This training action is unavailable in chat. Open Training to review your settings.",
       "searchRedirect": "I can help you find a word or expression or explain its meaning. What would you like to look up?",
       "draftRedirect": "I can help with this card. Which word, meaning or example would you like to work on?",
       "feedback": {
@@ -2394,7 +2394,11 @@
       "trainingEditChoose": "Choose a saved training to edit.",
       "trainingEditNoMatches": "No matching saved trainings.",
       "trainingEditLimit": "Showing the first 10 matches. Narrow the name to find more.",
-      "trainingEditDraftOpen": "Save or close the current draft before opening another training."
+      "trainingEditDraftOpen": "Save or close the current draft before opening another training.",
+      "appExcludeGuide": "In Library, open the actions for the meaning you want. Choose “{single}” for the current direction or “{both}” for both directions of this meaning. During ordinary word training, you can select the directions before pressing Next.",
+      "appFeedbackGuide": "I can help draft a report here. Chat does not send it or create an issue. For a problem with a particular meaning, open its actions in Library and choose “{action}”.",
+      "appDictionaryGuide": "Chat cannot search dictionary titles yet. Open the dictionary selector in Library to see the available dictionaries.",
+      "appTextWords": "Words from the passage: {words}. Which word would you like to prepare as a personal card?"
     },
     "dictation": {
       "stop": "Stop dictation",
