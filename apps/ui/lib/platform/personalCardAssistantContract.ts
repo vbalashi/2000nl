@@ -74,10 +74,12 @@ export function parseCollectionAdditionReceipt(
     Number.isSafeInteger(receipt.existingCount) && receipt.existingCount >= 0 &&
     receipt.addedCount + receipt.existingCount === count ? receipt : null;
 }
+export type AssistantDictionaryMatch = {id:string;name:string;languageCode:string;entryCount:number};
 export type AssistantReply = {
-  mode: "provider" | "dictionary" | "preview" | "note" | "progress" | "collection" | "training" | "trainingSearch" | "collectionSearch" | "collectionAddition";
+  mode: "provider" | "dictionary" | "preview" | "note" | "progress" | "collection" | "training" | "trainingSearch" | "dictionarySearch" | "collectionSearch" | "collectionAddition";
   collectionAddition?: CollectionAdditionPreview;
   collections?: AssistantCollectionMatch[];
+  dictionaries?: AssistantDictionaryMatch[];
   trainings?: AssistantTrainingMatch[];
   message: string;
   suggestions: Suggestion[];

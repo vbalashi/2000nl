@@ -281,6 +281,7 @@ export function DictionarySearchTab({
     [onSearchStateChange],
   );
 
+  const keepDictionaryScope = Boolean(dictionaryId && dictionaryId === searchState.assistantDictionaryId);
   const searchEnabled = open || preload;
   const searchLanguage = languageCode ?? language;
   const material = useLibraryMaterialSelection(
@@ -299,8 +300,8 @@ export function DictionarySearchTab({
     ? material.dictionaries
     : dictionarySources;
   const searchMaterialReady =
-    !material ||
-    (material.status === "ready" &&
+    (!material && (!keepDictionaryScope || scopeDictionaries.some(item=>item.id===dictionaryId))) ||
+    (material?.status === "ready" &&
       material.currentLanguageAllowed &&
       (!dictionaryId ||
         scopeDictionaries.some((item) => item.id === dictionaryId)));
@@ -308,7 +309,7 @@ export function DictionarySearchTab({
   const selectedDictionary = scopeDictionaries.find(
     (source) => source.id === dictionaryId,
   );
-  const sourceLabel = selectedDictionary?.name ?? copy.allSources;
+  const sourceLabel = selectedDictionary?.name ?? (keepDictionaryScope ? copy.dictionarySource : copy.allSources);
   const useViewedListFilter = applyListFilter && Boolean(viewedListId);
   const selectedGroupResult = useMemo(
     () =>
@@ -520,7 +521,7 @@ export function DictionarySearchTab({
         setDictionarySources(sources);
         if (
           dictionaryId &&
-          !sources.some((source) => source.id === dictionaryId)
+          !keepDictionaryScope && !sources.some((source) => source.id === dictionaryId)
         ) {
           updateSearchState({
             dictionaryId: null,
@@ -542,6 +543,7 @@ export function DictionarySearchTab({
     updateSearchState,
     userId,
     materialEnabled,
+    keepDictionaryScope,
   ]);
 
   const activeLanguage = material?.languages[0]?.code;
@@ -549,7 +551,7 @@ export function DictionarySearchTab({
   const selectedSourceAvailable =
     !dictionaryId || scopeDictionaries.some((item) => item.id === dictionaryId);
   useEffect(() => {
-    if (!searchEnabled || !materialReady || useViewedListFilter) return;
+    if (!searchEnabled || !materialReady || useViewedListFilter || keepDictionaryScope) return;
     if (!material?.currentLanguageAllowed && activeLanguage) {
       updateSearchState({
         languageCode: activeLanguage,
@@ -571,6 +573,7 @@ export function DictionarySearchTab({
     materialReady,
     material?.currentLanguageAllowed,
     activeLanguage,
+    keepDictionaryScope,
     selectedSourceAvailable,
     useViewedListFilter,
     updateSearchState,
@@ -975,6 +978,8 @@ export function DictionarySearchTab({
           </p>
         ) : null}
 
+        {keepDictionaryScope && materialReady && !searchMaterialReady &&
+          <p role="status">{getInterfaceCatalog(interfaceLanguage).features.personalAssistant.dictionaryUnavailable}</p>}
         {material && material.status !== "ready" && (
           <p role={material.status === "error" ? "alert" : "status"}>
             {material.status === "error"

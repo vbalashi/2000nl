@@ -25,6 +25,7 @@ type Props = {
   onPrepareTraining?: (collection: import("./CollectionFromSelection").CreatedCollection, language: string) => void;
   onEditorDrafts?: (drafts: import("@/lib/platform/personalCardAssistantContract").AssistantEditorDraft[], language: string, key: string, target?: import("@/lib/platform/personalCardAssistantContract").DraftImportCollection) => boolean | void;
   onEditorDraft?: (draft: import("@/lib/platform/personalCardAssistantContract").AssistantEditorDraft, language: string, key:string) => void;
+  onOpenDictionary?: (match: import("@/lib/platform/personalCardAssistantContract").AssistantDictionaryMatch) => void;
   onOpenCollection: (collection: import("./CollectionFromSelection").CreatedCollection, language: string) => void;
   onSelect: (hit: SourceHit, languageCode: string) => void;
   onPremiumRequired?: (opener?: HTMLElement, feature?: AssistantAllowanceKind) => void;
@@ -35,7 +36,7 @@ export function GlobalAssistantPanel(props: Props) {
 }
 
 function AccountChat({
-  active, userId, interfaceLanguage, languageCode, context, onClose, onSelect, onOpenCollection, onPrepareTraining, onEditTraining, onEditorDraft, onEditorDrafts, onOpenFeedback,
+  active, userId, interfaceLanguage, languageCode, context, onClose, onSelect, onOpenDictionary, onOpenCollection, onPrepareTraining, onEditTraining, onEditorDraft, onEditorDrafts, onOpenFeedback,
   onPremiumRequired, destinationLabel, translationLanguage, trainingFacts,
 }: Props) {
   const { allowances, refresh } = useAssistantAccess(userId, active);
@@ -108,7 +109,7 @@ function AccountChat({
       definition={context?.definition ?? ""} ordinal={1} userId={userId} interfaceLanguage={interfaceLanguage}
       languageCode={language} allowances={allowances} onAllowancesChanged={refresh} onPremiumRequired={onPremiumRequired}
       globalChat={{
-        active, context, destinationLabel, translationLanguage, trainingFacts, onOpenCollection, onPrepareTraining, onEditTraining, onEditorDraft, onEditorDrafts, onOpenFeedback,
+        active, context, destinationLabel, translationLanguage, trainingFacts, onOpenDictionary, onOpenCollection, onPrepareTraining, onEditTraining, onEditorDraft, onEditorDrafts, onOpenFeedback,
         onSelect: hit => onSelect(hit, language),
         onNote: notesEnabled ? openNote : undefined,
         noteEditor, noteOpen: Boolean(note), savedNoteTurns: savedTurns,

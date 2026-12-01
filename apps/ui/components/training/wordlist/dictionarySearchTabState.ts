@@ -46,6 +46,7 @@ export type DictionarySearchTabState = {
   page: number;
   languageCode: string | null;
   dictionaryId: string | null;
+  assistantDictionaryId?: string;
   detailSelection: {
     searchResultKey?: string;
     openingFromNavigation?: boolean;

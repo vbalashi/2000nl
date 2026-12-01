@@ -7,9 +7,9 @@ export const appGuidanceTool = {
   type: "function",
   function: {
     name: "explain_app_action",
-    description: "Explain how to exclude a meaning from repetition, how to report an app or card problem (report_problem), or open the feedback form when the learner wants to send feedback or report a problem (open_feedback), how to find a dictionary by its title, or which words from pasted text the learner can choose for cards. These are app-level requests even with a meaning on screen.",
+    description: "Explain how to exclude a meaning from repetition, how to report an app or card problem (report_problem), or open the feedback form when the learner wants to send feedback or report a problem (open_feedback), or which words from pasted text the learner can choose for cards. These are app-level requests even with a meaning on screen.",
     parameters: { type: "object", properties: {
-      topic: { type: "string", enum: ["exclude_meaning", "open_feedback", "report_problem", "find_dictionary", "extract_words"] },
+      topic: { type: "string", enum: ["exclude_meaning", "open_feedback", "report_problem", "extract_words"] },
       feedbackDraft: {type:"string", description:"open_feedback only: copy an exact contiguous excerpt describing the issue or suggestion from the latest user message. Omit for a general request. Never include chat history or invented details."},
       passage: {type:"string", description:"extract_words only: copy the contiguous source passage from the learner's latest message. Exclude all introductory and trailing directions."},
       candidates: {...passageCandidatesSchema,description:"extract_words only: up to 20 useful vocabulary items verbatim in passage and short definitions in the learning language for their senses in that text."},
@@ -65,9 +65,6 @@ export function appGuidanceReply(args: Record<string, unknown>, language: string
     }
     case "report_problem":
       message = formatUiMessage(labels.appFeedbackGuide, { action: catalog.senseCard.report });
-      break;
-    case "find_dictionary":
-      message = labels.appDictionaryGuide;
       break;
     case "extract_words": {
       if (typeof args.passage !== "string" || !args.passage.trim() || !question.includes(args.passage)) return null;

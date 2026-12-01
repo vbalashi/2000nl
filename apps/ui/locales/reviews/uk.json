@@ -2197,5 +2197,12 @@
   "features.personalAssistant.subtitleTooLong": {"source":"These subtitles are too long. Paste a shorter excerpt with its timecodes.","translationHash":"8b8d22d84560fa0f77b6daf8d122fef1e3721d8e7ebf072a85421c6ac48eaff8"},
   "features.personalAssistant.subtitleTitle": {"source":"Subtitles","translationHash":"5addd0c1223ac0d0b6a3b39cdade24a2b7a55d48bfa2a6c31421eb77c80cbcf7"},
   "features.personalAssistant.importCollectionHint": {"source":"When you save a card, its meaning is added to this collection.","translationHash":"8f51c589181047ad1841c8afd1b94606436e74c8280cd4b5f214b5426377009c"},
-  "features.personalCard.importAlreadySaved": {"source":"This word was already saved from this import with different edits. Your changes are still in this draft.","translationHash":"760e31fba4d94abb363e308a184dd8ce9a82095a736973016255b4275cb5860e"}
+  "features.personalCard.importAlreadySaved": {"source":"This word was already saved from this import with different edits. Your changes are still in this draft.","translationHash":"760e31fba4d94abb363e308a184dd8ce9a82095a736973016255b4275cb5860e"},
+  "features.personalAssistant.dictionaryMatches": {"source":"Choose a dictionary to open in Library.","translationHash":"c78c71feec52f71a148614d14753afcc8cdc7ea23d3f8a37f7c3c464a9ec70f8"},
+  "features.personalAssistant.dictionaryEmpty": {"source":"No matching dictionaries are available in your current learning language.","translationHash":"ac607522d748bbc41baf460528acab694c68f275fe4fea31efc0c42acdbc5fda"},
+  "features.personalAssistant.dictionaryLimit": {"source":"Showing the first 10 dictionaries. Enter more of the title to narrow the results.","translationHash":"6caa37f6bd4d13aeccffceb356a85bd08bf6aa1054d78dbe2df59d793be4e3e5"},
+  "features.personalAssistant.dictionaryAskTitle": {"source":"What is the dictionary called? Part of the title is enough.","translationHash":"a27b8f904166112bbcdb0a4fb2b2c3a548466032975029a07ead9739127de6a0"},
+  "features.personalAssistant.dictionaryUnavailable": {"source":"This dictionary is no longer available in your Library.","translationHash":"6c8d36777909e7a115a4e5536d8b632b06e8faab54071c412e59aaf5ba005dfb"},
+  "features.personalAssistant.dictionaryOpen": {"source":"Open dictionary","translationHash":"9ab01217bf6a40f68212682b673f6b244a5fa93aac4228d955f4216d10711bb3"},
+  "features.personalAssistant.generalChat": {"source":"General chat","translationHash":"80d3b53cca8e6432d20b375d1adcefc5df30cffa03ccc50b91b43057eab7b7f9"}
 }

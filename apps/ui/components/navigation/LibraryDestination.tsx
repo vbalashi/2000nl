@@ -35,7 +35,7 @@ import type {
 
 export type LibraryMeaningIntent = {ownerId:string;key:string;entryId:string;headword:string;contentLanguageCode:string;editPersonal?:boolean;preserveSearch?:boolean};
 
-export type LibraryNavigationIntent = LibraryMeaningIntent | {ownerId:string; key:string; editorDrafts:KeyedEditorDraft[]; query:string; contentLanguageCode:string} | { ownerId:string; key:string; collection:{id:string;name:string;ownership?:'owned'|'received'}; contentLanguageCode:string };
+export type LibraryNavigationIntent = LibraryMeaningIntent | {ownerId:string;key:string;dictionaryId:string;contentLanguageCode:string} | {ownerId:string; key:string; editorDrafts:KeyedEditorDraft[]; query:string; contentLanguageCode:string} | { ownerId:string; key:string; collection:{id:string;name:string;ownership?:'owned'|'received'}; contentLanguageCode:string };
 
 type Props = {
   activeTrainingEntryId?: string | null;
@@ -119,6 +119,13 @@ function LibraryDestinationSession({
     if(!meaningIntent || meaningIntent.ownerId!==userId || lastIntent.current===meaningIntent.key)return;
     lastIntent.current=meaningIntent.key;
     setDestination("words");
+    if ("dictionaryId" in meaningIntent) {
+      setReceivedSourceId(null);
+      setPickedOwn(null);
+      setSearchState({...createDictionarySearchTabState(),languageCode:meaningIntent.contentLanguageCode,
+        dictionaryId:meaningIntent.dictionaryId,assistantDictionaryId:meaningIntent.dictionaryId});
+      return;
+    }
     if ("editorDrafts" in meaningIntent) {
       setReceivedSourceId(null);
       setPickedOwn(null);

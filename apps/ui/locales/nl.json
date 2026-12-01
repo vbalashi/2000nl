@@ -2289,6 +2289,7 @@
       "checkFieldLanguage": "Controleer of het woord, de definitie en de voorbeelden in de taal van het woordenboek staan."
     },
     "personalAssistant": {
+      "generalChat": "Algemene chat",
       "readOnlyExample": "Je kunt voorbeelden toevoegen aan je eigen artikelen. Dit woordenboekartikel is alleen-lezen.",
       "exampleToDraft": "Aan concept toevoegen",
       "exampleToNote": "Voorbeeld toevoegen aan mijn notitie",
@@ -2415,6 +2416,12 @@
       "openFeedbackGuide": "Je kunt je feedback in het formulier controleren voordat je die verstuurt.",
       "appExcludeGuide": "Open in de bibliotheek het actiemenu van de gewenste betekenis. Kies ‘{single}’ voor de huidige richting of ‘{both}’ voor beide richtingen van deze betekenis. Bij gewone woordtraining kun je de richtingen selecteren voordat je op Volgende drukt.",
       "appFeedbackGuide": "Ik kan hier helpen met de tekst van een melding. De chat verstuurt die niet en maakt geen ticket aan. Open bij een probleem met een betekenis het actiemenu ervan in de bibliotheek en kies ‘{action}’.",
+      "dictionaryMatches": "Kies een woordenboek om het in de bibliotheek te openen.",
+      "dictionaryEmpty": "Er zijn geen overeenkomende woordenboeken beschikbaar voor je huidige leertaal.",
+      "dictionaryLimit": "De eerste 10 woordenboeken worden getoond. Geef een groter deel van de titel op om gerichter te zoeken.",
+      "dictionaryAskTitle": "Hoe heet het woordenboek? Een deel van de titel is genoeg.",
+      "dictionaryUnavailable": "Dit woordenboek is niet meer beschikbaar in je bibliotheek.",
+      "dictionaryOpen": "Woordenboek openen",
       "appDictionaryGuide": "De chat kan nog niet op woordenboektitel zoeken. Open de woordenboekkeuze in de bibliotheek om de beschikbare woordenboeken te bekijken.",
       "appTextWords": "Woorden uit de tekst: {words}. Van welk woord wil je een persoonlijke kaart maken?"
     },

@@ -2289,6 +2289,7 @@
       "checkFieldLanguage": "Check that the word, definition and examples are in the dictionary language."
     },
     "personalAssistant": {
+      "generalChat": "General chat",
       "readOnlyExample": "You can add examples to your own entries. This dictionary entry is read-only.",
       "exampleToDraft": "Add to draft",
       "exampleToNote": "Add example to my note",
@@ -2415,6 +2416,12 @@
       "openFeedbackGuide": "You can review your feedback in the form before sending it.",
       "appExcludeGuide": "In Library, open the actions for the meaning you want. Choose “{single}” for the current direction or “{both}” for both directions of this meaning. During ordinary word training, you can select the directions before pressing Next.",
       "appFeedbackGuide": "I can help draft a report here. Chat does not send it or create an issue. For a problem with a particular meaning, open its actions in Library and choose “{action}”.",
+      "dictionaryMatches": "Choose a dictionary to open in Library.",
+      "dictionaryEmpty": "No matching dictionaries are available in your current learning language.",
+      "dictionaryLimit": "Showing the first 10 dictionaries. Enter more of the title to narrow the results.",
+      "dictionaryAskTitle": "What is the dictionary called? Part of the title is enough.",
+      "dictionaryUnavailable": "This dictionary is no longer available in your Library.",
+      "dictionaryOpen": "Open dictionary",
       "appDictionaryGuide": "Chat cannot search dictionary titles yet. Open the dictionary selector in Library to see the available dictionaries.",
       "appTextWords": "Words from the passage: {words}. Which word would you like to prepare as a personal card?"
     },

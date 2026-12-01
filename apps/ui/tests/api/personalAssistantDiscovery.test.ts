@@ -470,7 +470,6 @@ it("routes training management before applying selected-card actions or querying
 it.each([
   ["exclude_meaning", "Mark both directions as known"],
   ["report_problem", "does not send it"],
-  ["find_dictionary", "dictionary selector"],
 ])("explains %s without a dictionary lookup or user data mutation", async (topic, instruction) => {
   catalogRpc.mockClear();
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({choices:[{message:{tool_calls:[{
@@ -1029,21 +1028,18 @@ it("excludes prefix and duplicate hits from an exact entry list", async () => {
 });
 
 it.each([
-  ["Найди все значения слова bank, связанные только с мебелью.", "search_library"],
-  ["Search for the word bank in the text of dictionary definitions.", "search_library"],
-  ["Find the dictionary titled All Meanings of Bank.", "explain_app_action"],
-])("preserves semantic or dictionary title routing for %s", async (question, tool) => {
-  const args=tool==="search_library" ? {query:"bank",group:"definitions"} : {topic:"find_dictionary"};
+  "Найди все значения слова bank, связанные только с мебелью.",
+  "Search for the word bank in the text of dictionary definitions.",
+])("preserves semantic routing for %s", async question => {
+  const tool="search_library", args={query:"bank",group:"definitions"};
   const provider=vi.fn().mockResolvedValueOnce(Response.json({choices:[{message:{tool_calls:[{id:"lookup",function:{name:tool,arguments:JSON.stringify(args)}}]}}]}))
     .mockResolvedValueOnce(Response.json({choices:[{message:{content:JSON.stringify({message:"Filtered.",matches:["soup"]})}}]}));
   vi.stubGlobal("fetch",provider);
   const result=await allMeaningSearch(question);
   expect(result.status).toBe(200);
   expect(provider).toHaveBeenCalled();
-  if (tool==="search_library") {
-    expect(recordLookup).toHaveBeenCalledWith("search_library_category_v1",expect.objectContaining({p_group:"definitions"}));
-    expect((await result.json()).sources.map((hit:{entryId:string})=>hit.entryId)).toEqual(["soup"]);
-  } else expect(recordLookup).not.toHaveBeenCalled();
+  expect(recordLookup).toHaveBeenCalledWith("search_library_category_v1",expect.objectContaining({p_group:"definitions"}));
+  expect((await result.json()).sources.map((hit:{entryId:string})=>hit.entryId)).toEqual(["soup"]);
 });
 
 

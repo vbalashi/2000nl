@@ -48,6 +48,7 @@ import { assistantAttemptHeader, assistantTraceHeader, readAssistantFailure,
   type AssistantAttempt, type AssistantFailureReason } from "@/lib/platform/assistantAttempt";
 import { assistantFeedbackSourcesLimit, assistantFeedbackSourceTextLimit,
   type AssistantFeedbackExchange, type AssistantFeedbackVote } from "@/lib/platform/assistantFeedbackContract";
+import { AssistantDictionaryMatches } from "./AssistantDictionaryMatches";
 import { AssistantDestinationCard } from "./AssistantDestinationCard";
 import { CollectionFromSelection, type CreatedCollection } from "./CollectionFromSelection";
 import reading from "@/components/practice/article/articleContent.module.css";
@@ -64,6 +65,7 @@ type GlobalChat = {
   onPrepareTraining?: (collection: CreatedCollection, language: string) => void;
   onEditorDrafts?: (drafts: import("@/lib/platform/personalCardAssistantContract").AssistantEditorDraft[], language: string, key: string, target?: import("@/lib/platform/personalCardAssistantContract").DraftImportCollection) => boolean | void;
   onEditorDraft?: (draft: import("@/lib/platform/personalCardAssistantContract").AssistantEditorDraft, language: string, key:string) => void;
+  onOpenDictionary?: (match: import("@/lib/platform/personalCardAssistantContract").AssistantDictionaryMatch) => void;
   onOpenCollection: (collection: CreatedCollection, language: string) => void;
   onSelect: (hit: SourceHit) => void;
   onNote?: (entryId: string, text: string, key: string, automatic?: boolean) => void;
@@ -664,6 +666,9 @@ function Conversation({
               }}>{catalog.features.personalAssistant.passageOpen}</ActionButton>
             </fieldset>
           )}
+          {globalChat?.onOpenDictionary && userId && !!turn.reply.dictionaries?.length &&
+            <AssistantDictionaryMatches userId={userId} locale={interfaceLanguage} active={globalChat.active}
+              matches={turn.reply.dictionaries} onOpen={globalChat.onOpenDictionary}/>}
           {globalChat && turn.reply.collections && turn.reply.collections.length > 0 &&
             <div className={s.collectionMatches}>{turn.reply.collections.map((match, index, matches) => {
               const labels = catalog.features.libraryOrganization;

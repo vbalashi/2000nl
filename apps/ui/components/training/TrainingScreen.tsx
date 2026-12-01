@@ -2452,6 +2452,12 @@ function TrainingScreenContent({
             ...draft, importCollection: target && prepareImportCollection(target, key, draft.word),
             sessionKey: JSON.stringify(["passage", key, draft.word.trim().normalize("NFC").toLowerCase()]),
           })), language, "")}
+          onOpenDictionary={dictionary => {
+            if (navigationBlocked || navigationGuardBlocked) return;
+            setHistoryMeaningIntent({key:crypto.randomUUID(),ownerId:user.id,dictionaryId:dictionary.id,contentLanguageCode:dictionary.languageCode});
+            onRequestDestination("library");
+            if (window.matchMedia("(max-width: 700px)").matches) closeAssistant();
+          }}
           onOpenCollection={(collection, contentLanguageCode) => {
             if (navigationBlocked || navigationGuardBlocked) return;
             setHistoryMeaningIntent({key:crypto.randomUUID(), ownerId:user.id, collection, contentLanguageCode});
