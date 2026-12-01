@@ -82,6 +82,29 @@ describe.skipIf(!url)('new learner starter training',()=>{
    await retry(db);
    expect((await settings(db, id)).training_setups).toEqual(accepted);
  }));
+ test.each([{codes:["it", "nl", "de"]}, {codes:["it"]}])("catalog-first welcome saves $codes without a recipe for a language with no starter", ({codes}) =>
+   withTransaction(pool, async db => {
+     await configured(db);
+     await configured(db, "de");
+     const id = await registerWithOptions(db);
+     await db.query("savepoint invalid_added");
+     await expect(db.query("select public.choose_initial_learning_languages_v2($1,array['pt'])", [codes]))
+       .rejects.toMatchObject({code:"22023"});
+     await db.query("rollback to savepoint invalid_added");
+     const choose = () => db.query("select public.choose_initial_learning_languages_v2($1,array['it']) as value", [codes]);
+     expect((await choose()).rows[0].value).toBe("saved");
+     expect((await choose()).rows[0].value).toBe("superseded");
+     const {rows:[saved]} = await db.query("select language_code,material_preferences,material_preferences_revision from user_settings where user_id=$1", [id]);
+     expect(saved.language_code).toBe("it");
+     expect(saved.material_preferences_revision).toBe(1);
+     expect(saved.material_preferences.learningLanguages.filter((item: {paused:boolean}) => !item.paused)
+       .map((item: {code:string}) => item.code).sort()).toEqual([...codes].sort());
+     await retry(db);
+     const {training_setups} = await settings(db, id);
+     expect(training_setups.trainings.map((item: {languageCode:string}) => item.languageCode).sort())
+       .toEqual(codes.filter(code => code!=="it").sort());
+   }));
+
  test('withholds an unusable registered pack and recovers a stale welcome from the current offered packs', () => withTransaction(pool, async db => {
    const german = await configured(db, "de");
    // The default signup offer contains only Dutch and English.

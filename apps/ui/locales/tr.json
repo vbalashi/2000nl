@@ -1307,13 +1307,22 @@
       "storage": "Onay bu cihazda kaydedilemedi. Yeniden deneyin.",
       "pending": "Sonuç henüz hazır değil. Yeniden denemeden önce tekrar kontrol edin."
     },
+    "learningLanguagesHelp": {
+      "title": "Hangi diller kullanılabilir?",
+      "body": "Bir dil için başlangıç kelime seti hazırlandığında başlangıç alıştırması kullanılabilir. Sözlükleri ve başlangıç setlerini zamanla ekliyoruz. Diğer diller için kütüphaneye kendi kelimelerinizi ekleyebilirsiniz.",
+      "starters": "Başlangıç alıştırması olan diller",
+      "empty": "Şu anda başlangıç alıştırması yok."
+    },
     "learningLanguageWelcome": {
-      "title": "Hangi dille başlamak istersiniz?",
-      "description": "Dillerinizi daha sonra Ayarlar → Diller bölümünden değiştirebilirsiniz.",
+      "title": "Hangi dilleri öğrenmek istersiniz?",
+      "description": "Birden fazla dil seçebilirsiniz.",
       "error": "Dilleriniz kaydedilemedi. Yeniden deneyin.",
       "confirm": "Devam et",
       "saving": "Kaydediliyor…",
-      "additional": "Diğer diller (isteğe bağlı)"
+      "addLanguage": "Başka bir dil ekle",
+      "changeStart": "Değiştir",
+      "startWith": "Hangi dille başlayalım?",
+      "settingsHint": "Daha sonra Ayarlar → Diller bölümünden başka diller ekleyebilirsiniz."
     },
     "supportFeedback": {
       "title": "Geri bildirim",
@@ -2394,6 +2403,9 @@
     }
   },
   "tour": {
+    "welcomeTitle": "2000NL’ye hoş geldiniz!",
+    "welcomeBody": "Uygulamayı keşfedin ve seçtiğiniz dili öğrenmeye başlayın.",
+    "noStarterBody": "Bu dil için henüz başlangıç alıştırması yok. Kendi kelimelerinizi eklemek için kütüphaneyi açın veya öğrenmek için başka bir dil seçin.",
     "progress": "TANITIM · {step} / {total}",
     "close": "Tanıtımı kapat",
     "continue": "Devam et",
@@ -2507,6 +2519,7 @@
     "liveSourceBody": "Alıştırma materyali olarak koleksiyonunuzu seçin. Sonra alıştırma türlerini ayarlamaya devam edin.",
     "liveSharingCreateBody": "Bu koleksiyon için görüntüleme daveti oluşturun. Onay ekranını inceleyin. Bağlantısı veya kodu olan kişiler koleksiyona abone olabilir ve daveti iletebilir.",
     "liveInvitationBody": "Size gönderilen gerçek davet bağlantısını veya kodunu yapıştırıp kontrol edin. Koleksiyon yalnızca önizlemeyi onayladığınızda eklenir.",
+    "skipInvitation": "Bu konuyu atla",
     "liveReportBody": "Bu, sorun bildirme formudur. Gerekirse bir bildirim doldurup gönderebilir ya da formu kapatabilirsiniz. İncelemeyi bitirince devam edin.",
     "liveStatsTitle": "Anlamın öğrenme durumunu açın",
     "liveStatsBody": "Bu anlamın üstündeki “Yeni” veya “Öğreniliyor” durumuna tıklayın. İlerleme her anlam ve yön için ayrı izlenir.",

@@ -15,6 +15,7 @@ import {InvitationPreview} from '@/components/library/sharing/InvitationPreview'
 import {SharedResourceInvitation} from '@/components/library/sharing/SharedResourceInvitation';
 import {SharedLabelContents} from '@/components/library/sharing/SharedLabelContents';
 import {forgetShareInvitation} from '@/lib/collections/sharing/shareInvitationIntake';
+import {ONBOARDING_SKIP_INVITATION} from '@/lib/onboarding/signals';
 import { PersonalCollections, type CollectionCatalogScopeRequest } from "@/components/library/organization/PersonalCollections";
 import { organizationCopy } from "@/components/library/organization/copy";
 import organization from "@/components/library/organization/organization.module.css";
@@ -101,6 +102,11 @@ function LibraryDestinationSession({
     setSharedLabelSelection(null);setDestination('collections');
   };
   const [inputOpen,setInputOpen]=useState(false);
+  useEffect(() => {
+    const closeInput = () => setInputOpen(false);
+    window.addEventListener(ONBOARDING_SKIP_INVITATION, closeInput);
+    return () => window.removeEventListener(ONBOARDING_SKIP_INVITATION, closeInput);
+  }, []);
   const [sharedView,setSharedView]=useState<'owned'|'received'>('owned');
   const [pickedOwn,setPickedOwn]=useState<{userId:string;row:WordListSummary;pending:boolean;error:boolean;fresh:boolean}|null>(null);
   const [receivedSourceId,setReceivedSourceId]=useState<string|null>(null);

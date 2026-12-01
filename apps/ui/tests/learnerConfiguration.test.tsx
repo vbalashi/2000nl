@@ -5,7 +5,19 @@ import { LearningLanguageWelcome } from "@/components/onboarding/LearningLanguag
 import { useLearnerConfiguration } from "@/lib/preferences/learnerConfiguration";
 
 const rpc = vi.hoisted(() => vi.fn());
+const pickerModule = vi.hoisted(() => ({ finishLoading: undefined as (() => void) | undefined }));
+vi.mock("@/components/practice/settings/LanguagePicker", async importOriginal => {
+  await new Promise<void>(resolve => { pickerModule.finishLoading = resolve; });
+  return importOriginal();
+});
 vi.mock("@/lib/supabaseClient", () => ({ supabase: { rpc } }));
+vi.mock("@/lib/languages/languageCatalog", () => {
+  const italian = { code: "it", name: "Italian", native: "Italiano" };
+  return {
+    searchCatalogLanguages: (query: string) => "italian".includes(query.toLowerCase()) ? [italian] : [],
+    catalogLanguageLabel: (_language: string, item: typeof italian) => item.name,
+  };
+});
 afterEach(() => {
   vi.useRealTimers();
   rpc.mockReset();
@@ -14,24 +26,21 @@ afterEach(() => {
 const options = [{ code: "nl", paused: false }, { code: "en", paused: true }];
 const response = (data: unknown) => ({ abortSignal: () => Promise.resolve({ data, error: null }) });
 
-test("first-run dialog submits the chosen primary first and keeps the choices after a failed save", async () => {
+test("the first deliberate selection goes first and choices survive a failed save", async () => {
   const confirm = vi.fn().mockRejectedValueOnce(new Error("failed")).mockResolvedValue(undefined);
   render(<LearningLanguageWelcome language="en" options={options} onConfirm={confirm} onRetry={vi.fn()} />);
-  const primary = screen.getByRole("combobox", { name: "Which language would you like to start with?" });
   const next = screen.getByRole("button", { name: "Continue" });
-  expect(primary).toHaveValue("nl");
-  expect(screen.getByRole("checkbox", { name: "English" })).not.toBeChecked();
-  fireEvent.change(primary, { target: { value: "en" } });
   const dutch = screen.getByRole("checkbox", { name: "Dutch" });
-  expect(dutch).not.toBeChecked();
-  fireEvent.click(dutch);
+  expect(dutch).toBeChecked();
+  fireEvent.click(screen.getByRole("checkbox", { name: "English" }));
+  const primary = screen.getByRole("button", { name: "English Change" });
   fireEvent.click(next);
   expect(await screen.findByRole("alert")).toHaveTextContent("Try again");
-  expect(primary).toHaveValue("en");
+  expect(primary).toBeVisible();
   expect(dutch).toBeChecked();
   fireEvent.click(next);
   await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
-  expect(confirm).toHaveBeenLastCalledWith(["en", "nl"]);
+  expect(confirm).toHaveBeenLastCalledWith(["en", "nl"], []);
 });
 
 test("visible sessions refresh the feature and never reopen a confirmed language prompt", async () => {
@@ -65,8 +74,48 @@ test("an empty starter offer keeps the welcome open and retries until a dictiona
   expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
   available = [{ code: "de", paused: true }];
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-  expect(await screen.findByRole("combobox")).toHaveValue("de");
+  expect(await screen.findByRole("checkbox", { name: "German" })).toBeChecked();
   expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+});
+
+test("waits for the catalog without adding content to the welcome, then adds a sixth language", async () => {
+  const confirm = vi.fn().mockResolvedValue(undefined);
+  const five = ["nl", "en", "de", "es", "fr"].map(code => ({ code, paused: false }));
+  render(<LearningLanguageWelcome language="en" options={five} onConfirm={confirm} onRetry={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "Add another language" }));
+  await waitFor(() => expect(pickerModule.finishLoading).toBeDefined());
+  try {
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeVisible();
+  } finally {
+    pickerModule.finishLoading?.();
+  }
+  fireEvent.change(await screen.findByRole("textbox", { name: "Search languages" }, { timeout: 5000 }), { target: { value: "Italian" } });
+  fireEvent.click(await screen.findByRole("button", { name: /^Italian(?: Italiano)? it$/i }));
+  expect(screen.getAllByRole("checkbox")).toHaveLength(6);
+  expect(screen.getByRole("checkbox", { name: "Italian" })).toBeChecked();
+  expect(screen.queryByRole("button", { name: "Add another language" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Italian Change" }));
+  expect(screen.getAllByRole("menuitemradio")).toHaveLength(6);
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Dutch" }));
+  fireEvent.click(screen.getByRole("button", { name: "Dutch Change" }));
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Italian" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await waitFor(() => expect(confirm).toHaveBeenCalledWith(["it", "nl", "en", "de", "es", "fr"], ["it"]));
+}, 12000);
+
+test("limits the starter offer to five tiles and changes the start in the compact menu", async () => {
+  const confirm = vi.fn().mockResolvedValue(undefined);
+  const fifteen = ["nl", "en", "de", "es", "fr", "it", "sv", "pl", "uk", "tr", "ro", "da", "pt", "el", "ja"];
+  render(<LearningLanguageWelcome language="en" options={fifteen.map(code => ({ code, paused: false }))}
+    onConfirm={confirm} onRetry={vi.fn()} />);
+  expect(screen.getAllByRole("checkbox")).toHaveLength(5);
+  fireEvent.click(screen.getByRole("button", { name: "Dutch Change" }));
+  expect(screen.getAllByRole("menuitemradio")).toHaveLength(5);
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "French" }));
+  expect(screen.getByRole("button", { name: "French Change" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await waitFor(() => expect(confirm).toHaveBeenCalledWith(["fr", ...fifteen.slice(0, 4)], []));
 });
 
 test("periodic refresh recovers an empty offer without treating it as a completed choice", async () => {

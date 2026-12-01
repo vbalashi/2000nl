@@ -1307,13 +1307,22 @@
       "storage": "De bevestiging kon niet op dit apparaat worden bewaard. Probeer opnieuw.",
       "pending": "Het resultaat is nog niet beschikbaar. Controleer opnieuw voordat u het opnieuw probeert."
     },
+    "learningLanguagesHelp": {
+      "title": "Welke talen zijn beschikbaar?",
+      "body": "Een starttraining is beschikbaar zodra er een startset met woorden voor een taal is samengesteld. We voegen geleidelijk woordenboeken en startsets toe. Voor andere talen kun je eigen woorden toevoegen in de bibliotheek.",
+      "starters": "Talen met een starttraining",
+      "empty": "Er zijn momenteel geen starttrainingen beschikbaar."
+    },
     "learningLanguageWelcome": {
-      "title": "Met welke taal wil je beginnen?",
-      "description": "Je kunt je talen later wijzigen via Instellingen → Talen.",
+      "title": "Welke talen wil je leren?",
+      "description": "Je kunt meerdere talen kiezen.",
       "error": "Je taalkeuze kon niet worden opgeslagen. Probeer het opnieuw.",
       "confirm": "Doorgaan",
       "saving": "Opslaan…",
-      "additional": "Andere talen (optioneel)"
+      "addLanguage": "Een andere taal toevoegen",
+      "changeStart": "Wijzigen",
+      "startWith": "Met welke taal wil je beginnen?",
+      "settingsHint": "Je kunt later andere talen toevoegen via Instellingen → Talen."
     },
     "supportFeedback": {
       "recipient": "Aan het supportteam van 2000NL",
@@ -2461,6 +2470,9 @@
     }
   },
   "tour": {
+    "welcomeTitle": "Welkom bij 2000NL!",
+    "welcomeBody": "Ontdek de app en begin met het leren van de taal die je hebt gekozen.",
+    "noStarterBody": "Er is nog geen starttraining voor deze taal. Open de bibliotheek om eigen woorden toe te voegen of kies een andere leertaal.",
     "progress": "INTRODUCTIE · {step} VAN {total}",
     "close": "Introductie sluiten",
     "continue": "Verder",
@@ -2574,6 +2586,7 @@
     "liveSourceBody": "Kies je collectie als oefenmateriaal. Ga daarna verder om de oefeningen in te stellen.",
     "liveSharingCreateBody": "Maak een uitnodiging voor alleen bekijken. Lees de bevestiging: mensen met de link of code kunnen zich abonneren en deze doorsturen.",
     "liveInvitationBody": "Plak een echte uitnodigingslink of code die je hebt ontvangen en controleer deze. De collectie wordt pas toegevoegd nadat je het voorbeeld bevestigt.",
+    "skipInvitation": "Dit onderwerp overslaan",
     "liveReportBody": "Dit is het gewone formulier om een fout te melden. Verstuur zo nodig een melding of sluit het formulier. Ga verder als je klaar bent met kijken.",
     "liveStatsTitle": "Open de leerstatus van de betekenis",
     "liveStatsBody": "Klik op Nieuw of Aan het leren boven deze betekenis. Voortgang wordt per betekenis en richting bijgehouden.",

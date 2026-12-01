@@ -1307,13 +1307,22 @@
       "storage": "Impossible d’enregistrer la confirmation sur cet appareil. Réessayez.",
       "pending": "Le résultat est encore indisponible. Vérifiez à nouveau avant de réessayer."
     },
+    "learningLanguagesHelp": {
+      "title": "Quelles langues sont disponibles ?",
+      "body": "Un entraînement de démarrage est disponible lorsqu’une sélection de mots a été préparée pour la langue. Nous ajoutons progressivement des dictionnaires et des listes de départ. Pour les autres langues, vous pouvez ajouter vos mots dans la bibliothèque.",
+      "starters": "Langues avec un entraînement de démarrage",
+      "empty": "Aucun entraînement de démarrage n’est disponible pour le moment."
+    },
     "learningLanguageWelcome": {
-      "title": "Par quelle langue souhaitez-vous commencer ?",
-      "description": "Vous pourrez modifier vos langues dans Paramètres → Langues.",
+      "title": "Quelles langues souhaitez-vous apprendre ?",
+      "description": "Vous pouvez choisir plusieurs langues.",
       "error": "Impossible d’enregistrer vos langues. Réessayez.",
       "confirm": "Continuer",
       "saving": "Enregistrement…",
-      "additional": "Autres langues (facultatif)"
+      "addLanguage": "Ajouter une autre langue",
+      "changeStart": "Modifier",
+      "startWith": "Par laquelle souhaitez-vous commencer ?",
+      "settingsHint": "Vous pourrez ajouter d’autres langues dans Paramètres → Langues."
     },
     "supportFeedback": {
       "title": "Commentaires",
@@ -2394,6 +2403,9 @@
     }
   },
   "tour": {
+    "welcomeTitle": "Bienvenue sur 2000NL !",
+    "welcomeBody": "Explorez l’application et commencez à apprendre la langue que vous avez choisie.",
+    "noStarterBody": "Il n’y a pas encore d’entraînement de démarrage pour cette langue. Ouvrez la bibliothèque pour ajouter vos mots ou choisissez une autre langue à apprendre.",
     "progress": "PRISE EN MAIN · {step} SUR {total}",
     "close": "Fermer la prise en main",
     "continue": "Continuer",
@@ -2507,6 +2519,7 @@
     "liveSourceBody": "Choisissez votre collection comme contenu d’entraînement. Continuez ensuite pour régler les exercices.",
     "liveSharingCreateBody": "Créez une invitation en lecture seule pour cette collection. Lisez la demande de confirmation. Les personnes disposant du lien ou du code peuvent s’abonner et le transmettre.",
     "liveInvitationBody": "Collez un lien ou un code d’invitation que vous avez reçu, puis vérifiez-le. La collection sera ajoutée après confirmation de l’aperçu.",
+    "skipInvitation": "Passer ce sujet",
     "liveReportBody": "Voici le formulaire de signalement. Au besoin, remplissez-le et envoyez-le, ou fermez-le. Continuez après l’avoir consulté.",
     "liveStatsTitle": "Ouvrez le statut d’apprentissage du sens",
     "liveStatsBody": "Cliquez sur « Nouveau » ou « En cours » au-dessus du sens. La progression est suivie séparément pour chaque sens et chaque direction de révision.",

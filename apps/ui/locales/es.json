@@ -1307,13 +1307,22 @@
       "storage": "No se pudo guardar la confirmación en este dispositivo. Vuelve a intentarlo.",
       "pending": "El resultado aún no está disponible. Compruébalo antes de volver a intentarlo."
     },
+    "learningLanguagesHelp": {
+      "title": "¿Qué idiomas están disponibles?",
+      "body": "El entrenamiento inicial está disponible cuando hay un conjunto de palabras preparado para el idioma. Estamos añadiendo diccionarios y conjuntos iniciales poco a poco. Para otros idiomas puedes añadir tus propias palabras en la biblioteca.",
+      "starters": "Idiomas con entrenamiento inicial",
+      "empty": "Por ahora no hay entrenamientos iniciales disponibles."
+    },
     "learningLanguageWelcome": {
-      "title": "¿Con qué idioma quieres empezar?",
-      "description": "Podrás cambiar tus idiomas más adelante en Ajustes → Idiomas.",
+      "title": "¿Qué idiomas quieres aprender?",
+      "description": "Puedes elegir más de un idioma.",
       "error": "No pudimos guardar tus idiomas. Vuelve a intentarlo.",
       "confirm": "Continuar",
       "saving": "Guardando…",
-      "additional": "Otros idiomas (opcional)"
+      "addLanguage": "Añadir otro idioma",
+      "changeStart": "Cambiar",
+      "startWith": "¿Con cuál quieres empezar?",
+      "settingsHint": "Puedes añadir otros idiomas más adelante en Ajustes → Idiomas."
     },
     "supportFeedback": {
       "title": "Comentarios",
@@ -2394,6 +2403,9 @@
     }
   },
   "tour": {
+    "welcomeTitle": "¡Te damos la bienvenida a 2000NL!",
+    "welcomeBody": "Explora la aplicación y empieza a aprender el idioma que elegiste.",
+    "noStarterBody": "Aún no hay un entrenamiento inicial para este idioma. Abre la biblioteca para añadir tus propias palabras o elige otro idioma de aprendizaje.",
     "progress": "INTRODUCCIÓN · {step} DE {total}",
     "close": "Cerrar introducción",
     "continue": "Continuar",
@@ -2507,6 +2519,7 @@
     "liveSourceBody": "Elige tu colección como material de práctica. Luego continúa para configurar los ejercicios.",
     "liveSharingCreateBody": "Crea una invitación de solo lectura para esta colección. Revisa la confirmación: quienes tengan el enlace o el código podrán suscribirse y reenviarlo.",
     "liveInvitationBody": "Pega un enlace o un código de invitación que hayas recibido y compruébalo. La colección se añadirá cuando confirmes la vista previa.",
+    "skipInvitation": "Omitir este tema",
     "liveReportBody": "Este es el formulario habitual para avisar de un problema. Puedes rellenarlo y enviarlo si hace falta o cerrarlo. Continúa cuando acabes.",
     "liveStatsTitle": "Consulta el progreso del significado",
     "liveStatsBody": "Pulsa «Nuevo» o «En aprendizaje» encima del significado. El progreso se registra por separado para cada significado y sentido.",

@@ -22,6 +22,7 @@ import {
   SettingsRow,
 } from "@/components/practice/settings/SettingsLayout";
 import { useAccountMaterial } from "./AccountMaterialProvider";
+import { LearningLanguagesHelp } from "./LearningLanguagesHelp";
 import { useMaterialDictionaryCatalog } from "./useMaterialDictionaryCatalog";
 import s from "@/components/practice/settings/settings.module.css";
 const LanguagePicker = React.lazy(() =>
@@ -160,6 +161,7 @@ export function LearningMaterialSettings({
       >
         {copy.addLanguage}
       </AddAction>
+      <LearningLanguagesHelp language={language} />
       {picker && (
         <React.Suspense
           fallback={

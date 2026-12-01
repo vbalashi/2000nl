@@ -8364,12 +8364,12 @@
     "translationHash": "7151cdd053726146c1b800d0cb3a646097abd48566d4792eaaed7a2685f7e80f"
   },
   "ui.learningLanguageWelcome.title": {
-    "source": "Which language would you like to start with?",
-    "translationHash": "74c37fb204deaa0dc8aa6f46279a180f7de11ad35cf6e442723c2ca1de4a08ca"
+    "source": "Which languages do you want to learn?",
+    "translationHash": "0e4c9438a88ac5ee8166b934a94be2293a99ef3491342b9fc38ee522bae3480d"
   },
   "ui.learningLanguageWelcome.description": {
-    "source": "You can change your languages later in Settings → Languages.",
-    "translationHash": "7ce1ce19b8ad3a438c4e93b924eda0a8d95b08b89f2f5f82cc8819b55106707e"
+    "source": "You can choose more than one.",
+    "translationHash": "29d88b8a0f9b36115c3a5287e6f5b5d5f2e6681947808ad752999552e4775a88"
   },
   "ui.learningLanguageWelcome.error": {
     "source": "We couldn’t save your languages. Try again.",
@@ -8826,5 +8826,53 @@
   "features.personalAssistant.generalChat": {
     "source": "General chat",
     "translationHash": "86d4f9b41794825cb46cda49fec10cbf6b0f48bb013651394804148d87926591"
+  },
+  "ui.learningLanguageWelcome.startWith": {
+    "source": "Which one will you start with?",
+    "translationHash": "74c37fb204deaa0dc8aa6f46279a180f7de11ad35cf6e442723c2ca1de4a08ca"
+  },
+  "ui.learningLanguageWelcome.settingsHint": {
+    "source": "You can add other languages later in Settings → Languages.",
+    "translationHash": "a668524c8ac585bdb70fa94cbe87ffed8ab95790ecc1855d9f573373043ea5ef"
+  },
+  "ui.learningLanguageWelcome.addLanguage": {
+    "source": "Add another language",
+    "translationHash": "a4e1cf8f430aaec0bfa5a1598af7486a8bb4932f47a77e4766eb5827d4c3c340"
+  },
+  "ui.learningLanguageWelcome.changeStart": {
+    "source": "Change",
+    "translationHash": "33019f3b3d9d13e9824b81e5c593a5d7759004836271bbc90c834c6dab10a58f"
+  },
+  "tour.welcomeTitle": {
+    "source": "Welcome to 2000NL!",
+    "translationHash": "636fa7b4a7cd575ad1225b91dcf7abee4c0f53e0b17bb720b25feb61931be615"
+  },
+  "tour.welcomeBody": {
+    "source": "Explore the app and start learning the language you chose.",
+    "translationHash": "c48f698af04ef4361aa2e74aa8ffb8ea7dc3c50d7118aa8a632074ab5c484efa"
+  },
+  "tour.noStarterBody": {
+    "source": "There is no starter training for this language yet. Open Library to add your own words, or choose another learning language.",
+    "translationHash": "820fb2cc3eb4f126b2b8beffaca599e67726856c327f008b9c0458856f592679"
+  },
+  "ui.learningLanguagesHelp.title": {
+    "source": "Which languages are available?",
+    "translationHash": "a326e84c03f423738fb01c6ca08fe83880eeccdca97bb81985eb63180808b95c"
+  },
+  "ui.learningLanguagesHelp.body": {
+    "source": "Starter training is available once a language has a prepared set of words. We’re gradually adding dictionaries and starter sets. For other languages, you can add your own words in Library.",
+    "translationHash": "0cb550e1cd9a667d3671773b072aa6635b8ac9ebfa5721b878ef85a334c771a8"
+  },
+  "ui.learningLanguagesHelp.starters": {
+    "source": "Languages with a starter training",
+    "translationHash": "2047054be964d9955617039e2798223d541580402ec3016ec199f6455f9bc0f3"
+  },
+  "ui.learningLanguagesHelp.empty": {
+    "source": "No starter training is currently available.",
+    "translationHash": "4f6258a2d364566916cbae737ed7495ee09d9c0db5b04674c01d6e127f62709f"
+  },
+  "tour.skipInvitation": {
+    "source": "Skip this topic",
+    "translationHash": "6fcc4f859e06e4f1c443404be829dcdb44b2d2f72fc70083be76adcc1e68f28b"
   }
 }

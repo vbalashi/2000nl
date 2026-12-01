@@ -1307,13 +1307,22 @@
       "storage": "Die Bestätigung konnte nicht auf diesem Gerät gespeichert werden. Versuche es erneut.",
       "pending": "Das Ergebnis liegt noch nicht vor. Prüfe es vor einem erneuten Versuch."
     },
+    "learningLanguagesHelp": {
+      "title": "Welche Sprachen sind verfügbar?",
+      "body": "Ein Einstiegstraining ist verfügbar, sobald es eine vorbereitete Wortsammlung für die Sprache gibt. Wir ergänzen nach und nach Wörterbücher und Einstiegssets. Für andere Sprachen kannst du eigene Wörter in der Bibliothek hinzufügen.",
+      "starters": "Sprachen mit Einstiegstraining",
+      "empty": "Zurzeit sind keine Einstiegstrainings verfügbar."
+    },
     "learningLanguageWelcome": {
-      "title": "Mit welcher Sprache möchtest du anfangen?",
-      "description": "Du kannst deine Sprachen später unter „Einstellungen → Sprachen“ ändern.",
+      "title": "Welche Sprachen möchtest du lernen?",
+      "description": "Du kannst mehrere Sprachen auswählen.",
       "error": "Deine Sprachen konnten nicht gespeichert werden. Versuche es erneut.",
       "confirm": "Fortfahren",
       "saving": "Wird gespeichert …",
-      "additional": "Weitere Sprachen (optional)"
+      "addLanguage": "Weitere Sprache hinzufügen",
+      "changeStart": "Ändern",
+      "startWith": "Mit welcher Sprache möchtest du anfangen?",
+      "settingsHint": "Weitere Sprachen kannst du später unter „Einstellungen → Sprachen“ hinzufügen."
     },
     "supportFeedback": {
       "title": "Feedback",
@@ -2394,6 +2403,9 @@
     }
   },
   "tour": {
+    "welcomeTitle": "Willkommen bei 2000NL!",
+    "welcomeBody": "Entdecke die App und lerne die Sprache, die du ausgewählt hast.",
+    "noStarterBody": "Für diese Sprache gibt es noch kein Einstiegstraining. Öffne die Bibliothek, um eigene Wörter hinzuzufügen, oder wähle eine andere Lernsprache.",
     "progress": "EINFÜHRUNG · {step} VON {total}",
     "close": "Einführung schließen",
     "continue": "Fortfahren",
@@ -2507,6 +2519,7 @@
     "liveSourceBody": "Wähle deine Sammlung als Übungsmaterial. Richte anschließend die Aufgaben ein.",
     "liveSharingCreateBody": "Erstelle eine Einladung zum Ansehen dieser Sammlung. Lies den Hinweis: Wer den Link oder Code hat, kann die Sammlung abonnieren und die Einladung weiterleiten.",
     "liveInvitationBody": "Füge einen echten Einladungslink oder -code ein, den du erhalten hast, und prüfe ihn. Die Sammlung wird erst hinzugefügt, nachdem du die Vorschau bestätigt hast.",
+    "skipInvitation": "Dieses Thema überspringen",
     "liveReportBody": "Dies ist das reguläre Meldeformular. Bei Bedarf kannst du es ausfüllen und absenden oder es schließen. Fahre fort, sobald du fertig bist.",
     "liveStatsTitle": "Lernstand der Bedeutung öffnen",
     "liveStatsBody": "Wähle oberhalb dieser Bedeutung „Neu“ oder „Im Lernplan“. Der Fortschritt wird für jede Bedeutung und jede Richtung getrennt gespeichert.",

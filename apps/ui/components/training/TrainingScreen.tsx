@@ -26,6 +26,7 @@ import { applyResolvedTheme } from "@/lib/preferences/resolvedTheme";
 import {TrainingStartupGate} from "./pilot/TrainingStartupGate";
 import practiceTheme from "@/components/practice/ui/practiceTheme.module.css";
 import { LearningLanguageWelcome } from "@/components/onboarding/LearningLanguageWelcome";
+import { FirstRunWelcome } from "@/components/onboarding/FirstRunWelcome";
 import { TrainingQuestionFeatureProvider, useLearnerConfiguration } from "@/lib/preferences/learnerConfiguration";
 import { AccountMaterialProvider, useAccountMaterial } from "@/components/practice/material/AccountMaterialProvider";
 import { AccountPresentationReady } from "@/components/practice/ui/AccountPresentationReady";
@@ -427,6 +428,11 @@ function TrainingScreenContent({
   const sessionSize = runSelection?.sessionSize ?? setupSessionSize;
   const [setupTrainingLanguage, setCurrentTrainingLanguage] = useState(language);
   const [chosenTrainingLanguage, setChosenTrainingLanguage] = useState<{ owner: string; code: string }>();
+  const [languageConfirmation, setLanguageConfirmation] = useState<{
+    owner: string;
+    code: string;
+    status: "saving" | "welcoming";
+  }>();
   const currentTrainingLanguage = runSelection?.languageCode ?? setupTrainingLanguage;
   const [trainingLanguageOptions, setTrainingLanguageOptions] = useState(
     DEFAULT_LANGUAGE_OPTIONS,
@@ -2322,7 +2328,6 @@ function TrainingScreenContent({
   const [premiumEntry, setPremiumEntry] = useState<"checking" | "onboarding" | "settings" | "assistant" | "dictation" | "personalMeanings" | "training" | null>(null);
   const sawOnboardingOffer = useRef(false);
   const premiumOpener = useRef<HTMLElement | null>(null);
-  const trainingDestinationRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (premiumEntry !== "checking") return;
@@ -2386,6 +2391,11 @@ function TrainingScreenContent({
     if(['collections','stats'].includes(topic)&&step===0)setOnboardingSearch({key:crypto.randomUUID(),query:currentWord?.headword??(currentTrainingLanguage==='nl'?'bank':'')});
   };
   const pauseOnboarding=()=>{setOnboardingNavigation(value=>value+1);setOnboardingSection('onboarding');onRequestDestination('settings');};
+  const openLearningLanguages = () => {
+    setOnboardingNavigation(value => value + 1);
+    setOnboardingSection("languages");
+    onRequestDestination("settings");
+  };
   const firstRunAvailable = !initialPreferences.preferences.onboardingCompleted &&
     sessionResumeResolved && !invitationCode && !hasResumableSession && !runSelection &&
     !navigationBlocked && !wordId && accountMaterial?.status !== "loading";
@@ -2424,12 +2434,25 @@ function TrainingScreenContent({
   const trainingStartupVisible = !trainingTodaySetupEnabled || destination !== "training" ||
     (homeStartupSettled && trainingPilot.status !== "preparing" && trainingPilot.status !== "error");
   const languageChoices = learnerConfiguration.learningLanguageChoices;
-  const hasTrainingMaterial = accountMaterial?.status === "ready" &&
-    accountMaterial.catalog.some(item => item.code === currentTrainingLanguage);
+  const firstRunConfirmation = languageConfirmation?.owner === user.id ? languageConfirmation : undefined;
+  const learningLanguages = accountMaterial?.snapshot?.document.learningLanguages;
+  useEffect(() => {
+    if (destination !== "training" || accountMaterial?.status !== "ready" ||
+        !sessionResumeResolved || hasResumableSession || runSelection || navigationBlocked ||
+        openTrainingEditor || trainingPilot.surface === "session" || languageChoices || firstRunConfirmation) return;
+    if (!learningLanguages?.some(item => item.code === setupTrainingLanguage && item.paused)) return;
+    const activeLanguage = learningLanguages.find(item => !item.paused);
+    if (activeLanguage) handleTrainingLanguageChange(activeLanguage.code);
+  }, [accountMaterial?.status, destination, firstRunConfirmation, handleTrainingLanguageChange,
+    hasResumableSession, languageChoices, learningLanguages, navigationBlocked, openTrainingEditor,
+    runSelection, sessionResumeResolved, setupTrainingLanguage, trainingPilot.surface]);
+  const hasTrainingMaterial = (code: string) => accountMaterial?.status === "ready" &&
+    accountMaterial.catalog.some(item => item.code === code && item.hasTrainingEligibleLists);
   return (
     <TrainingQuestionFeatureProvider value={learnerConfiguration.trainingQuestionReminder}>
     <OnboardingProvider key={user.id} userId={user.id} language={onboardingLang}
-      autoStart={learnerConfiguration.ready && !languageChoices && firstRunAvailable && trainingStartupVisible && hasTrainingMaterial}
+      autoStart={learnerConfiguration.ready && !languageChoices && !firstRunConfirmation && firstRunAvailable &&
+        trainingStartupVisible && hasTrainingMaterial(currentTrainingLanguage)}
       port={{prepare:prepareOnboarding,pause:pauseOnboarding,canNavigate:!navigationBlocked&&!navigationGuardBlocked,destination,isPrepared:(topic,step)=>destination===onboardingDestination(topic,step),interrupted:(topic,step)=>destination==='settings'&&onboardingDestination(topic,step)!=='settings',completeCore:finishCoreOnboarding,enter:(topic,step)=>{if(topic==='appearance'&&step===1){setOpenTrainingEditor(false);trainingPilot.returnToToday();onRequestDestination('training');}}}}>
     <CollectionSelectionContext.Provider value={{userId:user.id,languageCode:currentTrainingLanguage,onTrainingResolved:(ids,rows)=>rememberTrainingReferences(ids,rows.map(row=>({id:row.id,name:row.name,type:'user',ownership:row.ownership,item_count:row.availableItemCount,available_item_count:row.availableItemCount})))}}>
     <CardTranslationLanguagesProvider ownerId={user.id} primary={translationLang} secondary={secondaryTranslationLang}>
@@ -2538,7 +2561,6 @@ function TrainingScreenContent({
     >
       <div
         data-colour-mode={"app"}
-        ref={trainingDestinationRef}
         tabIndex={-1}
         role="region"
         aria-label={getUiMessages(onboardingLang).navigation.training}
@@ -2571,6 +2593,8 @@ function TrainingScreenContent({
             trainingLanguageOptions={trainingLanguageOptions}
             trainingLanguageLoading={!trainingLanguagesResolved || !listHydrated || hydratedLanguage !== currentTrainingLanguage}
             onTrainingLanguageChange={handleTrainingLanguageChange}
+            onManageLanguages={openLearningLanguages}
+            onOpenLibrary={() => onRequestDestination("library")}
             interfaceLanguage={onboardingLang}
             translationTargetLanguageCode={translationLang === "off" ? null : translationLang}
             status={trainingPilot.status}
@@ -2893,29 +2917,41 @@ function TrainingScreenContent({
     </AssistantLauncherContext.Provider>
     </AssistantShortcutContext.Provider>
     {premiumOpen && <PremiumOffer language={onboardingLang} entry={premiumEntry} onDismiss={() => {
-      if (premiumEntry === "onboarding") {
-        premiumOpener.current = trainingDestinationRef.current;
-        if (destination !== "training") onRequestDestination("training");
-      }
+      if (premiumEntry === "onboarding") pauseOnboarding();
       setPremiumEntry(null);
     }} />}
     </AppReleaseContext.Provider>
     </TrainingStartupGate>
       {languageChoices && firstRunAvailable && (
         <LearningLanguageWelcome language={onboardingLang} options={languageChoices} onRetry={learnerConfiguration.retry}
-          onConfirm={async codes => {
-            if (await learnerConfiguration.confirmLanguages(codes)) {
-              const primary = codes[0];
+          onInterfaceLanguageChange={saveOnboardingLanguageChoice}
+          onConfirm={async (codes, addedCodes) => {
+            const primary = codes[0];
+            const confirmation = { owner: user.id, code: primary };
+            setLanguageConfirmation({ ...confirmation, status: "saving" });
+            let saved = false;
+            try {
+              saved = await learnerConfiguration.confirmLanguages(codes, addedCodes);
+              if (!saved) return;
               setChosenTrainingLanguage({ owner: user.id, code: primary });
               announceStarterLanguageSelection(user.id);
               if (primary !== setupTrainingLanguage) applyTrainingLanguageChange(primary);
-              if (accountMaterial?.status === "ready" &&
-                  !accountMaterial.catalog.some(item => item.code === primary)) {
-                onRequestDestination("library");
-              }
+              setLanguageConfirmation({ ...confirmation, status: "welcoming" });
+            } finally {
+              if (!saved) setLanguageConfirmation(undefined);
+              accountMaterial?.reload();
             }
-            accountMaterial?.reload();
           }} />
+      )}
+      {firstRunConfirmation?.status === "welcoming" && (
+        <FirstRunWelcome language={onboardingLang} onManageLanguages={accountMaterial?.status === "ready" &&
+          !hasTrainingMaterial(firstRunConfirmation.code) ? () => {
+            setLanguageConfirmation(undefined);
+            openLearningLanguages();
+          } : undefined} onContinue={() => {
+          setLanguageConfirmation(undefined);
+          if (!hasTrainingMaterial(firstRunConfirmation.code)) onRequestDestination("library");
+        }} />
       )}
     </CardTranslationLanguagesProvider>
     </CollectionSelectionContext.Provider>
