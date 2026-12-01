@@ -1035,7 +1035,7 @@ export function DictionarySearchTab({
           workspace.pagination
         }
       >
-        {<bdi dir="ltr" className={workspace.pageIndicator}>{number(page)} / {number(Math.max(1,Math.ceil((!groupedSearchActive ? wordTotal : (groupTotal ?? 0))/pageSize)))}</bdi>}
+        {<span dir="ltr" className={workspace.pageIndicator}>{number(page)} / {number(Math.max(1,Math.ceil((!groupedSearchActive ? wordTotal : (groupTotal ?? 0))/pageSize)))}</span>}
         <div className="flex items-center gap-2">
           <button
             type="button"
