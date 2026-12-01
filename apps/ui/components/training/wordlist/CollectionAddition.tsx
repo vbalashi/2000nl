@@ -49,6 +49,7 @@ export function CollectionAddition({
   const entryIds = [...new Set(chosen)];
   const skipped = Object.values(effectiveChoices).filter(choice => choice === "skip").length;
   const unresolved = preview.rows.filter((row, index) => row.candidates.length > 1 && !effectiveChoices[index]).length;
+  const hasCandidates = preview.rows.some(row => row.candidates.length > 0);
   const missing = count("missing");
   const unavailable = count("unavailable");
 
@@ -123,7 +124,7 @@ export function CollectionAddition({
       })}</summary>
       {meanings}
     </details>}
-    {!receipt && (owned.length > 1 && !submitted ? (
+    {!receipt && hasCandidates && (owned.length > 1 && !submitted ? (
       <fieldset className={s.additionChoices}>
         <legend>{t.collectionAddChooseTarget}</legend>
         {owned.map(item => <label className={s.additionOption} key={item.id}>
@@ -138,7 +139,7 @@ export function CollectionAddition({
       </div>
     ) : <p>{preview.collections.length ? t.collectionAddReadOnly : t.collectionAddNoTarget}</p>)}
     {error && <p role="alert">{error}</p>}
-    {!receipt && owned.length > 0 && <ActionButton type="button" variant="primary"
+    {!receipt && hasCandidates && owned.length > 0 && <ActionButton type="button" variant="primary"
       disabled={pending || !collection || !(submitted?.entryIds.length ?? entryIds.length) || (!submitted && unresolved > 0)}
       onClick={() => void save()}>{t.collectionAddConfirm}</ActionButton>}
   </div>;

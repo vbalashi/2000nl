@@ -879,6 +879,7 @@ function Conversation({
       >
         <DictationComposer
           quiet={isGlobal}
+          issueDismissLabel={isGlobal ? catalog.senseCard.dismiss : undefined}
           input={{
             ref: composer,
             className: s.draft,

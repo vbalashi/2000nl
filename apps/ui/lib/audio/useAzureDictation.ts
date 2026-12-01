@@ -198,6 +198,7 @@ export function useAzureDictation(onText: (text: string) => void, onExhausted?: 
   return {
     status,
     issue,
+    dismissIssue: () => setIssue(null),
     supported,
     toggle,
     cancel,

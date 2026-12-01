@@ -1,15 +1,17 @@
 "use client";
 
 import React, { type ComponentProps, type ComponentPropsWithRef, type ReactNode } from "react";
-import { ArrowUp, Info, Mic, Square, X } from "lucide-react";
+import { ArrowUp, Mic, Square, X } from "lucide-react";
 import { DictationWaveform } from "@/lib/audio/DictationWaveform";
 import type { useAzureDictation } from "@/lib/audio/useAzureDictation";
 import type { getInterfaceCatalog } from "@/lib/i18n/catalog";
+import { AllowanceNotice } from "./AllowanceNotice";
 import { IconAction } from "./IconAction";
 import styles from "./dictationComposer.module.css";
 
 type Props = {
   quiet?: boolean;
+  issueDismissLabel?: string;
   input: ComponentPropsWithRef<"textarea">;
   dictation: ReturnType<typeof useAzureDictation>;
   speech: ReturnType<typeof getInterfaceCatalog>["features"]["dictation"];
@@ -22,7 +24,7 @@ type Props = {
 };
 
 export function DictationComposer({
-  quiet = false, input, dictation, speech, recordLabel, recordDisabled = !dictation.supported,
+  quiet = false, issueDismissLabel, input, dictation, speech, recordLabel, recordDisabled = !dictation.supported,
   onRecord, leadingAction, children, send,
 }: Props) {
   const { status, issue, analyser, toggle, cancel } = dictation;
@@ -31,7 +33,6 @@ export function DictationComposer({
   const statusText = active ? speech[status] : issue ? speech[issue] : "";
 
   return (
-    <>
       <div className={styles.composer} data-quiet={quiet || undefined} data-dictating={active} onKeyDown={event => {
         if (event.key !== "Escape" || !active || event.nativeEvent.isComposing) return;
         event.preventDefault();
@@ -67,14 +68,9 @@ export function DictationComposer({
             </IconAction>
           )}
         </div>
-        {issue && !active && !quiet && <small role="status" className={styles.issue}>{statusText}</small>}
+        {issue && !active && !issueDismissLabel && <small role="status" className={styles.issue}>{statusText}</small>}
+        {issue && !active && issueDismissLabel && <AllowanceNotice className={styles.floatingIssue}
+          dismissLabel={issueDismissLabel} onDismiss={dictation.dismissIssue}>{statusText}</AllowanceNotice>}
       </div>
-      {issue && !active && quiet && (
-        <small role="status" className={styles.quietIssue}>
-          <Info size={14} aria-hidden="true" />
-          {statusText}
-        </small>
-      )}
-    </>
   );
 }

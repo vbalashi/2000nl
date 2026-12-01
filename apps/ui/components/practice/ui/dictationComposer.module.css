@@ -119,15 +119,17 @@
   color: var(--practice-text-muted);
   opacity: 0.6;
 }
-.quietIssue {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 5px 8px 0;
-  color: var(--practice-text-muted);
-  font-size: var(--practice-text-caption);
+.composer[data-quiet] { position: relative; }
+.composer .floatingIssue {
+  position: absolute;
+  z-index: 3;
+  inset-inline: 0;
+  bottom: calc(100% + 6px);
+  margin: 0;
+  border: 1px solid var(--practice-border);
+  background: var(--practice-surface);
+  box-shadow: 0 3px 12px rgb(0 0 0 / 10%);
 }
-.quietIssue svg { flex: none; }
 @media (prefers-reduced-motion: reduce) {
   .composer[data-quiet] { transition: none; }
 }

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { PersonalCardAssistant, type AssistantSnapshot } from "@/components/training/wordlist/PersonalCardAssistant";
 
+import { CollectionAddition } from "@/components/training/wordlist/CollectionAddition";
 import { CollectionFromSelection } from "@/components/training/wordlist/CollectionFromSelection";
 import { PersonalDictionaryEntryDraft } from "@/components/training/wordlist/PersonalDictionaryEntryDraft";
 import { savePersonalArticle } from "@/lib/training/personalArticleClient";
@@ -397,7 +398,7 @@ it.each(["bank","fiets"])("carries the chosen collection only to the matching dr
   const collections = ["First","Second"].map((name,index) => ({id:String(index),name,ownership:"owned",itemCount:0}));
   const request = vi.fn()
     .mockResolvedValueOnce(Response.json({mode:"collectionAddition", message:"Choose.",suggestions:[],
-      collectionAddition:{collections,rows:[{term:"bank",status:"missing",candidates:[]}]}}))
+      collectionAddition:{collections,rows:[{term:"bank",status:"found",candidates:[{entryId:"seat",word:"bank",definition:"een zitmeubel",dictionary:"Demo",dictionaryId:"demo"}]}]}}))
     .mockResolvedValueOnce(Response.json({mode:"provider",message:"Draft ready.",suggestions:[],
       editorDraft:{word,definition:"definition",fields:[],partOfSpeech:"zn",article:"de",kind:"word"}}));
   const openDraft = vi.fn();
@@ -416,4 +417,14 @@ it.each(["bank","fiets"])("carries the chosen collection only to the matching dr
   await waitFor(() => expect(openDraft).toHaveBeenCalledOnce());
   expect(openDraft.mock.calls[0][0].collectionTarget).toEqual(word === "bank"
     ? {collections:[collections[1]],selectedCollectionId:"1"} : undefined);
+});
+
+it("omits collection controls when none of the terms can be added", () => {
+  render(<CollectionAddition userId="owner" operationId="operation" language="nl" locale="en"
+    preview={{collections:[{id:"target",name:"Practice",ownership:"owned",itemCount:0}],
+      rows:[{term:"missing term",status:"missing",candidates:[]}]}}
+    onSubmit={vi.fn()} onSaved={vi.fn()} onOpen={vi.fn()}/>);
+  expect(screen.getByText("missing term")).toBeVisible();
+  expect(screen.queryByText("Practice")).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
 });
