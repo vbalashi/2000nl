@@ -642,6 +642,11 @@ it.each([10, 3])("selects only available distinct dictionary entries when guesse
   const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {method:"POST",body:JSON.stringify({
     surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"en",question:"Pick 10 Dutch A2 words for my collection",word:"",definition:""})}));
   expect(response.status).toBe(200);
+  for (const [,init] of vi.mocked(fetch).mock.calls.slice(1)) {
+    const request = JSON.parse(String(init?.body));
+    expect(request.response_format.json_schema).toMatchObject({name:"a2_terms",strict:true});
+    expect(request.messages).toHaveLength(2);
+  }
   const rows = (await response.json()).collectionAddition.rows;
   expect(rows.filter((row: {status:string}) => row.status === "found").map((row: {term:string}) => row.term)).toEqual(words);
   expect(rows.filter((row: {status:string}) => row.status !== "found")).toHaveLength(count === 10 ? 0 : 1);
