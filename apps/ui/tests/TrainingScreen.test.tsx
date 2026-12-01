@@ -668,6 +668,17 @@ const learnerConfigFixture = vi.hoisted(() => ({
 vi.mock("@/lib/supabaseClient", () => ({
   supabase: {
     rpc: vi.fn((name: string, args?: unknown) => {
+      if (name === "training_source_keys_v1") {
+        return { abortSignal: async () => {
+          const languageCode = (args as { p_language_code: string }).p_language_code;
+          const lists = await fetchAvailableLists(user.id, languageCode);
+          return {
+            data: lists.filter((list: typeof defaultAvailableList) => list.item_count > 0)
+              .map((list: typeof defaultAvailableList) => `${list.type}:${list.id}`),
+            error: null,
+          };
+        } };
+      }
       if (name === "read_learner_configuration_v1") {
         return { abortSignal: async () => ({
           data: { trainingQuestionReminder: false, learningLanguageChoices: learnerConfigFixture.choices },
@@ -1905,7 +1916,7 @@ test("a changed setup scope starts only the committed session stats read", async
     expect(requests).toHaveLength(0);
     fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Source / }));
-    fireEvent.click(screen.getByRole("button", { name: /secondary list/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /secondary list/i }));
     expect(requests).toHaveLength(0);
     const startButton = screen.getByRole("button", { name: /Calculate training|Training berekenen|Рассчитать тренировку|Start training|Training starten|Начать тренировку/ });
     await waitFor(() => expect(startButton).toBeEnabled());
@@ -1943,7 +1954,7 @@ test("the first Start stats baseline survives a later scoped session read", asyn
     fireEvent.click(screen.getByRole("button", { name: /Sessie sluiten|Close session|Закрыть сессию/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Source / }));
-    fireEvent.click(screen.getByRole("button", { name: /secondary list/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /secondary list/i }));
     const nextStart = screen.getByRole("button", { name: /Calculate training|Training berekenen|Рассчитать тренировку|Start training|Training starten|Начать тренировку/ });
     await waitFor(() => expect(nextStart).toBeEnabled());
     await clickTrainingAction(nextStart);
@@ -1973,7 +1984,7 @@ test("discarding an uncommitted list draft preserves the active stats request", 
     expect(requests).toHaveLength(0);
     fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Source / }));
-    fireEvent.click(screen.getByRole("button", { name: /secondary list/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /secondary list/i }));
     expect(requests).toHaveLength(0); // Draft edits do not start a stats read.
     fireEvent.click(screen.getByRole("button", { name: "Back to Training" }));
     await screen.findByRole("button", { name: "Create training" });
