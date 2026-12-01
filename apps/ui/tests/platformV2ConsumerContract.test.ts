@@ -2,10 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { projectPlatformLookupV2 } from "@/lib/platform/projections/senseCardV2";
-import {
-  PLATFORM_V2_REQUIRED_MESSAGE_KEYS,
-  PLATFORM_V2_SUPPORTED_INTERFACE_LANGUAGES,
-} from "../../../packages/shared/platform-v2/localization";
+import registry from "@/locales/registry.json";
+import { PLATFORM_V2_REQUIRED_MESSAGE_KEYS } from "../../../packages/shared/platform-v2/localization";
 
 const fixtureRoot = path.resolve(
   process.cwd(),
@@ -173,7 +171,7 @@ describe("Platform V2 shared consumer contract", () => {
   });
 
   test("keeps every required semantic message key in every supported locale", () => {
-    for (const language of PLATFORM_V2_SUPPORTED_INTERFACE_LANGUAGES) {
+    for (const language of Object.keys(registry)) {
       const catalog = JSON.parse(
         fs.readFileSync(
           path.resolve(process.cwd(), `locales/${language}.json`),

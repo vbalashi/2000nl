@@ -47,7 +47,7 @@ export function AccountStatistics({ userId, languageCode, open, interfaceLanguag
   const selected = materials.find(item => materialKey(item) === chosenMaterial) ?? materials[0];
   const name = (item: MaterialProgress) => item.kind === "all" ? copy.allLearning : `${item.name} · ${item.kind === "dictionary" ? copy.materialDictionary : item.personal ? copy.materialOwnCollection : copy.materialCollection}`;
   const recentActivity = onHistory ? <button type="button" className={s.recentActivity} onClick={onHistory}>
-    <History size={17} aria-hidden="true" />{copy.recentActivity}<ChevronRight size={15} aria-hidden="true" /></button> : null;
+    <History size={17} aria-hidden="true" />{copy.recentActivity}<ChevronRight size={15} className="rtl:-scale-x-100" aria-hidden="true" /></button> : null;
   const status = (message: string, failed: boolean) => <div className={s.status} aria-live="polite">
     {failed ? <><p role="alert">{message}</p><button type="button" onClick={retry}>{copy.timeRetry}</button></> : <DelayedReadNotice><div role="status" aria-busy="true"><LoadingIndicator /><p>{message}</p></div></DelayedReadNotice>}
   </div>;

@@ -13,7 +13,7 @@ export function BrandLogo({
 }: Props) {
   return (
     <Tag className={className} aria-label="2000nl">
-      <span className="whitespace-nowrap">
+      <span className="whitespace-nowrap" dir="ltr">
         2000<span className={accentClassName}>nl</span>
       </span>
     </Tag>

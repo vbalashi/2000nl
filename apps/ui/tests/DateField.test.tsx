@@ -30,3 +30,19 @@ test('calendar controls cannot submit the containing form',()=>{
  const submit=vi.fn(event=>event.preventDefault());render(<form onSubmit={submit}><DateField label="Date" value="2026-01-01" onChange={()=>{}} locale="ru" labels={labels}/></form>);
  fireEvent.click(screen.getByRole('button',{name:/Date/}));fireEvent.click(screen.getByRole('button',{name:'Next month'}));fireEvent.click(screen.getByRole('button',{name:'Cancel'}));expect(submit).not.toHaveBeenCalled();
 });
+test('Persian localizes the Gregorian grid and follows visual arrow direction',()=>{
+ const change=vi.fn();
+ const fullDate=new Intl.DateTimeFormat('fa',{dateStyle:'full',timeZone:'UTC',calendar:'gregory'});
+ render(<DateField label="Date" value="2026-01-31" onChange={change} locale="fa" labels={labels}/>);
+ fireEvent.click(screen.getByRole('button',{name:/Date/}));
+ const grid=screen.getByRole('grid');
+ grid.style.direction='rtl';
+ const current=screen.getByRole('button',{name:fullDate.format(new Date('2026-01-31T12:00:00Z'))});
+ expect(current).toHaveTextContent(new Intl.NumberFormat('fa').format(31));
+ expect(current).toHaveFocus();
+ fireEvent.keyDown(current,{key:'ArrowLeft'});
+ const next=screen.getByRole('button',{name:fullDate.format(new Date('2026-02-01T12:00:00Z'))});
+ expect(next).toHaveFocus();
+ fireEvent.click(next);
+ expect(change).toHaveBeenCalledWith('2026-02-01');
+});

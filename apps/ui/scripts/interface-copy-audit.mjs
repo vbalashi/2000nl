@@ -146,6 +146,14 @@ function inspect(filename) {
       issues.push({file: relative, line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1, rule, text});
     }
   }
+  function catalogPath(node) {
+    const parent = node.parent;
+    if (ts.isVariableDeclaration(parent)) return propertyName(parent.name);
+    if (ts.isPropertyAssignment(parent) && ts.isObjectLiteralExpression(parent.parent)) {
+      return [catalogPath(parent.parent), propertyName(parent.name)].filter(Boolean).join(".");
+    }
+    return "";
+  }
   function visit(node) {
     if (ts.isJsxText(node) && human(node.text.trim())) report(node, "jsx", [node.text.trim()]);
     if (ts.isJsxAttribute(node) && isTextAttribute(node.name.getText(source)) && node.initializer) {
@@ -181,7 +189,10 @@ function inspect(filename) {
     }
     if (ts.isObjectLiteralExpression(node)) {
       const names = node.properties.map(property => propertyName(property.name));
-      if (names.length >= 2 && names.every(name => registeredLocales.has(name))) report(node, "catalog", ["Inline interface-language catalog; move copy to locales/."]);
+      if (names.length >= 2 && names.every(name => registeredLocales.has(name))) {
+        const owner = catalogPath(node);
+        report(node, "catalog", [`Inline interface-language catalog${owner ? ` (${owner})` : ""}; move copy to locales/.`]);
+      }
     }
     ts.forEachChild(node, visit);
   }
