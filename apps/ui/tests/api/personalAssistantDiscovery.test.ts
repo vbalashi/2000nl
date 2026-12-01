@@ -486,19 +486,83 @@ it.each([
   expect(catalogRpc).not.toHaveBeenCalled();
 });
 
-it("offers only whole words present in the pasted text before card creation", async () => {
+const vocabularyCandidates = [
+  {word:"kat",definition:"Een klein huisdier."},{word:"KAT",definition:"Duplicaat."},
+  {word:"at",definition:"Een deel van een woord."},{word:"muis",definition:"Niet in de tekst."},
+  {word:"vogel",definition:"Een dier met veren."},{word:"extract",definition:"Komt alleen voor in de opdracht."},
+  {word:"карточки",definition:"Alleen instructie."},{word:"zit",definition:"Сидеть."},
+];
+const passageRequest = (question: string, screenContext?: Record<string,unknown>, languageCode = "nl", pastedPassage = false) =>
+  POST(new NextRequest("http://localhost/api/library/card-assistant",{method:"POST",body:JSON.stringify({
+    surface:"global",intent:"global-request",languageCode,interfaceLanguage:"en",question,word:"bank",definition:"seat",screenContext,pastedPassage,
+  })}));
+
+it.each([
+  ["Extract words from: De kat ziet een vogel.","De kat ziet een vogel.","De kat ziet een vogel."],
+  ["Извлеки слова из абзаца «De kat zit op de bank. De vogel vliegt.» Дай выбрать, какие сохранить в личные карточки.","De kat zit op de bank.","De vogel vliegt."],
+  ["De kat zit op de bank. De vogel vliegt.","De kat zit op de bank.","De vogel vliegt."],
+  ["‘Zie je de kat?’ ‘Ja, en ook de vogel.’","‘Zie je de kat?’","‘Ja, en ook de vogel.’"],
+])("previews only distinct grounded passage items before any card is created (%s)", async (question,katExample,vogelExample) => {
   catalogRpc.mockClear();
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({choices:[{message:{tool_calls:[{
-    id:"words", function:{name:"explain_app_action", arguments:JSON.stringify({topic:"extract_words", words:["kat","vogel","at","muis","kat"]})}
-  }]}}]})));
-  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
-    method:"POST", body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"en",
-      question:"Extract words from: De kat ziet een vogel.",word:"bank",definition:"seat"}),
-  }));
+  const provider=vi.fn().mockResolvedValue(Response.json({choices:[{message:{content:JSON.stringify({delegate:false,candidates:vocabularyCandidates})}}]}));
+  vi.stubGlobal("fetch",provider);
+  const response=await passageRequest(question,{entryId:"seat",cardSide:"front",examples:["Een ander voorbeeld."]},"nl-zzzzzzzzzz");
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({mode:"provider",message:"Words from the passage: kat, vogel. Which word would you like to prepare as a personal card?", searched:false, suggestions:[]});
+  expect(await response.json()).toMatchObject({mode:"provider",searched:false,suggestions:[],passageDrafts:[
+    {word:"kat",definition:"Een klein huisdier.",example:katExample},{word:"vogel",definition:"Een dier met veren.",example:vogelExample},
+  ]});
+  const body=JSON.parse(provider.mock.calls[0][1].body);
+  expect(body.response_format.json_schema.name).toBe("passage_vocabulary");
+  expect(body.messages.at(-1).content).not.toContain("карточки");
+  expect(provider).toHaveBeenCalledTimes(1);
   expect(recordLookup).not.toHaveBeenCalled();
   expect(catalogRpc).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["De kat ziet een vogel.",false],
+  ["Wat betekent deze uitdrukking hier?",true],
+])("classifies a single explicitly pasted sentence and preserves pasted questions (%s)",async(question,delegate)=>{
+  const provider=vi.fn().mockResolvedValueOnce(Response.json({choices:[{message:{content:JSON.stringify({delegate,candidates:vocabularyCandidates})}}]}))
+    .mockResolvedValueOnce(Response.json({choices:[{message:{content:'{"action":"explain","message":"Dit is een zitmeubel.","example":null,"noteText":null}'}}]}));
+  vi.stubGlobal("fetch",provider);
+  const response=await passageRequest(question,{entryId:"seat",cardSide:"front"},"nl",true);
+  expect(response.status).toBe(200);
+  const reply=await response.json();
+  if (delegate) expect(reply).toMatchObject({offerNote:true,message:"Dit is een zitmeubel."});
+  else expect(reply.passageDrafts.map((draft:{word:string})=>draft.word)).toEqual(["kat","vogel"]);
+  expect(JSON.parse(provider.mock.calls[0][1].body).response_format.json_schema.name).toBe("passage_vocabulary");
+});
+
+it("keeps the dialogue attribution and all later sentences after an explicit import colon",async()=>{
+  const question="Извлеки слова из текста: “Waar is de brug?” vraagt de fietser. De brug staat open.";
+  const provider=vi.fn().mockResolvedValueOnce(Response.json({choices:[{message:{content:JSON.stringify({delegate:false,candidates:[
+    {word:"fietser",definition:"Iemand die fietst."},{word:"open",definition:"Niet gesloten."},
+  ]})}}]}));
+  vi.stubGlobal("fetch",provider);
+  const response=await passageRequest(question);
+  expect((await response.json()).passageDrafts.map((draft:{word:string})=>draft.word)).toEqual(["fietser","open"]);
+});
+
+it("delegates a multi-sentence Dutch question to the selected card instead of importing it",async()=>{
+  const provider=vi.fn()
+    .mockResolvedValueOnce(Response.json({choices:[{message:{content:'{"delegate":true,"candidates":[]}'}}]}))
+    .mockResolvedValueOnce(Response.json({choices:[{message:{content:'{"action":"explain","message":"Dit is een zitmeubel.","example":null,"noteText":null}'}}]}));
+  vi.stubGlobal("fetch",provider);
+  const response=await passageRequest("Ik snap het voorbeeld nog niet. Wat betekent bank hier?",{entryId:"seat",cardSide:"back",examples:[]});
+  const reply=await response.json();
+  expect(reply).toMatchObject({offerNote:true,message:"Dit is een zitmeubel."});
+  expect(reply.passageDrafts).toBeUndefined();
+});
+
+it("grounds a freely phrased import tool call in the quoted source excerpt",async()=>{
+  const passage="De kat ziet een vogel.";
+  const provider=vi.fn().mockResolvedValueOnce(Response.json({choices:[{message:{tool_calls:[{id:"words",function:{
+    name:"explain_app_action",arguments:JSON.stringify({topic:"extract_words",passage,candidates:vocabularyCandidates}),
+  }}]}}]}));
+  vi.stubGlobal("fetch",provider);
+  const response=await passageRequest("Could you pull some vocabulary out of this for me? «"+passage+"»");
+  expect((await response.json()).passageDrafts.map((draft:{word:string})=>draft.word)).toEqual(["kat","vogel"]);
 });
 
 it.each(["list", "empty", "error"])("reads unpractised cards using the session principal and validated scope (%s)", async scenario => {

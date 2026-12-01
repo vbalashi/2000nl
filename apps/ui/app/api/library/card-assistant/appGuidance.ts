@@ -1,3 +1,4 @@
+import { explicitPassage, passageCandidatesSchema, passageDrafts } from "./passageImport";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import { formatUiMessage } from "@/lib/uiMessages";
 import type { AssistantReply } from "@/lib/platform/personalCardAssistantContract";
@@ -10,7 +11,8 @@ export const appGuidanceTool = {
     parameters: { type: "object", properties: {
       topic: { type: "string", enum: ["exclude_meaning", "open_feedback", "report_problem", "find_dictionary", "extract_words"] },
       feedbackDraft: {type:"string", description:"open_feedback only: copy an exact contiguous excerpt describing the issue or suggestion from the latest user message. Omit for a general request. Never include chat history or invented details."},
-      words: { type:"array", items:{type:"string"}, maxItems:20, description:"extract_words only: up to 20 distinct vocabulary items copied from the passage verbatim, not the surrounding request." },
+      passage: {type:"string", description:"extract_words only: copy the contiguous source passage from the learner's latest message. Exclude all introductory and trailing directions."},
+      candidates: {...passageCandidatesSchema,description:"extract_words only: up to 20 useful vocabulary items verbatim in passage and short definitions in the learning language for their senses in that text."},
     }, required: ["topic"], additionalProperties: false },
   },
 };
@@ -45,8 +47,8 @@ export function explicitAppGuidance(question: string) {
   return null;
 }
 
-export function appGuidanceReply(args: Record<string, unknown>, language: string, question: string, canOpenExclusion = false): AssistantReply | null {
-  const allowed = args.topic === "extract_words" ? ["topic","words"] : args.topic === "open_feedback" ? ["topic","feedbackDraft"] : ["topic"];
+export function appGuidanceReply(args: Record<string, unknown>, language: string, question: string, canOpenExclusion = false, learningLanguage = language): AssistantReply | null {
+  const allowed = args.topic === "extract_words" ? ["topic","passage","candidates"] : args.topic === "open_feedback" ? ["topic","feedbackDraft"] : ["topic"];
   if (Object.keys(args).some(key => !allowed.includes(key))) return null;
   const catalog = getInterfaceCatalog(language);
   const labels = catalog.features.personalAssistant;
@@ -68,18 +70,11 @@ export function appGuidanceReply(args: Record<string, unknown>, language: string
       message = labels.appDictionaryGuide;
       break;
     case "extract_words": {
-      if (!Array.isArray(args.words) || args.words.length > 20) return null;
-      const normalize = (text: string) => text.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}’'-]+/gu, " ").trim();
-      const text = " " + normalize(question) + " ";
-      const words = new Map<string,string>();
-      for (const word of args.words) {
-        if (typeof word !== "string" || word.length > 80 || !/^[\p{L}\p{M}]+(?:[-’' ]+[\p{L}\p{M}]+)*$/u.test(word)) continue;
-        const key = normalize(word);
-        if (!words.has(key) && text.includes(" " + key + " ")) words.set(key, word);
-      }
-      if (!words.size) return null;
-      message = formatUiMessage(labels.appTextWords, {words:[...words.values()].join(", ")});
-      break;
+      if (typeof args.passage !== "string" || !args.passage.trim() || !question.includes(args.passage)) return null;
+      const source = explicitPassage(question) ?? args.passage.trim();
+      const drafts = passageDrafts(source,args.candidates,learningLanguage);
+      if (!drafts.length) return null;
+      return {mode:"provider",message:labels.passageChoose,passageDrafts:drafts,searched:false,suggestions:[]};
     }
     default:
       return null;

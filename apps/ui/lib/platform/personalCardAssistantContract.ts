@@ -14,6 +14,7 @@ export const kinds = [
   "nounArticle",
 ] as const;
 export type DraftCollectionTarget = Pick<CollectionAdditionPreview,"collections" | "selectedCollectionId">;
+export type AssistantPassageDraft = {word:string;definition:string;example?:string};
 export type AssistantEditorDraft = {collectionTarget?:DraftCollectionTarget; word:string; definition:string; partOfSpeech:string | null; article:"de" | "het" | null; kind:"word" | "expression"; fields:PersonalField[]};
 export type Suggestion = { kind: (typeof kinds)[number]; text: string; replaces?: { ordinal: number; text: string } };
 export type AssistantArticle = {
@@ -81,6 +82,7 @@ export type AssistantReply = {
   offerNote?: boolean;
   appAction?: "exclude_meaning" | "open_feedback";
   feedbackDraft?: string;
+  passageDrafts?: AssistantPassageDraft[];
   policyRevision?: string;
   cardDraft?: boolean;
   editorDraft?: AssistantEditorDraft;
