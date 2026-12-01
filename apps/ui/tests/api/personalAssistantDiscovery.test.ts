@@ -138,22 +138,32 @@ it.each(["find-meaning", "draft-from-search"])("passes a validated card draft th
   expect(await unresolved.json()).toMatchObject({ error: "invalid_answer" });
 });
 
-it.each([true,false])("opens a populated personal editor only for an absent sense (existing=%s)", async existing => {
+it.each(["existing", "new", "wrong definition language"])("prepares the personal editor for %s", async scenario => {
+  const existing = scenario === "existing";
   const request = new NextRequest("http://localhost/api/library/card-assistant", {
     method:"POST", body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",
       interfaceLanguage:"en",word:"soeplepel",definition:"",question:"Create a personal card for this meaning."}),
   });
   const suggestions = [{kind:"headword",text:"de soeplepel"},{kind:"nounArticle",text:"de"},
     {kind:"definition",text:"een lepel voor soep"},{kind:"partOfSpeech",text:"zn"},{kind:"example",text:"Ik pak de soeplepel."}];
-  vi.stubGlobal("fetch",vi.fn().mockResolvedValueOnce(Response.json({choices:[{message:{tool_calls:[{
+  const provider = vi.fn().mockResolvedValueOnce(Response.json({choices:[{message:{tool_calls:[{
     id:"draft",function:{name:"prepare_personal_card",arguments:JSON.stringify({word:"soeplepel",meaning:"a ladle"})},
-  }]}}]})).mockResolvedValueOnce(Response.json({choices:[{message:{content:JSON.stringify({
+  }]}}]}));
+  if (scenario === "wrong definition language") {
+    provider.mockResolvedValueOnce(Response.json({choices:[{message:{content:JSON.stringify({
+      message:"Checked.",matches:[],suggestions:suggestions.map(item =>
+        item.kind === "definition" ? {...item,text:"половник для супа"} : item),
+    })}}]}));
+  }
+  provider.mockResolvedValueOnce(Response.json({choices:[{message:{content:JSON.stringify({
     message:"Checked.",matches:existing ? ["ladle"] : [], suggestions:existing ? [] : suggestions,
-  })}}]})));
+  })}}]}));
+  vi.stubGlobal("fetch",provider);
   const response = await POST(request);
   expect(response.status).toBe(200);
   const reply = await response.json();
-  expect(recordLookup).toHaveBeenCalled();
+  expect(provider).toHaveBeenCalledTimes(scenario === "wrong definition language" ? 3 : 2);
+  expect(recordLookup).toHaveBeenCalledTimes(1);
   if (existing) {
     expect(reply.sources[0].entryId).toBe("ladle");
     expect(reply.editorDraft).toBeUndefined();
@@ -603,13 +613,15 @@ it("fills an incomplete Dutch A2 estimate with a checked reserve", async () => {
   expect(recordLookup.mock.calls.map(([,args])=>args.p_query)).toEqual(["onbekend","soep"]);
 });
 
-it("grounds an example follow-up in the open draft and returns an actionable sentence", async () => {
+it.each([false,true])("grounds an example follow-up in the open draft (repeated first proposal: %s)", async repeated => {
   const definition = "Een ondiepe plek in zee.";
   const previous = "Het schip liep vast op een zandbank.";
   const example = "Bij eb zie je de zandbank.";
+  let calls = 0;
   const provider = vi.fn(async (_url: string, init:RequestInit) => {
-    return Response.json({choices:[{message:{content:JSON.stringify({message:example,nextAction:"example",
-      suggestions:[{kind:"example",text:example}],matches:[]})}}]});
+    expect(JSON.parse(String(init.body)).tools).toBeUndefined();
+    const sentence = ++calls === 1 && repeated ? previous : example;
+    return Response.json({choices:[{message:{content:JSON.stringify({message:sentence,delegate:false,example:sentence})}}]});
   });
   vi.stubGlobal("fetch",provider);
   const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
@@ -617,7 +629,8 @@ it("grounds an example follow-up in the open draft and returns an actionable sen
       editingDraft:true,word:"zandbank",definition,question:"А если мне хочется другой пример?",
       article:{partOfSpeech:null,senses:[{definition,fields:[{kind:"example",text:previous}]}]}}),
   }));
-  const {messages} = JSON.parse(String(provider.mock.calls[0][1].body));
+  const {messages,tools} = JSON.parse(String(provider.mock.calls[0][1].body));
+  expect(tools).toBeUndefined();
   expect(JSON.parse(messages.at(-2).content).openDraft).toMatchObject({
     word:"zandbank",definition,fields:[{kind:"example",text:previous}],
   });
@@ -662,4 +675,23 @@ it.each([5, 10, 100])("preserves all %i input rows across a transient lookup fai
   } finally {
     recordLookup.mockReset();
   }
+});
+
+it("continues an explicit dictionary search while a personal draft is open", async () => {
+  const provider = vi.fn()
+    .mockResolvedValueOnce(Response.json({choices:[{message:{content:'{"delegate":true}'}}]}))
+    .mockResolvedValueOnce(Response.json({choices:[{message:{tool_calls:[{
+      id:"search",function:{name:"search_library",arguments:'{"query":"soeplepel"}'},
+    }]}}]}))
+    .mockResolvedValueOnce(Response.json({choices:[{message:{content:JSON.stringify({
+      message:"Found.", matches:["ladle"], suggestions:[],
+    })}}]}));
+  vi.stubGlobal("fetch",provider);
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method:"POST",body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"en",
+      editingDraft:true,word:"soep",definition:"vloeibaar gerecht",question:"Look up soeplepel in my dictionary."}),
+  }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({searched:true,sources:[{entryId:"ladle"}]});
+  expect(recordLookup).toHaveBeenCalledTimes(1);
 });
