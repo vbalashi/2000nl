@@ -60,6 +60,24 @@ const editorFormat = structuredReply("personal_card_preview", {
   suggestions: {type:"array",items:{type:"object",additionalProperties:false,required:["kind","text"],
     properties:{kind:{type:"string",enum:kinds},text:{type:"string"}}}},
 });
+function explicitAllMeanings(question: string) {
+  // Match a whole, unqualified command. A trailing sense, field or dictionary qualifier belongs to general search.
+  const command = question.trim().replace(/[.?!]+$/u, "").trim();
+  const patterns = [
+    /^(?:(?:please )?(?:show(?: me)?|find|list|search(?: the (?:Dutch )?dictionaries for)?) )?all (?:meanings|senses|entries) (?:of|for) (?:the word )?(.+)$/iu,
+    /^(?:(?:покажи|найди|перечисли) (?:мне )?)?все (?:значения|статьи) слова (.+)$/iu,
+    /^(?:(?:покажи|знайди|перелічи) (?:мені )?)?(?:усі|всі) (?:значення|статті) слова (.+)$/iu,
+    /^(?:(?:toon|zoek|geef) (?:me )?)?alle betekenissen van (?:het woord )?(.+)$/iu,
+  ];
+  for (const pattern of patterns) {
+    const term = pattern.exec(command)?.[1];
+    if (!term) continue;
+    if (/^[\p{L}\p{M}][\p{L}\p{M}’'-]*$/u.test(term)) return bounded(term, 200);
+    const quoted = /^(?:"([^"]+)"|«([^»]+)»|“([^”]+)”)$/u.exec(term);
+    if (quoted) return bounded(quoted[1] ?? quoted[2] ?? quoted[3], 200);
+  }
+  return null;
+}
 function explicitNoteText(question: string) {
   const match = /^(?:(?:сохрани(?:те)?|добавь(?:те)?|запиши(?:те)?) в (?:мою )?заметку|(?:збережи|додай|запиши) (?:в|у|до) (?:мою )?нотатк[уи]|(?:save|add|write)(?: this)? (?:to |in |as )?(?:my |a )?note|(?:voeg toe aan|bewaar in|schrijf in) (?:mijn |een )?notitie)\s*:\s*([\s\S]+)$/iu.exec(question);
   return match?.[1].trim();
@@ -252,12 +270,12 @@ async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabas
     } satisfies AssistantReply);
   }
   const { dictionaryIds, filters, material } = libraryScope;
-  async function lookup(
+  async function lookupPage(
     query: string,
     group: "definitions" | "headwords" | "examples" | "alphabetical",
     exact: boolean,
     batchSignal?: AbortSignal,
-  ): Promise<SourceHit[] | Response> {
+  ): Promise<{ hits: SourceHit[]; hasMore: boolean } | Response> {
     const service = getPlatformServiceSupabase();
     if (service instanceof Response) return service;
     const { data, error } = await service.supabase
@@ -305,7 +323,22 @@ async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabas
         });
       }
     }
-    return matches;
+    return {hits:matches, hasMore:data?.groups?.[0]?.page?.hasMore === true};
+  }
+  async function lookup(...args: Parameters<typeof lookupPage>) {
+    const page = await lookupPage(...args);
+    return page instanceof Response ? page : page.hits;
+  }
+  const exactTerm = generalRequest ? explicitAllMeanings(question) : null;
+  if (exactTerm) {
+    if (/^(?:please )?search the Dutch dictionaries for /iu.test(question) && language.split("-")[0] !== "nl") {
+      return withFeedback({mode:"provider",message:labels.exactEntryDutchLanguage,sources:[],searched:false,suggestions:[]});
+    }
+    const page = await lookupPage(exactTerm, "headwords", true);
+    if (page instanceof Response) return page;
+    const count = labels.exactEntryCount.replace("{count}", String(page.hits.length)).replace("{word}", () => exactTerm);
+    return withFeedback({mode:"provider", message:page.hasMore ? count + " " + labels.exactEntryMore : count,
+      sources:page.hits, searched:true, suggestions:[]});
   }
   const originalHits = discovery && !(generalRequest && apiKey) && word && word.length <= 200 ? await lookup(word, originalGroup, false) : [];
   if (originalHits instanceof Response) return originalHits;
@@ -516,7 +549,7 @@ Use the request language (learning language) in the card fields. Use replyLangua
                   function: {
                     name: "search_library",
                     description:
-                      "Search accessible dictionary articles in the learning language. Choose headwords for spelling or lemmas, definitions for meaning, or examples for phrase usage when offered.",
+                      "Search accessible dictionary articles in the learning language. Use headwords to find the meanings or dictionary entries of a named word. Use definitions to find words by the text or concept in their definitions. Use examples to search usage in example sentences.",
                     parameters: {
                       type: "object",
                       properties: {

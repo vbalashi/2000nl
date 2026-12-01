@@ -909,3 +909,70 @@ it.each([true, false])("describes a proposed personal note as a draft even if th
   expect(await response.json()).toMatchObject({noteDraft:noteText,message:"Your draft"});
   expect(recordLookup).not.toHaveBeenCalled();
 });
+
+const allMeaningSearch = (question: string, interfaceLanguage = "en", languageCode = "nl") => POST(new NextRequest("http://localhost/api/library/card-assistant", {
+  method:"POST", body:JSON.stringify({surface:"global",intent:"global-request",word:"",definition:"",languageCode,interfaceLanguage,question,
+    libraryScope:{dictionaryIds:["68100000-0000-4000-8000-000000000001"]}}),
+}));
+
+it.each([
+  ["Search the Dutch dictionaries for all meanings of the word bank.", "en"],
+  ["Найди все значения слова «bank».", "ru"],
+  ["Покажи всі значення слова bank.", "uk"],
+  ["Toon alle betekenissen van het woord bank.", "nl"],
+])("returns every exact entry on the scoped page for %s", async (question, locale) => {
+  const provider = vi.fn();
+  vi.stubGlobal("fetch", provider);
+  const items = ["bank","bank","bank","bank","bank","bank"].map((headword,i)=>({
+    entry:{id:"bank-"+i,headword,summaryDefinition:i%2 ? "meubel" : "financiële instelling"},
+    dictionary:{id:"dict-"+Math.floor(i/2),name:"Test"},
+  }));
+  recordLookup.mockReturnValueOnce({data:{groups:[{items,page:{hasMore:true}}]}});
+  const result = await allMeaningSearch(question,locale);
+  const answer = await result.json();
+  expect(result.status).toBe(200);
+  expect(answer.sources.map((hit:{entryId:string})=>hit.entryId)).toEqual(items.map(hit=>hit.entry.id));
+  expect(answer.message).toMatch(/6/);
+  expect(answer.message).toMatch(/library|библиотеке|бібліотеці|bibliotheek/iu);
+  expect(recordLookup).toHaveBeenCalledWith("search_library_category_v1",expect.objectContaining({
+    p_query:"bank",p_group:"headwords",p_user_id:"test-user",p_language_code:"nl",p_limit:6,
+    p_dictionary_ids:["68100000-0000-4000-8000-000000000001"],
+  }));
+  expect(provider).not.toHaveBeenCalled();
+});
+
+it("excludes prefix and duplicate hits from an exact entry list", async () => {
+  const items=["bankkaart","bank","bank","banken"].map((headword,i)=>({
+    entry:{id:i===2?"1":String(i),headword,summaryDefinition:"definition"},dictionary:{id:"dict",name:"Test"},
+  }));
+  recordLookup.mockReturnValueOnce({data:{groups:[{items,page:{hasMore:false}}]}});
+  const answer=await (await allMeaningSearch("Show all meanings of bank")).json();
+  expect(answer.sources.map((hit:{entryId:string})=>hit.entryId)).toEqual(["1"]);
+  expect(answer.message).not.toContain("More search results");
+});
+
+it.each([
+  ["Найди все значения слова bank, связанные только с мебелью.", "search_library"],
+  ["Search for the word bank in the text of dictionary definitions.", "search_library"],
+  ["Find the dictionary titled All Meanings of Bank.", "explain_app_action"],
+])("preserves semantic or dictionary title routing for %s", async (question, tool) => {
+  const args=tool==="search_library" ? {query:"bank",group:"definitions"} : {topic:"find_dictionary"};
+  const provider=vi.fn().mockResolvedValueOnce(Response.json({choices:[{message:{tool_calls:[{id:"lookup",function:{name:tool,arguments:JSON.stringify(args)}}]}}]}))
+    .mockResolvedValueOnce(Response.json({choices:[{message:{content:JSON.stringify({message:"Filtered.",matches:["soup"]})}}]}));
+  vi.stubGlobal("fetch",provider);
+  const result=await allMeaningSearch(question);
+  expect(result.status).toBe(200);
+  expect(provider).toHaveBeenCalled();
+  if (tool==="search_library") {
+    expect(recordLookup).toHaveBeenCalledWith("search_library_category_v1",expect.objectContaining({p_group:"definitions"}));
+    expect((await result.json()).sources.map((hit:{entryId:string})=>hit.entryId)).toEqual(["soup"]);
+  } else expect(recordLookup).not.toHaveBeenCalled();
+});
+
+
+it("explains the language mismatch before searching a French library for Dutch dictionaries", async () => {
+  const result=await allMeaningSearch("Search the Dutch dictionaries for all meanings of the word bank.","en","fr");
+  expect(result.status).toBe(200);
+  expect(await result.json()).toMatchObject({searched:false,sources:[],message:expect.stringMatching(/switch.*Dutch/iu)});
+  expect(recordLookup).not.toHaveBeenCalled();
+});
