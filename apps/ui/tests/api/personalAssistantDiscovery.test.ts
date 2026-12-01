@@ -855,3 +855,18 @@ it.each([
   expect(response.status).toBe(200);
   expect((await response.json()).trainings.map((item:{id:string}) => item.id)).toEqual(expected);
 });
+
+it.each([true, false])("describes a proposed personal note as a draft even if the provider claims a save (detailed context: %s)", async detailed => {
+  const noteText = "Here bank means a sofa.";
+  const content = detailed ? {action:"note", noteText, example:null, message:"Saved your note."}
+    : {noteDraft:noteText, matches:[], message:"Saved your note."};
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({choices:[{message:{content:JSON.stringify(content)}}]})));
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method:"POST",body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"en",
+      word:"bank",definition:"een zitmeubel",question:"Could you add a personal note about the meaning?",
+      screenContext:{entryId:"seat",...(detailed ? {editable:false,cardSide:"front",examples:[]} : {})}}),
+  }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({noteDraft:noteText,message:"Your draft"});
+  expect(recordLookup).not.toHaveBeenCalled();
+});

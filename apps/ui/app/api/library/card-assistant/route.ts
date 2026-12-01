@@ -568,7 +568,7 @@ Use the request language (learning language) in the card fields. Use replyLangua
         const noteText = bounded(decision.noteText,1500);
         if (!message || !["explain","example","note","clarify"].includes(String(decision.action)) ||
             (decision.action === "note" && !noteText)) return jsonNoStore({error:"invalid_answer"},502);
-        return withFeedback({mode:"provider",message,sources:[],searched:false,suggestions:[],
+        return withFeedback({mode:"provider",message:decision.action === "note" ? getInterfaceCatalog(replyLocale ?? locale).features.personalNote.mine : message,sources:[],searched:false,suggestions:[],
           ...(policy ? {policyRevision:policy.revision} : {}),
           ...(decision.action === "example" && example ? {exampleDraft:example} : {}),
           ...(decision.action === "note" && noteText ? {noteDraft:noteText} : {}),
@@ -957,7 +957,7 @@ Discuss card loading only for a reported failure or an explicit question about l
     return withFeedback({
       mode: "provider",
       ...(policy ? { policyRevision: policy.revision } : {}),
-      message,
+      message: noteDraft ? getInterfaceCatalog(replyLocale ?? locale).features.personalNote.mine : message,
       searched,
       ...(noteDraft ? { noteDraft } : {}),
       ...(exampleDraft ? { exampleDraft } : {}),
