@@ -138,6 +138,31 @@ it.each(["find-meaning", "draft-from-search"])("passes a validated card draft th
   expect(await unresolved.json()).toMatchObject({ error: "invalid_answer" });
 });
 
+it.each([true,false])("opens a populated personal editor only for an absent sense (existing=%s)", async existing => {
+  const request = new NextRequest("http://localhost/api/library/card-assistant", {
+    method:"POST", body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",
+      interfaceLanguage:"en",word:"soeplepel",definition:"",question:"Create a personal card for this meaning."}),
+  });
+  const suggestions = [{kind:"headword",text:"de soeplepel"},{kind:"nounArticle",text:"de"},
+    {kind:"definition",text:"een lepel voor soep"},{kind:"partOfSpeech",text:"zn"},{kind:"example",text:"Ik pak de soeplepel."}];
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValueOnce(Response.json({choices:[{message:{tool_calls:[{
+    id:"draft",function:{name:"prepare_personal_card",arguments:JSON.stringify({word:"soeplepel",meaning:"a ladle"})},
+  }]}}]})).mockResolvedValueOnce(Response.json({choices:[{message:{content:JSON.stringify({
+    message:"Checked.",matches:existing ? ["ladle"] : [], suggestions:existing ? [] : suggestions,
+  })}}]})));
+  const response = await POST(request);
+  expect(response.status).toBe(200);
+  const reply = await response.json();
+  expect(recordLookup).toHaveBeenCalled();
+  if (existing) {
+    expect(reply.sources[0].entryId).toBe("ladle");
+    expect(reply.editorDraft).toBeUndefined();
+  } else {
+    expect(reply.editorDraft).toEqual({word:"soeplepel",definition:"een lepel voor soep",partOfSpeech:"zn",
+      kind:"word",article:"de",fields:[{kind:"example",text:"Ik pak de soeplepel."}]});
+  }
+});
+
 it.each([undefined, "example"])("binds explicit replacements and keeps add-example actions additive (%s)", async (intent) => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
     choices: [{ message: { content: JSON.stringify({

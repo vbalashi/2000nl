@@ -57,7 +57,7 @@ type GlobalChat = {
   translationLanguage: string | null;
   context: import("./GlobalAssistantContext").GlobalAssistantContext | null;
   onPrepareTraining?: (collection: CreatedCollection, language: string) => void;
-  onMissingMeaning?: (word: string, meaning: string, language: string) => void;
+  onEditorDraft?: (draft: import("@/lib/platform/personalCardAssistantContract").AssistantEditorDraft, language: string, key:string) => void;
   onOpenCollection: (collection: CreatedCollection, language: string) => void;
   onSelect: (hit: SourceHit) => void;
   onNote?: (entryId: string, text: string, key: string, automatic?: boolean) => void;
@@ -68,7 +68,7 @@ type GlobalChat = {
 };
 type Props = {
   globalChat?: GlobalChat;
-  discovery?: {chat:SearchChat;storageKey:string; startSearch:boolean | string; category:string; scope:string; onClear:()=>void; onSelect:(hit:SourceHit)=>void; onDraft:(snapshot:AssistantSnapshot)=>void};
+  discovery?: {chat:SearchChat;storageKey:string; startSearch:boolean; category:string; scope:string; onClear:()=>void; onSelect:(hit:SourceHit)=>void; onDraft:(snapshot:AssistantSnapshot)=>void};
   word: string;
   definition: string;
   languageCode: string;
@@ -178,7 +178,7 @@ function Conversation({
   const isGlobal = Boolean(globalChat);
   const restored = discovery?.chat ?? session?.get(senseKey);
   const free = allowances?.premium === false ? allowances : null;
-  const discoveryPrompt = typeof discovery?.startSearch === "string" ? discovery.startSearch : discovery?.startSearch && word ? recovery.prompt + " «" + word + "»" : null;
+  const discoveryPrompt = discovery?.startSearch && word ? recovery.prompt + " «" + word + "»" : null;
   const [turns, setTurns] = useState<Exchange[]>(restored?.turns ?? []),
     [draft, setDraft] = useState(restored?.draft || (free ? discoveryPrompt ?? "" : "")),
     [draftIntent, setDraftIntent] = useState(restored?.intent),
@@ -268,6 +268,8 @@ function Conversation({
       input.style.height = input.scrollHeight + "px";
     }
   }, [draft]);
+  const activeGlobalChat = useRef(globalChat);
+  activeGlobalChat.current = globalChat;
   const ask = async (value: string, intent?: string, retry = false) => {
     const question = value.trim();
     if (!question || screen?.pendingMeaning || request.current || mic.status !== "idle") return;
@@ -308,8 +310,10 @@ function Conversation({
                 role: "assistant",
                 text: [
                   turn.reply.message,
+                  ...(turn.reply.collectionAddition?.rows.slice(0,100).map(row =>
+                    [row.term, ...row.candidates.map(candidate => candidate.definition)].join(" — ")) ?? []),
                   ...turn.reply.suggestions.map((p) => p.text),
-                ].join("\n"),
+                ].join("\n").slice(0,1500),
               },
             ]
           : [],
@@ -395,9 +399,12 @@ function Conversation({
       onAllowancesChanged?.();
       setTurns((old) =>
         old.map((turn, i) =>
-          i === old.length - 1 ? { ...turn, reply, trainingSource:reply.mode === "training" ? trainingSource : undefined, selectionLanguage: reply.mode === "progress" || reply.mode === "collectionSearch" || reply.mode === "collectionAddition" ? languageCode : undefined, collectionSource: reply.mode === "collection" && !reply.outOfScope ? selection?.attempt?.attemptId : undefined } : turn,
+          i === old.length - 1 ? { ...turn, reply, trainingSource:reply.mode === "training" ? trainingSource : undefined, selectionLanguage: reply.editorDraft || reply.mode === "progress" || reply.mode === "collectionSearch" || reply.mode === "collectionAddition" ? languageCode : undefined, collectionSource: reply.mode === "collection" && !reply.outOfScope ? selection?.attempt?.attemptId : undefined } : turn,
         ),
       );
+      if (reply.editorDraft && activeGlobalChat.current?.active && !controller.signal.aborted) {
+        activeGlobalChat.current.onEditorDraft?.(reply.editorDraft,languageCode,attemptId);
+      }
     } catch {
       if (!controller.signal.aborted) {
         const durationMs = Math.round(performance.now() - started);
@@ -572,7 +579,7 @@ function Conversation({
               onClick={() => prepareTraining(trainingSource.collection, trainingSource.language)} />}
           {globalChat && userId && turn.attempt && turn.reply.collectionAddition &&
             <CollectionAddition userId={userId} locale={interfaceLanguage} language={resultLanguage}
-              onMissingMeaning={globalChat.onMissingMeaning} preview={turn.reply.collectionAddition} operationId={turn.attempt.attemptId}
+              preview={turn.reply.collectionAddition} operationId={turn.attempt.attemptId}
               submitted={turn.additionSubmitted} receipt={turn.additionReceipt} onOpen={globalChat.onOpenCollection}
               onSubmit={additionSubmitted => setTurns(old => old.map(item => item.attempt?.attemptId === turnKey ? {...item, additionSubmitted} : item))}
               onSaved={additionReceipt => setTurns(old => old.map(item => item.attempt?.attemptId === turnKey ? {...item, additionReceipt} : item))} />}
@@ -581,6 +588,9 @@ function Conversation({
               operationId={turn.collectionSource!} entries={collectionSource.reply.sources} saved={collectionSource.createdCollection}
               onSaved={createdCollection => setTurns(old => old.map(item => item.attempt?.attemptId === turn.collectionSource
                 ? {...item, createdCollection} : item))} />}
+          {globalChat?.onEditorDraft && turn.reply.editorDraft && turn.attempt && <AssistantDestinationCard
+            icon={FilePenLine} title={turn.reply.editorDraft.word} action={t.openCardDraft}
+            onClick={() => globalChat.onEditorDraft?.(turn.reply!.editorDraft!,resultLanguage,turn.attempt!.attemptId)} />}
           {globalChat && turn.reply.exampleDraft && (
             <>
               {!turn.reply.message.includes(turn.reply.exampleDraft) && <p lang={languageCode}>{turn.reply.exampleDraft}</p>}

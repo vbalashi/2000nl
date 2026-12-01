@@ -83,5 +83,5 @@ export function usePersonalCardDrafts(userId:string, language:string) {
   function remove(key:string) {
     setShelf(current=>current.scope!==scope ? current : {...current,drafts:current.drafts.filter(d=>d.sessionKey!==key),selected:current.selected===key ? null : current.selected});
   }
-  return {drafts, active, open, update, checkpoint, remove};
+  return {ready:shelf.scope === scope, drafts, active, open, update, checkpoint, remove};
 }

@@ -7,7 +7,6 @@ import {
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import {ActionButton} from "@/components/practice/ui/ActionButton";
 import {vocabularySelectionActive} from "@/lib/vocabulary/selection";
-import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import {openSearchChat,type SearchChat} from "./lastSearchChat";
 import { useAssistantAccess } from "./useAssistantAccess";
 import {PersonalCardAssistant,type AssistantSnapshot} from "./PersonalCardAssistant";
@@ -702,7 +701,7 @@ export function DictionarySearchTab({
   const assistantAvailable = allowed === true;
   const assistantOfferAvailable = allowed === false && Boolean(onExplorePremium);
   const discoveryOpen = discoveryKey===discoveryScope;
-  const [discoveryStart,setDiscoveryStart] = useState<boolean | string>(false);
+  const [discoveryStart,setDiscoveryStart] = useState(false);
   const [chatContext,setChatContext] = useState<SearchChat|null>(null);
   const [transferredChat,setTransferredChat] = useState<{key:string;snapshot:AssistantSnapshot}|null>(null);
   const chatStorageKey = "2000nl.last-search-chat.v1." + userId;
@@ -725,25 +724,17 @@ export function DictionarySearchTab({
   }
   useEffect(()=>{setDiscoveryKey(null);},[discoveryScope]);
   useEffect(() => {
-    const requested = searchState.missingMeaning;
-    if (!open || !requested || allowed === null || allowed === undefined) return;
-    if (!assistantAvailable || (!allowances?.premium && allowances?.aiRepliesRemaining === 0)) {
-      updateSearchState({missingMeaning:undefined});
-      onExplorePremium?.();
-      return;
-    }
-    const chat = openSearchChat(chatStorageKey,userId,{
-      word:requested.word, scope:resultScopeLabel, category, language:searchLanguage,
-    },true);
-    setChatContext(chat);
-    setDiscoveryStart(getInterfaceCatalog(interfaceLanguage).features.personalAssistant.similar +
-      " · " + requested.word + " — " + requested.meaning);
-    setScopeAnchor(null);
-    setDraftClosed(true);
-    setDiscoveryKey(discoveryScope);
-    updateSearchState({missingMeaning:undefined,detailSelection:null,selectedHeadwordGroupId:null,mobileDetailOpen:true});
-  },[open,searchState.missingMeaning,allowed,assistantAvailable,allowances,chatStorageKey,userId,resultScopeLabel,
-    category,searchLanguage,interfaceLanguage,discoveryScope,onExplorePremium,updateSearchState]);
+    const draft = searchState.editorDraft;
+    if (!open || !draft || !draftShelf.ready) return;
+    const {fields, ...header} = draft;
+    draftShelf.open({...header, initialSenses:[{definition:draft.definition, fields}]});
+    setDraftClosed(false);
+    setDraftsExpanded(true);
+    setAssistantOpen(false);
+    setDiscoveryKey(null);
+    editingRef.current = true;
+    updateSearchState({editorDraft:undefined,detailSelection:null,selectedHeadwordGroupId:null,mobileDetailOpen:true});
+  },[open,searchState.editorDraft,draftShelf,setDraftsExpanded,updateSearchState]);
   const recovery = searchRecoveryCopy(interfaceLanguage);
   const personalCopy = personalCardCopy(interfaceLanguage);
   const scoped = !!(dictionaryId || categoryMaterial);

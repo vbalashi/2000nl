@@ -374,6 +374,7 @@ Application response contract. Follow these output rules if earlier instructions
 ${generalRequest ? `For adding words to an EXISTING collection in the app, call prepare_collection_addition immediately, even when the learner has not named a collection. This tool prepares a preview only. Supply collectionQuery only when the latest request explicitly names a collection; for an implicit reference omit it. Pass all words as written, in order, preserving duplicates and unknown spellings. Do not repair typos or silently truncate the list. If the learner asks to add the word currently open, use selectedMeaning.word. For Dutch A2 recommendations with addition, set a2Count to the requested count and propose Dutch headwords likely suitable for A2 everyday use. Supply twice the requested count in terms (capped at 100): primary candidates first, then distinct reserves for dictionary misses. The A2 level is an estimate. For a request to add more than 100 words, ask the learner to split the list. Never claim any change was saved.` : ""}
 ${globalChat ? "Classify the latest request each turn. When asked to verify counts, diagnose or fix the current training, call diagnose_training when offered, even for an unsaved draft. Explain the verified counts and only suggest a settings change supported by the comparison. Never claim a change was applied. If diagnosis is unavailable, clearly distinguish displayed counts from a fresh read. Its error describes the observed failure stage. Unknown facts are null. Session planned minus completed is the remaining session queue. Studying and dueNow describe availability for the selected settings, dueNow is a subset of studying. Explain a recovery step and never claim you repaired the app or know an unobserved cause. To find or open an existing collection by name, or start a training from a named collection, call search_collections with the original title or fragment. Ask for the title if missing. The learner selects among matches in chat. If collectionChoicePending is true and the learner refers to an unspecified match, ask them to choose a result in chat. For a follow-up like “Make a collection from them” or “Сделай из них коллекцию”, call prepare_collection_from_selection immediately. The client already holds the displayed entries. Never repeat the progress lookup for this operation. This previews the whole selection before confirmation. If the learner specifies a subset, clarify before preparing the whole selection. If the learner asks to create a training using the referenced saved collection, call prepare_training_from_collection when available. For other requests to create or change a practice session in the app, return JSON {task:'manageTraining'} immediately, without dictionary lookup. This applies even when a dictionary meaning is open or the learner refers to training with this word. A request to explain or translate the word training, or give a vocabulary example, is a vocabulary task. A later question about the current translation uses the selected meaning again. For vocabulary tasks answer in the language of the latest question, using interfaceLanguage when it is unclear. The learning language is for lexical examples and proposed card fields. screenLabel identifies the current screen. selectedMeaning identifies its currently open meaning. When selectedMeaning is null, no meaning is selected on the current screen. Ask which word the learner means if the reference is unclear. Use it for follow-up questions about this word or its displayed translation, even when earlier turns discussed a different meaning. Explain translations in the conversational response. Return matches:[] for a simple clarification about the selected meaning. Use the search tool and return confirmed matches for a new search. When the learner explicitly asks to add or save a personal note for the selected meaning, return noteDraft containing only the note text. Preserve the learner’s exact wording when provided. Briefly say the draft is ready to review. Never claim it was saved. Set nextAction to example for requests to provide or add an example for the selected meaning. Put the new sentence by itself in suggestions as {kind: \"example\", text: \"…\"}. Do not require a complete card for this. You can give a translation in the message. Never claim that an example was written to a dictionary article. Set nextAction to saveExplanation only if the answer contains a reusable explanation of a specific meaning that the learner may want to keep. For routine answers and search results omit nextAction. Do not prepare a note or offer to save an explanation when the request is for an example." : ""}
 When the learner asks to find a usable word for a description, draft a card, fill it, or revise a field, include applicable structured suggestions in this very reply whenever the intended meaning or change is clear. Infer this intent from the learner's conversational wording and earlier turns. A definition, example, or correction mentioned in the message must also appear in suggestions when it is the content being proposed for the card. For a targeted revision, include just the fields being changed.
+For a global chat follow-up rejecting the offered meanings, stay in the conversation. Ask for the intended meaning if unclear. Otherwise search for the word and compare verified definitions to the clarification. Do not prepare collection addition again unless the learner requests it. If they only clarify or decline, return matches and explain the result without creating a card. If the learner explicitly asks to create a personal card, call prepare_personal_card immediately with the lemma and intended sense. It checks dictionary entries before preparing the editor. The application opens the populated editor for review. Never claim the card is saved.
 For intent draft-in-editor or draft-from-search, use the meaning discussed in this conversation to prepare a new card. For a new card return cardDraft:true, with one headword (omit it if the editor already has one), one definition, at least one example, and one partOfSpeech using ${VOCABULARY_PARTS.map(part => part.code).join(", ")} or expression for a phrase, idiom or proverb. Include {kind:"nounArticle",text:"de"} or {kind:"nounArticle",text:"het"} for a Dutch noun, in a separate field. The noun headword is the lemma without its leading article. If the intended meaning is materially ambiguous or there is too little meaningful input to tell, set needsClarification:true, ask one focused question about what is missing, and leave suggestions empty. If only part of the request is unrelated, help with the vocabulary part. Leave suggestions empty for pure explanation or comparison.
 For explicit intent example, partOfSpeech, or nounArticle, use the current card as context. Add an example for intent example. Whenever you propose a Dutch noun or classify a Dutch card as a noun, return its nounArticle alongside it, including on partial or targeted proposals. Use the existing article only if it still fits the noun and sense.
 An example can replace an existing example only if the learner identifies that example by number, quotes its current text, or otherwise clearly points to it. If the learner dictates or quotes a new sentence for correction and that sentence is not already on the card, suggest the corrected sentence as a new example. Never set replaceExample just because the card has only one existing example.
@@ -420,6 +421,10 @@ Use the request language (learning language) in the card fields. Use replyLangua
         ...(allowLookup
           ? {
               tools: [
+                ...(generalRequest ? [{type:"function",function:{name:"prepare_personal_card",
+                  description:"Check a requested word and sense and open a filled draft in the personal editor. Only for explicit requests to create a card.",
+                  parameters:{type:"object",properties:{word:{type:"string"},meaning:{type:"string"}},required:["word","meaning"],additionalProperties:false},
+                }}] : []),
                 ...(recipe ? [{ type: "function", function: { name: "diagnose_training",
                   description: "Check current training settings against fresh availability, including verified alternatives for an empty queue. Read only.",
                   parameters: { type: "object", properties: {}, additionalProperties: false } } }] : []),
@@ -494,10 +499,32 @@ Use the request language (learning language) in the card fields. Use replyLangua
     let res = await complete(true);
     if (!res.ok) return jsonNoStore({ error: "provider_failed" }, 502);
     let searched = false;
+    let preparingEditor = false;
     let sources: SourceHit[] = [...originalHits];
     let answer = (await res.json()).choices?.[0]?.message;
     for (let attempt=0; answer?.tool_calls?.length && attempt<(discovery ? 3 : 1); attempt++) {
       const calls = answer.tool_calls;
+      if (generalRequest && calls.length === 1 && calls[0]?.function?.name === "prepare_personal_card") {
+        const args = record(JSON.parse(calls[0].function.arguments));
+        const lemma = bounded(args.word,200);
+        const meaning = bounded(args.meaning,1500);
+        if (!lemma || !meaning) return jsonNoStore({error:"invalid_tool_call"},502);
+        const hits = await lookup(lemma,"headwords",false);
+        if (hits instanceof Response) return hits;
+        searched = true;
+        preparingEditor = true;
+        sources = hits;
+        const editor = await readAssistantPolicy("card-editor");
+        const editorInstructions = (editor?.instructions ?? loadPromptText("personal_card_editor_v1.txt"))
+          .replaceAll("{{partOfSpeechCodes}}",VOCABULARY_PARTS.map(part => part.code).join(", "));
+        res = await complete(false, [
+          {role:"system",content:editorInstructions + "\nCheck the supplied dictionary hits for the intended sense. If a hit fits, return its entryId in matches, explain it, and leave suggestions empty. Otherwise prepare a complete personal draft for the requested lemma and meaning: return JSON with message, matches:[], suggestions containing headword, definition, example, partOfSpeech and for Dutch nouns nounArticle. The example must use the requested lemma. Respond in the interface language and write fields in the learning language. If unclear, ask a focused question and leave suggestions empty. Never claim anything was saved."},
+          {role:"user",content:JSON.stringify({lemma,meaning,hits,language,interfaceLanguage:locale,question})},
+        ]);
+        if (!res.ok) return jsonNoStore({error:"provider_failed"},502);
+        answer = (await res.json()).choices?.[0]?.message;
+        break;
+      }
       if (recipe && calls.length === 1 && calls[0]?.function?.name === "diagnose_training") {
         const call = calls[0];
         const args = JSON.parse(call.function.arguments);
@@ -726,6 +753,7 @@ Discuss card loading only for a reported failure or an explicit question about l
       if (missingCardText || missingClassification) suggestions = [];
     }
     const cardDraft = discovery && completeCard && suggestions.length > 0;
+    if (preparingEditor && !needsClarification && !cardDraft && !sourcesForMatches(reply.matches, sources).length) return jsonNoStore({error:"invalid_answer"},502);
     const exampleDraft = selectedMeaning?.entryId && !needsClarification && !noteDraft &&
       (reply.nextAction === "example" || (!cardDraft && reply.nextAction === undefined)) &&
       findSuggestion("example")?.text;
@@ -744,6 +772,15 @@ Discuss card loading only for a reported failure or an explicit question about l
         ? sourcesForMatches(reply.matches, sources)
         : sources,
       ...(cardDraft ? { cardDraft: true } : {}),
+      ...(preparingEditor && cardDraft && Array.isArray(reply.matches) && !reply.matches.length && proposedWord && proposedDefinition ? {
+        editorDraft: {
+          word:findSuggestion("headword")!.text, definition:proposedDefinition,
+          partOfSpeech:classification === "expression" ? null : classification,
+          kind:classification === "expression" ? "expression" : "word",
+          article:nounArticle === "de" || nounArticle === "het" ? nounArticle : null,
+          fields:suggestions.flatMap(({kind,text}) => kind === "example" || kind === "synonym" || kind === "note" || kind === "expression" || kind === "reference" ? [{kind,text}] : []),
+        },
+      } : {}),
       ...(needsClarification ? { needsClarification: true } : {}),
       suggestions: discovery && !cardDraft ? [] : suggestions,
     });

@@ -33,7 +33,7 @@ import type {
 
 export type LibraryMeaningIntent = {ownerId:string;key:string;entryId:string;headword:string;contentLanguageCode:string;preserveSearch?:boolean};
 
-export type LibraryNavigationIntent = LibraryMeaningIntent | {ownerId:string; key:string; missingMeaning:{word:string; meaning:string}; contentLanguageCode:string} | { ownerId:string; key:string; collection:{id:string;name:string;ownership?:'owned'|'received'}; contentLanguageCode:string };
+export type LibraryNavigationIntent = LibraryMeaningIntent | {ownerId:string; key:string; editorDraft:import("@/lib/platform/personalCardAssistantContract").AssistantEditorDraft; draftKey:string; contentLanguageCode:string} | { ownerId:string; key:string; collection:{id:string;name:string;ownership?:'owned'|'received'}; contentLanguageCode:string };
 
 type Props = {
   onboardingSearch?:{key:string;query:string}|null;
@@ -116,11 +116,11 @@ function LibraryDestinationSession({
     if(!meaningIntent || meaningIntent.ownerId!==userId || lastIntent.current===meaningIntent.key)return;
     lastIntent.current=meaningIntent.key;
     setDestination("words");
-    if ("missingMeaning" in meaningIntent) {
+    if ("editorDraft" in meaningIntent) {
       setReceivedSourceId(null);
       setPickedOwn(null);
       setSearchState({...createDictionarySearchTabState(), languageCode:meaningIntent.contentLanguageCode,
-        query:meaningIntent.missingMeaning.word, missingMeaning:meaningIntent.missingMeaning});
+        query:meaningIntent.editorDraft.word, editorDraft:{...meaningIntent.editorDraft,sessionKey:meaningIntent.draftKey}});
       return;
     }
     if ("collection" in meaningIntent) {

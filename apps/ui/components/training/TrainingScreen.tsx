@@ -2376,9 +2376,9 @@ function TrainingScreenContent({
             onRequestDestination("training");
             if (window.matchMedia("(max-width: 700px)").matches) closeAssistant();
           } : undefined}
-          onMissingMeaning={(word, meaning, contentLanguageCode) => {
+          onEditorDraft={(editorDraft, contentLanguageCode, draftKey) => {
             if (navigationBlocked || navigationGuardBlocked) return;
-            setHistoryMeaningIntent({key:crypto.randomUUID(), ownerId:user.id, missingMeaning:{word, meaning}, contentLanguageCode});
+            setHistoryMeaningIntent({key:crypto.randomUUID(), ownerId:user.id, editorDraft,draftKey, contentLanguageCode});
             onRequestDestination("library");
             closeAssistant();
           }}
