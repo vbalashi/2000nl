@@ -2390,7 +2390,11 @@
       "collectionAddChooseMeaning": "Kies een betekenis voor {word}",
       "collectionAddSkip": "Sla dit woord over",
       "collectionAddConfirm": "Voeg toe aan collectie",
-      "collectionAddShared": "Open deze collectie in de bibliotheek om te bekijken wie de wijzigingen ontvangt."
+      "collectionAddShared": "Open deze collectie in de bibliotheek om te bekijken wie de wijzigingen ontvangt.",
+      "trainingEditChoose": "Kies een opgeslagen training om te bewerken.",
+      "trainingEditNoMatches": "Geen overeenkomende opgeslagen trainingen.",
+      "trainingEditLimit": "De eerste 10 resultaten worden getoond. Zoek op een specifiekere naam.",
+      "trainingEditDraftOpen": "Sla het huidige concept op of sluit het voordat je een andere training opent."
     },
     "dictation": {
       "stop": "Dicteren stoppen",

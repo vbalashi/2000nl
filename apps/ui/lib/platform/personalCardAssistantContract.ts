@@ -1,5 +1,6 @@
 import type { AssistantFeedbackJourney } from "./assistantFeedbackContract";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
+import type { TrainingSessionSize } from "@/lib/types";
 import type { PersonalField } from "@/lib/training/personalArticleClient";
 export const kinds = [
   "headword",
@@ -40,6 +41,7 @@ export type TrainingScreenFacts = {
   sessionCompleted: number | null;
   error: string | null;
 };
+export type AssistantTrainingMatch = { id: string; name: string; languageCode: string; sessionSize?: TrainingSessionSize };
 export type AssistantCollectionMatch = { id: string; name: string; ownership: "owned" | "received"; itemCount: number };
 export const assistantCollectionWordLimit = 100;
 export const assistantGlobalQuestionLimit = 6000;
@@ -66,9 +68,10 @@ export function parseCollectionAdditionReceipt(
     receipt.addedCount + receipt.existingCount === count ? receipt : null;
 }
 export type AssistantReply = {
-  mode: "provider" | "dictionary" | "preview" | "note" | "progress" | "collection" | "training" | "collectionSearch" | "collectionAddition";
+  mode: "provider" | "dictionary" | "preview" | "note" | "progress" | "collection" | "training" | "trainingSearch" | "collectionSearch" | "collectionAddition";
   collectionAddition?: CollectionAdditionPreview;
   collections?: AssistantCollectionMatch[];
+  trainings?: AssistantTrainingMatch[];
   message: string;
   suggestions: Suggestion[];
   sources?: SourceHit[];

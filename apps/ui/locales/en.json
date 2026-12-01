@@ -2390,7 +2390,11 @@
       "collectionAddChooseMeaning": "Choose a meaning for {word}",
       "collectionAddSkip": "Skip this word",
       "collectionAddConfirm": "Add to collection",
-      "collectionAddShared": "Open this collection in the library to review who will receive the changes."
+      "collectionAddShared": "Open this collection in the library to review who will receive the changes.",
+      "trainingEditChoose": "Choose a saved training to edit.",
+      "trainingEditNoMatches": "No matching saved trainings.",
+      "trainingEditLimit": "Showing the first 10 matches. Narrow the name to find more.",
+      "trainingEditDraftOpen": "Save or close the current draft before opening another training."
     },
     "dictation": {
       "stop": "Stop dictation",

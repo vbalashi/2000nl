@@ -504,11 +504,11 @@ it.each([2,0,null])("previews only the existing selection, without reading it ag
   expect(recordLookup).not.toHaveBeenCalled();
 });
 
-it.each(["matches", "empty", "error", "training", "training disabled", "training edit"])("reads the signed-in learner's collection catalog (%s)", async scenario => {
+it.each(["matches", "empty", "error", "training", "training disabled", "training manage"])("reads the signed-in learner's collection catalog (%s)", async scenario => {
   vi.stubEnv("NEXT_PUBLIC_COLLECTION_SHARING_ENABLED", "true");
   const forTraining = scenario.startsWith("training");
   const trainingDisabled = scenario === "training disabled";
-  const trainingEdit = scenario === "training edit";
+  const trainingManage = scenario === "training manage";
   catalogRpc.mockClear();
   const rows = ["owned", "received"].map((ownership, index) => ({
     id: "68100000-0000-4000-8000-00000000000" + (index + 1), name: "Seats", ownership,
@@ -521,16 +521,16 @@ it.each(["matches", "empty", "error", "training", "training disabled", "training
   vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
     const name = forTraining ? "route_training_request" : "search_collections";
     expect(JSON.parse(init.body).tools.some((tool: {function: {name: string}}) => tool.function.name === name)).toBe(true);
-    return Response.json({choices:[{message:{tool_calls:[{id:"find",function:{name,arguments:forTraining ? JSON.stringify({action:trainingEdit ? "manage" : "create"}) : '{"query":"Seat"}'}}]}}]});
+    return Response.json({choices:[{message:{tool_calls:[{id:"find",function:{name,arguments:forTraining ? JSON.stringify({action:trainingManage ? "manage" : "create"}) : '{"query":"Seat"}'}}]}}]});
   }));
   const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
     method:"POST",body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"en",
-      question:trainingEdit ? "Can you edit my existing training?" : forTraining ? "Can you create a training for me?" : "Find my collection Seats",
+      question:trainingManage ? "Can you add this word to my training?" : forTraining ? "Can you create a training for me?" : "Find my collection Seats",
       word:"bank",definition:"seat",canPrepareTraining:forTraining && !trainingDisabled,
       screenContext:{entryId:rows[0].id,ordinal:1}}),
   }));
   expect(recordLookup).not.toHaveBeenCalled();
-  if (trainingDisabled || trainingEdit) {
+  if (trainingDisabled || trainingManage) {
     expect(catalogRpc).not.toHaveBeenCalled();
     expect(await response.json()).toMatchObject({mode:"provider", outOfScope:true});
     return;
@@ -729,3 +729,56 @@ it("continues an explicit dictionary search while a personal draft is open", asy
   expect(await response.json()).toMatchObject({searched:true,sources:[{entryId:"ladle"}]});
   expect(recordLookup).toHaveBeenCalledTimes(1);
 });
+
+it.each(["matches", "no matches", "unnamed", "unavailable", "disabled", "invalid"])(
+  "looks up saved trainings for editing without writing settings (%s)",
+  async scenario => {
+    catalogRpc.mockReset();
+    const draft = { scenarioId:"understanding", modes:["word-to-definition"], cardFilter:"both",
+      listValue:"curated:list-attribution", newReviewRatio:2, dateWindow:"all", sourceValue:"all" };
+    const trainings = [
+      { id:"longer", name:"Bank practice extra", languageCode:"nl", draft:{...draft, sessionSize:5} },
+      { id:"first", name:"Bank practice", languageCode:"nl", draft:{...draft, sessionSize:10} },
+      { id:"second", name:"Bank practice", languageCode:"nl", draft:{...draft, sessionSize:20} },
+      { id:"other", name:"Verbs", languageCode:"en", draft:{...draft, sessionSize:30} },
+    ];
+    catalogRpc.mockResolvedValue({
+      data: { starterStatus:"not_applicable", revision:5, document:{schemaVersion:1, mainTrainingId:"first", trainings} },
+      error: scenario === "unavailable" ? {} : null,
+    });
+    const args = scenario === "unnamed" ? { action:"edit" }
+      : { action:"edit", query:scenario === "no matches" ? "Fishing" : scenario === "invalid" ? "a".repeat(161) : "bank PRACTICE" };
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      const tool = JSON.parse(init.body).tools.find((item: { function: { name: string } }) =>
+        item.function.name === "route_training_request");
+      expect(tool.function.parameters.properties.action.enum).toContain("edit");
+      return Response.json({ choices: [{ message: { tool_calls: [
+        { id:"edit", function:{ name:"route_training_request", arguments:JSON.stringify(args) } },
+      ] } }] });
+    }));
+    const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+      method:"POST", body:JSON.stringify({ surface:"global", intent:"global-request", languageCode:"nl", interfaceLanguage:"en",
+        question:"Can you edit my Bank practice training?", word:"bank", definition:"seat",
+        canPrepareTraining:scenario !== "disabled", userId:"not-the-signed-in-user" }),
+    }));
+    expect(recordLookup).not.toHaveBeenCalled();
+    const reply = await response.json();
+    if (scenario === "disabled" || scenario === "invalid") {
+      expect(catalogRpc).not.toHaveBeenCalled();
+      expect(response.status).toBe(scenario === "disabled" ? 200 : 502);
+      expect(reply).toMatchObject(scenario === "disabled" ? { outOfScope:true } : { error:"invalid_tool_call" });
+      return;
+    }
+    expect(catalogRpc.mock.calls).toEqual([["read_account_starter_snapshot_v1"]]);
+    if (scenario === "unavailable") {
+      expect(response.status).toBe(503);
+      return;
+    }
+    const expected = scenario === "matches" ? [trainings[1], trainings[2], trainings[0]]
+      : scenario === "unnamed" ? trainings : [];
+    expect(response.status).toBe(200);
+    expect(reply).toMatchObject({ mode:"trainingSearch", trainings:expected.map(({id,name,languageCode,draft}) =>
+      ({id,name,languageCode,sessionSize:draft.sessionSize})) });
+    expect(reply.trainings.every((training: Record<string, unknown>) => !("draft" in training))).toBe(true);
+  },
+);

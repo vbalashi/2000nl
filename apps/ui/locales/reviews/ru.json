@@ -2171,5 +2171,9 @@
   "features.personalAssistant.collectionAddShared": {"source":"Open this collection in the library to review who will receive the changes.","translationHash":"2f6b69543c35f7fe13bc34469a89c2d8980077f0ff0cd210507fd57d2799fcf8"},
   "features.personalNote.loadFailed": {"source":"Could not load your note.","translationHash":"2a6c18f784afbd62db8a4d43a913a75092031dc48ce5cf0d366b4785b56434b4"},
   "features.personalNote.storageFailed": {"source":"Could not save your draft on this device.","translationHash":"3ae1e95fbfada475cacc72175826e22f2300f7ff078a1c01d8dda9accdf57fbd"},
-  "features.personalAssistant.exampleToDraft": {"source":"Add to draft","translationHash":"8317d0fb6064b9c228b1f2aad5a9d0db812bcf4688735511ae12c5f78636e1c8"}
+  "features.personalAssistant.exampleToDraft": {"source":"Add to draft","translationHash":"8317d0fb6064b9c228b1f2aad5a9d0db812bcf4688735511ae12c5f78636e1c8"},
+  "features.personalAssistant.trainingEditChoose": {"source":"Choose a saved training to edit.","translationHash":"03dcfb0316a2bf0c54339c96ebb0d786a5ef1f610de508373db5f7f62ba84b86"},
+  "features.personalAssistant.trainingEditNoMatches": {"source":"No matching saved trainings.","translationHash":"bec5b7356376306d89d73b965080c68ef57c5dff99dc2c58b7b8c00127300f11"},
+  "features.personalAssistant.trainingEditLimit": {"source":"Showing the first 10 matches. Narrow the name to find more.","translationHash":"1989ae8340cbf6be97745c801e911f2f3451a42e5e99d68886c8b689d00fd028"},
+  "features.personalAssistant.trainingEditDraftOpen": {"source":"Save or close the current draft before opening another training.","translationHash":"114e238c3aa50cd8f218be2986a6fe8dd5d958a6b0c1f983a657c0fe33c683d4"}
 }

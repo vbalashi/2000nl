@@ -1,5 +1,6 @@
 import { expect, test, type Route } from "@playwright/test";
 import { financeEntry, furnitureEntry, multiSenseBankGroup } from "../../tests/platformV2LibraryFixture";
+import type { SavedTraining, TrainingSetupsSnapshot } from "../../lib/training/setups/model";
 import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
 
 const userId = "b764ef14-55c7-47ab-b691-8a962fccdfa0";
@@ -33,7 +34,7 @@ for (const width of [1240, 390]) {
       if (route.request().method() === "GET") return route.fulfill({ json: { userId, allowed: true } });
       const body = route.request().postDataJSON();
       questions.push(body);
-      if (body.question === "Can you edit my existing training?" && body.intent === "global-request") {
+      if (body.question === "Can you add this word to my training?" && body.intent === "global-request") {
         return route.fulfill({ json: { mode: "provider", outOfScope: true, suggestions: [],
           message: "To create or edit a training, open Training. These actions are not available in chat yet." } });
       }
@@ -210,7 +211,7 @@ for (const width of [1240, 390]) {
     await ask("Make a collection from those");
     await expect(panel.getByText("No cards to collect")).toBeVisible();
     await expect(panel.getByRole("textbox",{name:"Collection name"})).toHaveCount(0);
-    await ask("Can you edit my existing training?");
+    await ask("Can you add this word to my training?");
     await expect(panel.getByText("To create or edit a training, open Training.", { exact: false })).toBeVisible();
     await ask("Почему здесь переводится как диван?");
     expect(questions.at(-1)).toMatchObject({ intent: "global-request", word: "bank",
@@ -449,4 +450,86 @@ for (const width of [1240, 390]) {
     await expect(source).toBeVisible();
     expect(writes).toHaveLength(1);
   });
+  test(`Global chat edits the chosen saved training when names match at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const name = "Bank practice";
+    const draft: SavedTraining["draft"] = {
+      scenarioId:"understanding", modes:["word-to-definition"], cardFilter:"both",
+      listValue:"curated:list-attribution", materialMode:"collection", newReviewRatio:2,
+      dateWindow:"all", sourceValue:"all", sessionSize:5,
+    };
+    const first = { id:"first-bank", name, languageCode:"nl", draft };
+    const second = { id:"second-bank", name, languageCode:"nl", draft:{...draft, sessionSize:20} };
+    let snapshot: TrainingSetupsSnapshot = {
+      revision: 1, starterStatus:"not_applicable",
+      document:{schemaVersion:1, mainTrainingId:first.id, trainings:[first, second]},
+    };
+    const writes: TrainingSetupsSnapshot["document"][] = [];
+    await setupAuthenticatedTrainingAttributionPage(page, 0, {
+      userId, visualProfile: "answer", useUuidSessionId: true,
+      settingsOverrides: { preferences: { onboardingCompleted: true, onboardingLanguage: "en" } },
+    });
+    await page.route("**/api/training/setups", route => {
+      if (route.request().method() === "POST") return route.fulfill({ json:{status:"not_applicable"} });
+      if (route.request().method() === "PUT") {
+        const { expectedRevision, document } = route.request().postDataJSON();
+        expect(expectedRevision).toBe(snapshot.revision);
+        writes.push(document);
+        snapshot = { ...snapshot, revision:snapshot.revision + 1, document };
+      }
+      return route.fulfill({ json:snapshot });
+    });
+    await page.route("**/api/library/card-assistant", route => {
+      if (route.request().method() === "GET") return route.fulfill({ json: { userId, allowed: true } });
+      expect(route.request().postDataJSON()).toMatchObject({
+        question: "Can you edit my Bank practice training?", canPrepareTraining: true, intent: "global-request",
+      });
+      return route.fulfill({ json:{
+        mode:"trainingSearch", message:"Choose a saved training to edit.", suggestions:[],
+        trainings:[first, second, {...second, id:"deleted-bank", draft:{...draft, sessionSize:30}}]
+          .map(({id, name, languageCode, draft}) => ({id, name, languageCode, sessionSize:draft.sessionSize})),
+      } });
+    });
+    await page.reload();
+    await expect(page.getByRole("region", {name:"Saved Trainings"})).toBeVisible();
+    await page.getByRole("button", {name:"Statistics", exact:true}).click();
+    const trigger = page.locator('[data-tour="global-assistant"]');
+    const panel = page.locator("#global-assistant-panel");
+    await trigger.click();
+    const composer = panel.getByRole("textbox", { name: "Message to the assistant" });
+    await composer.fill("Can you edit my Bank practice training?");
+    await composer.press("Enter");
+    await expect(panel.getByRole("button", {name:/Edit training.*Bank practice/})).toHaveCount(3);
+    const builder = page.getByRole("heading", {name:"Session builder"});
+
+    await panel.getByRole("button", {name:/Edit training.*Up to 30.*Bank practice/}).click();
+    await expect(page.getByText("No matching saved trainings.", {exact:true})).toBeVisible();
+    await expect(builder).toHaveCount(0);
+    expect(writes).toEqual([]);
+
+    if (width <= 700) await trigger.click();
+    await panel.getByRole("button", {name:/Edit training.*Up to 20.*Bank practice/}).click();
+    await expect(builder).toBeVisible();
+    await expect(page.getByRole("button", {name:/^Session .*20/})).toBeVisible();
+    await page.getByRole("button", {name:"Training name", exact:true}).click();
+    const trainingName = page.getByRole("textbox", {name:"Training name"});
+    await trainingName.fill("Bank practice updated");
+    await trainingName.press("Enter");
+    if (width <= 700) await trigger.click();
+    await panel.getByRole("button", {name:/Edit training.*Up to 5.*Bank practice/}).click();
+    await expect(page.getByText("Save or close the current draft before opening another training.", {exact:true})).toBeVisible();
+    await expect(page.getByRole("heading", {name:"Bank practice updated", exact:true})).toBeVisible();
+    expect(writes).toEqual([]);
+
+    const savedResponse = page.waitForResponse(response => response.url().endsWith("/api/training/setups") &&
+      response.request().method() === "PUT" && response.ok());
+    await page.getByRole("button", {name:"Save changes", exact:true}).click();
+    await savedResponse;
+    expect(writes).toEqual([{
+      schemaVersion:1, mainTrainingId:first.id,
+      trainings:[first, {...second, name:"Bank practice updated"}],
+    }]);
+  });
+
 }

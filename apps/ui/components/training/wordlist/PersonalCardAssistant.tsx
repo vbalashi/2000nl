@@ -11,6 +11,7 @@ import {
   List,
   Quote,
   Play,
+  Pencil,
   Plus,
   Sparkles,
   X,
@@ -35,6 +36,7 @@ import {
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { allowanceOperationHeader, type AssistantAllowanceKind, type AssistantAllowances } from "@/lib/platform/assistantAllowanceContract";
 import { formatUiCount, formatUiMessage, getPartOfSpeechLabel } from "@/lib/uiMessages";
+import { languageAutonym } from "@/lib/languages/languageDisplayName";
 import { partId } from "@/lib/vocabulary/partsOfSpeech";
 import {saveSearchChat,type SearchChat} from "./lastSearchChat";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
@@ -56,6 +58,7 @@ type GlobalChat = {
   trainingFacts?: React.RefObject<import("@/lib/platform/personalCardAssistantContract").TrainingScreenFacts | null>;
   translationLanguage: string | null;
   context: import("./GlobalAssistantContext").GlobalAssistantContext | null;
+  onEditTraining?: (trainingId: string) => void;
   onPrepareTraining?: (collection: CreatedCollection, language: string) => void;
   onEditorDraft?: (draft: import("@/lib/platform/personalCardAssistantContract").AssistantEditorDraft, language: string, key:string) => void;
   onOpenCollection: (collection: CreatedCollection, language: string) => void;
@@ -594,6 +597,16 @@ function Conversation({
                     onClick={() => prepareTraining(match, resultLanguage)} />}
                 </>}
               </React.Fragment>;
+            })}</div>}
+          {globalChat?.onEditTraining && Boolean(turn.reply.trainings?.length) &&
+            <div className={s.collectionMatches}>{turn.reply.trainings?.map((match, index, matches) => {
+              const labels = catalog.ui.trainingOverview;
+              const size = match.sessionSize ?? 10;
+              const details = [labels.editTraining, languageAutonym(match.languageCode),
+                size === "all-due-today" ? labels.allDue : formatUiMessage(labels.sessionLimit, { count: readNumber.format(size) })];
+              if (matches.length > 1) details.unshift(readNumber.format(index + 1));
+              return <AssistantDestinationCard key={match.id} icon={Pencil} title={match.name}
+                action={details.join(" · ")} onClick={() => globalChat.onEditTraining?.(match.id)} />;
             })}</div>}
           {prepareTraining && trainingSource &&
             <AssistantDestinationCard icon={Play} title={trainingSource.collection.name}

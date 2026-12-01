@@ -29,6 +29,7 @@ export function useAccountTrainingSetups(userId?: string) {
       const snapshot = await fetchAccountTrainingSetups(userId, signal);
       if (!signal?.aborted && ownerRef.current === userId && generation === readGeneration.current) {
         setState({ userId, status: "ready", snapshot });
+        return snapshot;
       }
     } catch {
       if (!signal?.aborted && ownerRef.current === userId && generation === readGeneration.current) {

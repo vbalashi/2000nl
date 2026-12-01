@@ -137,6 +137,7 @@ import { TrainingHistoryDestination } from "@/components/navigation/TrainingHist
 import { StatisticsDestination } from "@/components/navigation/StatisticsDestination";
 import {
   TrainingTodaySetup,
+  type SavedTrainingEditIntent,
   DEFAULT_SESSION_SIZE,
   type TrainingMaterialIntent,
   type TrainingSetupDraft,
@@ -546,6 +547,10 @@ function TrainingScreenContent({
   const [historyMeaningIntent,setHistoryMeaningIntent]=React.useState<import('@/components/navigation/LibraryDestination').LibraryNavigationIntent|null>(null);
   const [statisticsMaterialIntent, setStatisticsMaterialIntent] =
     useState<TrainingMaterialIntent | null>(null);
+  const [savedTrainingEditIntent, setSavedTrainingEditIntent] = useState<SavedTrainingEditIntent | null>(null);
+  const consumeSavedTrainingEditIntent = useCallback((intent: SavedTrainingEditIntent) => {
+    setSavedTrainingEditIntent(current => current === intent ? null : current);
+  }, []);
   const [stats, setStats] = useState<DetailedStats>({
     newWordsToday: 0,
     newCardsToday: 0,
@@ -2366,12 +2371,21 @@ function TrainingScreenContent({
           languageCode={assistantContext?.languageCode ?? currentTrainingLanguage}
           context={assistantContext}
           trainingFacts={destination === "training" ? assistantTrainingFacts : undefined}
+          onEditTraining={trainingTodaySetupEnabled ? trainingId => {
+            if (navigationBlocked || navigationGuardBlocked) return;
+            setStatisticsMaterialIntent(null);
+            setSavedTrainingEditIntent({ userId: user.id, trainingId });
+            trainingPilot.returnToToday();
+            onRequestDestination("training");
+            if (window.matchMedia("(max-width: 700px)").matches) closeAssistant();
+          } : undefined}
           onPrepareTraining={trainingTodaySetupEnabled ? (collection, languageCode) => {
             if (navigationBlocked || navigationGuardBlocked) return;
             const source = librarySelectionToTraining({languageCode, query:"", filters:{parts:[],article:null},
               collection:{id:collection.id,type:"user"}});
             void refreshAvailableLists();
             trainingPilot.returnToToday();
+            setSavedTrainingEditIntent(null);
             setStatisticsMaterialIntent({key:Date.now(),userId:user.id,...source});
             onRequestDestination("training");
             if (window.matchMedia("(max-width: 700px)").matches) closeAssistant();
@@ -2443,6 +2457,8 @@ function TrainingScreenContent({
             startupPresentationManaged
             initialView={openTrainingEditor ? "setup" : "today"}
             materialIntent={statisticsMaterialIntent}
+            savedTrainingEditIntent={savedTrainingEditIntent}
+            onSavedTrainingEditIntentConsumed={consumeSavedTrainingEditIntent}
             onMaterialIntentConsumed={() => setStatisticsMaterialIntent(null)}
             userId={user.id}
             trainingLanguageCode={currentTrainingLanguage}
