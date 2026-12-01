@@ -14,6 +14,22 @@ fixtures before selecting a command. If a deliberate behavior change affects an
 existing assertion, update and run that test before pushing. Focused checks
 provide early feedback; they do not replace the required CI suite.
 
+The Application checks workflow uses a focused profile for an isolated change
+to the bundled original–translation spacing in
+`apps/ui/config/article-pair-spacing.json`. Both versions of the file must
+contain exactly `balanced` and `airy` as integers from 0 to 16. At least one
+value must change, and the file must already exist as a regular file. CI runs
+the interface standard and the Library and Training checks in
+`apps/ui/playwright/tests/article-pair-spacing.spec.ts`. Unrelated database,
+importer, and real Supabase jobs are skipped for this profile. Required check
+names remain the same.
+
+CI runs the selector from the base revision against the exact checked-out
+candidate, including GitHub's merge commit for a pull request. Adding the
+spacing config or its browser check, editing any other path alongside the
+config, and selection errors use the full profile. The existing browser
+profile for isolated release information changes also remains available.
+
 All learner-facing interface text belongs in `apps/ui/locales`, including page
 routes, buttons, table headers, tooltips, accessibility text, validation and
 failure notices. Add a message with `npm run i18n:add -- --key ... --text ...`,
