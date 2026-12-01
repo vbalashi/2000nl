@@ -9,24 +9,27 @@ const labelIds = {
   subtitles: "aa100000-0000-4000-8000-000000000004",
   youtube: "aa100000-0000-4000-8000-000000000005",
 };
+const personalTextId = "aa100000-0000-4000-8000-000000000006";
 const collections = [
   { id: "ab100000-0000-4000-8000-000000000001", name: "Study material", itemCount: 6, labelIds: [labelIds.web] },
   { id: "ab100000-0000-4000-8000-000000000002", name: "Study material", itemCount: 4, labelIds: [labelIds.text] },
   { id: "ab100000-0000-4000-8000-000000000003", name: "Subtitled programme", itemCount: 5, labelIds: [labelIds.subtitles, labelIds.video] },
   { id: "ab100000-0000-4000-8000-000000000004", name: "YouTube lesson", itemCount: 3, labelIds: [labelIds.subtitles, labelIds.video, labelIds.youtube] },
   { id: "ab100000-0000-4000-8000-000000000005", name: "YouTube and web vocabulary", itemCount: 8, labelIds: [] },
+  { id: "ab100000-0000-4000-8000-000000000006", name: "My notes", itemCount: 2, labelIds: [personalTextId] },
 ].map(row => ({ ...row, createdAt: timestamp, ownership: "owned", isShared: false }));
 
 for (const width of [390, 1240]) {
-  test(`Collections filter imported material by its assigned source label at ${width}px`, async ({ page }) => {
+  test(`Collections filter imported material by its assigned source label at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await setupAuthenticatedTrainingAttributionPage(page, 0, {
       visualProfile: "answer", settingsOverrides: { preferences: { onboardingCompleted: true, onboardingLanguage: "en" } },
     });
     const labels = Object.entries(labelIds).map(([name, id]) => ({
-      name, id, parent_id: null, description: null, created_at: timestamp, updated_at: timestamp,
+      name, id, parent_id: null, description: "2000NL · " + name, created_at: timestamp, updated_at: timestamp,
     }));
+    labels.push({ name: "text", id: personalTextId, parent_id:null, description:"Class notes", created_at:timestamp, updated_at:timestamp });
     await page.route("**/api/library/collection-labels", route => route.fulfill({ json: {
       revision: 1, labels, assignments: collections.flatMap(row =>
         row.labelIds.map(label_id => ({ label_id, collection_id: row.id }))),
@@ -49,14 +52,19 @@ for (const width of [390, 1240]) {
     await expect(results.getByRole("button", {name: "YouTube and web vocabulary", exact: true})).toBeVisible();
 
     let current = "All collections";
-    for (const [label, labelId] of Object.entries(labelIds)) {
-      if (width < 700) {
-        await results.getByRole("button", {name: current, exact: true}).click();
-        await page.getByRole("dialog", {name: "Choose a label"})
-          .getByRole("button", {name: label, exact: true}).click();
+    for (const { name: label, id: labelId, description } of labels) {
+      const optionName = label === "text" ? label + " · " + description : label;
+      const mobile = width < 700;
+      if (mobile) await results.getByRole("button", {name: current, exact: true}).click();
+      const picker = mobile ? page.getByRole("dialog", {name: "Choose a label"}) : organizer.getByRole("complementary");
+      const option = picker.getByRole("button", {name: optionName, exact: true});
+      if (label === "text") {
+        await expect(option.getByText(description, {exact: true})).toBeVisible();
+        if (labelId === labelIds.text) await page.screenshot({path: info.outputPath("duplicate-labels.png")});
       } else {
-        await organizer.getByRole("complementary").getByRole("button", {name: label, exact: true}).click();
+        await expect(option.getByText(description, {exact: true})).toHaveCount(0);
       }
+      await option.click();
       current = label;
       await expect.poll(() => scopes.at(-1)).toEqual({scope: "label", labelId});
       const matched = collections.filter(row => row.labelIds.includes(labelId));

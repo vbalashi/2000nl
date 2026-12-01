@@ -17,6 +17,8 @@
 .labelList{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:4px;padding:2px;scrollbar-width:none}.labelList::-webkit-scrollbar,.results::-webkit-scrollbar,.ownedSharedRows::-webkit-scrollbar{display:none}
 .labelList>button{justify-content:flex-start;flex-shrink:0}.labelRow{display:flex;gap:2px;flex-shrink:0;min-width:0}
 .labelRow>button[aria-pressed]{flex:1;min-width:0;justify-content:flex-start}.labelRow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.labelRow svg{flex-shrink:0}.labelRow>button:last-child{border:0;padding:4px;min-width:28px}
+.scopeLabelCopy{display:grid;min-width:0;gap:2px;text-align:start}
+.scopeLabelCopy small{color:var(--practice-text-muted);font-size:var(--practice-text-caption);line-height:1.3;overflow:hidden;text-overflow:ellipsis}
 .labelList button[aria-pressed]{font-size:var(--practice-text-caption);min-height:36px;border:0;background:transparent;color:var(--practice-text-muted);padding:6px 10px}.labelList button[aria-pressed=true]{background:var(--practice-surface-subtle);color:var(--practice-text-secondary)}
 .catalog{padding:0;display:flex;flex-direction:column;gap:16px;overflow:hidden}.catalogHeader>button{flex-shrink:0}
 .filters{display:flex;gap:16px}.filters .search{flex:1}.filters select{max-width:40%}
