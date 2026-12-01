@@ -87,6 +87,7 @@ type Props = {
 type Exchange = {
   question: string;
   entryId?: string | null;
+  draftTarget?:string;
   contextLabel?: string;
   contextKey?: string;
   intent?: string;
@@ -168,7 +169,8 @@ function Conversation({
     senses: [{ definition, fields: [] }],
   };
   const screen = globalChat?.context;
-  const visibleTarget = screen?.entryId
+  const draftTarget = screen?.draftSense && JSON.stringify([screen.draftSense.key,word,definition]);
+  const visibleTarget = screen?.entryId || screen?.draftSense
     ? [screen.word, screen.ordinal && `${t.sense} ${screen.ordinal}`, screen.definition]
     : [screen?.query, screen?.scope];
   const contextLabel = visibleTarget.filter(Boolean).join(" · ") || globalChat?.destinationLabel;
@@ -317,7 +319,7 @@ function Conversation({
             ]
           : [],
     );
-    setTurns((old) => [...old, { question, intent, attempt, entryId: screen?.entryId, contextLabel, contextKey }]);
+    setTurns((old) => [...old, { question, intent, attempt, entryId: screen?.entryId, draftTarget, contextLabel, contextKey }]);
     setAnchor(null);
     if (!retry) {
       setDraft("");
@@ -339,7 +341,8 @@ function Conversation({
         body: JSON.stringify({
           word:(discovery || globalChat) && !word ? question.slice(0,300) : word,
           definition,
-          article: context,
+          article:screen?.draftSense ? {partOfSpeech:null,senses:[{definition,
+            fields:screen.draftSense.examples.map(text => ({kind:"example",text}))}]} : context,
           selectedOrdinal: ordinal,
           question,
           languageCode,
@@ -347,6 +350,7 @@ function Conversation({
           intent: intent ?? (globalChat ? "global-request" : discovery ? "find-meaning" : undefined),
           ...(globalChat ? {
             surface: "global",
+            editingDraft: Boolean(screen?.draftSense),
             collectionChoicePending: collectionTurn?.reply?.mode === "collectionSearch" && !collection && Boolean(collectionTurn.reply.collections?.length),
             savedCollectionName: trainingSource?.collection.name,
             collectionAdditionTargetName: collection?.name,
@@ -609,6 +613,12 @@ function Conversation({
               {!turn.reply.message.includes(turn.reply.exampleDraft) && <p lang={languageCode}>{turn.reply.exampleDraft}</p>}
               {turn.entryId && turn.entryId === screen?.entryId && screen.editable === false && <small>{t.readOnlyExample}</small>}
               <div className={s.exampleActions}>
+                {screen?.draftSense && turn.draftTarget === draftTarget &&
+                  <button type="button" className={s.inlineAction}
+                    disabled={screen.draftSense.examples.includes(turn.reply.exampleDraft)}
+                    onClick={() => screen.draftSense?.addExample(turn.reply!.exampleDraft!)}>
+                    {t.exampleToDraft}
+                  </button>}
                 {turn.entryId && turn.entryId === screen?.entryId && globalChat.onNote && !noteSaved && (
                   <button type="button" className={s.inlineAction} disabled={globalChat.noteOpen}
                     onClick={() => globalChat.onNote?.(turn.entryId!, turn.reply!.exampleDraft!, turnKey)}>

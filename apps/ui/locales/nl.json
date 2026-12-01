@@ -2286,6 +2286,7 @@
     },
     "personalAssistant": {
       "readOnlyExample": "Je kunt voorbeelden toevoegen aan je eigen artikelen. Dit woordenboekartikel is alleen-lezen.",
+      "exampleToDraft": "Aan concept toevoegen",
       "exampleToNote": "Voorbeeld toevoegen aan mijn notitie",
       "context": "Artikelcontext",
       "selected": "Geselecteerd",

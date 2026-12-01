@@ -87,7 +87,7 @@ function AccountChat({
   }
   return (
     <PersonalCardAssistant
-      senseKey={language} session={session} word={entryId ? context.word : context?.query ?? ""}
+      senseKey={language} session={session} word={context?.word || context?.query || ""}
       definition={context?.definition ?? ""} ordinal={1} userId={userId} interfaceLanguage={interfaceLanguage}
       languageCode={language} allowances={allowances} onAllowancesChanged={refresh} onPremiumRequired={onPremiumRequired}
       globalChat={{

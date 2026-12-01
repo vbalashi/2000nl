@@ -17,9 +17,15 @@ export type AssistantMeaning = {
   onNoteSaved?: (note: OwnNote) => void;
 };
 
+export type AssistantDraftSense = {
+  key:string; word:string; definition:string; examples:string[];
+  addExample:(text:string)=>void;
+};
+
 export type GlobalAssistantContext = Omit<AssistantMeaning, "entryId"> & {
   entryId: string | null;
   pendingMeaning?: boolean;
+  draftSense?: AssistantDraftSense;
   query: string;
   scope: string;
   searchCategory: DictionarySearchCategory;

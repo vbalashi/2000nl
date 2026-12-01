@@ -2286,6 +2286,7 @@
     },
     "personalAssistant": {
       "readOnlyExample": "You can add examples to your own entries. This dictionary entry is read-only.",
+      "exampleToDraft": "Add to draft",
       "exampleToNote": "Add example to my note",
       "context": "Article context",
       "selected": "Selected",

@@ -126,9 +126,6 @@
   inset-inline: 0;
   bottom: calc(100% + 6px);
   margin: 0;
-  border: 1px solid var(--practice-border);
-  background: var(--practice-surface);
-  box-shadow: 0 3px 12px rgb(0 0 0 / 10%);
 }
 @media (prefers-reduced-motion: reduce) {
   .composer[data-quiet] { transition: none; }

@@ -83,6 +83,7 @@ type SavedSense = PersonalHeader & {
   partOfSpeech: string | null;
 };
 type Props = {
+  onDraftSense?: (value:import("./GlobalAssistantContext").AssistantDraftSense | null)=>void;
   userId?: string;
   word: string;
   definition: string;
@@ -170,7 +171,7 @@ export function PersonalDictionaryEntryDraft({
   initialSenses,
   initiallyDirty = false,
   initialHeaderDirty = false,
-  onPartialSave,
+  onPartialSave, onDraftSense,
   onDraftChange,
   anchorEntryId, baseline:initialBaseline, initialPending, recovery, onSaveState,
   onClose,
@@ -238,6 +239,20 @@ export function PersonalDictionaryEntryDraft({
   const askButton = React.useRef<HTMLButtonElement | null>(null);
   const root = React.useRef<HTMLElement>(null);
   const chosen = senses.find((s) => s.key === assistant);
+  const activeSense = chosen ?? (senses.length === 1 ? senses[0] : null);
+  React.useLayoutEffect(() => {
+    if (!activeSense || !onDraftSense || !word.trim() || !activeSense.definition.trim() || busy || conflict || pending) return;
+    const examples = activeSense.fields.filter(f => f.kind === "example").map(f => f.text);
+    onDraftSense({key:activeSense.key,word,definition:activeSense.definition,examples,addExample:text => {
+      if (!mounted.current || lock.current || examples.includes(text)) return;
+      edit();
+      const field = draftField({kind:"example",text});
+      setSenses(current => current.map(sense => sense.key === activeSense.key &&
+        !sense.fields.some(f => f.kind === "example" && f.text === text)
+        ? {...sense,dirty:true,fields:[...sense.fields,field]} : sense));
+    }});
+    return () => onDraftSense(null);
+  },[activeSense,onDraftSense,word,busy,conflict,pending]);
   const hasUnsaved = headerDirty || senses.some(sense => sense.dirty || !sense.entryId);
   const ready = (sense: DraftSense) =>
     !!word.trim() &&

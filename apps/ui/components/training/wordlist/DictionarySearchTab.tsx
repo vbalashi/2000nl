@@ -756,6 +756,9 @@ export function DictionarySearchTab({
   </div>;
   const closeDiscovery = () => {setDiscoveryKey(null);updateSearchState({mobileDetailOpen:false});};
   const [assistantArticle, setAssistantArticle] = useState<AssistantArticleSelection | null>(null);
+  const [editorSense,setEditorSense] = useState<import("./GlobalAssistantContext").AssistantDraftSense | null>(null);
+  const draftSense = open && personalEditing && !discoveryOpen && !presentation?.organizerOpen &&
+    (!mobile || mobileDetailOpen) ? editorSense ?? undefined : undefined;
   const showingMeaning = open && !discoveryOpen && !personalEditing &&
     !presentation?.organizerOpen && (!mobile || mobileDetailOpen);
   const selectedArticle = showingMeaning && assistantArticle?.userId === userId &&
@@ -779,8 +782,9 @@ export function DictionarySearchTab({
     translation: null,
     ordinal: null,
     ...activeMeaning,
+    ...(draftSense ? {word:draftSense.word,definition:draftSense.definition,draftSense} : {}),
   } : null, [open, query, resultScopeLabel, category, categoryMaterial, dictionaryId,
-    searchState.entryFilters, searchLanguage, activeMeaning, pendingMeaning]);
+    searchState.entryFilters, searchLanguage, activeMeaning, pendingMeaning,draftSense]);
   usePublishLibraryAssistantContext(assistantContext);
   const discoveryPanel = discoveryOpen && chatContext && <PersonalCardAssistant key={chatContext.id} senseKey={chatContext.id}
     userId={userId}
@@ -1170,7 +1174,7 @@ export function DictionarySearchTab({
   }
 
   const draftEditor = personalEditing && personalDraft && (
-    <PersonalDictionaryEntryDraft userId={userId} mobile={mobile} assistantAvailable={assistantAvailable}
+    <PersonalDictionaryEntryDraft onDraftSense={setEditorSense} userId={userId} mobile={mobile} assistantAvailable={assistantAvailable}
       onExplorePremium={allowed !== null ? onExplorePremium : undefined}
       onExplorePersonalMeanings={onExplorePersonalMeanings} allowances={allowances} onAllowancesChanged={refreshAllowances}
       key={personalDraft.sessionKey ?? "new"}

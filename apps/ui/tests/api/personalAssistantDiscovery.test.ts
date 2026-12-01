@@ -602,3 +602,26 @@ it("fills an incomplete Dutch A2 estimate with a checked reserve", async () => {
   }});
   expect(recordLookup.mock.calls.map(([,args])=>args.p_query)).toEqual(["onbekend","soep"]);
 });
+
+it("grounds an example follow-up in the open draft and returns an actionable sentence", async () => {
+  const definition = "Een ondiepe plek in zee.";
+  const previous = "Het schip liep vast op een zandbank.";
+  const example = "Bij eb zie je de zandbank.";
+  const provider = vi.fn(async (_url: string, init:RequestInit) => {
+    return Response.json({choices:[{message:{content:JSON.stringify({message:example,nextAction:"example",
+      suggestions:[{kind:"example",text:example}],matches:[]})}}]});
+  });
+  vi.stubGlobal("fetch",provider);
+  const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+    method:"POST",body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"ru",
+      editingDraft:true,word:"zandbank",definition,question:"А если мне хочется другой пример?",
+      article:{partOfSpeech:null,senses:[{definition,fields:[{kind:"example",text:previous}]}]}}),
+  }));
+  const {messages} = JSON.parse(String(provider.mock.calls[0][1].body));
+  expect(JSON.parse(messages.at(-2).content).openDraft).toMatchObject({
+    word:"zandbank",definition,fields:[{kind:"example",text:previous}],
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({searched:false,sources:[],exampleDraft:example});
+  expect(recordLookup).not.toHaveBeenCalled();
+});
