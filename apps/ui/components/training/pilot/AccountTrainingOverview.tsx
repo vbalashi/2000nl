@@ -1,4 +1,5 @@
 "use client";
+import { isStarterPendingForLanguage } from "@/lib/training/setups/model";
 import React, {useEffect,useState} from "react";
 import {localizedField} from "@/lib/i18n/catalog";
 import {TrainingOverview, type TrainingOverviewItem,type TrainingOverviewAvailability} from "@/components/practice/TrainingOverview";
@@ -36,7 +37,8 @@ export function AccountTrainingOverview(p:Props){
  const language=(code:string)=>new Intl.DisplayNames([p.interfaceLanguage],{type:"language"}).of(code)??p.languageOptions.find(item=>item.value===code)?.label??code.toUpperCase();
  const [selected,setSelected]=useState<{ownerId:string|undefined;id:string|null}>(()=>({ownerId:p.ownerId,id:readLastSelectedTraining(p.ownerId)}));
  useEffect(()=>{setSelected({ownerId:p.ownerId,id:readLastSelectedTraining(p.ownerId)});},[p.ownerId]);
- const selectedId=p.selectedTrainingId!==undefined?p.selectedTrainingId:selected.ownerId===p.ownerId?selected.id:null;
+ const selectedId=p.selectedTrainingId!==undefined ? p.selectedTrainingId
+   : resolveHighlightedTraining(trainings,selected.ownerId===p.ownerId?selected.id:null,p.snapshot.document.mainTrainingId);
  const material=(draft:TrainingSetupDraft)=>draft.materialMode==="all-dictionaries"?copy.allDictionaries:draft.materialMode==="selected-dictionaries"?(draft.dictionaryIds??[]).map(id=>p.dictionaries.find(item=>item.value===id)?.label).filter(Boolean).join(", "):p.lists.find(item=>item.value===draft.listValue)?.label;
  const item=(training:SavedTraining):TrainingOverviewItem=>{
   const local=training.languageCode===p.languageCode;
@@ -62,16 +64,16 @@ export function AccountTrainingOverview(p:Props){
  // Session identity is independent of a preset: matching by name or equal drafts would
  // wrongly attribute a resumed run after edits or deletion on another device.
  if(p.ownedSession&&!savedSessionTraining)items.unshift({...item(sessionTraining),saved:false,sessionSize:p.ownedSession.reviewTiming==="early"&&sessionTraining.draft.sessionSize==="all-due-today"?copy.allCards:item(sessionTraining).sessionSize,canLaunch:!p.continueDisabled});
- else if(!trainings.length)items.push({...item(defaultTraining),saved:false,
-  ...(p.snapshot.starterStatus==="pending"?{canLaunch:false,unavailableReason:accountCopy.preparingStarter}:{})});
+ else if(!selectedId)items.push({...item(defaultTraining),saved:false,
+  ...(isStarterPendingForLanguage(p.snapshot, p.languageCode)?{canLaunch:false,unavailableReason:accountCopy.preparingStarter}:{})});
  const select=(id:string,action:"edit"|"edit-session"|"load"|"launch")=>{
   const saved=trainings.find(training=>training.id===id);
   if(saved){if(action==="load"||action==="launch"){setSelected({ownerId:p.ownerId,id});writeLastSelectedTraining(p.ownerId,id);}p.onSelect(saved,action);}
-  else if(action==="edit-session"&&p.onEditCurrentSession)p.onEditCurrentSession();else if(action==="edit"||action==="edit-session")p.onCreate();else if(p.snapshot.starterStatus!=="pending")p.onDefaultLaunch();
+  else if(action==="edit-session"&&p.onEditCurrentSession)p.onEditCurrentSession();else if(action==="edit"||action==="edit-session")p.onCreate();else if(!isStarterPendingForLanguage(p.snapshot, p.languageCode))p.onDefaultLaunch();
  };
  return <div className={s.viewport}><div className={s.reading}><ProductionArticleReading>
   <TrainingOverview launchPending={p.launchPending} interfaceLanguage={p.interfaceLanguage}
-   state={p.accountStatus==="error"?{status:"error",message:accountCopy.loadFailed}:p.accountStatus!=="ready"?{status:"loading"}:{status:"ready",trainings:items,availability:p.availability,mainId:resolveHighlightedTraining(trainings,selectedId,p.snapshot.document.mainTrainingId)??defaultTraining.id,emptyTraining:p.emptyTraining,
+   state={p.accountStatus==="error"?{status:"error",message:accountCopy.loadFailed}:p.accountStatus!=="ready"?{status:"loading"}:{status:"ready",trainings:items,availability:p.availability,mainId:selectedId??defaultTraining.id,emptyTraining:p.emptyTraining,
     resume:p.ownedSession?{sessionId:p.ownedSession.id,trainingId:savedSessionTraining?.id??sessionTraining.id,completed:p.ownedSession.completed,total:p.ownedSession.total,training:{...item(sessionTraining),id:savedSessionTraining?.id??sessionTraining.id,canLaunch:!p.continueDisabled}}:undefined}}
    onAvailabilityRetry={p.onAvailabilityRetry} onSelect={id=>select(id,"load")} onEarlyReview={p.onEarlyReview?id=>{const selectedTraining=trainings.find(training=>training.id===id)??(id===defaultTraining.id?defaultTraining:undefined);if(selectedTraining)p.onEarlyReview?.(selectedTraining);}:undefined} onLaunch={id=>select(id,"launch")} onEdit={(id,section)=>select(id,section==="session"?"edit-session":"edit")} onCreate={p.onCreate} onRetry={p.onRetry} onResume={p.onContinue}/>
  </ProductionArticleReading></div>

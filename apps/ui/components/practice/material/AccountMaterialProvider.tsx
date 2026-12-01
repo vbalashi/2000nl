@@ -1,4 +1,5 @@
 "use client";
+import { announceStarterLanguageSelection } from "@/lib/training/setups/starterSelection";
 import { useUserEventHints } from "@/lib/events/userEventHints";
 import React from "react";
 import {
@@ -121,6 +122,7 @@ function AccountMaterialSession({
       current.current = result.snapshot;
       setSnapshot(result.snapshot);
       setSaveStatus(result.kind);
+      if (result.kind === "saved") announceStarterLanguageSelection(userId);
       return result.kind;
     } catch {
       if (alive.current && generation.current === attempt)

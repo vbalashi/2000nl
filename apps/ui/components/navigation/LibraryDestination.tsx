@@ -125,9 +125,8 @@ function LibraryDestinationSession({
     const waiting={...choice,pending:true,error:false};setPickedOwn(waiting);
     void Promise.resolve().then(()=>onReloadLists()).then(()=>setPickedOwn(current=>current===waiting?{...waiting,pending:false,fresh:false}:current)).catch(()=>setPickedOwn(current=>current===waiting?{...waiting,pending:false,fresh:false,error:true}:current));
   };
-  // The catalog supplies authorized curated lists. Only the Dutch starter is included by default.
   const editorialStarter = lists.find(list =>
-    list.type === "curated" && list.language_code === "nl" && list.name === "Dilum 100",
+    list.type === "curated" && list.language_code === language && list.is_starter,
   );
   const userLists = useMemo(
     () => lists.filter((list) => list.type === "user" && list.ownership!=="received"),

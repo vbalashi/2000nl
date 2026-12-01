@@ -2,6 +2,7 @@
 import { useUserEventHints } from "@/lib/events/userEventHints";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchAccountTrainingSetups, initializeStarterTraining, saveAccountTrainingSetups } from "./client";
+import { acknowledgeStarterLanguage, nextStarterLanguage, onStarterLanguageSelection } from "./starterSelection";
 import { emptyTrainingSetups, parseTrainingSetupsDocument, type SavedTraining, type TrainingSetupsDocument, type TrainingSetupsSnapshot } from "./model";
 export type TrainingSetupsMutationResult = "saved" | "conflict" | "error" | "unavailable";
 type State = { userId: string | undefined; status: "idle" | "loading" | "ready" | "error"; snapshot: TrainingSetupsSnapshot };
@@ -15,6 +16,7 @@ export function useAccountTrainingSetups(userId?: string) {
   const initializationRef = useRef<{ userId: string } | undefined>();
   const initializationLifecycle = useRef<AbortController | undefined>();
   const initializationTimer = useRef<ReturnType<typeof setTimeout> | undefined>();
+  const selectionRevision = useRef(0);
   const initializedOwner = useRef<string | undefined>();
   const readGeneration = useRef(0);
   const invalidateReads = useCallback(() => ++readGeneration.current, []);
@@ -39,13 +41,21 @@ export function useAccountTrainingSetups(userId?: string) {
   const initialize = useCallback(async () => {
     const signal = initializationLifecycle.current?.signal;
     if (!signal || signal.aborted || !userId || initializedOwner.current === userId || initializationRef.current?.userId === userId) return;
+    const revision = selectionRevision.current;
+    const language = nextStarterLanguage(userId);
+    let processNext = false;
     const attempt = { userId };
     initializationRef.current = attempt;
     try {
-      const status = await initializeStarterTraining(userId, signal);
+      const status = await initializeStarterTraining(userId, signal, language, () => {
+        if (language) acknowledgeStarterLanguage(userId, language);
+      });
       if (signal?.aborted || ownerRef.current !== userId) return;
-      if (status === "complete" || status === "done") initializedOwner.current = userId;
-      if (status === "complete") await load(signal);
+      if (status !== "pending" && language) acknowledgeStarterLanguage(userId, language);
+      const next = nextStarterLanguage(userId);
+      processNext = Boolean(next && next !== language);
+      if (status !== "pending" && revision === selectionRevision.current && !processNext) initializedOwner.current = userId;
+      if (status === "complete" || status === "pending") await load(signal);
       if (status === "pending") {
         clearTimeout(initializationTimer.current);
         initializationTimer.current = setTimeout(() => {
@@ -54,7 +64,12 @@ export function useAccountTrainingSetups(userId?: string) {
         }, 60000);
       }
     } finally {
-      if (initializationRef.current === attempt) initializationRef.current = undefined;
+      if (initializationRef.current === attempt) {
+        initializationRef.current = undefined;
+        if (!signal.aborted && (revision !== selectionRevision.current || processNext)) {
+          void initialize();
+        }
+      }
     }
   }, [userId, load]);
   useEffect(() => {
@@ -65,9 +80,14 @@ export function useAccountTrainingSetups(userId?: string) {
     mutationRef.current = false;
     setPending(false);
     setState({ userId, status: userId ? "loading" : "idle", snapshot: emptyTrainingSetups() });
+    const unsubscribe = userId ? onStarterLanguageSelection(userId, () => {
+      selectionRevision.current++;
+      initializedOwner.current = undefined;
+      void initialize();
+    }) : undefined;
     void load(controller.signal);
     void initialize();
-    return () => { controller.abort(); if (initializationLifecycle.current === controller) initializationLifecycle.current = undefined; clearTimeout(initializationTimer.current); if (initializationRef.current?.userId === userId) initializationRef.current = undefined; if (initializedOwner.current === userId) initializedOwner.current = undefined; invalidateReads(); };
+    return () => { unsubscribe?.(); controller.abort(); if (initializationLifecycle.current === controller) initializationLifecycle.current = undefined; clearTimeout(initializationTimer.current); if (initializationRef.current?.userId === userId) initializationRef.current = undefined; if (initializedOwner.current === userId) initializedOwner.current = undefined; invalidateReads(); };
   }, [userId, load, initialize, invalidateReads]);
   useEffect(() => {
     const onFocus = () => { if (document.visibilityState === "visible") { void load(); void initialize(); } };
@@ -78,6 +98,14 @@ export function useAccountTrainingSetups(userId?: string) {
       document.removeEventListener("visibilitychange", onFocus);
     };
   }, [load, initialize]);
+
+  // Another tab or Settings can enable a starter after a previous terminal retry.
+  useEffect(() => {
+    if (userId && initializedOwner.current === userId && state.userId === userId && state.snapshot.starterStatus === "pending") {
+      initializedOwner.current = undefined;
+      void initialize();
+    }
+  }, [initialize, state.snapshot, state.userId, userId]);
 
   const flushHints = useUserEventHints(userId, ["account.changed"], () => load(), () => mutationRef.current);
   const mutate = useCallback(async (change: (document: TrainingSetupsDocument) => TrainingSetupsDocument | null): Promise<TrainingSetupsMutationResult> => {

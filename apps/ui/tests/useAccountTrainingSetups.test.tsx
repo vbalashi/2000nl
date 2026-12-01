@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 const { read, write, initialize } = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), initialize: vi.fn() }));
 vi.mock("@/lib/training/setups/client", () => ({ fetchAccountTrainingSetups: read, initializeStarterTraining: initialize, saveAccountTrainingSetups: write }));
+import { announceStarterLanguageSelection } from "@/lib/training/setups/starterSelection";
 import { useAccountTrainingSetups } from "@/lib/training/setups/useAccountTrainingSetups";
 import { emptyTrainingSetups, type SavedTraining } from "@/lib/training/setups/model";
 const training: SavedTraining = { id: "one", name: "Words", languageCode: "nl", draft: {
@@ -130,4 +131,20 @@ test("a retry completing after unmount cannot schedule another retry", async () 
     await act(async () => { await vi.advanceTimersByTimeAsync(120000); });
     expect(initialize).toHaveBeenCalledTimes(2);
   } finally { vi.useRealTimers(); }
+});
+
+
+test("processes a language selected while startup initialization is in flight", async () => {
+  let finish!: (value: string) => void;
+  initialize.mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; })).mockResolvedValue("complete");
+  renderHook(() => useAccountTrainingSetups("a"));
+  act(() => announceStarterLanguageSelection("a", "de"));
+  await act(async () => finish("done"));
+  await waitFor(() => expect(initialize).toHaveBeenCalledTimes(2));
+  expect(initialize.mock.calls[1][2]).toBe("de");
+});
+
+test("persists a welcome confirmation when the overview is unmounted", () => {
+  announceStarterLanguageSelection("settings-user");
+  expect(initialize).toHaveBeenCalledWith("settings-user", undefined, undefined, expect.any(Function));
 });

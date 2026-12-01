@@ -13,7 +13,7 @@ test("an empty personal catalog still shows the Dutch editorial starter on mobil
   });
   await page.route("**/rest/v1/rpc/get_available_word_lists", route => route.fulfill({
     json: route.request().postDataJSON().p_list_type === "user" ? [] : [
-      { id: starterId, name: "Dilum 100", language_code: "nl", word_list_items: [{ count: 389 }] },
+      { id: starterId, is_starter: true, name: "Dilum 100", language_code: "nl", word_list_items: [{ count: 389 }] },
       { id: "12200000-0000-4000-8000-000000000011", name: "Other curated collection", language_code: "nl" },
     ],
   }));

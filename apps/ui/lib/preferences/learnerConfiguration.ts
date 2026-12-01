@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
-import { parseMaterialPreferences } from "@/lib/training/material/model";
+import { parseLearningLanguageChoices } from "@/lib/training/material/model";
 import { withPreferenceDeadline } from "./requestDeadline";
 
 export type LearningLanguageChoice = { code: string; paused: boolean };
@@ -20,6 +20,7 @@ type Snapshot = {
 export function useLearnerConfiguration(userId: string) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const completedChoice = useRef<string>();
+  const refreshChoice = useRef<() => Promise<void>>();
   useEffect(() => {
     let active = true;
     let pending = false;
@@ -33,13 +34,11 @@ export function useLearnerConfiguration(userId: string) {
           supabase.rpc("read_learner_configuration_v1").abortSignal(signal));
         if (error || typeof data?.trainingQuestionReminder !== "boolean") throw new Error("configuration_unavailable");
         if (!active) return;
-        const document = parseMaterialPreferences({
-          schemaVersion: 1, learningLanguages: data.learningLanguageChoices, disabledDictionaryIds: [],
-        });
-        const options = document?.learningLanguages;
+        const options = parseLearningLanguageChoices(data.learningLanguageChoices);
+        if (data.learningLanguageChoices !== null && !options) throw new Error("invalid_learning_language_offer");
         const trainingQuestionReminder = data.trainingQuestionReminder;
         setSnapshot(current => {
-          const learningLanguageChoices = completedChoice.current !== userId && options?.length ? options : null;
+          const learningLanguageChoices = completedChoice.current === userId ? null : options;
           if (current?.userId === userId && current.trainingQuestionReminder === trainingQuestionReminder &&
               JSON.stringify(current.learningLanguageChoices) === JSON.stringify(learningLanguageChoices)) return current;
           return { userId, trainingQuestionReminder, learningLanguageChoices };
@@ -56,7 +55,7 @@ export function useLearnerConfiguration(userId: string) {
           if (current?.userId === userId) {
             return current.trainingQuestionReminder ? { ...current, trainingQuestionReminder: false } : current;
           }
-          return { userId, trainingQuestionReminder: false, learningLanguageChoices: null };
+          return null;
         });
       } finally {
         pending = false;
@@ -66,6 +65,7 @@ export function useLearnerConfiguration(userId: string) {
     const refreshVisible = () => {
       if (document.visibilityState === "visible") void refresh();
     };
+    refreshChoice.current = refresh;
     void refresh();
     const interval = setInterval(refreshVisible, QUESTION_REFRESH_MS);
     window.addEventListener("focus", refreshVisible);
@@ -73,6 +73,7 @@ export function useLearnerConfiguration(userId: string) {
     document.addEventListener("visibilitychange", refreshVisible);
     return () => {
       active = false;
+      refreshChoice.current = undefined;
       clearInterval(interval);
       clearTimeout(lease);
       window.removeEventListener("focus", refreshVisible);
@@ -94,6 +95,7 @@ export function useLearnerConfiguration(userId: string) {
     ready: current !== null,
     trainingQuestionReminder: current?.trainingQuestionReminder ?? false,
     learningLanguageChoices: current?.learningLanguageChoices ?? null,
+    retry: () => { void refreshChoice.current?.(); },
     confirmLanguages,
   };
 }

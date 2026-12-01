@@ -8,6 +8,7 @@ vi.mock("@/lib/platform/serverSupabase", () => ({
 vi.mock("@/lib/training/setups/server", () => ({ readAccountTrainingSetups: read }));
 import { GET, POST, PUT } from "@/app/api/training/setups/route";
 const snapshot = { revision: 0, document: { schemaVersion: 1, trainings: [], mainTrainingId: null } };
+const post = (body?: string) => new NextRequest("http://localhost/api/training/setups", { method:"POST", body });
 const request = (body: unknown = { expectedRevision: 0, document: snapshot.document }) =>
   new NextRequest("http://localhost/api/training/setups", { method: "PUT", body: JSON.stringify(body) });
 beforeEach(() => {
@@ -61,16 +62,28 @@ test("reads saved settings independently of a pending retry", async () => {
   expect(rpc).not.toHaveBeenCalled();
 });
 test("initializes only for the authenticated first-party account", async () => {
-  const response = await POST(request());
+  const response = await POST(post(""));
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({status:"complete"});
   expect(rpc).toHaveBeenCalledWith("retry_starter_training_v1");
   expect(retry).toHaveBeenCalledWith(expect.any(AbortSignal));
   auth.mockResolvedValue({principal:{authKind:"connected_client"}});
-  expect((await POST(request())).status).toBe(403);
+  expect((await POST(post(""))).status).toBe(403);
 });
 test("retry errors do not affect subsequent reads", async () => {
   retry.mockRejectedValue(new Error("temporary database failure"));
-  expect((await POST(request())).status).toBe(503);
+  expect((await POST(post(""))).status).toBe(503);
   expect((await GET(request())).status).toBe(200);
+});
+
+
+test("records an explicit language before retrying and rejects malformed streamed input", async () => {
+  rpc.mockImplementation(() => ({ abortSignal: retry }));
+  expect((await POST(post('{"languageCode":"de"}'))).status).toBe(200);
+  expect(rpc.mock.calls.map(call => call[0])).toEqual(["select_starter_training_language_v1", "retry_starter_training_v1"]);
+  expect(rpc).toHaveBeenCalledWith("select_starter_training_language_v1", { p_language: "de" });
+  rpc.mockClear();
+  expect((await POST(post(" "))).status).toBe(400);
+  expect((await POST(post('{"languageCode":"../de"}'))).status).toBe(400);
+  expect(rpc).not.toHaveBeenCalled();
 });

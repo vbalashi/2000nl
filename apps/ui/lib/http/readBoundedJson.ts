@@ -2,6 +2,7 @@
 export async function readBoundedJson(
   request: Request,
   limit: number,
+  options?: { allowEmpty?: boolean },
 ): Promise<{ body: unknown } | { error: "invalid" | "too_large" }> {
   if (Number(request.headers.get("content-length")) > limit)
     return { error: "too_large" };
@@ -24,6 +25,7 @@ export async function readBoundedJson(
     } finally {
       reader.releaseLock();
     }
+    if (bytes === 0 && options?.allowEmpty) return { body: undefined };
     return { body: JSON.parse(Buffer.concat(chunks).toString("utf8")) };
   } catch {
     return { error: "invalid" };

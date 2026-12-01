@@ -70,6 +70,38 @@ describe.skipIf(!url)("learner configuration", () => {
       });
     }));
 
+  test("a competing welcome confirmation keeps the committed primary and other selected languages", async () => {
+    const first = await pool.connect();
+    const second = await pool.connect();
+    let id: string | undefined;
+    try {
+      await first.query("begin");
+      id = await register(first);
+      await identify(first, id);
+      await first.query("commit");
+      await first.query("begin");
+      await identify(first, id);
+      await first.query("select public.choose_initial_learning_languages_v1(array['en','nl'])");
+      await second.query("begin");
+      await second.query("set local statement_timeout='5s'");
+      await second.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claim.session_id',$1,true)", [id]);
+      const pendingConfirmation = second.query("select public.choose_initial_learning_languages_v1(array['nl']) as value");
+      await first.query("commit");
+      const duplicate = await pendingConfirmation;
+      expect(duplicate.rows[0].value).toBe("superseded");
+      expect(await settings(second, id)).toMatchObject({
+        language_code: "en", material_preferences_revision: 1,
+        material_preferences: {learningLanguages: expect.arrayContaining([{code:"en",paused:false},{code:"nl",paused:false}])},
+      });
+    } finally {
+      await second.query("rollback");
+      await first.query("rollback");
+      if (id) await first.query("delete from auth.users where id=$1", [id]);
+      second.release();
+      first.release();
+    }
+  });
+
   test("a saved material revision takes precedence over the welcome choice", () =>
     withTransaction(pool, async db => {
       const id = await register(db);

@@ -106,7 +106,7 @@ describe("training word mappers", () => {
     });
   });
 
-  test("mapCuratedListSummary maps count and primary metadata", () => {
+  test("mapCuratedListSummary maps count and starter and primary metadata", () => {
     expect(
       mapCuratedListSummary({
         id: "curated-1",
@@ -115,6 +115,7 @@ describe("training word mappers", () => {
         language_code: "nl",
         primary_language_code: "nl",
         is_primary: true,
+        is_starter: true,
         word_list_items: [{ count: 2000 }],
       }),
     ).toEqual({
@@ -130,6 +131,7 @@ describe("training word mappers", () => {
       item_count: 2000,
       is_mixed_language: false,
       is_primary: true,
+      is_starter: true,
     });
   });
 

@@ -9,7 +9,7 @@ export type TrainingSetupsDocument = {
   trainings: SavedTraining[];
   mainTrainingId: string | null;
 };
-export type TrainingSetupsSnapshot = { revision: number; document: TrainingSetupsDocument; starterStatus?: "pending" | "complete" | "superseded" | "not_applicable" };
+export type TrainingSetupsSnapshot = { revision: number; document: TrainingSetupsDocument; pendingStarterLanguages?: string[]; starterStatus?: "pending" | "complete" | "superseded" | "not_applicable" };
 export const MAX_SAVED_TRAININGS = 100;
 export const MAX_TRAINING_SETUPS_BYTES = 200_000;
 export const emptyTrainingSetups = (): TrainingSetupsSnapshot => ({
@@ -93,5 +93,12 @@ export function parseTrainingSetupsSnapshot(value: unknown): TrainingSetupsSnaps
   if (!record(value) || typeof value.revision !== "number" || !Number.isSafeInteger(value.revision) || value.revision < 0) return null;
   const document = parseTrainingSetupsDocument(value.document);
   if (value.starterStatus !== undefined && !["pending", "complete", "superseded", "not_applicable"].includes(String(value.starterStatus))) return null;
-  return document ? { revision: value.revision, document, ...(value.starterStatus !== undefined ? {starterStatus:value.starterStatus as NonNullable<TrainingSetupsSnapshot["starterStatus"]>} : {}) } : null;
+  const pending = value.pendingStarterLanguages;
+  if (pending != null && (!Array.isArray(pending) || !pending.every(code => typeof code === "string"))) return null;
+  return document ? { revision: value.revision, document, ...(Array.isArray(pending) ? { pendingStarterLanguages: pending } : {}), ...(value.starterStatus !== undefined ? {starterStatus:value.starterStatus as NonNullable<TrainingSetupsSnapshot["starterStatus"]>} : {}) } : null;
+}
+
+export function isStarterPendingForLanguage(snapshot: TrainingSetupsSnapshot, language?: string): boolean {
+  return snapshot.starterStatus === "pending" &&
+    (snapshot.pendingStarterLanguages === undefined || (language !== undefined && snapshot.pendingStarterLanguages.includes(language)));
 }

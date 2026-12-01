@@ -80,6 +80,7 @@ export const mapCuratedListSummary = (row: any): WordListSummary => ({
   item_count: row.word_list_items?.[0]?.count ?? undefined,
   available_item_count: row.word_list_items?.[0]?.available_count ?? undefined,
   unavailable_source_count: row.word_list_items?.[0]?.unavailable_source_count ?? undefined,
+  ...(row.is_starter === true ? { is_starter: true } : {}),
   is_primary: row.is_primary ?? undefined,
 });
 
