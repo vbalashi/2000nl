@@ -37,7 +37,7 @@ async function expectNamesFit(page: Page, ...labels: Locator[]) {
     .toBeLessThanOrEqual(width.viewport + 1);
   for (const label of labels) {
     await expect(label).toBeVisible();
-    const clipped = await label.evaluate(element => {
+    await expect.poll(() => label.evaluate(element => {
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       const range = document.createRange();
       const violations: string[] = [];
@@ -62,6 +62,12 @@ async function expectNamesFit(page: Page, ...labels: Locator[]) {
             top = Math.max(top, box.top + parent.clientTop);
             bottom = Math.min(bottom, box.top + parent.clientTop + parent.clientHeight);
           }
+          // Native popovers and modal dialogs escape ancestor overflow in the top layer.
+          if (parent.matches(":popover-open, :modal")) {
+            top = Math.max(top, 0);
+            bottom = Math.min(bottom, window.innerHeight);
+            break;
+          }
         }
         if ([...range.getClientRects()].some(rect =>
           rect.left < left - 2 || rect.right > right + 2 || rect.top < top - 3 || rect.bottom > bottom + 3)) {
@@ -69,8 +75,7 @@ async function expectNamesFit(page: Page, ...labels: Locator[]) {
         }
       }
       return violations;
-    });
-    expect.soft(clipped, `text clipping in ${label}`).toEqual([]);
+    }), { message: `text clipping in ${label}`, timeout: 2000 }).toEqual([]);
   }
 }
 
