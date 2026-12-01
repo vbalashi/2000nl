@@ -126,6 +126,7 @@ import { GlobalAssistantContextProvider, useGlobalAssistantContext } from "./wor
 import { librarySelectionToTraining } from "@/lib/vocabulary/libraryTrainingHandoff";
 import { prepareImportCollection, type KeyedEditorDraft } from "./wordlist/dictionarySearchTabState";
 import { GlobalAssistantPanel } from "./wordlist/GlobalAssistantPanel";
+import { AssistantShortcutContext } from "@/components/navigation/AssistantShortcutContext";
 import { AssistantLauncherContext } from "@/components/navigation/AppUtilityNav";
 import { appDestinationLabel } from "@/components/navigation/AppDestinationNav";
 import { AppFrame } from "@/components/navigation/AppFrame";
@@ -537,8 +538,37 @@ function TrainingScreenContent({
 
   const [assistantVisibility, setAssistantVisibility] = useState<"unused" | "open" | "closed">("unused");
   const assistantOpen = assistantVisibility === "open";
-  const assistantOpener = useRef<HTMLButtonElement | null>(null);
+  const assistantOpener = useRef<HTMLElement | null>(null);
+  const [shortcutHost, setShortcutHost] = useState<HTMLDivElement | null>(null);
+  const [shortcutOwner, setShortcutOwner] = useState<string | null>(null);
+  const activeShortcut = useRef<{owner:string; dismiss:() => void} | null>(null);
+  const resumeShortcut = useRef<((opener:HTMLButtonElement) => boolean) | null>(null);
+  const attachShortcut = React.useCallback((owner: string, opener: HTMLElement | null, dismiss: () => void,
+    resume: (opener:HTMLButtonElement) => boolean) => {
+    resumeShortcut.current = resume;
+    if (activeShortcut.current?.owner !== owner) activeShortcut.current?.dismiss();
+    activeShortcut.current = {owner, dismiss};
+    assistantOpener.current = opener;
+    setShortcutOwner(owner);
+    setAssistantVisibility("open");
+    return () => {
+      if (activeShortcut.current?.owner !== owner) return;
+      activeShortcut.current = null;
+      setShortcutOwner(null);
+      setAssistantVisibility("closed");
+    };
+  }, []);
+  const showGeneralAssistant = () => {
+    const shortcut = activeShortcut.current;
+    activeShortcut.current = null;
+    resumeShortcut.current = null;
+    shortcut?.dismiss();
+    setShortcutOwner(null);
+    setAssistantVisibility("open");
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('#global-assistant-panel[data-open="true"] [data-card-header-close]')?.focus({preventScroll:true}));
+  };
   const closeAssistant = () => {
+    activeShortcut.current?.dismiss();
     setAssistantVisibility("closed");
     requestAnimationFrame(() => {
       const opener = assistantOpener.current;
@@ -2403,11 +2433,13 @@ function TrainingScreenContent({
       interfaceLanguage={onboardingLang}
     >
     <AppReleaseContext.Provider value={appRelease}>
+    <AssistantShortcutContext.Provider value={{host:shortcutHost, owner:shortcutOwner, attach:attachShortcut, showGeneral:showGeneralAssistant, close:closeAssistant}}>
     <AssistantLauncherContext.Provider value={{
       open: assistantOpen,
       toggle: opener => {
         if (assistantOpen) closeAssistant();
-        else {
+        else if (!resumeShortcut.current?.(opener)) {
+          resumeShortcut.current = null;
           assistantOpener.current = opener;
           setAssistantVisibility("open");
         }
@@ -2415,8 +2447,10 @@ function TrainingScreenContent({
     }}>
     <AppFrame
       assistantOpen={assistantOpen}
-      assistantPanel={assistantVisibility !== "unused" && (
-        <GlobalAssistantPanel active={assistantOpen} userId={user.id} interfaceLanguage={onboardingLang}
+      assistantPanel={assistantVisibility !== "unused" && (<>
+        <div ref={setShortcutHost} hidden={!shortcutOwner} className="h-full min-h-0"/>
+        <div hidden={Boolean(shortcutOwner)} className="h-full min-h-0">
+        <GlobalAssistantPanel active={assistantOpen && !shortcutOwner} userId={user.id} interfaceLanguage={onboardingLang}
           destinationLabel={appDestinationLabel(onboardingLang, destination)}
           translationLanguage={translationLang === "off" ? null : translationLang}
           languageCode={assistantContext?.languageCode ?? currentTrainingLanguage}
@@ -2480,7 +2514,8 @@ function TrainingScreenContent({
             setPremiumEntry(feature === "dictation" ? "dictation" : "assistant");
           }}
         />
-      )}
+        </div>
+      </>)}
       diagnostics={process.env.NODE_ENV === "development" ? <DevDatabaseWarning /> : undefined}
       activeDestination={destination}
       interfaceLanguage={onboardingLang}
@@ -2847,6 +2882,7 @@ function TrainingScreenContent({
       />
     </AppFrame>
     </AssistantLauncherContext.Provider>
+    </AssistantShortcutContext.Provider>
     {premiumOpen && <PremiumOffer language={onboardingLang} entry={premiumEntry} onDismiss={() => {
       if (premiumEntry === "onboarding") {
         premiumOpener.current = trainingDestinationRef.current;

@@ -66,6 +66,7 @@ import type {
 } from "@/lib/types";
 import { hidePerfectParticiple } from "@/lib/definitionFormat";
 import { getAllMeanings } from "@/lib/wordUtils";
+import { useAssistantShortcut } from "@/components/navigation/AssistantShortcutContext";
 import { SenseCardHeaderAction } from "../SenseCardChrome";
 import { WordDetailsCloseProvider } from "../WordDetailsHeader";
 import { authorEntryArchiveCopy } from "@/lib/platform/authorEntryArchiveCopy";
@@ -727,6 +728,11 @@ export function DictionarySearchTab({
   const [chatContext,setChatContext] = useState<SearchChat|null>(null);
   const [transferredChat,setTransferredChat] = useState<{key:string;snapshot:AssistantSnapshot}|null>(null);
   const chatStorageKey = "2000nl.last-search-chat.v1." + userId;
+  const searchOpener = useRef<HTMLElement | null>(null);
+  const resumeScope = open ? JSON.stringify([discoveryScope, detailSelection?.entryId, personalEditing && personalDraft?.sessionKey]) : null;
+  const searchShortcut = useAssistantShortcut(open && discoveryOpen, resumeScope, searchOpener,
+    () => setDiscoveryKey(null), button => openDiscovery(false, button));
+  const localDiscovery = discoveryOpen && !searchShortcut.shared;
   function openDiscovery(startSearch: boolean, opener?: HTMLElement) {
     const blocked = !assistantAvailable || (startSearch && allowances?.premium === false && allowances.aiRepliesRemaining === 0);
     const chat = !blocked || !startSearch
@@ -737,14 +743,17 @@ export function DictionarySearchTab({
       onExplorePremium?.(opener);
       return;
     }
+    searchOpener.current = opener ?? null;
     setChatContext(chat);
     setDiscoveryStart(startSearch);
     setScopeAnchor(null);
-    setDraftClosed(true);
     setDiscoveryKey(discoveryScope);
-    updateSearchState({detailSelection:null,selectedHeadwordGroupId:null,mobileDetailOpen:true});
+    if (!searchShortcut.shared) {
+      setDraftClosed(true);
+      updateSearchState({detailSelection:null,selectedHeadwordGroupId:null,mobileDetailOpen:true});
+    }
   }
-  useEffect(()=>{setDiscoveryKey(null);},[discoveryScope]);
+  useEffect(()=>{setDiscoveryKey(null);},[discoveryScope,open]);
   useEffect(() => {
     const drafts = searchState.editorDrafts;
     if (!open || !drafts?.length || !draftShelf.ready) return;
@@ -789,7 +798,7 @@ export function DictionarySearchTab({
       {(assistantAvailable || assistantOfferAvailable) && <ActionButton onClick={event=>openDiscovery(true,event.currentTarget)}><Sparkles size={15}/>{recovery.help}</ActionButton>}
     </div>
   </div>;
-  const closeDiscovery = () => {setDiscoveryKey(null);updateSearchState({mobileDetailOpen:false});};
+  const closeDiscovery = searchShortcut.close ?? (() => {setDiscoveryKey(null);updateSearchState({mobileDetailOpen:false});});
   const [assistantArticle, setAssistantArticle] = useState<AssistantArticleSelection | null>(null);
   const [editorSense,setEditorSense] = useState<import("./GlobalAssistantContext").AssistantDraftSense | null>(null);
   const draftSense = open && personalEditing && !discoveryOpen && !presentation?.organizerOpen &&
@@ -1222,7 +1231,7 @@ export function DictionarySearchTab({
   }
 
   const draftEditor = personalEditing && personalDraft && (
-    <PersonalDictionaryEntryDraft onDraftSense={setEditorSense} userId={userId} mobile={mobile} assistantAvailable={assistantAvailable}
+    <PersonalDictionaryEntryDraft active={open} onDraftSense={setEditorSense} userId={userId} mobile={mobile} assistantAvailable={assistantAvailable}
       onExplorePremium={allowed !== null ? onExplorePremium : undefined}
       onExplorePersonalMeanings={onExplorePersonalMeanings} allowances={allowances} onAllowancesChanged={refreshAllowances}
       key={personalDraft.sessionKey ?? "new"}
@@ -1321,7 +1330,7 @@ export function DictionarySearchTab({
   </div>;
   const detail = (
     <aside className={workspace.detail}>
-          {discoveryOpen ? (mobile ? null : discoveryPanel) : personalEditing ? (mobile ? null : draftEditor)
+          {localDiscovery ? (mobile ? null : discoveryPanel) : personalEditing ? (mobile ? null : draftEditor)
           : savedMeaningAddition ? (mobile ? null : savedMeaningAddition) : detailSelection ? (
             <div className="flex h-full min-h-0 flex-col">
               <div className="flex min-h-0 flex-1 flex-col">
@@ -1362,7 +1371,7 @@ export function DictionarySearchTab({
   );
   const defaultColumns = (
       <div className={workspace.columns} data-assistant={assistantOpen && personalEditing && !mobile}
-        data-detail-open={discoveryOpen || detailSelection || personalDraft ? "true" : "false"}>
+        data-detail-open={localDiscovery || detailSelection || personalDraft ? "true" : "false"}>
         {results}
         {detail}
         <div ref={setAssistantHost} className={workspace.assistantHost}/>
@@ -1381,14 +1390,15 @@ export function DictionarySearchTab({
       {archiveStatus ? <p role="status" className="px-4 py-2 text-sm text-[var(--practice-text-muted)]">{authorEntryArchiveCopy(interfaceLanguage).success}</p> : null}
       {presentation?.renderColumns?.({controller: presentationController, results, detail, defaultColumns, filters}) ?? <>{defaultColumns}{filters}</>}
 
+      {searchShortcut.render(discoveryPanel)}
       <div className={workspace.mobileDetail}>
         <WordDetailDrawer
-          selection={discoveryOpen || savedMeaningAddition ? null : detailSelection}
-          draft={mobile ? (discoveryPanel || draftEditor || savedMeaningAddition) : undefined}
-          assistantMode={discoveryOpen || (personalEditing && assistantOpen)}
+          selection={localDiscovery || savedMeaningAddition ? null : detailSelection}
+          draft={mobile ? ((localDiscovery && discoveryPanel) || draftEditor || savedMeaningAddition) : undefined}
+          assistantMode={localDiscovery || (personalEditing && assistantOpen)}
           initialGroup={selectedGroupResult?.group}
-          open={mobileDetailOpen && Boolean(discoveryOpen || detailSelection || personalDraft) && !presentation?.organizerOpen}
-          onClose={discoveryOpen ? closeDiscovery : () => updateSearchState({ mobileDetailOpen: false })}
+          open={mobileDetailOpen && Boolean(localDiscovery || detailSelection || personalDraft) && !presentation?.organizerOpen}
+          onClose={localDiscovery ? closeDiscovery : () => updateSearchState({ mobileDetailOpen: false })}
           userId={userId}
           contentLanguageCode={searchLanguage}
           translationLang={translationLang}

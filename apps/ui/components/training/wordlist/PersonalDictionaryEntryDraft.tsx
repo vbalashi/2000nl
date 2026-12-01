@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useAssistantShortcut } from "@/components/navigation/AssistantShortcutContext";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Sparkles, Trash2, X } from "lucide-react";
 import { ActionMenu } from "@/components/practice/ui/ActionMenu";
@@ -84,6 +85,7 @@ type SavedSense = PersonalHeader & {
   partOfSpeech: string | null;
 };
 type Props = {
+  active?: boolean;
   importCollection?: PersonalSaveRequest["importCollection"];
   importedSenseKey?: string;
   initialImportConflict?: {entryId:string | null};
@@ -165,6 +167,7 @@ const kinds = [
 ] as const;
 
 export function PersonalDictionaryEntryDraft({
+  active = true,
   word,
   definition,
   onChange,
@@ -241,14 +244,23 @@ export function PersonalDictionaryEntryDraft({
   const [assistantSession] = React.useState<AssistantSession>(() =>
     initialConversation ? new Map([[senses[0].key, initialConversation]]) : new Map(),
   );
-  React.useEffect(() => {
-    if (initialConversation && assistantAvailable) onAssistantOpenChange?.(true);
-  }, [initialConversation, assistantAvailable, onAssistantOpenChange]);
   const askButton = React.useRef<HTMLButtonElement | null>(null);
   const root = React.useRef<HTMLElement>(null);
   const chosen = senses.find((s) => s.key === assistant);
   const requestedSenseKey = senses.find(sense => sense.entryId && sense.entryId === focusedEntryId)?.key;
   const [focusedSenseKey, setFocusedSenseKey] = React.useState(requestedSenseKey);
+  const lastSense = React.useRef<string | null>(null);
+  if (assistant) lastSense.current = assistant;
+  const resumeSense = active ? focusedSenseKey ?? chosen?.key ?? lastSense.current : null;
+  const shortcut = useAssistantShortcut(active && Boolean(chosen), resumeSense, askButton,
+    () => setAssistant(null), button => {
+      askButton.current = button;
+      if (lastSense.current) setAssistant(lastSense.current);
+    });
+  React.useEffect(() => {
+    if (!active) setAssistant(null);
+    if (!shortcut.shared && initialConversation && assistantAvailable) onAssistantOpenChange?.(true);
+  }, [active, shortcut.shared, initialConversation, assistantAvailable, onAssistantOpenChange]);
   React.useEffect(() => {
     if (!requestedSenseKey || !root.current) return;
     setFocusedSenseKey(requestedSenseKey);
@@ -301,10 +313,14 @@ export function PersonalDictionaryEntryDraft({
     if (key === senses[0].key && patch.definition !== undefined)
       onChange({ definition: patch.definition });
   }
+  function focusSense(key: string) {
+    setFocusedSenseKey(key);
+    if (shortcut.shared) setAssistant(current => current && current !== key ? null : current);
+  }
   function toggleAssistant(key: string | null) {
     setAssistant(key);
-    onAssistantOpenChange?.(!!key);
-    if (!key) askButton.current?.focus({ preventScroll: true });
+    if (!shortcut.shared) onAssistantOpenChange?.(!!key);
+    if (!key && !shortcut.shared) askButton.current?.focus({ preventScroll: true });
   }
   async function save(sense: DraftSense, opener: HTMLButtonElement) {
     if (
@@ -595,7 +611,7 @@ export function PersonalDictionaryEntryDraft({
         allowances={allowances}
         onAllowancesChanged={onAllowancesChanged}
         onPremiumRequired={(opener, feature) => onExplorePremium?.(opener ?? askButton.current ?? undefined, feature)}
-        onClose={() => toggleAssistant(null)}
+        onClose={shortcut.close ?? (() => toggleAssistant(null))}
         onApply={(suggestions, key) => applySuggestions(suggestions, key)}
       />
     </aside>
@@ -737,8 +753,8 @@ export function PersonalDictionaryEntryDraft({
             <React.Fragment key={sense.key}>
               <article
                 data-sense-entry-id={sense.entryId}
-                onFocus={() => setFocusedSenseKey(sense.key)}
-                onClick={() => setFocusedSenseKey(sense.key)}
+                onFocus={() => focusSense(sense.key)}
+                onClick={() => focusSense(sense.key)}
                 className={`${surfaces.card} ${s.card}`}
                 lang={languageCode}
               >
@@ -972,7 +988,7 @@ export function PersonalDictionaryEntryDraft({
           onMove={(id) => void move(moveTarget, id)}
         />
       )}
-      {panelHost && assistantPanel
+      {shortcut.shared ? shortcut.render(assistantPanel) : panelHost && assistantPanel
         ? createPortal(assistantPanel, panelHost)
         : assistantPanel}
     </section>

@@ -49,6 +49,7 @@ import { assistantAttemptHeader, assistantTraceHeader, readAssistantFailure,
 import { assistantFeedbackSourcesLimit, assistantFeedbackSourceTextLimit,
   type AssistantFeedbackExchange, type AssistantFeedbackVote } from "@/lib/platform/assistantFeedbackContract";
 import { AssistantDictionaryMatches } from "./AssistantDictionaryMatches";
+import { AssistantShortcutContext } from "@/components/navigation/AssistantShortcutContext";
 import { AssistantDestinationCard } from "./AssistantDestinationCard";
 import { CollectionFromSelection, type CreatedCollection } from "./CollectionFromSelection";
 import reading from "@/components/practice/article/articleContent.module.css";
@@ -175,6 +176,7 @@ function Conversation({
   onPremiumRequired,
   requestReply,
 }: Props) {
+  const shortcutWindow = React.useContext(AssistantShortcutContext);
   const t = assistantLabels(interfaceLanguage);
   const recovery = searchRecoveryCopy(interfaceLanguage);
   const context = article ?? {
@@ -897,6 +899,8 @@ function Conversation({
           {globalChat || discovery ? recovery.chat : t.title}
         </h3>
         <div className={s.headerActions}>
+          {!globalChat && shortcutWindow?.owner && <button type="button" className={s.inlineAction}
+            onClick={shortcutWindow.showGeneral}>{t.generalChat}</button>}
           {(globalChat || discovery) && (turns.length > 0 || draft) && (
             <button type="button" className={s.inlineAction} disabled={pending || globalChat?.noteOpen} onClick={() => {
               mic.cancel();
