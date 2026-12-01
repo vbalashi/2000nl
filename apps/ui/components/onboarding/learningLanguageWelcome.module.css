@@ -13,6 +13,7 @@
   background: var(--practice-backdrop);
 }
 
+.waiting,
 .dialog form,
 .dialog fieldset {
   display: grid;
@@ -22,6 +23,15 @@
 .dialog h2 {
   font-size: var(--practice-text-title-sm);
   font-weight: 650;
+}
+
+.dialog select {
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--practice-control-border);
+  border-radius: var(--practice-radius-control);
+  background-color: var(--practice-surface);
+  color: var(--practice-text);
 }
 
 .dialog label {
@@ -37,13 +47,4 @@
 
 .dialog button {
   justify-self: end;
-  min-height: 2.75rem;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--practice-border);
-  border-radius: 0.625rem;
-  font-weight: 650;
-}
-
-.dialog button:disabled {
-  opacity: 0.5;
 }

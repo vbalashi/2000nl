@@ -1,3 +1,4 @@
+import type { EntryAudioLanguage } from "../entryAudioLanguage";
 import type { IAudioProvider } from "../audioProvider";
 import type { AudioQuality } from "../types";
 import { GoogleCloudTtsProvider } from "./googleCloudTtsProvider";
@@ -23,8 +24,8 @@ export class FreeAudioProvider implements IAudioProvider {
     return "free";
   }
 
-  async generateAudio(text: string) {
-    return this.impl.generateAudio(text);
+  async generateAudio(text: string, language?: EntryAudioLanguage) {
+    return this.impl.generateAudio(text, language);
   }
 }
 

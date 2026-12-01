@@ -13,8 +13,8 @@ export function getOpenAiTranslationPromptFingerprint() {
   return sha256([system, userInstructions].join("\n---\n"));
 }
 
-export function getOpenAiDictionaryMeaningPromptFingerprint() {
-  const profile = dictionaryTranslationProfile();
+export function getOpenAiDictionaryMeaningPromptFingerprint(sourceLanguageCode = "nl") {
+  const profile = dictionaryTranslationProfile(sourceLanguageCode);
   const meaningSystem = loadPromptText(profile.systemFile);
   const meaningInstructions = loadPromptText(profile.userFile);
   // Preserve exact legacy cache identity for a full rollback.
@@ -24,9 +24,10 @@ export function getOpenAiDictionaryMeaningPromptFingerprint() {
 
 export function getDictionaryMeaningPromptFingerprint(
   provider: TranslationProviderName,
+  sourceLanguageCode = "nl",
 ) {
   if (provider === "openai") {
-    return getOpenAiDictionaryMeaningPromptFingerprint();
+    return getOpenAiDictionaryMeaningPromptFingerprint(sourceLanguageCode);
   }
   return "builtin_dictionary_meaning_v1";
 }

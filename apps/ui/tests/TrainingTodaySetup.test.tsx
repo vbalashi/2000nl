@@ -393,6 +393,24 @@ test("approved overview waits for the saved language catalog before launching", 
  await waitFor(()=>expect(onStart).toHaveBeenCalledWith(savedDraft, "English words",{trainingId:"english"}));
 });
 
+test("choosing a language highlights its saved training while the account main remains available", async () => {
+  const nl = { id: "dutch", name: "Dutch starter", languageCode: "nl", draft: initialDraft };
+  const en = { id: "english", name: "English starter", languageCode: "en", draft: initialDraft };
+  accounts.set("chosen-language", { revision: 1, document: { schemaVersion: 1, mainTrainingId: nl.id, trainings: [nl, en] } });
+  const props = { ...baseProps, userId: "chosen-language", hasOwnedSession: false,
+    trainingLanguageOptions: [{ value: "nl", label: "Dutch" }, { value: "en", label: "English" }] };
+  const view = render(<TrainingTodaySetup {...props} trainingLanguageCode="nl" />);
+  await screen.findByRole("heading", { name: nl.name, level: 2 });
+  view.rerender(<TrainingTodaySetup {...props} trainingLanguageCode="en" chosenTrainingLanguage="en" />);
+  expect(screen.getByRole("heading", { name: en.name, level: 2 })).toBeVisible();
+  expect(screen.getByRole("button", { name: nl.name })).toBeVisible();
+  view.unmount();
+  render(<TrainingTodaySetup {...props} trainingLanguageCode="en" />);
+  await screen.findByRole("heading", { name: en.name, level: 2 });
+  await calculateAndStart();
+  await waitFor(() => expect(props.onStart).toHaveBeenCalledWith(en.draft, en.name, { trainingId: en.id }));
+});
+
 test("changing builder language waits for its catalog and launches only English material", async () => {
   const onStart = vi.fn(), onTrainingLanguageChange = vi.fn();
   const props = { ...baseProps, userId: "builder-language", trainingLanguageCode: "nl", hasOwnedSession: false,

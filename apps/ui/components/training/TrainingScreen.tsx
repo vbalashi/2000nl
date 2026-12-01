@@ -1,4 +1,5 @@
 "use client";
+import { announceStarterLanguageSelection } from "@/lib/training/setups/starterSelection";
 import {languageAutonym} from "@/lib/languages/languageDisplayName";
 
 import { localizedField } from "@/lib/i18n/catalog";
@@ -407,6 +408,7 @@ function TrainingScreenContent({
   const newReviewRatio = runSelection?.newReviewRatio ?? setupNewReviewRatio;
   const sessionSize = runSelection?.sessionSize ?? setupSessionSize;
   const [setupTrainingLanguage, setCurrentTrainingLanguage] = useState(language);
+  const [chosenTrainingLanguage, setChosenTrainingLanguage] = useState<{ owner: string; code: string }>();
   const currentTrainingLanguage = runSelection?.languageCode ?? setupTrainingLanguage;
   const [trainingLanguageOptions, setTrainingLanguageOptions] = useState(
     DEFAULT_LANGUAGE_OPTIONS,
@@ -1027,7 +1029,7 @@ function TrainingScreenContent({
     setActiveScenario, trainingTodaySetupEnabled, setupWordListId, setupWordListType,
   ]);
 
-  const handleTrainingLanguageChange = useCallback(
+  const applyTrainingLanguageChange = useCallback(
     (value: string) => {
       beginSessionScopeChange();
       languageHydrationPendingRef.current = true;
@@ -1037,6 +1039,12 @@ function TrainingScreenContent({
     },
     [beginSessionScopeChange],
   );
+
+  const handleTrainingLanguageChange = useCallback((code: string) => {
+    setChosenTrainingLanguage({ owner: user.id, code });
+    announceStarterLanguageSelection(user.id, code);
+    applyTrainingLanguageChange(code);
+  }, [applyTrainingLanguageChange, user.id]);
 
   useEffect(() => {
     const nextKey = `${currentTrainingLanguage}|${enabledModesKey}`;
@@ -2366,6 +2374,7 @@ function TrainingScreenContent({
             onMaterialIntentConsumed={() => setStatisticsMaterialIntent(null)}
             userId={user.id}
             trainingLanguageCode={currentTrainingLanguage}
+            chosenTrainingLanguage={chosenTrainingLanguage?.owner === user.id ? chosenTrainingLanguage.code : undefined}
             trainingLanguageOptions={trainingLanguageOptions}
             trainingLanguageLoading={!trainingLanguagesResolved || !listHydrated || hydratedLanguage !== currentTrainingLanguage}
             onTrainingLanguageChange={handleTrainingLanguageChange}
@@ -2685,16 +2694,16 @@ function TrainingScreenContent({
     </AppReleaseContext.Provider>
     </TrainingStartupGate>
       {languageChoices && firstRunAvailable && (
-        <LearningLanguageWelcome language={onboardingLang} options={languageChoices}
+        <LearningLanguageWelcome language={onboardingLang} options={languageChoices} onRetry={learnerConfiguration.retry}
           onConfirm={async codes => {
             if (await learnerConfiguration.confirmLanguages(codes)) {
-              const first = languageChoices.find(option => codes.includes(option.code));
-              if (first) {
-                if (first.code !== setupTrainingLanguage) handleTrainingLanguageChange(first.code);
-                if (accountMaterial?.status === "ready" &&
-                    !accountMaterial.catalog.some(item => item.code === first.code)) {
-                  onRequestDestination("library");
-                }
+              const primary = codes[0];
+              setChosenTrainingLanguage({ owner: user.id, code: primary });
+              announceStarterLanguageSelection(user.id);
+              if (primary !== setupTrainingLanguage) applyTrainingLanguageChange(primary);
+              if (accountMaterial?.status === "ready" &&
+                  !accountMaterial.catalog.some(item => item.code === primary)) {
+                onRequestDestination("library");
               }
             }
             accountMaterial?.reload();

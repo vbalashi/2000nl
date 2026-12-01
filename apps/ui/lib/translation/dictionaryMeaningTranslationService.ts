@@ -1,3 +1,4 @@
+import { headwordWithArticle } from "@/lib/languages/nounArticle";
 import type {
   DictionaryMeaningTranslationProviderResult,
   ITranslator,
@@ -101,9 +102,7 @@ export async function translateDictionaryMeaningWithGenericProvider(
   request: DictionaryMeaningTranslationRequestV1,
   meta: DictionaryMeaningTranslationProviderResult["meta"] = {},
 ): Promise<DictionaryMeaningTranslationProviderResult> {
-  const sourceHeadword = [request.headword.article, request.headword.text]
-    .filter(Boolean)
-    .join(" ");
+  const sourceHeadword = headwordWithArticle(request.headword.article, request.headword.text);
   const texts = [sourceHeadword, ...request.content.map((item) => item.text)];
   const providerResult = await translator.translateText({
     texts,

@@ -20,8 +20,7 @@ test('collection persists through real browser, API and database', async ({ page
   const welcome = getUiMessages('en').learningLanguageWelcome;
   const languages = page.getByRole('dialog', { name: welcome.title });
   await expect(languages).toBeVisible({ timeout: 30_000 });
-  await expect(languages.getByRole('checkbox', { name: 'Dutch' })).toBeChecked();
-  await expect(languages.getByRole('checkbox', { name: 'English' })).not.toBeChecked();
+  await expect(languages.getByRole('combobox')).toHaveValue('nl');
   await languages.getByRole('button', { name: welcome.confirm }).click();
   await expect(languages).toBeHidden();
   const pause = page.getByRole('button', { name: 'Pause tour' });

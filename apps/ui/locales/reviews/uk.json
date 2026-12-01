@@ -2090,8 +2090,8 @@
   "ui.settings.premiumOffer.liveRecoveryError": {"source":"Could not check the previous checkout. Try again.","translationHash":"1d9dff7d69dd58eb54c2acd1f4803e99767b4fa055b76778975eccc6fc106657"},
   "features.sourcePicker.freeTrainingPremium": {"source":"Explore {premium}","translationHash":"a360cd0e9733f2f38145d44d96802ac637b437c10f6992ea65bfd33b2312c053"},
   "features.libraryOrganization.byPublisher": {"source":"by {publisher}","translationHash":"0dc197118cef73e2c5748fe5f55766f2d68addb4e1eb720f04445797d83a849e"},
-  "ui.learningLanguageWelcome.title": {"source":"Which languages do you want to learn?","translationHash":"5430b673dfa62c3d874d8e02b847a278ed3a5948fbcbdb94df91e380c3df1849"},
-  "ui.learningLanguageWelcome.description": {"source":"Choose one or more languages. Later, you can add or pause languages under Settings → Languages.","translationHash":"17da3f77d9792662bd3ec968a5c6d633cdfda860783f3a62e381f0441b7cfd5e"},
+  "ui.learningLanguageWelcome.title": {"source":"Which language would you like to start with?","translationHash":"279c3bae8ce518f933a7d9a2fb6573ad1caac540239e8e4fcf0b91856a0daee6"},
+  "ui.learningLanguageWelcome.description": {"source":"You can change your languages later in Settings → Languages.","translationHash":"dc25ee42eb786bf0c83175faec12b30caa7f88b446c61da851f9a12de84e359a"},
   "ui.learningLanguageWelcome.error": {"source":"We couldn’t save your languages. Try again.","translationHash":"fb86d37cc5eecb15b30b909b8f15ffa66e2d1239463933fb58142f763c6d7b88"},
   "ui.learningLanguageWelcome.confirm": {"source":"Continue","translationHash":"49737e20a141f0209b2d22a6a9e21ec344a40d25d43dcce38a20732e2f4075a5"},
   "ui.learningLanguageWelcome.saving": {"source":"Saving…","translationHash":"3bc7eadd8f9849477de7a701b7360047d6b9707444e3d0840324acffdf11b39c"},
@@ -2137,5 +2137,6 @@
   "features.personalAssistant.suggestSynonym": {"source":"Suggest a synonym","translationHash":"aa616458a2a51454bc7f274fe0d1c3b0d103d1a37eafbc996358ad3425ad16bb"},
   "features.personalAssistant.suggestReference": {"source":"Suggest a related article","translationHash":"88d96eb128ee873f8bc1539a704b8c5a724f4192a792089d6ef74cd08ae4b40e"},
   "features.personalAssistant.suggestExpression": {"source":"Suggest a related expression","translationHash":"29a6c5bc31483e828fa5b829e4cec074e47f52f6b383c5e4ba76e0119cba427b"},
-  "features.personalAssistant.suggestNote": {"source":"Suggest a usage note","translationHash":"8abc9014b46c844d0003b1e477355b07e5a5f4d281c1a92e25499f4140496ef5"}
+  "features.personalAssistant.suggestNote": {"source":"Suggest a usage note","translationHash":"8abc9014b46c844d0003b1e477355b07e5a5f4d281c1a92e25499f4140496ef5"},
+  "ui.learningLanguageWelcome.additional": {"source":"Other languages (optional)","translationHash":"03399331f16c022e661768de492ac35edd474a37654c9a1e70dc8b274f1eeef6"}
 }

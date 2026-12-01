@@ -17,10 +17,13 @@ export function normalizePartOfSpeechCode(pos: unknown) {
 
 export function dictionaryTranslationContext(
   pos: unknown,
+  sourceLanguageCode = "nl",
 ): OpenAITranslationContext {
   const partOfSpeechCode = normalizePartOfSpeechCode(pos);
   return {
-    partOfSpeech: POS_DUTCH_LABELS[partOfSpeechCode] ?? null,
+    partOfSpeech: /^nl(?:[-_]|$)/i.test(sourceLanguageCode)
+      ? POS_DUTCH_LABELS[partOfSpeechCode] ?? null
+      : null,
     partOfSpeechCode: partOfSpeechCode || null,
   };
 }

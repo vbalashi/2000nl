@@ -23,20 +23,22 @@ export async function fetchAccountTrainingSetups(
   return snapshot;
 }
 /** Initialization is best effort and independent of displaying saved setups. */
-export async function initializeStarterTraining(userId: string, signal?: AbortSignal): Promise<"complete" | "pending" | "done"> {
+export async function initializeStarterTraining(userId: string, signal?: AbortSignal, languageCode?: string, onAccepted?: () => void): Promise<"complete" | "pending" | "done"> {
   const controller = new AbortController();
   const cancel = () => controller.abort();
   signal?.addEventListener("abort", cancel, { once: true });
   if (signal?.aborted) controller.abort();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const request = authenticatedAccountRequest("/api/training/setups", userId, { method: "POST", signal: controller.signal });
+    const request = authenticatedAccountRequest("/api/training/setups", userId, { method: "POST", signal: controller.signal, ...(languageCode ? { body: JSON.stringify({ languageCode }) } : {}) });
     const response = await Promise.race([request, new Promise<null>(resolve => {
       timer = setTimeout(() => { controller.abort(); resolve(null); }, 12000);
     })]);
     if (!response?.ok || controller.signal.aborted) return "pending";
     const body: unknown = await response.json();
     if (!body || typeof body !== "object" || !("status" in body)) return "pending";
+    if (!["complete","pending","superseded","not_applicable"].includes(String(body.status))) return "pending";
+    onAccepted?.();
     return body.status === "complete" ? "complete" : body.status === "superseded" || body.status === "not_applicable" ? "done" : "pending";
   } catch { return "pending"; }
   finally { if (timer) clearTimeout(timer); signal?.removeEventListener("abort", cancel); controller.abort(); }

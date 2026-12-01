@@ -43,7 +43,7 @@ export async function POST(request:NextRequest) {
   const entry=source.entry;
   try {
     const prepared=body.node?null:await resolvePreparedDictionaryAudio(entry,source.text);
-    const result=prepared??await resolvePrivateEntryTtsAudio(source.text,auth.user.id);
+    const result=prepared??await resolvePrivateEntryTtsAudio(source.text,auth.user.id,entry.language_code);
     const latest=await read();
     const stillReadable=Boolean(latest&&latest.text===source.text
       &&String(latest.entry.content_version)===String(entry.content_version)

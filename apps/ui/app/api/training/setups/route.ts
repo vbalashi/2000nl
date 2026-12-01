@@ -27,6 +27,20 @@ export async function POST(request: NextRequest) {
   const auth = await accountAuth(request);
   if (auth instanceof Response) return auth;
   try {
+    if (request.body) {
+      const parsed = await readBoundedJson(request, 256, { allowEmpty: true });
+      if ("error" in parsed) return jsonNoStore({ error: "invalid_language" }, 400);
+      if (parsed.body !== undefined) {
+        if (!parsed.body || typeof parsed.body !== "object" || !("languageCode" in parsed.body)
+          || typeof parsed.body.languageCode !== "string" || parsed.body.languageCode.length > 35
+          || !/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(parsed.body.languageCode)) {
+          return jsonNoStore({ error: "invalid_language" }, 400);
+        }
+        const selected = await auth.supabase.rpc("select_starter_training_language_v1", { p_language: parsed.body.languageCode })
+          .abortSignal(AbortSignal.timeout(3000));
+        if (selected.error) return jsonNoStore({ error: "starter_training_unavailable" }, 503);
+      }
+    }
     const { data, error } = await auth.supabase.rpc("retry_starter_training_v1").abortSignal(AbortSignal.timeout(10000));
     if (error || !["complete", "pending", "superseded", "not_applicable"].includes(data))
       return jsonNoStore({ error: "starter_training_unavailable" }, 503);

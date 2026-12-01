@@ -1,3 +1,4 @@
+import type { EntryAudioLanguage } from "./entryAudioLanguage";
 import type { AudioQuality } from "./types";
 
 export type GenerateAudioResult = {
@@ -16,6 +17,6 @@ export interface IAudioProvider {
   /**
    * Returns synthesized MP3 audio bytes for the given text.
    */
-  generateAudio(text: string): Promise<GenerateAudioResult>;
+  generateAudio(text: string, language?: EntryAudioLanguage): Promise<GenerateAudioResult>;
 }
 

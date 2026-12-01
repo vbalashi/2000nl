@@ -1,6 +1,7 @@
 import { recordProviderConfigurationFault } from "../../providers/providerDiagnostics";
 import { providerFetch, providerCancellableCall } from "../../providers/providerTransport";
 import { TextToSpeechClient } from "@google-cloud/text-to-speech";
+import type { EntryAudioLanguage } from "../entryAudioLanguage";
 import type { IAudioProvider } from "../audioProvider";
 import type { AudioQuality } from "../types";
 
@@ -20,7 +21,7 @@ export class GoogleCloudTtsProvider implements IAudioProvider {
     return "premium";
   }
 
-  async generateAudio(text: string) {
+  async generateAudio(text: string, language?: EntryAudioLanguage) {
     const credentialsPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
     const envApiKey = process.env.GOOGLE_TTS_API_KEY;
     const looksLikeApiKey = Boolean(
@@ -34,10 +35,9 @@ export class GoogleCloudTtsProvider implements IAudioProvider {
       );
     }
 
-    // Use Dutch language; prefer high-quality voices when configured.
-    const languageCode = "nl-NL";
+    const languageCode = language?.locale ?? "nl-NL";
     const preferredVoice =
-      this.voiceName || process.env.GOOGLE_TTS_VOICE_PREMIUM || "nl-NL-Wavenet-E";
+      language ? undefined : this.voiceName || process.env.GOOGLE_TTS_VOICE_PREMIUM || "nl-NL-Wavenet-E";
 
     const requestBase = {
       input: { text },
@@ -108,7 +108,7 @@ export class GoogleCloudTtsProvider implements IAudioProvider {
     } catch (err: any) {
       const message = String(err?.message ?? err ?? "");
       // If voice is invalid/unavailable, retry with no specific voice name.
-      if (message.toLowerCase().includes("voice")) {
+      if (preferredVoice && message.toLowerCase().includes("voice")) {
         const audioMp3 = await tryRequest(undefined);
         return { audioMp3 };
       }

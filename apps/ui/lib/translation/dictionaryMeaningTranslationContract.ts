@@ -104,7 +104,7 @@ export function buildDictionaryMeaningTranslationRequest(params: {
   };
   const partOfSpeechCode =
     typeof word.part_of_speech === "string" ? word.part_of_speech : null;
-  const context = dictionaryTranslationContext(partOfSpeechCode);
+  const context = dictionaryTranslationContext(partOfSpeechCode, params.sourceLanguageCode);
   const entryId = requiredBoundedString(
     params.entryId,
     "entryId",
@@ -248,12 +248,11 @@ export function buildDictionaryMeaningTranslationRequest(params: {
 export function buildDictionaryMeaningTranslationMessages(
   request: DictionaryMeaningTranslationRequestV1,
 ): OpenAITranslationMessage[] {
+  const profile = dictionaryTranslationProfile(request.sourceLanguageCode);
   return [
     {
       role: "system",
-      content: loadPromptText(
-        dictionaryTranslationProfile().systemFile,
-      ).trim(),
+      content: loadPromptText(profile.systemFile).trim(),
     },
     {
       role: "user",
@@ -271,13 +270,11 @@ export function buildDictionaryMeaningTranslationMessages(
             {
               fieldId: "string",
               text: "string",
-              ...(dictionaryTranslationProfile().literalIdioms ? { literalText: "string | null; idiom fields only" } : {}),
+              ...(profile.literalIdioms ? { literalText: "string | null; idiom fields only" } : {}),
             },
           ],
         },
-        instructions: loadPromptText(
-          dictionaryTranslationProfile().userFile,
-        ).trim(),
+        instructions: loadPromptText(profile.userFile).trim(),
       }),
     },
   ];

@@ -9,21 +9,16 @@ translation and audio swipes, and the personal question reminder choice into
 `user_settings`. Edits to the singleton affect subsequent registrations. Existing
 accounts, including those using the implicit material catalog, keep their settings.
 
-The initial installation offers Dutch and English in that order, with Dutch
-selected and both swipes on. English can be selected even on installations that
-have no English starter dictionary. Offered languages govern learner selection.
-Dictionary and curated collection availability still follow the existing access
-and material rules. The Dutch starter recipe continues through its existing
-initialization and availability checks.
+The initial installation configures Dutch and English in that order. When the
+language offer is enabled, signup snapshots the configured choices. The welcome
+step offers languages with available starter collections among those choices. If the signup snapshot has become stale, the current operator offer supplies the eligible choices. When registered bindings exist but none is ready, the welcome step displays a retry action. Installations without any bindings retain the catalog-based welcome experience.
 
-When the offer is enabled, signup also snapshots the ordered language choices for
-the account. The welcome step reads that snapshot, preselects the configured active
-languages, and accepts one or more choices. The first selected language in the
-configured order becomes the initial learning language. The other offered languages
-remain in Settings → Languages, where the learner can reactivate them or add more.
-The welcome step yields to pending invitations and resumable sessions. If the
-first selected language has no available material, the app opens the Library
-so the learner can add words. Otherwise the existing guide leads to training.
+The learner explicitly selects a primary language and can enable additional
+languages. Confirmation requests a saved starter training for each selected
+language with a configured starter. Other signup languages remain available in
+Settings → Languages. The welcome step yields to pending invitations and resumable
+sessions. A catalog-only choice without material leads to the Library so the
+learner can add words. See [starter training](starter-training.md).
 
 Confirmation checks the signed-in first-party session and locks the learner's
 settings row before saving. A duplicate confirmation or a choice overtaken by

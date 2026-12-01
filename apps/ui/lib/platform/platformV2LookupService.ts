@@ -1,3 +1,4 @@
+import { getEntryAudioLanguage } from "../audio/entryAudioLanguage";
 import {completeTrainingMeaningCount} from "./trainingMeaningCount";
 import type { CurrentTrainingCardRead } from "./currentTrainingCardRequest";
 import { withLexicalRelationTranslations } from "./platformV2LexicalRelationTranslations";
@@ -453,7 +454,7 @@ export async function performPlatformV2Lookup(
             const isDutchAudio =
               audioLanguage === "nl" || audioLanguage?.startsWith("nl-");
             const audioCapability =
-              audioLink || isDutchAudio
+              audioLink || isDutchAudio || getEntryAudioLanguage(audioLanguage)
               ? {
                   audioId: `${identity.headwordGroupId}:headword:${entry.language_code}`,
                   actionId: "play-audio" as const,

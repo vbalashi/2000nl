@@ -569,7 +569,7 @@ export async function coordinateDictionaryMeaningTranslation(input: {
       providerUsed: used,
       usedFallback,
       primaryFailure,
-      promptFingerprint: getDictionaryMeaningPromptFingerprint(used),
+      promptFingerprint: getDictionaryMeaningPromptFingerprint(used, meaningRequest.sourceLanguageCode),
       translatedPaths: dictionaryMeaningTranslatedPaths(meaningRequest),
     });
 
@@ -590,7 +590,7 @@ export async function coordinateDictionaryMeaningTranslation(input: {
         source_fingerprint: fingerprint,
         source_content_revision: sourceContentRevision,
         translation_policy_version: currentTranslationPolicyVersion,
-        provider_revision: getDictionaryMeaningPromptFingerprint(used),
+        provider_revision: getDictionaryMeaningPromptFingerprint(used, meaningRequest.sourceLanguageCode),
         error_message: null,
         updated_at: new Date().toISOString(),
         },

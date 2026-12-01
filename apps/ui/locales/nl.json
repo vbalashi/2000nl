@@ -1308,11 +1308,12 @@
       "pending": "Het resultaat is nog niet beschikbaar. Controleer opnieuw voordat u het opnieuw probeert."
     },
     "learningLanguageWelcome": {
-      "title": "Welke talen wil je leren?",
-      "description": "Kies een of meer talen. Later kun je talen toevoegen of pauzeren via Instellingen → Talen.",
+      "title": "Met welke taal wil je beginnen?",
+      "description": "Je kunt je talen later wijzigen via Instellingen → Talen.",
       "error": "Je taalkeuze kon niet worden opgeslagen. Probeer het opnieuw.",
       "confirm": "Doorgaan",
-      "saving": "Opslaan…"
+      "saving": "Opslaan…",
+      "additional": "Andere talen (optioneel)"
     },
     "supportFeedback": {
       "title": "Feedback",

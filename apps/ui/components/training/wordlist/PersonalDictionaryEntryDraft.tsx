@@ -1,5 +1,6 @@
 "use client";
 
+import {headwordWithArticle} from "@/lib/languages/nounArticle";
 import React from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Sparkles, Trash2, X } from "lucide-react";
@@ -879,7 +880,7 @@ export function PersonalDictionaryEntryDraft({
           ))}
           {conflict && <div role="alert" className={s.error}>
             <p>{copy.saveConflict}</p>
-            <strong>{[conflict.article,conflict.word].filter(Boolean).join(" ")}</strong>
+            <strong>{headwordWithArticle(conflict.article,conflict.word)}</strong>
             <p>{conflict.kind === "expression" ? copy.expression : getPartOfSpeechLabel(interfaceLanguage,conflict.partOfSpeech) || copy.unset}</p>
             <ol>{conflict.senses.map(item => <li key={item.entryId}>
               {item.definition}

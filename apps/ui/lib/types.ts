@@ -273,6 +273,7 @@ export type WordListSummary = {
   item_count?: number;
   available_item_count?: number;
   unavailable_source_count?: number;
+  is_starter?: boolean;
   is_primary?: boolean;
   created_at?: string;
 };

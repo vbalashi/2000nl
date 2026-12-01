@@ -30,6 +30,8 @@ import {
   type MaterialPreferencesSnapshot,
 } from "@/lib/training/material/model";
 import { getUiMessages } from "@/lib/uiMessages";
+const announceStarter = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/training/setups/starterSelection", () => ({ announceStarterLanguageSelection: announceStarter }));
 const { dictionaries } = vi.hoisted(() => ({ dictionaries: vi.fn() }));
 vi.mock("@/lib/training/listService", () => ({
   fetchAvailableDictionarySourcesStrict: dictionaries,
@@ -101,6 +103,7 @@ test("account material preferences load and expose their controls", async () => 
   render(view(repo));
   expect(await screen.findByRole("switch", { name: "Study English" })).toBeInTheDocument();
   expect(repo.load).toHaveBeenCalledOnce();
+  expect(announceStarter).not.toHaveBeenCalled();
 });
 test("loads implicit readable languages and saves pause as canonical codes without optimistic state", async () => {
   const repo = repository();
@@ -172,10 +175,13 @@ test("failed saves leave the accepted document intact and a second explicit clic
   fireEvent.click(english);
   await screen.findByText(getUiMessages("en").materialPreferences.saveError);
   expect(english).toHaveAttribute("aria-checked", "true");
+  expect(announceStarter).not.toHaveBeenCalled();
   fireEvent.click(english);
   await waitFor(()=>expect(screen.queryByText(getUiMessages("en").materialPreferences.saving)).toBeNull());
   expect(screen.queryByText("Saved")).toBeNull();
   expect(repo.save).toHaveBeenCalledTimes(2);
+  expect(announceStarter).toHaveBeenCalledOnce();
+  expect(announceStarter).toHaveBeenCalledWith("account-a");
 });
 test("conflict replaces stale selection with the server winner and does not silently reapply", async () => {
   const repo = repository();

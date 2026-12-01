@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { canonicalDraft, emptyTrainingSetups, parseTrainingSetupsDocument, parseTrainingSetupsSnapshot } from "@/lib/training/setups/model";
+import { isStarterPendingForLanguage, canonicalDraft, emptyTrainingSetups, parseTrainingSetupsDocument, parseTrainingSetupsSnapshot } from "@/lib/training/setups/model";
 const draft = {
   scenarioId: "understanding", modes: ["definition-to-word" as const], cardFilter: "review" as const,
   listValue: "curated:nt2", sourceValue: "all", newReviewRatio: 2, dateWindow: "all" as const, sessionSize: 20,
@@ -41,3 +41,11 @@ test("accepts all canonical families and rejects unbounded/account-shaped data",
   expect(canonicalDraft(draft)).not.toHaveProperty('sourceWordStatus');
   expect(parseTrainingSetupsDocument({...document,trainings:[{...training,draft:{...draft,sourceWordStatus:'other'}}]})).toBeNull();
  });
+
+
+test("pending setup work only blocks the fallback for its own language", () => {
+  const snapshot = parseTrainingSetupsSnapshot({ revision: 1, document, starterStatus: "pending", pendingStarterLanguages: ["de"] })!;
+  expect(isStarterPendingForLanguage(snapshot,"de")).toBe(true);
+  expect(isStarterPendingForLanguage(snapshot,"nl")).toBe(false);
+  expect(isStarterPendingForLanguage({...snapshot,pendingStarterLanguages:[]},"de")).toBe(false);
+});

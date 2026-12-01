@@ -1,4 +1,5 @@
 "use client";
+import { searchResultArticle } from "@/lib/languages/nounArticle";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import {ActionButton} from "@/components/practice/ui/ActionButton";
 import {vocabularySelectionActive} from "@/lib/vocabulary/selection";
@@ -992,7 +993,7 @@ export function DictionarySearchTab({
             {wordResults.filter(entry=>!pinnedIds.includes(entry.id)).map(entry => <LibraryResultRow
               key={entry.id}
               headword={entry.headword}
-              article={entry.gender === "de" || entry.gender === "het" ? entry.gender : null}
+              article={searchResultArticle(entry.language_code ?? searchLanguage, entry.gender)}
               parts={entry.part_of_speech ? [entry.part_of_speech] : []}
               source={entry.dictionary_name ?? copy.dictionaryEntry}
               core={entry.is_nt2_2000 ? "2K" : null}
