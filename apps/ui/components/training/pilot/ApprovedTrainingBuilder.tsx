@@ -250,7 +250,7 @@ export function ApprovedTrainingBuilder(p: Props) {
     <BuilderSection
       id={`${uid}-${key}`}
       title={title}
-      summary={sourceLoading ? summary : p.sourceUnavailable ? c.materialUnavailable : p.needsSource ? material : summary}
+      summary={summary}
       headerActions={headerActions}
       open={open.includes(key)}
       onToggle={() => toggle(key)}
