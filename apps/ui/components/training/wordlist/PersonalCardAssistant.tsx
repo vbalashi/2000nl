@@ -393,6 +393,18 @@ function Conversation({
         throw new Error("invalid_assistant_response");
       }
       responseUncertain = false;
+      if (reply.editorDraft && globalChat) {
+        const previousAddition = turns.findLast(turn => turn.reply?.collectionAddition);
+        const preview = previousAddition?.reply?.collectionAddition;
+        const lemma = reply.editorDraft.word.trim().toLocaleLowerCase();
+        if (preview && previousAddition?.selectionLanguage === languageCode && !previousAddition.additionSubmitted &&
+          preview.rows.some(row => row.term.trim().toLocaleLowerCase() === lemma)) {
+          const owned = preview.collections.filter(item => item.ownership === "owned");
+          const selected = previousAddition.selectedCollectionId ?? preview.selectedCollectionId;
+          const target = owned.find(item => item.id === selected);
+          if (owned.length) reply.editorDraft.collectionTarget = {collections:target ? [target] : owned, selectedCollectionId:target?.id};
+        }
+      }
       if (screen?.entryId && typeof reply.noteDraft === "string" && reply.noteDraft.trim()) {
         globalChat?.onNote?.(screen.entryId, reply.noteDraft, attemptId, true);
       }
@@ -579,7 +591,9 @@ function Conversation({
               onClick={() => prepareTraining(trainingSource.collection, trainingSource.language)} />}
           {globalChat && userId && turn.attempt && turn.reply.collectionAddition &&
             <CollectionAddition userId={userId} locale={interfaceLanguage} language={resultLanguage}
-              preview={turn.reply.collectionAddition} operationId={turn.attempt.attemptId}
+              preview={{...turn.reply.collectionAddition, selectedCollectionId:turn.selectedCollectionId ?? turn.reply.collectionAddition.selectedCollectionId}}
+              onTargetChange={selectedCollectionId => setTurns(old => old.map(item => item.attempt?.attemptId === turnKey ? {...item,selectedCollectionId} : item))}
+              operationId={turn.attempt.attemptId}
               submitted={turn.additionSubmitted} receipt={turn.additionReceipt} onOpen={globalChat.onOpenCollection}
               onSubmit={additionSubmitted => setTurns(old => old.map(item => item.attempt?.attemptId === turnKey ? {...item, additionSubmitted} : item))}
               onSaved={additionReceipt => setTurns(old => old.map(item => item.attempt?.attemptId === turnKey ? {...item, additionReceipt} : item))} />}

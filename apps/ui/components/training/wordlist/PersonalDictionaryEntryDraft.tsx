@@ -76,6 +76,7 @@ type DraftSense = {
 };
 export type PersonalHeader = { article: "de" | "het" | null; kind: "word" | "expression" };
 type SavedSense = PersonalHeader & {
+  senseKey?:string;
   id: string;
   word: string;
   definition: string;
@@ -385,7 +386,7 @@ export function PersonalDictionaryEntryDraft({
         onPartialSave?.(saved, next.map(snapshotSense));
       } else {
         toggleAssistant(null);
-        onSaved(saved);
+        onSaved({...saved,senseKey:sense.key});
       }
     } catch (error) {
       if (!mounted.current) return;

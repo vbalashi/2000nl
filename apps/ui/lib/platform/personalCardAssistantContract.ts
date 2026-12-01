@@ -12,7 +12,8 @@ export const kinds = [
   "partOfSpeech",
   "nounArticle",
 ] as const;
-export type AssistantEditorDraft = {word:string; definition:string; partOfSpeech:string | null; article:"de" | "het" | null; kind:"word" | "expression"; fields:PersonalField[]};
+export type DraftCollectionTarget = Pick<CollectionAdditionPreview,"collections" | "selectedCollectionId">;
+export type AssistantEditorDraft = {collectionTarget?:DraftCollectionTarget; word:string; definition:string; partOfSpeech:string | null; article:"de" | "het" | null; kind:"word" | "expression"; fields:PersonalField[]};
 export type Suggestion = { kind: (typeof kinds)[number]; text: string; replaces?: { ordinal: number; text: string } };
 export type AssistantArticle = {
   kind?: "word" | "expression";

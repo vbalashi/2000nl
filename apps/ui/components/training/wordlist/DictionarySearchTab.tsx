@@ -73,6 +73,7 @@ import { languageDisplayName } from "@/lib/languages/languageDisplayName";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { LibraryHeadwordGroupResultsList } from "./LibraryHeadwordGroupResultsList";
 import {openPersonalEditor} from "./personalSaveRecovery";
+import {CollectionAddition} from "./CollectionAddition";
 import {usePersonalCardDrafts,hasDraftChanges,type PersonalCardDraft} from "./usePersonalCardDrafts";
 import {personalCardCopy} from "./personalCardCopy";
 import { PersonalDictionaryEntryDraft } from "./PersonalDictionaryEntryDraft";
@@ -727,7 +728,7 @@ export function DictionarySearchTab({
     const draft = searchState.editorDraft;
     if (!open || !draft || !draftShelf.ready) return;
     const {fields, ...header} = draft;
-    draftShelf.open({...header, initialSenses:[{definition:draft.definition, fields}]});
+    draftShelf.open({...header, initialSenses:[{key:draft.sessionKey,definition:draft.definition, fields}]});
     setDraftClosed(false);
     setDraftsExpanded(true);
     setAssistantOpen(false);
@@ -1204,13 +1205,37 @@ export function DictionarySearchTab({
         draftShelf.remove(personalDraft.sessionKey);
         refreshAfterPersonalSave();
         if (!stillEditing) return;
-        updateSearchState({detailSelection:{entryId:entry.id,headword:entry.word,contentLanguageCode:searchLanguage},mobileDetailOpen:true,selectedHeadwordGroupId:null});
+        const originalSense = personalDraft.initialSenses?.find(sense => sense.key === personalDraft.sessionKey);
+        const saved = entry.senseKey === personalDraft.sessionKey ? {id:entry.id,definition:entry.definition}
+          : originalSense?.entryId ? {id:originalSense.entryId,definition:originalSense.definition} : null;
+        const target = personalDraft.collectionTarget;
+        const hit = target && saved ? {entryId:saved.id, word:entry.word, definition:saved.definition, dictionary:"", dictionaryId:""} : null;
+        const addition = hit && target ? {operationId:crypto.randomUUID(),preview:{...target,
+          rows:[{term:entry.word,status:"found" as const,candidates:[hit]}]}} : undefined;
+        updateSearchState({detailSelection:{entryId:hit?.entryId ?? entry.id,headword:entry.word,contentLanguageCode:searchLanguage,addition},mobileDetailOpen:true,selectedHeadwordGroupId:null});
       }}/>
   );
+  const addition = detailSelection?.addition;
+  function updateAddition(patch:Partial<NonNullable<typeof addition>>) {
+    onSearchStateChange(current => {
+      const detail = current.detailSelection;
+      if (!detail?.addition || detail.addition.operationId !== addition?.operationId) return current;
+      return {...current,detailSelection:{...detail,addition:{...detail.addition,...patch}}};
+    });
+  }
+  const savedMeaningAddition = addition && <div className="max-h-full overflow-auto p-4">
+    <CollectionAddition key={addition.operationId} userId={userId} locale={interfaceLanguage} language={searchLanguage}
+      {...addition} onSubmit={submitted => updateAddition({submitted})} onSaved={receipt => updateAddition({receipt})}
+      onOpen={collection => {
+        onSearchStateChange({...createDictionarySearchTabState(),languageCode:searchLanguage,applyListFilter:true,
+          collectionId:collection.id,collectionOwnership:"owned"});
+        void reloadLists();
+      }} />
+  </div>;
   const detail = (
     <aside className={workspace.detail}>
           {discoveryOpen ? (mobile ? null : discoveryPanel) : personalEditing ? (mobile ? null : draftEditor)
-          : detailSelection ? (
+          : savedMeaningAddition ? (mobile ? null : savedMeaningAddition) : detailSelection ? (
             <div className="flex h-full min-h-0 flex-col">
               <div className="flex min-h-0 flex-1 flex-col">
                 <WordDetailsCloseProvider onClose={() => updateSearchState({detailSelection:null,selectedHeadwordGroupId:null,mobileDetailOpen:false})} interfaceLanguage={interfaceLanguage}>
@@ -1271,8 +1296,8 @@ export function DictionarySearchTab({
 
       <div className={workspace.mobileDetail}>
         <WordDetailDrawer
-          selection={discoveryOpen ? null : detailSelection}
-          draft={mobile ? (discoveryPanel || draftEditor) : undefined}
+          selection={discoveryOpen || savedMeaningAddition ? null : detailSelection}
+          draft={mobile ? (discoveryPanel || draftEditor || savedMeaningAddition) : undefined}
           assistantMode={discoveryOpen || (personalEditing && assistantOpen)}
           initialGroup={selectedGroupResult?.group}
           open={mobileDetailOpen && Boolean(discoveryOpen || detailSelection || personalDraft) && !presentation?.organizerOpen}

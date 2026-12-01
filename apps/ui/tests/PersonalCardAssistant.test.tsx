@@ -392,3 +392,28 @@ it("opens a name-only collection receipt by replaying its original confirmation"
   await waitFor(()=>expect(open).toHaveBeenCalledWith({id,name:"Для практики"},"nl"));
   expect(JSON.parse(String(request.mock.calls[0][1].body))).toEqual({operationId,language:"nl",name:"Для практики",entryIds:[id]});
 });
+
+it.each(["bank","fiets"])("carries the chosen collection only to the matching draft (%s)", async word => {
+  const collections = ["First","Second"].map((name,index) => ({id:String(index),name,ownership:"owned",itemCount:0}));
+  const request = vi.fn()
+    .mockResolvedValueOnce(Response.json({mode:"collectionAddition", message:"Choose.",suggestions:[],
+      collectionAddition:{collections,rows:[{term:"bank",status:"missing",candidates:[]}]}}))
+    .mockResolvedValueOnce(Response.json({mode:"provider",message:"Draft ready.",suggestions:[],
+      editorDraft:{word,definition:"definition",fields:[],partOfSpeech:"zn",article:"de",kind:"word"}}));
+  const openDraft = vi.fn();
+  render(<PersonalCardAssistant userId="owner" word="" definition="" languageCode="nl" interfaceLanguage="en"
+    senseKey="nl" ordinal={1} onClose={vi.fn()} onApply={vi.fn()} requestReply={request}
+    globalChat={{active:true,context:null,destinationLabel:"Library",translationLanguage:"en",onSelect:vi.fn(),
+      onOpenCollection:vi.fn(),onEditorDraft:openDraft}}/>);
+  const composer = screen.getByRole("textbox",{name:"Message to the assistant"});
+  function send(text:string) {
+    fireEvent.change(composer,{target:{value:text}});
+    fireEvent.keyDown(composer,{key:"Enter"});
+  }
+  send("Add bank to a collection");
+  fireEvent.click(await screen.findByRole("radio",{name:"Second"}));
+  send("Create the personal card");
+  await waitFor(() => expect(openDraft).toHaveBeenCalledOnce());
+  expect(openDraft.mock.calls[0][0].collectionTarget).toEqual(word === "bank"
+    ? {collections:[collections[1]],selectedCollectionId:"1"} : undefined);
+});

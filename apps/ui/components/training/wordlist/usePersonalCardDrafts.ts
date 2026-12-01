@@ -6,6 +6,7 @@ import type {InitialPersonalSense, PendingPersonalSave, PersonalHeader} from "./
 
 export type PersonalCardDraft = {
   sessionKey: string;
+  collectionTarget?: import("@/lib/platform/personalCardAssistantContract").DraftCollectionTarget;
   word: string;
   definition: string;
   partOfSpeech: string | null;

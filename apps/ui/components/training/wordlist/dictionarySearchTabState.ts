@@ -28,6 +28,12 @@ export type DictionarySearchTabState = {
   detailSelection: {
     searchResultKey?: string;
     openingFromNavigation?: boolean;
+    addition?: {
+      operationId:string;
+      preview:import("@/lib/platform/personalCardAssistantContract").CollectionAdditionPreview;
+      submitted?:import("./CollectionAddition").CollectionAdditionSubmission;
+      receipt?:import("@/lib/platform/personalCardAssistantContract").CollectionAdditionReceipt;
+    };
     entryId: string;
     headword: string;
     contentLanguageCode: string;

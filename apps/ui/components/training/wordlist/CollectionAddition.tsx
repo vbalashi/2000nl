@@ -21,13 +21,14 @@ type Props = {
   preview: CollectionAdditionPreview;
   submitted?: CollectionAdditionSubmission;
   receipt?: CollectionAdditionReceipt;
+  onTargetChange?: (id:string) => void;
   onSubmit: (value: CollectionAdditionSubmission) => void;
   onSaved: (receipt: CollectionAdditionReceipt) => void;
   onOpen: (collection: CreatedCollection, language: string) => void;
 };
 
 export function CollectionAddition({
-  userId, operationId, language, locale, preview, submitted, receipt, onSubmit, onSaved, onOpen,
+  userId, operationId, language, locale, preview, submitted, receipt, onSubmit, onSaved, onOpen, onTargetChange,
 }: Props) {
   const catalog = getInterfaceCatalog(locale);
   const t = catalog.features.personalAssistant;
@@ -127,7 +128,7 @@ export function CollectionAddition({
         <legend>{t.collectionAddChooseTarget}</legend>
         {owned.map(item => <label className={s.additionOption} key={item.id}>
           <input type="radio" name={`${fieldId}-collection`} value={item.id}
-            checked={target === item.id} onChange={() => setTarget(item.id)} />
+            checked={target === item.id} onChange={() => {setTarget(item.id); onTargetChange?.(item.id);}} />
           <span>{item.name}</span>
         </label>)}
       </fieldset>
