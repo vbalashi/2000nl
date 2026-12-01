@@ -2240,6 +2240,7 @@
       "publishedSeparately": "Afzonderlijk gedeeld"
     },
     "personalCard": {
+      "importAlreadySaved": "Dit woord is al met andere wijzigingen opgeslagen vanuit deze import. Je wijzigingen staan nog in dit concept.",
       "source": "Mijn woordenboek",
       "word": "Woord of uitdrukking",
       "definition": "Eenvoudige omschrijving",

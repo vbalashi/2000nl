@@ -75,6 +75,9 @@ export type PersonalSaveRequest = {
   beforeEntryId?: string | null;
 };
 export class PersonalSaveRejected extends Error {}
+export class PersonalImportAlreadySaved extends PersonalSaveRejected {
+  constructor(readonly entryId: string | null) { super("personal_import_item_changed"); }
+}
 
 export async function savePersonalArticle(
   input: PersonalSaveRequest,
@@ -99,6 +102,16 @@ export async function savePersonalArticle(
     p_anchor: input.anchorEntryId ?? null,
   });
   if (error) {
+    if (input.importCollection && error.message === "personal_import_item_changed") {
+      let entryId: string | null = null;
+      try {
+        const detail = JSON.parse(error.details);
+        if (typeof detail?.entryId === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(detail.entryId)) {
+          entryId = detail.entryId;
+        }
+      } catch { /* The confirmed entry can be unavailable. */ }
+      throw new PersonalImportAlreadySaved(entryId);
+    }
     // SQLSTATE responses report a rolled-back transaction. Network/proxy failures
     // can arrive after a commit and must retain the original request.
     if (/^[0-9A-Z]{5}$/.test(error.code ?? "")) throw new PersonalSaveRejected(error.message);
@@ -110,6 +123,8 @@ export async function savePersonalArticle(
     typeof data.revision !== "string" ||
     (input.importCollection && (!data.importCollection || typeof data.importCollection.id !== "string" ||
       typeof data.importCollection.name !== "string" || !Array.isArray(data.importCollection.labelIds) ||
+      !Array.isArray(data.importCollection.labelNames) || data.importCollection.labelNames.length !== data.importCollection.labelIds.length ||
+      !data.importCollection.labelNames.every((name: unknown) => typeof name === "string" && name.length > 0) ||
       !data.importCollection.labelIds.every((id: unknown) => typeof id === "string") ||
       !data.ids.every((id: unknown) => typeof id === "string" && id.length > 0)))
   )

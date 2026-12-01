@@ -209,6 +209,14 @@ describe("DictionarySearchTab Headword Group results", () => {
       });
   });
 
+  test("shows the recorded source labels beside the saved imported meaning", async () => {
+    render(<Harness locale="en" initial={{detailSelection:{entryId:"saved-id",headword:"fiets",contentLanguageCode:"nl",
+      importedCollection:{id:"collection",name:"Lesson",labelIds:["video-id","subtitle-id"],labelNames:["video","subtitles"]}}}} />);
+    expect(await screen.findByText("Labels · video · subtitles")).toBeVisible();
+    expect(screen.getByText(/fiets · Saved/i)).toBeVisible();
+    expect(screen.getByRole("button", {name:/Lesson/})).toBeVisible();
+  });
+
   test("desktop shows one goed row per headwordGroupId and paginates by opaque group cursor", async () => {
     render(<Harness />);
 

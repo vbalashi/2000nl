@@ -74,7 +74,7 @@ test("confirmed import entries reopen by ID within the original language and acc
 test("reopening an existing local draft can attach its import destination without replacing its edits", () => {
   const {result} = renderHook(() => usePersonalCardDrafts("legacy-import", "nl"));
   const draft = {sessionKey:"same-turn-word",word:"edited",definition:"mine",partOfSpeech:null};
-  const importCollection = {importId:"turn",name:"Watersport",source:"web" as const};
+  const importCollection = {importId:"turn",itemKey:"original",name:"Watersport",source:"web" as const};
   act(() => result.current.open(draft));
   act(() => result.current.openMany([{...draft,word:"original",importCollection}]));
   expect(result.current.active).toMatchObject({...draft,importCollection});
@@ -82,9 +82,20 @@ test("reopening an existing local draft can attach its import destination withou
 
 test("web import metadata contains only a public page address and a bounded material title", () => {
   const target = {name:" Web ",source:"web" as const,materialTitle:"A".repeat(420)};
-  expect(prepareImportCollection({...target,url:"https://site.test/a?token=private#section"}, "turn")).toEqual({
-    importId:"turn",name:"Web",source:"web",materialTitle:"A".repeat(300),url:"https://site.test/a",
+  expect(prepareImportCollection({...target,url:"https://site.test/a?token=private#section"}, "turn", "  VeEr  ")).toEqual({
+    importId:"turn",itemKey:"veer",name:"Web",source:"web",materialTitle:"A".repeat(300),url:"https://site.test/a",
   });
-  expect(prepareImportCollection({...target,url:"https://me:password@site.test/a"}, "turn").url).toBeUndefined();
-  expect(prepareImportCollection({...target,source:"text",url:"https://site.test/a"}, "turn").url).toBeUndefined();
+  expect(prepareImportCollection({...target,url:"https://me:password@site.test/a"}, "turn", "  VeEr  ").url).toBeUndefined();
+  expect(prepareImportCollection({...target,source:"text",url:"https://site.test/a"}, "turn", "  VeEr  ").url).toBeUndefined();
+});
+
+test("restores the original import key for a renamed draft and its pending request in a copied tab", () => {
+  const key = '2000nl.personal-card-drafts.v1.["old-tab","nl"]';
+  const sessionKey = JSON.stringify(["passage","batch","fiets"]);
+  const target = {importId:"batch",name:"Mijn les",source:"web"};
+  sessionStorage.setItem(key,JSON.stringify([{sessionKey,word:"edited",definition:"mine",importCollection:target,
+    pending:{senseKey:sessionKey,request:{requestId:"previous",importCollection:target}}}]));
+  const {result} = renderHook(() => usePersonalCardDrafts("old-tab","nl"));
+  expect(result.current.drafts[0]).toMatchObject({word:"edited",importCollection:{itemKey:"fiets"},
+    pending:{request:{requestId:"previous",importCollection:{itemKey:"fiets"}}}});
 });

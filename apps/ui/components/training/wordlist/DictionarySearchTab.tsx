@@ -1207,6 +1207,8 @@ export function DictionarySearchTab({
       initiallyDirty={personalDraft.dirty} initialHeaderDirty={personalDraft.headerDirty}
       onDraftChange={(initialSenses,partOfSpeech,headerDirty,header) => draftShelf.update(personalDraft.sessionKey,{...header,initialSenses,partOfSpeech,dirty:true,headerDirty})}
       importedSenseKey={personalDraft.sessionKey} importCollection={personalDraft.importCollection}
+      initialImportConflict={personalDraft.importConflict}
+      onImportConflict={importConflict => draftShelf.update(personalDraft.sessionKey, {importConflict})}
       onImportSaved={(entryId, importedCollection) => {
         draftShelf.update(personalDraft.sessionKey, {importedCollection});
         draftShelf.markImportSaved(personalDraft.sessionKey, entryId);
@@ -1265,6 +1267,9 @@ export function DictionarySearchTab({
   const importedCollection = detailSelection?.importedCollection;
   const savedMeaningAddition = importedCollection ? <div className="space-y-3 p-4">
     <p role="status">{detailSelection.headword} · {personalCopy.saved}</p>
+    {importedCollection.labelNames?.length > 0 && <p>
+      {getInterfaceCatalog(interfaceLanguage).features.libraryOrganization.labels} · {importedCollection.labelNames.join(" · ")}
+    </p>}
     <AssistantDestinationCard icon={Folder} title={importedCollection.name}
       action={getInterfaceCatalog(interfaceLanguage).senseCard.collections.open}
       onClick={() => openSavedCollection(importedCollection)} />

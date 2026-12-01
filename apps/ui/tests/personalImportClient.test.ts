@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { PersonalSaveRejected, savePersonalArticle, type PersonalSaveRequest } from "@/lib/training/personalArticleClient";
+import { PersonalImportAlreadySaved, PersonalSaveRejected, savePersonalArticle, type PersonalSaveRequest } from "@/lib/training/personalArticleClient";
 
 const {rpc} = vi.hoisted(() => ({rpc:vi.fn()}));
 vi.mock("@/lib/supabaseClient", () => ({supabase:{rpc}}));
@@ -7,9 +7,9 @@ beforeEach(() => { rpc.mockReset(); });
 const request: PersonalSaveRequest = {
   requestId:"operation", expectedUserId:"owner", changeArticleHeader:true, expectedRevision:null,
   languageCode:"nl",headword:"fiets",senses:[{definition:"rijwiel"}],
-  importCollection:{importId:"batch",name:"Nederlands",source:"text"},
+  importCollection:{importId:"batch",itemKey:"fiets",name:"Nederlands",source:"text"},
 };
-const receipt = {ids:["entry"],revision:"rev",importCollection:{id:"collection",name:"Nederlands",labelIds:["text"]}};
+const receipt = {ids:["entry"],revision:"rev",importCollection:{id:"collection",name:"Nederlands",labelIds:["label-text"],labelNames:["text"]}};
 
 it.each([
   ["PGRST202", false],
@@ -32,4 +32,13 @@ it("requires a collection receipt for imports while ordinary editor saves use th
   await savePersonalArticle({...request,importCollection:undefined});
   expect(rpc.mock.calls[1][0]).toBe("save_personal_article_v2");
   expect(rpc.mock.calls[1][1]).not.toHaveProperty("p_import");
+});
+
+it("returns the already-saved entry ID on an item conflict without applying the other tab's edits", async () => {
+  const entryId = "6a401bfa-90b3-4f4e-9ca4-d2a78d350e85";
+  rpc.mockResolvedValue({error:{code:"PT409",message:"personal_import_item_changed",details:JSON.stringify({entryId})}});
+  const error = await savePersonalArticle(request).catch(caught => caught);
+  expect(error).toBeInstanceOf(PersonalImportAlreadySaved);
+  expect(error.entryId).toBe(entryId);
+  expect(rpc).toHaveBeenCalledTimes(1);
 });

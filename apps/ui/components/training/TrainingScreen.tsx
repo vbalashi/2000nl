@@ -2449,7 +2449,7 @@ function TrainingScreenContent({
           } : undefined}
           onEditorDraft={(draft, language, key) => openAssistantDrafts([{...draft, sessionKey: key}], language, draft.word)}
           onEditorDrafts={(drafts, language, key, target) => openAssistantDrafts(drafts.map(draft => ({
-            ...draft, importCollection: target && prepareImportCollection(target, key),
+            ...draft, importCollection: target && prepareImportCollection(target, key, draft.word),
             sessionKey: JSON.stringify(["passage", key, draft.word.trim().normalize("NFC").toLowerCase()]),
           })), language, "")}
           onOpenCollection={(collection, contentLanguageCode) => {

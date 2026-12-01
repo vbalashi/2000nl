@@ -24,7 +24,7 @@ import {
 import {
   movePersonalMeaning,
   savePersonalArticle,
-  PersonalSaveRejected, readPersonalEditor,
+  PersonalSaveRejected, PersonalImportAlreadySaved, readPersonalEditor,
   type PersonalEditorSnapshot, type PersonalSaveRequest,
   type PersonalField,
 } from "@/lib/training/personalArticleClient";
@@ -86,6 +86,8 @@ type SavedSense = PersonalHeader & {
 type Props = {
   importCollection?: PersonalSaveRequest["importCollection"];
   importedSenseKey?: string;
+  initialImportConflict?: {entryId:string | null};
+  onImportConflict?: (conflict:{entryId:string | null}) => void;
   onImportSaved?: (entryId: string, collection: NonNullable<SavedSense["importCollection"]>) => void;
   onDraftSense?: (value:import("./GlobalAssistantContext").AssistantDraftSense | null)=>void;
   userId?: string;
@@ -173,7 +175,7 @@ export function PersonalDictionaryEntryDraft({
   initialArticle = null,
   initialKind = "word",
   onRead,
-  initialSenses, importCollection, importedSenseKey, onImportSaved,
+  initialSenses, importCollection, importedSenseKey, initialImportConflict, onImportConflict, onImportSaved,
   initiallyDirty = false,
   initialHeaderDirty = false,
   onPartialSave, onDraftSense,
@@ -210,6 +212,7 @@ export function PersonalDictionaryEntryDraft({
     null,
   );
   const [busy, setBusy] = React.useState(false);
+  const [importConflict, setImportConflict] = React.useState(initialImportConflict);
   const [failed, setFailed] = React.useState(false);
   const [dirty, setDirty] = React.useState(initiallyDirty);
   const [headerDirty, setHeaderDirty] = React.useState(initialHeaderDirty);
@@ -306,7 +309,7 @@ export function PersonalDictionaryEntryDraft({
   async function save(sense: DraftSense, opener: HTMLButtonElement) {
     if (
       lock.current ||
-      conflict ||
+      conflict || (importConflict && sense.key === importedSenseKey) ||
       (pending && pending.senseKey !== sense.key) ||
       (!pending && !ready(sense))
     )
@@ -429,7 +432,11 @@ export function PersonalDictionaryEntryDraft({
         if (sent) forgetPersonalSave(userId, sent.anchorEntryId ?? undefined, sent.requestId);
         checkpoint(undefined);
       }
-      if (currentAnchor && error instanceof Error && error.message === "personal_article_changed") {
+      if (error instanceof PersonalImportAlreadySaved) {
+        const savedElsewhere = { entryId: error.entryId };
+        setImportConflict(savedElsewhere);
+        onImportConflict?.(savedElsewhere);
+      } else if (currentAnchor && error instanceof Error && error.message === "personal_article_changed") {
         const latest = await readPersonalEditor(currentAnchor).catch(() => null);
         if (!mounted.current) return;
         if (latest) {
@@ -841,7 +848,7 @@ export function PersonalDictionaryEntryDraft({
                   ) : <button
                     type="button"
                     className={actions.primary}
-                    disabled={busy || !!conflict || (pending ? pending.senseKey !== sense.key : !ready(sense))}
+                    disabled={busy || !!conflict || (!!importConflict && sense.key === importedSenseKey) || (pending ? pending.senseKey !== sense.key : !ready(sense))}
                     onClick={event => void save(sense, event.currentTarget)}
                   >
                     {busy ? copy.saving : copy.save}
@@ -935,6 +942,10 @@ export function PersonalDictionaryEntryDraft({
               </label>)}
             </fieldset>)}
             <button type="button" disabled={collisions.some(change=>!choices[change.key])} onClick={reviewConflict}>{copy.mergeDraft}</button>
+          </div>}
+          {importConflict && <div role="alert" className={s.error}>
+            <p>{copy.importAlreadySaved}</p>
+            {importConflict.entryId && <button type="button" onClick={() => onRead(importConflict.entryId!)}>{copy.read}</button>}
           </div>}
           {mixedHeader && <p role="alert" className={s.error}>{copy.mixedHeader}</p>}
           {failed && (

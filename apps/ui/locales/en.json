@@ -2240,6 +2240,7 @@
       "publishedSeparately": "Published separately"
     },
     "personalCard": {
+      "importAlreadySaved": "This word was already saved from this import with different edits. Your changes are still in this draft.",
       "source": "My dictionary",
       "word": "Word or expression",
       "definition": "Simple definition",

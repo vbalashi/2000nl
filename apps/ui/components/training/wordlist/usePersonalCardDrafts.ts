@@ -6,6 +6,7 @@ import type {InitialPersonalSense, PendingPersonalSave, PersonalHeader} from "./
 
 export type PersonalCardDraft = {
   sessionKey: string;
+  importConflict?: {entryId:string | null};
   importedCollection?: import("@/lib/platform/personalCardAssistantContract").ImportCollectionReceipt;
   importCollection?: import("@/lib/platform/personalCardAssistantContract").ImportCollectionTarget;
   collectionTarget?: import("@/lib/platform/personalCardAssistantContract").DraftCollectionTarget;
@@ -43,6 +44,23 @@ function persistNewDrafts(storageKey:string, drafts:PersonalCardDraft[]) {
   } catch { /* Drafts remain available in the open Library. */ }
 }
 
+function restoreImportKey(draft: PersonalCardDraft) {
+  const target = draft.importCollection;
+  if (!target || target.itemKey) return draft;
+  // Earlier shelves already encoded the immutable preview word in the session key.
+  try {
+    const [origin, batch, itemKey] = JSON.parse(draft.sessionKey);
+    if (origin === "passage" && batch === target.importId && typeof itemKey === "string" && itemKey) {
+      const importCollection = {...target, itemKey};
+      const pending = draft.pending;
+      return {...draft, importCollection, ...(pending?.request.importCollection && {
+        pending:{...pending, request:{...pending.request, importCollection:{...pending.request.importCollection, itemKey}}},
+      })};
+    }
+  } catch { /* Leave unrecognised keys for the existing save validation. */ }
+  return draft;
+}
+
 export function usePersonalCardDrafts(userId:string, language:string) {
   const scope = JSON.stringify([userId, language]);
   const storageKey = "2000nl.personal-card-drafts.v1." + scope;
@@ -51,7 +69,7 @@ export function usePersonalCardDrafts(userId:string, language:string) {
     let drafts:PersonalCardDraft[] = [];
     try {
       const stored:unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? "[]");
-      if (Array.isArray(stored)) drafts = stored.filter(d => d && typeof d.sessionKey==="string" && typeof d.word==="string" && typeof d.definition==="string" && !d.anchorEntryId);
+      if (Array.isArray(stored)) drafts = stored.filter(d => d && typeof d.sessionKey==="string" && typeof d.word==="string" && typeof d.definition==="string" && !d.anchorEntryId).map(restoreImportKey);
     } catch { /* Browser storage may be unavailable. */ }
     setShelf({scope, drafts, selected:null});
   }, [scope,storageKey]);

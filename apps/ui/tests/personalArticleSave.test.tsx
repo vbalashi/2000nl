@@ -7,7 +7,7 @@ import {
   rememberPersonalSave,
 } from "@/components/training/wordlist/personalSaveRecovery";
 import {
-  PersonalSaveRejected,
+  PersonalSaveRejected, PersonalImportAlreadySaved,
   readPersonalEditor,
   readPersonalSaveReceipt,
   type PersonalEditorSnapshot,
@@ -251,8 +251,8 @@ test("an unchanged new draft retries the identical request once and returns its 
 });
 
 test("an imported sense replays its exact target on retry and adds only the originally confirmed meaning", async () => {
-  const target = {importId: "import", name: "Les op de fiets", source: "subtitles" as const, platform: "youtube" as const};
-  const collection = {id:"collection", name:"Les op de fiets (2)", labelIds:["video", "subtitles", "youtube"]};
+  const target = {importId: "import", itemKey: "huis", name: "Les op de fiets", source: "subtitles" as const, platform: "youtube" as const};
+  const collection = {id:"collection", name:"Les op de fiets (2)", labelIds:["video-id", "subtitles-id", "youtube-id"], labelNames:["video", "subtitles", "youtube"]};
   const save = vi.fn<[PersonalSaveRequest], Promise<{ids:string[]; revision:string; importCollection?:typeof collection}>>()
     .mockRejectedValueOnce(new TypeError("response lost"))
     .mockResolvedValueOnce({ids:["saved-entry"], revision:"r1", importCollection:collection})
@@ -274,4 +274,19 @@ test("an imported sense replays its exact target on retry and adds only the orig
   expect(confirmed).toHaveBeenCalledTimes(1);
   expect(confirmed).toHaveBeenCalledWith("saved-entry", collection);
   expect(props.onSaved).toHaveBeenCalledWith(expect.objectContaining({id:"saved-entry", importCollection:collection}));
+});
+
+test("an edited copy of a confirmed import keeps its local edits and opens only the committed meaning", async () => {
+  const onRead = vi.fn();
+  const save = vi.fn().mockRejectedValue(new PersonalImportAlreadySaved("original-entry"));
+  render(<PersonalDictionaryEntryDraft {...props} word="edited headword" onRead={onRead}
+    importedSenseKey="original" importCollection={{importId:"batch",itemKey:"huis",name:"Material",source:"web"}}
+    initialSenses={[{key:"original",definition:"My edited definition"}]} saveArticle={save} />);
+  fireEvent.click(saveButton());
+  expect(await screen.findByRole("alert")).toHaveTextContent("already saved from this import");
+  expect(save.mock.calls[0][0]).toMatchObject({headword:"edited headword", importCollection:{itemKey:"huis"}});
+  expect(saveButton()).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", {name:"Read card"}));
+  expect(onRead).toHaveBeenCalledWith("original-entry");
+  expect(props.onSaved).not.toHaveBeenCalled();
 });

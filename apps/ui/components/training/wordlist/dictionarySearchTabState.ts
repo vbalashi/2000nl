@@ -5,10 +5,10 @@ import type { LibraryHeadwordGroupResult } from "./libraryHeadwordGroupResults";
 
 export type KeyedEditorDraft = AssistantEditorDraft & { sessionKey: string; importCollection?: ImportCollectionTarget };
 
-export function prepareImportCollection(target: DraftImportCollection, importId: string): ImportCollectionTarget {
+export function prepareImportCollection(target: DraftImportCollection, importId: string, originalWord: string): ImportCollectionTarget {
   const name = target.name.trim();
   const materialTitle = target.materialTitle?.trim().slice(0, 300);
-  const collection: ImportCollectionTarget = {importId, name, source: target.source,
+  const collection: ImportCollectionTarget = {importId, itemKey: originalWord.trim().normalize("NFC").toLowerCase(), name, source: target.source,
     ...(materialTitle && {materialTitle}), ...(target.source === "subtitles" && target.platform && {platform:target.platform})};
   if (target.source === "web" && target.url) {
     try {
@@ -50,7 +50,7 @@ export type DictionarySearchTabState = {
     searchResultKey?: string;
     openingFromNavigation?: boolean;
     editPersonal?: boolean;
-    importedCollection?: {id:string; name:string};
+    importedCollection?: import("@/lib/platform/personalCardAssistantContract").ImportCollectionReceipt;
     addition?: {
       operationId:string;
       preview:import("@/lib/platform/personalCardAssistantContract").CollectionAdditionPreview;

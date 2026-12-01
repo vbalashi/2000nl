@@ -2196,5 +2196,6 @@
   "features.personalAssistant.subtitleUnavailable": {"source":"I couldn’t find any spoken lines in these subtitles. Paste SRT or WebVTT cues with their timecodes and dialogue.","translationHash":"9b5f9a7be510a2aa5f1d6e75c12efa24950dc9c9f78a932c1bdfb3902dd9e0c8"},
   "features.personalAssistant.subtitleTooLong": {"source":"These subtitles are too long. Paste a shorter excerpt with its timecodes.","translationHash":"8b8d22d84560fa0f77b6daf8d122fef1e3721d8e7ebf072a85421c6ac48eaff8"},
   "features.personalAssistant.subtitleTitle": {"source":"Subtitles","translationHash":"5addd0c1223ac0d0b6a3b39cdade24a2b7a55d48bfa2a6c31421eb77c80cbcf7"},
-  "features.personalAssistant.importCollectionHint": {"source":"When you save a card, its meaning is added to this collection.","translationHash":"8f51c589181047ad1841c8afd1b94606436e74c8280cd4b5f214b5426377009c"}
+  "features.personalAssistant.importCollectionHint": {"source":"When you save a card, its meaning is added to this collection.","translationHash":"8f51c589181047ad1841c8afd1b94606436e74c8280cd4b5f214b5426377009c"},
+  "features.personalCard.importAlreadySaved": {"source":"This word was already saved from this import with different edits. Your changes are still in this draft.","translationHash":"760e31fba4d94abb363e308a184dd8ce9a82095a736973016255b4275cb5860e"}
 }
