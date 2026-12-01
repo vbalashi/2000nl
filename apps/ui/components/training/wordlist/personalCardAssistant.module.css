@@ -493,7 +493,7 @@
   color: var(--practice-accent);
 }
 .destinationText { display: grid; gap: .2rem; overflow-wrap: anywhere; }
-.destinationText strong { font-family: var(--practice-font-reading); font-size: 1.12em; }
+.destinationText strong { font-family: var(--practice-font-reading); font-size: var(--practice-reading-literary); }
 .destinationText small, .destinationCard > svg { color: var(--practice-text-secondary); }
 .destinationCard[aria-pressed="true"], .destinationCard:hover { border-color: var(--practice-accent); }
 .destinationCard:focus-visible { outline: 2px solid var(--practice-focus); outline-offset: 2px; }
