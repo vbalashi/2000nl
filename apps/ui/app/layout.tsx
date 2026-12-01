@@ -7,8 +7,9 @@ import "../styles/maintenance-screen.css";
 import { MaintenanceBoundary } from "@/components/maintenance/MaintenanceBoundary";
 import { InterfaceLanguageEffect } from "@/components/system/InterfaceLanguageEffect";
 import { startupAppearanceBootstrap } from "@/lib/preferences/startupAppearance";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { unstable_noStore as noStore } from "next/cache";
+import { readArticlePairSpacing } from "@/lib/runtime/articlePairSpacing";
 import { publicConfigScript, publicRuntimeConfig } from "@/lib/runtime/serverPublicConfig";
 import type { Viewport } from "next";
 import { Inter, Newsreader } from "next/font/google";
@@ -49,10 +50,17 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // Environment-specific configuration belongs to this response, never a cached build.
   const portable = process.env.NEXT_PUBLIC_RUNTIME_CONFIG_REQUIRED === "true";
   noStore();
-  const snapshot=await getRequestInterfaceSnapshot();
+  const [snapshot, articlePairSpacing] = await Promise.all([
+    getRequestInterfaceSnapshot(),
+    readArticlePairSpacing(),
+  ]);
+  const articlePairSpacingStyle: CSSProperties & Record<`--${string}`, number> = {
+    "--article-pair-spacing-balanced": articlePairSpacing.balanced,
+    "--article-pair-spacing-airy": articlePairSpacing.airy,
+  };
   const runtimeConfig = portable ? publicRuntimeConfig() : null;
   return (
-    <html suppressHydrationWarning lang="en" dir="ltr" className={`${senseSans.variable} ${senseSerif.variable}`}>
+    <html suppressHydrationWarning lang="en" dir="ltr" className={`${senseSans.variable} ${senseSerif.variable}`} style={articlePairSpacingStyle}>
       <head>
         <script dangerouslySetInnerHTML={{__html:interfaceSnapshotScript(snapshot)}} />
         {runtimeConfig && <script dangerouslySetInnerHTML={{ __html: publicConfigScript(runtimeConfig) }} />}

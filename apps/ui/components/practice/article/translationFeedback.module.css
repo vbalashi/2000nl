@@ -7,7 +7,7 @@
   background-size: 350% 100%;
   animation: translation-flow 2.8s ease-in-out infinite;
 }
-.placeholder { display:flex; flex-direction:column; gap:.55em; padding:.3em 0; margin:var(--practice-space-article-pair,6px) 0 0; }
+.placeholder { display:flex; flex-direction:column; gap:.55em; padding:.3em 0; margin:var(--practice-space-article-pair) 0 0; }
 .line { display:block; height:.85em; width:90%; border-radius:.35em; }
 .line:last-child:not(:first-child) { width:64%; }
 .emphasis { margin:0 0 5px; }

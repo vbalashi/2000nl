@@ -90,8 +90,11 @@ standalone note, small for a nested note. Both follow the account reading scale
 in Library and Training. Translation color and spacing still distinguish the
 pair. Definitions, examples and idioms retain their own reading hierarchy.
 
-Original/translation paragraph spacing uses the shared article-pair token: 4 px
-in balanced spacing and 6 px in airy spacing before account spacing scaling.
+Original/translation paragraph spacing uses the shared article-pair token in
+Library and Training. The reader’s balanced or airy preference selects one of
+the [bundled values](../../apps/ui/config/article-pair-spacing.json) or its
+[published override](../development.md#publish-article-spacing). The reader’s
+spacing scale applies to the selected value.
 
 ## Collection details and assignment
 
