@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { PersonalCardAssistant, type AssistantSnapshot } from "@/components/training/wordlist/PersonalCardAssistant";
 
@@ -471,4 +471,24 @@ it("appends dictation up to the global composer's input limit without truncating
   fireEvent.change(input, { target: { value: draft } });
   fireEvent.click(screen.getByRole("button", { name: "Dictate" }));
   expect(input).toHaveValue(draft + " " + transcript.slice(0, 7));
+});
+
+it.each(["close", "navigate"])("keeps a late feedback reply in chat after %s", async change => {
+  let finish!: (response: Response) => void;
+  const pending = new Promise<Response>(resolve => { finish = resolve; });
+  const common = { word:"", definition:"", languageCode:"nl", interfaceLanguage:"en",
+    senseKey:"global", ordinal:1, onClose:vi.fn(), onApply:vi.fn(), requestReply:() => pending };
+  const chat = { active:true, context:null, destinationLabel:"Statistics", translationLanguage:"en",
+    onSelect:vi.fn(), onOpenCollection:vi.fn(), onOpenFeedback:vi.fn() };
+  const view = render(<PersonalCardAssistant {...common} globalChat={chat}/>);
+  fireEvent.change(screen.getByRole("textbox", { name:"Message to the assistant" }), {target:{value:"Report a bug"}});
+  fireEvent.click(screen.getByRole("button", {name:"Send"}));
+  const next = {...chat, active:change !== "close", destinationLabel:change === "navigate" ? "Library" : "Statistics"};
+  view.rerender(<PersonalCardAssistant {...common} globalChat={next}/>);
+  await act(async () => finish(Response.json({mode:"appGuidance", message:"Review your feedback.",
+    suggestions:[], appAction:"open_feedback", feedbackDraft:"The example is missing."})));
+  expect(chat.onOpenFeedback).not.toHaveBeenCalled();
+  view.rerender(<PersonalCardAssistant {...common} globalChat={{...next,active:true}}/>);
+  fireEvent.click(await screen.findByRole("button", {name:"Open feedback form"}));
+  expect(chat.onOpenFeedback).toHaveBeenCalledWith("The example is missing.");
 });

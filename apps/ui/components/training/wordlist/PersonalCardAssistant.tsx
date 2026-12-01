@@ -58,6 +58,7 @@ type GlobalChat = {
   trainingFacts?: React.RefObject<import("@/lib/platform/personalCardAssistantContract").TrainingScreenFacts | null>;
   translationLanguage: string | null;
   context: import("./GlobalAssistantContext").GlobalAssistantContext | null;
+  onOpenFeedback?: (text: string) => void;
   onEditTraining?: (trainingId: string) => void;
   onPrepareTraining?: (collection: CreatedCollection, language: string) => void;
   onEditorDraft?: (draft: import("@/lib/platform/personalCardAssistantContract").AssistantEditorDraft, language: string, key:string) => void;
@@ -90,6 +91,7 @@ type Props = {
 type Exchange = {
   question: string;
   entryId?: string | null;
+  exclusionTarget?: string;
   draftTarget?:string;
   contextLabel?: string;
   contextKey?: string;
@@ -173,6 +175,9 @@ function Conversation({
   };
   const screen = globalChat?.context;
   const draftTarget = screen?.draftSense && JSON.stringify([screen.draftSense.key,word,definition]);
+  const exclusionTarget = screen?.entryId && screen.cardTypeId && screen.onOpenExclusion
+    ? JSON.stringify([globalChat?.destinationLabel, screen.entryId, screen.cardTypeId, screen.presentationIdentity])
+    : undefined;
   const visibleTarget = screen?.cardSide === "front" ? [screen.exercise?.prompt]
     : screen?.cardSide === "back" && screen.exercise ? [screen.exercise.prompt, screen.exercise.answer]
     : screen?.entryId || screen?.draftSense
@@ -325,7 +330,7 @@ function Conversation({
             ]
           : [],
     );
-    setTurns((old) => [...old, { question, intent, attempt, entryId: screen?.entryId, draftTarget, contextLabel, contextKey }]);
+    setTurns((old) => [...old, { question, intent, attempt, entryId: screen?.entryId, exclusionTarget, draftTarget, contextLabel, contextKey }]);
     setAnchor(null);
     if (!retry) {
       setDraft("");
@@ -368,7 +373,8 @@ function Conversation({
             screenContext: screen?.entryId ? {
               entryId: screen.entryId, translation: screen.translation, translationLanguage: globalChat.translationLanguage,
               ordinal: screen.ordinal, examples: screen.examples?.slice(0, 12).map(text => text.slice(0, 1500)),
-              editable: screen.editable, cardSide: screen.cardSide,
+              editable: screen.editable, cardSide: screen.cardSide, cardTypeId: screen.cardTypeId,
+              canOpenExclusion: Boolean(exclusionTarget),
               exercise: screen.exercise && {prompt:screen.exercise.prompt.slice(0,1500), answer:screen.exercise.answer.slice(0,1500)},
             } : undefined,
             libraryScope: screen?.libraryScope,
@@ -429,6 +435,11 @@ function Conversation({
           i === old.length - 1 ? { ...turn, reply, trainingSource:reply.mode === "training" ? trainingSource : undefined, selectionLanguage: reply.editorDraft || reply.mode === "progress" || reply.mode === "collectionSearch" || reply.mode === "collectionAddition" ? languageCode : undefined, collectionSource: reply.mode === "collection" && !reply.outOfScope ? selection?.attempt?.attemptId : undefined } : turn,
         ),
       );
+      const currentChat = activeGlobalChat.current;
+      if (reply.appAction === "open_feedback" && currentChat?.active && !controller.signal.aborted &&
+          currentChat.destinationLabel === globalChat?.destinationLabel && currentChat.context?.entryId === screen?.entryId) {
+        currentChat.onOpenFeedback?.(reply.feedbackDraft ?? "");
+      }
       if (reply.editorDraft && activeGlobalChat.current?.active && !controller.signal.aborted) {
         activeGlobalChat.current.onEditorDraft?.(reply.editorDraft,languageCode,attemptId);
       }
@@ -634,6 +645,15 @@ function Conversation({
               operationId={turn.collectionSource!} entries={collectionSource.reply.sources} saved={collectionSource.createdCollection}
               onSaved={createdCollection => setTurns(old => old.map(item => item.attempt?.attemptId === turn.collectionSource
                 ? {...item, createdCollection} : item))} />}
+          {turn.reply.appAction === "exclude_meaning" && exclusionTarget && turn.exclusionTarget === exclusionTarget &&
+            <button type="button" className={s.inlineAction} onClick={() => {
+              onClose();
+              screen?.onOpenExclusion?.();
+            }}>{catalog.features.personalAssistant.excludeMeaningAction}</button>}
+          {turn.reply.appAction === "open_feedback" && globalChat?.onOpenFeedback &&
+            <button type="button" className={s.inlineAction} onClick={() => globalChat.onOpenFeedback?.(turn.reply!.feedbackDraft ?? "")}>
+              {catalog.features.personalAssistant.openFeedbackAction}
+            </button>}
           {globalChat?.onEditorDraft && turn.reply.editorDraft && turn.attempt && <AssistantDestinationCard
             icon={FilePenLine} title={turn.reply.editorDraft.word} action={t.openCardDraft}
             onClick={() => globalChat.onEditorDraft?.(turn.reply!.editorDraft!,resultLanguage,turn.attempt!.attemptId)} />}
