@@ -1,5 +1,4 @@
 "use client";
-import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import { localizedField, localizedSection } from "@/lib/i18n/catalog";
 
 import {VocabularyFilters,VocabularyFilterSummary} from "@/components/practice/vocabulary/VocabularyFilters";
@@ -211,7 +210,7 @@ export function ApprovedTrainingBuilder(p: Props) {
         : ratioLabel(p.draft.newReviewRatio);
   const materialMode = p.draft.materialMode ?? "collection";
   const sourceLoading = p.sourceLoading ?? (p.languagePending || p.dictionariesLoading);
-  const material = sourceLoading ? "" : p.draft.librarySelection?.labelId ? p.draft.librarySelection.labelName??(localizedField("trainingBuilderActions", "selectedLabel"))[p.interfaceLanguage] :
+  const material = p.draft.librarySelection?.labelId ? p.draft.librarySelection.labelName??(localizedField("trainingBuilderActions", "selectedLabel"))[p.interfaceLanguage] :
     materialMode === "all-dictionaries"
       ? c.allDictionaries
       : materialMode === "selected-dictionaries"
@@ -321,12 +320,13 @@ export function ApprovedTrainingBuilder(p: Props) {
                 onChange={p.onDraftChange}
                 disabled={p.languagePending || sourceLoading}
                 materialLoading={sourceLoading}
+                sourceSummary={material}
                 expanded={open.includes("source")}
-                renderSection={({ toolbar, content }) => (
+                renderSection={({ toolbar, content, summary }) => (
                   <BuilderSection
                     id={`${uid}-source`}
                     title={b.source}
-                    summary={sourceLoading && !open.includes("source") ? <DelayedReadNotice>{c.loadingDictionaries}</DelayedReadNotice> : material}
+                    summary={summary}
                     open={open.includes("source")}
                     onToggle={() => toggle("source")}
                     headerChoices={toolbar}

@@ -27,6 +27,7 @@ export function TrainingSourcePicker({
   renderSection,
   expanded = true,
   materialLoading = false,
+  sourceSummary = "",
 }: {
   languageCode?: string;
   locale: OnboardingLanguage;
@@ -41,10 +42,12 @@ export function TrainingSourcePicker({
   disabled?: boolean;
   expanded?: boolean;
   materialLoading?: boolean;
+  sourceSummary?: string;
   /** Keeps query, type and paging state here while the builder places the toolbar. */
   renderSection?: (parts: {
     toolbar: React.ReactNode;
     content: React.ReactNode;
+    summary: React.ReactNode;
   }) => React.ReactNode;
 }) {
   const [search, setSearch] = useState(false),
@@ -98,6 +101,28 @@ export function TrainingSourcePicker({
   const loading = materialLoading || labelLoading ||
     (scoped && eligibility.keys === undefined) ||
     (showCollections && remote.active && remote.status === "loading");
+  const viewKey = JSON.stringify([userId, locale, kind, query, search]);
+  const settledView = useRef<{
+    key: string;
+    language: string | undefined;
+    rows: typeof visible;
+    draft: typeof draft;
+    summary: string;
+  } | null>(null);
+  useLayoutEffect(() => {
+    if (!expanded || settledView.current?.key !== viewKey) settledView.current = null;
+    if (expanded && !loading) settledView.current = {key: viewKey, language: languageCode, rows: visible, draft, summary: sourceSummary};
+  });
+  // Keep the last committed presentation through the language and list reads.
+  const retained = loading && expanded && settledView.current?.key === viewKey &&
+    (materialLoading || settledView.current.language !== languageCode) ? settledView.current : null;
+  const displayedRows = loading ? retained?.rows ?? [] : visible;
+  const displayedDraft = retained?.draft ?? draft;
+  const controlsDisabled = disabled || retained !== null;
+  const loadingMessage = localizedField("sourcePicker", "loading")[locale];
+  const summary = loading
+    ? expanded ? retained?.summary : <DelayedReadNotice>{loadingMessage}</DelayedReadNotice>
+    : sourceSummary;
   const ownLabelError=kind!=='dictionary'&&kind!=='shared'&&ownLabelsEnabled&&ownLabels.error;
   const entryKey=entries.map(x=>`${x.value}:${x.label}`).join("|");
   useLayoutEffect(() => {
@@ -118,7 +143,7 @@ export function TrainingSourcePicker({
       ref={searchRef}
       label={labels[3]}
       className={s.searchAction}
-      disabled={disabled}
+      disabled={controlsDisabled}
       aria-expanded={search}
       aria-controls={searchId}
       onClick={() => {
@@ -131,7 +156,7 @@ export function TrainingSourcePicker({
       <Search size={16} aria-hidden="true" />
     </IconAction>
   );
-  const filters = <SourceTypeControl locale={locale} value={kind} onChange={setKind} disabled={disabled} showLabels={ownLabelsEnabled||sharedLabelsEnabled}/>;
+  const filters = <SourceTypeControl locale={locale} value={kind} onChange={setKind} disabled={controlsDisabled} showLabels={ownLabelsEnabled||sharedLabelsEnabled}/>;
   const content = (
     <div data-onboarding="source-picker" className={s.source}>
       <div
@@ -145,7 +170,7 @@ export function TrainingSourcePicker({
         <div>
           <input
           ref={inputRef}
-          disabled={disabled}
+          disabled={controlsDisabled}
           aria-label={labels[3]}
           placeholder={labels[3]}
           value={query}
@@ -163,20 +188,20 @@ export function TrainingSourcePicker({
       <div className={s.source_window}>
       {edges.top&&<button type="button" className={`${s.edge} ${s.edgeTop}`} aria-label={scrollLabel[0]} onClick={()=>listRef.current?.scrollBy({top:-180,behavior:"smooth"})}><ChevronUp size={14}/></button>}
       <div ref={listRef} className={s.source_list} aria-busy={loading} style={loading && settledListHeight.current ? {minHeight: settledListHeight.current} : undefined} onScroll={updateEdges}>
-        {loading && <DelayedReadNotice><p role="status">{localizedField("sourcePicker", "loading")[locale]}</p></DelayedReadNotice>}
-        {showCollections&&remote.active&&remote.status==='error'&&<button type="button" onClick={()=>void remote.retry()}>{localizedField("sourcePicker", "retry")[locale]}</button>}
-        {scoped && eligibility.keys === null && <button type="button" onClick={eligibility.retry}>{labelCopy.retry}</button>}
-        {ownLabelError&&<button type="button" onClick={()=>void ownLabels.refresh()}>{labelCopy.retry}</button>}
-        {sharedLabels.status==='error'&&<button type="button" onClick={()=>void sharedLabels.refresh()}>{labelCopy.retry}</button>}
-        {!loading && visible.map((x) => {
-          const active = x.kind==='label' ? draft.librarySelection?.labelId===x.value :
-            !draft.librarySelection?.labelId && (x.kind==='dictionary'
-              ? draft.materialMode==="all-dictionaries" ||
-                (draft.materialMode==="selected-dictionaries"&&draft.dictionaryIds?.includes(x.value))
-              : draft.materialMode==="collection"&&draft.listValue===x.value);
+        {loading && expanded && !retained?.rows.length && <DelayedReadNotice><p role="status">{loadingMessage}</p></DelayedReadNotice>}
+        {!loading&&showCollections&&remote.active&&remote.status==='error'&&<button type="button" onClick={()=>void remote.retry()}>{localizedField("sourcePicker", "retry")[locale]}</button>}
+        {!loading && scoped && eligibility.keys === null && <button type="button" onClick={eligibility.retry}>{labelCopy.retry}</button>}
+        {!loading&&ownLabelError&&<button type="button" onClick={()=>void ownLabels.refresh()}>{labelCopy.retry}</button>}
+        {!loading&&sharedLabels.status==='error'&&<button type="button" onClick={()=>void sharedLabels.refresh()}>{labelCopy.retry}</button>}
+        {displayedRows.map((x) => {
+          const active = x.kind==='label' ? displayedDraft.librarySelection?.labelId===x.value :
+            !displayedDraft.librarySelection?.labelId && (x.kind==='dictionary'
+              ? displayedDraft.materialMode==="all-dictionaries" ||
+                (displayedDraft.materialMode==="selected-dictionaries"&&displayedDraft.dictionaryIds?.includes(x.value))
+              : displayedDraft.materialMode==="collection"&&displayedDraft.listValue===x.value);
           return (
             <button
-              disabled={disabled||Boolean('disabled'in x&&x.disabled)}
+              disabled={disabled||loading||Boolean('disabled'in x&&x.disabled)}
               type="button"
               data-onboarding="source-option" data-source-value={x.value}
               key={x.kind + ":" + x.value}
@@ -210,12 +235,13 @@ export function TrainingSourcePicker({
         {!loading&&showCollections&&remote.active&&remote.page.nextCursor&&<button type="button" disabled={remote.more} onClick={()=>void remote.loadMore()}>{localizedField("sourcePicker", "more")[locale]}</button>}
         {!loading && (!scoped || eligibility.keys) && !visible.length && !labelLoading && !ownLabelError && sharedLabels.status!=='error' && !(showCollections&&remote.active&&(remote.status==='loading'||remote.status==='error'||remote.page.nextCursor)) && <p className={s.empty}>{labels[4]}</p>}
       </div>
+      {retained && retained.rows.length > 0 && <DelayedReadNotice><p role="status" className={s.loadingNotice}>{loadingMessage}</p></DelayedReadNotice>}
       {edges.bottom&&<button type="button" className={`${s.edge} ${s.edgeBottom}`} aria-label={scrollLabel[1]} onClick={()=>listRef.current?.scrollBy({top:180,behavior:"smooth"})}><ChevronDown size={14}/></button>}
       </div>
     </div>
   );
   const toolbar=<div className={s.source_toolbar}>{searchAction}{filters}</div>;
-  return renderSection ? renderSection({ toolbar, content }) : (
+  return renderSection ? renderSection({ toolbar, content, summary }) : (
     <>
       {toolbar}
       {content}
