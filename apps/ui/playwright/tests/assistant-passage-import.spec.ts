@@ -40,6 +40,12 @@ Source: YouTube
 ${lastSentence}` },
 ];
 const cases = [390, 1240].flatMap(width => sources.map(input => ({ ...input, width })));
+const revisedHeadword = "wielrijder";
+const sourceLabels = {
+  video: "aa100000-0000-4000-8000-000000000003",
+  subtitles: "aa100000-0000-4000-8000-000000000004",
+  youtube: "aa100000-0000-4000-8000-000000000005",
+};
 const revisedDefinition = "Iemand die zich met de fiets verplaatst.";
 
 for (const { width, source, question, importSource } of cases) {
@@ -61,7 +67,8 @@ for (const { width, source, question, importSource } of cases) {
         passageDrafts: candidates, importSource,
       } });
     });
-    await setupAuthenticatedTrainingAttributionPage(page, 0, {
+    const { requests } = await setupAuthenticatedTrainingAttributionPage(page, 0, {
+      newCollectionEntry: importSource ? { id: savedId, headword: revisedHeadword, definition: revisedDefinition } : undefined,
       userId, visualProfile: "answer", useUuidSessionId: true,
       settingsOverrides: { preferences: { onboardingCompleted: true, onboardingLanguage: "en" } },
     });
@@ -73,16 +80,19 @@ for (const { width, source, question, importSource } of cases) {
 
     const importedWords: string[] = [];
     const collectionReads: string[] = [];
+    const labelNames: (keyof typeof sourceLabels)[] = ["video", "subtitles"];
+    if (importSource?.platform) labelNames.push(importSource.platform);
+    const labelText = [getInterfaceCatalog("en").features.libraryOrganization.labels, ...labelNames].join(" · ");
     if (importSource) {
       await page.route("**/rpc/save_imported_personal_article_v1", route => {
         const body = route.request().postDataJSON();
         importedWords.push(body.p_headword);
         expect(body.p_senses[0]).toMatchObject({ definition: revisedDefinition,
           fields: [{ kind: "example", text: firstSentence }] });
-        expect(body.p_import).toMatchObject({ importId: expect.stringMatching(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i), source: "subtitles", name: collectionName });
+        expect(body.p_import).toMatchObject({ importId: expect.stringMatching(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i), itemKey: candidates[0].word, source: "subtitles", name: collectionName });
         expect(body.p_import.platform).toBe(importSource.platform);
         return route.fulfill({ json: { ids: [savedId], revision: "a".repeat(64),
-          importCollection: { id: collectionId, name: collectionName, labelIds: [] } } });
+          importCollection: { id: collectionId, name: collectionName, labelNames, labelIds: labelNames.map(name => sourceLabels[name]) } } });
       });
       await page.route("**/rpc/get_available_word_lists", route => {
         if (!importedWords.length || route.request().postDataJSON().p_list_type !== "user") return route.fallback();
@@ -119,9 +129,7 @@ for (const { width, source, question, importSource } of cases) {
       const name = chat.getByRole("textbox", { name: "Collection name", exact: true });
       if (importSource.title) await expect(name).toHaveValue(importSource.title);
       else await expect(name).not.toHaveValue("");
-      const tags = ["video", "subtitles", ...(importSource.platform ? [importSource.platform] : [])];
-      const labelsHeading = getInterfaceCatalog("en").features.libraryOrganization.labels;
-      await expect(chat.getByText([labelsHeading, ...tags].join(" · "), { exact: true })).toBeVisible();
+      await expect(chat.getByText(labelText, { exact: true })).toBeVisible();
     }
     const middle = chat.getByRole("checkbox", { name: "brug", exact: true });
     await middle.check();
@@ -175,13 +183,34 @@ for (const { width, source, question, importSource } of cases) {
     await expect(save).toBeEnabled();
     expect(importedWords).toEqual([]);
     if (importSource) {
+      await main.getByRole("button", { name: "Edit word", exact: true }).click();
+      const headword = main.getByRole("textbox", { name: "Edit word", exact: true });
+      await headword.fill(revisedHeadword);
+      await headword.blur();
       await save.click();
-      await expect.poll(() => importedWords).toEqual(["fietser"]);
+      await expect.poll(() => importedWords).toEqual([revisedHeadword]);
+      await expect(main.getByText(labelText, { exact: true })).toBeVisible();
       const openCollection = main.getByRole("button", { name: `Open collection · ${collectionName}`, exact: true });
       await openCollection.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath("saved-in-collection.png") });
       await openCollection.click();
       await expect.poll(() => collectionReads).toContain(collectionId);
+
+      // Reusing the same selection skips the saved word and keeps its sibling editable.
+      const trigger = page.locator('[data-tour="global-assistant"]:visible').last();
+      await trigger.click();
+      await open.click();
+      await expect(main.getByText(candidates[2].definition, { exact: true })).toBeVisible();
+      await expect(save).toBeVisible();
+
+      // Selecting only the saved candidate opens its existing entry by ID.
+      await trigger.click();
+      await chat.getByRole("checkbox", { name: "plein", exact: true }).uncheck();
+      const before = requests.projectionLookups.length;
+      await open.click();
+      await expect.poll(() => requests.projectionLookups.slice(before).map(request => request.entryId)).toContain(savedId);
+      await expect(save).not.toBeVisible();
+      expect(importedWords).toEqual([revisedHeadword]);
     }
     expect(questions).toEqual(source === "an article link" ? [unavailableQuestion, question] : [question]);
     expect(cardWrites).toEqual([]);
