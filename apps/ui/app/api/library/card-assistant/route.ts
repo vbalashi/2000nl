@@ -222,14 +222,17 @@ async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabas
   const lastFreeQuestion = !generalRequest && body.intent && body.intent !== "find-meaning" && body.intent !== "draft-from-search"
     ? history.filter(turn => turn.role === "user").at(-1)?.text
     : question;
-  const requestWords = lastFreeQuestion?.split(/\r?\n/).filter(line => !/^\s*>/.test(line)).join(" ") ?? "";
-  const russianRequest = /(?:^|[^\p{L}])(?:что|это|как|чем|чём|почему|можно|слово|значит|объясни|объясните|сравни|разница|разницу|предложи|помоги|напиши|составь|карточку|русском|расскажи|дай|хочу|пожалуйста|подскажи|добавь|переведи)(?=$|[^\p{L}])/iu;
+  const requestWords = (lastFreeQuestion ?? "").split(/\r?\n/).filter(line => !/^\s*>/.test(line)).join(" ")
+    .replace(/«[^»]*»|“[^”]*”|„[^“]*“|"[^"]*"|`[^`]*`|(?<![\p{L}\p{N}])'[^']+'(?![\p{L}\p{N}])/gu, " ").trim();
+  const russianRequest = /(?:^|[^\p{L}])(?:что|это|как|чем|чём|почему|можно|найди|значения|слово|значит|объясни|объясните|сравни|разница|разницу|предложи|помоги|напиши|составь|карточку|русском|расскажи|дай|хочу|пожалуйста|подскажи|добавь|переведи)(?=$|[^\p{L}])/iu;
   const replyLocale = /[іїєґ]/iu.test(requestWords) ? "uk"
     : russianRequest.test(requestWords) || (locale === "ru" && /\p{Script=Cyrillic}/u.test(requestWords)) ? "ru"
+    : /^(?:wat|waarom|welke|hoe|zoek|toon|kun je|kunt u)\b/iu.test(requestWords) ? "nl"
     : generalRequest && /^(?:what|why|how|where|which|could you|can you|please)\b/i.test(requestWords.trim()) ? "en"
     : undefined;
   const replyLanguageHint = replyLocale === "ru" ? "Russian (ru)"
-    : replyLocale === "uk" ? "Ukrainian (uk)" : replyLocale === "en" ? "English (en)" : undefined;
+    : replyLocale === "uk" ? "Ukrainian (uk)" : replyLocale === "en" ? "English (en)"
+    : replyLocale === "nl" ? "Dutch (nl)" : undefined;
   const labels = assistantLabels(replyLocale ?? locale),
     config = loadTranslationConfigFromEnv(),
     apiKey = config.apiKeys.openai;
@@ -442,7 +445,7 @@ For a global chat follow-up rejecting the offered meanings, stay in the conversa
 For intent draft-in-editor or draft-from-search, use the meaning discussed in this conversation to prepare a new card. For a new card return cardDraft:true, with one headword (omit it if the editor already has one), one definition, at least one example, and one partOfSpeech using ${VOCABULARY_PARTS.map(part => part.code).join(", ")} or expression for a phrase, idiom or proverb. Include {kind:"nounArticle",text:"de"} or {kind:"nounArticle",text:"het"} for a Dutch noun, in a separate field. The noun headword is the lemma without its leading article. If the intended meaning is materially ambiguous or there is too little meaningful input to tell, set needsClarification:true, ask one focused question about what is missing, and leave suggestions empty. If only part of the request is unrelated, help with the vocabulary part. Leave suggestions empty for pure explanation or comparison.
 For explicit intent example, partOfSpeech, or nounArticle, use the current card as context. Add an example for intent example. Whenever you propose a Dutch noun or classify a Dutch card as a noun, return its nounArticle alongside it, including on partial or targeted proposals. Use the existing article only if it still fits the noun and sense.
 An example can replace an existing example only if the learner identifies that example by number, quotes its current text, or otherwise clearly points to it. If the learner dictates or quotes a new sentence for correction and that sentence is not already on the card, suggest the corrected sentence as a new example. Never set replaceExample just because the card has only one existing example.
-Use the request language (learning language) in the card fields. Use replyLanguageHint and interfaceLanguage only for the conversation. Label literal or unverified adaptations of foreign expressions in the message. Dictionary hits are evidence. If the learner wants a usable card and the available hits do not fit, explain that briefly and provide a personal draft when the intended meaning is clear. For a search response include matches with the IDs of verified relevant entries only.
+Use the request language (learning language) in the card fields. Write the conversational message in replyLanguageHint when present, even when interfaceLanguage differs. Otherwise follow the language of the latest learner request, falling back to interfaceLanguage if unclear. Label literal or unverified adaptations of foreign expressions in the message. Dictionary hits are evidence. If the learner wants a usable card and the available hits do not fit, explain that briefly and provide a personal draft when the intended meaning is clear. For a search response include matches with the IDs of verified relevant entries only.
 `,
     },
     ...history.map((t) => ({ role: t.role, content: t.text })),

@@ -310,6 +310,9 @@ it.each([
   ["> zin hebben\n\nВ чём разница?", "Russian (ru)"],
   ["Составь карточку для deurbel.", "Russian (ru)"],
   ["Що означає deurbel?", "Ukrainian (uk)"],
+  ["Найди все значения слова bank, связанные только с мебелью.", "Russian (ru)"],
+  ["Wat betekent «найди все значения слова»?", "Dutch (nl)"],
+  ["Знайди всі значення слова “найди”.", "Ukrainian (uk)"],
 ])("keeps conversational language separate from Dutch card fields (%s)", async (question, replyLanguageHint) => {
   const provider = vi.fn().mockResolvedValue(Response.json({
     choices: [{ message: { content: JSON.stringify({ message: "Which meaning?", needsClarification: true,
