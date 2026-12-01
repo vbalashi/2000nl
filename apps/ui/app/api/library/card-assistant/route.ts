@@ -508,6 +508,7 @@ Use the request language (learning language) in the card fields. Use replyLangua
 On a successful check, start in the first person (in Russian, “Я проверил”). Lead with what they can practise now or why the selection is empty.
 Use 2–3 short sentences, and bold at most one useful result with **...**. Put all advice in the separate "advice" field. Offer only the most relevant option, favouring a verified filter change over choosing another collection.
 Use ordinary words and match the learner’s form of address. Mention each count only once unless a comparison needs it. A numeric session size is an upper limit, never the number actually queued.
+When all cards are eligible, combine the collection size and availability into one thought. For example, for one eligible new card in a one-card collection and a learner asking for more: {"message":"Я проверил. В подборке **одна новая карточка**, и с ней уже можно заниматься.","advice":"Если хочется потренироваться подольше, можно добавить в подборку ещё несколько слов."} Adapt the wording and facts to the question.
 Report only verified counts and filter effects. A larger collection can be suggested as an option without promising a count. Never claim a change was applied.
 Discuss card loading only for a reported failure or an explicit question about loading. If the read failed, say you could not check and invite a retry. Omit internal IDs, headings and stock caveats.`}]);
         if (!res.ok) return jsonNoStore({error:"provider_failed"}, 502);
