@@ -2389,7 +2389,7 @@
       "collectionDefaultName": "Zum Üben",
       "collectionCreated": "Die Sammlung „{name}“ wurde erstellt.",
       "trainingPreview": "Prüfe die Einstellungen im Editor und speichere das Training.",
-      "trainingRedirect": "Diese Trainingsaktion ist im Chat nicht verfügbar. Öffne den Bereich Training, um deine Einstellungen zu prüfen.",
+      "trainingRedirect": "Diese Trainingsaktion ist im Chat nicht verfügbar. Öffne den Bereich „Üben“, um deine Einstellungen zu prüfen.",
       "collectionAddPreview": "Prüfe die Bedeutungen, bevor du sie zu einer Sammlung hinzufügst.",
       "collectionAddEstimated": "Der Assistent schätzt diese niederländischen Wörter auf Niveau A2.",
       "collectionAddReceipt": "Hinzugefügt: {added} · Bereits in der Sammlung: {existing}",

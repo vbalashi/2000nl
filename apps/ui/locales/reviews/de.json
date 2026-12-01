@@ -2171,7 +2171,7 @@
   "features.personalAssistant.collectionDefaultName": {"source":"To practise","translationHash":"c272bfc73aa7623ec9113f2156bd29cdd2215f580a26898b30674ed90f47f6f1"},
   "features.personalAssistant.collectionCreated": {"source":"Created collection “{name}”.","translationHash":"b66c87e3e0cb810d2a2fc1ea879c5d99c1f387b186c639328114be7d7f5a720b"},
   "features.personalAssistant.trainingPreview": {"source":"Review the settings in the editor and save the training.","translationHash":"57062328e06edf87b264fe3e98241c72680a6b12fc6a392e8765d5ba5a425907"},
-  "features.personalAssistant.trainingRedirect": {"source":"This training action is unavailable in chat. Open Training to review your settings.","translationHash":"a782e897dcb0b31d36619145b9bf795ae38906aa4618dfa3974ee916a4e20778"},
+  "features.personalAssistant.trainingRedirect": {"source":"This training action is unavailable in chat. Open Training to review your settings.","translationHash":"8828dcb44b3007944d258cec3564f59231ff7436d8b4a4391f752029a7409f74"},
   "features.personalAssistant.collectionAddPreview": {"source":"Review the meanings before adding them to a collection.","translationHash":"fe35db1516da07f0b4994a54e42dd73fd0c2f965644d3f9d5661a56275a2f787"},
   "features.personalAssistant.collectionAddEstimated": {"source":"A2 is the assistant’s estimate for these Dutch words.","translationHash":"b8edd3fe24980cdd30c78edf05112bafdd8479edd16497dedc89abd3f6dbbbfd"},
   "features.personalAssistant.collectionAddReceipt": {"source":"Added {added} · Already in the collection {existing}","translationHash":"d9a2178c8fadf3ebd2356596866b119106ff93026f24b245812c9554d575eb14"},

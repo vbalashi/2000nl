@@ -2424,7 +2424,7 @@
       "openFeedbackAction": "Ouvrir le formulaire de commentaires",
       "excludeMeaningGuide": "Vous pouvez vérifier l’exclusion de ce sens avant de la confirmer.",
       "openFeedbackGuide": "Vous pouvez relire vos commentaires dans le formulaire avant de les envoyer.",
-      "appExcludeGuide": "Dans la bibliothèque, ouvrez le menu d’actions du sens voulu. Choisissez « {single} » pour le sens de traduction actuel ou « {both} » pour les deux. Pendant un entraînement ordinaire de vocabulaire, vous pouvez choisir les sens de traduction avant d’appuyer sur Suivant.",
+      "appExcludeGuide": "Dans la bibliothèque, ouvrez le menu d’actions du sens voulu. Choisissez « {single} » pour la direction de traduction actuelle ou « {both} » pour les deux directions. Pendant un entraînement ordinaire de vocabulaire, vous pouvez choisir les directions de traduction avant d’appuyer sur Suivant.",
       "appFeedbackGuide": "Je peux vous aider à rédiger un signalement ici. La discussion ne l’envoie pas et ne crée pas de ticket. Pour signaler un problème lié à un sens précis, ouvrez son menu d’actions dans la bibliothèque et choisissez « {action} ».",
       "dictionaryMatches": "Choisissez un dictionnaire à ouvrir dans la bibliothèque.",
       "dictionaryEmpty": "Aucun dictionnaire correspondant n’est disponible dans votre langue d’apprentissage actuelle.",
