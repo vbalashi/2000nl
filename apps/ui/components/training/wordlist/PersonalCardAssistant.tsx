@@ -232,7 +232,7 @@ function Conversation({
   }, [draft]);
   const ask = async (value: string, intent?: string, retry = false) => {
     const question = value.trim();
-    if (!question || request.current || mic.status !== "idle") return;
+    if (!question || screen?.pendingMeaning || request.current || mic.status !== "idle") return;
     if (free?.aiRepliesRemaining === 0) {
       openPremium();
       return;
@@ -609,8 +609,8 @@ function Conversation({
           <IconAction data-card-header-close label={t.close} onClick={onClose}><X size={17} /></IconAction>
         </div>
       </header>
-      <p className={s.context}>
-        {globalChat ? contextLabel : discovery ? [word,discovery.scope].filter(Boolean).join(" · ") : <>{word || t.word} · {t.sense} {ordinal} · {definition || t.noDef}</>}
+      <p className={s.context} role={globalChat ? "status" : undefined}>
+        {screen?.pendingMeaning ? catalog.senseCard.details.loading : globalChat ? contextLabel : discovery ? [word,discovery.scope].filter(Boolean).join(" · ") : <>{word || t.word} · {t.sense} {ordinal} · {definition || t.noDef}</>}
       </p>
       {globalChat?.actions}
       {!globalChat && !discovery && <details className={s.articleContext}>
@@ -739,7 +739,7 @@ function Conversation({
           onRecord={() => free?.dictationsRemaining === 0 ? openPremium("dictation") : void mic.toggle()}
           send={{
             label: t.send,
-            disabled: pending || (!draft.trim() && free?.aiRepliesRemaining !== 0),
+            disabled: pending || screen?.pendingMeaning || (!draft.trim() && free?.aiRepliesRemaining !== 0),
             onClick: () => { if (free?.aiRepliesRemaining === 0 && !draft.trim()) openPremium(); },
           }}
           leadingAction={(

@@ -341,3 +341,36 @@ it("keeps a clarification actionable without pushing an unconfirmed draft", asyn
   expect(screen.queryByRole("button", { name: "Suggest a card for the meaning we discussed" })).toBeNull();
   expect(composer).toBeEnabled();
 });
+
+it("keeps a follow-up unsent until the newly selected meaning is ready", async () => {
+  const request = vi.fn(async (_init: RequestInit) => Response.json({
+    mode: "provider", message: "About the new meaning.", suggestions: [],
+  }));
+  const common = {
+    word:"bank", definition:"", languageCode:"nl", interfaceLanguage:"en", senseKey:"nl", ordinal:1,
+    onClose: vi.fn(), onApply: vi.fn(), requestReply: request,
+  };
+  const chat = {
+    active: true, destinationLabel:"Library", translationLanguage:"en", onSelect:vi.fn(),
+    context: {
+      query:"bank",scope:"All",word:"bank",languageCode:"nl",definition:"",ordinal:null,translation:null,
+      entryId:null, pendingMeaning:true, searchCategory:"headwords" as const,libraryScope:{dictionaryIds:null},
+    },
+  };
+  const view = render(<PersonalCardAssistant {...common} globalChat={chat}/>);
+  const composer = screen.getByRole("textbox", {name:"Message to the assistant"});
+  fireEvent.change(composer, {target:{value:"How do I use this word?"}});
+  expect(screen.getByText("Loading details…")).toBeVisible();
+  expect(screen.getByRole("button", {name:"Send"})).toBeDisabled();
+  fireEvent.keyDown(composer, {key:"Enter"});
+  fireEvent.submit(composer.closest("form")!);
+  expect(request).not.toHaveBeenCalled();
+  expect(composer).toHaveValue("How do I use this word?");
+  const context = {...chat.context, pendingMeaning:false, entryId:"new-entry", definition:"een zitmeubel"};
+  view.rerender(<PersonalCardAssistant {...common} definition={context.definition} globalChat={{...chat,context}}/>);
+  fireEvent.keyDown(composer, {key:"Enter"});
+  await waitFor(() => expect(request).toHaveBeenCalledOnce());
+  expect(JSON.parse(String(request.mock.calls[0][0].body))).toMatchObject({
+    definition:"een zitmeubel",screenContext:{entryId:"new-entry"},
+  });
+});

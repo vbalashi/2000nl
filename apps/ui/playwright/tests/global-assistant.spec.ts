@@ -45,7 +45,10 @@ for (const width of [1240, 390]) {
       userId, visualProfile: "answer",
       settingsOverrides: { preferences: { onboardingCompleted: true, onboardingLanguage: "en" } },
     });
+    let releaseArticle: (() => void) | undefined;
+    let pendingRead: Promise<void> | undefined;
     async function lookup(route: Route) {
+      if (pendingRead) await pendingRead;
       const body = route.request().postDataJSON();
       return route.fulfill({ json: {
         contractVersion: "platform-lookup-v2", query: body.query ?? "", request: { contentLanguageCode: body.contentLanguageCode ?? body.languageCode, translationTargetLanguageCode: body.translationTargetLanguageCode ?? null, cardTypeId: "word-to-definition", intent: "dictionary-lookup" },
@@ -74,7 +77,22 @@ for (const width of [1240, 390]) {
     }
     await ask("Find two meanings of bank");
     async function selectMeaning(index: number) {
+      const checkPending = width > 700 && index === 1;
+      if (checkPending) pendingRead = new Promise(resolve => { releaseArticle = resolve; });
       await panel.getByRole("button", { name: "bank", exact: true }).nth(index).click();
+      if (checkPending) {
+        try {
+          await expect(panel.getByRole("status").filter({ hasText: /loading/i })).toBeVisible();
+          await composer.fill("What is the translation here?");
+          await expect(panel.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
+          await composer.press("Enter");
+          await expect(composer).toHaveValue("What is the translation here?");
+          expect(questions).toHaveLength(1);
+        } finally {
+          releaseArticle?.();
+          pendingRead = undefined;
+        }
+      }
       if (width <= 700) {
         await expect(page.getByTestId("library-sense-card-group")).toBeVisible();
         await trigger.click();
@@ -90,20 +108,20 @@ for (const width of [1240, 390]) {
     await expect(addReply).toHaveCount(0);
     await ask("And what does it mean here?");
     expect(questions.at(-1)).toMatchObject({ definition: sourceHits[0].definition, screenContext: { entryId: seatId, ordinal: 1, translation: furnitureEntry.translation?.text } });
-    if (process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED !== "true") {
+    if (process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED === "true") {
+      await panel.locator("[data-global-note]").click();
+      const editor = panel.locator("[data-own-note-editor]");
+      const text = "A bank can be a piece of furniture.";
+      await editor.getByRole("textbox").fill(text);
+      await editor.getByRole("button", { name: "Save", exact: true }).click();
+      await expect.poll(() => notes.get(seatId)?.notes).toBe(text);
+      expect(notes.has(bankId)).toBe(false);
+      await expect(editor).toHaveCount(0);
+      await panel.locator("[data-global-note]").click();
+      await expect(editor.getByRole("textbox")).toHaveValue(text);
+    } else {
       await expect(panel.locator("[data-global-note]")).toHaveCount(0);
-      return;
     }
-    await panel.locator("[data-global-note]").click();
-    const editor = panel.locator("[data-own-note-editor]");
-    const text = "A bank can be a piece of furniture.";
-    await editor.getByRole("textbox").fill(text);
-    await editor.getByRole("button", { name: "Save", exact: true }).click();
-    await expect.poll(() => notes.get(seatId)?.notes).toBe(text);
-    expect(notes.has(bankId)).toBe(false);
-    await expect(editor).toHaveCount(0);
-    await panel.locator("[data-global-note]").click();
-    await expect(editor.getByRole("textbox")).toHaveValue(text);
     await trigger.click();
     await page.getByRole("button", { name: "Statistics", exact: true }).click();
     await trigger.click();

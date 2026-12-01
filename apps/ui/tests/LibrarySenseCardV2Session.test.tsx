@@ -474,6 +474,26 @@ describe("LibrarySenseCardV2Session", () => {
     expect(publish).toHaveBeenLastCalledWith(null);
   });
 
+  test("retains verified assistant meaning during same-article hydration but clears it while another article loads", async () => {
+    const publish = vi.fn();
+    const card = (entryId: string, initialGroup?: PlatformHeadwordGroupV2) => (
+      <LibraryAssistantMeaning.Provider value={publish}>
+        <LibrarySenseCardV2Session entryId={entryId} initialGroup={initialGroup}
+          headword="bank" contentLanguageCode="nl" translationTargetLanguageCode="en" interfaceLanguage="en" />
+      </LibraryAssistantMeaning.Provider>
+    );
+    const view = render(card(financeEntry.entryId));
+    await waitFor(() => expect(publish.mock.lastCall?.[0]?.meaning?.entryId).toBe(financeEntry.entryId));
+    const refresh = deferred<PlatformHeadwordGroupV2>();
+    fetchGroup.mockReturnValue(refresh.promise);
+    view.rerender(card(financeEntry.entryId, multiSenseBankGroup));
+    expect(publish.mock.lastCall?.[0]?.meaning?.entryId).toBe(financeEntry.entryId);
+    view.rerender(card(furnitureEntry.entryId));
+    expect(publish.mock.lastCall?.[0]?.meaning).toBeFalsy();
+    await act(() => refresh.resolve(multiSenseBankGroup));
+    expect(publish.mock.lastCall?.[0]?.meaning?.entryId).toBe(furnitureEntry.entryId);
+  });
+
   test("accepted grade with failed refresh blocks stale actions and Retry only reads",async()=>{
     fetchGroup.mockResolvedValueOnce(multiSenseBankGroup).mockRejectedValueOnce(new Error("offline")).mockResolvedValue(multiSenseBankGroup);
     render(<LibrarySenseCardV2Session entryId={furnitureEntry.entryId} headword="bank" contentLanguageCode="nl" translationTargetLanguageCode={null} interfaceLanguage="en"/>);

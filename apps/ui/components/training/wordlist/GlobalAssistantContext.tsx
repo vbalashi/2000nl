@@ -16,6 +16,7 @@ export type AssistantMeaning = {
 
 export type GlobalAssistantContext = Omit<AssistantMeaning, "entryId"> & {
   entryId: string | null;
+  pendingMeaning?: boolean;
   query: string;
   scope: string;
   searchCategory: DictionarySearchCategory;
@@ -47,6 +48,12 @@ export function usePublishLibraryAssistantContext(context: GlobalAssistantContex
 }
 
 // The article owns the active sense, which may change without selecting another search result.
+export type AssistantArticleSelection = {
+  articleId: string;
+  userId?: string;
+  meaning: AssistantMeaning | null;
+};
+
 export const LibraryAssistantMeaning = React.createContext<
-  ((value: { articleId: string; userId?: string; meaning: AssistantMeaning } | null) => void) | null
+  ((value: AssistantArticleSelection | null) => void) | null
 >(null);

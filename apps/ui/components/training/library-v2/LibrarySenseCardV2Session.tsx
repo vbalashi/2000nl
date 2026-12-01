@@ -518,8 +518,25 @@ function SenseCardV2Session({
 
   const publishMeaning = React.useContext(LibraryAssistantMeaning);
   const selectedMeaning = model?.meanings.find(meaning => meaning.entryId === activeMeaningId);
+  const verifiedSelection = React.useRef<string | null>(null);
+  const selectionKey = JSON.stringify([detailIdentity, activeMeaningId]);
+  React.useLayoutEffect(() => () => {
+    verifiedSelection.current = null;
+    publishMeaning?.(null);
+  }, [publishMeaning]);
   React.useLayoutEffect(() => {
-    if (!publishMeaning || context !== "library" || !model || !selectedMeaning || lookupError || loading) return;
+    if (!publishMeaning || context !== "library") return;
+    if (lookupError || (!loading && !selectedMeaning)) {
+      verifiedSelection.current = null;
+      publishMeaning({ articleId: entryId, userId, meaning: null });
+      return;
+    }
+    if (loading || !model || !selectedMeaning) {
+      // A same-sense refresh can briefly replace an authorized group with its initial seed.
+      if (verifiedSelection.current !== selectionKey) publishMeaning(null);
+      return;
+    }
+    verifiedSelection.current = selectionKey;
     publishMeaning({
       articleId: entryId,
       userId,
@@ -534,8 +551,7 @@ function SenseCardV2Session({
         onNoteSaved: () => { void refreshCard({ changed: true }); },
       },
     });
-    return () => publishMeaning(null);
-  }, [publishMeaning, context, model, selectedMeaning, lookupError, loading, entryId, userId, group, contentLanguageCode, refreshCard]);
+  }, [publishMeaning, context, model, selectedMeaning, lookupError, loading, entryId, userId, group, contentLanguageCode, refreshCard, selectionKey]);
 
   const flushCollectionHints = useUserEventHints(userId, ["collections.changed","notes.changed"], (actualChange = true) => {
     // Revoke old shared note authority before an invalidation can wait behind a read.

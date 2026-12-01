@@ -2,7 +2,7 @@
 import {
   LibraryAssistantMeaning,
   usePublishLibraryAssistantContext,
-  type AssistantMeaning,
+  type AssistantArticleSelection,
 } from "./GlobalAssistantContext";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import {ActionButton} from "@/components/practice/ui/ActionButton";
@@ -742,17 +742,18 @@ export function DictionarySearchTab({
     </div>
   </div>;
   const closeDiscovery = () => {setDiscoveryKey(null);updateSearchState({mobileDetailOpen:false});};
-  const [assistantArticle, setAssistantArticle] = useState<{
-    articleId: string; userId?: string; meaning: AssistantMeaning;
-  } | null>(null);
+  const [assistantArticle, setAssistantArticle] = useState<AssistantArticleSelection | null>(null);
   const showingMeaning = open && !discoveryOpen && !personalEditing &&
     !presentation?.organizerOpen && (!mobile || mobileDetailOpen);
-  const activeMeaning = showingMeaning && assistantArticle?.userId === userId &&
-    assistantArticle?.articleId === detailSelection?.entryId ? assistantArticle?.meaning : null;
+  const selectedArticle = showingMeaning && assistantArticle?.userId === userId &&
+    assistantArticle?.articleId === detailSelection?.entryId ? assistantArticle : null;
+  const activeMeaning = selectedArticle?.meaning;
+  const pendingMeaning = Boolean(showingMeaning && detailSelection && !selectedArticle);
   const assistantContext = useMemo(() => open ? {
     query,
     scope: resultScopeLabel,
     searchCategory: category,
+    pendingMeaning,
     libraryScope: {
       dictionaryIds: !categoryMaterial && dictionaryId ? [dictionaryId] : null,
       material: categoryMaterial,
@@ -766,7 +767,7 @@ export function DictionarySearchTab({
     ordinal: null,
     ...activeMeaning,
   } : null, [open, query, resultScopeLabel, category, categoryMaterial, dictionaryId,
-    searchState.entryFilters, searchLanguage, activeMeaning]);
+    searchState.entryFilters, searchLanguage, activeMeaning, pendingMeaning]);
   usePublishLibraryAssistantContext(assistantContext);
   const discoveryPanel = discoveryOpen && chatContext && <PersonalCardAssistant key={chatContext.id} senseKey={chatContext.id}
     userId={userId}
