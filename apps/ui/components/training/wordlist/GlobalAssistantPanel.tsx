@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { OwnNoteEditor } from "@/components/library/notes/OwnNoteEditor";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
@@ -34,7 +34,7 @@ function AccountChat({
   const { allowances, refresh } = useAssistantAccess(userId, active);
   const [session] = useState<AssistantSession>(() => new Map());
   const entryId = context?.entryId;
-  const [note, setNote] = useState<{entryId: string; text: string} | null>(null);
+  const [note, setNote] = useState<{entryId: string; text: string; key: string; automatic: boolean} | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [previousEntry, setPreviousEntry] = useState(entryId);
   if (previousEntry !== entryId) {
@@ -46,34 +46,37 @@ function AccountChat({
   const catalog = getInterfaceCatalog(interfaceLanguage);
   const language = context?.languageCode || languageCode;
   const notesEnabled = process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED === "true";
-  function openNote(id: string, text: string) {
-    if (id !== entryId || note) return;
+  const currentEntry = useRef(entryId);
+  currentEntry.current = entryId;
+  function openNote(id: string, text: string, key: string, automatic = false) {
+    if (id !== currentEntry.current) return;
     setSaved(null);
-    setNote({ entryId: id, text });
+    setNote(previous => previous?.entryId === id ? previous : { entryId: id, text, key, automatic });
   }
 
-  let actions: React.ReactNode = null;
-  if (notesEnabled && entryId) {
-    actions = note?.entryId === entryId ? (
+  function noteEditor(key: string) {
+    if (!notesEnabled || !entryId || note?.entryId !== entryId || note.key !== key) {
+      return saved === key && <p role="status">{catalog.features.personalCard.saved}</p>;
+    }
+    return (
       <div className={s.globalNote}>
         <OwnNoteEditor key={entryId} userId={userId} entryId={entryId} locale={interfaceLanguage}
-          appendText={note.text}
+          appendText={note.text} autoFocus={!note.automatic}
           onClose={() => setNote(null)}
           onSaved={() => {
-            context.onNoteSaved?.();
-            setSaved(entryId);
+            context?.onNoteSaved?.();
+            setSaved(key);
             setNote(null);
           }} />
       </div>
-    ) : (
-      <div>
-        <button type="button" className={s.inlineAction} data-global-note onClick={() => openNote(entryId, "")}>
-          {catalog.features.personalNote.title}
-        </button>
-        {saved === entryId && <span role="status">{catalog.features.personalCard.saved}</span>}
-      </div>
     );
   }
+  const actions = notesEnabled && entryId && (
+    <button type="button" className={s.inlineAction} data-global-note disabled={Boolean(note)}
+      onClick={() => openNote(entryId, "", "manual")}>
+      {catalog.features.personalNote.title}
+    </button>
+  );
   return (
     <PersonalCardAssistant
       senseKey={language} session={session} word={entryId ? context.word : context?.query ?? ""}
@@ -82,7 +85,8 @@ function AccountChat({
       globalChat={{
         active, context, destinationLabel, translationLanguage, actions,
         onSelect: hit => onSelect(hit, language),
-        onNote: notesEnabled && !note ? openNote : undefined,
+        onNote: notesEnabled ? openNote : undefined,
+        noteEditor, noteOpen: Boolean(note),
       }}
       onApply={() => {}} onClose={onClose} />
   );

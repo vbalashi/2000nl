@@ -49,7 +49,9 @@ type GlobalChat = {
   translationLanguage: string | null;
   context: import("./GlobalAssistantContext").GlobalAssistantContext | null;
   onSelect: (hit: SourceHit) => void;
-  onNote?: (entryId: string, text: string) => void;
+  onNote?: (entryId: string, text: string, key: string, automatic?: boolean) => void;
+  noteEditor?: (key: string) => React.ReactNode;
+  noteOpen?: boolean;
   actions?: React.ReactNode;
 };
 type Props = {
@@ -97,7 +99,7 @@ function reportBrowserFailure(headers: Headers, turn: Pick<Exchange, "attempt" |
 }
 export type AssistantSnapshot = {turns:Exchange[];draft:string;intent?:string;searchTurnCount?:number};
 export type AssistantSession = Map<string,AssistantSnapshot>;
-function AssistantMessage({ message, terms }: { message: string; terms: string[] }) {
+function AssistantMessage({ message, terms, className }: { message: string; terms: string[]; className?: string }) {
   const keyTerms = [...new Set(terms)]
     .filter(Boolean)
     .sort((left, right) => right.length - left.length)
@@ -107,7 +109,7 @@ function AssistantMessage({ message, terms }: { message: string; terms: string[]
     ? "|(?<![\\p{L}\\p{N}])(?:" + keyTerms.join("|") + ")(?![\\p{L}\\p{N}])"
     : "";
   const spans = message.split(new RegExp("(" + emphasis + lexical + ")", "giu"));
-  return <p>{spans.map((text, index) => index % 2
+  return <p className={className}>{spans.map((text, index) => index % 2
     ? <strong className={s.keyword} key={index}>{text.startsWith("**") ? text.slice(2, -2) : text}</strong>
     : text)}</p>;
 }
@@ -146,6 +148,7 @@ function Conversation({
   const contextLabel = visibleTarget.filter(Boolean).join(" · ") || globalChat?.destinationLabel;
   const contextKey = globalChat ? JSON.stringify([globalChat.destinationLabel, globalChat.translationLanguage, screen ?? null]) : undefined;
   const openSource = globalChat?.onSelect ?? discovery?.onSelect;
+  const isGlobal = Boolean(globalChat);
   const restored = discovery?.chat ?? session?.get(senseKey);
   const free = allowances?.premium === false ? allowances : null;
   const discoveryPrompt = discovery?.startSearch && word ? recovery.prompt + " «" + word + "»" : null;
@@ -183,6 +186,8 @@ function Conversation({
     composer = useRef<HTMLTextAreaElement>(null);
   const request = useRef<AbortController | null>(null),
     follow = useRef(true);
+  const questionAnchor = useRef<HTMLDivElement>(null);
+  const scrollToQuestion = useRef(false);
   const searchStorageKey = discovery?.storageKey;
   const searchChat = discovery?.chat;
   useEffect(() => {
@@ -220,9 +225,15 @@ function Conversation({
   }, []);
   useEffect(() => {
     const h = history.current;
-    if (h && follow.current) h.scrollTop = h.scrollHeight;
+    if (h && scrollToQuestion.current && questionAnchor.current) {
+      scrollToQuestion.current = false;
+      const top = h.scrollTop + questionAnchor.current.getBoundingClientRect().top - h.getBoundingClientRect().top;
+      h.scrollTo?.({ top, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    } else if (h && !isGlobal && follow.current) {
+      h.scrollTop = h.scrollHeight;
+    }
     updateEdges();
-  }, [turns, pending]);
+  }, [turns, pending, isGlobal]);
   useEffect(() => {
     const input = composer.current;
     if (input) {
@@ -248,6 +259,7 @@ function Conversation({
     const controller = new AbortController();
     request.current = controller;
     follow.current = true;
+    scrollToQuestion.current = Boolean(globalChat);
     const conversation: AssistantTurn[] = turns.flatMap(
       (turn): AssistantTurn[] =>
         turn.reply
@@ -332,6 +344,9 @@ function Conversation({
         throw new Error("invalid_assistant_response");
       }
       responseUncertain = false;
+      if (screen?.entryId && typeof reply.noteDraft === "string" && reply.noteDraft.trim()) {
+        globalChat?.onNote?.(screen.entryId, reply.noteDraft, attemptId, true);
+      }
       onAllowancesChanged?.();
       setTurns((old) =>
         old.map((turn, i) =>
@@ -455,13 +470,22 @@ function Conversation({
     const draftWord = turn.reply?.suggestions.find(proposal => proposal.kind === "headword")?.text;
     const nounArticle = turn.reply?.suggestions.find(proposal => proposal.kind === "nounArticle")?.text;
     const displayedHeadword = nounArticle && draftWord ? nounArticle + " " + draftWord : draftWord;
+    const replySources = turn.reply?.sources ?? [];
+    const visibleSources = globalChat && turn.entryId && replySources.every(source => source.entryId === turn.entryId)
+      ? [] : replySources;
     const terms = [discovery ? "" : word, draftWord ?? "", ...(turn.reply?.sources ?? []).map(source => source.word)];
-    return <div key={i}>
+    const last = i === turns.length - 1;
+    const turnKey = turn.attempt?.attemptId ?? String(i);
+    const showContext = !globalChat || (turn.contextLabel !== contextLabel && turn.contextLabel !== turns[i - 1]?.contextLabel);
+    return <div key={i} ref={globalChat && last ? questionAnchor : undefined}
+      className={globalChat && last ? s.latestTurn : undefined}>
       {(!turn.attempt || turn.attempt.traceId !== turns[i - 1]?.attempt?.traceId) &&
-        <div>{turn.contextLabel && <small>{turn.contextLabel}</small>}<p className={s.bubble}>{turn.question}</p></div>}
+        <div>{showContext && turn.contextLabel && <small>{turn.contextLabel}</small>}<p className={s.bubble}>{turn.question}</p></div>}
+      {globalChat && last && pending && !turn.reply && !turn.error &&
+        <p role="status" className={s.preparing}>{t.waiting}</p>}
       {turn.reply && (
         <>
-          {turn.reply.mode !== "provider" && (
+          {(turn.reply.mode === "preview" || turn.reply.mode === "dictionary") && (
             <small>
               {turn.reply.mode === "preview"
                 ? t.demo
@@ -470,13 +494,18 @@ function Conversation({
                   : null}
             </small>
           )}
-          <AssistantMessage message={turn.reply.message} terms={terms} />
+          {(turn.reply.mode !== "note" || !globalChat?.onNote || turn.entryId !== screen?.entryId) &&
+            <AssistantMessage message={turn.reply.message} terms={terms} className={globalChat && last ? s.newAnswer : undefined} />}
           {globalChat?.onNote && turn.entryId && turn.entryId === screen?.entryId && !turn.reply.outOfScope &&
-            <button type="button" className={s.inlineAction} onClick={() => globalChat.onNote?.(turn.entryId!, turn.reply!.message)}>{catalog.features.personalNote.addReply}</button>}
-          {!!turn.reply.sources?.length && (
+            <button type="button" disabled={globalChat.noteOpen} className={s.inlineAction}
+              onClick={() => globalChat.onNote?.(turn.entryId!, turn.reply!.noteDraft ?? turn.reply!.message, turnKey)}>
+              {turn.reply.noteDraft ? catalog.features.personalNote.title : catalog.features.personalNote.addReply}
+            </button>}
+          {globalChat?.noteEditor?.(turnKey)}
+          {visibleSources.length > 0 && (
             <div className={s.sources}>
               <small>{t.sources}</small>
-              {turn.reply.sources.map((hit) => (
+              {visibleSources.map((hit) => (
                 <div key={hit.entryId}>
                   {openSource ? <button type="button" className={s.sourceLink} onClick={()=>openSource(hit)}>{hit.word}</button> : <strong>{hit.word}</strong>} · {hit.dictionary}
                   <p lang={languageCode}>{hit.definition}</p>
@@ -578,6 +607,7 @@ function Conversation({
           )}
         </>
       )}
+      {last && globalChat?.noteEditor?.("manual")}
     </div>;
   });
   return (
@@ -598,7 +628,7 @@ function Conversation({
         </h3>
         <div className={s.headerActions}>
           {(globalChat || discovery) && (turns.length > 0 || draft) && (
-            <button type="button" className={s.inlineAction} disabled={pending} onClick={() => {
+            <button type="button" className={s.inlineAction} disabled={pending || globalChat?.noteOpen} onClick={() => {
               setTurns([]);
               setDraft("");
               setDraftIntent(undefined);
@@ -661,7 +691,7 @@ function Conversation({
         )}
         <div
           ref={history}
-          className={s.history}
+          className={globalChat ? `${s.history} ${s.globalHistory}` : s.history}
           role="log"
           aria-label={t.title}
           tabIndex={0}
@@ -681,7 +711,8 @@ function Conversation({
               </details>
             )}
             {renderedTurns.slice(searchTurnCount)}
-            {pending && <p role="status">{t.waiting}</p>}
+            {!turns.length && globalChat?.noteEditor?.("manual")}
+            {!globalChat && pending && <p role="status">{t.waiting}</p>}
           </div>
         </div>
         {edges.bottom && (

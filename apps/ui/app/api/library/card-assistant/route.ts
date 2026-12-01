@@ -1,3 +1,4 @@
+import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import { parseLibrarySelection, EMPTY_LIBRARY_ENTRY_FILTERS } from "@/lib/platform/librarySearchScope";
 import { observeAssistantReply } from "@/lib/platform/assistantAttemptMonitoring";
 import { readAssistantPolicy } from "@/lib/platform/assistantPolicy";
@@ -30,6 +31,10 @@ const record = (value: unknown): Record<string, unknown> =>
     : {};
 function bounded(value: unknown, max: number) {
   return typeof value === "string" && value.length <= max ? value.trim() : null;
+}
+function explicitNoteText(question: string) {
+  const match = /^(?:(?:сохрани(?:те)?|добавь(?:те)?|запиши(?:те)?) в (?:мою )?заметку|(?:збережи|додай|запиши) (?:в|у|до) (?:мою )?нотатк[уи]|(?:save|add|write)(?: this)? (?:to |in |as )?(?:my |a )?note|(?:voeg toe aan|bewaar in|schrijf in) (?:mijn |een )?notitie)\s*:\s*([\s\S]+)$/iu.exec(question);
+  return match?.[1].trim();
 }
 function extract(value: unknown, allowHeadword: boolean, examples: string[], addExample: boolean): Suggestion[] {
   if (!Array.isArray(value)) return [];
@@ -191,6 +196,23 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
   };
   const libraryScope = parseLibrarySelection(body.libraryScope === undefined ? {} : body.libraryScope);
   if (!libraryScope) return jsonNoStore({ error: "invalid_library_scope" }, 400);
+  const globalChat = body.surface === "global";
+  const screen = record(body.screenContext);
+  const selectedMeaning = globalChat && typeof screen.entryId === "string" ? {
+    entryId: bounded(screen.entryId, 64),
+    ordinal: Number.isSafeInteger(screen.ordinal) ? screen.ordinal : null,
+    word, definition, translationLanguage: bounded(screen.translationLanguage, 20), displayedTranslation: bounded(screen.translation, 8000),
+  } : null;
+  const literalNote = selectedMeaning?.entryId ? explicitNoteText(question) : undefined;
+  if (literalNote) {
+    return jsonNoStore({
+      mode: "note",
+      message: getInterfaceCatalog(replyLocale ?? locale).features.personalNote.title,
+      suggestions: [],
+      sources: [],
+      noteDraft: literalNote,
+    } satisfies AssistantReply);
+  }
   const { dictionaryIds, filters, material } = libraryScope;
   async function lookup(
     query: string,
@@ -324,20 +346,13 @@ async function replyToAssistant(request: NextRequest, accountId: string) {
   } catch {
     return jsonNoStore({ error: "assistant_unavailable" }, 503);
   }
-  const globalChat = body.surface === "global";
-  const screen = record(body.screenContext);
-  const selectedMeaning = globalChat && typeof screen.entryId === "string" ? {
-    entryId: bounded(screen.entryId, 64),
-    ordinal: Number.isSafeInteger(screen.ordinal) ? screen.ordinal : null,
-    word, definition, translationLanguage: bounded(screen.translationLanguage, 20), displayedTranslation: bounded(screen.translation, 8000),
-  } : null;
   const messages: Record<string, unknown>[] = [
     {
       role: "system",
       content: instructions + `
 
 Application response contract. Follow these output rules if earlier instructions differ.
-${globalChat ? "This is the application's general vocabulary chat. screenLabel identifies the current screen. selectedMeaning identifies its currently open meaning. When selectedMeaning is null, no meaning is selected on the current screen. Ask which word the learner means if the reference is unclear. Use it for follow-up questions about this word or its displayed translation, even when earlier turns discussed a different meaning. Explain translations in the conversational response. For a new search use the search tool and return confirmed matches. Do not claim to save a note. The learner can add a reply to the selected meaning's personal note in the interface." : ""}
+${globalChat ? "This is the application's general vocabulary chat. screenLabel identifies the current screen. selectedMeaning identifies its currently open meaning. When selectedMeaning is null, no meaning is selected on the current screen. Ask which word the learner means if the reference is unclear. Use it for follow-up questions about this word or its displayed translation, even when earlier turns discussed a different meaning. Explain translations in the conversational response. Return matches:[] for a simple clarification about the selected meaning. Use the search tool and return confirmed matches for a new search. When the learner explicitly asks to add or save a personal note for the selected meaning, return noteDraft containing only the note text. Preserve the learner’s exact wording when provided. Briefly say the draft is ready to review. Never claim it was saved." : ""}
 When the learner asks to find a usable word for a description, draft a card, fill it, or revise a field, include applicable structured suggestions in this very reply whenever the intended meaning or change is clear. Infer this intent from the learner's conversational wording and earlier turns. A definition, example, or correction mentioned in the message must also appear in suggestions when it is the content being proposed for the card. For a targeted revision, include just the fields being changed.
 For intent draft-in-editor or draft-from-search, use the meaning discussed in this conversation to prepare a new card. For a new card return cardDraft:true, with one headword (omit it if the editor already has one), one definition, at least one example, and one partOfSpeech using ${VOCABULARY_PARTS.map(part => part.code).join(", ")} or expression for a phrase, idiom or proverb. Include {kind:"nounArticle",text:"de"} or {kind:"nounArticle",text:"het"} for a Dutch noun, in a separate field. The noun headword is the lemma without its leading article. If the intended meaning is materially ambiguous or there is too little meaningful input to tell, set needsClarification:true, ask one focused question about what is missing, and leave suggestions empty. If only part of the request is unrelated, help with the vocabulary part. Leave suggestions empty for pure explanation or comparison.
 For explicit intent example, partOfSpeech, or nounArticle, use the current card as context. Add an example for intent example. Whenever you propose a Dutch noun or classify a Dutch card as a noun, return its nounArticle alongside it, including on partial or targeted proposals. Use the existing article only if it still fits the noun and sense.
@@ -471,11 +486,12 @@ Use the request language (learning language) in the card fields. Use replyLangua
       });
     }
     const message = bounded(reply.message, 6000);
-    if (!message || (discovery && !Array.isArray(reply.matches)))
+    const needsClarification = reply.needsClarification === true;
+    const noteDraft = selectedMeaning?.entryId && !needsClarification && bounded(reply.noteDraft, 1500);
+    if (!message || (discovery && !noteDraft && !Array.isArray(reply.matches)))
       return jsonNoStore({ error: "invalid_answer" }, 502);
     const examples = article.senses[selectedOrdinal - 1].fields
       .filter((field) => field.kind === "example").map((field) => field.text);
-    const needsClarification = reply.needsClarification === true;
     let suggestions = compare || needsClarification ? [] : extract(reply.suggestions, discovery || !word, examples, body.intent === "example")
       .filter(item => !["headword", "definition", "example"].includes(item.kind)
         || !hasUnexpectedCardScript(language, item.text));
@@ -533,6 +549,7 @@ Use the request language (learning language) in the card fields. Use replyLangua
       ...(policy ? { policyRevision: policy.revision } : {}),
       message,
       searched,
+      ...(noteDraft ? { noteDraft } : {}),
       sources: discovery
         ? sourcesForMatches(reply.matches, sources)
         : sources,

@@ -19,13 +19,18 @@ for (const width of [1240, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     const questions: { question: string; word: string; definition: string; screenContext?: { entryId?: string } }[] = [];
+    let finishReply: (() => void) | undefined;
+    const longAnswer = "First line of the long answer.\n" + "More explanation.\n".repeat(75);
     await page.route("**/api/library/card-assistant", async route => {
       if (route.request().method() === "GET") return route.fulfill({ json: { userId, allowed: true } });
       const body = route.request().postDataJSON();
       questions.push(body);
       const isSearch = body.question === "Find two meanings of bank";
+      const long = body.question === "Explain in detail";
+      if (long) await new Promise<void>(resolve => { finishReply = resolve; });
       return route.fulfill({ json: {
-        mode: "provider", message: isSearch ? "Two dictionary entries." : "Translation clarified.",
+        mode: "provider", message: isSearch ? "Two dictionary entries." : long ? longAnswer : "Translation clarified.",
+        ...(body.question === "Save this note: a comfortable seat" ? { noteDraft: "a comfortable seat" } : {}),
         sources: isSearch ? sourceHits : [], suggestions: [],
       } });
     });
@@ -103,14 +108,20 @@ for (const width of [1240, 390]) {
     await ask("What is the translation here?");
     expect(questions.at(-1)).toMatchObject({ definition: sourceHits[1].definition, screenContext: { entryId: bankId, ordinal: 2, translation: financeEntry.translation?.text } });
     const addReply = panel.getByRole("button", { name: "Add reply to my note" });
-    if (process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED === "true") await expect(addReply).toBeVisible();
+    if (process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED === "true") {
+      await addReply.click();
+      await expect(addReply.locator("..").locator("[data-own-note-editor]").getByRole("textbox"))
+        .toHaveValue("Translation clarified.");
+    }
     await selectMeaning(0);
     await expect(addReply).toHaveCount(0);
     await ask("And what does it mean here?");
     expect(questions.at(-1)).toMatchObject({ definition: sourceHits[0].definition, screenContext: { entryId: seatId, ordinal: 1, translation: furnitureEntry.translation?.text } });
     if (process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED === "true") {
-      await panel.locator("[data-global-note]").click();
+      await ask("Save this note: a comfortable seat");
       const editor = panel.locator("[data-own-note-editor]");
+      await expect(editor.getByRole("textbox")).toHaveValue("a comfortable seat");
+      await expect(panel.getByRole("log").locator("[data-own-note-editor]")).toHaveCount(1);
       const text = "A bank can be a piece of furniture.";
       await editor.getByRole("textbox").fill(text);
       await editor.getByRole("button", { name: "Save", exact: true }).click();
@@ -129,5 +140,20 @@ for (const width of [1240, 390]) {
     await expect(addReply).toHaveCount(0);
     await ask("Can you find another word?");
     expect(questions.at(-1)?.screenContext).toBeUndefined();
+    await ask("Explain in detail");
+    const waiting = panel.getByRole("log").getByRole("status");
+    await expect(waiting).toHaveCount(1);
+    finishReply?.();
+    await expect(waiting).toHaveCount(0);
+    await expect(panel.getByText(/^First line of the long answer/)).toBeInViewport();
+    const question = panel.getByText("Explain in detail", { exact: true });
+    await expect(question).toBeInViewport();
+    const logTop = (await panel.getByRole("log").boundingBox())!.y;
+    const questionTop = (await question.boundingBox())!.y;
+    expect(questionTop - logTop).toBeLessThan(35);
+    const send = (await panel.getByRole("button", { name: "Send", exact: true }).boundingBox())!;
+    const panelBox = (await panel.boundingBox())!;
+    expect(panelBox.y + panelBox.height - (send.y + send.height)).toBeGreaterThan(10);
+
   });
 }

@@ -358,3 +358,24 @@ it("sends the visible meaning and translation, then clears both on leaving the l
   }});
   expect(inputs[1]).toMatchObject({screenLabel:"Statistics",selectedMeaning:null});
 });
+
+it("keeps dictated note text and offers a draft only for an open meaning", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    choices: [{ message: { content: JSON.stringify({ message: "Черновик готов.", matches: [], noteDraft: "дома — диван, в парке — скамейка" }) } }],
+  })));
+  const body = {
+    surface: "global", intent: "find-meaning", languageCode: "nl", interfaceLanguage: "ru",
+    word: "bank", definition: "een zitmeubel",
+    question: "Сохрани в заметку: дома — диван, в парке — скамейка.",
+    screenContext: { entryId: "68100000-0000-4000-8000-000000000001" },
+  };
+  async function send(input: Record<string, unknown>) {
+    const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {
+      method: "POST", body: JSON.stringify(input),
+    }));
+    expect(response.status).toBe(200);
+    return response.json();
+  }
+  expect(await send(body)).toMatchObject({ noteDraft: "дома — диван, в парке — скамейка.", sources: [] });
+  expect(await send({ ...body, screenContext: undefined })).not.toHaveProperty("noteDraft");
+});

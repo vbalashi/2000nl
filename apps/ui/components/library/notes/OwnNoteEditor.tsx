@@ -17,7 +17,7 @@ import s from '@/components/training/library-v2/AuthorEntryArchiveDialog.module.
 import n from './ownNoteEditor.module.css';
 const copy=localizedSection("personalNote");
 export const ownNoteEditorLabel=(locale:OnboardingLanguage)=>copy[locale].title;
-export function OwnNoteEditor({userId,entryId,locale,onClose,onSaved,appendText}:{userId:string;entryId:string;locale:OnboardingLanguage;onClose:()=>void;onSaved:()=>void;appendText?:string}){
+export function OwnNoteEditor({userId,entryId,locale,onClose,onSaved,appendText,autoFocus=true}:{userId:string;entryId:string;locale:OnboardingLanguage;onClose:()=>void;onSaved:()=>void;appendText?:string;autoFocus?:boolean}){
  const {state,setDraft,save,check,reload,valid,dirty,discard:discardDraft,repairLocal}=useOwnNoteEditor(userId,entryId);const t=copy[locale],common=organizationCopy(locale),title=useId();
  const [discard,setDiscard]=useState(false);const completed=useRef(false);
  useEffect(()=>{if(state.status==='saved'&&!completed.current){completed.current=true;onSaved();}},[state.status,onSaved]);
@@ -34,7 +34,7 @@ export function OwnNoteEditor({userId,entryId,locale,onClose,onSaved,appendText}
  <h3 id={title}><StickyNote size={13} aria-hidden="true"/>{discard?t.discard:t.title}</h3><div className={reading.ownNoteRail}>{discard?<div className={n.actions}><button className={actions.quiet} onClick={()=>setDiscard(false)}>{t.keep}</button><button className={actions.quiet} onClick={()=>{discardDraft();onClose();}}>{t.discardYes}</button></div>:<>
  {state.status==='loading'?<DelayedReadNotice><p role="status" className={s.body}>{common.loading}</p></DelayedReadNotice>:state.status==='error'?<p role="alert" className={s.body}>{common.failed}</p>:<>
  {state.status==='conflict'&&<><p role="alert" className={s.body}>{t.conflict}</p><label className={n.label}>{t.current}<div className={n.current}>{state.server?.notes??'—'}</div></label></>}
- <label className={n.label}>{state.status==='conflict'&&t.mine}<textarea aria-label={state.status==='conflict'?t.mine:t.title} className={n.textarea} autoFocus rows={3} value={state.draft} disabled={blocked||state.status==='uncertain'||state.status==='saved'} onChange={event=>setDraft(event.target.value)}/></label>
+ <label className={n.label}>{state.status==='conflict'&&t.mine}<textarea aria-label={state.status==='conflict'?t.mine:t.title} className={n.textarea} autoFocus={autoFocus} rows={3} value={state.draft} disabled={blocked||state.status==='uncertain'||state.status==='saved'} onChange={event=>setDraft(event.target.value)}/></label>
  {state.storageError&&<p role="alert" className={s.body}>{common.failed}</p>}
  {!valid&&<p role="alert" className={s.body}>{t.invalid}</p>}{state.status==='uncertain'&&<p role="alert" className={s.body}>{t.uncertain}</p>}
  </>}

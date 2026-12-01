@@ -275,8 +275,42 @@
   background: var(--practice-surface-subtle);
 }
 
+:global([data-global-assistant]) .panel {
+  padding: 10px 12px max(14px, env(safe-area-inset-bottom));
+  animation: none;
+}
+.globalHistory {
+  container-type: size;
+  overflow-anchor: none;
+}
+.latestTurn {
+  display: flow-root;
+  min-block-size: 100cqh;
+}
 .globalNote {
-  max-height: 45%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  margin-block: 8px;
+  padding: 8px 10px;
+  border-radius: var(--practice-radius-control);
+  background: var(--practice-surface-subtle);
+}
+.history .preparing {
+  width: fit-content;
+  padding: 4px 8px;
+  border-radius: var(--practice-radius-control);
+  color: var(--practice-text-muted);
+  background: linear-gradient(110deg, var(--practice-surface-subtle) 30%, var(--practice-selected) 50%, var(--practice-surface-subtle) 70%);
+  background-size: 240% 100%;
+  animation: preparing 1.6s ease infinite;
+}
+@keyframes preparing {
+  to { background-position: -240% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .history .preparing { animation: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .newAnswer { animation: answer-in 220ms ease-out; }
+  @keyframes answer-in {
+    from { opacity: 0; transform: translateY(3px); }
+  }
 }

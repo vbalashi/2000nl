@@ -103,6 +103,7 @@ export function AppFrame({
   const panelRef = React.useRef<HTMLDivElement>(null);
   const mainRef = React.useRef<HTMLElement>(null);
   React.useLayoutEffect(() => {
+    panelRef.current?.toggleAttribute("inert", !assistantOpen);
     if (assistantOpen) {
       const target = panelRef.current?.querySelector<HTMLButtonElement>("[data-card-header-close]") ?? panelRef.current;
       target?.focus({ preventScroll: true });
@@ -180,10 +181,11 @@ export function AppFrame({
       <div className={styles.workspace}>
         <main className={styles.content} ref={mainRef}>{children}</main>
         {assistantPanel && <div id="global-assistant-panel" ref={panelRef} tabIndex={-1}
-          hidden={!assistantOpen} data-global-assistant="" data-colour-mode="app"
+          aria-hidden={!assistantOpen || undefined} data-open={assistantOpen}
+          data-global-assistant="" data-colour-mode="app"
           data-training-hotkeys-suspended={assistantOpen || undefined}
           className={`${practiceTheme.theme} ${styles.assistantPane}`}>
-          {assistantPanel}
+          <div className={styles.assistantPaneInner}>{assistantPanel}</div>
         </div>}
       </div>
       <div className={styles.tabBar} data-app-mobile-navigation="tabs">

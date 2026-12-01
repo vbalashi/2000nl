@@ -28,11 +28,12 @@ export type SourceHit = {
   definition: string;
 };
 export type AssistantReply = {
-  mode: "provider" | "dictionary" | "preview";
+  mode: "provider" | "dictionary" | "preview" | "note";
   message: string;
   suggestions: Suggestion[];
   sources?: SourceHit[];
   searched?: boolean;
+  noteDraft?: string;
   policyRevision?: string;
   cardDraft?: boolean;
   outOfScope?: boolean;
