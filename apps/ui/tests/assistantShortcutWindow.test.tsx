@@ -4,7 +4,7 @@ import {expect, it, vi} from "vitest";
 import {AssistantShortcutContext, useAssistantShortcut} from "@/components/navigation/AssistantShortcutContext";
 
 it("reopens a shortcut inside the same pane until the underlying sense changes", () => {
-  const host = document.createElement("section");
+  const host = document.createElement("div");
   document.body.appendChild(host);
   const dismiss = vi.fn();
   const resume = vi.fn();
