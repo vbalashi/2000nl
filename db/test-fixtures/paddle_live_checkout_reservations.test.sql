@@ -44,4 +44,61 @@ BEGIN
   END IF;
 END;
 $$;
+DO $fixture$
+DECLARE
+  learner uuid := gen_random_uuid();
+  old_claim uuid := gen_random_uuid();
+  new_claim uuid := gen_random_uuid();
+  other_claim uuid := gen_random_uuid();
+  old_payment text := 'txn_' || repeat('x', 26);
+  first_price text := 'pri_' || repeat('q',26);
+  other_price text := 'pri_' || repeat('w',26);
+  subscription text := 'sub_' || repeat('x',26);
+  second_payment text := 'txn_' || repeat('z',26);
+  second_subscription text := 'sub_' || repeat('z',26);
+  before_result text;
+BEGIN
+  INSERT INTO auth.users(id,email) VALUES(learner,'repurchase-fixture-' || learner::text || '@qa.invalid');
+  IF public.claim_paddle_live_checkout(learner,old_claim,'month',first_price)->>'status' IS DISTINCT FROM 'claimed' THEN
+    RAISE EXCEPTION 'fixture first claim was not accepted';
+  END IF;
+  PERFORM public.bind_paddle_live_checkout(learner,old_claim,old_payment);
+  INSERT INTO private.paddle_live_events
+    (event_id,kind,occurred_at,transaction_id,subscription_id,price_id,valid_from,valid_until,amount,currency)
+  VALUES ('evt_' || repeat('x',26),'payment',now(),old_payment,subscription,first_price,now()-interval '1 hour',now()+interval '30 days',600,'EUR');
+  IF public.claim_paddle_live_checkout(learner,new_claim,'year',other_price)->>'status' IS DISTINCT FROM 'active' THEN
+    RAISE EXCEPTION 'an active subscriber could open a new checkout';
+  END IF;
+  INSERT INTO private.paddle_live_events (event_id,kind,occurred_at,subscription_id,cancel_at,terminal)
+  VALUES ('evt_' || repeat('y',26),'subscription',now(),subscription,now()-interval '1 second',true);
+  IF (private.paddle_live_access_v1(learner)->>'active')::boolean IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'fixture canceled access was not inactive';
+  END IF;
+  before_result:=public.claim_paddle_live_checkout(learner,new_claim,'year',other_price)->>'status';
+  IF before_result IS DISTINCT FROM 'claimed' THEN
+    RAISE EXCEPTION 'assert-repurchase: expected a new claim, got %', before_result;
+  END IF;
+  IF public.claim_paddle_live_checkout(learner,other_claim,'month',first_price)->>'status' IS DISTINCT FROM 'pending' THEN
+    RAISE EXCEPTION 'new unresolved claim did not stay protected';
+  END IF;
+  IF NOT EXISTS (SELECT FROM private.paddle_live_attempts WHERE transaction_id=old_payment AND user_id=learner)
+    OR NOT EXISTS (SELECT FROM private.paddle_live_events WHERE transaction_id=old_payment AND kind='payment') THEN
+    RAISE EXCEPTION 'settled payment history changed';
+  END IF;
+  PERFORM public.bind_paddle_live_checkout(learner,new_claim,second_payment);
+  IF public.claim_paddle_live_checkout(learner,other_claim,'year',other_price)
+    IS DISTINCT FROM jsonb_build_object('status','resume','transactionId',second_payment,'priceId',other_price) THEN
+    RAISE EXCEPTION 'retry did not resume the replacement transaction';
+  END IF;
+  PERFORM public.record_paddle_live_event(jsonb_build_object(
+    'eventId','evt_' || repeat('z',26),'kind','payment','occurredAt',now(),
+    'transactionId',second_payment,'subscriptionId',second_subscription,'priceId',other_price,
+    'validFrom',now()-interval '1 minute','validUntil',now()+interval '1 year','amount',6000,'currency','EUR'));
+  IF private.paddle_live_access_v1(learner)->>'subscriptionId' IS DISTINCT FROM second_subscription
+    OR private.effective_learning_tier_v1(learner,now()) IS DISTINCT FROM 'premium' THEN
+    RAISE EXCEPTION 'second payment did not restore Premium';
+  END IF;
+  RAISE NOTICE 'verified paid reservation replacement, active protection, single unresolved claim, and payment history';
+END
+$fixture$;
 ROLLBACK;
