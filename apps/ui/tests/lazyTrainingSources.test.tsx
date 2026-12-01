@@ -48,7 +48,7 @@ test('recipe metadata requests only exact IDs, never enumerates a catalog, and a
  const hook=renderHook(()=>useTrainingSourceReferences(['user:'+id,'user:'+id]),{wrapper});await waitFor(()=>expect(mock.refs).toHaveBeenCalledOnce());expect(mock.refs.mock.calls[0][2]).toEqual([id]);expect(mock.page).not.toHaveBeenCalled();hook.unmount();expect(mock.refs.mock.calls[0][3].aborted).toBe(true);await act(async()=>settle([row]));expect(mock.resolved.mock.calls.every(call=>call[1].length===0)).toBe(true);
 });
 
-test('switching editor language hides stale sources until its catalog arrives',async()=>{
+test('switching editor language keeps the previous sources visible and disabled until its catalog arrives',async()=>{
  const {supabase}=await import('@/lib/supabaseClient');
  let finish:(value:{data:string[];error:null})=>void=()=>{};
  const rpc=vi.spyOn(supabase,'rpc').mockImplementation((name,args)=>{
@@ -66,9 +66,9 @@ test('switching editor language hides stale sources until its catalog arrives',a
   const view=render(fixture('nl'));
   await screen.findByRole('button',{name:'Dutch'});
   view.rerender(fixture('de'));
-  expect(screen.queryByRole('button',{name:'Dutch'})).toBeNull();
+  expect(screen.getByRole('button',{name:'Dutch'})).toBeDisabled();
   await act(async()=>finish({data:['dictionary:g'],error:null}));
-  await screen.findByRole('button',{name:'German'});
+  expect(await screen.findByRole('button',{name:'German'})).toBeEnabled();
   expect(screen.queryByRole('button',{name:'Dutch'})).toBeNull();
  }finally{rpc.mockRestore();}
 });
