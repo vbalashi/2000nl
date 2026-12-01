@@ -57,6 +57,7 @@ type GlobalChat = {
   translationLanguage: string | null;
   context: import("./GlobalAssistantContext").GlobalAssistantContext | null;
   onPrepareTraining?: (collection: CreatedCollection, language: string) => void;
+  onMissingMeaning?: (word: string, meaning: string, language: string) => void;
   onOpenCollection: (collection: CreatedCollection, language: string) => void;
   onSelect: (hit: SourceHit) => void;
   onNote?: (entryId: string, text: string, key: string, automatic?: boolean) => void;
@@ -67,7 +68,7 @@ type GlobalChat = {
 };
 type Props = {
   globalChat?: GlobalChat;
-  discovery?: {chat:SearchChat;storageKey:string; startSearch:boolean; category:string; scope:string; onClear:()=>void; onSelect:(hit:SourceHit)=>void; onDraft:(snapshot:AssistantSnapshot)=>void};
+  discovery?: {chat:SearchChat;storageKey:string; startSearch:boolean | string; category:string; scope:string; onClear:()=>void; onSelect:(hit:SourceHit)=>void; onDraft:(snapshot:AssistantSnapshot)=>void};
   word: string;
   definition: string;
   languageCode: string;
@@ -177,7 +178,7 @@ function Conversation({
   const isGlobal = Boolean(globalChat);
   const restored = discovery?.chat ?? session?.get(senseKey);
   const free = allowances?.premium === false ? allowances : null;
-  const discoveryPrompt = discovery?.startSearch && word ? recovery.prompt + " «" + word + "»" : null;
+  const discoveryPrompt = typeof discovery?.startSearch === "string" ? discovery.startSearch : discovery?.startSearch && word ? recovery.prompt + " «" + word + "»" : null;
   const [turns, setTurns] = useState<Exchange[]>(restored?.turns ?? []),
     [draft, setDraft] = useState(restored?.draft || (free ? discoveryPrompt ?? "" : "")),
     [draftIntent, setDraftIntent] = useState(restored?.intent),
@@ -571,7 +572,7 @@ function Conversation({
               onClick={() => prepareTraining(trainingSource.collection, trainingSource.language)} />}
           {globalChat && userId && turn.attempt && turn.reply.collectionAddition &&
             <CollectionAddition userId={userId} locale={interfaceLanguage} language={resultLanguage}
-              preview={turn.reply.collectionAddition} operationId={turn.attempt.attemptId}
+              onMissingMeaning={globalChat.onMissingMeaning} preview={turn.reply.collectionAddition} operationId={turn.attempt.attemptId}
               submitted={turn.additionSubmitted} receipt={turn.additionReceipt} onOpen={globalChat.onOpenCollection}
               onSubmit={additionSubmitted => setTurns(old => old.map(item => item.attempt?.attemptId === turnKey ? {...item, additionSubmitted} : item))}
               onSaved={additionReceipt => setTurns(old => old.map(item => item.attempt?.attemptId === turnKey ? {...item, additionReceipt} : item))} />}

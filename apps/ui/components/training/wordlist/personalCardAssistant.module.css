@@ -438,3 +438,7 @@
 .destinationText small, .destinationCard > svg { color: var(--practice-text-secondary); }
 .destinationCard[aria-pressed="true"], .destinationCard:hover { border-color: var(--practice-accent); }
 .destinationCard:focus-visible { outline: 2px solid var(--practice-focus); outline-offset: 2px; }
+.additionAlternative { display: grid; gap: .4rem; margin-block: .4rem; }
+.additionAlternative label { display: grid; gap: .25rem; }
+.additionAlternative input { width: 100%; color: inherit; background: var(--practice-surface); border: 1px solid var(--practice-border); border-radius: var(--practice-radius-control); padding: .5rem; }
+.additionAlternative button, .additionMeaning button { justify-self: start; }

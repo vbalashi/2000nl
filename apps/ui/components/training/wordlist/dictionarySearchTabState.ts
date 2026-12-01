@@ -4,6 +4,7 @@ import type { LibraryHeadwordGroupResult } from "./libraryHeadwordGroupResults";
 
 export type DictionarySearchTabState = {
   query: string;
+  missingMeaning?: {word:string; meaning:string};
   searchCategory?: import("@/lib/platform/dictionaryCategorySearch").DictionarySearchCategory;
   applyListFilter: boolean;
   collectionId?: string | null;

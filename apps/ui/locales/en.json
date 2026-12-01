@@ -2387,7 +2387,9 @@
       "collectionAddChooseMeaning": "Choose a meaning for {word}",
       "collectionAddSkip": "Skip this word",
       "collectionAddConfirm": "Add to collection",
-      "collectionAddShared": "Open this collection in the library to review who will receive the changes."
+      "collectionAddShared": "Open this collection in the library to review who will receive the changes.",
+      "missingMeaningAction": "I need a different meaning",
+      "missingMeaningQuestion": "Which meaning do you want to learn?"
     },
     "dictation": {
       "stop": "Stop dictation",

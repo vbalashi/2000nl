@@ -21,13 +21,14 @@ type Props = {
   preview: CollectionAdditionPreview;
   submitted?: CollectionAdditionSubmission;
   receipt?: CollectionAdditionReceipt;
+  onMissingMeaning?: (word: string, meaning: string, language: string) => void;
   onSubmit: (value: CollectionAdditionSubmission) => void;
   onSaved: (receipt: CollectionAdditionReceipt) => void;
   onOpen: (collection: CreatedCollection, language: string) => void;
 };
 
 export function CollectionAddition({
-  userId, operationId, language, locale, preview, submitted, receipt, onSubmit, onSaved, onOpen,
+  userId, operationId, language, locale, preview, submitted, receipt, onSubmit, onSaved, onOpen, onMissingMeaning,
 }: Props) {
   const catalog = getInterfaceCatalog(locale);
   const t = catalog.features.personalAssistant;
@@ -37,6 +38,8 @@ export function CollectionAddition({
   const [error, setError] = useState("");
   const busy = useRef(false);
   const fieldId = useId();
+  const [missingTerm, setMissingTerm] = useState("");
+  const [description, setDescription] = useState("");
   const owned = preview.collections.filter(item => item.ownership === "owned");
   const collectionId = receipt?.collectionId ?? submitted?.collectionId ?? (owned.length === 1 ? owned[0].id : target);
   const collection = owned.find(item => item.id === collectionId);
@@ -76,6 +79,16 @@ export function CollectionAddition({
     const choice = effectiveChoices[index] ?? "";
     const selected = row.candidates.find(hit => hit.entryId === choice);
     const definition = row.candidates.length === 1 ? row.candidates[0].definition : selected?.definition;
+    const alternative = onMissingMeaning && !submitted && !receipt && (row.status === "found" || row.status === "missing") && (
+      missingTerm === row.term ? <div className={s.additionAlternative}>
+        <label>{t.missingMeaningQuestion}
+          <input value={description} maxLength={500} autoFocus onChange={event => setDescription(event.target.value)} />
+        </label>
+        <button type="button" className={s.inlineAction} disabled={!description.trim()}
+          onClick={() => onMissingMeaning(row.term,description.trim(),language)}>{t.similar}</button>
+      </div> : <button type="button" className={s.inlineAction}
+        onClick={() => {setMissingTerm(row.term); setDescription("");}}>{t.missingMeaningAction}</button>
+    );
     if (row.candidates.length > 1 && !receipt) {
       const severalSources = new Set(row.candidates.map(hit => hit.dictionaryId)).size > 1;
       return <li key={index}>
@@ -95,6 +108,7 @@ export function CollectionAddition({
             <span>{t.collectionAddSkip}</span>
           </label>}
         </fieldset>
+        {alternative}
       </li>;
     }
     const status = row.status === "missing" ? t.collectionAddMissing
@@ -103,6 +117,7 @@ export function CollectionAddition({
     return <li className={s.additionMeaning} key={index}>
       <strong lang={language}>{row.term}</strong>
       {definition ? <span lang={language}>{definition}</span> : <small>{status}</small>}
+      {alternative}
     </li>;
   })}</ul>;
 

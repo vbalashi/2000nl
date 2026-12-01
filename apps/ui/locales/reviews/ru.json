@@ -2168,5 +2168,7 @@
   "features.personalAssistant.collectionAddChooseMeaning": {"source":"Choose a meaning for {word}","translationHash":"9c6a0b3e066511f3524e5dafcff3035c3f08cdace4895b92b6a551cc772d4969"},
   "features.personalAssistant.collectionAddSkip": {"source":"Skip this word","translationHash":"846fba61763904ac519aba1bd220ff42d677bb90a320458f98aaa0456b2ee8c8"},
   "features.personalAssistant.collectionAddConfirm": {"source":"Add to collection","translationHash":"73db7dff7c8d91846dbfa37f6c3667c87f8329649c9ae5ad860d69e390cfc190"},
-  "features.personalAssistant.collectionAddShared": {"source":"Open this collection in the library to review who will receive the changes.","translationHash":"2f6b69543c35f7fe13bc34469a89c2d8980077f0ff0cd210507fd57d2799fcf8"}
+  "features.personalAssistant.collectionAddShared": {"source":"Open this collection in the library to review who will receive the changes.","translationHash":"2f6b69543c35f7fe13bc34469a89c2d8980077f0ff0cd210507fd57d2799fcf8"},
+  "features.personalAssistant.missingMeaningAction": {"source":"I need a different meaning","translationHash":"3d906d3a2bdf0013ad69cc74cae86458d0b28cdeaa043574383862f093aca40c"},
+  "features.personalAssistant.missingMeaningQuestion": {"source":"Which meaning do you want to learn?","translationHash":"b2c746d13923b51b17e86991d57c1e4fbff9b08266cade09eb7a35344fabc34e"}
 }

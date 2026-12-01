@@ -2387,7 +2387,9 @@
       "collectionAddChooseMeaning": "Выбери значение для {word}",
       "collectionAddSkip": "Пропустить слово",
       "collectionAddConfirm": "Добавить в коллекцию",
-      "collectionAddShared": "Открой эту коллекцию в библиотеке, чтобы проверить, кто получит изменения."
+      "collectionAddShared": "Открой эту коллекцию в библиотеке, чтобы проверить, кто получит изменения.",
+      "missingMeaningAction": "Нужного значения нет",
+      "missingMeaningQuestion": "Какое значение ты хочешь выучить?"
     },
     "dictation": {
       "stop": "Завершить диктовку",

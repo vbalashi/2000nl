@@ -2387,7 +2387,9 @@
       "collectionAddChooseMeaning": "Kies een betekenis voor {word}",
       "collectionAddSkip": "Sla dit woord over",
       "collectionAddConfirm": "Voeg toe aan collectie",
-      "collectionAddShared": "Open deze collectie in de bibliotheek om te bekijken wie de wijzigingen ontvangt."
+      "collectionAddShared": "Open deze collectie in de bibliotheek om te bekijken wie de wijzigingen ontvangt.",
+      "missingMeaningAction": "Ik zoek een andere betekenis",
+      "missingMeaningQuestion": "Welke betekenis wil je leren?"
     },
     "dictation": {
       "stop": "Dicteren stoppen",

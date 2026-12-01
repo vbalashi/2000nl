@@ -2376,6 +2376,12 @@ function TrainingScreenContent({
             onRequestDestination("training");
             if (window.matchMedia("(max-width: 700px)").matches) closeAssistant();
           } : undefined}
+          onMissingMeaning={(word, meaning, contentLanguageCode) => {
+            if (navigationBlocked || navigationGuardBlocked) return;
+            setHistoryMeaningIntent({key:crypto.randomUUID(), ownerId:user.id, missingMeaning:{word, meaning}, contentLanguageCode});
+            onRequestDestination("library");
+            closeAssistant();
+          }}
           onOpenCollection={(collection, contentLanguageCode) => {
             if (navigationBlocked || navigationGuardBlocked) return;
             setHistoryMeaningIntent({key:crypto.randomUUID(), ownerId:user.id, collection, contentLanguageCode});
