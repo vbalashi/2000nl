@@ -50,7 +50,9 @@ for (const width of [320, 1240]) {
     await page.screenshot({path: info.outputPath("saved-training-choice.png")});
     await option.click();
     await page.getByRole("button", { name: /^Session .*20/ }).click();
-    await page.locator("#training-session-size").press("ArrowRight");
+    const size = page.getByRole("slider", { name: "Session size" });
+    await expect(size).toBeVisible();
+    await size.press("ArrowRight");
     await expect(page.getByRole("button", { name: /^Session .*30/ })).toBeVisible();
     await page.getByRole("button", { name: "Save changes", exact: true }).click();
     await expect.poll(() => snapshot.document.trainings).toEqual([
