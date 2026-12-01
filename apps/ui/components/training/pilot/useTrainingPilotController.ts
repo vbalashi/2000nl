@@ -328,7 +328,7 @@ export function useCommitTrainingPilotDraft({
         if(operation.isCurrent())loadStats(scope);
       }
       if(!operation.isCurrent())return false;
-      if (isTrainingLoadFailure(loadResult)) reportError("training_load_failed");
+      if (isTrainingLoadFailure(loadResult)) reportError(loadResult === "card-lookup-error" ? "platform_v2_lookup_failed" : "training_load_failed");
       if (loadResult !== "loaded") finishStart(loadResult);
       return loadResult === "loaded";
     },

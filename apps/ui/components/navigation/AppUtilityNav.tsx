@@ -5,9 +5,11 @@ import React from "react";
 import { useReleaseUpdates } from "@/components/releases/AppReleaseContext";
 import { ReleaseDot } from "@/components/releases/ReleaseUpdates";
 import { releaseCopy } from "@/lib/releases/releaseCopy";
-import { Monitor, Moon, Settings, Sun } from "lucide-react";
+import { Monitor, Moon, Settings, Sparkles, Sun } from "lucide-react";
 import { Tooltip } from "@/components/Tooltip";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
+import { searchRecoveryCopy } from "@/components/training/wordlist/searchRecoveryCopy";
+import styles from "./AppFrame.module.css";
 import type { ThemePreference } from "@/lib/training/useTrainingPreferences";
 
 const copy = localizedSection("utilityNavigation") satisfies Record<OnboardingLanguage, Record<string, string>>;
@@ -20,6 +22,30 @@ export type AppUtilityNavProps = {
   onCycleTheme: () => void;
   onOpenSettings: () => void;
 };
+
+export const AssistantLauncherContext = React.createContext<{
+  open: boolean;
+  toggle: (opener: HTMLButtonElement) => void;
+} | null>(null);
+
+export function AssistantLauncher({ language, disabled, immersive = false }: {
+  language: OnboardingLanguage;
+  disabled?: boolean;
+  immersive?: boolean;
+}) {
+  const assistant = React.useContext(AssistantLauncherContext);
+  if (!assistant) return null;
+  const label = searchRecoveryCopy(language).chat;
+  const button = (
+    <button type="button" className={immersive ? styles.immersiveAssistant : styles.assistantLauncher}
+      data-global-assistant="" data-tour="global-assistant" aria-label={label}
+      aria-expanded={assistant.open} aria-controls={assistant.open ? "global-assistant-panel" : undefined}
+      disabled={disabled} onClick={event => assistant.toggle(event.currentTarget)}>
+      <Sparkles aria-hidden="true" size={18} strokeWidth={1.5} />
+    </button>
+  );
+  return immersive ? button : <Tooltip content={label} side="bottom" showOnFocus={false}>{button}</Tooltip>;
+}
 
 function UtilityButton({
   label,
@@ -74,6 +100,7 @@ export function AppUtilityNav({
 
   return (
     <div className="flex items-center gap-1 justify-self-end text-sm text-slate-500 md:gap-2 dark:text-slate-300">
+      <AssistantLauncher language={interfaceLanguage} disabled={disabled}/>
       <UtilityButton
         label={themeLabel}
         tour="theme-switch"

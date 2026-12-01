@@ -80,10 +80,10 @@ export function JourneyScreens(p: Props) {
   }, [query, stage, onStage]);
 
   if (isBuilderStage(stage)) {
-    const save = async () => {
-      if (!name.trim() || draft.materialMode !== "collection" || !journey.collections.some(c => `user:${c.id}` === draft.listValue && c.entryIds.length)) return false;
+    const save = async (newName = name) => {
+      if (!newName.trim() || draft.materialMode !== "collection" || !journey.collections.some(c => `user:${c.id}` === draft.listValue && c.entryIds.length)) return false;
       const id = p.editingTraining?.id ?? `preview-training-${crypto.randomUUID()}`;
-      const next = { ...journey, trainings: [...journey.trainings.filter(t => t.id !== id), { id, name: name.trim(), languageCode: "nl", draft: { ...draft, modes: [...draft.modes] } }] };
+      const next = { ...journey, trainings: [...journey.trainings.filter(t => t.id !== id), { id, name: newName.trim(), languageCode: "nl", draft: { ...draft, modes: [...draft.modes] } }] };
       if (!p.commit(next)) return false;
       p.onStage("complete"); return true;
     };

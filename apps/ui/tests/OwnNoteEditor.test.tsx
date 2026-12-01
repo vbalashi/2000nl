@@ -30,3 +30,40 @@ test('closing corrupt recovery keeps typed note behind the normal discard confir
  expect(props.onClose).not.toHaveBeenCalled();expect(screen.getByRole('button',{name:'Keep editing'})).toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'Keep editing'}));expect(screen.getByRole('textbox')).toHaveValue('Draft');expect(mock.save).not.toHaveBeenCalled();
 });
+
+test('adds an assistant reply to the loaded note once and leaves the write to Save', () => {
+  const view = render(<OwnNoteEditor {...props} appendText="Explanation"/>);
+  view.rerender(<OwnNoteEditor {...props} appendText="Explanation"/>);
+  expect(mock.draft).toHaveBeenCalledOnce();
+  expect(mock.draft).toHaveBeenCalledWith('Draft\n\nExplanation');
+  expect(mock.save).not.toHaveBeenCalled();
+});
+
+test('does not append a sentence already present as a line in the personal note', () => {
+  mock.hook.mockReturnValue({
+    state: { ...state, draft: 'My first note.\r\n\r\nWe zitten samen op de bank.\r\nAnother line.' },
+    setDraft: mock.draft, save: mock.save, valid: true, dirty: false,
+  });
+  render(<OwnNoteEditor {...props} appendText="We zitten samen op de bank." />);
+  expect(mock.draft).not.toHaveBeenCalled();
+});
+
+test('failed opening reports a read error and retries the read',()=>{
+ mock.hook.mockReturnValue({state:{...state,status:'error',draft:'',base:null},reload:mock.reload,save:mock.save,valid:true,dirty:false});
+ render(<OwnNoteEditor {...props} locale="ru"/>);
+ expect(screen.getByRole('alert')).toHaveTextContent('Не удалось загрузить личную заметку.');
+ fireEvent.click(screen.getByRole('button',{name:'Обновить'}));
+ expect(mock.reload).toHaveBeenCalledOnce();
+ expect(mock.save).not.toHaveBeenCalled();
+});
+
+test('when note writes are disabled the editor explains the rejection and keeps the text editable', () => {
+  mock.hook.mockReturnValue({state:{...state,writesDisabled:true},save:mock.save,valid:true,dirty:true});
+  render(<OwnNoteEditor {...props}/>);
+  expect(screen.getByRole('alert')).toHaveTextContent('Saving notes is temporarily turned off.');
+  expect(screen.getByRole('textbox')).toBeEnabled();
+  expect(screen.getByRole('textbox')).toHaveValue('Draft');
+  expect(screen.queryByRole('button',{name:'Check result'})).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Save'}));
+  expect(mock.save).toHaveBeenCalledOnce();
+});

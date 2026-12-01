@@ -1307,13 +1307,22 @@
       "storage": "Impossible d’enregistrer la confirmation sur cet appareil. Réessayez.",
       "pending": "Le résultat est encore indisponible. Vérifiez à nouveau avant de réessayer."
     },
+    "learningLanguagesHelp": {
+      "title": "Quelles langues sont disponibles ?",
+      "body": "Un entraînement de démarrage est disponible lorsqu’une sélection de mots a été préparée pour la langue. Nous ajoutons progressivement des dictionnaires et des listes de départ. Pour les autres langues, vous pouvez ajouter vos mots dans la bibliothèque.",
+      "starters": "Langues avec un entraînement de démarrage",
+      "empty": "Aucun entraînement de démarrage n’est disponible pour le moment."
+    },
     "learningLanguageWelcome": {
-      "title": "Par quelle langue souhaitez-vous commencer ?",
-      "description": "Vous pourrez modifier vos langues dans Paramètres → Langues.",
+      "title": "Quelles langues souhaitez-vous apprendre ?",
+      "description": "Vous pouvez choisir plusieurs langues.",
       "error": "Impossible d’enregistrer vos langues. Réessayez.",
       "confirm": "Continuer",
       "saving": "Enregistrement…",
-      "additional": "Autres langues (facultatif)"
+      "addLanguage": "Ajouter une autre langue",
+      "changeStart": "Modifier",
+      "startWith": "Par laquelle souhaitez-vous commencer ?",
+      "settingsHint": "Vous pourrez ajouter d’autres langues dans Paramètres → Langues."
     },
     "supportFeedback": {
       "title": "Commentaires",
@@ -1345,7 +1354,9 @@
       "checkReceipt": "Vérifier la demande précédente",
       "previousReceived": "Nous avons reçu la version précédente. Vos modifications restent enregistrées dans ce brouillon.",
       "previousUnconfirmed": "La réception de la version précédente reste à confirmer. Vous pouvez envoyer vos modifications dans une demande séparée.",
-      "sendSeparate": "Envoyer dans une demande séparée"
+      "sendSeparate": "Envoyer dans une demande séparée",
+      "recipient": "À l’équipe d’assistance de 2000NL",
+      "addToDraft": "Ajouter au brouillon"
     }
   },
   "wordDetails": {
@@ -1393,7 +1404,11 @@
       "discard": "Ignorer les modifications non enregistrées ?",
       "discardYes": "Ignorer",
       "keep": "Continuer la modification",
-      "invalid": "La note est trop longue ou contient des caractères non valides."
+      "invalid": "La note est trop longue ou contient des caractères non valides.",
+      "writesDisabled": "L’enregistrement des notes est temporairement désactivé. Vous pouvez continuer à modifier votre note et l’enregistrer plus tard.",
+      "loadFailed": "Impossible de charger votre note.",
+      "storageFailed": "Impossible d’enregistrer votre brouillon sur cet appareil.",
+      "addReply": "Ajouter la réponse à ma note"
     },
     "receivedCollectionLabels": {
       "check": "Vérifier les étiquettes enregistrées",
@@ -1674,7 +1689,9 @@
       "saveChanges": "Enregistrer les modifications",
       "calculating": "Calcul en cours…",
       "calculate": "Calculer l’entraînement",
-      "languageMaterialError": "Impossible de charger le contenu de cette langue."
+      "languageMaterialError": "Impossible de charger le contenu de cette langue.",
+      "chooseDictionaryOrCollection": "Choisissez un dictionnaire ou une collection",
+      "cardLookupFailed": "Une carte a été sélectionnée, mais son contenu n’a pas pu être chargé."
     },
     "trainingCompletion": {
       "title": "Session terminée",
@@ -2278,7 +2295,8 @@
       "previousSaveConfirmed": "Votre enregistrement précédent a été confirmé. Voici l’article actuel.",
       "previousSaveUnknown": "Votre enregistrement précédent n’a pas été confirmé. Vérifiez cette version avant d’enregistrer à nouveau.",
       "mixedHeader": "Cette modification de l’en-tête est incompatible avec certains sens. Choisissez une autre valeur ou déplacez ces sens dans un autre article.",
-      "checkFieldLanguage": "Vérifiez que le mot, la définition et les exemples sont dans la langue du dictionnaire."
+      "checkFieldLanguage": "Vérifiez que le mot, la définition et les exemples sont dans la langue du dictionnaire.",
+      "importAlreadySaved": "Ce mot a déjà été enregistré à partir de cette importation, avec d’autres modifications. Vos modifications restent dans ce brouillon."
     },
     "personalAssistant": {
       "context": "Contexte de l’article",
@@ -2357,7 +2375,65 @@
       "suggestSynonym": "Suggérer un synonyme",
       "suggestReference": "Suggérer un article apparenté",
       "suggestExpression": "Suggérer une expression apparentée",
-      "suggestNote": "Suggérer une note d’usage"
+      "suggestNote": "Suggérer une note d’usage",
+      "generalChat": "Discussion générale",
+      "readOnlyExample": "Vous pouvez ajouter des exemples à vos propres entrées. Cette entrée du dictionnaire est en lecture seule.",
+      "exampleToDraft": "Ajouter au brouillon",
+      "exampleToNote": "Ajouter l’exemple à ma note",
+      "unpractisedList": "Voici jusqu’à 10 sens de votre sélection actuelle que vous n’avez pas encore pratiqués.",
+      "unpractisedEmpty": "Aucun sens sans tentative évaluée n’a été trouvé dans votre sélection actuelle.",
+      "collectionPreview": "Vérifiez les sens et choisissez un nom pour la collection.",
+      "collectionNeedsSelection": "Demandez d’abord la liste des cartes que vous n’avez pas encore pratiquées. La collection doit contenir au moins un sens.",
+      "collectionMatches": "Collections correspondantes",
+      "collectionSearchLimit": "Les 10 premières collections sont affichées. Précisez le nom pour affiner la recherche.",
+      "collectionDefaultName": "À pratiquer",
+      "collectionCreated": "La collection « {name} » a été créée.",
+      "trainingPreview": "Vérifiez les paramètres dans l’éditeur, puis enregistrez l’entraînement.",
+      "trainingRedirect": "Cette action d’entraînement n’est pas disponible dans la discussion. Ouvrez la section Entraînement pour vérifier vos paramètres.",
+      "collectionAddPreview": "Vérifiez les sens avant de les ajouter à une collection.",
+      "collectionAddEstimated": "Le niveau A2 de ces mots néerlandais est une estimation de l’assistant.",
+      "collectionAddReceipt": "Ajoutés : {added} · Déjà dans la collection : {existing}",
+      "collectionAddChooseTarget": "Choisissez une collection",
+      "collectionAddReadOnly": "Vous pouvez ouvrir les collections reçues dans la bibliothèque. Pour ajouter des sens, choisissez une de vos collections.",
+      "collectionAddNoTarget": "Aucune collection correspondante. Renvoyez la demande en indiquant le nom de la collection.",
+      "collectionAddMisses": "Introuvables : {missing} · Impossible à vérifier : {unavailable}",
+      "collectionAddRetrySearch": "Renvoyez la demande pour relancer la recherche.",
+      "collectionAddDetails": "Sélectionnés : {ready} · Doublons : {duplicates} · À choisir : {unresolved} · Ignorés : {skipped}",
+      "collectionAddMissing": "Introuvable",
+      "collectionAddDuplicate": "En double dans la liste",
+      "collectionAddUnavailable": "Impossible à vérifier",
+      "collectionAddChooseMeaning": "Choisissez un sens pour {word}",
+      "collectionAddSkip": "Ignorer ce mot",
+      "collectionAddConfirm": "Ajouter à la collection",
+      "collectionAddShared": "Ouvrez cette collection dans la bibliothèque pour vérifier qui recevra les modifications.",
+      "trainingEditChoose": "Choisissez un entraînement enregistré à modifier.",
+      "trainingEditNoMatches": "Aucun entraînement enregistré ne correspond à la recherche.",
+      "exactEntryDutchLanguage": "Pour chercher dans les dictionnaires néerlandais, choisissez le néerlandais comme langue d’apprentissage.",
+      "exactEntryCount": "Résultats affichés pour « {word} » : {count}.",
+      "exactEntryMore": "D’autres résultats sont disponibles dans la bibliothèque.",
+      "trainingEditLimit": "Les 10 premiers résultats sont affichés. Précisez le nom pour affiner la recherche.",
+      "trainingEditDraftOpen": "Enregistrez ou fermez le brouillon actuel avant d’ouvrir un autre entraînement.",
+      "excludeMeaningAction": "Vérifier l’exclusion",
+      "subtitleUnavailable": "Je n’ai trouvé aucune réplique dans ces sous-titres. Collez un extrait SRT ou WebVTT avec les codes temporels et le dialogue.",
+      "subtitleTooLong": "Ces sous-titres sont trop longs. Collez un extrait plus court avec ses codes temporels.",
+      "subtitleTitle": "Sous-titres",
+      "importCollectionHint": "Lorsque vous enregistrez une carte, son sens est ajouté à cette collection.",
+      "articleUnavailable": "Je n’ai pas pu lire l’article de ce lien. Vous pouvez coller son texte ici pour choisir des mots.",
+      "passageChoose": "Choisissez les mots pour vos brouillons de cartes.",
+      "passageOpen": "Ouvrir les brouillons sélectionnés",
+      "openFeedbackAction": "Ouvrir le formulaire de commentaires",
+      "excludeMeaningGuide": "Vous pouvez vérifier l’exclusion de ce sens avant de la confirmer.",
+      "openFeedbackGuide": "Vous pouvez relire vos commentaires dans le formulaire avant de les envoyer.",
+      "appExcludeGuide": "Dans la bibliothèque, ouvrez le menu d’actions du sens voulu. Choisissez « {single} » pour la direction de traduction actuelle ou « {both} » pour les deux directions. Pendant un entraînement ordinaire de vocabulaire, vous pouvez choisir les directions de traduction avant d’appuyer sur Suivant.",
+      "appFeedbackGuide": "Je peux vous aider à rédiger un signalement ici. La discussion ne l’envoie pas et ne crée pas de ticket. Pour signaler un problème lié à un sens précis, ouvrez son menu d’actions dans la bibliothèque et choisissez « {action} ».",
+      "dictionaryMatches": "Choisissez un dictionnaire à ouvrir dans la bibliothèque.",
+      "dictionaryEmpty": "Aucun dictionnaire correspondant n’est disponible dans votre langue d’apprentissage actuelle.",
+      "dictionaryLimit": "Les 10 premiers dictionnaires sont affichés. Saisissez une plus grande partie du titre pour affiner les résultats.",
+      "dictionaryAskTitle": "Comment s’appelle le dictionnaire ? Une partie du titre suffit.",
+      "dictionaryUnavailable": "Ce dictionnaire n’est plus disponible dans votre bibliothèque.",
+      "dictionaryOpen": "Ouvrir le dictionnaire",
+      "appDictionaryGuide": "La discussion ne permet pas encore de rechercher les dictionnaires par titre. Ouvrez le sélecteur de dictionnaires dans la bibliothèque pour voir les dictionnaires disponibles.",
+      "appTextWords": "Mots du passage : {words}. Pour quel mot voulez-vous préparer une carte personnelle ?"
     },
     "dictation": {
       "stop": "Arrêter la dictée",
@@ -2394,6 +2470,9 @@
     }
   },
   "tour": {
+    "welcomeTitle": "Bienvenue sur 2000NL !",
+    "welcomeBody": "Explorez l’application et commencez à apprendre la langue que vous avez choisie.",
+    "noStarterBody": "Il n’y a pas encore d’entraînement de démarrage pour cette langue. Ouvrez la bibliothèque pour ajouter vos mots ou choisissez une autre langue à apprendre.",
     "progress": "PRISE EN MAIN · {step} SUR {total}",
     "close": "Fermer la prise en main",
     "continue": "Continuer",
@@ -2507,6 +2586,7 @@
     "liveSourceBody": "Choisissez votre collection comme contenu d’entraînement. Continuez ensuite pour régler les exercices.",
     "liveSharingCreateBody": "Créez une invitation en lecture seule pour cette collection. Lisez la demande de confirmation. Les personnes disposant du lien ou du code peuvent s’abonner et le transmettre.",
     "liveInvitationBody": "Collez un lien ou un code d’invitation que vous avez reçu, puis vérifiez-le. La collection sera ajoutée après confirmation de l’aperçu.",
+    "skipInvitation": "Passer ce sujet",
     "liveReportBody": "Voici le formulaire de signalement. Au besoin, remplissez-le et envoyez-le, ou fermez-le. Continuez après l’avoir consulté.",
     "liveStatsTitle": "Ouvrez le statut d’apprentissage du sens",
     "liveStatsBody": "Cliquez sur « Nouveau » ou « En cours » au-dessus du sens. La progression est suivie séparément pour chaque sens et chaque direction de révision.",

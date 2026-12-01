@@ -7,7 +7,7 @@ import type { ThemePreference } from "@/lib/training/useTrainingPreferences";
 
 export type SettingsDestinationProps = {
   onboarding?: { title: string; content: React.ReactNode };
-  initialSection?: "languages" | "appearance" | "onboarding";
+  initialSection?: "languages" | "appearance" | "onboarding" | "billing";
   onSectionChange?: (section: string) => void;
   onExit: () => void;
   premiumOfferOpen?: boolean;
@@ -26,6 +26,8 @@ export type SettingsDestinationProps = {
   userEmail: string;
   userId?: string;
   feedbackOrigin?: string;
+  feedbackDraft?: { userId: string; text: string; section: "feedback" };
+  onCancelFeedback?: () => void;
   onSignOut: () => void | Promise<void>;
 };
 

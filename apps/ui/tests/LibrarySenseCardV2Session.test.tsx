@@ -10,6 +10,7 @@ vi.mock("@/lib/events/userEventHints",async importOriginal=>{
  }};
 });
 import React from "react";
+import { LibraryActiveTrainingEntry, LibraryAssistantMeaning } from "@/components/training/wordlist/GlobalAssistantContext";
 import {
   act,
   fireEvent,
@@ -438,6 +439,96 @@ describe("LibrarySenseCardV2Session", () => {
     view.rerender(<LibrarySenseCardV2Session entryId={financeEntry.entryId} headword="bank" contentLanguageCode="nl" translationTargetLanguageCode={null} interfaceLanguage="en"/>);
     await waitFor(()=>expect(screen.queryByText("Review saved: Good")).not.toBeInTheDocument());
     expect(performAction).toHaveBeenCalledTimes(1);
+  });
+
+  test("updates the assistant context when a sibling meaning is selected and clears it on close", async () => {
+    const publish = vi.fn();
+    const view = render(
+      <LibraryAssistantMeaning.Provider value={publish}>
+        <LibrarySenseCardV2Session entryId={furnitureEntry.entryId} headword="bank"
+          contentLanguageCode="nl" translationTargetLanguageCode="en" interfaceLanguage="en" userId="reader" />
+      </LibraryAssistantMeaning.Provider>
+    );
+    const second = await screen.findByTestId(`library-sense-card-${financeEntry.entryId}`);
+    expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({
+      meaning: expect.objectContaining({ entryId: furnitureEntry.entryId, ordinal: 1 }),
+    }));
+    fireEvent.click(within(second).getByRole("button", { name: "Expand meaning" }));
+    expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({
+      meaning: expect.objectContaining({
+        entryId: financeEntry.entryId, ordinal: 2,
+        definition: "een instelling voor sparen, betalen en lenen",
+        translation: expect.stringContaining("financial institution"),
+      }),
+    }));
+    fetchGroup.mockResolvedValue(multiSenseBankGroup);
+    act(() => { publish.mock.lastCall?.[0].meaning.onNoteSaved({entryId: financeEntry.entryId, notes: "My banking note", revision: "1"}); });
+    await waitFor(() => expect(within(second).getByText("My banking note")).toBeInTheDocument());
+    view.unmount();
+    expect(publish).toHaveBeenLastCalledWith(null);
+  });
+
+  test("chat confirms the selected meaning and direction, and rejects stale or protected targets", async () => {
+    const publish = vi.fn();
+    const renderCard = (protectedId: string | null) => (
+      <LibraryActiveTrainingEntry.Provider value={protectedId}><LibraryAssistantMeaning.Provider value={publish}>
+        <LibrarySenseCardV2Session entryId={furnitureEntry.entryId} headword="bank" contentLanguageCode="nl"
+          translationTargetLanguageCode={null} interfaceLanguage="en" userId="reader" />
+      </LibraryAssistantMeaning.Provider></LibraryActiveTrainingEntry.Provider>
+    );
+    const view = render(renderCard(null));
+    const first = await screen.findByTestId(`library-sense-card-${furnitureEntry.entryId}`);
+    const second = screen.getByTestId(`library-sense-card-${financeEntry.entryId}`);
+    const selection = () => publish.mock.lastCall?.[0]?.meaning;
+    expect(selection()?.onOpenExclusion).toBeUndefined();
+    fireEvent.click(within(second).getByRole("button", {name:"Expand meaning"}));
+    const open = selection().onOpenExclusion;
+    expect(selection()).toMatchObject({entryId:financeEntry.entryId,cardTypeId:"word-to-definition"});
+    act(open);
+    const dialog = screen.getByRole("dialog",{name:"Mark as known"});
+    expect(dialog).toHaveTextContent(financeEntry.contentNodes[0].text);
+    expect(dialog).toHaveTextContent("Word → Meaning");
+    fireEvent.click(within(dialog).getByRole("button",{name:"Cancel"}));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(performAction).not.toHaveBeenCalled();
+    act(open);
+    view.rerender(renderCard(financeEntry.entryId));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(selection()?.onOpenExclusion).toBeUndefined();
+    act(open);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    view.rerender(renderCard(null));
+    fireEvent.click(within(first).getByRole("button",{name:/Expand meaning|Collapse meaning/}));
+    expect(selection().entryId).toBe(furnitureEntry.entryId);
+    act(open);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(performAction).not.toHaveBeenCalled();
+    fireEvent.click(within(second).getByRole("button",{name:/Expand meaning|Collapse meaning/}));
+    act(selection().onOpenExclusion);
+    performAction.mockResolvedValue({accepted:true,card:financeEntry.card});
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:"Mark as known"}));
+    await waitFor(()=>expect(performAction).toHaveBeenCalledOnce());
+    expect(performAction).toHaveBeenCalledWith(financeEntry.capabilities.find(cap=>cap.actionId==="mark-known"));
+  });
+
+  test("retains verified assistant meaning during same-article hydration but clears it while another article loads", async () => {
+    const publish = vi.fn();
+    const card = (entryId: string, initialGroup?: PlatformHeadwordGroupV2) => (
+      <LibraryAssistantMeaning.Provider value={publish}>
+        <LibrarySenseCardV2Session entryId={entryId} initialGroup={initialGroup}
+          headword="bank" contentLanguageCode="nl" translationTargetLanguageCode="en" interfaceLanguage="en" />
+      </LibraryAssistantMeaning.Provider>
+    );
+    const view = render(card(financeEntry.entryId));
+    await waitFor(() => expect(publish.mock.lastCall?.[0]?.meaning?.entryId).toBe(financeEntry.entryId));
+    const refresh = deferred<PlatformHeadwordGroupV2>();
+    fetchGroup.mockReturnValue(refresh.promise);
+    view.rerender(card(financeEntry.entryId, multiSenseBankGroup));
+    expect(publish.mock.lastCall?.[0]?.meaning?.entryId).toBe(financeEntry.entryId);
+    view.rerender(card(furnitureEntry.entryId));
+    expect(publish.mock.lastCall?.[0]?.meaning).toBeFalsy();
+    await act(() => refresh.resolve(multiSenseBankGroup));
+    expect(publish.mock.lastCall?.[0]?.meaning?.entryId).toBe(furnitureEntry.entryId);
   });
 
   test("accepted grade with failed refresh blocks stale actions and Retry only reads",async()=>{

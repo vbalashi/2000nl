@@ -1,5 +1,6 @@
+import { readAvailableDictionaryCatalog } from "./availableDictionaryCatalog";
 import { NextRequest } from "next/server";
-import { getAuthenticatedSupabase, jsonNoStore, platformCorsPreflight, requirePlatformScope, withPlatformCors, type AuthenticatedSupabase } from "./serverSupabase";
+import { getAuthenticatedSupabase, jsonNoStore, platformCorsPreflight, requirePlatformScope, withPlatformCors } from "./serverSupabase";
 import { copyUuid } from "./independentEntryCopyContract";
 import { parsePersonalCatalogPage, parsePersonalCatalogQuery } from "@/lib/collections/sharing/personalCatalogContract";
 import { parseDetailsRecord } from "@/lib/collections/details/contract";
@@ -14,13 +15,6 @@ const safeCount = (v: unknown): v is number => Number.isSafeInteger(v) && Number
 const bounded = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).byteLength <= 2 * 1024 * 1024;
 export const catalogReadPreflight = platformCorsPreflight;
 const publicContent = (row: DictionaryLookupPayload) => { const { sourceMeta: _sourceMeta, ...content } = normalizeDictionaryContent(row); return content; };
-
-async function dictionaries(auth: AuthenticatedSupabase, languageCode: string) {
-  const { data, error } = await auth.supabase.rpc("get_available_dictionary_sources", { p_user_id: auth.user.id, p_language_code: languageCode }).abortSignal(AbortSignal.timeout(10000));
-  if (error) return { error: "dictionary_catalog_unavailable" as const };
-  if (!Array.isArray(data) || data.length > 1000 || !data.every(row => record(row) && copyUuid(row.id) && text(row.name, 1000) && text(row.language_code, 16) && text(row.kind, 100) && safeCount(row.entry_count))) return { error: "dictionary_catalog_contract_invalid" as const };
-  return { dictionaries: data.map(row => ({ id: row.id, name: row.name, languageCode: row.language_code, kind: row.kind, visibility: typeof row.visibility === "string" ? row.visibility : null, entryCount: row.entry_count })) };
-}
 
 /** Read-only companion surface. All database reads use caller-bound RPCs. */
 export async function handlePlatformCatalogRead(request: NextRequest, kind: Kind, collectionId?: string) {
@@ -38,7 +32,7 @@ export async function handlePlatformCatalogRead(request: NextRequest, kind: Kind
   if (!text(query, 100)) return reply({ error: "invalid_query" }, 400);
   try {
     if (kind === "dictionaries") {
-      const result = await dictionaries(auth, languageCode);
+      const result = await readAvailableDictionaryCatalog(auth, languageCode);
       return result.error ? reply(result, result.error.endsWith("invalid") ? 502 : 503) : reply(result);
     }
     if (kind === "entry") {

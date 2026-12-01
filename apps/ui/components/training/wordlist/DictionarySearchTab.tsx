@@ -1,5 +1,10 @@
 "use client";
 import { searchResultArticle } from "@/lib/languages/nounArticle";
+import {
+  LibraryAssistantMeaning,
+  usePublishLibraryAssistantContext,
+  type AssistantArticleSelection,
+} from "./GlobalAssistantContext";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import {ActionButton} from "@/components/practice/ui/ActionButton";
 import {vocabularySelectionActive} from "@/lib/vocabulary/selection";
@@ -11,7 +16,8 @@ import {ChoiceSelect} from "@/components/library/organization/ChoiceSelect";
 import {SearchField} from "@/components/practice/ui/SearchField";
 import {formatLibraryCounts} from "@/lib/platform/libraryCountLabel";
 import { languageAutonym } from "@/lib/languages/languageDisplayName";
-import { localizedField } from "@/lib/i18n/catalog";
+import { AssistantDestinationCard } from "./AssistantDestinationCard";
+import { getInterfaceCatalog, localizedField } from "@/lib/i18n/catalog";
 
 import {useRecentLibraryScopes} from "./useRecentLibraryScopes";
 import {recentLibraryScopeKey,type RecentLibraryScope} from "./recentLibraryScopes";
@@ -61,6 +67,8 @@ import type {
 } from "@/lib/types";
 import { hidePerfectParticiple } from "@/lib/definitionFormat";
 import { getAllMeanings } from "@/lib/wordUtils";
+import { useAssistantShortcut } from "@/components/navigation/AssistantShortcutContext";
+import { SenseCardHeaderAction } from "../SenseCardChrome";
 import { WordDetailsCloseProvider } from "../WordDetailsHeader";
 import { authorEntryArchiveCopy } from "@/lib/platform/authorEntryArchiveCopy";
 import { WordDetailDrawer } from "./WordDetailDrawer";
@@ -69,6 +77,7 @@ import { languageDisplayName } from "@/lib/languages/languageDisplayName";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { LibraryHeadwordGroupResultsList } from "./LibraryHeadwordGroupResultsList";
 import {openPersonalEditor} from "./personalSaveRecovery";
+import {CollectionAddition} from "./CollectionAddition";
 import {usePersonalCardDrafts,hasDraftChanges,type PersonalCardDraft} from "./usePersonalCardDrafts";
 import {personalCardCopy} from "./personalCardCopy";
 import { PersonalDictionaryEntryDraft } from "./PersonalDictionaryEntryDraft";
@@ -248,6 +257,20 @@ export function DictionarySearchTab({
     AvailableDictionarySource[]
   >([]);
   const onboardingQueryLocked=useOnboardingQueryLocked();
+  const draftRowButtons = useRef(new Map<string, HTMLButtonElement>());
+  const resultsRegion = useRef<HTMLDivElement>(null);
+  const receiptFocus = useRef<HTMLDivElement>(null);
+  const returnFromReceipt = useRef<{key?:string}>();
+  React.useLayoutEffect(() => {
+    const target = returnFromReceipt.current;
+    if (!target || mobileDetailOpen || detailSelection?.importedCollection || detailSelection?.addition) return;
+    returnFromReceipt.current = undefined;
+    const row = target.key && draftRowButtons.current.get(target.key);
+    (row || resultsRegion.current)?.focus();
+  }, [mobileDetailOpen, detailSelection]);
+  React.useLayoutEffect(() => {
+    if (open && (!mobile || mobileDetailOpen)) receiptFocus.current?.focus({preventScroll:true});
+  }, [open, mobile, mobileDetailOpen, detailSelection?.entryId, detailSelection?.importedCollection?.id]);
   const queryRef = useRef<HTMLInputElement | null>(null);
   const latestDetailRequestRef = useRef(0);
   const copyToOpen = useRef<{entryId:string; dictionaryId:string; userId:string} | null>(null);
@@ -260,6 +283,7 @@ export function DictionarySearchTab({
     [onSearchStateChange],
   );
 
+  const keepDictionaryScope = Boolean(dictionaryId && dictionaryId === searchState.assistantDictionaryId);
   const searchEnabled = open || preload;
   const searchLanguage = languageCode ?? language;
   const material = useLibraryMaterialSelection(
@@ -278,8 +302,8 @@ export function DictionarySearchTab({
     ? material.dictionaries
     : dictionarySources;
   const searchMaterialReady =
-    !material ||
-    (material.status === "ready" &&
+    (!material && (!keepDictionaryScope || scopeDictionaries.some(item=>item.id===dictionaryId))) ||
+    (material?.status === "ready" &&
       material.currentLanguageAllowed &&
       (!dictionaryId ||
         scopeDictionaries.some((item) => item.id === dictionaryId)));
@@ -287,7 +311,7 @@ export function DictionarySearchTab({
   const selectedDictionary = scopeDictionaries.find(
     (source) => source.id === dictionaryId,
   );
-  const sourceLabel = selectedDictionary?.name ?? copy.allSources;
+  const sourceLabel = selectedDictionary?.name ?? (keepDictionaryScope ? copy.dictionarySource : copy.allSources);
   const useViewedListFilter = applyListFilter && Boolean(viewedListId);
   const selectedGroupResult = useMemo(
     () =>
@@ -309,6 +333,7 @@ export function DictionarySearchTab({
   const editPersonal = async (ids:string[]) => {
     const existing = draftShelf.drafts.find(draft => draft.initialSenses?.some(sense => sense.entryId && ids.includes(sense.entryId)));
     if (existing) {
+      draftShelf.update(existing.sessionKey, {focusedEntryId:ids[0]});
       draftShelf.open(existing);
       setDraftClosed(false);
       editingRef.current = true;
@@ -323,7 +348,7 @@ export function DictionarySearchTab({
     const {snapshot,recovery} = current;
     setDraftClosed(false);
     editingRef.current = true;
-    draftShelf.open({sessionKey:ids[0],anchorEntryId:ids[0],word:snapshot.word,definition:snapshot.senses[0].definition,
+    draftShelf.open({sessionKey:ids[0],focusedEntryId:ids[0],anchorEntryId:ids[0],word:snapshot.word,definition:snapshot.senses[0].definition,
       partOfSpeech:snapshot.partOfSpeech,article:snapshot.article,kind:snapshot.kind,initialSenses:snapshot.senses,baseline:snapshot,recovery});
     updateSearchState({detailSelection:null,selectedHeadwordGroupId:null,mobileDetailOpen:true});
   };
@@ -498,7 +523,7 @@ export function DictionarySearchTab({
         setDictionarySources(sources);
         if (
           dictionaryId &&
-          !sources.some((source) => source.id === dictionaryId)
+          !keepDictionaryScope && !sources.some((source) => source.id === dictionaryId)
         ) {
           updateSearchState({
             dictionaryId: null,
@@ -520,6 +545,7 @@ export function DictionarySearchTab({
     updateSearchState,
     userId,
     materialEnabled,
+    keepDictionaryScope,
   ]);
 
   const activeLanguage = material?.languages[0]?.code;
@@ -527,7 +553,7 @@ export function DictionarySearchTab({
   const selectedSourceAvailable =
     !dictionaryId || scopeDictionaries.some((item) => item.id === dictionaryId);
   useEffect(() => {
-    if (!searchEnabled || !materialReady || useViewedListFilter) return;
+    if (!searchEnabled || !materialReady || useViewedListFilter || keepDictionaryScope) return;
     if (!material?.currentLanguageAllowed && activeLanguage) {
       updateSearchState({
         languageCode: activeLanguage,
@@ -549,6 +575,7 @@ export function DictionarySearchTab({
     materialReady,
     material?.currentLanguageAllowed,
     activeLanguage,
+    keepDictionaryScope,
     selectedSourceAvailable,
     useViewedListFilter,
     updateSearchState,
@@ -599,9 +626,16 @@ export function DictionarySearchTab({
     resetBulkSelection();
     if (browseReadDiscarded) setCountAnchor(null);
   }, [resetBulkSelection, browseReadDiscarded]);
-  const resetCategoryAccess = useCallback(() => {
+  const resetCategoryAccess = useCallback((reason?: "search-start") => {
     ++latestDetailRequestRef.current;
-    onSearchStateChange(current => ({...current, groupResults: [], wordResults: [], selectedHeadwordGroupId: null, detailSelection: null, mobileDetailOpen: false }));
+    onSearchStateChange(current => ({
+      ...current, groupResults: [], wordResults: [], selectedHeadwordGroupId: null,
+      // A personal draft and its saved-addition handoff are independent of
+      // the selected collection's search results. Keep their mobile drawer open.
+      ...(editingRef.current || current.detailSelection?.addition || current.detailSelection?.importedCollection ||
+          (reason === "search-start" && current.detailSelection?.openingFromNavigation)
+        ? {} : { detailSelection: null, mobileDetailOpen: false }),
+    }));
     setCategoryAwaitingAuthorization(true);
     setCategoryBulkCount(null);
     setCountAnchor(null);
@@ -634,8 +668,11 @@ export function DictionarySearchTab({
   React.useEffect(()=>{if(!categorySearchActive && hasCurrentResults && !searchLoading && !searchError && searchMaterialReady)rememberHistory();},[categorySearchActive,hasCurrentResults,searchLoading,searchError,searchMaterialReady,rememberHistory]);
   const completeCategorySearch = useCallback(() => {
     setCategoryAwaitingAuthorization(false);
+    onSearchStateChange(current => current.detailSelection?.openingFromNavigation
+      ? { ...current, detailSelection: { ...current.detailSelection, openingFromNavigation: false } }
+      : current);
     rememberHistory();
-  }, [rememberHistory]);
+  }, [onSearchStateChange, rememberHistory]);
   const historyChoices=recentItems.filter(item=>recentLibraryScopeKey(item)!==recentLibraryScopeKey(historyScope)).slice(0,5);
   const historySource=(item:RecentLibraryScope)=>item.dictionaryId || item.collectionId || item.labelId ? item.sourceName : copy.allSources;
   const historyDescription=(item:RecentLibraryScope)=>{
@@ -692,6 +729,11 @@ export function DictionarySearchTab({
   const [chatContext,setChatContext] = useState<SearchChat|null>(null);
   const [transferredChat,setTransferredChat] = useState<{key:string;snapshot:AssistantSnapshot}|null>(null);
   const chatStorageKey = "2000nl.last-search-chat.v1." + userId;
+  const searchOpener = useRef<HTMLElement | null>(null);
+  const resumeScope = open ? JSON.stringify([discoveryScope, detailSelection?.entryId, personalEditing && personalDraft?.sessionKey]) : null;
+  const searchShortcut = useAssistantShortcut(open && discoveryOpen, resumeScope, searchOpener,
+    () => setDiscoveryKey(null), button => openDiscovery(false, button));
+  const localDiscovery = discoveryOpen && !searchShortcut.shared;
   function openDiscovery(startSearch: boolean, opener?: HTMLElement) {
     const blocked = !assistantAvailable || (startSearch && allowances?.premium === false && allowances.aiRepliesRemaining === 0);
     const chat = !blocked || !startSearch
@@ -702,14 +744,43 @@ export function DictionarySearchTab({
       onExplorePremium?.(opener);
       return;
     }
+    searchOpener.current = opener ?? null;
     setChatContext(chat);
     setDiscoveryStart(startSearch);
     setScopeAnchor(null);
-    setDraftClosed(true);
     setDiscoveryKey(discoveryScope);
-    updateSearchState({detailSelection:null,selectedHeadwordGroupId:null,mobileDetailOpen:true});
+    if (!searchShortcut.shared) {
+      setDraftClosed(true);
+      updateSearchState({detailSelection:null,selectedHeadwordGroupId:null,mobileDetailOpen:true});
+    }
   }
-  useEffect(()=>{setDiscoveryKey(null);},[discoveryScope]);
+  useEffect(()=>{setDiscoveryKey(null);},[discoveryScope,open]);
+  useEffect(() => {
+    const drafts = searchState.editorDrafts;
+    if (!open || !drafts?.length || !draftShelf.ready) return;
+    const pending = drafts.filter(draft => !draft.importCollection || !draftShelf.savedImport(draft.sessionKey) ||
+      draftShelf.drafts.some(existing => existing.sessionKey === draft.sessionKey && hasDraftChanges(existing)));
+    if (!pending.length) {
+      const first = drafts[0];
+      setDraftClosed(true);
+      editingRef.current = false;
+      setAssistantOpen(false);
+      setDiscoveryKey(null);
+      updateSearchState({editorDrafts:undefined, selectedHeadwordGroupId:null, mobileDetailOpen:true,
+        detailSelection:{entryId:draftShelf.savedImport(first.sessionKey)!, headword:first.word,
+          contentLanguageCode:searchLanguage, openingFromNavigation:true}});
+      return;
+    }
+    draftShelf.openMany(pending.map(({fields, ...header}) => ({
+      ...header, initialSenses: [{key: header.sessionKey, definition: header.definition, fields}],
+    })));
+    setDraftClosed(false);
+    setDraftsExpanded(true);
+    setAssistantOpen(false);
+    setDiscoveryKey(null);
+    editingRef.current = true;
+    updateSearchState({editorDrafts:undefined,detailSelection:null,selectedHeadwordGroupId:null,mobileDetailOpen:true});
+  },[open,searchState.editorDrafts,draftShelf,searchLanguage,setDraftsExpanded,updateSearchState]);
   const recovery = searchRecoveryCopy(interfaceLanguage);
   const personalCopy = personalCardCopy(interfaceLanguage);
   const scoped = !!(dictionaryId || categoryMaterial);
@@ -728,7 +799,44 @@ export function DictionarySearchTab({
       {(assistantAvailable || assistantOfferAvailable) && <ActionButton onClick={event=>openDiscovery(true,event.currentTarget)}><Sparkles size={15}/>{recovery.help}</ActionButton>}
     </div>
   </div>;
-  const closeDiscovery = () => {setDiscoveryKey(null);updateSearchState({mobileDetailOpen:false});};
+  const closeDiscovery = searchShortcut.close ?? (() => {setDiscoveryKey(null);updateSearchState({mobileDetailOpen:false});});
+  const [assistantArticle, setAssistantArticle] = useState<AssistantArticleSelection | null>(null);
+  const [editorSense,setEditorSense] = useState<import("./GlobalAssistantContext").AssistantDraftSense | null>(null);
+  const draftSense = open && personalEditing && !discoveryOpen && !presentation?.organizerOpen &&
+    (!mobile || mobileDetailOpen) ? editorSense ?? undefined : undefined;
+  const showingMeaning = open && !discoveryOpen && !personalEditing &&
+    !presentation?.organizerOpen && (!mobile || mobileDetailOpen);
+  const selectedArticle = showingMeaning && assistantArticle?.userId === userId &&
+    assistantArticle?.articleId === detailSelection?.entryId ? assistantArticle : null;
+  const activeMeaning = selectedArticle?.meaning;
+  useEffect(() => {
+    if (!detailSelection?.editPersonal || !activeMeaning || activeMeaning.entryId !== detailSelection.entryId) return;
+    updateSearchState({ detailSelection: { ...detailSelection, editPersonal: false } });
+    if (activeMeaning.onEditPersonal) activeMeaning.onEditPersonal();
+    else setEditLoadFailed(true);
+  }, [activeMeaning, detailSelection, updateSearchState]);
+  const pendingMeaning = Boolean(showingMeaning && detailSelection && !selectedArticle);
+  const assistantContext = useMemo(() => open ? {
+    query,
+    scope: resultScopeLabel,
+    searchCategory: category,
+    pendingMeaning,
+    libraryScope: {
+      dictionaryIds: !categoryMaterial && dictionaryId ? [dictionaryId] : null,
+      material: categoryMaterial,
+      filters: searchState.entryFilters ?? EMPTY_LIBRARY_ENTRY_FILTERS,
+    },
+    languageCode: searchLanguage,
+    entryId: null,
+    word: "",
+    definition: "",
+    translation: null,
+    ordinal: null,
+    ...activeMeaning,
+    ...(draftSense ? {word:draftSense.word,definition:draftSense.definition,draftSense} : {}),
+  } : null, [open, query, resultScopeLabel, category, categoryMaterial, dictionaryId,
+    searchState.entryFilters, searchLanguage, activeMeaning, pendingMeaning,draftSense]);
+  usePublishLibraryAssistantContext(assistantContext);
   const discoveryPanel = discoveryOpen && chatContext && <PersonalCardAssistant key={chatContext.id} senseKey={chatContext.id}
     userId={userId}
     word={chatContext.word} languageCode={chatContext.language} definition="" ordinal={1} interfaceLanguage={interfaceLanguage}
@@ -880,6 +988,8 @@ export function DictionarySearchTab({
           </p>
         ) : null}
 
+        {keepDictionaryScope && materialReady && !searchMaterialReady &&
+          <p role="status">{getInterfaceCatalog(interfaceLanguage).features.personalAssistant.dictionaryUnavailable}</p>}
         {material && material.status !== "ready" && (
           <p role={material.status === "error" ? "alert" : "status"}>
             {material.status === "error"
@@ -921,6 +1031,8 @@ export function DictionarySearchTab({
       </div>
 
       <div
+        ref={resultsRegion}
+        tabIndex={-1}
         className={
           workspace.results
         }
@@ -932,7 +1044,10 @@ export function DictionarySearchTab({
           </button>
           {draftsExpanded && <LibraryResultList language={interfaceLanguage} appearance="plain" showSource>
             {visibleDrafts.map(draft=>(
-            <LibraryResultRow key={draft.sessionKey} headword={draft.word || personalCopy.word}
+            <LibraryResultRow key={draft.sessionKey} buttonRef={button => {
+              if (button) draftRowButtons.current.set(draft.sessionKey, button);
+              else draftRowButtons.current.delete(draft.sessionKey);
+            }} headword={draft.word || personalCopy.word}
               source={personalCopy.source}
               article={draft.article}
               core={personalCopy.draft}
@@ -1117,15 +1232,24 @@ export function DictionarySearchTab({
   }
 
   const draftEditor = personalEditing && personalDraft && (
-    <PersonalDictionaryEntryDraft userId={userId} mobile={mobile} assistantAvailable={assistantAvailable}
+    <PersonalDictionaryEntryDraft active={open} onDraftSense={setEditorSense} userId={userId} mobile={mobile} assistantAvailable={assistantAvailable}
       onExplorePremium={allowed !== null ? onExplorePremium : undefined}
       onExplorePersonalMeanings={onExplorePersonalMeanings} allowances={allowances} onAllowancesChanged={refreshAllowances}
       key={personalDraft.sessionKey ?? "new"}
       baseline={personalDraft.baseline} recovery={personalDraft.recovery} initialPending={personalDraft.pending}
       onSaveState={(state) => draftShelf.checkpoint(personalDraft.sessionKey,state)}
-      anchorEntryId={personalDraft.anchorEntryId} initialSenses={personalDraft.initialSenses} initialPart={personalDraft.partOfSpeech} initialArticle={personalDraft.article} initialKind={personalDraft.kind}
+      anchorEntryId={personalDraft.anchorEntryId} focusedEntryId={personalDraft.focusedEntryId} initialSenses={personalDraft.initialSenses} initialPart={personalDraft.partOfSpeech} initialArticle={personalDraft.article} initialKind={personalDraft.kind}
       initiallyDirty={personalDraft.dirty} initialHeaderDirty={personalDraft.headerDirty}
       onDraftChange={(initialSenses,partOfSpeech,headerDirty,header) => draftShelf.update(personalDraft.sessionKey,{...header,initialSenses,partOfSpeech,dirty:true,headerDirty})}
+      importedSenseKey={personalDraft.sessionKey} importCollection={personalDraft.importCollection}
+      initialImportConflict={personalDraft.importConflict}
+      onImportConflict={importConflict => draftShelf.update(personalDraft.sessionKey, {importConflict})}
+      onImportSaved={(entryId, importedCollection) => {
+        draftShelf.update(personalDraft.sessionKey, {importedCollection});
+        draftShelf.markImportSaved(personalDraft.sessionKey, entryId);
+        void reloadLists().catch(() => undefined);
+        notifyListsUpdated();
+      }}
       onPartialSave={(entry,initialSenses) => {
         draftShelf.update(personalDraft.sessionKey,{anchorEntryId:personalDraft.anchorEntryId ?? entry.id,initialSenses,headerDirty:false});
         refreshAfterPersonalSave();
@@ -1152,13 +1276,63 @@ export function DictionarySearchTab({
         draftShelf.remove(personalDraft.sessionKey);
         refreshAfterPersonalSave();
         if (!stillEditing) return;
-        updateSearchState({detailSelection:{entryId:entry.id,headword:entry.word,contentLanguageCode:searchLanguage},mobileDetailOpen:true,selectedHeadwordGroupId:null});
+        const originalSense = personalDraft.initialSenses?.find(sense => sense.key === personalDraft.sessionKey);
+        const saved = entry.senseKey === personalDraft.sessionKey ? {id:entry.id,definition:entry.definition}
+          : originalSense?.entryId ? {id:originalSense.entryId,definition:originalSense.definition} : null;
+        const target = personalDraft.collectionTarget;
+        const hit = target && saved ? {entryId:saved.id, word:entry.word, definition:saved.definition, dictionary:"", dictionaryId:""} : null;
+        const addition = hit && target ? {operationId:crypto.randomUUID(),preview:{...target,
+          rows:[{term:entry.word,status:"found" as const,candidates:[hit]}]}} : undefined;
+        updateSearchState({detailSelection:{entryId:hit?.entryId ?? entry.id,headword:entry.word,contentLanguageCode:searchLanguage,addition,importBatchId:personalDraft.importCollection?.importId,importedCollection:entry.importCollection ?? personalDraft.importedCollection},mobileDetailOpen:true,selectedHeadwordGroupId:null});
       }}/>
   );
+  const addition = detailSelection?.addition;
+  function updateAddition(patch:Partial<NonNullable<typeof addition>>) {
+    onSearchStateChange(current => {
+      const detail = current.detailSelection;
+      if (!detail?.addition || detail.addition.operationId !== addition?.operationId) return current;
+      return {...current,detailSelection:{...detail,addition:{...detail.addition,...patch}}};
+    });
+  }
+  function openSavedCollection(collection: {id:string}) {
+    onSearchStateChange({...createDictionarySearchTabState(),languageCode:searchLanguage,applyListFilter:true,
+      collectionId:collection.id,collectionOwnership:"owned"});
+    void reloadLists().catch(() => undefined);
+  }
+  const importedCollection = detailSelection?.importedCollection;
+  const receiptContent = importedCollection ? <div className="space-y-3 p-4">
+    <p role="status">{detailSelection.headword} · {personalCopy.saved}</p>
+    {importedCollection.labelNames?.length > 0 && <p>
+      {getInterfaceCatalog(interfaceLanguage).features.libraryOrganization.labels} · {importedCollection.labelNames.join(" · ")}
+    </p>}
+    <AssistantDestinationCard icon={Folder} title={importedCollection.name}
+      action={getInterfaceCatalog(interfaceLanguage).senseCard.collections.open}
+      onClick={() => openSavedCollection(importedCollection)} />
+  </div> : addition && <div className="max-h-full overflow-auto p-4">
+    <CollectionAddition key={addition.operationId} userId={userId} locale={interfaceLanguage} language={searchLanguage}
+      {...addition} onSubmit={submitted => updateAddition({submitted})} onSaved={receipt => updateAddition({receipt})}
+      onOpen={openSavedCollection} />
+  </div>;
+  function closeSavedMeaning() {
+    const batch = detailSelection?.importBatchId;
+    const next = (batch && visibleDrafts.find(draft => draft.importCollection?.importId === batch)) || visibleDrafts[0];
+    returnFromReceipt.current = {key: next?.sessionKey};
+    if (next) setDraftsExpanded(true);
+    updateSearchState({mobileDetailOpen:false, detailSelection:null, selectedHeadwordGroupId:null});
+  }
+  const savedMeaningAddition = receiptContent && <div ref={receiptFocus} tabIndex={-1}
+    className="max-h-full overflow-auto" onKeyDown={event => {
+      if (event.key === "Escape") { event.stopPropagation(); closeSavedMeaning(); }
+    }}>
+    <div className="flex justify-end px-3 pt-2" data-card-header-close="">
+      <SenseCardHeaderAction label={personalCopy.close} onClick={closeSavedMeaning}><X size={18}/></SenseCardHeaderAction>
+    </div>
+    {receiptContent}
+  </div>;
   const detail = (
     <aside className={workspace.detail}>
-          {discoveryOpen ? (mobile ? null : discoveryPanel) : personalEditing ? (mobile ? null : draftEditor)
-          : detailSelection ? (
+          {localDiscovery ? (mobile ? null : discoveryPanel) : personalEditing ? (mobile ? null : draftEditor)
+          : savedMeaningAddition ? (mobile ? null : savedMeaningAddition) : detailSelection ? (
             <div className="flex h-full min-h-0 flex-col">
               <div className="flex min-h-0 flex-1 flex-col">
                 <WordDetailsCloseProvider onClose={() => updateSearchState({detailSelection:null,selectedHeadwordGroupId:null,mobileDetailOpen:false})} interfaceLanguage={interfaceLanguage}>
@@ -1198,7 +1372,7 @@ export function DictionarySearchTab({
   );
   const defaultColumns = (
       <div className={workspace.columns} data-assistant={assistantOpen && personalEditing && !mobile}
-        data-detail-open={discoveryOpen || detailSelection || personalDraft ? "true" : "false"}>
+        data-detail-open={localDiscovery || detailSelection || personalDraft ? "true" : "false"}>
         {results}
         {detail}
         <div ref={setAssistantHost} className={workspace.assistantHost}/>
@@ -1206,6 +1380,7 @@ export function DictionarySearchTab({
   );
 
   return (
+    <LibraryAssistantMeaning.Provider value={setAssistantArticle}>
     <div
       className={
         `${theme.theme} ${workspace.shell}`
@@ -1216,14 +1391,15 @@ export function DictionarySearchTab({
       {archiveStatus ? <p role="status" className="px-4 py-2 text-sm text-[var(--practice-text-muted)]">{authorEntryArchiveCopy(interfaceLanguage).success}</p> : null}
       {presentation?.renderColumns?.({controller: presentationController, results, detail, defaultColumns, filters}) ?? <>{defaultColumns}{filters}</>}
 
+      {searchShortcut.render(discoveryPanel)}
       <div className={workspace.mobileDetail}>
         <WordDetailDrawer
-          selection={discoveryOpen ? null : detailSelection}
-          draft={mobile ? (discoveryPanel || draftEditor) : undefined}
-          assistantMode={discoveryOpen || (personalEditing && assistantOpen)}
+          selection={localDiscovery || savedMeaningAddition ? null : detailSelection}
+          draft={mobile ? ((localDiscovery && discoveryPanel) || draftEditor || savedMeaningAddition) : undefined}
+          assistantMode={localDiscovery || (personalEditing && assistantOpen)}
           initialGroup={selectedGroupResult?.group}
-          open={mobileDetailOpen && Boolean(discoveryOpen || detailSelection || personalDraft) && !presentation?.organizerOpen}
-          onClose={discoveryOpen ? closeDiscovery : () => updateSearchState({ mobileDetailOpen: false })}
+          open={mobileDetailOpen && Boolean(localDiscovery || detailSelection || personalDraft) && !presentation?.organizerOpen}
+          onClose={localDiscovery ? closeDiscovery : () => updateSearchState({ mobileDetailOpen: false })}
           userId={userId}
           contentLanguageCode={searchLanguage}
           translationLang={translationLang}
@@ -1245,5 +1421,6 @@ export function DictionarySearchTab({
         />
       </div>
     </div>
+    </LibraryAssistantMeaning.Provider>
   );
 }

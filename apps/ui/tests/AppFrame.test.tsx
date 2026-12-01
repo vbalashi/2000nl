@@ -1,6 +1,7 @@
 import React from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
+import { AssistantLauncherContext } from "@/components/navigation/AppUtilityNav";
 import { AppFrame } from "@/components/navigation/AppFrame";
 
 function renderFrame() {
@@ -248,4 +249,29 @@ test("does not block a portrait screen when the orientation API is stale", () =>
   expect(screen.getByRole("main")).toHaveTextContent("Destination content");
   view.unmount();
   vi.unstubAllGlobals();
+});
+
+test("the header controls the same chat panel across destinations", () => {
+  const toggle = vi.fn();
+  const renderAssistant = (open: boolean, activeDestination: "training" | "library") => (
+    <AssistantLauncherContext.Provider value={{ open, toggle }}>
+      <AppFrame activeDestination={activeDestination} interfaceLanguage="en" themePreference="system"
+        assistantOpen={open} assistantPanel={<input aria-label="Chat draft" />}
+        onNavigate={vi.fn()} onOpenSettings={vi.fn()} onCycleTheme={vi.fn()}>
+        <p>Page</p>
+      </AppFrame>
+    </AssistantLauncherContext.Provider>
+  );
+  const view = render(renderAssistant(false, "training"));
+  const button = screen.getByRole("button", { name: "AI Agent Chat" });
+  fireEvent.click(button);
+  expect(toggle).toHaveBeenCalledWith(button);
+  view.rerender(renderAssistant(true, "training"));
+  expect(document.getElementById(button.getAttribute("aria-controls")!)).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Chat draft"), { target: { value: "baan" } });
+  view.rerender(renderAssistant(true, "library"));
+  expect(screen.getByLabelText("Chat draft")).toHaveValue("baan");
+  view.rerender(renderAssistant(false, "library"));
+  expect(button).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("textbox")).toBeNull();
 });

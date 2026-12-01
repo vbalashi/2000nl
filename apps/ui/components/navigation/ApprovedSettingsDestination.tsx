@@ -72,10 +72,11 @@ export function ApprovedSettingsDestination(props: SettingsDestinationProps) {
       items={[...sections]}
       onExit={props.onExit}
       initialSection={props.initialSection}
+      sectionRequest={props.feedbackDraft}
       onSectionChange={props.onSectionChange}
     >
       {(section, visible) => {
-        if (section === "feedback" && props.userId) return <SupportFeedback key={props.userId} visible={visible} language={props.interfaceLanguage} userId={props.userId} email={props.userEmail} origin={props.feedbackOrigin} />;
+        if (section === "feedback" && props.userId) return <SupportFeedback key={props.userId} visible={visible} language={props.interfaceLanguage} userId={props.userId} email={props.userEmail} origin={props.feedbackOrigin} draft={props.feedbackDraft} onCancel={props.onCancelFeedback} />;
         if (section === "onboarding") return props.onboarding?.content;
         if (section === "updates") return <><ReleaseUpdatesSection language={props.interfaceLanguage} visible={visible} /><LegalLinks /></>;
         if (section === "languages")

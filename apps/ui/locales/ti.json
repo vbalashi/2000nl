@@ -1307,13 +1307,22 @@
       "storage": "መረጋገጺ ኣብዚ መሳርሒ ክዕቀብ ኣይከኣለን። ደጊምካ ፈትን።",
       "pending": "ውጽኢት ገና ኣይርከብን። ደጊምካ ቅድሚ ምፍታን ፈትሽ።"
     },
+    "learningLanguagesHelp": {
+      "title": "ኣየኖት ቋንቋታት ኣለዉ፧",
+      "body": "ናይ መጀመርታ ልምምድ ንሓደ ቋንቋ ናይ ቃላት ስብስብ ምስ ተዳለወ ይርከብ። መዝገበ ቃላትን ናይ መጀመርታ ስብስባትን በብቑሩብ ንውስኽ ኣለና። ንኻልኦት ቋንቋታት ኣብ ቤተ መጻሕፍቲ ናይ ገዛእኩም ቃላት ክትውስኹ ትኽእሉ።",
+      "starters": "ናይ መጀመርታ ልምምድ ዘለዎም ቋንቋታት",
+      "empty": "ኣብዚ እዋን ናይ መጀመርታ ልምምድ የለን።"
+    },
     "learningLanguageWelcome": {
-      "title": "በየናይ ቋንቋ ክትጅምር ትደሊ፧",
-      "description": "ጸኒሕካ ኣብ ቅጥዕታት → ቋንቋታት ቋንቋታትካ ክትቅይር ትኽእል።",
+      "title": "ኣየኖት ቋንቋታት ክትመሃር ትደሊ፧",
+      "description": "ልዕሊ ሓደ ቋንቋ ክትመርጽ ትኽእል።",
       "error": "ቋንቋታትካ ክዕቀቡ ኣይከኣሉን። ደጊምካ ፈትን።",
       "confirm": "ቀጽል",
       "saving": "ይዕቀብ ኣሎ…",
-      "additional": "ካልኦት ቋንቋታት (እንተ ደሊኻ)"
+      "addLanguage": "ካልእ ቋንቋ ወስኽ",
+      "changeStart": "ቀይር",
+      "startWith": "በየናይ ቋንቋ ክትጅምር ትደሊ፧",
+      "settingsHint": "ጸኒሕካ ኣብ ቅጥዕታት → ቋንቋታት ካልኦት ቋንቋታት ክትውስኽ ትኽእል።"
     },
     "supportFeedback": {
       "title": "ርእይቶ",
@@ -1345,7 +1354,9 @@
       "checkReceipt": "ቀዳማይ ሕቶ ፈትሽ",
       "previousReceived": "ቀዳማይ ጽሑፍ ተቐቢልናዮ። ለውጥታትካ ገና ኣብዚ ረቂቕ ኣለዉ።",
       "previousUnconfirmed": "ቀዳማይ ጽሑፍ ገና መረጋገጺ የብሉን፣ ክበጽሕ ይኽእል እዩ። ለውጥታትካ ከም ፍሉይ ሕቶ ክትሰዶ ትኽእል።",
-      "sendSeparate": "ከም ፍሉይ ሕቶ ስደድ"
+      "sendSeparate": "ከም ፍሉይ ሕቶ ስደድ",
+      "recipient": "ናብ ጉጅለ ደገፍ 2000NL",
+      "addToDraft": "ናብ ረቂቕ ወስኽ"
     }
   },
   "wordDetails": {
@@ -1393,7 +1404,11 @@
       "discard": "እቲ ዘይተዓቀበ ለውጢ ክድምሰስ?",
       "discardYes": "ደምስስ",
       "keep": "ምስትኽኻል ቀጽል",
-      "invalid": "መዘኻኸሪ ኣዝዩ ነዊሕ እዩ ወይ ዘይፍቀዱ ፊደላት ኣለውዎ።"
+      "invalid": "መዘኻኸሪ ኣዝዩ ነዊሕ እዩ ወይ ዘይፍቀዱ ፊደላት ኣለውዎ።",
+      "writesDisabled": "ምዕቃብ መዘኻኸሪታት ንግዚኡ ተዓጽዩ ኣሎ። ምስትኽኻል ቀጽል፣ ጸኒሕካ ድማ ዓቅብ።",
+      "loadFailed": "መዘኻኸሪኻ ክጽዓን ኣይከኣለን።",
+      "storageFailed": "ረቂቕካ ኣብዚ መሳርሒ ክዕቀብ ኣይከኣለን።",
+      "addReply": "መልሲ ናብ መዘኻኸሪይ ወስኽ"
     },
     "receivedCollectionLabels": {
       "check": "ዝተዓቀቡ ምልክታት ፈትሽ",
@@ -1674,7 +1689,9 @@
       "saveChanges": "ለውጥታት ዓቅብ",
       "calculating": "ይሕሰብ ኣሎ…",
       "calculate": "ብዝሒ ካርድታት ልምምድ ሕሰብ",
-      "languageMaterialError": "ናይዚ ቋንቋ ትሕዝቶ ክጽዓን ኣይከኣለን።"
+      "languageMaterialError": "ናይዚ ቋንቋ ትሕዝቶ ክጽዓን ኣይከኣለን።",
+      "chooseDictionaryOrCollection": "መዝገበ ቃላት ወይ እኩብ ምረጽ",
+      "cardLookupFailed": "ሓደ ካርድ ተመሪጹ፣ ትሕዝቶኡ ግን ክጽዓን ኣይከኣለን።"
     },
     "trainingCompletion": {
       "title": "ክፍለ ልምምድ ተዛዚሙ",
@@ -2278,7 +2295,8 @@
       "previousSaveConfirmed": "ናይ ቅድሚ ሕጂ ምዕቃብካ ተረጋጊጹ። እዚ ናይ ሕጂ መዝገብ እዩ።",
       "previousSaveUnknown": "ናይ ቅድሚ ሕጂ ምዕቃብካ ኣይተረጋገጸን። እንደገና ቅድሚ ምዕቃብካ ነዚ ቅዳሕ ኣረጋግጽ።",
       "mixedHeader": "ኣብ ኣርእስቲ መዝገብ ዝገበርካዮ ለውጢ ምስ ገለ ትርጉማት ኣይሰማማዕን። ካልእ ምርጫ ግበር ወይ ነቶም ትርጉማት ናብ ፍሉይ መዝገብ ኣግዕዞም።",
-      "checkFieldLanguage": "ቃልን መግለጺን ኣብነታትን ብቋንቋ መዝገበ ቃላት ምዃኖም ኣረጋግጽ።"
+      "checkFieldLanguage": "ቃልን መግለጺን ኣብነታትን ብቋንቋ መዝገበ ቃላት ምዃኖም ኣረጋግጽ።",
+      "importAlreadySaved": "እዚ ቃል ካብ ተመሳሳሊ ምንጪ ድሮ ብኻልእ ለውጥታት ዓቂብካዮ ኢኻ። ለውጥታትካ ገና ኣብዚ ረቂቕ ኣለዉ።"
     },
     "personalAssistant": {
       "context": "ኣውድ መዝገብ",
@@ -2357,7 +2375,65 @@
       "suggestSynonym": "ተመሳሳሊ ትርጉም ዘለዎ ቃል ኣቕርብ",
       "suggestReference": "ተዛማዲ መዝገብ ኣቕርብ",
       "suggestExpression": "ተዛማዲ ኣበሃህላ ኣቕርብ",
-      "suggestNote": "መዘኻኸሪ ኣጠቓቕማ ኣቕርብ"
+      "suggestNote": "መዘኻኸሪ ኣጠቓቕማ ኣቕርብ",
+      "generalChat": "ሓፈሻዊ ዕላል",
+      "readOnlyExample": "ኣብ ናትካ መዝገባት ኣብነታት ክትውስኽ ትኽእል። እዚ መዝገብ ንንባብ ጥራይ እዩ።",
+      "exampleToDraft": "ናብ ረቂቕ ወስኽ",
+      "exampleToNote": "ኣብነት ናብ መዘኻኸሪይ ወስኽ",
+      "unpractisedList": "ካብቲ ሕጂ መሪጽካዮ ዘለኻ፣ ገና ዘይተለማመድካዮም ክሳብ 10 ትርጉማት እነሆ።",
+      "unpractisedEmpty": "ኣብቲ ሕጂ መሪጽካዮ ዘለኻ፣ ነጥቢ ዝተዋህቦ ፈተነ ዘይብሉ ትርጉም ኣይተረኽበን።",
+      "collectionPreview": "ነቶም ትርጉማት ርአ፣ ስም እኩብ ድማ ምረጽ።",
+      "collectionNeedsSelection": "ፈለማ ዝርዝር ናይቶም ገና ዘይተለማመድካዮም ካርድታት ሕተት። እቲ እኩብ እንተወሓደ ሓደ ትርጉም የድልዮ።",
+      "collectionMatches": "ዝሰማምዑ እኩባት",
+      "collectionSearchLimit": "ቀዳሞት 10 እኩባት ይርኣዩ። ውጽኢት ንምጽባብ ዝያዳ ክፋል ናይቲ ስም ኣእቱ።",
+      "collectionDefaultName": "ንልምምድ",
+      "collectionCreated": "እኩብ «{name}» ተፈጢሩ።",
+      "trainingPreview": "ኣብ መሰናድኢ ቅጥዕታት ርአ፣ ነቲ ልምምድ ድማ ዓቅብ።",
+      "trainingRedirect": "እዚ ተግባር ኣብ ዕላል ኣይከኣልን። ቅጥዕታትካ ንምርኣይ ልምምድ ክፈት።",
+      "collectionAddPreview": "ቅድሚ ናብ እኩብ ምውሳኽካ ነቶም ትርጉማት ርአ።",
+      "collectionAddEstimated": "A2 እቲ ሓጋዚ ነዞም ናይ ኔዘርላንድኛ ቃላት ዝገመቶ ደረጃ እዩ።",
+      "collectionAddReceipt": "ተወሲኾም {added} · ድሮ ኣብ እኩብ ኣለዉ {existing}",
+      "collectionAddChooseTarget": "እኩብ ምረጽ",
+      "collectionAddReadOnly": "ዝተቐበልካዮም እኩባት ኣብ ቤተ መጻሕፍቲ ክትከፍት ትኽእል። ትርጉማት ንምውሳኽ ናትካ እኩብ ምረጽ።",
+      "collectionAddNoTarget": "ዝሰማማዕ እኩብ የለን። ስም ናይቲ እኩብ ጽሒፍካ ነቲ ሕቶ እንደገና ስደዶ።",
+      "collectionAddMisses": "ዘይተረኽቡ {missing} · ክረጋገጹ ዘይተኻእሉ {unavailable}",
+      "collectionAddRetrySearch": "እንደገና ንምድላይ ነቲ ሕቶ ደጊምካ ስደዶ።",
+      "collectionAddDetails": "ዝተመርጹ {ready} · ተደጋገምቲ {duplicates} · ክምረጹ ዘለዎም {unresolved} · ዝተሰግሩ {skipped}",
+      "collectionAddMissing": "ኣይተረኽበን",
+      "collectionAddDuplicate": "ኣብ ዝርዝር ተደጋጋሚ",
+      "collectionAddUnavailable": "ክረጋገጽ ኣይከኣለን",
+      "collectionAddChooseMeaning": "ን«{word}» ትርጉም ምረጽ",
+      "collectionAddSkip": "ነዚ ቃል ስገሮ",
+      "collectionAddConfirm": "ናብ እኩብ ወስኽ",
+      "collectionAddShared": "ለውጥታት መን ከም ዝቕበሎም ንምርኣይ፣ ነዚ እኩብ ኣብ ቤተ መጻሕፍቲ ክፈቶ።",
+      "trainingEditChoose": "ንምስትኽኻል ዝተዓቀበ ልምምድ ምረጽ።",
+      "trainingEditNoMatches": "ዝሰማማዕ ዝተዓቀበ ልምምድ የለን።",
+      "exactEntryDutchLanguage": "ኣብ መዝገበ ቃላት ኔዘርላንድኛ ንምድላይ፣ ናይ መምሃሪ ቋንቋኻ ናብ ኔዘርላንድኛ ቀይር።",
+      "exactEntryCount": "ኣብ መዝገበ ቃላት ን«{word}» ዝተራእዩ ውጽኢታት፦ {count}።",
+      "exactEntryMore": "ተወሳኺ ውጽኢት ፍለጋ ኣብ ቤተ መጻሕፍቲ ኣሎ።",
+      "trainingEditLimit": "ቀዳሞት 10 ውጽኢታት ይርኣዩ። ውጽኢት ንምጽባብ ዝያዳ ክፋል ናይቲ ስም ኣእቱ።",
+      "trainingEditDraftOpen": "ካልእ ልምምድ ቅድሚ ምኽፋትካ፣ ነዚ ረቂቕ ዓቅቦ ወይ ዕጸዎ።",
+      "excludeMeaningAction": "ምግላል ፈትሽ",
+      "subtitleUnavailable": "ኣብዚ ናይ ቪድዮ ጽሑፍ ዝተዘርበ ሓረግ ኣይረኸብኩን። ካብ SRT ወይ WebVTT ዝወሰድካዮ ክፋል ምስ ምልክታት ግዜኡን ዘተኡን ለጥፍ።",
+      "subtitleTooLong": "እዚ ናይ ቪድዮ ጽሑፍ ኣዝዩ ነዊሕ እዩ። ዝሓጸረ ክፋል ምስ ምልክታት ግዜኡ ለጥፍ።",
+      "subtitleTitle": "ናይ ቪድዮ ጽሑፍ",
+      "importCollectionHint": "ካርድ ምስ ዓቀብካ፣ ትርጉሙ ናብዚ እኩብ ይውሰኽ።",
+      "articleUnavailable": "ኣብዚ መላግቦ ዘሎ ዓንቀጽ ከንብቦ ኣይከኣልኩን። ቃላት ንምምራጽ ጽሑፉ ኣብዚ ክትልጥፍ ትኽእል።",
+      "passageChoose": "ንረቀቕቲ ካርድታትካ ቃላት ምረጽ።",
+      "passageOpen": "ዝተመርጹ ረቀቕቲ ክፈት",
+      "openFeedbackAction": "ቅጥዒ ርእይቶ ክፈት",
+      "excludeMeaningGuide": "ቅድሚ ምርግጋጽካ፣ ምግላል ናይዚ ትርጉም ክትፍትሽ ትኽእል።",
+      "openFeedbackGuide": "ቅድሚ ምስዳድካ፣ ርእይቶኻ ኣብቲ ቅጥዒ ክትፍትሽ ትኽእል።",
+      "appExcludeGuide": "ኣብ ቤተ መጻሕፍቲ፣ ናይቲ እትደልዮ ትርጉም ተግባራት ክፈት። ነዚ ኣንፈት «{single}» ወይ ንኽልቲኡ ኣንፈት ናይዚ ትርጉም «{both}» ምረጽ። ኣብ ልሙድ ልምምድ ቃላት፣ «ቀጻሊ» ቅድሚ ምጥዋቕካ ኣንፈታት ክትመርጽ ትኽእል።",
+      "appFeedbackGuide": "ረቂቕ ጸብጻብ ኣብዚ ክትጽሕፍ ክሕግዘካ እኽእል። ዕላል ነቲ ጸብጻብ ኣይሰዶን፣ ኣይምዝግቦን እውን። ንሓደ ፍሉይ ትርጉም ዝምልከት ጸገም እንተልዩ፣ ኣብ ቤተ መጻሕፍቲ ተግባራቱ ክፈት እሞ «{action}» ምረጽ።",
+      "dictionaryMatches": "ኣብ ቤተ መጻሕፍቲ እትኸፍቶ መዝገበ ቃላት ምረጽ።",
+      "dictionaryEmpty": "ኣብቲ ሕጂ እትመሃሮ ዘለኻ ቋንቋ ዝሰማማዕ መዝገበ ቃላት የለን።",
+      "dictionaryLimit": "ቀዳሞት 10 መዝገበ ቃላት ይርኣዩ። ውጽኢት ንምጽባብ ዝያዳ ክፋል ናይቲ ስም ኣእቱ።",
+      "dictionaryAskTitle": "ስም ናይቲ መዝገበ ቃላት እንታይ እዩ፧ ክፋል ናይቲ ስም እውን ይኣክል።",
+      "dictionaryUnavailable": "እዚ መዝገበ ቃላት ኣብ ቤተ መጻሕፍትኻ ደጊም ኣይርከብን።",
+      "dictionaryOpen": "መዝገበ ቃላት ክፈት",
+      "appDictionaryGuide": "ኣብ ዕላል ብስም መዝገበ ቃላት ምድላይ ገና ኣይከኣልን። ነቶም ዘለዉ ንምርኣይ ኣብ ቤተ መጻሕፍቲ መምረጺ መዝገበ ቃላት ክፈት።",
+      "appTextWords": "ካብቲ ጽሑፍ ዝተወስዱ ቃላት፦ {words}። ንኣየናይ ቃል ናትካ ካርድ ከተዳሉ ትደሊ፧"
     },
     "dictation": {
       "stop": "ብድምጺ ምእታው ኣቋርጽ",
@@ -2394,6 +2470,9 @@
     }
   },
   "tour": {
+    "welcomeTitle": "ናብ 2000NL ብደሓን መጻእኩም!",
+    "welcomeBody": "ነቲ መተግበሪ ተላለይዎ፣ ዝመረጽኩምዎ ቋንቋ ድማ ምምሃር ጀምሩ።",
+    "noStarterBody": "ነዚ ቋንቋ ናይ መጀመርታ ልምምድ ገና የለን። ናይ ገዛእኩም ቃላት ንምውሳኽ ቤተ መጻሕፍቲ ክፈቱ፣ ወይ ካልእ ቋንቋ ንምምሃር ምረጹ።",
     "progress": "መላለዪ · {step} ካብ {total}",
     "close": "መላለዪ ዕጾ",
     "continue": "ቀጽል",
@@ -2507,6 +2586,7 @@
     "liveSourceBody": "ከም ትሕዝቶ ልምምድ እኩብካ ምረጽ። ድሕሪኡ ልምምድታት ንምምዕርራይ ቀጽል።",
     "liveSharingCreateBody": "ነዚ እኩብ ንምርኣይ ጥራይ ዕድመ ፍጠር። መረጋገጺ ኣንብብ። መላግቦ ወይ ኮድ ዘለዎም ሰባት ክምዝገቡን ከመሓላልፍዎን ይኽእሉ።",
     "liveInvitationBody": "ዝተቐበልካዮ ናይ ብሓቂ መላግቦ ወይ ኮድ ዕድመ ኣልጥፍ እሞ ፈትሽ። ቅድመ ትርኢቱ ምስ ኣረጋገጽካ ጥራይ እኩብ ይውሰኽ።",
+    "skipInvitation": "ነዚ ርእሲ ስገሮ",
     "liveReportBody": "እዚ ልሙድ ቅጥዒ ናይ ጸብጻብ ጌጋ እዩ። እንተ ኣድልዩካ መሊእካ ክትሰዶ ወይ ክትዓጽዎ ትኽእል። ርኢኻ ምስ ወዳእካ ቀጽል።",
     "liveStatsTitle": "ኩነታት መምሃሪ ናይቲ ትርጉም ክፈት",
     "liveStatsBody": "ኣብ ልዕሊ እዚ ትርጉም «ሓድሽ» ወይ «ኣብ ምምሃር» ጠውቕ። ምዕባለ ንነፍሲ ወከፍ ትርጉምን ኣንፈትን ብተናጸል ይምዝገብ።",

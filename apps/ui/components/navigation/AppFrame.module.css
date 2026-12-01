@@ -155,7 +155,16 @@
   justify-content: flex-end;
 }
 
+.workspace {
+  display: flex;
+  flex: 1;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+}
+
 .content {
+  min-width: 0;
   overflow: hidden;
   display: flex;
   min-height: 0;
@@ -305,3 +314,63 @@
 }
 .portraitPrompt svg { width: 40px; height: 40px; }
 
+
+.assistantLauncher {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  color: var(--app-frame-ink);
+}
+.assistantLauncher:hover, .assistantLauncher[aria-expanded="true"] { background: var(--app-frame-control-surface); }
+.assistantLauncher:focus-visible { outline: 2px solid var(--practice-focus); }
+.frame .immersiveAssistant { display: none; }
+.assistantPane {
+  --assistant-duration: 380ms;
+  --assistant-easing: cubic-bezier(0.25, 0.65, 0.3, 1);
+  --assistant-width: clamp(300px, 30vw, 430px);
+  flex: 0 0 0;
+  min-height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  outline: none;
+  background: var(--practice-canvas);
+  color: var(--practice-text);
+  transition: flex-basis var(--assistant-duration) var(--assistant-easing), visibility 0s linear var(--assistant-duration);
+}
+.assistantPane[data-open="true"] {
+  flex-basis: var(--assistant-width);
+  visibility: visible;
+  transition-delay: 0ms;
+}
+.assistantPaneInner {
+  width: var(--assistant-width);
+  height: 100%;
+  border-inline-start: 1px solid var(--app-frame-line);
+}
+@media (min-width: 701px) and (prefers-reduced-motion: no-preference) {
+  .assistantPaneInner { transform: translateX(36px); transition: transform var(--assistant-duration) var(--assistant-easing); }
+  .assistantPane[data-open="true"] > .assistantPaneInner { transform: translateX(0); }
+}
+@media (max-width: 700px) {
+  .assistantLauncher { width: 36px; height: 36px; }
+  .workspace { overflow: clip; }
+  .workspace:has(.assistantPane[data-open="true"]) > .content { isolation: isolate; }
+  .assistantPane {
+    --assistant-width: 100%;
+    position: absolute;
+    inset: 0;
+    z-index: 45;
+    transform: translateX(100%);
+    transition: transform var(--assistant-duration) var(--assistant-easing), visibility 0s linear var(--assistant-duration);
+  }
+  .assistantPane[data-open="true"] { transform: translateX(0); }
+  .assistantPaneInner { border: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .assistantPane { transition: none; }
+}
+@media (max-width: 700px), (max-width: 1024px) and (max-height: 500px) {
+  .frame[data-immersive="true"] .immersiveAssistant { display: inline-flex; }
+}

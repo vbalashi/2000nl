@@ -1307,13 +1307,22 @@
       "storage": "Die Bestätigung konnte nicht auf diesem Gerät gespeichert werden. Versuche es erneut.",
       "pending": "Das Ergebnis liegt noch nicht vor. Prüfe es vor einem erneuten Versuch."
     },
+    "learningLanguagesHelp": {
+      "title": "Welche Sprachen sind verfügbar?",
+      "body": "Ein Einstiegstraining ist verfügbar, sobald es eine vorbereitete Wortsammlung für die Sprache gibt. Wir ergänzen nach und nach Wörterbücher und Einstiegssets. Für andere Sprachen kannst du eigene Wörter in der Bibliothek hinzufügen.",
+      "starters": "Sprachen mit Einstiegstraining",
+      "empty": "Zurzeit sind keine Einstiegstrainings verfügbar."
+    },
     "learningLanguageWelcome": {
-      "title": "Mit welcher Sprache möchtest du anfangen?",
-      "description": "Du kannst deine Sprachen später unter „Einstellungen → Sprachen“ ändern.",
+      "title": "Welche Sprachen möchtest du lernen?",
+      "description": "Du kannst mehrere Sprachen auswählen.",
       "error": "Deine Sprachen konnten nicht gespeichert werden. Versuche es erneut.",
       "confirm": "Fortfahren",
       "saving": "Wird gespeichert …",
-      "additional": "Weitere Sprachen (optional)"
+      "addLanguage": "Weitere Sprache hinzufügen",
+      "changeStart": "Ändern",
+      "startWith": "Mit welcher Sprache möchtest du anfangen?",
+      "settingsHint": "Weitere Sprachen kannst du später unter „Einstellungen → Sprachen“ hinzufügen."
     },
     "supportFeedback": {
       "title": "Feedback",
@@ -1345,7 +1354,9 @@
       "checkReceipt": "Frühere Anfrage prüfen",
       "previousReceived": "Die frühere Fassung ist angekommen. Deine Änderungen bleiben in diesem Entwurf erhalten.",
       "previousUnconfirmed": "Für die frühere Fassung liegt noch keine Empfangsbestätigung vor. Sie kann noch ankommen. Du kannst deine Änderungen als separate Anfrage senden.",
-      "sendSeparate": "Als separate Anfrage senden"
+      "sendSeparate": "Als separate Anfrage senden",
+      "recipient": "An das Supportteam von 2000NL",
+      "addToDraft": "Zum Entwurf hinzufügen"
     }
   },
   "wordDetails": {
@@ -1393,7 +1404,11 @@
       "discard": "Ungespeicherte Änderungen verwerfen?",
       "discardYes": "Verwerfen",
       "keep": "Weiter bearbeiten",
-      "invalid": "Die Notiz ist zu lang oder enthält ungültige Zeichen."
+      "invalid": "Die Notiz ist zu lang oder enthält ungültige Zeichen.",
+      "writesDisabled": "Notizen können vorübergehend nicht gespeichert werden. Du kannst sie weiter bearbeiten und später speichern.",
+      "loadFailed": "Deine Notiz konnte nicht geladen werden.",
+      "storageFailed": "Dein Entwurf konnte auf diesem Gerät nicht gespeichert werden.",
+      "addReply": "Antwort zu meiner Notiz hinzufügen"
     },
     "receivedCollectionLabels": {
       "check": "Gespeicherte Schlagwörter prüfen",
@@ -1674,7 +1689,9 @@
       "saveChanges": "Änderungen speichern",
       "calculating": "Wird berechnet …",
       "calculate": "Passende Karten berechnen",
-      "languageMaterialError": "Das Lernmaterial für diese Sprache konnte nicht geladen werden."
+      "languageMaterialError": "Das Lernmaterial für diese Sprache konnte nicht geladen werden.",
+      "chooseDictionaryOrCollection": "Wähle ein Wörterbuch oder eine Sammlung",
+      "cardLookupFailed": "Eine Karte wurde ausgewählt, aber ihr Inhalt konnte nicht geladen werden."
     },
     "trainingCompletion": {
       "title": "Lerneinheit abgeschlossen",
@@ -2278,7 +2295,8 @@
       "previousSaveConfirmed": "Dein letzter Speichervorgang wurde bestätigt. Das ist der aktuelle Eintrag.",
       "previousSaveUnknown": "Dein letzter Speichervorgang wurde noch nicht bestätigt. Prüfe diese Fassung, bevor du erneut speicherst.",
       "mixedHeader": "Diese Änderung am Eintragskopf passt nicht zu allen Bedeutungen. Wähle einen anderen Wert oder verschiebe die betroffenen Bedeutungen in einen eigenen Eintrag.",
-      "checkFieldLanguage": "Prüfe, ob Wort, Definition und Beispiele in der Sprache des Wörterbuchs stehen."
+      "checkFieldLanguage": "Prüfe, ob Wort, Definition und Beispiele in der Sprache des Wörterbuchs stehen.",
+      "importAlreadySaved": "Dieses Wort wurde bereits aus diesem Import mit anderen Änderungen gespeichert. Deine Änderungen stehen weiterhin in diesem Entwurf."
     },
     "personalAssistant": {
       "context": "Zum Wörterbucheintrag",
@@ -2357,7 +2375,65 @@
       "suggestSynonym": "Synonym vorschlagen",
       "suggestReference": "Verwandten Eintrag vorschlagen",
       "suggestExpression": "Verwandten Ausdruck vorschlagen",
-      "suggestNote": "Hinweis zum Gebrauch vorschlagen"
+      "suggestNote": "Hinweis zum Gebrauch vorschlagen",
+      "generalChat": "Allgemeiner Chat",
+      "readOnlyExample": "Du kannst Beispiele zu deinen eigenen Einträgen hinzufügen. Dieser Wörterbucheintrag ist schreibgeschützt.",
+      "exampleToDraft": "Zum Entwurf hinzufügen",
+      "exampleToNote": "Beispiel zu meiner Notiz hinzufügen",
+      "unpractisedList": "Hier sind bis zu 10 Bedeutungen aus deiner aktuellen Auswahl, die du noch nicht geübt hast.",
+      "unpractisedEmpty": "In deiner aktuellen Auswahl wurden keine Bedeutungen ohne bewerteten Versuch gefunden.",
+      "collectionPreview": "Prüfe die Bedeutungen und wähle einen Namen für die Sammlung.",
+      "collectionNeedsSelection": "Bitte zuerst um eine Liste mit Karten, die du noch nicht geübt hast. Die Sammlung braucht mindestens eine Bedeutung.",
+      "collectionMatches": "Passende Sammlungen",
+      "collectionSearchLimit": "Die ersten 10 Sammlungen werden angezeigt. Gib mehr vom Namen ein, um gezielter zu suchen.",
+      "collectionDefaultName": "Zum Üben",
+      "collectionCreated": "Die Sammlung „{name}“ wurde erstellt.",
+      "trainingPreview": "Prüfe die Einstellungen im Editor und speichere das Training.",
+      "trainingRedirect": "Diese Trainingsaktion ist im Chat nicht verfügbar. Öffne den Bereich „Üben“, um deine Einstellungen zu prüfen.",
+      "collectionAddPreview": "Prüfe die Bedeutungen, bevor du sie zu einer Sammlung hinzufügst.",
+      "collectionAddEstimated": "Der Assistent schätzt diese niederländischen Wörter auf Niveau A2.",
+      "collectionAddReceipt": "Hinzugefügt: {added} · Bereits in der Sammlung: {existing}",
+      "collectionAddChooseTarget": "Wähle eine Sammlung",
+      "collectionAddReadOnly": "Du kannst erhaltene Sammlungen in der Bibliothek öffnen. Wähle eine eigene Sammlung aus, wenn du Bedeutungen hinzufügen möchtest.",
+      "collectionAddNoTarget": "Keine passende Sammlung gefunden. Sende die Anfrage erneut und gib den Namen der Sammlung an.",
+      "collectionAddMisses": "Nicht gefunden: {missing} · Nicht überprüfbar: {unavailable}",
+      "collectionAddRetrySearch": "Sende die Anfrage erneut, um die Suche zu wiederholen.",
+      "collectionAddDetails": "Ausgewählt: {ready} · Doppelt: {duplicates} · Noch zu wählen: {unresolved} · Übersprungen: {skipped}",
+      "collectionAddMissing": "Nicht gefunden",
+      "collectionAddDuplicate": "Mehrfach in der Liste",
+      "collectionAddUnavailable": "Konnte nicht überprüft werden",
+      "collectionAddChooseMeaning": "Wähle eine Bedeutung für {word}",
+      "collectionAddSkip": "Dieses Wort überspringen",
+      "collectionAddConfirm": "Zur Sammlung hinzufügen",
+      "collectionAddShared": "Öffne diese Sammlung in der Bibliothek, um zu prüfen, wer die Änderungen erhält.",
+      "trainingEditChoose": "Wähle ein gespeichertes Training zum Bearbeiten aus.",
+      "trainingEditNoMatches": "Keine passenden gespeicherten Trainings gefunden.",
+      "exactEntryDutchLanguage": "Stelle deine Lernsprache auf Niederländisch um, um in niederländischen Wörterbüchern zu suchen.",
+      "exactEntryCount": "Angezeigte Wörterbuchtreffer für „{word}“: {count}.",
+      "exactEntryMore": "Weitere Suchergebnisse findest du in der Bibliothek.",
+      "trainingEditLimit": "Die ersten 10 Treffer werden angezeigt. Gib mehr vom Namen ein, um gezielter zu suchen.",
+      "trainingEditDraftOpen": "Speichere oder schließe den aktuellen Entwurf, bevor du ein anderes Training öffnest.",
+      "excludeMeaningAction": "Ausschluss prüfen",
+      "subtitleUnavailable": "Ich konnte in diesen Untertiteln keinen gesprochenen Text finden. Füge einen SRT- oder WebVTT-Ausschnitt mit Zeitmarken und gesprochenem Text ein.",
+      "subtitleTooLong": "Diese Untertitel sind zu lang. Füge einen kürzeren Ausschnitt mit Zeitmarken ein.",
+      "subtitleTitle": "Untertitel",
+      "importCollectionHint": "Wenn du eine Karte speicherst, wird ihre Bedeutung zu dieser Sammlung hinzugefügt.",
+      "articleUnavailable": "Ich konnte den Artikel unter diesem Link nicht lesen. Du kannst seinen Text hier einfügen, um Wörter auszuwählen.",
+      "passageChoose": "Wähle Wörter für deine Kartenentwürfe aus.",
+      "passageOpen": "Ausgewählte Entwürfe öffnen",
+      "openFeedbackAction": "Feedbackformular öffnen",
+      "excludeMeaningGuide": "Du kannst den Ausschluss dieser Bedeutung prüfen, bevor du ihn bestätigst.",
+      "openFeedbackGuide": "Du kannst dein Feedback vor dem Senden im Formular prüfen.",
+      "appExcludeGuide": "Öffne in der Bibliothek das Aktionsmenü der gewünschten Bedeutung. Wähle „{single}“ für die aktuelle oder „{both}“ für beide Übersetzungsrichtungen dieser Bedeutung. Beim normalen Worttraining kannst du die Richtungen auswählen, bevor du auf „Weiter“ drückst.",
+      "appFeedbackGuide": "Ich kann dir hier helfen, eine Meldung zu verfassen. Der Chat sendet sie nicht und erstellt kein Ticket. Wenn eine bestimmte Bedeutung betroffen ist, öffne ihr Aktionsmenü in der Bibliothek und wähle „{action}“.",
+      "dictionaryMatches": "Wähle ein Wörterbuch aus, um es in der Bibliothek zu öffnen.",
+      "dictionaryEmpty": "In deiner aktuellen Lernsprache sind keine passenden Wörterbücher verfügbar.",
+      "dictionaryLimit": "Die ersten 10 Wörterbücher werden angezeigt. Gib mehr vom Titel ein, um die Ergebnisse einzugrenzen.",
+      "dictionaryAskTitle": "Wie heißt das Wörterbuch? Ein Teil des Titels reicht.",
+      "dictionaryUnavailable": "Dieses Wörterbuch ist in deiner Bibliothek nicht mehr verfügbar.",
+      "dictionaryOpen": "Wörterbuch öffnen",
+      "appDictionaryGuide": "Der Chat kann noch nicht nach Wörterbuchtiteln suchen. Öffne die Wörterbuchauswahl in der Bibliothek, um die verfügbaren Wörterbücher zu sehen.",
+      "appTextWords": "Wörter aus dem Abschnitt: {words}. Für welches Wort möchtest du eine persönliche Karte vorbereiten?"
     },
     "dictation": {
       "stop": "Diktat beenden",
@@ -2394,6 +2470,9 @@
     }
   },
   "tour": {
+    "welcomeTitle": "Willkommen bei 2000NL!",
+    "welcomeBody": "Entdecke die App und lerne die Sprache, die du ausgewählt hast.",
+    "noStarterBody": "Für diese Sprache gibt es noch kein Einstiegstraining. Öffne die Bibliothek, um eigene Wörter hinzuzufügen, oder wähle eine andere Lernsprache.",
     "progress": "EINFÜHRUNG · {step} VON {total}",
     "close": "Einführung schließen",
     "continue": "Fortfahren",
@@ -2507,6 +2586,7 @@
     "liveSourceBody": "Wähle deine Sammlung als Übungsmaterial. Richte anschließend die Aufgaben ein.",
     "liveSharingCreateBody": "Erstelle eine Einladung zum Ansehen dieser Sammlung. Lies den Hinweis: Wer den Link oder Code hat, kann die Sammlung abonnieren und die Einladung weiterleiten.",
     "liveInvitationBody": "Füge einen echten Einladungslink oder -code ein, den du erhalten hast, und prüfe ihn. Die Sammlung wird erst hinzugefügt, nachdem du die Vorschau bestätigt hast.",
+    "skipInvitation": "Dieses Thema überspringen",
     "liveReportBody": "Dies ist das reguläre Meldeformular. Bei Bedarf kannst du es ausfüllen und absenden oder es schließen. Fahre fort, sobald du fertig bist.",
     "liveStatsTitle": "Lernstand der Bedeutung öffnen",
     "liveStatsBody": "Wähle oberhalb dieser Bedeutung „Neu“ oder „Im Lernplan“. Der Fortschritt wird für jede Bedeutung und jede Richtung getrennt gespeichert.",

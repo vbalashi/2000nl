@@ -30,7 +30,7 @@ test("returns to the sandbox transaction and checks payment through the authenti
     fireEvent.click(screen.getByRole("button", { name: "Check test payment" }));
     expect(await screen.findByText("Paddle confirmed the test payment. Check your access in Settings.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Continue to test checkout" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Back to Dilum" }).getAttribute("href")).toBe("/?destination=settings");
+    expect(screen.getByRole("link", { name: "Back to Dilum" })).toHaveAttribute("href", "/?destination=billing");
   } finally {
     globalThis.fetch = previousFetch;
   }

@@ -99,7 +99,9 @@ export function TrainingIdiomSession({
       sourceVersion: content.entry.sourceVersion ?? 0, stateRevision: candidate.state?.stateRevision ?? "untracked" } : null });
   useCardLoadDiagnostics(JSON.stringify([userId, session.sessionId, candidate?.targetId]),
     superseded || !presentationActive || terminal ? "inactive" : currentCard.failed || (error && !candidate) ? "failed" : loading || (candidate && !currentCard.ready) ? "loading" : "ready");
-  usePresentedTrainingCard(presentationActive && currentCard.ready && currentCard.context && content ? { userId, group: content.group, entry: content.entry, currentCard: currentCard.context } : null, onCurrentCardContextChange);
+  usePresentedTrainingCard(presentationActive && !superseded && !loading && !terminal && candidate && currentCard.ready && content ? { userId, group: content.group, entry: content.entry, sessionId: session.sessionId,
+    exercise: candidate.direction === "direct" ? {prompt:content.expression.text,answer:content.explanation.text}
+      : {prompt:content.explanation.text,answer:content.expression.text}, cardSide: revealed ? "back" : "front", currentCard: currentCard.context } : null, onCurrentCardContextChange);
   React.useLayoutEffect(()=>{currentReadRef.current = currentCard.context && candidate ? {targetId:candidate.targetId,context:currentCard.context} : null;},[candidate,currentCard.context]);
   const additionalTranslationLanguage = useAdditionalTranslationLanguage();
   useLatchedTranslationBuffer({ ownerId: userId, sessionId: session.sessionId, generation: session.runGeneration, currentEntryId: candidate?.entryId, currentOrdinal: session.members.find(member => member.targetId === candidate?.targetId)?.ordinal, targetLanguageCode: translationTargetLanguageCode, additionalTargetLanguageCode: additionalTranslationLanguage, members: session.members });

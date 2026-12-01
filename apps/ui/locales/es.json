@@ -1307,13 +1307,22 @@
       "storage": "No se pudo guardar la confirmación en este dispositivo. Vuelve a intentarlo.",
       "pending": "El resultado aún no está disponible. Compruébalo antes de volver a intentarlo."
     },
+    "learningLanguagesHelp": {
+      "title": "¿Qué idiomas están disponibles?",
+      "body": "El entrenamiento inicial está disponible cuando hay un conjunto de palabras preparado para el idioma. Estamos añadiendo diccionarios y conjuntos iniciales poco a poco. Para otros idiomas puedes añadir tus propias palabras en la biblioteca.",
+      "starters": "Idiomas con entrenamiento inicial",
+      "empty": "Por ahora no hay entrenamientos iniciales disponibles."
+    },
     "learningLanguageWelcome": {
-      "title": "¿Con qué idioma quieres empezar?",
-      "description": "Podrás cambiar tus idiomas más adelante en Ajustes → Idiomas.",
+      "title": "¿Qué idiomas quieres aprender?",
+      "description": "Puedes elegir más de un idioma.",
       "error": "No pudimos guardar tus idiomas. Vuelve a intentarlo.",
       "confirm": "Continuar",
       "saving": "Guardando…",
-      "additional": "Otros idiomas (opcional)"
+      "addLanguage": "Añadir otro idioma",
+      "changeStart": "Cambiar",
+      "startWith": "¿Con cuál quieres empezar?",
+      "settingsHint": "Puedes añadir otros idiomas más adelante en Ajustes → Idiomas."
     },
     "supportFeedback": {
       "title": "Comentarios",
@@ -1345,7 +1354,9 @@
       "checkReceipt": "Comprobar la solicitud anterior",
       "previousReceived": "Recibimos la versión anterior. Los cambios siguen en este borrador.",
       "previousUnconfirmed": "Aún no hay confirmación de la versión anterior, pero todavía puede llegar. Puedes enviar tus cambios en otra solicitud.",
-      "sendSeparate": "Enviar en otra solicitud"
+      "sendSeparate": "Enviar en otra solicitud",
+      "recipient": "Al equipo de soporte de 2000NL",
+      "addToDraft": "Añadir al borrador"
     }
   },
   "wordDetails": {
@@ -1393,7 +1404,11 @@
       "discard": "¿Descartar los cambios sin guardar?",
       "discardYes": "Descartar",
       "keep": "Seguir editando",
-      "invalid": "La nota es demasiado larga o contiene caracteres no válidos."
+      "invalid": "La nota es demasiado larga o contiene caracteres no válidos.",
+      "writesDisabled": "Por ahora no se pueden guardar notas. Puedes seguir editando y guardarlas más tarde.",
+      "loadFailed": "No se pudo cargar tu nota.",
+      "storageFailed": "No se pudo guardar el borrador en este dispositivo.",
+      "addReply": "Añadir la respuesta a mi nota"
     },
     "receivedCollectionLabels": {
       "check": "Comprobar etiquetas guardadas",
@@ -1674,7 +1689,9 @@
       "saveChanges": "Guardar cambios",
       "calculating": "Calculando…",
       "calculate": "Calcular la práctica",
-      "languageMaterialError": "No se pudo cargar el material de este idioma."
+      "languageMaterialError": "No se pudo cargar el material de este idioma.",
+      "chooseDictionaryOrCollection": "Elige un diccionario o una colección",
+      "cardLookupFailed": "Se seleccionó una tarjeta, pero no se pudo cargar su contenido."
     },
     "trainingCompletion": {
       "title": "Sesión completada",
@@ -2278,7 +2295,8 @@
       "previousSaveConfirmed": "Se confirmó que los cambios anteriores se guardaron. Esta es la entrada actual.",
       "previousSaveUnknown": "Aún no se ha confirmado que se guardaran los cambios anteriores. Revisa esta versión antes de guardar de nuevo.",
       "mixedHeader": "Este cambio en la cabecera de la entrada no es compatible con algunos significados. Elige otro valor o mueve esos significados a una entrada independiente.",
-      "checkFieldLanguage": "Comprueba que la palabra, la definición y los ejemplos estén en el idioma del diccionario."
+      "checkFieldLanguage": "Comprueba que la palabra, la definición y los ejemplos estén en el idioma del diccionario.",
+      "importAlreadySaved": "Ya guardaste esta palabra de esta importación con otros cambios. Tus cambios siguen en el borrador."
     },
     "personalAssistant": {
       "context": "Contexto de la entrada",
@@ -2357,7 +2375,65 @@
       "suggestSynonym": "Sugerir un sinónimo",
       "suggestReference": "Sugerir una entrada relacionada",
       "suggestExpression": "Sugerir una expresión relacionada",
-      "suggestNote": "Sugerir una nota de uso"
+      "suggestNote": "Sugerir una nota de uso",
+      "generalChat": "Chat general",
+      "readOnlyExample": "Puedes añadir ejemplos a tus propias entradas. Esta entrada del diccionario es de solo lectura.",
+      "exampleToDraft": "Añadir al borrador",
+      "exampleToNote": "Añadir el ejemplo a mi nota",
+      "unpractisedList": "Aquí tienes hasta 10 significados de tu selección actual que aún no has practicado.",
+      "unpractisedEmpty": "No se encontraron significados sin intentos evaluados en tu selección actual.",
+      "collectionPreview": "Revisa los significados y elige un nombre para la colección.",
+      "collectionNeedsSelection": "Pide primero una lista de tarjetas que aún no has practicado. La colección necesita al menos un significado.",
+      "collectionMatches": "Colecciones que coinciden",
+      "collectionSearchLimit": "Se muestran las primeras 10 colecciones. Escribe un nombre más específico para ver otras.",
+      "collectionDefaultName": "Para practicar",
+      "collectionCreated": "Se ha creado la colección «{name}».",
+      "trainingPreview": "Revisa la configuración en el editor y guarda la práctica.",
+      "trainingRedirect": "Esta acción no está disponible en el chat. Abre Práctica para revisar la configuración.",
+      "collectionAddPreview": "Revisa los significados antes de añadirlos a una colección.",
+      "collectionAddEstimated": "El nivel A2 de estas palabras en neerlandés es una estimación del asistente.",
+      "collectionAddReceipt": "Añadidos: {added} · Ya en la colección: {existing}",
+      "collectionAddChooseTarget": "Elige una colección",
+      "collectionAddReadOnly": "Puedes abrir las colecciones recibidas en la biblioteca. Para añadir significados, elige una colección tuya.",
+      "collectionAddNoTarget": "No hay colecciones que coincidan. Vuelve a enviar la solicitud con el nombre de la colección.",
+      "collectionAddMisses": "No encontrados: {missing} · No se pudieron comprobar: {unavailable}",
+      "collectionAddRetrySearch": "Vuelve a enviar la solicitud para repetir la búsqueda.",
+      "collectionAddDetails": "Seleccionados: {ready} · Repetidos: {duplicates} · Por elegir: {unresolved} · Omitidos: {skipped}",
+      "collectionAddMissing": "No encontrado",
+      "collectionAddDuplicate": "Repetido en la lista",
+      "collectionAddUnavailable": "No se pudo comprobar",
+      "collectionAddChooseMeaning": "Elige un significado para {word}",
+      "collectionAddSkip": "Omitir esta palabra",
+      "collectionAddConfirm": "Añadir a la colección",
+      "collectionAddShared": "Abre esta colección en la biblioteca para ver quién recibirá los cambios.",
+      "trainingEditChoose": "Elige una práctica guardada para editarla.",
+      "trainingEditNoMatches": "No hay prácticas guardadas que coincidan.",
+      "exactEntryDutchLanguage": "Cambia tu idioma de aprendizaje a neerlandés para buscar en los diccionarios de neerlandés.",
+      "exactEntryCount": "Coincidencias en el diccionario para «{word}»: {count}.",
+      "exactEntryMore": "Hay más resultados en la biblioteca.",
+      "trainingEditLimit": "Se muestran las primeras 10 coincidencias. Escribe un nombre más específico para ver otras.",
+      "trainingEditDraftOpen": "Guarda o cierra el borrador actual antes de abrir otra práctica.",
+      "excludeMeaningAction": "Revisar la exclusión",
+      "subtitleUnavailable": "No encontré ningún diálogo en estos subtítulos. Pega un fragmento en formato SRT o WebVTT con sus códigos de tiempo y el diálogo.",
+      "subtitleTooLong": "Estos subtítulos son demasiado largos. Pega un fragmento más corto con sus códigos de tiempo.",
+      "subtitleTitle": "Subtítulos",
+      "importCollectionHint": "Al guardar una tarjeta, su significado se añade a esta colección.",
+      "articleUnavailable": "No pude leer el artículo de este enlace. Puedes pegar aquí el texto para elegir palabras.",
+      "passageChoose": "Elige palabras para los borradores de tus tarjetas.",
+      "passageOpen": "Abrir los borradores seleccionados",
+      "openFeedbackAction": "Abrir el formulario de comentarios",
+      "excludeMeaningGuide": "Puedes revisar la exclusión de este significado antes de confirmarla.",
+      "openFeedbackGuide": "Puedes revisar tus comentarios en el formulario antes de enviarlos.",
+      "appExcludeGuide": "En la biblioteca, abre las acciones del significado que quieras excluir. Elige «{single}» para la dirección actual o «{both}» para ambas direcciones de este significado. Durante la práctica habitual de palabras, puedes elegir las direcciones antes de pulsar Siguiente.",
+      "appFeedbackGuide": "Puedo ayudarte a redactar un informe aquí. El chat no lo envía ni crea una incidencia. Si el problema afecta a un significado concreto, abre sus acciones en la biblioteca y elige «{action}».",
+      "dictionaryMatches": "Elige un diccionario para abrirlo en la biblioteca.",
+      "dictionaryEmpty": "No hay diccionarios que coincidan en tu idioma de aprendizaje actual.",
+      "dictionaryLimit": "Se muestran los primeros 10 diccionarios. Escribe una parte más larga del título para acotar la búsqueda.",
+      "dictionaryAskTitle": "¿Cómo se llama el diccionario? Basta con una parte del título.",
+      "dictionaryUnavailable": "Este diccionario ya no está disponible en tu biblioteca.",
+      "dictionaryOpen": "Abrir el diccionario",
+      "appDictionaryGuide": "El chat todavía no puede buscar diccionarios por título. Abre el selector de diccionarios en la biblioteca para ver los que están disponibles.",
+      "appTextWords": "Palabras del fragmento: {words}. ¿Con qué palabra quieres preparar una tarjeta personal?"
     },
     "dictation": {
       "stop": "Detener dictado",
@@ -2394,6 +2470,9 @@
     }
   },
   "tour": {
+    "welcomeTitle": "¡Te damos la bienvenida a 2000NL!",
+    "welcomeBody": "Explora la aplicación y empieza a aprender el idioma que elegiste.",
+    "noStarterBody": "Aún no hay un entrenamiento inicial para este idioma. Abre la biblioteca para añadir tus propias palabras o elige otro idioma de aprendizaje.",
     "progress": "INTRODUCCIÓN · {step} DE {total}",
     "close": "Cerrar introducción",
     "continue": "Continuar",
@@ -2507,6 +2586,7 @@
     "liveSourceBody": "Elige tu colección como material de práctica. Luego continúa para configurar los ejercicios.",
     "liveSharingCreateBody": "Crea una invitación de solo lectura para esta colección. Revisa la confirmación: quienes tengan el enlace o el código podrán suscribirse y reenviarlo.",
     "liveInvitationBody": "Pega un enlace o un código de invitación que hayas recibido y compruébalo. La colección se añadirá cuando confirmes la vista previa.",
+    "skipInvitation": "Omitir este tema",
     "liveReportBody": "Este es el formulario habitual para avisar de un problema. Puedes rellenarlo y enviarlo si hace falta o cerrarlo. Continúa cuando acabes.",
     "liveStatsTitle": "Consulta el progreso del significado",
     "liveStatsBody": "Pulsa «Nuevo» o «En aprendizaje» encima del significado. El progreso se registra por separado para cada significado y sentido.",

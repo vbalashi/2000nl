@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "contractId": "2000nl-db-419",
+  "contractId": "2000nl-db-424",
   "rollout": {
     "status": "hold",
     "coordinationIssue": 8,
-    "requiredMigrationId": 419
+    "requiredMigrationId": 424
   },
   "baseline": {
     "migrationId": 287,
@@ -627,11 +627,36 @@
       "migrationId": 419,
       "file": "db/migrations/419_paddle_live_repurchase.sql",
       "sha256": "ee2d7d6d7c85f572287d39c1181f3c1a3c635bb3cbed24a25adfdb592e2c6acf"
+    },
+    {
+      "migrationId": 420,
+      "file": "db/migrations/420_assistant_unpractised.sql",
+      "sha256": "f8efe3d95eab56bf31b86c063ad7c32a30bbcb89ce4736ed647fbbbe9d8abc79"
+    },
+    {
+      "migrationId": 421,
+      "file": "db/migrations/421_assistant_collection.sql",
+      "sha256": "bbae27f1c0aed59723e9bb427c30b1dd40a3bfc81cd818ba77e7dbca27a2f8bd"
+    },
+    {
+      "migrationId": 422,
+      "file": "db/migrations/422_assistant_collection_add.sql",
+      "sha256": "8f58e9ca54fb7af9b9ad7f3a65ad6ffd19baac9233b4a4a1fa420304f3ae2995"
+    },
+    {
+      "migrationId": 423,
+      "file": "db/migrations/423_personal_import_collection.sql",
+      "sha256": "fcf5b9ae5839b46ccc1fa074a3641d4b018c3b7c28dfac4e3202874b52aa7582"
+    },
+    {
+      "migrationId": 424,
+      "file": "db/migrations/424_onboarding_catalog_languages.sql",
+      "sha256": "7739eae70e75be0c88094ef900bf768e712e458d646004fb3ae37ab8749255af"
     }
   ],
-  "postflightProbe": "db/deploy-contract/postflight-419.sql",
+  "postflightProbe": "db/deploy-contract/postflight-424.sql",
   "readOnlyPostflightProbe": {
-    "file": "db/deploy-contract/read-only-postflight-419.sql",
-    "sha256": "5039a9000a09d08f86adae275b49c875cd9845fb2dc557f29e43be627fd9d5db"
+    "file": "db/deploy-contract/read-only-postflight-424.sql",
+    "sha256": "3cf8fcb56d889186c82162284dc3656f81ba38244ff29663daeffae14d48846d"
   }
 }

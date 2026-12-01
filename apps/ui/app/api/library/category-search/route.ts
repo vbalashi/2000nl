@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { readBoundedJson } from "@/lib/http/readBoundedJson";
 import { getAuthenticatedSupabase, getPlatformServiceSupabase, jsonNoStore, requirePlatformScope } from "@/lib/platform/serverSupabase";
-import { parseLibraryEntryFilters, parseLibraryMaterialScope, parseLibrarySearchScope } from "@/lib/platform/librarySearchScope";
+import { parseLibrarySelection } from "@/lib/platform/librarySearchScope";
 import { platformV2LookupEnabled } from "@/lib/platform/platformV2Rollout";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,17 +23,15 @@ export async function POST(request: NextRequest) {
   const languageCode = typeof input.languageCode === "string" ? input.languageCode.trim() : null;
   const group = typeof input.group === "string" ? input.group : "";
   if (!query || query.length>200 || !categories.has(group) || (languageCode !== null && !/^[a-z]{2,3}(?:-[A-Za-z0-9]+)*$/.test(languageCode))) return jsonNoStore({error:"invalid_query"},400);
-  const scope = parseLibrarySearchScope(input.dictionaryIds);
-  const filters = parseLibraryEntryFilters(input.filters);
-  const material = parseLibraryMaterialScope(input.material);
-  if (!scope || filters === null || material === null || (material !== undefined && scope.dictionaryIds !== null)) return jsonNoStore({error:"invalid_library_scope"},400);
+  const scope = parseLibrarySelection(input);
+  if (!scope) return jsonNoStore({error:"invalid_library_scope"},400);
   if (input.cursor !== undefined && input.cursor !== null && (typeof input.cursor !== "string" || input.cursor.length>4096)) return jsonNoStore({error:"invalid_cursor"},400);
   if (input.limit !== undefined && (typeof input.limit !== "number" || !Number.isInteger(input.limit) || input.limit<1 || input.limit>100)) return jsonNoStore({error:"invalid_limit"},400);
   const service = getPlatformServiceSupabase();
   if (service instanceof Response) return service;
   const operation = service.supabase.rpc("search_library_category_v1",{
     p_user_id:auth.principal.userId,p_query:query,p_language_code:languageCode,
-    p_dictionary_ids:scope.dictionaryIds,p_filters:filters ?? {parts:[],article:null},p_material:material ?? null,
+    p_dictionary_ids:scope.dictionaryIds,p_filters:scope.filters ?? {parts:[],article:null},p_material:scope.material ?? null,
     p_group:group,p_limit:input.limit ?? 100,p_cursor:input.cursor ?? null,
   });
   const {data,error} = await operation.abortSignal(request.signal);

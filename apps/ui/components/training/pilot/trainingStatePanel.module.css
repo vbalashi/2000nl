@@ -4,4 +4,5 @@
 .action{display:inline-flex;justify-content:center;align-items:center;min-height:44px;margin-top:24px;padding:12px 24px;border:1px solid var(--practice-accent);border-radius:12px;background:var(--practice-accent);color:var(--practice-on-accent);font:inherit;font-size:var(--practice-text-body);cursor:pointer}
 .action:hover{background:var(--practice-accent-hover)}
 .action:focus-visible{outline:2px solid var(--practice-focus);outline-offset:3px}
+.recoveryActions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
 @media(max-width:430px){.panel{padding:24px 20px}.action{width:100%}}

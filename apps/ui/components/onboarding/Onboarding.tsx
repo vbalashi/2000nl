@@ -6,8 +6,9 @@ import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {Joyride,type TooltipRenderProps} from 'react-joyride';
 import {createPortal} from 'react-dom';
 import {tourCopy,tourFlows,topics,tourStorageKey,parseTourRecord,pausePoint,type TourTopic,type TourRecord,type TourStep} from '@/lib/onboarding/model';
-import {ONBOARDING_SIGNAL,ONBOARDING_PAUSE} from '@/lib/onboarding/signals';
+import {ONBOARDING_SIGNAL,ONBOARDING_PAUSE,ONBOARDING_SKIP_INVITATION} from '@/lib/onboarding/signals';
 import type {OnboardingLanguage} from '@/lib/onboardingI18n';
+import { getUiMessages } from '@/lib/uiMessages';
 import {SettingsPanel} from '@/components/practice/settings/SettingsLayout';
 import s from './onboarding.module.css';
 import settings from '@/components/practice/settings/settings.module.css';
@@ -31,7 +32,19 @@ function useTour(userId:string,autoStart:boolean,language:OnboardingLanguage,por
  useEffect(()=>{if(!ready||!record)return;try{localStorage.setItem(tourStorageKey(userId),JSON.stringify(record));setSaveError(false);}catch{setSaveError(true);}},[record,ready,userId]);
  const start=useCallback((topic:TourTopic,remaining:TourTopic[]=[])=>{const prev=recordRef.current;const next:TourRecord={version:1,topic,step:0,status:'paused',remaining,coreCompleted:prev?.coreCompleted??!autoStart,completedTopics:prev?.completedTopics??(prev?.status==='complete'?[prev.topic]:[])};requested.current=false;setRecord(next);setPending(next);},[autoStart]);
  useEffect(()=>{if(ready&&!record&&autoStart&&!autoStarted.current){autoStarted.current=true;start('core');}},[ready,record,autoStart,start]);
- const pause=useCallback(()=>{setPending(null);requested.current=false;window.dispatchEvent(new Event(ONBOARDING_PAUSE));setRecord(prev=>prev?{...prev,status:'paused',step:pausePoint(prev)}:prev);portRef.current.pause();},[]);
+ const suspend=useCallback(()=>{setPending(null);requested.current=false;window.dispatchEvent(new Event(ONBOARDING_PAUSE));setRecord(prev=>prev?{...prev,status:'paused',step:pausePoint(prev)}:prev);},[]);
+ const pause=useCallback(()=>{suspend();portRef.current.pause();},[suspend]);
+ const skipInvitation = () => {
+  const current = recordRef.current;
+  if (current?.topic !== 'incoming' || current.status !== 'running') return;
+  window.dispatchEvent(new Event(ONBOARDING_SKIP_INVITATION));
+  const [next, ...remaining] = current.remaining ?? [];
+  if (next) start(next, remaining);
+  else {
+   pause();
+   setRecord({ ...current, step: 0, status: 'paused' });
+  }
+ };
  const advance=useCallback(()=>{setRecord(prev=>{if(!prev||prev.status!=='running')return prev;const last=prev.step===tourFlows[prev.topic].length-1;const selected=prev.topic==='collections'&&tourFlows[prev.topic][prev.step].id==='membership'?document.querySelector<HTMLInputElement>('[data-onboarding=member-option]:checked')?.value:undefined;return {...prev,...(selected?{collectionId:selected}:{}),step:last?prev.step:prev.step+1,status:last?'complete':'running',coreCompleted:prev.coreCompleted||last&&prev.topic==='core',completedTopics:last?Array.from(new Set([...(prev.completedTopics??[]),prev.topic])):prev.completedTopics};});},[]);
  useEffect(()=>{if(record?.status==='running')portRef.current.enter?.(record.topic,record.step);},[record]);
  useEffect(()=>{if(record?.status==='complete'&&!wasCompleted.current){wasCompleted.current=true;window.dispatchEvent(new Event(ONBOARDING_PAUSE));const showNextScreen=record.topic==='core'&&portRef.current.completeCore();if(record.remaining?.length){const [next,...rest]=record.remaining;start(next,rest);}else if(!showNextScreen)portRef.current.pause();}else if(record&&record.status!=='complete')wasCompleted.current=false;},[record,start]);
@@ -39,7 +52,7 @@ function useTour(userId:string,autoStart:boolean,language:OnboardingLanguage,por
  useEffect(()=>{if(!pending)return;if(port.canNavigate===false){requested.current=false;return;}if(!requested.current){requested.current=true;port.prepare(pending.topic,pending.step);}if(!port.isPrepared||port.isPrepared(pending.topic,pending.step)){setRecord({...pending,status:'running'});setPending(null);}},[pending,port]);
  const previousDestination=useRef(port.destination);
  useEffect(()=>{const previous=previousDestination.current;previousDestination.current=port.destination;if(previous!==undefined&&previous!==port.destination&&record?.status==='running'&&port.interrupted?.(record.topic,record.step))pause();},[record,port.destination,port.interrupted,pause]);
- return {record,ready,saveError,start,pause,advance,resume,copy,language};
+ return {record,ready,saveError,start,pause,suspend,advance,resume,skipInvitation,copy,language};
 }
 export function OnboardingProvider({userId,autoStart,language,port,children}:{userId:string;autoStart:boolean;language:OnboardingLanguage;port:TourPort;children:React.ReactNode}){
  const tour=useTour(userId,autoStart,language,port);return <TourContext.Provider value={tour}>{children}<TourOverlay/></TourContext.Provider>;
@@ -50,21 +63,57 @@ export function OnboardingSettings({sharing,collections}:{sharing:boolean;collec
  const statusCopy=localizedSection("onboardingTopicStatus")[tour.language];
  const completed=new Set([...(record?.completedTopics??[]),...(record?.status==='complete'?[record.topic]:[])]);
  const labels={core:copy.tourName,collections:copy.collectionsTopic,card:copy.cardTopic,stats:copy.statsTopic,sharing:copy.sharingTopic,incoming:copy.incomingTopic,languages:copy.languagesTopic,appearance:copy.appearanceTopic};
- return <SettingsPanel title={copy.tourName} className={s.settingsPanel}><p className={settings.hint}>{copy.deviceHint}</p>{tour.saveError&&<p role="alert">{copy.storageError}</p>}
- <div className={s.actions}>{record&&record.status!=='complete'&&<button onClick={tour.resume}>{copy.resume}</button>}<button onClick={()=>tour.start('core')}>{copy.restart}</button></div>
- <h3 className={settings.subheading}>{copy.topicHeading}</h3><div className={s.topics}>{available.filter(topic=>topic!=='core').map(topic=><button key={topic} onClick={()=>tour.start(topic)}><span>{labels[topic]}</span>{completed.has(topic)?<span className={s.topicStatus}><Check size={14} aria-hidden="true"/>{statusCopy.completed}</span>:record?.topic===topic&&record.status!=='complete'?<span className={s.topicStatus}>{statusCopy.inProgress}</span>:null}</button>)}</div><div className={s.actions}><button onClick={()=>{const [first,...rest]=available.filter(topic=>topic!=='core');if(first)tour.start(first,rest);}}>{copy.allTopics}</button></div></SettingsPanel>;
+ const messages = getUiMessages(tour.language);
+ const groups: { title: string; topics: TourTopic[] }[] = [
+   { title: messages.navigation.training, topics: ['card', 'stats'] },
+   { title: messages.collections.title, topics: ['collections', 'sharing', 'incoming'] },
+   { title: new Intl.ListFormat(tour.language, { type: 'conjunction' }).format([
+     messages.settings.languages, messages.settings.appearance,
+   ]), topics: ['languages', 'appearance'] },
+ ];
+ const orderedTopics = groups.flatMap(group => group.topics.filter(topic => available.includes(topic)));
+ return <SettingsPanel title={copy.tourName} className={s.settingsPanel}>
+   <p className={settings.hint}>{copy.deviceHint}</p>
+   {tour.saveError && <p role="alert">{copy.storageError}</p>}
+   <div className={s.actions}>
+     {record && record.status !== 'complete' && <button onClick={tour.resume}>{copy.resume}</button>}
+     <button onClick={() => tour.start('core')}>{copy.restart}</button>
+   </div>
+   {groups.map(group => {
+     const visibleTopics = group.topics.filter(topic => available.includes(topic));
+     return visibleTopics.length > 0 && <div className={s.topicGroup} key={group.title}>
+       <h3 className={settings.subheading}>{group.title}</h3>
+       <div className={s.topics}>{visibleTopics.map(topic => (
+         <button key={topic} onClick={() => tour.start(topic)}>
+           <span>{labels[topic]}</span>
+           {completed.has(topic)
+             ? <span className={s.topicStatus}><Check size={14} aria-hidden="true" />{statusCopy.completed}</span>
+             : record?.topic === topic && record.status !== 'complete'
+               ? <span className={s.topicStatus}>{statusCopy.inProgress}</span>
+               : null}
+         </button>
+       ))}</div>
+     </div>;
+   })}
+   <div className={s.actions}><button onClick={() => {
+     const [first, ...rest] = orderedTopics;
+     if (first) tour.start(first, rest);
+   }}>{copy.allTopics}</button></div>
+ </SettingsPanel>;
 }
 function Tooltip({step,tooltipProps}:TooltipRenderProps){
  const tour=React.useContext(TourContext)!;const current=tourFlows[tour.record!.topic][tour.record!.step];
  const canContinue=current.next==='continue'&&Boolean(step.data?.ready);
  return <div {...tooltipProps} data-training-hotkeys-suspended="true" className={s.tooltip}><span className={s.safeArea} aria-hidden="true"/><div className={s.top}><span>{tour.copy.tourName} · <bdi dir="ltr">{tour.record!.step+1} / {tourFlows[tour.record!.topic].length}</bdi></span><button onClick={tour.pause}>{tour.copy.pause}</button></div><h2>{step.title}</h2><p>{step.content}</p>
  {current.id==='interface'&&<p>{tour.copy.pauseIntro}</p>}{current.id==='translation'&&<p>{tour.copy.secondaryMention}</p>}
- {current.next==='continue'?<button disabled={!canContinue} className={s.primary} onClick={tour.advance}>{current.id==='done'?tour.copy.done:tour.copy.continue}</button>:current.id!=='launch'&&<p className={s.instruction}>{tour.copy.clickHint}</p>}
+ {current.next==='continue'?<button disabled={!canContinue} className={s.primary} onClick={tour.advance}>{current.id==='done'?tour.copy.done:tour.copy.continue}</button>:current.id!=='launch'&&current.id!=='input'&&<p className={s.instruction}>{tour.copy.clickHint}</p>}
+ {tour.record?.topic==='incoming'&&['add','input'].includes(current.id)&&
+  <button className={s.skipInvitation} onClick={tour.skipInvitation}>{tour.copy.skipInvitation}</button>}
  {tour.saveError&&<p role="alert">{tour.copy.storageError}</p>}</div>;
 }
 export function useOnboardingQueryLocked(){const tour=React.useContext(TourContext);return tour?.record?.status==='running'&&['collections','stats'].includes(tour.record.topic);}
 function TourOverlay(){
- const tour=React.useContext(TourContext)!;const {record,copy,advance,pause}=tour;
+ const tour=React.useContext(TourContext)!;const {record,copy,advance,pause,suspend}=tour;
  const origin=useRef<HTMLSpanElement>(null);
  const baseStep=record?tourFlows[record.topic][record.step]:null;
  const step=React.useMemo(()=>baseStep&&baseStep.id==='source-pick'&&record?.collectionId?{...baseStep,target:`[data-onboarding=source-option][data-source-value="user:${record.collectionId}"]`}:baseStep,[baseStep,record?.collectionId]);
@@ -108,6 +157,7 @@ function TourOverlay(){
   const timeout=window.setTimeout(()=>{if(!cancelled)setWaiting(true);},12000);
   const sample=()=>{
    if(cancelled)return;
+   if(step.id==='launch'&&visible('[data-onboarding="launch-unavailable"]')){suspend();return;}
    if(step.bypass&&visible(step.bypass)){advance();return;}
    if(armed&&isStepReady(step)){advance();return;}
    setTopLayer(visible('dialog[open]')??visible('[popover]:popover-open'));
@@ -119,7 +169,7 @@ function TourOverlay(){
    frame=requestAnimationFrame(sample);
   };frame=requestAnimationFrame(sample);
   return()=>{cancelled=true;cancelAnimationFrame(frame);clearTimeout(timeout);document.removeEventListener('click',click,true);window.removeEventListener(ONBOARDING_SIGNAL,signal);};
- },[running,step,advance,tour.language]);
+ },[running,step,advance,suspend,tour.language]);
  useEffect(()=>{
   if(!running||!target)return;
   target.classList.add(s.target);
@@ -133,5 +183,5 @@ function TourOverlay(){
  const reportSlot=step.id==='report-close'?dialog?.querySelector<HTMLElement>('[data-onboarding=report-guide-slot]'):null;
  const themeHost=target?.closest<HTMLElement>('[data-account-palette]')??origin.current?.closest<HTMLElement>('[data-account-palette]')??undefined;
  return <><span ref={origin} hidden/>{target&&reportSlot&&createPortal(<div className={`${s.tooltip} ${s.inlineGuide}`} role="note" aria-label={copy.tourName}><div className={s.top}><span>{copy.tourName} · <bdi dir="ltr">{record!.step+1} / {tourFlows[record!.topic].length}</bdi></span><button onClick={pause}>{copy.pause}</button></div><h2>{text(copy[step.title])}</h2><p>{text(copy[step.body])}</p><p className={s.instruction}>{copy.clickHint}</p></div>,reportSlot)}{target&&!reportSlot&&<Joyride key={`${record!.topic}:${record!.step}:${tour.language}`} run steps={[{target:()=>target,title:text(copy[step.title]),content:text(copy[step.body]),placement:dialog?'bottom':'auto',data:{ready:canContinue}}]} tooltipComponent={Tooltip} floatingOptions={floatingOptions} portalElement={dialog??themeHost} onEvent={event=>{if(['finished','skipped'].includes(event.status))pause();}} options={{arrowColor:'var(--practice-surface-subtle)',backgroundColor:'var(--practice-surface-subtle)',skipBeacon:true,hideOverlay:Boolean(dialog)||step.id==='input',blockTargetInteraction:false,disableFocusTrap:true,overlayClickAction:false,dismissKeyAction:'close',closeButtonAction:'skip',overlayColor:'var(--practice-backdrop)',spotlightPadding:8,spotlightRadius:15,width:340,zIndex:10000,skipScroll:true,primaryColor:'var(--practice-accent)'}}/>}
- {!target&&waiting&&<aside className={s.recovery} role="status"><p>{copy.waiting}</p><button onClick={pause}>{copy.pause}</button><button onClick={()=>tour.start(record!.topic)}>{copy.retryTopic}</button></aside>}</>;
+ {!target&&waiting&&<aside className={s.recovery} role="status"><p>{copy.waiting}</p><button onClick={pause}>{copy.pause}</button><button onClick={()=>tour.start(record!.topic)}>{copy.retryTopic}</button>{record?.topic==='incoming'&&<button onClick={tour.skipInvitation}>{copy.skipInvitation}</button>}</aside>}</>;
 }

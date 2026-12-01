@@ -473,7 +473,7 @@ export function useTrainingTurnController(input: Inputs) {
                 transitionId,
                 "error-platform-v2-lookup-failed",
               );
-              return "error";
+              return "card-lookup-error";
             }
             presentWord(preparedOverrideWord, transitionId);
             setNextCardOverrideNotice(
@@ -595,7 +595,7 @@ export function useTrainingTurnController(input: Inputs) {
             transitionId,
             "error-platform-v2-lookup-failed",
           );
-          return "error";
+          return "card-lookup-error";
         }
         presentWord(nextWord, transitionId);
         return "loaded";

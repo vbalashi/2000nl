@@ -100,3 +100,33 @@
     border-radius: 26px;
   }
 }
+
+.composer[data-quiet] {
+  transition: border-color 220ms ease, background-color 220ms ease;
+}
+.composer[data-quiet][data-dictating="true"] {
+  border-color: transparent;
+  background: transparent;
+}
+.composer[data-quiet] .toolbar[data-recording="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+.composer[data-quiet] .toolbar[data-recording="true"] .control {
+  border-color: transparent;
+}
+.composer[data-quiet] .waveform {
+  color: var(--practice-text-muted);
+  opacity: 0.6;
+}
+.composer[data-quiet] { position: relative; }
+.composer .floatingIssue {
+  position: absolute;
+  z-index: 3;
+  inset-inline: 0;
+  bottom: calc(100% + 6px);
+  margin: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer[data-quiet] { transition: none; }
+}

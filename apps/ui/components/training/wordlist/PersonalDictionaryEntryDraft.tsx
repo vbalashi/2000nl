@@ -2,6 +2,7 @@
 
 import {headwordWithArticle} from "@/lib/languages/nounArticle";
 import React from "react";
+import { useAssistantShortcut } from "@/components/navigation/AssistantShortcutContext";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Sparkles, Trash2, X } from "lucide-react";
 import { ActionMenu } from "@/components/practice/ui/ActionMenu";
@@ -25,7 +26,7 @@ import {
 import {
   movePersonalMeaning,
   savePersonalArticle,
-  PersonalSaveRejected, readPersonalEditor,
+  PersonalSaveRejected, PersonalImportAlreadySaved, readPersonalEditor,
   type PersonalEditorSnapshot, type PersonalSaveRequest,
   type PersonalField,
 } from "@/lib/training/personalArticleClient";
@@ -77,12 +78,21 @@ type DraftSense = {
 };
 export type PersonalHeader = { article: "de" | "het" | null; kind: "word" | "expression" };
 type SavedSense = PersonalHeader & {
+  importCollection?: import("@/lib/platform/personalCardAssistantContract").ImportCollectionReceipt;
+  senseKey?:string;
   id: string;
   word: string;
   definition: string;
   partOfSpeech: string | null;
 };
 type Props = {
+  active?: boolean;
+  importCollection?: PersonalSaveRequest["importCollection"];
+  importedSenseKey?: string;
+  initialImportConflict?: {entryId:string | null};
+  onImportConflict?: (conflict:{entryId:string | null}) => void;
+  onImportSaved?: (entryId: string, collection: NonNullable<SavedSense["importCollection"]>) => void;
+  onDraftSense?: (value:import("./GlobalAssistantContext").AssistantDraftSense | null)=>void;
   userId?: string;
   word: string;
   definition: string;
@@ -95,6 +105,7 @@ type Props = {
   initialPart?: string | null;
   initialSenses?: InitialPersonalSense[];
   anchorEntryId?: string;
+  focusedEntryId?: string;
   baseline?: PersonalEditorSnapshot;
   initialPending?: PendingPersonalSave;
   recovery?: "confirmed"|"unknown";
@@ -157,6 +168,7 @@ const kinds = [
 ] as const;
 
 export function PersonalDictionaryEntryDraft({
+  active = true,
   word,
   definition,
   onChange,
@@ -167,12 +179,12 @@ export function PersonalDictionaryEntryDraft({
   initialArticle = null,
   initialKind = "word",
   onRead,
-  initialSenses,
+  initialSenses, importCollection, importedSenseKey, initialImportConflict, onImportConflict, onImportSaved,
   initiallyDirty = false,
   initialHeaderDirty = false,
-  onPartialSave,
+  onPartialSave, onDraftSense,
   onDraftChange,
-  anchorEntryId, baseline:initialBaseline, initialPending, recovery, onSaveState,
+  anchorEntryId, focusedEntryId, baseline:initialBaseline, initialPending, recovery, onSaveState,
   onClose,
   onDeleteDraft,
   onSaved,
@@ -204,6 +216,7 @@ export function PersonalDictionaryEntryDraft({
     null,
   );
   const [busy, setBusy] = React.useState(false);
+  const [importConflict, setImportConflict] = React.useState(initialImportConflict);
   const [failed, setFailed] = React.useState(false);
   const [dirty, setDirty] = React.useState(initiallyDirty);
   const [headerDirty, setHeaderDirty] = React.useState(initialHeaderDirty);
@@ -232,12 +245,43 @@ export function PersonalDictionaryEntryDraft({
   const [assistantSession] = React.useState<AssistantSession>(() =>
     initialConversation ? new Map([[senses[0].key, initialConversation]]) : new Map(),
   );
-  React.useEffect(() => {
-    if (initialConversation && assistantAvailable) onAssistantOpenChange?.(true);
-  }, [initialConversation, assistantAvailable, onAssistantOpenChange]);
   const askButton = React.useRef<HTMLButtonElement | null>(null);
   const root = React.useRef<HTMLElement>(null);
   const chosen = senses.find((s) => s.key === assistant);
+  const requestedSenseKey = senses.find(sense => sense.entryId && sense.entryId === focusedEntryId)?.key;
+  const [focusedSenseKey, setFocusedSenseKey] = React.useState(requestedSenseKey);
+  const lastSense = React.useRef<string | null>(null);
+  if (assistant) lastSense.current = assistant;
+  const resumeSense = active ? focusedSenseKey ?? chosen?.key ?? lastSense.current : null;
+  const shortcut = useAssistantShortcut(active && Boolean(chosen), resumeSense, askButton,
+    () => setAssistant(null), button => {
+      askButton.current = button;
+      if (lastSense.current) setAssistant(lastSense.current);
+    });
+  React.useEffect(() => {
+    if (!active) setAssistant(null);
+    if (!shortcut.shared && initialConversation && assistantAvailable) onAssistantOpenChange?.(true);
+  }, [active, shortcut.shared, initialConversation, assistantAvailable, onAssistantOpenChange]);
+  React.useEffect(() => {
+    if (!requestedSenseKey || !root.current) return;
+    setFocusedSenseKey(requestedSenseKey);
+    Array.from(root.current.querySelectorAll<HTMLElement>("[data-sense-entry-id]"))
+      .find(node => node.dataset.senseEntryId === focusedEntryId)?.scrollIntoView?.({block:"nearest"});
+  }, [focusedEntryId, requestedSenseKey]);
+  const activeSense = chosen ?? senses.find(sense => sense.key === focusedSenseKey) ?? (senses.length === 1 ? senses[0] : null);
+  React.useLayoutEffect(() => {
+    if (!activeSense || !onDraftSense || !word.trim() || !activeSense.definition.trim() || busy || conflict || pending) return;
+    const examples = activeSense.fields.filter(f => f.kind === "example").map(f => f.text);
+    onDraftSense({key:activeSense.key,word,definition:activeSense.definition,examples,addExample:text => {
+      if (!mounted.current || lock.current || examples.includes(text)) return;
+      edit();
+      const field = draftField({kind:"example",text});
+      setSenses(current => current.map(sense => sense.key === activeSense.key &&
+        !sense.fields.some(f => f.kind === "example" && f.text === text)
+        ? {...sense,dirty:true,fields:[...sense.fields,field]} : sense));
+    }});
+    return () => onDraftSense(null);
+  },[activeSense,onDraftSense,word,busy,conflict,pending]);
   const hasUnsaved = headerDirty || senses.some(sense => sense.dirty || !sense.entryId);
   const ready = (sense: DraftSense) =>
     !!word.trim() &&
@@ -270,15 +314,19 @@ export function PersonalDictionaryEntryDraft({
     if (key === senses[0].key && patch.definition !== undefined)
       onChange({ definition: patch.definition });
   }
+  function focusSense(key: string) {
+    setFocusedSenseKey(key);
+    if (shortcut.shared) setAssistant(current => current && current !== key ? null : current);
+  }
   function toggleAssistant(key: string | null) {
     setAssistant(key);
-    onAssistantOpenChange?.(!!key);
-    if (!key) askButton.current?.focus({ preventScroll: true });
+    if (!shortcut.shared) onAssistantOpenChange?.(!!key);
+    if (!key && !shortcut.shared) askButton.current?.focus({ preventScroll: true });
   }
   async function save(sense: DraftSense, opener: HTMLButtonElement) {
     if (
       lock.current ||
-      conflict ||
+      conflict || (importConflict && sense.key === importedSenseKey) ||
       (pending && pending.senseKey !== sense.key) ||
       (!pending && !ready(sense))
     )
@@ -294,6 +342,7 @@ export function PersonalDictionaryEntryDraft({
     let base = baseline;
     let currentSenses = senses;
     let entryId = sense.entryId;
+    let savedCollection: SavedSense["importCollection"];
     const fields = sense.fields
       .filter((field) => field.text.trim())
       .map((field) => ({
@@ -309,6 +358,7 @@ export function PersonalDictionaryEntryDraft({
         base.kind !== kind;
       return {
         requestId: crypto.randomUUID(),
+        ...(!entryId && sense.key === importedSenseKey && importCollection && { importCollection }),
         changeArticleHeader,
         expectedUserId: userId,
         expectedRevision: base?.revision ?? null,
@@ -341,6 +391,10 @@ export function PersonalDictionaryEntryDraft({
       if (!mounted.current) return false;
       forgetPersonalSave(userId, request.anchorEntryId ?? undefined, request.requestId);
       entryId = receipt.ids[0];
+      if (receipt.importCollection) {
+        savedCollection = receipt.importCollection;
+        onImportSaved?.(entryId, savedCollection);
+      }
       currentAnchor ??= entryId;
       base = applySavedSense(base, request, entryId, receipt.revision);
       currentSenses = currentSenses.map((item) => (item.key === sense.key ? { ...item, entryId } : item));
@@ -371,6 +425,7 @@ export function PersonalDictionaryEntryDraft({
       }
       const saved = {
         id: entryId!,
+        ...(savedCollection && { importCollection: savedCollection }),
         word: word.trim(),
         definition: sense.definition.trim(),
         partOfSpeech: part,
@@ -386,7 +441,7 @@ export function PersonalDictionaryEntryDraft({
         onPartialSave?.(saved, next.map(snapshotSense));
       } else {
         toggleAssistant(null);
-        onSaved(saved);
+        onSaved({...saved,senseKey:sense.key});
       }
     } catch (error) {
       if (!mounted.current) return;
@@ -394,7 +449,11 @@ export function PersonalDictionaryEntryDraft({
         if (sent) forgetPersonalSave(userId, sent.anchorEntryId ?? undefined, sent.requestId);
         checkpoint(undefined);
       }
-      if (currentAnchor && error instanceof Error && error.message === "personal_article_changed") {
+      if (error instanceof PersonalImportAlreadySaved) {
+        const savedElsewhere = { entryId: error.entryId };
+        setImportConflict(savedElsewhere);
+        onImportConflict?.(savedElsewhere);
+      } else if (currentAnchor && error instanceof Error && error.message === "personal_article_changed") {
         const latest = await readPersonalEditor(currentAnchor).catch(() => null);
         if (!mounted.current) return;
         if (latest) {
@@ -553,7 +612,7 @@ export function PersonalDictionaryEntryDraft({
         allowances={allowances}
         onAllowancesChanged={onAllowancesChanged}
         onPremiumRequired={(opener, feature) => onExplorePremium?.(opener ?? askButton.current ?? undefined, feature)}
-        onClose={() => toggleAssistant(null)}
+        onClose={shortcut.close ?? (() => toggleAssistant(null))}
         onApply={(suggestions, key) => applySuggestions(suggestions, key)}
       />
     </aside>
@@ -694,6 +753,9 @@ export function PersonalDictionaryEntryDraft({
           {senses.map((sense, i) => (
             <React.Fragment key={sense.key}>
               <article
+                data-sense-entry-id={sense.entryId}
+                onFocus={() => focusSense(sense.key)}
+                onClick={() => focusSense(sense.key)}
                 className={`${surfaces.card} ${s.card}`}
                 lang={languageCode}
               >
@@ -803,7 +865,7 @@ export function PersonalDictionaryEntryDraft({
                   ) : <button
                     type="button"
                     className={actions.primary}
-                    disabled={busy || !!conflict || (pending ? pending.senseKey !== sense.key : !ready(sense))}
+                    disabled={busy || !!conflict || (!!importConflict && sense.key === importedSenseKey) || (pending ? pending.senseKey !== sense.key : !ready(sense))}
                     onClick={event => void save(sense, event.currentTarget)}
                   >
                     {busy ? copy.saving : copy.save}
@@ -898,6 +960,10 @@ export function PersonalDictionaryEntryDraft({
             </fieldset>)}
             <button type="button" disabled={collisions.some(change=>!choices[change.key])} onClick={reviewConflict}>{copy.mergeDraft}</button>
           </div>}
+          {importConflict && <div role="alert" className={s.error}>
+            <p>{copy.importAlreadySaved}</p>
+            {importConflict.entryId && <button type="button" onClick={() => onRead(importConflict.entryId!)}>{copy.read}</button>}
+          </div>}
           {mixedHeader && <p role="alert" className={s.error}>{copy.mixedHeader}</p>}
           {failed && (
             <p role="alert" className={s.error}>
@@ -923,7 +989,7 @@ export function PersonalDictionaryEntryDraft({
           onMove={(id) => void move(moveTarget, id)}
         />
       )}
-      {panelHost && assistantPanel
+      {shortcut.shared ? shortcut.render(assistantPanel) : panelHost && assistantPanel
         ? createPortal(assistantPanel, panelHost)
         : assistantPanel}
     </section>

@@ -12,6 +12,7 @@ export type LoadNextTrainingTurnResult =
   | "loaded"
   | TrainingEmptySelectionOutcome
   | TrainingSelectionLoadFailure
+  | "card-lookup-error"
   | "error"
   | "skipped";
 
@@ -32,9 +33,10 @@ export const trainingSelectionFailureOutcome = (
 
 export const isTrainingLoadFailure = (
   result: LoadNextTrainingTurnResult,
-): result is TrainingSelectionLoadFailure | "error" =>
+): result is TrainingSelectionLoadFailure | "card-lookup-error" | "error" =>
   result === "statement-timeout" ||
   result === "request-cancelled" ||
   result === "network-error" ||
   result === "selection-error" ||
+  result === "card-lookup-error" ||
   result === "error";

@@ -114,7 +114,7 @@ export function WordDetailDrawer({
       if (expanded || (event.detail !== 0 && pointerStartedInside.current)) return;
       if (!panel?.getClientRects().length || !(target instanceof Element) || panel.contains(target)) return;
       // The assistant, menus and dialogs opened by the card may render through a portal.
-      if (target.closest('[data-personal-assistant],dialog,[role="dialog"],[role="menu"],[role="listbox"],[popover]')) return;
+      if (target.closest('[data-global-assistant],[data-personal-assistant],dialog,[role="dialog"],[role="menu"],[role="listbox"],[popover]')) return;
       onClose();
     };
     document.addEventListener("pointerdown", trackPointerStart, true);

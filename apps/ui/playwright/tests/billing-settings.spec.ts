@@ -281,7 +281,7 @@ for (const profile of [{ width: 1050, height: 790 }, { width: 360, height: 780 }
     await expect(page.getByRole("heading", { name: /vooruitgang/i })).toBeVisible();
     await expect(page).toHaveURL(url);
     await askAi.click();
-    await expect(page.getByRole("button", { name: "Close assistant", exact: true })).toBeVisible();
+    await expect(page.locator("#global-assistant-panel").getByRole("button", { name: "Close assistant", exact: true })).toBeVisible();
     await expect(offer).toHaveCount(0);
   });
 }

@@ -1,4 +1,5 @@
 "use client";
+import type { OwnNote } from "@/lib/collections/sharing/noteContract";
 import type { WordListSummary, EntryLearningListMembership } from "@/lib/types";
 import {AdditionalCardTranslationProvider,useAdditionalTranslationLanguage} from "@/components/practice/article/AdditionalCardTranslation";
 import {useMeaningLearningActions} from './useMeaningLearningActions';
@@ -94,6 +95,7 @@ type Props = {
   onCopy?: (meaning: LibrarySenseCardModel) => void;
   onExclude?: (entryId:string) => void;
   onProgressChanged?: () => void | Promise<void>;
+  onOwnNoteSaved?: (receipt: OwnNote) => void;
   exclusionDisabled?: boolean;
   reportableEntryIds?: ReadonlySet<string>;
   onFollowCrossReference?: (target: {
@@ -143,6 +145,7 @@ export function LibrarySenseCardGroup({
   onCopy,
   onExclude,
   onProgressChanged,
+  onOwnNoteSaved,
   exclusionDisabled,
   reportableEntryIds,
   onFollowCrossReference,
@@ -471,7 +474,7 @@ export function LibrarySenseCardGroup({
                   onEditPersonal={onEditPersonal}
                   onArchive={onArchive}
                   onCopy={onCopy}
-                  userId={userId} onExclude={onExclude} onProgressChanged={onProgressChanged}
+                  userId={userId} onExclude={onExclude} onProgressChanged={onProgressChanged} onOwnNoteSaved={onOwnNoteSaved}
                   exclusionDisabled={exclusionDisabled}
                   reportableEntryIds={reportableEntryIds}
                   onAction={(capability) => {
@@ -528,6 +531,7 @@ function MeaningCardBody({
   onCopy,
   onExclude,
   onProgressChanged,
+  onOwnNoteSaved,
   exclusionDisabled,
   reportableEntryIds,
   onAction,
@@ -568,6 +572,7 @@ function MeaningCardBody({
   onCopy?: (meaning: LibrarySenseCardModel) => void;
   onExclude?: (entryId:string) => void;
   onProgressChanged?: () => void | Promise<void>;
+  onOwnNoteSaved?: (receipt: OwnNote) => void;
   exclusionDisabled?: boolean;
   reportableEntryIds?: ReadonlySet<string>;
   onAction: (capability: LibraryMutationCapability) => void;
@@ -706,7 +711,7 @@ function MeaningCardBody({
               <button type="button" className={surfaces.statusAction} key={reference.targetEntryId+":"+i} onClick={()=>onFollowPersonalReference(reference.text, reference.targetEntryId)}>
                 <BookOpen size={14} aria-hidden="true"/> {reference.text}
               </button>)}
-            {<ProductionArticleReading><ArticleSenseRelations relation={lexicalRelationDetail(meaning.wordDetails,translationLanguage)} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage} translationVisible={state.translationVisible} translationPending={translationState === "pending"} translationFailed={translationState === "failed"} onRetryTranslation={onRetryTranslation}/>{showSenseForms&&senseForms&&<><ArticleWordForms detail={senseForms} headword={headword} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} part="summary" open={formsOpen} onToggle={()=>setFormsOpen(v=>!v)} id={formsId}/><ArticleWordForms detail={senseForms} headword={headword} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} part="body" open={formsOpen} onToggle={()=>setFormsOpen(v=>!v)} id={formsId}/></>}<ArticleMeaningDetails definition={meaning.definition} details={meaning.details} onEditOwnNote={editOwnNote} noteMaterial={noteOpen ? meaning.noteMaterial?.filter(note=>!note.isOwn) : meaning.noteMaterial} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage} translationVisible={state.translationVisible} translationPending={translationState === "pending"} translationFailed={translationState === "failed"} onRetryTranslation={onRetryTranslation}/>{noteOpen&&userId&&<OwnNoteEditor key={`${userId}:${meaning.entryId}`} userId={userId} entryId={meaning.entryId} locale={interfaceLanguage} onClose={closeOwnNote} onSaved={()=>{closeOwnNote();void onProgressChanged?.();}}/>}</ProductionArticleReading>}
+            {<ProductionArticleReading><ArticleSenseRelations relation={lexicalRelationDetail(meaning.wordDetails,translationLanguage)} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage} translationVisible={state.translationVisible} translationPending={translationState === "pending"} translationFailed={translationState === "failed"} onRetryTranslation={onRetryTranslation}/>{showSenseForms&&senseForms&&<><ArticleWordForms detail={senseForms} headword={headword} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} part="summary" open={formsOpen} onToggle={()=>setFormsOpen(v=>!v)} id={formsId}/><ArticleWordForms detail={senseForms} headword={headword} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} part="body" open={formsOpen} onToggle={()=>setFormsOpen(v=>!v)} id={formsId}/></>}<ArticleMeaningDetails definition={meaning.definition} details={meaning.details} onEditOwnNote={editOwnNote} noteMaterial={noteOpen ? meaning.noteMaterial?.filter(note=>!note.isOwn) : meaning.noteMaterial} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage} translationVisible={state.translationVisible} translationPending={translationState === "pending"} translationFailed={translationState === "failed"} onRetryTranslation={onRetryTranslation}/>{noteOpen&&userId&&<OwnNoteEditor key={`${userId}:${meaning.entryId}`} userId={userId} entryId={meaning.entryId} locale={interfaceLanguage} onClose={closeOwnNote} onSaved={receipt=>{closeOwnNote();if(onOwnNoteSaved)onOwnNoteSaved(receipt);else void onProgressChanged?.();}}/>}</ProductionArticleReading>}
 
 
             {(

@@ -305,7 +305,7 @@ test("a missing collection stays selected and blocked until replaced", async () 
   expect(screen.getByRole("button", { name: "Start training" })).toBeDisabled();
   fireEvent.click((await screen.findAllByRole("button", { name: "Edit Missing collection" }))[0]);
   expect(screen.getAllByText("Selected material is unavailable. Choose another before starting.").length).toBeGreaterThan(0);
-  expect(screen.getByRole("button", { name: "Selected material is unavailable. Choose another before starting." })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Start training" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   expect(accounts.get(userId)?.document.trainings[0].draft.listValue).toBe("user:missing");
   fireEvent.click(screen.getByRole("button", { name: /^Source / }));
@@ -409,6 +409,20 @@ test("choosing a language highlights its saved training while the account main r
   await screen.findByRole("heading", { name: en.name, level: 2 });
   await calculateAndStart();
   await waitFor(() => expect(props.onStart).toHaveBeenCalledWith(en.draft, en.name, { trainingId: en.id }));
+ });
+
+test("an unconfigured language offers a source and waits to show availability", async () => {
+  const props = { ...baseProps, userId:"no-source", hasOwnedSession:false, trainingLanguageCode:"nl",
+    onTrainingLanguageChange:vi.fn(), trainingLanguageOptions:[{value:"nl",label:"Dutch"},{value:"fr",label:"French"}] };
+  const view = render(<TrainingTodaySetup {...props}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Create training"}));
+  fireEvent.click(screen.getByRole("button",{name:"French"}));
+  view.rerender(<TrainingTodaySetup {...props} trainingLanguageCode="fr" lists={[]} dictionaries={[{value:"fr-test",label:"Dilum Français"}]}/>);
+  expect(await screen.findByText("Choose a dictionary or collection")).toBeVisible();
+  expect(screen.queryByText("Updating card counts…")).toBeNull();
+  expect(screen.getByRole("button",{name:"Start training"})).toBeDisabled();
+  fireEvent.click(screen.getByRole("button",{name:"Dilum Français"}));
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Start training"})).toBeEnabled());
 });
 
 test("changing builder language waits for its catalog and launches only English material", async () => {
@@ -632,7 +646,8 @@ test("disabled dictionary hides its curated collection in a new training but kee
   </AccountMaterialProvider>);
   fireEvent.click(await screen.findByRole("button",{name:"Create training"}));
   await waitFor(() => expect(enabledCuratedIds).toHaveBeenCalledWith("nl"));
-  fireEvent.click(await screen.findByRole("button",{name:/^Source /}));
+  const source = await screen.findByRole("button",{name:/^Source /});
+  if (source.getAttribute("aria-expanded") !== "true") fireEvent.click(source);
   expect(screen.queryByRole("button",{name:"Disabled source collection"})).not.toBeInTheDocument();
   expect(await screen.findByRole("button",{name:"Mixed collection"})).toBeInTheDocument();
 });

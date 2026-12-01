@@ -82,9 +82,13 @@ export function useLearnerConfiguration(userId: string) {
     };
   }, [userId]);
 
-  const confirmLanguages = async (codes: string[]) => {
-    const { data, error } = await withPreferenceDeadline(signal =>
-      supabase.rpc("choose_initial_learning_languages_v1", { p_languages: codes }).abortSignal(signal));
+  const confirmLanguages = async (codes: string[], addedCodes: string[] = []) => {
+    const { data, error } = await withPreferenceDeadline(signal => {
+      const request = addedCodes.length
+        ? supabase.rpc("choose_initial_learning_languages_v2", { p_languages: codes, p_added_languages: addedCodes })
+        : supabase.rpc("choose_initial_learning_languages_v1", { p_languages: codes });
+      return request.abortSignal(signal);
+    });
     if (error || !["saved", "superseded"].includes(data)) throw new Error("language_selection_failed");
     completedChoice.current = userId;
     setSnapshot(current => current?.userId === userId ? { ...current, learningLanguageChoices: null } : current);

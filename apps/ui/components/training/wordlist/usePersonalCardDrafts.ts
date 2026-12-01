@@ -6,10 +6,15 @@ import type {InitialPersonalSense, PendingPersonalSave, PersonalHeader} from "./
 
 export type PersonalCardDraft = {
   sessionKey: string;
+  importConflict?: {entryId:string | null};
+  importedCollection?: import("@/lib/platform/personalCardAssistantContract").ImportCollectionReceipt;
+  importCollection?: import("@/lib/platform/personalCardAssistantContract").ImportCollectionTarget;
+  collectionTarget?: import("@/lib/platform/personalCardAssistantContract").DraftCollectionTarget;
   word: string;
   definition: string;
   partOfSpeech: string | null;
   anchorEntryId?: string;
+  focusedEntryId?: string;
   article?: PersonalHeader["article"];
   kind?: PersonalHeader["kind"];
   initialSenses?: InitialPersonalSense[];
@@ -39,6 +44,23 @@ function persistNewDrafts(storageKey:string, drafts:PersonalCardDraft[]) {
   } catch { /* Drafts remain available in the open Library. */ }
 }
 
+function restoreImportKey(draft: PersonalCardDraft) {
+  const target = draft.importCollection;
+  if (!target || target.itemKey) return draft;
+  // Earlier shelves already encoded the immutable preview word in the session key.
+  try {
+    const [origin, batch, itemKey] = JSON.parse(draft.sessionKey);
+    if (origin === "passage" && batch === target.importId && typeof itemKey === "string" && itemKey) {
+      const importCollection = {...target, itemKey};
+      const pending = draft.pending;
+      return {...draft, importCollection, ...(pending?.request.importCollection && {
+        pending:{...pending, request:{...pending.request, importCollection:{...pending.request.importCollection, itemKey}}},
+      })};
+    }
+  } catch { /* Leave unrecognised keys for the existing save validation. */ }
+  return draft;
+}
+
 export function usePersonalCardDrafts(userId:string, language:string) {
   const scope = JSON.stringify([userId, language]);
   const storageKey = "2000nl.personal-card-drafts.v1." + scope;
@@ -47,7 +69,7 @@ export function usePersonalCardDrafts(userId:string, language:string) {
     let drafts:PersonalCardDraft[] = [];
     try {
       const stored:unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? "[]");
-      if (Array.isArray(stored)) drafts = stored.filter(d => d && typeof d.sessionKey==="string" && typeof d.word==="string" && typeof d.definition==="string" && !d.anchorEntryId);
+      if (Array.isArray(stored)) drafts = stored.filter(d => d && typeof d.sessionKey==="string" && typeof d.word==="string" && typeof d.definition==="string" && !d.anchorEntryId).map(restoreImportKey);
     } catch { /* Browser storage may be unavailable. */ }
     setShelf({scope, drafts, selected:null});
   }, [scope,storageKey]);
@@ -57,15 +79,43 @@ export function usePersonalCardDrafts(userId:string, language:string) {
     if (shelf.scope===scope) persistNewDrafts(storageKey,shelf.drafts);
   }, [shelf,scope,storageKey]);
 
+  // Persist the confirmed entry ID only. Opening it rechecks library access.
+  const confirmedImports = useRef(new Map<string, string>());
+  function savedImport(key: string) {
+    const id = storageKey + ".saved." + key;
+    try { return sessionStorage.getItem(id) ?? confirmedImports.current.get(id); }
+    catch { return confirmedImports.current.get(id); }
+  }
+  function markImportSaved(key: string, entryId: string) {
+    const id = storageKey + ".saved." + key;
+    confirmedImports.current.set(id, entryId);
+    try { sessionStorage.setItem(id, entryId); } catch { /* Available in this tab's open library. */ }
+  }
+
   const drafts = shelf.scope===scope ? shelf.drafts : [];
   const active = drafts.find(d=>d.sessionKey===shelf.selected) ?? null;
-  function open(draft:PersonalCardDraft) {
-    setShelf(current=>{
-      if(current.scope!==scope) return current;
-      const retained = current.drafts.filter(d=>d.sessionKey===draft.sessionKey || keepDraft(d));
-      const existing = retained.some(d=>d.sessionKey===draft.sessionKey);
-      return {...current,drafts:existing ? retained : [draft,...retained],selected:draft.sessionKey};
+  function openMany(selected: PersonalCardDraft[]) {
+    if (!selected.length) return;
+    setShelf(current => {
+      if (current.scope !== scope) return current;
+      const requested = new Map(selected.map(draft => [draft.sessionKey, draft]));
+      const retained = current.drafts.filter(draft => requested.has(draft.sessionKey) || keepDraft(draft)).map(draft => {
+        const target = requested.get(draft.sessionKey)?.importCollection;
+        // A pre-import local draft can acquire a destination without replacing its edited content.
+        if (target && !draft.importCollection && !draft.anchorEntryId && !draft.pending) return {...draft, importCollection:target};
+        return draft;
+      });
+      const existing = new Set(retained.map(draft => draft.sessionKey));
+      const added = selected.filter(draft => {
+        if (existing.has(draft.sessionKey)) return false;
+        existing.add(draft.sessionKey);
+        return true;
+      });
+      return { ...current, drafts: [...added, ...retained], selected: selected[0].sessionKey };
     });
+  }
+  function open(draft: PersonalCardDraft) {
+    openMany([draft]);
   }
   function update(key:string, patch:Partial<PersonalCardDraft>) {
     setShelf(current=>current.scope!==scope ? current : {...current,drafts:current.drafts.map(d=>d.sessionKey===key ? {...d,...patch} : d)});
@@ -83,5 +133,5 @@ export function usePersonalCardDrafts(userId:string, language:string) {
   function remove(key:string) {
     setShelf(current=>current.scope!==scope ? current : {...current,drafts:current.drafts.filter(d=>d.sessionKey!==key),selected:current.selected===key ? null : current.selected});
   }
-  return {drafts, active, open, update, checkpoint, remove};
+  return {ready:shelf.scope === scope, drafts, active, open, openMany, savedImport, markImportSaved, update, checkpoint, remove};
 }

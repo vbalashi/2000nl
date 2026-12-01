@@ -24,8 +24,13 @@ test('deletion preserves the acknowledged absence revision', async () => {
   transport.fetch.mockResolvedValueOnce(Response.json({ ...note, notes: null }));
   expect(await writeOwnNote('reader', entryId, { ...command, notes: null }, signal())).toEqual({ state: 'ready', note: { ...note, notes: null } });
 });
-test.each([[409, 'changed'], [404, 'unavailable'], [503, 'disabled'], [422, 'invalid'], [500, 'uncertain']] as const)('classifies HTTP %s without retrying or exposing error text', async (status, state) => {
+test.each([[409, 'changed'], [404, 'unavailable'], [503, 'uncertain'], [422, 'invalid'], [500, 'uncertain']] as const)('classifies HTTP %s without retrying or exposing error text', async (status, state) => {
   transport.fetch.mockResolvedValueOnce(new Response('sensitive backend detail', { status }));
+  expect(await writeOwnNote('reader', entryId, command, signal())).toEqual({ state });
+  expect(transport.fetch).toHaveBeenCalledOnce();
+});
+test.each([['sharing_writes_disabled', 'disabled'], ['notes_not_available', 'uncertain']])('recognizes the explicit write gate in a 503 response: %s', async (error, state) => {
+  transport.fetch.mockResolvedValueOnce(Response.json({ error }, { status: 503 }));
   expect(await writeOwnNote('reader', entryId, command, signal())).toEqual({ state });
   expect(transport.fetch).toHaveBeenCalledOnce();
 });

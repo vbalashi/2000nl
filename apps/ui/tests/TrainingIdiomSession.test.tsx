@@ -263,12 +263,18 @@ test("the idiom answer exposes the same header and secondary actions as word car
 });
 
 test.each([['direct',false],['direct',true],['reverse',false],['reverse',true]] as const)("Known choice for %s, revealed=%s", async (direction,revealed) => {
+  const presented = vi.fn();
   const current={...candidate,direction,targetKey:`idiom:target-1:${direction}`};
   vi.mocked(fetchExerciseChoice).mockResolvedValue({targetId:current.targetId,entryId:current.entryId,family:'idiom',direction,marks:direction==='direct'?{reverse:'mark'}:{direct:'mark'},revision:'revision'});
   vi.mocked(fetchNextPlatformV2IdiomTrainingSessionExercise).mockResolvedValueOnce(current).mockResolvedValueOnce({status:'completed',sessionId:session.sessionId,completedActions:1,requestedTotal:1});
   vi.mocked(loadIdiomExerciseContent).mockResolvedValue({state:'ready',content} as never);
-  render(<TrainingIdiomSession userId="user-1" session={{...session,direction}} contentLanguageCode="nl" translationTargetLanguageCode={null} interfaceLanguage="en" onExit={vi.fn()}/>);
+  render(<TrainingIdiomSession onCurrentCardContextChange={presented} userId="user-1" session={{...session,direction}} contentLanguageCode="nl" translationTargetLanguageCode={null} interfaceLanguage="en" onExit={vi.fn()}/>);
   if(revealed)fireEvent.click(await screen.findByRole('button',{name:'Show answer'}));
+  await waitFor(() => expect(presented).toHaveBeenLastCalledWith(expect.objectContaining({
+    cardSide:revealed ? "back" : "front",
+    exercise:direction === "direct" ? {prompt:content.expression.text,answer:content.explanation.text}
+      : {prompt:content.explanation.text,answer:content.expression.text},
+  })));
   fireEvent.click(await screen.findByRole('button',{name:'Mark as known'}));
   expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   await screen.findAllByRole('button',{name:'Return to learning'});

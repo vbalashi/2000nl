@@ -124,3 +124,8 @@
 \i db/migrations/417_training_source_language.sql
 \i db/migrations/418_library_source_language.sql
 \i db/migrations/419_paddle_live_repurchase.sql
+\i db/migrations/420_assistant_unpractised.sql
+\i db/migrations/421_assistant_collection.sql
+\i db/migrations/422_assistant_collection_add.sql
+\i db/migrations/423_personal_import_collection.sql
+\i db/migrations/424_onboarding_catalog_languages.sql

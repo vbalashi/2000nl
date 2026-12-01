@@ -1,8 +1,10 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { PersonalCardAssistant, type AssistantSnapshot } from "@/components/training/wordlist/PersonalCardAssistant";
 
+import { CollectionAddition } from "@/components/training/wordlist/CollectionAddition";
+import { CollectionFromSelection } from "@/components/training/wordlist/CollectionFromSelection";
 import { PersonalDictionaryEntryDraft } from "@/components/training/wordlist/PersonalDictionaryEntryDraft";
 import { savePersonalArticle } from "@/lib/training/personalArticleClient";
 
@@ -340,4 +342,219 @@ it("keeps a clarification actionable without pushing an unconfirmed draft", asyn
   await screen.findByText("Do you mean a sofa or a financial institution?");
   expect(screen.queryByRole("button", { name: "Suggest a card for the meaning we discussed" })).toBeNull();
   expect(composer).toBeEnabled();
+});
+
+it("keeps a follow-up unsent until the newly selected meaning is ready", async () => {
+  const request = vi.fn(async (_init: RequestInit) => Response.json({
+    mode: "provider", message: "About the new meaning.", suggestions: [],
+  }));
+  const common = {
+    word:"bank", definition:"", languageCode:"nl", interfaceLanguage:"en", senseKey:"nl", ordinal:1,
+    onClose: vi.fn(), onApply: vi.fn(), requestReply: request,
+  };
+  const chat = {
+    active: true, destinationLabel:"Library", translationLanguage:"en", onSelect:vi.fn(), onOpenCollection:vi.fn(),
+    context: {
+      query:"bank",scope:"All",word:"bank",languageCode:"nl",definition:"",ordinal:null,translation:null,
+      entryId:null, pendingMeaning:true, searchCategory:"headwords" as const,libraryScope:{dictionaryIds:null},
+    },
+  };
+  const view = render(<PersonalCardAssistant {...common} globalChat={chat}/>);
+  const composer = screen.getByRole("textbox", {name:"Message to the assistant"});
+  fireEvent.change(composer, {target:{value:"How do I use this word?"}});
+  expect(screen.getByText("Loading details…")).toBeVisible();
+  expect(screen.getByRole("button", {name:"Send"})).toBeDisabled();
+  fireEvent.keyDown(composer, {key:"Enter"});
+  fireEvent.submit(composer.closest("form")!);
+  expect(request).not.toHaveBeenCalled();
+  expect(composer).toHaveValue("How do I use this word?");
+  const context = {...chat.context, pendingMeaning:false, entryId:"new-entry", definition:"een zitmeubel"};
+  view.rerender(<PersonalCardAssistant {...common} definition={context.definition} globalChat={{...chat,context}}/>);
+  fireEvent.keyDown(composer, {key:"Enter"});
+  await waitFor(() => expect(request).toHaveBeenCalledOnce());
+  expect(JSON.parse(String(request.mock.calls[0][0].body))).toMatchObject({
+    definition:"een zitmeubel",screenContext:{entryId:"new-entry"},
+  });
+});
+
+it("opens a name-only collection receipt by replaying its original confirmation", async () => {
+  const operationId = "68100000-0000-4000-8000-000000000001";
+  const id = "68100000-0000-4000-8000-000000000002";
+  const request = vi.fn(async (_url: string, _init: RequestInit) => Response.json({collectionId:id}));
+  vi.stubGlobal("fetch", request);
+  const open = vi.fn();
+  render(<CollectionFromSelection userId="learner" language="nl" locale="ru" operationId={operationId}
+    entries={[{entryId:id,dictionaryId:id,dictionary:"Dutch",word:"bank",definition:"seat"}]}
+    saved="Для практики" onSaved={vi.fn()} onOpen={open}/>);
+  const card = screen.getByRole("button",{name:"Открыть коллекцию · Для практики"});
+  expect(card).toHaveTextContent("Для практики");
+  expect(request).not.toHaveBeenCalled();
+  fireEvent.click(card);
+  await waitFor(()=>expect(open).toHaveBeenCalledWith({id,name:"Для практики"},"nl"));
+  expect(JSON.parse(String(request.mock.calls[0][1].body))).toEqual({operationId,language:"nl",name:"Для практики",entryIds:[id]});
+});
+
+it.each(["bank","fiets"])("carries the chosen collection only to the matching draft (%s)", async word => {
+  const collections = ["First","Second"].map((name,index) => ({id:String(index),name,ownership:"owned",itemCount:0}));
+  const request = vi.fn()
+    .mockResolvedValueOnce(Response.json({mode:"collectionAddition", message:"Choose.",suggestions:[],
+      collectionAddition:{collections,rows:[{term:"bank",status:"found",candidates:[{entryId:"seat",word:"bank",definition:"een zitmeubel",dictionary:"Demo",dictionaryId:"demo"}]}]}}))
+    .mockResolvedValueOnce(Response.json({mode:"provider",message:"Draft ready.",suggestions:[],
+      editorDraft:{word,definition:"definition",fields:[],partOfSpeech:"zn",article:"de",kind:"word"}}));
+  const openDraft = vi.fn();
+  render(<PersonalCardAssistant userId="owner" word="" definition="" languageCode="nl" interfaceLanguage="en"
+    senseKey="nl" ordinal={1} onClose={vi.fn()} onApply={vi.fn()} requestReply={request}
+    globalChat={{active:true,context:null,destinationLabel:"Library",translationLanguage:"en",onSelect:vi.fn(),
+      onOpenCollection:vi.fn(),onEditorDraft:openDraft}}/>);
+  const composer = screen.getByRole("textbox",{name:"Message to the assistant"});
+  function send(text:string) {
+    fireEvent.change(composer,{target:{value:text}});
+    fireEvent.keyDown(composer,{key:"Enter"});
+  }
+  send("Add bank to a collection");
+  fireEvent.click(await screen.findByRole("radio",{name:"Second"}));
+  send("Create the personal card");
+  await waitFor(() => expect(openDraft).toHaveBeenCalledOnce());
+  expect(openDraft.mock.calls[0][0].collectionTarget).toEqual(word === "bank"
+    ? {collections:[collections[1]],selectedCollectionId:"1"} : undefined);
+});
+
+it("omits collection controls when none of the terms can be added", () => {
+  render(<CollectionAddition userId="owner" operationId="operation" language="nl" locale="en"
+    preview={{collections:[{id:"target",name:"Practice",ownership:"owned",itemCount:0}],
+      rows:[{term:"missing term",status:"missing",candidates:[]}]}}
+    onSubmit={vi.fn()} onSaved={vi.fn()} onOpen={vi.fn()}/>);
+  expect(screen.getByText("missing term")).toBeVisible();
+  expect(screen.queryByText("Practice")).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("offers the current personal meaning's editor and note without reusing the action on another card", async () => {
+  const request = vi.fn(async (_init: RequestInit) => Response.json({
+    mode: "provider", message: "Bank here means a sofa.", offerNote: true, suggestions: [],
+  }));
+  const common = { word:"bank", definition:"een zitmeubel", languageCode:"nl", interfaceLanguage:"en",
+    senseKey:"nl", ordinal:1, onClose:vi.fn(), onApply:vi.fn(), requestReply:request };
+  const chat = { active:true, destinationLabel:"Training", translationLanguage:"en", onSelect:vi.fn(),
+    onOpenCollection:vi.fn(), onNote:vi.fn(), context:{entryId:"seat", word:"bank", definition:"een zitmeubel",
+      ordinal:2, languageCode:"nl", translation:"sofa", query:"", scope:"", searchCategory:"headwords" as const,
+      libraryScope:{dictionaryIds:null}, editable:true, onEditPersonal:vi.fn(), cardSide:"back" as const,
+      examples:["Wij zitten op de bank."]} };
+  const view = render(<PersonalCardAssistant {...common} globalChat={chat}/>);
+  const composer = screen.getByRole("textbox", {name:"Message to the assistant"});
+  fireEvent.change(composer, {target:{value:"What does the example mean?"}});
+  fireEvent.click(screen.getByRole("button", {name:"Send"}));
+  const edit = await screen.findByRole("button", {name:"Edit card · bank"});
+  const note = {name:"Add reply to my note"};
+  expect(screen.getByRole("button", note)).toBeEnabled();
+  expect(JSON.parse(String(request.mock.calls[0][0].body)).screenContext).toMatchObject({
+    editable:true, cardSide:"back", examples:chat.context.examples, entryId:"seat",
+  });
+  fireEvent.click(edit);
+  expect(chat.context.onEditPersonal).toHaveBeenCalledOnce();
+  view.rerender(<PersonalCardAssistant {...common} globalChat={{...chat, context:{...chat.context,editable:false}}}/>);
+  expect(screen.queryByRole("button", {name:"Edit card · bank"})).toBeNull();
+  expect(screen.getByRole("button", note)).toBeEnabled();
+  view.rerender(<PersonalCardAssistant {...common} globalChat={{...chat, context:{...chat.context,entryId:"money"}}}/>);
+  expect(screen.queryByRole("button", {name:"Edit card · bank"})).toBeNull();
+  expect(screen.queryByRole("button", note)).toBeNull();
+});
+
+it("appends dictation up to the global composer's input limit without truncating the draft", () => {
+  render(<PersonalCardAssistant word="" definition="" languageCode="nl" interfaceLanguage="en"
+    senseKey="global" ordinal={1} onClose={vi.fn()} onApply={vi.fn()} globalChat={{
+      active: true, context: null, destinationLabel: "Library", translationLanguage: "en",
+      onSelect: vi.fn(), onOpenCollection: vi.fn(),
+    }} />);
+  const input = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message to the assistant" });
+  const draft = "a".repeat(input.maxLength - 8);
+  fireEvent.change(input, { target: { value: draft } });
+  fireEvent.click(screen.getByRole("button", { name: "Dictate" }));
+  expect(input).toHaveValue(draft + " " + transcript.slice(0, 7));
+});
+
+it.each(["close", "navigate"])("keeps a late feedback reply in chat after %s", async change => {
+  let finish!: (response: Response) => void;
+  const pending = new Promise<Response>(resolve => { finish = resolve; });
+  const common = { word:"", definition:"", languageCode:"nl", interfaceLanguage:"en",
+    senseKey:"global", ordinal:1, onClose:vi.fn(), onApply:vi.fn(), requestReply:() => pending };
+  const chat = { active:true, context:null, destinationLabel:"Statistics", translationLanguage:"en",
+    onSelect:vi.fn(), onOpenCollection:vi.fn(), onOpenFeedback:vi.fn() };
+  const view = render(<PersonalCardAssistant {...common} globalChat={chat}/>);
+  fireEvent.change(screen.getByRole("textbox", { name:"Message to the assistant" }), {target:{value:"Report a bug"}});
+  fireEvent.click(screen.getByRole("button", {name:"Send"}));
+  const next = {...chat, active:change !== "close", destinationLabel:change === "navigate" ? "Library" : "Statistics"};
+  view.rerender(<PersonalCardAssistant {...common} globalChat={next}/>);
+  await act(async () => finish(Response.json({mode:"appGuidance", message:"Review your feedback.",
+    suggestions:[], appAction:"open_feedback", feedbackDraft:"The example is missing."})));
+  expect(chat.onOpenFeedback).not.toHaveBeenCalled();
+  view.rerender(<PersonalCardAssistant {...common} globalChat={{...next,active:true}}/>);
+  fireEvent.click(await screen.findByRole("button", {name:"Open feedback form"}));
+  expect(chat.onOpenFeedback).toHaveBeenCalledWith("The example is missing.");
+});
+
+it("keeps selections independent for two pasted passages with overlapping words", async () => {
+  const request = vi.fn()
+    .mockResolvedValueOnce(Response.json({mode:"provider", message:"Choose words.", suggestions:[],
+      passageDrafts:[{word:"bank", definition:"een zitmeubel", example:"Ik zit op de bank."}, {word:"deur", definition:"een ingang"}]}))
+    .mockResolvedValueOnce(Response.json({mode:"provider", message:"Choose words.", suggestions:[],
+      passageDrafts:[{word:"bank", definition:"een financiële instelling"}, {word:"geld", definition:"een betaalmiddel"}]}));
+  const open = vi.fn();
+  render(<PersonalCardAssistant userId="owner" word="" definition="" languageCode="nl" interfaceLanguage="en"
+    senseKey="global" ordinal={1} onClose={vi.fn()} onApply={vi.fn()} requestReply={request}
+    globalChat={{active:true,context:null,destinationLabel:"Library",translationLanguage:"en",onSelect:vi.fn(),
+      onOpenCollection:vi.fn(),onEditorDrafts:open}}/>);
+  const composer = screen.getByRole("textbox", {name:"Message to the assistant"});
+  function send(text: string) {
+    fireEvent.change(composer,{target:{value:text}});
+    fireEvent.keyDown(composer,{key:"Enter"});
+  }
+  const passage = "Ik zit op de bank. De deur staat open.";
+  fireEvent.paste(composer, {clipboardData:{getData:() => passage}});
+  send(passage);
+  fireEvent.click(await screen.findByRole("checkbox", {name:"bank"}));
+  send("Ik breng geld naar de bank. Het is er druk.");
+  fireEvent.click(await screen.findByRole("checkbox", {name:"geld"}));
+  const buttons = screen.getAllByRole("button", {name:"Open selected drafts"});
+  fireEvent.click(buttons[1]);
+  fireEvent.click(buttons[0]);
+  expect(JSON.parse(request.mock.calls[0][0].body).pastedPassage).toBe(true);
+  expect(JSON.parse(request.mock.calls[1][0].body).pastedPassage).toBeUndefined();
+  const [second, first] = open.mock.calls;
+  expect(second[0]).toEqual([expect.objectContaining({word:"geld", definition:"een betaalmiddel"})]);
+  expect(first[0]).toEqual([expect.objectContaining({word:"bank", definition:"een zitmeubel",
+    fields:[{kind:"example",text:"Ik zit op de bank."}]})]);
+  expect(first[1]).toBe("nl");
+  expect(first[2]).not.toBe(second[2]);
+});
+
+it("pastes complete subtitles beyond the message limit and names their collection before opening drafts", async () => {
+  const request = vi.fn().mockResolvedValue(Response.json({mode:"provider",message:"Choose words.",suggestions:[],
+    importSource:{kind:"subtitles", title:"De brug"}, passageDrafts:[{word:"brug",definition:"een verbinding"}]}));
+  const open = vi.fn();
+  render(<PersonalCardAssistant userId="owner" word="" definition="" languageCode="nl" interfaceLanguage="en"
+    senseKey="global" ordinal={1} onClose={vi.fn()} onApply={vi.fn()} requestReply={request}
+    globalChat={{active:true,context:null,destinationLabel:"Library",translationLanguage:"en",onSelect:vi.fn(),
+      onOpenCollection:vi.fn(),onEditorDrafts:open}}/>);
+  const input = screen.getByRole("textbox",{name:"Message to the assistant"});
+  const cue = "00:00:00.000 --> 00:00:02.500\nDe brug is open.\n\n";
+  const raw = "WEBVTT\n\n"+cue.repeat(160)+"00:00:04.000 --> 00:00:06.000\nMijn laatste zin.";
+  fireEvent.paste(input,{clipboardData:{getData:()=>raw}});
+  expect(input).toHaveValue(raw);
+  fireEvent.keyDown(input,{key:"Enter"});
+  fireEvent.click(await screen.findByRole("checkbox",{name:"brug"}));
+  expect(JSON.parse(request.mock.calls[0][0].body).question).toBe(raw);
+  const name = screen.getByRole("textbox",{name:"Collection name"});
+  const button = screen.getByRole("button",{name:"Open selected drafts"});
+  expect(name).toHaveValue("De brug");
+  fireEvent.change(name,{target:{value:"  "}});
+  expect(button).toBeDisabled();
+  fireEvent.change(name,{target:{value:"Mijn film"}});
+  fireEvent.click(button);
+  expect(open.mock.calls[0][3]).toMatchObject({name:"Mijn film",source:"subtitles",materialTitle:"De brug"});
+  expect(name).toHaveAttribute("readonly");
+  fireEvent.change(input,{target:{value:"Keep this draft"}});
+  fireEvent.paste(input,{clipboardData:{getData:()=> "WEBVTT\n\n"+cue.repeat(4000)}});
+  expect(input).toHaveValue("Keep this draft");
+  expect(screen.getByText(/These subtitles are too long/)).toBeVisible();
 });

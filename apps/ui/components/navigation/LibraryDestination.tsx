@@ -1,6 +1,7 @@
 "use client";
 import { localizedField } from "@/lib/i18n/catalog";
 
+import { LibraryActiveTrainingEntry } from "@/components/training/wordlist/GlobalAssistantContext";
 import { dictionarySourceProfile } from "@/lib/dictionary/sourceProfile";
 import {CollectionSelectionContext} from "@/components/library/sharing/CollectionSelectionContext";
 
@@ -14,6 +15,7 @@ import {InvitationPreview} from '@/components/library/sharing/InvitationPreview'
 import {SharedResourceInvitation} from '@/components/library/sharing/SharedResourceInvitation';
 import {SharedLabelContents} from '@/components/library/sharing/SharedLabelContents';
 import {forgetShareInvitation} from '@/lib/collections/sharing/shareInvitationIntake';
+import {ONBOARDING_SKIP_INVITATION} from '@/lib/onboarding/signals';
 import { PersonalCollections, type CollectionCatalogScopeRequest } from "@/components/library/organization/PersonalCollections";
 import { organizationCopy } from "@/components/library/organization/copy";
 import organization from "@/components/library/organization/organization.module.css";
@@ -25,19 +27,23 @@ import {
   DictionarySearchTab,
   type DictionarySearchTabState,
 } from "@/components/training/wordlist/DictionarySearchTab";
+import type { KeyedEditorDraft } from "@/components/training/wordlist/dictionarySearchTabState";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import type {
   EntryLearningListMembership,
   WordListSummary,
 } from "@/lib/types";
 
-export type LibraryMeaningIntent = {ownerId:string;key:string;entryId:string;headword:string;contentLanguageCode:string};
+export type LibraryMeaningIntent = {ownerId:string;key:string;entryId:string;headword:string;contentLanguageCode:string;editPersonal?:boolean;preserveSearch?:boolean};
+
+export type LibraryNavigationIntent = LibraryMeaningIntent | {ownerId:string;key:string;dictionaryId:string;contentLanguageCode:string} | {ownerId:string; key:string; editorDrafts:KeyedEditorDraft[]; query:string; contentLanguageCode:string} | { ownerId:string; key:string; collection:{id:string;name:string;ownership?:'owned'|'received'}; contentLanguageCode:string };
 
 type Props = {
+  activeTrainingEntryId?: string | null;
   onboardingSearch?:{key:string;query:string}|null;
   invitationCode?: string | null;
   onInvitationConsumed?:()=>void;
-  meaningIntent?: LibraryMeaningIntent | null;
+  meaningIntent?: LibraryNavigationIntent | null;
   premiumOfferOpen?: boolean;
   onExplorePremium?: (opener?: HTMLElement, feature?: AssistantAllowanceKind) => void;
   onExplorePersonalMeanings?: (opener?: HTMLElement) => void;
@@ -60,7 +66,7 @@ export function LibraryDestination(props: Props) {
 }
 
 function LibraryDestinationSession({
-  open,
+  activeTrainingEntryId, open,
   invitationCode,
   onInvitationConsumed,
   userId,
@@ -96,6 +102,11 @@ function LibraryDestinationSession({
     setSharedLabelSelection(null);setDestination('collections');
   };
   const [inputOpen,setInputOpen]=useState(false);
+  useEffect(() => {
+    const closeInput = () => setInputOpen(false);
+    window.addEventListener(ONBOARDING_SKIP_INVITATION, closeInput);
+    return () => window.removeEventListener(ONBOARDING_SKIP_INVITATION, closeInput);
+  }, []);
   const [sharedView,setSharedView]=useState<'owned'|'received'>('owned');
   const [pickedOwn,setPickedOwn]=useState<{userId:string;row:WordListSummary;pending:boolean;error:boolean;fresh:boolean}|null>(null);
   const [receivedSourceId,setReceivedSourceId]=useState<string|null>(null);
@@ -105,13 +116,56 @@ function LibraryDestinationSession({
   const receivedSource:WordListSummary|null=receivedRead.source?{id:receivedRead.source.id,name:receivedRead.source.name,type:'user',ownership:'received',created_at:receivedRead.source.createdAt}:null;
   const closeInvitation=()=>{onInvitationConsumed?.();try{forgetShareInvitation(window.sessionStorage);}catch{}setPendingCode(null);setInputOpen(false);setSharedView('received');setDestination('shared');};
   const copy = organizationCopy(interfaceLanguage);
+  const refreshOwnChoice=React.useCallback((choice:NonNullable<typeof pickedOwn>)=>{
+    const waiting={...choice,pending:true,error:false};setPickedOwn(waiting);
+    void Promise.resolve().then(()=>onReloadLists()).then(()=>setPickedOwn(current=>current===waiting?{...waiting,pending:false,fresh:false}:current)).catch(()=>setPickedOwn(current=>current===waiting?{...waiting,pending:false,fresh:false,error:true}:current));
+  },[onReloadLists]);
   const lastIntent = React.useRef<string>();
   useEffect(()=>{
     if(!meaningIntent || meaningIntent.ownerId!==userId || lastIntent.current===meaningIntent.key)return;
     lastIntent.current=meaningIntent.key;
     setDestination("words");
-    setSearchState(current=>({...current,query:meaningIntent.headword,applyListFilter:false,collectionId:null,labelId:null,labelName:null,selectedHeadwordGroupId:null,detailSelection:{entryId:meaningIntent.entryId,headword:meaningIntent.headword,contentLanguageCode:meaningIntent.contentLanguageCode},mobileDetailOpen:true}));
-  },[meaningIntent,userId]);
+    if ("dictionaryId" in meaningIntent) {
+      setReceivedSourceId(null);
+      setPickedOwn(null);
+      setSearchState({...createDictionarySearchTabState(),languageCode:meaningIntent.contentLanguageCode,
+        dictionaryId:meaningIntent.dictionaryId,assistantDictionaryId:meaningIntent.dictionaryId});
+      return;
+    }
+    if ("editorDrafts" in meaningIntent) {
+      setReceivedSourceId(null);
+      setPickedOwn(null);
+      setSearchState({...createDictionarySearchTabState(), languageCode:meaningIntent.contentLanguageCode,
+        query:meaningIntent.query, editorDrafts:meaningIntent.editorDrafts});
+      return;
+    }
+    if ("collection" in meaningIntent) {
+      const row = {...meaningIntent.collection, type:"user" as const, ownership:meaningIntent.collection.ownership ?? "owned"};
+      setReceivedSourceId(row.ownership === "received" ? row.id : null);
+      if (row.ownership === "owned") refreshOwnChoice({userId,row,pending:true,error:false,fresh:true});
+      else setPickedOwn(null);
+      setSearchState({...createDictionarySearchTabState(), languageCode:meaningIntent.contentLanguageCode,
+        applyListFilter:true, collectionId:row.id, collectionOwnership:row.ownership});
+      return;
+    }
+    setSearchState(current => {
+      const preserve = meaningIntent.preserveSearch && (current.languageCode ?? language) === meaningIntent.contentLanguageCode;
+      return {
+        ...(preserve ? current : createDictionarySearchTabState()),
+        query: preserve ? current.query : meaningIntent.headword,
+        languageCode: meaningIntent.contentLanguageCode,
+        selectedHeadwordGroupId: null,
+        detailSelection: {
+          entryId: meaningIntent.entryId,
+          openingFromNavigation: true,
+          editPersonal: meaningIntent.editPersonal,
+          headword: meaningIntent.headword,
+          contentLanguageCode: meaningIntent.contentLanguageCode,
+        },
+        mobileDetailOpen: true,
+      };
+    });
+  }, [meaningIntent, userId, language, refreshOwnChoice]);
   const lastOnboardingSearch=React.useRef<string>();
   useEffect(()=>{if(!onboardingSearch||lastOnboardingSearch.current===onboardingSearch.key)return;lastOnboardingSearch.current=onboardingSearch.key;setDestination('words');setSearchState({...createDictionarySearchTabState(),query:onboardingSearch.query});},[onboardingSearch]);
   const [hasOpened, setHasOpened] = useState(open);
@@ -121,10 +175,6 @@ function LibraryDestinationSession({
   const viewedList = activeList ?? lists[0] ?? null;
   const ownChoice=pickedOwn?.userId===userId&&pickedOwn.row.id===searchState.collectionId?pickedOwn:null;
   const sourceLists=ownChoice?.pending&&ownChoice.fresh&&!lists.some(row=>row.id===ownChoice.row.id)?[...lists,ownChoice.row]:lists;
-  const refreshOwnChoice=(choice:NonNullable<typeof pickedOwn>)=>{
-    const waiting={...choice,pending:true,error:false};setPickedOwn(waiting);
-    void Promise.resolve().then(()=>onReloadLists()).then(()=>setPickedOwn(current=>current===waiting?{...waiting,pending:false,fresh:false}:current)).catch(()=>setPickedOwn(current=>current===waiting?{...waiting,pending:false,fresh:false,error:true}:current));
-  };
   const editorialStarter = lists.find(list =>
     list.type === "curated" && list.language_code === language && list.is_starter,
   );
@@ -169,6 +219,7 @@ function LibraryDestinationSession({
         {destination === "words" && trainingNotice && <p role="status" className="px-3 py-2">{trainingNotice}</p>}
         <div className={destination === "words" ? "min-h-0 flex-1 overflow-hidden" : "hidden"}>
           {hasOpened || open ? (
+            <LibraryActiveTrainingEntry.Provider value={activeTrainingEntryId ?? null}>
             <DictionarySearchTab
               open={open && destination === "words"}
               preload={false}
@@ -193,6 +244,7 @@ function LibraryDestinationSession({
               searchState={searchState}
               onSearchStateChange={setSearchState}
             />
+            </LibraryActiveTrainingEntry.Provider>
           ) : null}
         </div>
       </div>
