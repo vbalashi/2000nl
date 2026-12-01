@@ -2327,6 +2327,17 @@ function TrainingScreenContent({
     (homeStartupSettled && trainingPilot.status !== "preparing" && trainingPilot.status !== "error");
   const languageChoices = learnerConfiguration.learningLanguageChoices;
   const firstRunConfirmation = languageConfirmation?.owner === user.id ? languageConfirmation : undefined;
+  const learningLanguages = accountMaterial?.snapshot?.document.learningLanguages;
+  useEffect(() => {
+    if (destination !== "training" || accountMaterial?.status !== "ready" ||
+        !sessionResumeResolved || hasResumableSession || runSelection || navigationBlocked ||
+        openTrainingEditor || trainingPilot.surface === "session" || languageChoices || firstRunConfirmation) return;
+    if (!learningLanguages?.some(item => item.code === setupTrainingLanguage && item.paused)) return;
+    const activeLanguage = learningLanguages.find(item => !item.paused);
+    if (activeLanguage) handleTrainingLanguageChange(activeLanguage.code);
+  }, [accountMaterial?.status, destination, firstRunConfirmation, handleTrainingLanguageChange,
+    hasResumableSession, languageChoices, learningLanguages, navigationBlocked, openTrainingEditor,
+    runSelection, sessionResumeResolved, setupTrainingLanguage, trainingPilot.surface]);
   const hasTrainingMaterial = (code: string) => accountMaterial?.status === "ready" &&
     accountMaterial.catalog.some(item => item.code === code && item.hasTrainingEligibleLists);
   return (

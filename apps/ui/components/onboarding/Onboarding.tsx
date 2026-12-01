@@ -6,7 +6,7 @@ import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {Joyride,type TooltipRenderProps} from 'react-joyride';
 import {createPortal} from 'react-dom';
 import {tourCopy,tourFlows,topics,tourStorageKey,parseTourRecord,pausePoint,type TourTopic,type TourRecord,type TourStep} from '@/lib/onboarding/model';
-import {ONBOARDING_SIGNAL,ONBOARDING_PAUSE} from '@/lib/onboarding/signals';
+import {ONBOARDING_SIGNAL,ONBOARDING_PAUSE,ONBOARDING_SKIP_INVITATION} from '@/lib/onboarding/signals';
 import type {OnboardingLanguage} from '@/lib/onboardingI18n';
 import { getUiMessages } from '@/lib/uiMessages';
 import {SettingsPanel} from '@/components/practice/settings/SettingsLayout';
@@ -34,6 +34,17 @@ function useTour(userId:string,autoStart:boolean,language:OnboardingLanguage,por
  useEffect(()=>{if(ready&&!record&&autoStart&&!autoStarted.current){autoStarted.current=true;start('core');}},[ready,record,autoStart,start]);
  const suspend=useCallback(()=>{setPending(null);requested.current=false;window.dispatchEvent(new Event(ONBOARDING_PAUSE));setRecord(prev=>prev?{...prev,status:'paused',step:pausePoint(prev)}:prev);},[]);
  const pause=useCallback(()=>{suspend();portRef.current.pause();},[suspend]);
+ const skipInvitation = () => {
+  const current = recordRef.current;
+  if (current?.topic !== 'incoming' || current.status !== 'running') return;
+  window.dispatchEvent(new Event(ONBOARDING_SKIP_INVITATION));
+  const [next, ...remaining] = current.remaining ?? [];
+  if (next) start(next, remaining);
+  else {
+   pause();
+   setRecord({ ...current, step: 0, status: 'paused' });
+  }
+ };
  const advance=useCallback(()=>{setRecord(prev=>{if(!prev||prev.status!=='running')return prev;const last=prev.step===tourFlows[prev.topic].length-1;const selected=prev.topic==='collections'&&tourFlows[prev.topic][prev.step].id==='membership'?document.querySelector<HTMLInputElement>('[data-onboarding=member-option]:checked')?.value:undefined;return {...prev,...(selected?{collectionId:selected}:{}),step:last?prev.step:prev.step+1,status:last?'complete':'running',coreCompleted:prev.coreCompleted||last&&prev.topic==='core',completedTopics:last?Array.from(new Set([...(prev.completedTopics??[]),prev.topic])):prev.completedTopics};});},[]);
  useEffect(()=>{if(record?.status==='running')portRef.current.enter?.(record.topic,record.step);},[record]);
  useEffect(()=>{if(record?.status==='complete'&&!wasCompleted.current){wasCompleted.current=true;window.dispatchEvent(new Event(ONBOARDING_PAUSE));const showNextScreen=record.topic==='core'&&portRef.current.completeCore();if(record.remaining?.length){const [next,...rest]=record.remaining;start(next,rest);}else if(!showNextScreen)portRef.current.pause();}else if(record&&record.status!=='complete')wasCompleted.current=false;},[record,start]);
@@ -41,7 +52,7 @@ function useTour(userId:string,autoStart:boolean,language:OnboardingLanguage,por
  useEffect(()=>{if(!pending)return;if(port.canNavigate===false){requested.current=false;return;}if(!requested.current){requested.current=true;port.prepare(pending.topic,pending.step);}if(!port.isPrepared||port.isPrepared(pending.topic,pending.step)){setRecord({...pending,status:'running'});setPending(null);}},[pending,port]);
  const previousDestination=useRef(port.destination);
  useEffect(()=>{const previous=previousDestination.current;previousDestination.current=port.destination;if(previous!==undefined&&previous!==port.destination&&record?.status==='running'&&port.interrupted?.(record.topic,record.step))pause();},[record,port.destination,port.interrupted,pause]);
- return {record,ready,saveError,start,pause,suspend,advance,resume,copy,language};
+ return {record,ready,saveError,start,pause,suspend,advance,resume,skipInvitation,copy,language};
 }
 export function OnboardingProvider({userId,autoStart,language,port,children}:{userId:string;autoStart:boolean;language:OnboardingLanguage;port:TourPort;children:React.ReactNode}){
  const tour=useTour(userId,autoStart,language,port);return <TourContext.Provider value={tour}>{children}<TourOverlay/></TourContext.Provider>;
@@ -95,7 +106,9 @@ function Tooltip({step,tooltipProps}:TooltipRenderProps){
  const canContinue=current.next==='continue'&&Boolean(step.data?.ready);
  return <div {...tooltipProps} data-training-hotkeys-suspended="true" className={s.tooltip}><span className={s.safeArea} aria-hidden="true"/><div className={s.top}><span>{tour.copy.tourName} · <bdi dir="ltr">{tour.record!.step+1} / {tourFlows[tour.record!.topic].length}</bdi></span><button onClick={tour.pause}>{tour.copy.pause}</button></div><h2>{step.title}</h2><p>{step.content}</p>
  {current.id==='interface'&&<p>{tour.copy.pauseIntro}</p>}{current.id==='translation'&&<p>{tour.copy.secondaryMention}</p>}
- {current.next==='continue'?<button disabled={!canContinue} className={s.primary} onClick={tour.advance}>{current.id==='done'?tour.copy.done:tour.copy.continue}</button>:current.id!=='launch'&&<p className={s.instruction}>{tour.copy.clickHint}</p>}
+ {current.next==='continue'?<button disabled={!canContinue} className={s.primary} onClick={tour.advance}>{current.id==='done'?tour.copy.done:tour.copy.continue}</button>:current.id!=='launch'&&current.id!=='input'&&<p className={s.instruction}>{tour.copy.clickHint}</p>}
+ {tour.record?.topic==='incoming'&&['add','input'].includes(current.id)&&
+  <button className={s.skipInvitation} onClick={tour.skipInvitation}>{tour.copy.skipInvitation}</button>}
  {tour.saveError&&<p role="alert">{tour.copy.storageError}</p>}</div>;
 }
 export function useOnboardingQueryLocked(){const tour=React.useContext(TourContext);return tour?.record?.status==='running'&&['collections','stats'].includes(tour.record.topic);}
@@ -170,5 +183,5 @@ function TourOverlay(){
  const reportSlot=step.id==='report-close'?dialog?.querySelector<HTMLElement>('[data-onboarding=report-guide-slot]'):null;
  const themeHost=target?.closest<HTMLElement>('[data-account-palette]')??origin.current?.closest<HTMLElement>('[data-account-palette]')??undefined;
  return <><span ref={origin} hidden/>{target&&reportSlot&&createPortal(<div className={`${s.tooltip} ${s.inlineGuide}`} role="note" aria-label={copy.tourName}><div className={s.top}><span>{copy.tourName} · <bdi dir="ltr">{record!.step+1} / {tourFlows[record!.topic].length}</bdi></span><button onClick={pause}>{copy.pause}</button></div><h2>{text(copy[step.title])}</h2><p>{text(copy[step.body])}</p><p className={s.instruction}>{copy.clickHint}</p></div>,reportSlot)}{target&&!reportSlot&&<Joyride key={`${record!.topic}:${record!.step}:${tour.language}`} run steps={[{target:()=>target,title:text(copy[step.title]),content:text(copy[step.body]),placement:dialog?'bottom':'auto',data:{ready:canContinue}}]} tooltipComponent={Tooltip} floatingOptions={floatingOptions} portalElement={dialog??themeHost} onEvent={event=>{if(['finished','skipped'].includes(event.status))pause();}} options={{arrowColor:'var(--practice-surface-subtle)',backgroundColor:'var(--practice-surface-subtle)',skipBeacon:true,hideOverlay:Boolean(dialog)||step.id==='input',blockTargetInteraction:false,disableFocusTrap:true,overlayClickAction:false,dismissKeyAction:'close',closeButtonAction:'skip',overlayColor:'var(--practice-backdrop)',spotlightPadding:8,spotlightRadius:15,width:340,zIndex:10000,skipScroll:true,primaryColor:'var(--practice-accent)'}}/>}
- {!target&&waiting&&<aside className={s.recovery} role="status"><p>{copy.waiting}</p><button onClick={pause}>{copy.pause}</button><button onClick={()=>tour.start(record!.topic)}>{copy.retryTopic}</button></aside>}</>;
+ {!target&&waiting&&<aside className={s.recovery} role="status"><p>{copy.waiting}</p><button onClick={pause}>{copy.pause}</button><button onClick={()=>tour.start(record!.topic)}>{copy.retryTopic}</button>{record?.topic==='incoming'&&<button onClick={tour.skipInvitation}>{copy.skipInvitation}</button>}</aside>}</>;
 }

@@ -13,6 +13,8 @@ imports neither its controllers, fixture cards nor preview storage.
   starts the training guide when the chosen language has eligible training material.
   Without starter material, the welcome explains the situation and offers Library
   and Learning languages.
+- Returning to Training after pausing its language in Settings selects the
+  first active learning language when no training session is in progress.
 - The guide uses the saved supported interface language (English fallback).
   Language controls write the existing account preferences and translate the tour
   immediately. Learners can choose their translation language independently and
@@ -34,8 +36,9 @@ imports neither its controllers, fixture cards nor preview storage.
   picker highlights a collection actually assigned to the meaning, not a fixed name.
 - Sharing follows the normal publication confirmation and copies only a real
   invitation. Receiving requires a real invitation supplied by the user; there is
-  no fabricated code or auto-acceptance in the application. The normal backend
-  rollout/permission fences remain authoritative.
+  no fabricated code or auto-acceptance in the application. Learners can skip
+  the receiving topic and move to the next topic or return to Getting started.
+  The normal backend rollout/permission fences remain authoritative.
 - Missing/disabled targets expose pause/restart recovery after a bounded wait.
   A training with a confirmed missing source pauses the guide at the launch step
   and shows Library and Learning languages. The training screen also offers a

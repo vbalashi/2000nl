@@ -72,6 +72,78 @@ test("the guide pauses at a missing training source and opens learning languages
   await expect(page.getByRole("heading", { name: "Learning languages" })).toBeVisible();
 });
 
+test("returning from Settings switches away from a paused learning language", async ({ page }) => {
+  await setupAuthenticatedTrainingAttributionPage(page, 0, {
+    deferNavigation: true, visualProfile: "answer",
+    settingsOverrides: { language_code: "it", preferences: { onboardingCompleted: true, onboardingLanguage: "en" } },
+  });
+  let document = {
+    schemaVersion: 1, disabledDictionaryIds: [],
+    learningLanguages: [{ code: "it", paused: false }, { code: "nl", paused: true }],
+  };
+  await page.route("**/api/settings/material", route => {
+    if (route.request().method() === "PUT") document = route.request().postDataJSON().document;
+    return route.fulfill({ json: { revision: 1, document } });
+  });
+  await page.route("**/rest/v1/rpc/get_learning_preferences", route => route.fulfill({
+    json: { language_code: "it", training_mode: "word-to-definition", modes_enabled: ["word-to-definition"],
+      card_filter: "both", new_review_ratio: 2, active_scenario: "understanding" },
+  }));
+  await installSupabaseSession(page, buildFakeSupabaseSession({
+    id: "training-attribution-user", email: "test@2000nl.test",
+  }));
+  await page.goto("/");
+
+  await expect(page.getByRole("region", { name: "Main training" })).toContainText("Italian");
+  await page.locator('[data-tour="settings-button"]').click();
+  await page.getByRole("navigation", { name: "Settings sections" })
+    .getByRole("button", { name: "Languages", exact: true }).click();
+  const dutch = page.getByRole("switch", { name: "Study Dutch" });
+  const italian = page.getByRole("switch", { name: "Study Italian" });
+  await dutch.click();
+  await expect(dutch).toHaveAttribute("aria-checked", "true");
+  await italian.click();
+  await expect(italian).toHaveAttribute("aria-checked", "false");
+  await page.getByRole("button", { name: "Training", exact: true }).click();
+
+  await expect(page.getByRole("region", { name: "Main training" })).toContainText("Dutch");
+  await expect(page.locator('[data-onboarding="launch"]')).toBeEnabled();
+});
+
+test("the Turkish invitations topic can be skipped without a code", async ({ page }) => {
+  test.skip(process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED !== "true", "Requires sharing-enabled browser phase");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    localStorage.setItem("2000nl:onboarding:v1:training-attribution-user", JSON.stringify({
+      version: 1, topic: "incoming", step: 0, status: "paused", coreCompleted: true,
+      completedTopics: ["core"], remaining: ["languages"],
+    }));
+  });
+  await setupAuthenticatedTrainingAttributionPage(page, 0, {
+    devTestLogin: false, visualProfile: "answer",
+    settingsOverrides: { preferences: { onboardingCompleted: true, onboardingLanguage: "tr" } },
+  });
+  await page.locator('[data-tour="settings-button"]').click();
+  await page.getByRole("button", { name: tourCopy.tr.tourName, exact: true }).click();
+  await page.getByRole("button", { name: tourCopy.tr.resume, exact: true }).click();
+  const guide = page.locator('[data-training-hotkeys-suspended="true"]');
+  for (const [index, target] of [
+    "nav-library", "library-shared", "shared-received", "invitation-add",
+  ].entries()) {
+    await expect(guide).toContainText(`${index + 1} / 8`);
+    await page.locator(`[data-onboarding="${target}"]:visible`).click();
+  }
+  await expect(guide).toContainText("5 / 8");
+  const input = page.locator('[data-onboarding="invitation-input"]');
+  await expect(input.getByRole("textbox")).toHaveValue("");
+  await expectTourActionAccessible(guide, input.getByRole("button", { name: "Daveti kontrol et" }));
+  await guide.getByRole("button", { name: tourCopy.tr.skipInvitation }).click();
+  await expect(guide).toContainText("1 / 3");
+  await expect(input).toHaveCount(0);
+  const checkpoint = await page.evaluate(() => JSON.parse(localStorage.getItem("2000nl:onboarding:v1:training-attribution-user")!));
+  expect(checkpoint).toMatchObject({ topic: "languages", completedTopics: ["core"] });
+});
+
 test('guide stays within mobile safe areas and remains scrollable on a short viewport',async({page})=>{
  await page.setViewportSize({width:393,height:852});
  await setupAuthenticatedTrainingAttributionPage(page,0,{devTestLogin:false,visualProfile:'answer',settingsOverrides:{preferences:{onboardingCompleted:false,onboardingLanguage:'en'}}});

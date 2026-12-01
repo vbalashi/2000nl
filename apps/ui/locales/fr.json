@@ -2519,6 +2519,7 @@
     "liveSourceBody": "Choisissez votre collection comme contenu d’entraînement. Continuez ensuite pour régler les exercices.",
     "liveSharingCreateBody": "Créez une invitation en lecture seule pour cette collection. Lisez la demande de confirmation. Les personnes disposant du lien ou du code peuvent s’abonner et le transmettre.",
     "liveInvitationBody": "Collez un lien ou un code d’invitation que vous avez reçu, puis vérifiez-le. La collection sera ajoutée après confirmation de l’aperçu.",
+    "skipInvitation": "Passer ce sujet",
     "liveReportBody": "Voici le formulaire de signalement. Au besoin, remplissez-le et envoyez-le, ou fermez-le. Continuez après l’avoir consulté.",
     "liveStatsTitle": "Ouvrez le statut d’apprentissage du sens",
     "liveStatsBody": "Cliquez sur « Nouveau » ou « En cours » au-dessus du sens. La progression est suivie séparément pour chaque sens et chaque direction de révision.",

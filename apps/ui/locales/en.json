@@ -2519,6 +2519,7 @@
     "liveSourceBody": "Choose your collection as the training material. Then continue to configure the exercises.",
     "liveSharingCreateBody": "Create a view-only invitation for this collection. Review the confirmation: people with the link or code can subscribe and forward it.",
     "liveInvitationBody": "Paste a real invitation link or code you received, then check it. Adding a collection happens only after you confirm its preview.",
+    "skipInvitation": "Skip this topic",
     "liveReportBody": "This is the normal error report form. You can fill and submit a report if needed, or close it. Continue when you have finished looking.",
     "liveStatsTitle": "Open the meaning’s learning status",
     "liveStatsBody": "Click New or Learning above this meaning. Progress is tracked separately for each meaning and direction.",

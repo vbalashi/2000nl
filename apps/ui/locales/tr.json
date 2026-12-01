@@ -2519,6 +2519,7 @@
     "liveSourceBody": "Alıştırma materyali olarak koleksiyonunuzu seçin. Sonra alıştırma türlerini ayarlamaya devam edin.",
     "liveSharingCreateBody": "Bu koleksiyon için görüntüleme daveti oluşturun. Onay ekranını inceleyin. Bağlantısı veya kodu olan kişiler koleksiyona abone olabilir ve daveti iletebilir.",
     "liveInvitationBody": "Size gönderilen gerçek davet bağlantısını veya kodunu yapıştırıp kontrol edin. Koleksiyon yalnızca önizlemeyi onayladığınızda eklenir.",
+    "skipInvitation": "Bu konuyu atla",
     "liveReportBody": "Bu, sorun bildirme formudur. Gerekirse bir bildirim doldurup gönderebilir ya da formu kapatabilirsiniz. İncelemeyi bitirince devam edin.",
     "liveStatsTitle": "Anlamın öğrenme durumunu açın",
     "liveStatsBody": "Bu anlamın üstündeki “Yeni” veya “Öğreniliyor” durumuna tıklayın. İlerleme her anlam ve yön için ayrı izlenir.",

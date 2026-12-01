@@ -2519,6 +2519,7 @@
     "liveSourceBody": "Elige tu colección como material de práctica. Luego continúa para configurar los ejercicios.",
     "liveSharingCreateBody": "Crea una invitación de solo lectura para esta colección. Revisa la confirmación: quienes tengan el enlace o el código podrán suscribirse y reenviarlo.",
     "liveInvitationBody": "Pega un enlace o un código de invitación que hayas recibido y compruébalo. La colección se añadirá cuando confirmes la vista previa.",
+    "skipInvitation": "Omitir este tema",
     "liveReportBody": "Este es el formulario habitual para avisar de un problema. Puedes rellenarlo y enviarlo si hace falta o cerrarlo. Continúa cuando acabes.",
     "liveStatsTitle": "Consulta el progreso del significado",
     "liveStatsBody": "Pulsa «Nuevo» o «En aprendizaje» encima del significado. El progreso se registra por separado para cada significado y sentido.",

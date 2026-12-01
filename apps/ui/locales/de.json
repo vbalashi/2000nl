@@ -2519,6 +2519,7 @@
     "liveSourceBody": "Wähle deine Sammlung als Übungsmaterial. Richte anschließend die Aufgaben ein.",
     "liveSharingCreateBody": "Erstelle eine Einladung zum Ansehen dieser Sammlung. Lies den Hinweis: Wer den Link oder Code hat, kann die Sammlung abonnieren und die Einladung weiterleiten.",
     "liveInvitationBody": "Füge einen echten Einladungslink oder -code ein, den du erhalten hast, und prüfe ihn. Die Sammlung wird erst hinzugefügt, nachdem du die Vorschau bestätigt hast.",
+    "skipInvitation": "Dieses Thema überspringen",
     "liveReportBody": "Dies ist das reguläre Meldeformular. Bei Bedarf kannst du es ausfüllen und absenden oder es schließen. Fahre fort, sobald du fertig bist.",
     "liveStatsTitle": "Lernstand der Bedeutung öffnen",
     "liveStatsBody": "Wähle oberhalb dieser Bedeutung „Neu“ oder „Im Lernplan“. Der Fortschritt wird für jede Bedeutung und jede Richtung getrennt gespeichert.",

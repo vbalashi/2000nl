@@ -2149,5 +2149,6 @@
   "ui.learningLanguagesHelp.title": {"source":"Which languages are available?","translationHash":"ce3308734b7449d945b4fa0dc3fb7adba8234a2626ec297fd4396b860c0817e7"},
   "ui.learningLanguagesHelp.body": {"source":"Starter training is available once a language has a prepared set of words. We’re gradually adding dictionaries and starter sets. For other languages, you can add your own words in Library.","translationHash":"f1788e72df26c410f3dc46694d44d811a60fa2e2311b9c29e56f7a5c3f8114c1"},
   "ui.learningLanguagesHelp.starters": {"source":"Languages with a starter training","translationHash":"620efbf5a970e3231dd86f37ad6b43e238021810bce07f3100dad152b2517eeb"},
-  "ui.learningLanguagesHelp.empty": {"source":"No starter training is currently available.","translationHash":"b9ca10d5295e88a3a6673c303f952dec0d64ff70c56399a5b406866af9a2190c"}
+  "ui.learningLanguagesHelp.empty": {"source":"No starter training is currently available.","translationHash":"b9ca10d5295e88a3a6673c303f952dec0d64ff70c56399a5b406866af9a2190c"},
+  "tour.skipInvitation": {"source":"Skip this topic","translationHash":"7ea5ad50fd3bca89596a072cce63a0751616cd2ee2ab094f94142765b77a3f6e"}
 }
