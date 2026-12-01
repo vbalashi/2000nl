@@ -14,7 +14,7 @@ CREATE FUNCTION public.create_assistant_collection_v1(p_operation uuid, p_name t
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, public, private, pg_temp AS $$
 DECLARE
-  learner uuid := auth.uid();
+  learner uuid := (select auth.uid());
   saved private.assistant_collection_receipts%ROWTYPE;
   collection uuid;
   meaning uuid;
