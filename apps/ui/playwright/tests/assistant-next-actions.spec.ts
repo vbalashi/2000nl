@@ -1,9 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
+import { installTestMicrophone } from "../support/testMicrophone";
 
-test.use({ launchOptions: {
-  args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
-} });
+test.beforeEach(async ({ page }) => { await installTestMicrophone(page); });
 
 test("An ambiguous card request can be clarified, then completed with an automatic article and a suggested example", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1260, height: 920 });

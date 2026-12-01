@@ -1,9 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
+import { installTestMicrophone } from "../support/testMicrophone";
 
-test.use({ launchOptions: {
-  args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
-} });
+test.beforeEach(async ({ page }) => { await installTestMicrophone(page); });
 
 for (const viewport of [{ width: 1100, height: 830 }, { width: 390, height: 844 }]) {
   test(`Assistant retry, card and feedback at ${viewport.width}px`, async ({ page }) => {
@@ -117,6 +116,7 @@ for (const width of [390, 1100]) {
     });
     let transcriptions = 0;
     await page.route("**/api/audio/dictation", route => {
+      expect(route.request().headers()["content-type"]).toBe("audio/wav");
       transcriptions++;
       return route.fulfill({ json: { text: "spoken words" } });
     });
