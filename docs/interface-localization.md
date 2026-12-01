@@ -201,18 +201,19 @@ all languages, so a new locale cannot become selectable before its text exists.
 
 ## Preparing and enabling a new language
 
-English, Russian, Dutch and Ukrainian are registered. The following example
-prepares Turkish, which remains disabled until explicitly registered.
+The bundled registry includes English, Russian, Dutch, Ukrainian, Spanish,
+French, German, Turkish, Arabic, Persian and Tigrinya. The following example
+prepares a draft for Italian.
 
-1. `npm run i18n:prepare -- --locale tr` creates a draft catalog using English text
+1. `npm run i18n:prepare -- --locale it` creates a draft catalog using English text
    and an empty review file. It refuses to overwrite an existing catalog.
 2. Translate it with the screen context and terminology in mind. English text in
    the draft is source material, not a completed translation.
-3. `npm run i18n:report -- --locale tr --json` lists outstanding work.
+3. `npm run i18n:report -- --locale it --json` lists outstanding work.
 4. After language review, acknowledge completed keys, or explicitly use
-   `npm run i18n:review -- --locale tr --all` for a fully reviewed catalog.
-5. `node scripts/interface-localization.mjs check --locale tr` must pass.
-6. Add `"tr": {"name": "Türkçe", "direction": "ltr"}` to
+   `npm run i18n:review -- --locale it --all` for a fully reviewed catalog.
+5. `node scripts/interface-localization.mjs check --locale it` must pass.
+6. Add `"it": {"name": "Italiano", "direction": "ltr"}` to
    `locales/registry.json`. This is the only hand-edited registration point.
 7. Run `npm run i18n:sync` to regenerate static imports, then
    `npm run i18n:check`, `npm run typecheck` and relevant tests.
@@ -223,11 +224,12 @@ in the bundled fallback). Registered
 catalogs must match the English shape; the application does not silently replace
 missing translations with English. CI checks all registered languages.
 
-For Arabic and Persian use `direction: "rtl"`. The registry and document effect
-support direction metadata, and plural helpers support Arabic's six categories.
-This groundwork does not certify full RTL layout support: mixed-direction
-learning content, arrows, alignment, dialogs and fonts still need browser QA
-before either language is enabled. Tigrinya also needs font coverage checks.
+Arabic and Persian use `direction: "rtl"`. Dictionary words and examples can
+use their own text direction independently of the interface. Arabic uses all
+six plural categories. The app bundles script-specific Noto fonts for Arabic,
+Persian and Tigrinya. The browser checks onboarding, settings, the library
+and training at narrow and desktop widths. Adding a language with a new
+writing system also requires checking font coverage and layout in the browser.
 
 ## Guardrails and scope
 

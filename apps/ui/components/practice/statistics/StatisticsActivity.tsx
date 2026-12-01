@@ -31,7 +31,7 @@ export function StatisticsActivity({ interfaceLanguage: locale, calendar, recent
   const showTip = (day:ActivityDay, target:HTMLButtonElement) => {const rect=target.getBoundingClientRect();setTip({date:day.date,x:Math.max(120,Math.min(window.innerWidth-120,rect.left+rect.width/2)),y:Math.min(window.innerHeight-90,rect.bottom+8)});};
   const ids = { activity: useId(), history: useId(), highlights: useId() };
   const number = (value: number) => new Intl.NumberFormat(locale).format(value);
-  const dateFormat = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const dateFormat = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC", calendar: "gregory" });
   const dateRange = (first: string, last: string) => dateFormat.formatRange(utcDate(first), utcDate(last));
   const minutes = (ms: number) => ms > 0 && ms < 60000 ? copy.lessThanMinute : formatUiMessage(copy.minutes, { count: number(Math.floor(ms / 60000)) });
   const measuredFrom = coverageDate(calendar);
@@ -49,13 +49,13 @@ export function StatisticsActivity({ interfaceLanguage: locale, calendar, recent
   const lead = weekdayOffset(first);
   const columns = Math.ceil((lead + calendar.days.length) / 7);
   const monthLabels = calendar.days.flatMap((day, index) => day.date.endsWith("-01")
-    ? [{ id: day.date, label: utcDate(day.date).toLocaleDateString(locale, { month: "short", timeZone: "UTC" }), column: Math.floor((index + lead) / 7) + 1 }] : []);
+    ? [{ id: day.date, label: utcDate(day.date).toLocaleDateString(locale, { month: "short", timeZone: "UTC", calendar: "gregory" }), column: Math.floor((index + lead) / 7) + 1 }] : []);
   const monthStart = (offset: number) => { const d = utcDate(`${calendar.today.slice(0, 7)}-01`); d.setUTCMonth(d.getUTCMonth() - offset); return d.toISOString().slice(0, 10); };
   const windowStart = monthStart(page * MOBILE_MONTHS + MOBILE_MONTHS - 1);
   const windowEnd = monthStart(page * MOBILE_MONTHS - 1);
   const mobileDays = calendar.days.filter(day => day.date >= windowStart && day.date < windowEnd);
   const hasEarlier = first < windowStart;
-  const monthName = (date: string) => utcDate(date).toLocaleDateString(locale, { month: "short", year: "numeric", timeZone: "UTC" });
+  const monthName = (date: string) => utcDate(date).toLocaleDateString(locale, { month: "short", year: "numeric", timeZone: "UTC", calendar: "gregory" });
   const weeks=Array.from({length:columns},(_,index)=>calendar.days.slice(Math.max(0,index*7-lead),(index+1)*7-lead)).filter(days=>days.length);
   const maxWeek=Math.max(1,...weeks.map(days=>days.reduce((total,day)=>total+dayTotal(day),0)));
   const weekCell=(days:ActivityDay[])=>{const firstDay=days[0],lastDay=days[days.length-1];const total=days.reduce((n,day)=>n+dayTotal(day),0);const bars=total?Math.max(1,Math.ceil(total/maxWeek*7)):0;const label=`${dateRange(firstDay.date,lastDay.date)}: ${number(total)}`;
@@ -87,9 +87,9 @@ export function StatisticsActivity({ interfaceLanguage: locale, calendar, recent
       </div></div>
       <div className={s.mobileHeat}>
         <div className={s.mobileHistoryNav}>
-          <button type="button" aria-label={copy.earlierMonths} disabled={!hasEarlier} onClick={() => { setPage(p => p + 1); setSelected(null); setTip(null); }}><ChevronLeft size={16} /></button>
+          <button type="button" aria-label={copy.earlierMonths} disabled={!hasEarlier} onClick={() => { setPage(p => p + 1); setSelected(null); setTip(null); }}><ChevronLeft size={16} className="rtl:-scale-x-100" /></button>
           <span>{`${monthName(windowStart)} – ${monthName(monthStart(page * MOBILE_MONTHS))}`}</span>
-          <button type="button" aria-label={copy.laterMonths} disabled={page === 0} onClick={() => { setPage(p => p - 1); setSelected(null); setTip(null); }}><ChevronRight size={16} /></button>
+          <button type="button" aria-label={copy.laterMonths} disabled={page === 0} onClick={() => { setPage(p => p - 1); setSelected(null); setTip(null); }}><ChevronRight size={16} className="rtl:-scale-x-100" /></button>
         </div>
         <div className={view==="weekly"?`${s.mobileWeekGrid} ${s.weekGrid}`:s.mobileHeatGrid} role="group" aria-label={view==="weekly"?`${copy.studyActivity} · ${viewLabels[1]}`:copy.monthHeatmap}>
           {view==="weekly"?weeks.filter(days=>days.some(day=>day.date>=windowStart&&day.date<windowEnd)).map(weekCell):<>{Array.from({ length: mobileDays.length ? weekdayOffset(mobileDays[0].date) : 0 }, (_, i) => <span key={`blank-${i}`} />)}{mobileDays.map(cell)}</>}

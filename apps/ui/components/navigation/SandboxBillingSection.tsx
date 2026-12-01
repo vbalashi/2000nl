@@ -160,7 +160,7 @@ export function SandboxBillingSection({ language, userId, offerOpen, onExplorePl
           </time></dd></div>}
         </dl>}
         {!premium && (billing?.checkoutReady || preview) && onExplorePlans && <button type="button" className={styles.cta} onClick={event => onExplorePlans(event.currentTarget)}>
-          {settings.explorePlans}<ArrowRight size={17} aria-hidden="true" />
+          {settings.explorePlans}<ArrowRight size={17} className="rtl:-scale-x-100" aria-hidden="true" />
         </button>}
         {(billing?.checkoutReady || preview) && <p className={styles.testNote}>{copy.sandboxEnabled}</p>}
       </div>
