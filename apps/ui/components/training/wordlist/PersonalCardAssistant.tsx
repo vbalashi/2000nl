@@ -61,6 +61,7 @@ type GlobalChat = {
   onOpenFeedback?: (text: string) => void;
   onEditTraining?: (trainingId: string) => void;
   onPrepareTraining?: (collection: CreatedCollection, language: string) => void;
+  onEditorDrafts?: (drafts: import("@/lib/platform/personalCardAssistantContract").AssistantEditorDraft[], language: string, key: string) => void;
   onEditorDraft?: (draft: import("@/lib/platform/personalCardAssistantContract").AssistantEditorDraft, language: string, key:string) => void;
   onOpenCollection: (collection: CreatedCollection, language: string) => void;
   onSelect: (hit: SourceHit) => void;
@@ -107,6 +108,7 @@ type Exchange = {
   feedbackVote?: AssistantFeedbackVote;
   selectionLanguage?: string;
   selectedCollectionId?: string;
+  selectedPassageWords?: string[];
   trainingSource?: {collection:CreatedCollection; language:string};
   collectionSource?: string;
   additionSubmitted?: CollectionAdditionSubmission;
@@ -322,6 +324,7 @@ function Conversation({
                 role: "assistant",
                 text: [
                   turn.reply.message,
+                  ...(turn.reply.passageDrafts?.map(candidate => candidate.word + " — " + candidate.definition) ?? []),
                   ...(turn.reply.collectionAddition?.rows.slice(0,100).map(row =>
                     [row.term, ...row.candidates.map(candidate => candidate.definition)].join(" — ")) ?? []),
                   ...turn.reply.suggestions.map((p) => p.text),
@@ -432,7 +435,7 @@ function Conversation({
       onAllowancesChanged?.();
       setTurns((old) =>
         old.map((turn, i) =>
-          i === old.length - 1 ? { ...turn, reply, trainingSource:reply.mode === "training" ? trainingSource : undefined, selectionLanguage: reply.editorDraft || reply.mode === "progress" || reply.mode === "collectionSearch" || reply.mode === "collectionAddition" ? languageCode : undefined, collectionSource: reply.mode === "collection" && !reply.outOfScope ? selection?.attempt?.attemptId : undefined } : turn,
+          i === old.length - 1 ? { ...turn, reply, trainingSource:reply.mode === "training" ? trainingSource : undefined, selectionLanguage: reply.passageDrafts || reply.editorDraft || reply.mode === "progress" || reply.mode === "collectionSearch" || reply.mode === "collectionAddition" ? languageCode : undefined, collectionSource: reply.mode === "collection" && !reply.outOfScope ? selection?.attempt?.attemptId : undefined } : turn,
         ),
       );
       const currentChat = activeGlobalChat.current;
@@ -577,6 +580,8 @@ function Conversation({
     const trainingSource = turn.trainingSource;
     const found = turn.reply?.mode === "collectionSearch" ? selectedCollection(turn) : undefined;
     const resultLanguage = turn.selectionLanguage ?? languageCode;
+    const passageDrafts = turn.reply?.passageDrafts;
+    const selectedDrafts = passageDrafts?.filter(candidate => turn.selectedPassageWords?.includes(candidate.word));
     const prepareTraining = globalChat?.onPrepareTraining;
     const showCollection = collectionSource && !turns.slice(i + 1).some(item => item.collectionSource === turn.collectionSource);
     const hiddenAnswer = screen?.cardSide === "front" && turn.entryId === screen.entryId;
@@ -600,6 +605,32 @@ function Conversation({
           )}
           {introduction && !turn.reply.collectionAddition && (!showCollection || !collectionSource.createdCollection) && (turn.reply.mode !== "note" || !globalChat?.onNote || turn.entryId !== screen?.entryId) &&
             <AssistantMessage message={introduction} terms={terms} className={globalChat && last ? s.newAnswer : undefined} />}
+          {globalChat?.onEditorDrafts && passageDrafts && passageDrafts.length > 0 && (
+            <fieldset className={s.passageSelection} aria-label={catalog.features.personalAssistant.passageChoose}>
+              {passageDrafts.map(candidate => (
+                <label key={candidate.word} className={s.passageOption}>
+                  <input type="checkbox" aria-label={candidate.word} checked={turn.selectedPassageWords?.includes(candidate.word) ?? false}
+                    onChange={event => {
+                      const checked = event.currentTarget.checked;
+                      setTurns(previous => previous.map(item => {
+                        if (item.attempt?.attemptId !== turnKey) return item;
+                        const words = item.selectedPassageWords ?? [];
+                        return {...item, selectedPassageWords: checked ? [...words, candidate.word] : words.filter(word => word !== candidate.word)};
+                      }));
+                    }} />
+                  <span lang={resultLanguage}><strong>{candidate.word}</strong><small>{candidate.definition}</small></span>
+                </label>
+              ))}
+              <ActionButton variant="primary" disabled={!selectedDrafts?.length} onClick={() => {
+                if (!selectedDrafts?.length) return;
+                globalChat.onEditorDrafts?.(selectedDrafts.map(candidate => ({
+                  word: candidate.word, definition: candidate.definition, article: null, partOfSpeech: null,
+                  kind: /\s/u.test(candidate.word) ? "expression" : "word",
+                  fields: candidate.example ? [{kind: "example", text: candidate.example}] : [],
+                })), resultLanguage, turnKey);
+              }}>{catalog.features.personalAssistant.passageOpen}</ActionButton>
+            </fieldset>
+          )}
           {globalChat && turn.reply.collections && turn.reply.collections.length > 0 &&
             <div className={s.collectionMatches}>{turn.reply.collections.map((match, index, matches) => {
               const labels = catalog.features.libraryOrganization;

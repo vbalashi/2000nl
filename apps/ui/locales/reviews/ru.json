@@ -2189,5 +2189,7 @@
   "features.personalAssistant.excludeMeaningGuide": {"source":"You can review the exclusion for this meaning before confirming it.","translationHash":"c77882c7d1c2612154a8b8dfe8951152d3d982b2f2ffef8c51a36d1bd995b4b2"},
   "features.personalAssistant.openFeedbackGuide": {"source":"You can review your feedback in the form before sending it.","translationHash":"52c7f4a50ecbaab25b779aac86d790db2ee929106b6fe7db2b3d90ddcb0c8eec"},
   "ui.supportFeedback.recipient": {"source":"To the 2000NL support team","translationHash":"f10dc9e19e664f6200e7a25fa59fbdde3201165ddc6b461c02f134ff04e7d12e"},
-  "ui.supportFeedback.addToDraft": {"source":"Add to draft","translationHash":"8317d0fb6064b9c228b1f2aad5a9d0db812bcf4688735511ae12c5f78636e1c8"}
+  "ui.supportFeedback.addToDraft": {"source":"Add to draft","translationHash":"8317d0fb6064b9c228b1f2aad5a9d0db812bcf4688735511ae12c5f78636e1c8"},
+  "features.personalAssistant.passageChoose": {"source":"Choose words for your card drafts.","translationHash":"5b3086f54fd32912165f1ab18a70aa8662ba0f4044873d2fb9375f4cf1ec2b38"},
+  "features.personalAssistant.passageOpen": {"source":"Open selected drafts","translationHash":"b7fd52f4369f92c0c4449981d1e207d2a014a9feff018aa5f35acdccc4a81e23"}
 }

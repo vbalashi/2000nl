@@ -84,6 +84,29 @@
   gap: 4px 14px;
   padding-inline: 12px;
 }
+.passageSelection {
+  display: grid;
+  gap: 5px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.passageSelection > button { justify-self: start; margin-block-start: 4px; }
+.passageOption {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid var(--practice-border);
+  border-radius: var(--practice-radius-control);
+  cursor: pointer;
+}
+.passageOption:has(input:checked) { background: var(--practice-selected); }
+.passageOption input { flex: none; margin-block-start: 4px; accent-color: var(--practice-accent); }
+.passageOption span { min-inline-size: 0; overflow-wrap: anywhere; }
+.passageOption small { display: block; color: var(--practice-text-secondary); }
 .inlineAction {
   min-height: 34px;
   border: 0;

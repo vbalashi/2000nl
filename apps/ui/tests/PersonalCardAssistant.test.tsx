@@ -492,3 +492,34 @@ it.each(["close", "navigate"])("keeps a late feedback reply in chat after %s", a
   fireEvent.click(await screen.findByRole("button", {name:"Open feedback form"}));
   expect(chat.onOpenFeedback).toHaveBeenCalledWith("The example is missing.");
 });
+
+it("keeps selections independent for two pasted passages with overlapping words", async () => {
+  const request = vi.fn()
+    .mockResolvedValueOnce(Response.json({mode:"provider", message:"Choose words.", suggestions:[],
+      passageDrafts:[{word:"bank", definition:"een zitmeubel", example:"Ik zit op de bank."}, {word:"deur", definition:"een ingang"}]}))
+    .mockResolvedValueOnce(Response.json({mode:"provider", message:"Choose words.", suggestions:[],
+      passageDrafts:[{word:"bank", definition:"een financiële instelling"}, {word:"geld", definition:"een betaalmiddel"}]}));
+  const open = vi.fn();
+  render(<PersonalCardAssistant userId="owner" word="" definition="" languageCode="nl" interfaceLanguage="en"
+    senseKey="global" ordinal={1} onClose={vi.fn()} onApply={vi.fn()} requestReply={request}
+    globalChat={{active:true,context:null,destinationLabel:"Library",translationLanguage:"en",onSelect:vi.fn(),
+      onOpenCollection:vi.fn(),onEditorDrafts:open}}/>);
+  const composer = screen.getByRole("textbox", {name:"Message to the assistant"});
+  function send(text: string) {
+    fireEvent.change(composer,{target:{value:text}});
+    fireEvent.keyDown(composer,{key:"Enter"});
+  }
+  send("Ik zit op de bank. De deur staat open.");
+  fireEvent.click(await screen.findByRole("checkbox", {name:"bank"}));
+  send("Ik breng geld naar de bank. Het is er druk.");
+  fireEvent.click(await screen.findByRole("checkbox", {name:"geld"}));
+  const buttons = screen.getAllByRole("button", {name:"Open selected drafts"});
+  fireEvent.click(buttons[1]);
+  fireEvent.click(buttons[0]);
+  const [second, first] = open.mock.calls;
+  expect(second[0]).toEqual([expect.objectContaining({word:"geld", definition:"een betaalmiddel"})]);
+  expect(first[0]).toEqual([expect.objectContaining({word:"bank", definition:"een zitmeubel",
+    fields:[{kind:"example",text:"Ik zit op de bank."}]})]);
+  expect(first[1]).toBe("nl");
+  expect(first[2]).not.toBe(second[2]);
+});

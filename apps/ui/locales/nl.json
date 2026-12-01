@@ -2402,6 +2402,8 @@
       "trainingEditLimit": "De eerste 10 resultaten worden getoond. Zoek op een specifiekere naam.",
       "trainingEditDraftOpen": "Sla het huidige concept op of sluit het voordat je een andere training opent.",
       "excludeMeaningAction": "Uitsluiting bekijken",
+      "passageChoose": "Kies woorden voor je conceptkaarten.",
+      "passageOpen": "Geselecteerde concepten openen",
       "openFeedbackAction": "Feedbackformulier openen",
       "excludeMeaningGuide": "Bekijk de uitsluiting voor deze betekenis voordat je die bevestigt.",
       "openFeedbackGuide": "Je kunt je feedback in het formulier controleren voordat je die verstuurt.",
