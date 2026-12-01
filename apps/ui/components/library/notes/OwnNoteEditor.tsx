@@ -6,6 +6,7 @@ import {localRecordSnapshotStore} from '@/lib/collections/sharing/corruptLocalRe
 import {CorruptLocalRecovery} from '../sharing/CorruptLocalRecovery';
 import {readOwnNoteDraft} from '@/lib/collections/sharing/ownNoteDraft';
 import {readOwnNote} from '@/lib/collections/sharing/ownNoteClient';
+import type {OwnNote} from '@/lib/collections/sharing/noteContract';
 import React,{useEffect,useId,useRef,useState} from 'react';
 import {StickyNote} from 'lucide-react';
 import reading from '@/components/practice/article/articleContent.module.css';
@@ -17,15 +18,18 @@ import s from '@/components/training/library-v2/AuthorEntryArchiveDialog.module.
 import n from './ownNoteEditor.module.css';
 const copy=localizedSection("personalNote");
 export const ownNoteEditorLabel=(locale:OnboardingLanguage)=>copy[locale].title;
-export function OwnNoteEditor({userId,entryId,locale,onClose,onSaved,appendText,autoFocus=true}:{userId:string;entryId:string;locale:OnboardingLanguage;onClose:()=>void;onSaved:()=>void;appendText?:string;autoFocus?:boolean}){
+export function OwnNoteEditor({userId,entryId,locale,onClose,onSaved,appendText,autoFocus=true}:{userId:string;entryId:string;locale:OnboardingLanguage;onClose:()=>void;onSaved:(note:OwnNote)=>void;appendText?:string;autoFocus?:boolean}){
  const {state,setDraft,save,check,reload,valid,dirty,discard:discardDraft,repairLocal}=useOwnNoteEditor(userId,entryId);const t=copy[locale],common=organizationCopy(locale),title=useId();
  const [discard,setDiscard]=useState(false);const completed=useRef(false);
- useEffect(()=>{if(state.status==='saved'&&!completed.current){completed.current=true;onSaved();}},[state.status,onSaved]);
+ useEffect(()=>{if(state.status==='saved'&&state.base&&!completed.current){completed.current=true;onSaved(state.base);}},[state.status,state.base,onSaved]);
  const appended=useRef(false);
  useEffect(()=>{
    if(!appendText || appended.current || !['editing','conflict'].includes(state.status))return;
    appended.current=true;
-   setDraft([state.draft,appendText].filter(Boolean).join('\n\n'));
+   const normalize=(text:string)=>'\n'+text.replace(/\r\n/g,'\n').trim()+'\n';
+   if(!normalize(state.draft).includes(normalize(appendText))) {
+     setDraft([state.draft,appendText].filter(Boolean).join('\n\n'));
+   }
  },[appendText,state.status,state.draft,setDraft]);
  const blocked=state.status==='saving';
  const close=()=>{if(blocked)return;if(state.status==='uncertain'){onClose();return;}if(dirty)setDiscard(true);else{discardDraft();onClose();}};

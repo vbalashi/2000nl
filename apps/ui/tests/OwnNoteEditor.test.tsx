@@ -38,3 +38,12 @@ test('adds an assistant reply to the loaded note once and leaves the write to Sa
   expect(mock.draft).toHaveBeenCalledWith('Draft\n\nExplanation');
   expect(mock.save).not.toHaveBeenCalled();
 });
+
+test('does not append a sentence already present as a line in the personal note', () => {
+  mock.hook.mockReturnValue({
+    state: { ...state, draft: 'My first note.\r\n\r\nWe zitten samen op de bank.\r\nAnother line.' },
+    setDraft: mock.draft, save: mock.save, valid: true, dirty: false,
+  });
+  render(<OwnNoteEditor {...props} appendText="We zitten samen op de bank." />);
+  expect(mock.draft).not.toHaveBeenCalled();
+});

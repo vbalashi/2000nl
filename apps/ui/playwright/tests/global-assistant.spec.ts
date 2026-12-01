@@ -160,6 +160,13 @@ for (const width of [1240, 390]) {
       await expect(note.getByRole("textbox")).toHaveValue("We zitten samen op de bank.");
       await note.getByRole("button", { name: "Save", exact: true }).click();
       await expect.poll(() => notes.get(seatId)?.notes).toBe("We zitten samen op de bank.");
+      await expect(panel.getByRole("button", { name: "Add example to my note", exact: true })).toHaveCount(0);
+      await expect(panel.getByRole("status").filter({ hasText: "My note · Saved" })).toBeVisible();
+      if (width <= 700) await trigger.click();
+      const article = page.getByTestId(`library-sense-card-${seatId}`);
+      await expect(article.getByText("We zitten samen op de bank.", { exact: true })).toBeVisible();
+      if (width <= 700) await trigger.click();
+
     }
     await panel.getByRole("button", { name: "Example · Copy", exact: true }).click();
     expect(await page.evaluate(() => sessionStorage.getItem("copied-example"))).toBe("We zitten samen op de bank.");
@@ -189,7 +196,7 @@ for (const width of [1240, 390]) {
     await ask("Can you find another word?");
     expect(questions.at(-1)?.screenContext).toBeUndefined();
     await ask("Explain in detail");
-    const waiting = panel.getByRole("log").getByRole("status");
+    const waiting = panel.getByRole("log").getByRole("status").filter({ hasText: /^Thinking/ });
     await expect(waiting).toHaveCount(1);
     const indicator = await waiting.evaluate(node => {
       const style = getComputedStyle(node);

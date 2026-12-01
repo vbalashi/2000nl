@@ -461,15 +461,9 @@ describe("LibrarySenseCardV2Session", () => {
         translation: expect.stringContaining("financial institution"),
       }),
     }));
-    fetchGroup.mockResolvedValue({
-      ...multiSenseBankGroup,
-      entries: multiSenseBankGroup.entries.map(entry =>
-        entry.kind === "sense-card" && entry.entryId === financeEntry.entryId
-          ? { ...entry, noteMaterial: [{ noteId: "mine", ownerUserId: "reader", text: "My banking note", revision: "1", isOwn: true }] }
-          : entry),
-    });
-    act(() => { publish.mock.lastCall?.[0].meaning.onNoteSaved(); });
-    expect(await within(second).findByText("My banking note")).toBeInTheDocument();
+    fetchGroup.mockResolvedValue(multiSenseBankGroup);
+    act(() => { publish.mock.lastCall?.[0].meaning.onNoteSaved({entryId: financeEntry.entryId, notes: "My banking note", revision: "1"}); });
+    await waitFor(() => expect(within(second).getByText("My banking note")).toBeInTheDocument());
     view.unmount();
     expect(publish).toHaveBeenLastCalledWith(null);
   });

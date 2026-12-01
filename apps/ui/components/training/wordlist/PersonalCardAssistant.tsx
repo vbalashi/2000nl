@@ -52,6 +52,7 @@ type GlobalChat = {
   onNote?: (entryId: string, text: string, key: string, automatic?: boolean) => void;
   noteEditor?: (key: string) => React.ReactNode;
   noteOpen?: boolean;
+  savedNoteTurns?: ReadonlySet<string>;
   actions?: React.ReactNode;
 };
 type Props = {
@@ -477,6 +478,7 @@ function Conversation({
     const terms = [discovery ? "" : word, draftWord ?? "", ...(turn.reply?.sources ?? []).map(source => source.word)];
     const last = i === turns.length - 1;
     const turnKey = turn.attempt?.attemptId ?? String(i);
+    const noteSaved = globalChat?.savedNoteTurns?.has(turnKey);
     const showContext = !globalChat || (turn.contextLabel !== contextLabel && turn.contextLabel !== turns[i - 1]?.contextLabel);
     return <div key={i} ref={globalChat && last ? questionAnchor : undefined}
       className={globalChat && last ? s.latestTurn : undefined}>
@@ -502,7 +504,7 @@ function Conversation({
               {!turn.reply.message.includes(turn.reply.exampleDraft) && <p lang={languageCode}>{turn.reply.exampleDraft}</p>}
               {turn.entryId && turn.entryId === screen?.entryId && screen.editable === false && <small>{t.readOnlyExample}</small>}
               <div className={s.exampleActions}>
-                {turn.entryId && turn.entryId === screen?.entryId && globalChat.onNote && (
+                {turn.entryId && turn.entryId === screen?.entryId && globalChat.onNote && !noteSaved && (
                   <button type="button" className={s.inlineAction} disabled={globalChat.noteOpen}
                     onClick={() => globalChat.onNote?.(turn.entryId!, turn.reply!.exampleDraft!, turnKey)}>
                     {t.exampleToNote}
@@ -526,7 +528,7 @@ function Conversation({
           )}
           {turn.exampleCopy === "failed" && <p role="alert">{t.error}</p>}
           {globalChat?.onNote && turn.entryId && turn.entryId === screen?.entryId && !turn.reply.outOfScope &&
-            (turn.reply.noteDraft || turn.reply.offerNote) && !turn.reply.exampleDraft &&
+            (turn.reply.noteDraft || turn.reply.offerNote) && !turn.reply.exampleDraft && !noteSaved &&
             <button type="button" disabled={globalChat.noteOpen} className={s.inlineAction}
               onClick={() => globalChat.onNote?.(turn.entryId!, turn.reply!.noteDraft ?? turn.reply!.message, turnKey)}>
               {turn.reply.noteDraft ? catalog.features.personalNote.title : catalog.features.personalNote.addReply}

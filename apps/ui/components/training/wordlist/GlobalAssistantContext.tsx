@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import type { OwnNote } from "@/lib/collections/sharing/noteContract";
 import type { DictionarySearchCategory } from "@/lib/platform/dictionaryCategorySearch";
 import type { LibrarySearchScope } from "@/lib/platform/librarySearchScope";
 
@@ -13,7 +14,7 @@ export type AssistantMeaning = {
   ordinal: number | null;
   editable?: boolean;
   onCopyToDictionary?: () => void;
-  onNoteSaved?: () => void;
+  onNoteSaved?: (note: OwnNote) => void;
 };
 
 export type GlobalAssistantContext = Omit<AssistantMeaning, "entryId"> & {

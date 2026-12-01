@@ -35,11 +35,12 @@ function AccountChat({
   const [session] = useState<AssistantSession>(() => new Map());
   const entryId = context?.entryId;
   const [note, setNote] = useState<{entryId: string; text: string; key: string; automatic: boolean} | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
+  const [savedTurns, setSavedTurns] = useState<ReadonlySet<string>>(() => new Set());
+  const [manualSaved, setManualSaved] = useState(false);
   const [previousEntry, setPreviousEntry] = useState(entryId);
   if (previousEntry !== entryId) {
     setPreviousEntry(entryId);
-    setSaved(null);
+    setManualSaved(false);
     setNote(null);
   }
 
@@ -50,7 +51,8 @@ function AccountChat({
   currentEntry.current = entryId;
   function openNote(id: string, text: string, key: string, automatic = false) {
     if (id !== currentEntry.current) return;
-    setSaved(null);
+    if (key !== "manual" && savedTurns.has(key)) return;
+    if (key === "manual") setManualSaved(false);
     setNote(previous => previous?.entryId === id ? previous : { entryId: id, text, key, automatic });
   }
 
@@ -60,7 +62,9 @@ function AccountChat({
 
   function noteEditor(key: string) {
     if (!notesEnabled || !entryId || note?.entryId !== entryId || note.key !== key) {
-      return saved === key && <p role="status">{catalog.features.personalCard.saved}</p>;
+      return (key === "manual" ? manualSaved : savedTurns.has(key)) && (
+        <p role="status">{catalog.features.personalNote.title} · {catalog.features.personalCard.saved}</p>
+      );
     }
     return (
       <div className={s.noteReveal}>
@@ -70,9 +74,10 @@ function AccountChat({
             <OwnNoteEditor key={entryId} userId={userId} entryId={entryId} locale={interfaceLanguage}
               appendText={note.text} autoFocus={false}
               onClose={() => setNote(null)}
-              onSaved={() => {
-                context?.onNoteSaved?.();
-                setSaved(key);
+              onSaved={receipt => {
+                context?.onNoteSaved?.(receipt);
+                if (key === "manual") setManualSaved(true);
+                else setSavedTurns(previous => new Set(previous).add(key));
                 setNote(null);
               }} />
           </div>
@@ -95,7 +100,7 @@ function AccountChat({
         active, context, destinationLabel, translationLanguage, actions,
         onSelect: hit => onSelect(hit, language),
         onNote: notesEnabled ? openNote : undefined,
-        noteEditor, noteOpen: Boolean(note),
+        noteEditor, noteOpen: Boolean(note), savedNoteTurns: savedTurns,
       }}
       onApply={() => {}} onClose={onClose} />
   );

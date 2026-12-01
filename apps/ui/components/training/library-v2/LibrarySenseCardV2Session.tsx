@@ -5,6 +5,7 @@ import { useCardLoadDiagnostics } from "@/lib/diagnostics/useCardLoadDiagnostics
 import {useCollectionComposition} from '@/components/library/sharing/useCollectionComposition';
 import {CollectionAdditionRecovery, CollectionCompositionConfirmation} from '@/components/library/sharing/CollectionCompositionConfirmation';
 import {useSelectedMembership} from '@/components/library/sharing/useSelectedMembership';
+import { noteRevision, type OwnNote } from "@/lib/collections/sharing/noteContract";
 import {clearPlatformNoteMaterial} from "@/lib/platform/noteMaterialPresentation";
 
 import { useUserEventHints } from "@/lib/events/userEventHints";
@@ -201,11 +202,13 @@ function SenseCardV2Session({
   ]);
   useCardLoadDiagnostics(detailIdentity, loading ? "loading" : lookupError || !group ? "failed" : "ready");
   const detailIdentityRef = React.useRef(detailIdentity);
+  const [ownNoteReceipts, setOwnNoteReceipts] = React.useState<{ scope: string; notes: Map<string, OwnNote> }>();
   const [noteAuthority,setNoteAuthority]=React.useState<{scope:string;group:PlatformHeadwordGroupV2;ownOnly?:boolean}|null>(null);
   React.useEffect(()=>()=>audioController.current?.abort(),[detailIdentity]);
 
   React.useEffect(() => {
     detailIdentityRef.current = detailIdentity;
+    setOwnNoteReceipts(current => current?.scope === detailIdentity ? current : undefined);
     actionGeneration.current += 1;
     membershipGeneration.current += 1;
     setBusyIdentity(null);
@@ -383,8 +386,21 @@ function SenseCardV2Session({
     const readableGroup = authorized && !noteAuthority.ownOnly
       ? compatibleGroup
       : clearPlatformNoteMaterial(compatibleGroup, authorized ? userId : undefined);
-    return buildLibrarySenseCardGroupModel(readableGroup, interfaceLanguage, cardTypeId);
-  }, [activeReferenceTarget, cardTypeId, entryId, group, interfaceLanguage,userId,detailIdentity,noteAuthority]);
+    const recent = ownNoteReceipts?.scope === detailIdentity ? ownNoteReceipts.notes : undefined;
+    const entries = recent && userId ? readableGroup.entries.map(entry => {
+      if (entry.kind !== "sense-card") return entry;
+      const receipt = recent.get(entry.entryId);
+      if (!receipt) return entry;
+      const material = entry.noteMaterial ?? [];
+      const own = material.find(note => note.isOwn && note.ownerUserId === userId);
+      if (own && noteRevision(own.revision) && BigInt(own.revision) >= BigInt(receipt.revision)) return entry;
+      const otherNotes = material.filter(note => !note.isOwn || note.ownerUserId !== userId);
+      return { ...entry, noteMaterial: receipt.notes ? [...otherNotes, {
+        noteId: own?.noteId ?? receipt.entryId, ownerUserId: userId, text: receipt.notes, revision: receipt.revision, isOwn: true,
+      }] : otherNotes };
+    }) : readableGroup.entries;
+    return buildLibrarySenseCardGroupModel({ ...readableGroup, entries }, interfaceLanguage, cardTypeId);
+  }, [activeReferenceTarget, cardTypeId, entryId, group, interfaceLanguage,userId,detailIdentity,noteAuthority,ownNoteReceipts]);
 
   React.useEffect(() => {
     setActiveMeaningId(entryId);
@@ -516,6 +532,18 @@ function SenseCardV2Session({
     return true;
   });
 
+  const showOwnNoteReceipt = React.useCallback((receipt: OwnNote) => {
+    if (detailIdentity !== detailIdentityRef.current) return;
+    setOwnNoteReceipts(current => {
+      const notes = new Map(current?.scope === detailIdentity ? current.notes : undefined);
+      const previous = notes.get(receipt.entryId);
+      if (previous && BigInt(previous.revision) >= BigInt(receipt.revision)) return current;
+      notes.set(receipt.entryId, receipt);
+      return { scope: detailIdentity, notes };
+    });
+    void refreshCard({ changed: true });
+  }, [detailIdentity, refreshCard]);
+
   const canCopyMeaning = context === "library" && !model?.isOwnPersonal &&
     process.env.NEXT_PUBLIC_INDEPENDENT_ENTRY_COPY_ENABLED === "true" &&
     Boolean(onOpenCopied && userId) && !loading && !lookupError && !copyReviewRequired;
@@ -553,10 +581,10 @@ function SenseCardV2Session({
         ordinal: selectedMeaning.displayOrdinal,
         editable: Boolean(model.isOwnPersonal),
         onCopyToDictionary: canCopyMeaning ? () => setCopyEntryId(selectedMeaning.entryId) : undefined,
-        onNoteSaved: () => { void refreshCard({ changed: true }); },
+        onNoteSaved: showOwnNoteReceipt,
       },
     });
-  }, [publishMeaning, context, model, selectedMeaning, lookupError, loading, entryId, userId, group, contentLanguageCode, refreshCard, selectionKey, canCopyMeaning]);
+  }, [publishMeaning, context, model, selectedMeaning, lookupError, loading, entryId, userId, group, contentLanguageCode, showOwnNoteReceipt, selectionKey, canCopyMeaning]);
 
   const flushCollectionHints = useUserEventHints(userId, ["collections.changed","notes.changed"], (actualChange = true) => {
     // Revoke old shared note authority before an invalidation can wait behind a read.
@@ -564,6 +592,7 @@ function SenseCardV2Session({
     if (actualChange) {
       noteInvalidation.current += 1;
       setNoteAuthority(null);
+      setOwnNoteReceipts(undefined);
     }
     return refreshCard({ memberships: true, changed: actualChange });
   }, () => pendingCollectionWrites.current > 0 || pendingActions.current.has(detailIdentityRef.current));
@@ -1090,6 +1119,7 @@ function SenseCardV2Session({
             setActiveReferenceTarget(target);
           }}
           onProgressChanged={async()=>{await load();}}
+          onOwnNoteSaved={showOwnNoteReceipt}
           onEditPersonal={context === "library" && onEditPersonal ? () => onEditPersonal(model.meanings.map(meaning => meaning.entryId)) : undefined}
           onCopy={canCopyMeaning ? meaning => setCopyEntryId(meaning.entryId) : undefined}
           onArchive={context === "library" && process.env.NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED === "true" && onArchived && userId ? meaning => { if (meaning.canArchive) setArchiveEntryId(meaning.entryId); } : undefined}
