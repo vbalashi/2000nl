@@ -11,6 +11,7 @@
 .settingsPanel .actions button, .settingsPanel .topics button { min-height: 28px; padding: 6px 10px; border: 0; border-radius: var(--practice-radius-control); background: transparent; color: var(--practice-text-secondary); font: 400 var(--practice-text-caption)/1.5 var(--practice-font-ui); }
 .settingsPanel .actions button:hover, .settingsPanel .topics button:hover { background: var(--practice-surface-hover); }
 .settingsPanel .topics { gap: 4px; }
+.topicGroup + .topicGroup { margin-block-start: 1.25rem; }
 .settingsPanel .topics button { display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 10px;border-radius:var(--practice-radius-control);text-align:start; }
 .settingsPanel .topics button:last-child { border-bottom: 0; }
 

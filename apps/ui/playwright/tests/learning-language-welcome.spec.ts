@@ -19,6 +19,17 @@ async function setupFirstRun(page: Page, saved: () => boolean) {
   }));
 }
 
+test("the interface language can change before the learning language is saved", async ({ page }) => {
+  await setupFirstRun(page, () => false);
+  await page.goto("/");
+  const choice = page.getByRole("dialog", { name: "Which languages do you want to learn?" });
+  await choice.getByRole("checkbox", { name: "German", exact: true }).locator("..").click();
+  await choice.getByRole("combobox", { name: "Interface language" }).selectOption("ru");
+  const translated = page.getByRole("dialog", { name: "Какие языки вы хотите изучать?" });
+  await expect(translated.getByRole("checkbox", { name: "Немецкий", exact: true })).toBeChecked();
+  await expect(translated.getByRole("combobox", { name: "Язык интерфейса" })).toHaveValue("ru");
+});
+
 test("six languages fit and a catalog-only language goes through welcome to Library", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   let confirmed = false;

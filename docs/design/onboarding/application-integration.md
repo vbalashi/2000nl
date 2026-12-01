@@ -8,7 +8,8 @@ imports neither its controllers, fixture cards nor preview storage.
 ## Behavior
 
 - When a new learner has a pending learning-language offer, first use starts with
-  the language grid. A successful account save opens a welcome message. Continue
+  the language grid. The grid uses the saved or detected interface language and
+  provides an interface-language selector. A successful account save opens a welcome message. Continue
   starts the training guide when the chosen language has eligible training material
   and opens Library otherwise.
 - The guide uses the saved supported interface language (English fallback).
@@ -19,11 +20,14 @@ imports neither its controllers, fixture cards nor preview storage.
 - The short introduction opens a real training, introduces its word/question,
   reveals the answer, explains Learn or rating, and waits for an accepted learning
   action before guiding the learner out of the session.
+- Completing the core guide opens the Premium screen for eligible Free accounts
+  when checkout is available. Continue with Free opens the Getting started topics.
 - Optional topics cover selecting a meaning, actual collection membership,
   creating/configuring/saving a training, speaker/details/report, meaning progress,
   owner invitations, receiving an invitation, languages and appearance. Available
-  topics follow the installation's existing feature flags. They can run individually
-  or in sequence.
+  topics follow the installation's existing feature flags. Getting started groups
+  them under Training, Collections, and Languages and Appearance. They can run
+  individually or in sequence.
 - Search is prepared from the current training word (Dutch `bank` fallback). During
   the library topic it is read-only and cannot be cleared accidentally. The source
   picker highlights a collection actually assigned to the meaning, not a fixed name.

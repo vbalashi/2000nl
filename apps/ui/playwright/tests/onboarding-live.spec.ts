@@ -144,7 +144,6 @@ for(const device of [{width:393,height:852,size:'largest'},{width:320,height:568
   }
  }
  if (showPremium) {
-  const url = page.url();
   const offer = page.getByRole("dialog");
   await expect(offer.getByText("vooruitgang", { exact: true })).toBeVisible();
   await expect(offer.getByText("€60.00", { exact: true })).toBeVisible();
@@ -163,9 +162,8 @@ for(const device of [{width:393,height:852,size:'largest'},{width:320,height:568
   await page.screenshot({ path: testInfo.outputPath("onboarding-premium-compact.png"), style: "nextjs-portal { display: none }" });
   await continueFree.click();
   await expect(offer).toHaveCount(0);
-  await expect(page.locator('[data-training-today-setup]')).toBeFocused();
-  await expect(page).toHaveURL(url);
-  await expect(page.locator('[data-onboarding="launch"]')).toBeVisible();
+  await expect(page.getByRole("button", { name: tourCopy.ru.cardTopic, exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: tourCopy.ru.appearanceTopic, exact: true })).toBeVisible();
  }
  await expect(guide).toHaveCount(0);
 });

@@ -8,6 +8,7 @@ import {createPortal} from 'react-dom';
 import {tourCopy,tourFlows,topics,tourStorageKey,parseTourRecord,pausePoint,type TourTopic,type TourRecord,type TourStep} from '@/lib/onboarding/model';
 import {ONBOARDING_SIGNAL,ONBOARDING_PAUSE} from '@/lib/onboarding/signals';
 import type {OnboardingLanguage} from '@/lib/onboardingI18n';
+import { getUiMessages } from '@/lib/uiMessages';
 import {SettingsPanel} from '@/components/practice/settings/SettingsLayout';
 import s from './onboarding.module.css';
 import settings from '@/components/practice/settings/settings.module.css';
@@ -50,9 +51,43 @@ export function OnboardingSettings({sharing,collections}:{sharing:boolean;collec
  const statusCopy=localizedSection("onboardingTopicStatus")[tour.language];
  const completed=new Set([...(record?.completedTopics??[]),...(record?.status==='complete'?[record.topic]:[])]);
  const labels={core:copy.tourName,collections:copy.collectionsTopic,card:copy.cardTopic,stats:copy.statsTopic,sharing:copy.sharingTopic,incoming:copy.incomingTopic,languages:copy.languagesTopic,appearance:copy.appearanceTopic};
- return <SettingsPanel title={copy.tourName} className={s.settingsPanel}><p className={settings.hint}>{copy.deviceHint}</p>{tour.saveError&&<p role="alert">{copy.storageError}</p>}
- <div className={s.actions}>{record&&record.status!=='complete'&&<button onClick={tour.resume}>{copy.resume}</button>}<button onClick={()=>tour.start('core')}>{copy.restart}</button></div>
- <h3 className={settings.subheading}>{copy.topicHeading}</h3><div className={s.topics}>{available.filter(topic=>topic!=='core').map(topic=><button key={topic} onClick={()=>tour.start(topic)}><span>{labels[topic]}</span>{completed.has(topic)?<span className={s.topicStatus}><Check size={14} aria-hidden="true"/>{statusCopy.completed}</span>:record?.topic===topic&&record.status!=='complete'?<span className={s.topicStatus}>{statusCopy.inProgress}</span>:null}</button>)}</div><div className={s.actions}><button onClick={()=>{const [first,...rest]=available.filter(topic=>topic!=='core');if(first)tour.start(first,rest);}}>{copy.allTopics}</button></div></SettingsPanel>;
+ const messages = getUiMessages(tour.language);
+ const groups: { title: string; topics: TourTopic[] }[] = [
+   { title: messages.navigation.training, topics: ['card', 'stats'] },
+   { title: messages.collections.title, topics: ['collections', 'sharing', 'incoming'] },
+   { title: new Intl.ListFormat(tour.language, { type: 'conjunction' }).format([
+     messages.settings.languages, messages.settings.appearance,
+   ]), topics: ['languages', 'appearance'] },
+ ];
+ const orderedTopics = groups.flatMap(group => group.topics.filter(topic => available.includes(topic)));
+ return <SettingsPanel title={copy.tourName} className={s.settingsPanel}>
+   <p className={settings.hint}>{copy.deviceHint}</p>
+   {tour.saveError && <p role="alert">{copy.storageError}</p>}
+   <div className={s.actions}>
+     {record && record.status !== 'complete' && <button onClick={tour.resume}>{copy.resume}</button>}
+     <button onClick={() => tour.start('core')}>{copy.restart}</button>
+   </div>
+   {groups.map(group => {
+     const visibleTopics = group.topics.filter(topic => available.includes(topic));
+     return visibleTopics.length > 0 && <div className={s.topicGroup} key={group.title}>
+       <h3 className={settings.subheading}>{group.title}</h3>
+       <div className={s.topics}>{visibleTopics.map(topic => (
+         <button key={topic} onClick={() => tour.start(topic)}>
+           <span>{labels[topic]}</span>
+           {completed.has(topic)
+             ? <span className={s.topicStatus}><Check size={14} aria-hidden="true" />{statusCopy.completed}</span>
+             : record?.topic === topic && record.status !== 'complete'
+               ? <span className={s.topicStatus}>{statusCopy.inProgress}</span>
+               : null}
+         </button>
+       ))}</div>
+     </div>;
+   })}
+   <div className={s.actions}><button onClick={() => {
+     const [first, ...rest] = orderedTopics;
+     if (first) tour.start(first, rest);
+   }}>{copy.allTopics}</button></div>
+ </SettingsPanel>;
 }
 function Tooltip({step,tooltipProps}:TooltipRenderProps){
  const tour=React.useContext(TourContext)!;const current=tourFlows[tour.record!.topic][tour.record!.step];

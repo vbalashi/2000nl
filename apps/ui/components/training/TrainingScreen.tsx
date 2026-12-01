@@ -2252,7 +2252,6 @@ function TrainingScreenContent({
   const [premiumEntry, setPremiumEntry] = useState<"checking" | "onboarding" | "settings" | "assistant" | "dictation" | "personalMeanings" | "training" | null>(null);
   const sawOnboardingOffer = useRef(false);
   const premiumOpener = useRef<HTMLElement | null>(null);
-  const trainingDestinationRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (premiumEntry !== "checking") return;
@@ -2356,7 +2355,6 @@ function TrainingScreenContent({
     >
       <div
         data-colour-mode={"app"}
-        ref={trainingDestinationRef}
         tabIndex={-1}
         role="region"
         aria-label={getUiMessages(onboardingLang).navigation.training}
@@ -2693,16 +2691,14 @@ function TrainingScreenContent({
       />
     </AppFrame>
     {premiumOpen && <PremiumOffer language={onboardingLang} entry={premiumEntry} onDismiss={() => {
-      if (premiumEntry === "onboarding") {
-        premiumOpener.current = trainingDestinationRef.current;
-        if (destination !== "training") onRequestDestination("training");
-      }
+      if (premiumEntry === "onboarding") pauseOnboarding();
       setPremiumEntry(null);
     }} />}
     </AppReleaseContext.Provider>
     </TrainingStartupGate>
       {languageChoices && firstRunAvailable && (
         <LearningLanguageWelcome language={onboardingLang} options={languageChoices} onRetry={learnerConfiguration.retry}
+          onInterfaceLanguageChange={saveOnboardingLanguageChoice}
           onConfirm={async (codes, addedCodes) => {
             const primary = codes[0];
             const confirmation = { owner: user.id, code: primary };

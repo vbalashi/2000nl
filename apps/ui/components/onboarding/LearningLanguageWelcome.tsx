@@ -8,6 +8,7 @@ import {
 import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
 import { languageDisplayName } from "@/lib/languages/languageDisplayName";
+import { interfaceLanguages } from "@/lib/i18n/registry";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import type { LearningLanguageChoice } from "@/lib/preferences/learnerConfiguration";
 import { getUiMessages } from "@/lib/uiMessages";
@@ -39,11 +40,12 @@ function LanguageFlag({ code }: { code: string }) {
     : <Globe className={styles.globe} aria-hidden="true" />;
 }
 
-export function LearningLanguageWelcome({ language, options, onConfirm, onRetry }: {
+export function LearningLanguageWelcome({ language, options, onConfirm, onRetry, onInterfaceLanguageChange }: {
   language: OnboardingLanguage;
   options: LearningLanguageChoice[];
   onConfirm: (codes: string[], addedCodes: string[]) => Promise<void>;
   onRetry: () => void;
+  onInterfaceLanguageChange?: (language: OnboardingLanguage) => void;
 }) {
   const messages = getUiMessages(language);
   const copy = messages.learningLanguageWelcome;
@@ -85,6 +87,12 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onRetry 
   return (
     <DialogSurface className={dialogClass} data-colour-mode="app" lang={language}
       aria-labelledby={title} aria-describedby={description} data-training-hotkeys-suspended="true" onDismiss={() => {}}>
+      {onInterfaceLanguageChange && <label className={styles.interfaceLanguage}>
+        <span>{messages.settings.interfaceLanguage}</span>
+        <select value={language} disabled={saving} onChange={event => onInterfaceLanguageChange(event.currentTarget.value)}>
+          {interfaceLanguages.map(item => <option key={item.code} value={item.code} lang={item.code}>{item.name}</option>)}
+        </select>
+      </label>}
       {options.length === 0 && added.length === 0 ? (
         <div className={styles.content}>
           <h2 id={title}>{copy.title}</h2>
