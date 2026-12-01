@@ -276,13 +276,13 @@ export function TrainingTodaySetup({
   }, [userId, initialDraft]);
 
   useEffect(() => {
-    if (pendingLanguage === trainingLanguageCode && !trainingLanguageLoading) {
+    if (pendingLanguage === trainingLanguageCode && !trainingLanguageLoading && !scenarioLoading) {
       setDraft({ ...initialDraft, sessionSize: initialDraft.sessionSize ?? DEFAULT_SESSION_SIZE,librarySelection:undefined });
       setEditingPresetId(null);
       setPresetMessage("");
       setPendingLanguage(null);
     }
-  }, [pendingLanguage, trainingLanguageCode, trainingLanguageLoading, initialDraft]);
+  }, [pendingLanguage, trainingLanguageCode, trainingLanguageLoading, scenarioLoading, initialDraft]);
 
   useEffect(() => {
     if (screen === "today") {
@@ -540,7 +540,7 @@ export function TrainingTodaySetup({
       };
     });
 
-  const sourceLoading = Boolean(pendingLanguage) || trainingLanguageLoading || dictionariesLoading || scenarioLoading ||
+  const sourceLoading = Boolean(pendingLanguage) || trainingLanguageLoading || dictionariesLoading ||
     material.status === "loading" || (sourceReferenceBlocked && collectionReferences.status !== "error");
   return <TrainingScreenTransition screen="setup"><ApprovedTrainingBuilder
     initialSection={editorSection} availability={availabilityResult} onAvailabilityRetry={availabilityResult.reload} onExplorePremium={onExplorePremium}
@@ -564,7 +564,7 @@ export function TrainingTodaySetup({
     onBeginSave={()=>setPresetMessage("")} onStart={()=>void requestStart(draft,trainingName??draft.librarySelection?.labelName,editingTraining&&!hasUnsavedTrainingChanges(editingTraining,{name:trainingName??selectedList??"",languageCode:trainingLanguageCode??"nl",draft})?{trainingId:editingTraining.id}:undefined)} canSave={canSaveAccount}
     saveDisabled={sourceLoading||account.status!=="ready"||account.pending||!draftScenarioSupported||!draftMaterialAvailable||trainingLanguageLoading||Boolean(pendingLanguage)}
     startDisabled={sourceLoading||emptyFreeCollection||(isStarterPendingForLanguage(account.snapshot, trainingLanguageCode) && (!editingTraining || hasUnsavedTrainingChanges(editingTraining,{name:trainingName??selectedList??"",languageCode:trainingLanguageCode??"nl",draft})))||Boolean(queuedLanguageStart)||!canSaveAccount||account.status!=="ready"||account.pending||isTrainingSetupPaused(draft)||startPending||scenarioLoading||startBlocked||!material.currentLanguageAllowed||!draftScenarioSupported||!draftMaterialAvailable||trainingLanguageLoading||Boolean(pendingLanguage)}
-    saveLabel={editingPresetId?(localizedField("trainingSetup", "saveChanges"))[interfaceLanguage]:accountCopy.save} startLabel={sourceLoading?(localizedField("trainingSetup", "start"))[interfaceLanguage]:!draftScenarioSupported?t.chooseGoal:!draftMaterialAvailable&&!sourceReferenceBlocked?t.materialUnavailable:(localizedField("trainingSetup", "start"))[interfaceLanguage]}
+    saveLabel={editingPresetId?(localizedField("trainingSetup", "saveChanges"))[interfaceLanguage]:accountCopy.save} startLabel={sourceLoading?(localizedField("trainingSetup", "start"))[interfaceLanguage]:scenarioLoading?t.loading:!draftScenarioSupported?t.chooseGoal:!draftMaterialAvailable&&!sourceReferenceBlocked?t.materialUnavailable:(localizedField("trainingSetup", "start"))[interfaceLanguage]}
     saveNotice={presetMessage} notice={<>
       {status === "error" && <p role="alert">{localizedField("trainingSetup", "languageMaterialError")[interfaceLanguage]} <button type="button" onClick={onRetry}>{localizedField("trainingSetup", "retry")[interfaceLanguage]}</button></p>}
       {!sourceLoading && sourceReferenceNotice}
