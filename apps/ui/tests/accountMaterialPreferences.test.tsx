@@ -112,7 +112,7 @@ test("loads implicit readable languages and saves pause as canonical codes witho
   ) => void;
   repo.save = vi.fn(
     () =>
-      new Promise((resolve) => {
+      new Promise<Awaited<ReturnType<MaterialRepository["save"]>>>((resolve) => {
         finish = resolve;
       }),
   );
@@ -228,7 +228,7 @@ test("late old-account write cannot populate the newly signed-in account", async
   ) => void;
   repo.save = vi.fn(
     () =>
-      new Promise((resolve) => {
+      new Promise<Awaited<ReturnType<MaterialRepository["save"]>>>((resolve) => {
         finish = resolve;
       }),
   );
@@ -396,7 +396,7 @@ test("learning picker uses canonical identity, relevant guidance and restores op
   ) => void;
   repo.save = vi.fn(
     () =>
-      new Promise((resolve) => {
+      new Promise<Awaited<ReturnType<MaterialRepository["save"]>>>((resolve) => {
         finish = resolve;
       }),
   );

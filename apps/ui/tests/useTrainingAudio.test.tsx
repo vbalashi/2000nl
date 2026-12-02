@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { useTrainingAudio } from "@/lib/training/useTrainingAudio";
 
 const audioPlay = vi.fn(() => Promise.resolve());
-const audioConstructor = vi.fn().mockImplementation(() => ({
-  play: audioPlay,
-}));
+const audioConstructor = vi.fn(class MockAudio {
+  play = audioPlay;
+});
 
 describe("useTrainingAudio", () => {
   beforeEach(() => {

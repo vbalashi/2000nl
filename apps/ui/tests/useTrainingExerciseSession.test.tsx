@@ -6,8 +6,8 @@ type RuntimeProps={id:string;language:string;serverCount?:number;members?:Array<
 const candidate={status:"ready" as const,ordinal:1,targetId:"one",targetKey:"one",entryId:"entry-one"};
 function deferred<T>(){let resolve!:(value:T)=>void;const promise=new Promise<T>(yes=>{resolve=yes;});return {promise,resolve};}
 function setup(){
- const next=vi.fn<[],Promise<ExerciseNext<C>>>().mockResolvedValue(candidate);
- const prepare=vi.fn<[C,AbortSignal,boolean],Promise<ExercisePreparation<Content>>>().mockResolvedValue({state:"ready",content:{text:"example"}});
+ const next=vi.fn<() => Promise<ExerciseNext<C>>>().mockResolvedValue(candidate);
+ const prepare=vi.fn<(candidate: C, signal: AbortSignal, force: boolean) => Promise<ExercisePreparation<Content>>>().mockResolvedValue({state:"ready",content:{text:"example"}});
  const mark=vi.fn().mockResolvedValue({}),actClient=vi.fn().mockResolvedValue({}),progress=vi.fn(),replaced=vi.fn();
  const adapter={next,capturePreparation:()=>prepare,markUnavailable:mark,act:actClient,timing:{selection:"next-card.selection" as const,preparation:"next-card.lookup" as const}};
  const hook=renderHook(({id,language,serverCount=0,members}:RuntimeProps)=>useTrainingExerciseSession({identity:id,preparationIdentity:language,
