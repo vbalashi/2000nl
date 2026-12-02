@@ -303,6 +303,10 @@ export async function setupAuthenticatedTrainingAttributionPage(
   const visualFixture = visualBundle && plannedTotal !== undefined
     ? { ...visualBundle, plan: { ...visualBundle.plan, plannedNew: plannedTotal, plannedReview: 0, plannedTotal: plannedTotal } }
     : visualBundle;
+  const accountPreferences: Record<string, unknown> = {
+    ...(visualFixture?.settings.preferences ?? { onboardingCompleted: true }),
+    ...(options.settingsOverrides?.preferences as Record<string, unknown> | undefined),
+  };
   const schedulerOutcomes = [...(options.schedulerOutcomes ?? [])];
   const sessionOutcomes = [...(options.sessionOutcomes ?? [])];
 
@@ -1067,20 +1071,27 @@ export async function setupAuthenticatedTrainingAttributionPage(
       await fulfillJson(route, { ok: true }, "legacy-action");
       return;
     }
+    if (pathname.endsWith("/rpc/save_onboarding_preferences_v1")) {
+      if (typeof body.p_language === "string" && (!body.p_language_if_unset || !accountPreferences.onboardingLanguage)) {
+        accountPreferences.onboardingLanguage = body.p_language;
+      }
+      if (typeof body.p_completed === "boolean") accountPreferences.onboardingCompleted = body.p_completed;
+      await fulfillJson(route, accountPreferences.onboardingLanguage ?? null, "onboarding-preferences");
+      return;
+    }
     if (pathname.endsWith("/user_settings")) {
       await fulfillJson(
         route,
         method === "GET" || method === "HEAD"
           ? visualFixture
             ? { ...visualFixture.settings, ...options.settingsOverrides,
-                preferences: { ...visualFixture.settings.preferences,
-                  ...(options.settingsOverrides?.preferences as Record<string, unknown> | undefined) },
+                preferences: accountPreferences,
               }
             : {
                 ...learningPreferences(accountLanguageCode),
                 theme_preference: "system",
                 translation_lang: "ru",
-                preferences: { onboardingCompleted: true },
+                preferences: accountPreferences,
               }
           : [],
         "settings",

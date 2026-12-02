@@ -22,10 +22,15 @@ async function setupFirstRun(page: Page, saved: () => boolean) {
 test("the interface language can change before the learning language is saved", async ({ page }) => {
   await setupFirstRun(page, () => false);
   await page.goto("/");
+  await page.route("**/rest/v1/rpc/save_onboarding_preferences_v1", route => route.fulfill({
+    status: 503, json: { message: "temporarily unavailable" },
+  }), { times: 1 });
   const choice = page.getByRole("dialog", { name: "Which languages do you want to learn?" });
   await choice.getByRole("checkbox", { name: "German", exact: true }).locator("..").click();
   await choice.getByRole("button", { name: "Interface language" }).click();
   await page.getByRole("menuitemradio", { name: "Русский" }).click();
+  await expect(choice.getByRole("alert")).toContainText("Try again");
+  await choice.getByRole("button", { name: "Retry" }).click();
   const translated = page.getByRole("dialog", { name: "Какие языки вы хотите изучать?" });
   await expect(translated.getByRole("checkbox", { name: "Немецкий", exact: true })).toBeChecked();
   await expect(translated.getByRole("button", { name: "Язык интерфейса" })).toContainText("Русский");
