@@ -3,6 +3,8 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { useTrainingOnboarding } from "@/lib/training/useTrainingOnboarding";
 
 const rpc = vi.hoisted(() => vi.fn());
+const loadLanguage = vi.hoisted(() => vi.fn<(code: string) => Promise<void>>());
+vi.mock("@/lib/i18n/clientSnapshot", () => ({ ensureInterfaceLanguage: loadLanguage }));
 vi.mock("@/lib/supabaseClient", () => ({ supabase: { rpc } }));
 const reply = (data: string | null, error: unknown = null) => ({
   abortSignal: () => Promise.resolve({ data, error }),
@@ -15,6 +17,7 @@ function renderGuide(preferences = settings) {
 }
 beforeEach(() => {
   rpc.mockReset();
+  loadLanguage.mockReset().mockResolvedValue(undefined);
   window.localStorage.clear();
 });
 test("late auto-detection uses the saved language returned by the account", async () => {
@@ -25,6 +28,7 @@ test("late auto-detection uses the saved language returned by the account", asyn
     p_user_id: "user-1", p_language: "ru", p_language_if_unset: true,
   });
   expect(window.localStorage.getItem("onboarding_language")).toBe("nl");
+  expect(loadLanguage.mock.calls.map(([code]) => code)).toEqual(["ru", "nl"]);
 });
 test("a failed explicit language save keeps the previous choice and retries only the intended field", async () => {
   rpc.mockReturnValueOnce(reply(null, { message: "offline" })).mockReturnValueOnce(reply("nl"));
@@ -61,4 +65,20 @@ test("skipping a guide leaves completion unchanged", async () => {
   expect(result.current.runTour).toBe(false);
   expect(result.current.onboardingCompleted).toBe(false);
   expect(rpc).toHaveBeenCalledTimes(1);
+});
+
+test("a slower catalog download cannot overwrite a later language choice", async () => {
+  let finishDownload!: () => void;
+  loadLanguage.mockImplementationOnce(() => new Promise<void>(resolve => { finishDownload = resolve; }));
+  rpc.mockReturnValue(reply("fr"));
+  const { result } = renderGuide();
+  let first!: Promise<void>;
+  await act(async () => { first = result.current.saveOnboardingLanguageChoice("nl"); });
+  await act(async () => { await result.current.saveOnboardingLanguageChoice("fr"); });
+  await act(async () => { finishDownload(); await first; });
+  expect(result.current.onboardingLang).toBe("fr");
+  expect(rpc).toHaveBeenCalledTimes(1);
+  expect(rpc).toHaveBeenCalledWith("save_onboarding_preferences_v1", {
+    p_user_id: "user-1", p_language: "fr", p_language_if_unset: false,
+  });
 });

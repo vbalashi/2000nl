@@ -12,6 +12,13 @@ test('@runtime-catalog publishes text and a new language on one running build, p
  const directory=process.env.INTERFACE_CATALOG_TEST_DIR??path.join(process.cwd(),'test-results/runtime-catalog-server');mkdirSync(directory,{recursive:true});
  const initial=await (await request.get('/api/interface-catalog')).json() as InterfaceSnapshot;
  expect(initial.registry).not.toHaveProperty('it');
+ const initialDocument = await (await request.get('/')).text();
+ expect(Buffer.byteLength(initialDocument)).toBeLessThan(200 * 1024);
+ const remoteText = initial.catalogs.ar.onboarding.steps[0].content;
+ expect(initialDocument).not.toContain(remoteText);
+ const startupScripts = [...new Set([...initialDocument.matchAll(/<script[^>]+src="([^"]+\.js)"/g)].map(match=>match[1]))];
+ expect(startupScripts.length).toBeGreaterThan(0);
+ for (const script of startupScripts) expect(await (await request.get(script)).text()).not.toContain(remoteText);
  const next=structuredClone(initial);next.registry.it={name:'Italiano remoto',direction:'ltr',formatLocale:'it-IT'};
  next.catalogs.it=structuredClone(next.catalogs.en); // Synthetic test locale, not a production translation.
  next.catalogs.en.ui.navigation.library='Live word library';next.catalogs.it.ui.navigation.library='Biblioteca remota';
@@ -19,6 +26,8 @@ test('@runtime-catalog publishes text and a new language on one running build, p
  next.catalogs.it.tour.interfaceTitle='Scegli la lingua';
  next.revision=createHash('sha256').update(canonicalJson(snapshotPayload(next))).digest('hex');
  const publish=(value:unknown)=>{const temporary=path.join(directory,'pending.tmp');writeFileSync(temporary,JSON.stringify(value));renameSync(temporary,path.join(directory,`${initial.contract}.json`));};
+ // The publisher retains every complete revision as an immutable archive.
+ writeFileSync(path.join(directory,`${next.contract}.${next.revision}.json`),JSON.stringify(next));
  const revision=async()=> (await (await request.get('/api/interface-catalog')).json()).revision;
  const preferences={onboardingLanguage:'en'};
  await setupAuthenticatedTrainingAttributionPage(page,0,{devTestLogin:false,visualProfile:'answer',settingsOverrides:{preferences}});
@@ -52,6 +61,9 @@ test('@runtime-catalog publishes text and a new language on one running build, p
   await page.unroute('**/api/interface-catalog?*');await page.unroute(rootDocument);
   publish(initial);await expect.poll(revision,{timeout:15_000}).toBe(initial.revision);
   preferences.onboardingLanguage='en';await page.reload();await expect(page.getByRole('button',{name:initial.catalogs.en.ui.navigation.library,exact:true})).toBeVisible();
+  const archived = await request.get(`/api/interface-catalog?contract=${next.contract}&revision=${next.revision}&locale=it`);
+  expect(archived.headers()['cache-control']).toContain('immutable');
+  expect((await archived.json()).ui.navigation.library).toBe('Biblioteca remota');
   expect((await request.get('/api/interface-catalog?contract=incompatible')).status()).toBe(409);
  } finally {publish(initial);}
 });

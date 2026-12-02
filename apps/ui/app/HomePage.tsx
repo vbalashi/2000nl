@@ -1,4 +1,5 @@
 "use client";
+import { ensureInterfaceLanguage } from "@/lib/i18n/clientSnapshot";
 import { TermsGate } from "@/components/legal/ManagedTerms";
 import { requestAdmission } from "@/lib/admission/client";
 import type { AdmissionState } from "@/lib/admission/contract";
@@ -102,6 +103,8 @@ export default function HomePage({invitationCode, publicLinks}: {invitationCode?
           accountLanguage ??
           browserLanguage ??
           detectOnboardingLanguage();
+        await ensureInterfaceLanguage(resolvedLanguage);
+        if (bootstrapRequestRef.current !== requestId) return;
         setOnboardingLanguage(resolvedLanguage);
         setInterfaceLanguage(resolvedLanguage);
         setInterfaceLanguageReady(true);

@@ -1,4 +1,5 @@
 "use client";
+import {ensureInterfaceLanguage, initializeInterfaceSnapshot} from "./clientSnapshot";
 import { useEffect, useState } from "react";
 import { detectOnboardingLanguage, getStoredOnboardingLanguage, INTERFACE_LANGUAGE_EVENT } from "@/lib/onboardingI18n";
 import { defaultInterfaceLanguage, isInterfaceLanguage, type InterfaceLanguage } from "./registry";
@@ -7,15 +8,21 @@ import { defaultInterfaceLanguage, isInterfaceLanguage, type InterfaceLanguage }
 export function useInterfaceLanguage(): InterfaceLanguage {
   const [language, setLanguage] = useState(defaultInterfaceLanguage);
   useEffect(() => {
-    const read = () => setLanguage(getStoredOnboardingLanguage() ?? detectOnboardingLanguage());
-    const change = (event: Event) => {
-      const value: unknown = (event as CustomEvent).detail;
-      if (isInterfaceLanguage(value)) setLanguage(value);
+    let version = 0;
+    const choose = async (explicit?: unknown) => {
+      const current = ++version;
+      await initializeInterfaceSnapshot();
+      const code = isInterfaceLanguage(explicit) ? explicit : getStoredOnboardingLanguage() ?? detectOnboardingLanguage();
+      await ensureInterfaceLanguage(code);
+      if (current === version) setLanguage(code);
     };
+    const read = () => { void choose(); };
+    const change = (event: Event) => { void choose((event as CustomEvent).detail); };
     read();
     window.addEventListener(INTERFACE_LANGUAGE_EVENT, change);
     window.addEventListener("storage", read);
     return () => {
+      ++version;
       window.removeEventListener(INTERFACE_LANGUAGE_EVENT, change);
       window.removeEventListener("storage", read);
     };

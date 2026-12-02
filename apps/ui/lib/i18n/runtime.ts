@@ -1,4 +1,6 @@
-import {interfaceCatalogs as bundledCatalogs, interfaceCatalogContract, type MessageCatalog} from './catalogs.generated';
+import type {MessageCatalog} from "./catalogs.generated";
+import {interfaceCatalogContract} from './catalogContract.generated';
+import {bundledCatalogs} from './bundledCatalogs';
 import bundledRegistry from '@/locales/registry.json';
 import {validSnapshot, canonicalJson, snapshotPayload, MAX_SNAPSHOT_BYTES} from './snapshot-contract.mjs';
 export type InterfaceLocale = {name:string;direction:'ltr'|'rtl';formatLocale?:string};
@@ -29,7 +31,7 @@ export function installInterfaceSnapshot(snapshot:InterfaceSnapshot) {
 }
 export function interfaceLocaleMap<T>(select:(catalog:MessageCatalog)=>T):Record<string,T> {
   return new Proxy(Object.create(null),{
-    get:(_,code)=>typeof code==='string'&&Object.hasOwn(active.registry,code)?select(active.catalogs[code]):undefined,
+    get:(_,code)=>typeof code==='string'&&Object.hasOwn(active.registry,code)?select(active.catalogs[code] ?? active.catalogs.en):undefined,
     has:(_,code)=>typeof code==='string'&&Object.hasOwn(active.registry,code),
     ownKeys:()=>Object.keys(active.registry),
     getOwnPropertyDescriptor:(_,code)=>typeof code==='string'&&Object.hasOwn(active.registry,code)?{enumerable:true,configurable:true}:undefined,

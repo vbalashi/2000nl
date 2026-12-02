@@ -5,6 +5,9 @@
   "engines": {
     "node": ">=20"
   },
+  "browser": {
+    "./lib/i18n/bundledCatalogs.ts": "./lib/i18n/bundledEnglish.ts"
+  },
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0",
     "build": "node scripts/next-build-with-metadata.js",

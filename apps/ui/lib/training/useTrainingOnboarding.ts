@@ -1,3 +1,4 @@
+import { ensureInterfaceLanguage } from "@/lib/i18n/clientSnapshot";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EventData } from "react-joyride";
 import { STATUS } from "react-joyride";
@@ -39,9 +40,16 @@ export function useTrainingOnboarding(params: {
     setLanguageSaving(true);
     setFailedLanguage(undefined);
     try {
+      await ensureInterfaceLanguage(lang);
+      if (!mounted.current || request !== languageRequest.current) return false;
       const saved = userId ? await saveOnboardingPreferences(userId, { language: lang, detected }) : lang;
       if (!mounted.current || request !== languageRequest.current) return false;
-      setOnboardingLanguageChoice(isOnboardingLanguage(saved) ? saved : lang);
+      const effective = isOnboardingLanguage(saved) ? saved : lang;
+      if (effective !== lang) {
+        await ensureInterfaceLanguage(effective);
+        if (!mounted.current || request !== languageRequest.current) return false;
+      }
+      setOnboardingLanguageChoice(effective);
       if (startTour) {
         setShowLanguageSelection(false);
         setRunTour(true);
