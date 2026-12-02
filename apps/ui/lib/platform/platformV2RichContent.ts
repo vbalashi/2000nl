@@ -1,3 +1,4 @@
+import { asRecord } from "./platformApiContracts";
 import crypto from "node:crypto";
 import type {
   PlatformContentNodeKindV2,
@@ -388,12 +389,6 @@ function uniqueStrings(value: unknown) {
 function asStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.map(asString).filter((item): item is string => Boolean(item));
-}
-
-function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
 }
 
 function asString(value: unknown): string | null {

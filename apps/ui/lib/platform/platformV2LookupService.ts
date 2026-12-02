@@ -1,3 +1,4 @@
+import { asRecord } from "./platformApiContracts";
 import { getEntryAudioLanguage } from "../audio/entryAudioLanguage";
 import {completeTrainingMeaningCount} from "./trainingMeaningCount";
 import type { CurrentTrainingCardRead } from "./currentTrainingCardRequest";
@@ -899,12 +900,6 @@ function projectionCardState(
       paramsVersion: stringOrNull(row?.fsrs_params_version),
     },
   };
-}
-
-function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
 }
 
 function errorMessage(value: unknown) {

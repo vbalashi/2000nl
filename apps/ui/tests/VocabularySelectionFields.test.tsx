@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { VocabularySelectionFields } from "@/components/practice/vocabulary/VocabularySelectionFields";
 import { MaterialKindSelection } from "@/components/practice/vocabulary/MaterialKindSelection";
 import type { VocabularyMaterialKind } from "@/lib/vocabulary/selection";
@@ -31,6 +32,22 @@ test("custom bounds remain exact and can select a single rank",()=>{
  expect(screen.getByRole("button",{name:"Изменить диапазон: 73–73"})).toBeInTheDocument();
  expect(screen.getByRole("button",{name:"Изменить диапазон: 73–73"})).toHaveTextContent("73–73");
 });
+test("the keyboard can open the range editor, enter an exact rank and confirm", async () => {
+  const user = userEvent.setup();
+  render(<Fields/>);
+  const opener = screen.getByRole("button", { name: "Изменить диапазон: 1–100" });
+  opener.focus();
+  await user.keyboard("{Enter}");
+
+  const dialog = screen.getByRole("dialog", { name: "Как часто встречаются слова" });
+  const start = within(dialog).getByRole("spinbutton", { name: "От" });
+  await user.clear(start);
+  await user.keyboard("73{Enter}");
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("button", { name: "Изменить диапазон: 73–100" })).toHaveFocus();
+});
+
 test("all words hides frequency controls and preserves the meaning limit",()=>{
  render(<Fields/>);fireEvent.click(screen.getByRole("button",{name:"Все слова"}));
  expect(screen.queryByRole("spinbutton",{name:"От"})).not.toBeInTheDocument();
