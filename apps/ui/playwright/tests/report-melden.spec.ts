@@ -47,6 +47,15 @@ async function installReportTestSession(page: Page) {
   await installSupabaseSession(page, buildFakeSupabaseSession(testUser));
 }
 
+async function openOfflineReportFixture(page: Page) {
+  await page.goto("/dev/sense-card-gate");
+  const report = page.locator('[data-gate-fixture="SC-01/02"]').first()
+    .getByRole("button", { name: "Melden", exact: true });
+  // Disconnect only after the localized report control is interactive.
+  await report.click({ trial: true });
+  return report;
+}
+
 async function outboxCount(page: Page) {
   return page.evaluate(() => new Promise<number>((resolve, reject) => {
     const open = indexedDB.open("2000nl-diagnostic-report-outbox", 1);
@@ -250,13 +259,12 @@ test("IndexedDB lease admits one sender across two tabs and finalizes once", asy
       body: JSON.stringify({ status: "accepted", reportId: report.reportId }),
     });
   });
-  await Promise.all([
-    pageA.goto("/dev/sense-card-gate"),
-    pageB.goto("/dev/sense-card-gate"),
+  const [report] = await Promise.all([
+    openOfflineReportFixture(pageA),
+    openOfflineReportFixture(pageB),
   ]);
   await context.setOffline(true);
-  const fixture = pageA.locator('[data-gate-fixture="SC-01/02"]').first();
-  await fixture.getByRole("button", { name: "Melden" }).click();
+  await report.click();
   const dialog = pageA.getByRole("dialog", { name: "Wat klopt er niet?" });
   await dialog.getByRole("radio", { name: "Iets anders" }).click();
   await dialog.getByRole("button", { name: "Versturen" }).click();
@@ -269,7 +277,7 @@ test("IndexedDB lease admits one sender across two tabs and finalizes once", asy
 
 test("exact retry cannot overwrite a real IndexedDB active lease", async ({ page }) => {
   await installReportTestSession(page);
-  await page.goto("/dev/sense-card-gate");
+  await openOfflineReportFixture(page);
   await page.context().setOffline(true);
   const queue = page.getByTestId("queue-exact-report-fixture");
   await queue.evaluate((element) => (element as HTMLButtonElement).click());
@@ -316,10 +324,9 @@ test("exact retry cannot overwrite a real IndexedDB active lease", async ({ page
 test("startup purges an expired real IndexedDB record without sending", async ({ page }) => {
   await installReportTestSession(page);
   await page.setViewportSize({ width: 402, height: 874 });
-  await page.goto("/dev/sense-card-gate");
+  const report = await openOfflineReportFixture(page);
   await page.context().setOffline(true);
-  const fixture = page.locator('[data-gate-fixture="SC-01/02"]').first();
-  await fixture.getByRole("button", { name: "Melden" }).click();
+  await report.click();
   const dialog = page.getByRole("dialog", { name: "Wat klopt er niet?" });
   await dialog.getByRole("radio", { name: "Iets anders" }).click();
   await dialog.getByRole("button", { name: "Versturen" }).click();
