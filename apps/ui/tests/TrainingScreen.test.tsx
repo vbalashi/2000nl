@@ -1906,6 +1906,16 @@ test("starting loads stats after the first card and keeps counts unknown while p
   expect(screen.queryByText(/0\/2000/)).not.toBeInTheDocument();
   await act(async () => resolveStats(defaultTrainingStats));
 });
+async function openBuilderSection(title: "Source" | "Filters") {
+  const label = await screen.findByText(title, { selector: "button[data-builder-section] > span" });
+  const toggle = label.closest("button")!;
+  expect(toggle).toHaveAccessibleName(new RegExp(`^${title} `));
+  expect(toggle).toBeVisible();
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  return within(document.getElementById(toggle.getAttribute("aria-controls")!)!);
+}
+
 test("a changed setup scope starts only the committed session stats read", async () => {
   useTwoListScope();
   fetchAvailableLists.mockResolvedValue([activeList, { ...secondaryList, default_scenario_id: "understanding" }, userOwnedList]);
@@ -1916,8 +1926,8 @@ test("a changed setup scope starts only the committed session stats read", async
     await screen.findByRole("heading", { name: /^(Training|Тренировка)$/ });
     expect(requests).toHaveLength(0);
     fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Source / }));
-    fireEvent.click(await screen.findByRole("button", { name: /secondary list/i }));
+    const source = await openBuilderSection("Source");
+    fireEvent.click(await source.findByRole("button", { name: /secondary list/i }));
     expect(requests).toHaveLength(0);
     const startButton = screen.getByRole("button", { name: /Calculate training|Training berekenen|Рассчитать тренировку|Start training|Training starten|Начать тренировку/ });
     await waitFor(() => expect(startButton).toBeEnabled());
@@ -1954,8 +1964,8 @@ test("the first Start stats baseline survives a later scoped session read", asyn
     await waitFor(() => expect(firstCard).toHaveAttribute("data-initial-review-due", "7"));
     fireEvent.click(screen.getByRole("button", { name: /Sessie sluiten|Close session|Закрыть сессию/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Source / }));
-    fireEvent.click(await screen.findByRole("button", { name: /secondary list/i }));
+    const source = await openBuilderSection("Source");
+    fireEvent.click(await source.findByRole("button", { name: /secondary list/i }));
     const nextStart = screen.getByRole("button", { name: /Calculate training|Training berekenen|Рассчитать тренировку|Start training|Training starten|Начать тренировку/ });
     await waitFor(() => expect(nextStart).toBeEnabled());
     await clickTrainingAction(nextStart);
@@ -1984,8 +1994,8 @@ test("discarding an uncommitted list draft preserves the active stats request", 
     await screen.findByRole("heading", { name: /^(Training|Тренировка)$/ });
     expect(requests).toHaveLength(0);
     fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Source / }));
-    fireEvent.click(await screen.findByRole("button", { name: /secondary list/i }));
+    const source = await openBuilderSection("Source");
+    fireEvent.click(await source.findByRole("button", { name: /secondary list/i }));
     expect(requests).toHaveLength(0); // Draft edits do not start a stats read.
     fireEvent.click(screen.getByRole("button", { name: "Back to Training" }));
     await screen.findByRole("button", { name: "Create training" });
@@ -2094,9 +2104,9 @@ test("setup and the prepared card stay usable while scoped stats are pending", a
   expect(await screen.findByRole("heading", { name: /^(Training|Тренировка)$/ })).toBeInTheDocument();
   expect(statsRequests).toHaveLength(0);
   fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
-  fireEvent.click(await screen.findByRole("button", { name: /^Filters / }));
-  openWordParts();
-  expect(screen.getByRole("button", { name: "Verbs" })).toBeEnabled();
+  const filters = await openBuilderSection("Filters");
+  fireEvent.click(filters.getByRole("button", { name: /^Part of speech/ }));
+  expect(filters.getByRole("button", { name: "Verbs" })).toBeEnabled();
   const startButton = screen.getByRole("button", { name: /Calculate training|Training berekenen|Рассчитать тренировку|Start training|Training starten|Начать тренировку/ });
   await waitFor(() => expect(startButton).toBeEnabled());
   expect(startTrainingSession).not.toHaveBeenCalled();
@@ -3161,9 +3171,12 @@ test("dictionary search scope changes lookup language without changing training"
   const copy = getUiMessages("en").library;
   fireEvent.click(screen.getByTitle(copy.filters));
   fireEvent.click(screen.getByRole("menuitem", { name: copy.filters }));
-  fireEvent.click(screen.getByRole("button", { name: "English" }));
-  await waitFor(()=>expect(screen.getByRole("button",{name:copy.showResults})).toBeEnabled());
-  fireEvent.click(screen.getByRole("button", { name: copy.showResults }));
+  const dialog = screen.getByRole("dialog", { name: copy.filterTitle });
+  const languages = within(dialog).getByRole("group", { name: getUiMessages("en").builder.language });
+  fireEvent.click(within(languages).getByRole("button", { name: "English" }));
+  const apply = within(dialog.querySelector("footer")!).getByRole("button", { name: copy.showResults });
+  await waitFor(() => expect(apply).toBeEnabled());
+  fireEvent.click(apply);
 
   await waitFor(() =>
     expect(fetchPlatformV2LibraryGroupPage).toHaveBeenCalledWith(
