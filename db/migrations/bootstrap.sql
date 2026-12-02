@@ -130,3 +130,4 @@
 \i db/migrations/423_personal_import_collection.sql
 \i db/migrations/424_onboarding_catalog_languages.sql
 \i db/migrations/425_onboarding_preferences.sql
+\i db/migrations/426_assistant_collection_terms.sql
