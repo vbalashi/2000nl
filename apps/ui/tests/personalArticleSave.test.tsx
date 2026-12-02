@@ -58,7 +58,7 @@ function editDefinition(text: string) {
 
 test("a changed draft after a lost create response resolves the original save, then edits that entry", async () => {
   const save = vi
-    .fn<[PersonalSaveRequest], Promise<{ ids: string[]; revision: string }>>()
+    .fn<(request: PersonalSaveRequest) => Promise<{ ids: string[]; revision: string }>>()
     .mockRejectedValueOnce(new TypeError("offline"))
     .mockResolvedValueOnce({ ids: ["created"], revision: "r1" })
     .mockResolvedValueOnce({ ids: ["created"], revision: "r2" });
@@ -253,7 +253,7 @@ test("an unchanged new draft retries the identical request once and returns its 
 test("an imported sense replays its exact target on retry and adds only the originally confirmed meaning", async () => {
   const target = {importId: "import", itemKey: "huis", name: "Les op de fiets", source: "subtitles" as const, platform: "youtube" as const};
   const collection = {id:"collection", name:"Les op de fiets (2)", labelIds:["video-id", "subtitles-id", "youtube-id"], labelNames:["video", "subtitles", "youtube"]};
-  const save = vi.fn<[PersonalSaveRequest], Promise<{ids:string[]; revision:string; importCollection?:typeof collection}>>()
+  const save = vi.fn<(request: PersonalSaveRequest) => Promise<{ids:string[]; revision:string; importCollection?:typeof collection}>>()
     .mockRejectedValueOnce(new TypeError("response lost"))
     .mockResolvedValueOnce({ids:["saved-entry"], revision:"r1", importCollection:collection})
     .mockResolvedValueOnce({ids:["saved-entry"], revision:"r2"});

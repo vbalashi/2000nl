@@ -439,7 +439,7 @@ describe("useTrainingTurnController transition matrix", () => {
       .mockReturnValueOnce(oldProjection.promise)
       .mockReturnValueOnce(newProjection.promise);
     const selectNext = vi
-      .fn<[TrainingTurnSelectionRequest], Promise<TrainingWord | null>>()
+      .fn<(request: TrainingTurnSelectionRequest) => Promise<TrainingWord | null>>()
       .mockResolvedValueOnce(oldWord)
       .mockResolvedValueOnce(newWord);
     const controller = renderController({
@@ -479,7 +479,7 @@ describe("useTrainingTurnController transition matrix", () => {
   test("does not retry selection after its session failure reconciliation is stale", async () => {
     const retirement = deferred<boolean>();
     const selectNext = vi
-      .fn<[TrainingTurnSelectionRequest], Promise<TrainingWord | null>>()
+      .fn<(request: TrainingTurnSelectionRequest) => Promise<TrainingWord | null>>()
       .mockRejectedValueOnce(
         new TrainingSessionMemberUnavailableError({
           trainingSessionUnavailable: true,
@@ -1318,7 +1318,7 @@ describe("useTrainingTurnController transition matrix", () => {
     const newSelection = deferred<TrainingWord | null>();
     const oldWord = { ...word2, id: "word-old", headword: "oud" };
     const selectNext = vi
-      .fn<[TrainingTurnSelectionRequest], Promise<TrainingWord | null>>()
+      .fn<(request: TrainingTurnSelectionRequest) => Promise<TrainingWord | null>>()
       .mockImplementationOnce(() => oldSelection.promise)
       .mockImplementationOnce(() => newSelection.promise);
     const controller = renderController({ selectNext });

@@ -9,7 +9,7 @@ vi.mock("@/lib/training/sessionResumeStore",()=>({
 function deferred<T>() { let resolve!:(value:T)=>void, reject!:(error:Error)=>void;const promise=new Promise<T>((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject}; }
 beforeEach(()=>{vi.clearAllMocks();});
 afterEach(()=>{vi.useRealTimers();});
-function setup(read=vi.fn<[],Promise<TrainingAuthorityRead>>().mockResolvedValue({kind:"active"})) {
+function setup(read=vi.fn<() => Promise<TrainingAuthorityRead>>().mockResolvedValue({kind:"active"})) {
   const replaced=vi.fn();
   const hook=renderHook(({visible,returned}:{visible:boolean;returned:boolean})=>{
     const authority=useTrainingSessionAuthority({userId:"user",read,onSuperseded:replaced});

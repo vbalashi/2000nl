@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { useTrainingOnboarding } from "@/lib/training/useTrainingOnboarding";
 
 const rpc = vi.hoisted(() => vi.fn());
-const loadLanguage = vi.hoisted(() => vi.fn<[string], Promise<void>>());
+const loadLanguage = vi.hoisted(() => vi.fn<(language: string) => Promise<void>>());
 vi.mock("@/lib/i18n/clientSnapshot", () => ({ ensureInterfaceLanguage: loadLanguage }));
 vi.mock("@/lib/supabaseClient", () => ({ supabase: { rpc } }));
 const reply = (data: string | null, error: unknown = null) => ({

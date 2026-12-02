@@ -5,7 +5,7 @@ import AdminConsole from "@/components/admin/AdminConsole";
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 const replace = router.replace;
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
-let fetchMock: ReturnType<typeof vi.fn<[string], Promise<Response>>>;
+let fetchMock: ReturnType<typeof vi.fn<(url: string) => Promise<Response>>>;
 beforeEach(() => {
   replace.mockReset();
   window.history.replaceState({}, "", "/admin");
