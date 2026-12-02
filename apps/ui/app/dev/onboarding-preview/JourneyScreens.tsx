@@ -18,7 +18,7 @@ import type { TrainingSessionSize, WordListSummary } from "@/lib/types";
 import { getUiMessages } from "@/lib/uiMessages";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
 import { includeMeaning, newPreviewDraft, previewDictionaryId as dictionaryId, type Journey } from "./journeyState";
-import { previewLocales, type PreviewStage } from "./content";
+import { getPreviewCopy, type PreviewStage } from "./content";
 import type { PreviewTranslationLanguage } from "./preferences";
 import workspace from "@/components/practice/library/libraryWorkspace.module.css";
 import styles from "./preview.module.css";
@@ -53,7 +53,7 @@ type Props = {
 
 export function JourneyScreens(p: Props) {
   const { stage, language, journey } = p;
-  const copy = previewLocales[language], ui = getUiMessages(language), b = ui.builder;
+  const copy = getPreviewCopy(language), ui = getUiMessages(language), b = ui.builder;
   const [query, setQuery] = useState("bank");
   const [draft, setDraft] = useState<TrainingSetupDraft & {sessionSize: TrainingSessionSize}>(() => p.restoredBuilder ? { ...p.restoredBuilder.draft, sessionSize: p.restoredBuilder.draft.sessionSize ?? 10 } : p.editingTraining ? {...p.editingTraining.draft, sessionSize:p.editingTraining.draft.sessionSize ?? 10} : newPreviewDraft());
   const [name, setName] = useState(p.restoredBuilder?.name ?? p.editingTraining?.name ?? copy.collectionTrainingName);

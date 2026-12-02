@@ -29,7 +29,7 @@ import { usePreviewLocale } from "../PreviewLocaleBoundary";
 import { getUiMessages } from "@/lib/uiMessages";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
 import { languageDisplayName } from "@/lib/languages/languageDisplayName";
-import { previewLocales, previewSteps, progressLabel, type PreviewCopy, type PreviewStage } from "./content";
+import { getPreviewCopy, previewSteps, progressLabel, type PreviewCopy, type PreviewStage } from "./content";
 import { readPreviewPreferences, resolvePreviewPreferences, savePreviewPreferences, type PreviewPreferences, type PreviewTranslationLanguage } from "./preferences";
 import { JourneyScreens, isLibraryStage, isBuilderStage, isPickerStage, buttonWithText } from "./JourneyScreens";
 import { emptyJourney, readJourney, saveJourney, learnMeaning, type Journey } from "./journeyState";
@@ -89,7 +89,7 @@ export function OnboardingPreview() {
   const loadedLanguage = usePreviewLocale(restored ? preferences.interfaceLanguage : null);
   const language = loadedLanguage ?? preferences.interfaceLanguage;
   const ready = loadedLanguage !== null;
-  const copy = previewLocales[language];
+  const copy = getPreviewCopy(language);
   const ui = getUiMessages(language);
   const settingsTour = ["appearance-section", "appearance-choice", "appearance-done", "languages-section", "languages-choice"].includes(stage);
   const catalogStage = stage.startsWith("sharing-");

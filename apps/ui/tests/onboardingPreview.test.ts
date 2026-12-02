@@ -1,5 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
-import { previewLocales, previewSteps, progressLabel } from "@/app/dev/onboarding-preview/content";
+import { getInterfaceSnapshot, installInterfaceSnapshot } from "@/lib/i18n/runtime";
+import { getUiMessages } from "@/lib/uiMessages";
+import { getPreviewCopy, previewSteps, progressLabel } from "@/app/dev/onboarding-preview/content";
 import { PREVIEW_PREFERENCES_KEY, readPreviewPreferences, resolvePreviewPreferences, savePreviewPreferences } from "@/app/dev/onboarding-preview/preferences";
 
 describe("onboarding preview language contract", () => {
@@ -35,10 +37,30 @@ describe("onboarding preview language contract", () => {
     expect(savePreviewPreferences(storage, resolvePreviewPreferences(null))).toBe(false);
   });
 
+  test("a language added to the published catalog can run the preview's default tour script", () => {
+    const initial = getInterfaceSnapshot();
+    const italian = structuredClone(initial.catalogs.en);
+    italian.ui.settings.title = "Impostazioni";
+    try {
+      installInterfaceSnapshot({
+        ...initial,
+        registry: { ...initial.registry, it: { name: "Italiano", direction: "ltr" } },
+        catalogs: { ...initial.catalogs, it: italian },
+      });
+      const { interfaceLanguage } = resolvePreviewPreferences({ version: 1, interfaceLanguage: "it" });
+      expect(interfaceLanguage).toBe("it");
+      expect(progressLabel(interfaceLanguage, "interface")).toBe(progressLabel("en", "interface"));
+      expect(getUiMessages(interfaceLanguage).settings.title).toBe("Impostazioni");
+      expect(getPreviewCopy("nl").continue).not.toBe(getPreviewCopy("en").continue);
+    } finally {
+      installInterfaceSnapshot(initial);
+    }
+  });
+
   test("every locale covers all stable step keys and controls", () => {
-    const keys = Object.keys(previewLocales.en).sort();
+    const keys = Object.keys(getPreviewCopy("en")).sort();
     for (const language of ["en", "nl", "ru"] as const) {
-      const copy = previewLocales[language];
+      const copy = getPreviewCopy(language);
       expect(Object.keys(copy).sort()).toEqual(keys);
       expect(Object.values(copy).every(value => value.trim().length > 0)).toBe(true);
       for (const step of previewSteps) {

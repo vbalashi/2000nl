@@ -1,11 +1,14 @@
-import { mapInterfaceCatalogs } from "@/lib/i18n/catalog";
 import { interfaceLanguages } from "@/lib/i18n/registry";
 import en from "./locales/en.json";
 import nl from "./locales/nl.json";
 import ru from "./locales/ru.json";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 
-export const previewLocales:Record<OnboardingLanguage,typeof en> = { ...mapInterfaceCatalogs(() => en), en, nl, ru } satisfies Record<OnboardingLanguage, typeof en>;
+// These tour scripts belong to the preview. The components it demonstrates use the published interface catalog.
+const tourScripts = new Map([["en", en], ["nl", nl], ["ru", ru]]);
+export function getPreviewCopy(language: OnboardingLanguage): PreviewCopy {
+  return tourScripts.get(language) ?? en;
+}
 export const previewLanguageOptions = interfaceLanguages;
 export type PreviewCopy = typeof en;
 // Stable IDs and translation keys stay independent of translated labels.
@@ -77,8 +80,8 @@ export const previewSteps = [
 export type PreviewStage = typeof previewSteps[number]["id"];
 
 export function progressLabel(language: OnboardingLanguage, stage: PreviewStage) {
-  if (stage.startsWith("extra") || !["interface", "translation", "overview", "card", "answer", "exit", "basic-complete"].includes(stage)) return previewLocales[language].extrasProgress;
-  return previewLocales[language].progress
+  if (stage.startsWith("extra") || !["interface", "translation", "overview", "card", "answer", "exit", "basic-complete"].includes(stage)) return getPreviewCopy(language).extrasProgress;
+  return getPreviewCopy(language).progress
     .replace("{step}", String(previewSteps.find(step => step.id === stage)?.section ?? 1))
     .replace("{total}", "4");
 }
