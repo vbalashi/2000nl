@@ -31,14 +31,16 @@ const url=getDbUrl();
   await actor(outsider);await c.query('savepoint forbidden');await expect(read()).rejects.toThrow('collection_unavailable');await c.query('rollback to savepoint forbidden');
   for(const role of ['anon','service_role'])expect((await c.query("select has_function_privilege($1,'public.read_collection_details_v1(uuid)','execute') allowed",[role])).rows[0].allowed).toBe(false);
  }));
- test('simultaneous saves with the same revision permit only one writer',async()=>{
-  const owner=randomUUID();const seed=await pool.connect();let id:string;
+ test('simultaneous saves with the same revision permit only one writer',async({onTestFinished})=>{
+  const owner=randomUUID();
+  onTestFinished(async()=>{ await pool.query('delete from auth.users where id=$1',[owner]); });
+  const seed=await pool.connect();let id:string;
   try{await ensureUserWithSettings(seed,owner);id=(await seed.query("insert into user_word_lists(user_id,name) values($1,'Concurrent') returning id",[owner])).rows[0].id;}finally{seed.release();}
   const a=await pool.connect(),b=await pool.connect();try{
    await Promise.all([a.query("select set_config('request.jwt.claim.sub',$1,false)",[owner]),b.query("select set_config('request.jwt.claim.sub',$1,false)",[owner])]);
    const results=await Promise.allSettled([a.query("select update_collection_details_v1($1,'0',$2)",[id,{description:'A'}]),b.query("select update_collection_details_v1($1,'0',$2)",[id,{description:'B'}])]);
    expect(results.filter(result=>result.status==='fulfilled')).toHaveLength(1);const rejected=results.find(result=>result.status==='rejected');expect(rejected?.status==='rejected'&&rejected.reason.code).toBe('40001');
-  }finally{a.release();b.release();}
+  }finally{a.release(true);b.release(true);}
  });
  test('group-only subscribers read details only while group access is live',async()=>withTransaction(pool,async c=>{
   const owner=randomUUID(),reader=randomUUID(),label=randomUUID();for(const id of [owner,reader])await ensureUserWithSettings(c,id);
