@@ -62,13 +62,23 @@ async function expectReviewedHeaderGeometry(
   const geometryElements = await Promise.all([
     header, lockup, row, metadata, actions, translate, audio, headword,
   ].map(locator => locator.elementHandle()));
-  const [headerBox, lockupBox, rowBox, metadataBox, actionsBox, translateBox, audioBox, headwordBox] = await page.evaluate(
-    elements => elements.map(element => {
+  const { boxes, sourceInset, unscrolledHeader } = await page.evaluate(elements => {
+    const [header, lockup] = elements;
+    const source = lockup?.querySelector<HTMLElement>('[data-testid="sense-card-dictionary-source"]');
+    const boxes = elements.map(element => {
       if (!element) return null;
       const { x, y, width, height } = element.getBoundingClientRect();
       return { x, y, width, height };
-    }), geometryElements,
-  );
+    });
+    return {
+      boxes,
+      sourceInset: source && getComputedStyle(source).display !== "none"
+        ? source.getBoundingClientRect().height + parseFloat(getComputedStyle(source).marginBottom)
+        : 0,
+      unscrolledHeader: header && header.scrollTop === 0 && header.scrollHeight <= header.clientHeight + 1,
+    };
+  }, geometryElements);
+  const [headerBox, lockupBox, rowBox, metadataBox, actionsBox, translateBox, audioBox, headwordBox] = boxes;
   expect(headerBox && lockupBox && rowBox && metadataBox && actionsBox && translateBox && audioBox && headwordBox).toBeTruthy();
   const expectedHorizontalPadding = page.viewportSize()!.width >= 640 ? 28 : 16;
   expect(rowBox!.x - headerBox!.x).toBeCloseTo(expectedHorizontalPadding, 0);
@@ -76,20 +86,10 @@ async function expectReviewedHeaderGeometry(
   await expect(header).toHaveCSS("padding-top", "16px");
   await expect(header).toHaveCSS("padding-bottom", "20px");
   await expect(headword).toBeVisible();
-  const { headerScrollTop, headerIsScrollable } = await header.evaluate(element => ({
-    headerScrollTop: element.scrollTop,
-    headerIsScrollable: element.scrollHeight > element.clientHeight + 1,
-  }));
-  if (options.checkVerticalSpacing !== false && headerScrollTop === 0 && !headerIsScrollable) {
-    const sourceInset = await lockup.evaluate(element => {
-      const source = element.querySelector<HTMLElement>('[data-testid="sense-card-dictionary-source"]');
-      if (!source || getComputedStyle(source).display === "none") return 0;
-      return source.getBoundingClientRect().height + parseFloat(getComputedStyle(source).marginBottom);
-    });
-    // Source metadata precedes the unchanged POS/action row; outer padding and
-    // the action-row-to-headword gap retain their approved exact dimensions.
-    expect(lockupBox!.y - headerBox!.y).toBe(16);
-    expect(rowBox!.y - headerBox!.y).toBe(16 + sourceInset);
+  if (options.checkVerticalSpacing !== false && unscrolledHeader) {
+    // DOMRect subtraction while the drawer moves can introduce subpixel rounding.
+    expect(lockupBox!.y - headerBox!.y).toBeCloseTo(16, 3);
+    expect(rowBox!.y - headerBox!.y).toBeCloseTo(16 + sourceInset, 3);
     expect(headerBox!.y + headerBox!.height - (lockupBox!.y + lockupBox!.height)).toBeCloseTo(20, 0);
   }
   expect(actionsBox!.x + actionsBox!.width).toBe(rowBox!.x + rowBox!.width);
@@ -106,7 +106,7 @@ async function expectReviewedHeaderGeometry(
   await expect(audio.locator("svg")).toHaveCSS("height", "16px");
   expect(translateBox!.x - (audioBox!.x + audioBox!.width)).toBe(8);
   // A stacked article is the first line of the headword lockup.
-  if (options.checkVerticalSpacing !== false && headerScrollTop === 0 && !headerIsScrollable) {
+  if (options.checkVerticalSpacing !== false && unscrolledHeader) {
     // Measure both moving elements in one frame while the sheet settles.
     const rowToHeadwordGap = await headword.evaluate(el => {
       const row = el.closest("header")!.querySelector('[data-testid="sense-card-header-row"]')!;
