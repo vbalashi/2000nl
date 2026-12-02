@@ -1,0 +1,108 @@
+name: Browser split pilot
+on:
+  push:
+    branches: [codex/194-browser-ci-split]
+permissions:
+  contents: read
+jobs:
+  browser-pilot:
+    name: ${{ matrix.group }} (${{ matrix.repeat }})
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [sequential, core, specialized]
+        repeat: [1, 2, 3]
+    runs-on: ubuntu-24.04
+    container:
+      # Ubuntu 24.04 amd64 manifest of v1.57.0-noble, matching the UI lockfile.
+      image: mcr.microsoft.com/playwright@sha256:8fb7af3bb488c51364d6554876a8eddf377736608327dbdf4177b4901faf7bc9
+      options: --init --ipc=host
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/ui
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/ui/package-lock.json
+      - name: Trust the checked-out repository in the job container
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git rev-parse --show-toplevel
+      - run: npm ci
+      - name: Check that the lockfile matches installed browsers
+        run: |
+          version=$(node -p 'require("@playwright/test/package.json").version')
+          if [[ "$version" != 1.57.0 ]]; then
+            echo "::error::Playwright is $version. Update the browser job image and expected version together."
+            exit 1
+          fi
+          node <<'NODE'
+          const {accessSync, constants} = require('node:fs');
+          const {chromium, webkit} = require('playwright');
+          for (const browser of [chromium, webkit]) {
+            accessSync(browser.executablePath(), constants.X_OK);
+          }
+          NODE
+      - name: Record runner resources
+        run: |
+          PLAYWRIGHT_BENCHMARK_DIR="$RUNNER_TEMP/browser-ci-metrics"
+          echo "PLAYWRIGHT_BENCHMARK_DIR=$PLAYWRIGHT_BENCHMARK_DIR" >> "$GITHUB_ENV"
+          mkdir -p "$PLAYWRIGHT_BENCHMARK_DIR"
+          printf 'CPUs: %s\n' "$(nproc)"
+          awk '/^MemTotal:/' /proc/meminfo
+          cp /proc/self/cgroup "$PLAYWRIGHT_BENCHMARK_DIR/cgroup.txt"
+          for file in cpu.max cpu.stat memory.max memory.peak; do
+            if [[ -r "/sys/fs/cgroup/$file" ]]; then
+              cp "/sys/fs/cgroup/$file" "$PLAYWRIGHT_BENCHMARK_DIR/before-$file"
+            fi
+          done
+      - name: Check Library and Training article spacing and live publication
+        if: matrix.group != 'core'
+        run: |
+          spacing_dir=$(mktemp -d)
+          trap 'rm -rf -- "$spacing_dir"' EXIT
+          export ARTICLE_PAIR_SPACING_PATH="$spacing_dir/spacing.json"
+          export PLAYWRIGHT_ARTICLE_PAIR_SPACING_FILE="$ARTICLE_PAIR_SPACING_PATH"
+          npx playwright test playwright/tests/article-pair-spacing.spec.ts --workers=1
+      - if: matrix.group != 'core'
+        run: npm run test:e2e:received-groups
+      - if: matrix.group != 'specialized'
+        run: npm run test:e2e
+      - if: matrix.group != 'core'
+        run: npm run test:e2e:i18n
+      - if: matrix.group != 'core'
+        run: npm run test:e2e:training-reliability
+      - name: Record final resource counters
+        if: ${{ !cancelled() }}
+        run: |
+          for file in cpu.stat memory.peak memory.events; do
+            if [[ -r "/sys/fs/cgroup/$file" ]]; then
+              cp "/sys/fs/cgroup/$file" "$PLAYWRIGHT_BENCHMARK_DIR/after-$file"
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: browser-ci-metrics-${{ matrix.group }}-${{ matrix.repeat }}
+          path: ${{ env.PLAYWRIGHT_BENCHMARK_DIR }}
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-failure-diagnostics-${{ matrix.group }}-${{ matrix.repeat }}
+          path: apps/ui/test-results
+          retention-days: 7
+  browser-pilot-join:
+    if: ${{ always() }}
+    needs: browser-pilot
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require every pilot leg to pass
+        env:
+          RESULT: ${{ needs.browser-pilot.result }}
+        run: test "$RESULT" = success

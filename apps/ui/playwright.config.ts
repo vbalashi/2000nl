@@ -9,7 +9,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  reporter: "list",
+  reporter: process.env.PLAYWRIGHT_BENCHMARK_DIR
+    ? [["list"], ["./playwright/ci-pilot-reporter.cjs"]]
+    : "list",
   use: {
     // Use a dedicated port to avoid colliding with a developer's already-running `npm run dev`.
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3100",
