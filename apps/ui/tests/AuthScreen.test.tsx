@@ -1,7 +1,7 @@
 import uk from "@/locales/uk.json";
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 
 const signInWithOtp = vi.fn();
 const verifyOtp = vi.fn();
@@ -32,6 +32,10 @@ beforeEach(() => {
   } catch {
     // ignore
   }
+});
+
+afterEach(() => {
+  localStorage.removeItem("onboarding_language");
 });
 
 test("OTP code entry is available as a fallback without requiring resend", async () => {
@@ -93,7 +97,7 @@ test("Ukrainian sign-in and provider failures use the catalog without leaking pr
   signInWithOtp.mockResolvedValue({error: {message: "RAW_PROVIDER_DETAIL"}});
   render(<AuthScreen />);
   const copy = uk.features.auth;
-  expect(screen.getByText(copy.title)).toBeInTheDocument();
+  expect(await screen.findByText(copy.title)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText(copy.emailLabel), {target: {value: "user@example.invalid"}});
   fireEvent.click(screen.getByRole("button", {name: copy.submitButton}));
   expect(await screen.findByText(copy.sendError)).toBeInTheDocument();

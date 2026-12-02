@@ -136,6 +136,7 @@ try:
         'db/test-fixtures/search_multisource.sql',
         'db/test-fixtures/training_smoke.sql',
         'db/test-fixtures/paddle_live_checkout_reservations.test.sql',
+        'db/test-fixtures/assistant_collection_terms.sql',
     ]:
         run_logged([*psql, '-f', f], bootstrap_log)
     run_logged([*psql, '-c', 'SELECT public.refresh_dictionary_search_document(id, 2) FROM public.word_entries'], bootstrap_log)

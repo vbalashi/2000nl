@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "contractId": "2000nl-db-424",
+  "contractId": "2000nl-db-426",
   "rollout": {
     "status": "hold",
     "coordinationIssue": 8,
-    "requiredMigrationId": 424
+    "requiredMigrationId": 426
   },
   "baseline": {
     "migrationId": 287,
@@ -652,11 +652,21 @@
       "migrationId": 424,
       "file": "db/migrations/424_onboarding_catalog_languages.sql",
       "sha256": "7739eae70e75be0c88094ef900bf768e712e458d646004fb3ae37ab8749255af"
+    },
+    {
+      "migrationId": 425,
+      "file": "db/migrations/425_onboarding_preferences.sql",
+      "sha256": "9969e43ef250705cc058dedd198b0d15e2290203bdf3ebce292e7a401fd36468"
+    },
+    {
+      "migrationId": 426,
+      "file": "db/migrations/426_assistant_collection_terms.sql",
+      "sha256": "c39f0fb741c6df11efd824b316685c094d2d7346643e25c1280e216cecc9ce39"
     }
   ],
-  "postflightProbe": "db/deploy-contract/postflight-424.sql",
+  "postflightProbe": "db/deploy-contract/postflight-426.sql",
   "readOnlyPostflightProbe": {
-    "file": "db/deploy-contract/read-only-postflight-424.sql",
-    "sha256": "3cf8fcb56d889186c82162284dc3656f81ba38244ff29663daeffae14d48846d"
+    "file": "db/deploy-contract/read-only-postflight-426.sql",
+    "sha256": "de12446d162496664ba749453a895a80ce768fd11c3d02b1a2b991b44f34966d"
   }
 }

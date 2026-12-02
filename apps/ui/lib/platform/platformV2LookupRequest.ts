@@ -1,3 +1,4 @@
+import { asRecord } from "./platformApiContracts";
 import type { LookupIntent } from "../../../../packages/shared/types/platform";
 import type { PlatformLookupV2Request } from "../../../../packages/shared/types/platformV2";
 import { isPlatformCardTypeId } from "./cardTypeRegistry";
@@ -68,12 +69,6 @@ function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
     value,
   );
-}
-
-function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
 }
 
 function optionalString(value: unknown) {

@@ -1,153 +1,84 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { useTrainingOnboarding } from "@/lib/training/useTrainingOnboarding";
 
-const { updateUserPreferences } = vi.hoisted(() => ({
-  updateUserPreferences: vi.fn(),
-}));
-
-vi.mock("@/lib/trainingService", () => ({
-  updateUserPreferences,
-}));
-
-describe("useTrainingOnboarding", () => {
-  beforeEach(() => {
-    updateUserPreferences.mockReset();
-    updateUserPreferences.mockResolvedValue({ error: null });
-    window.localStorage.clear();
+const rpc = vi.hoisted(() => vi.fn());
+const loadLanguage = vi.hoisted(() => vi.fn<[string], Promise<void>>());
+vi.mock("@/lib/i18n/clientSnapshot", () => ({ ensureInterfaceLanguage: loadLanguage }));
+vi.mock("@/lib/supabaseClient", () => ({ supabase: { rpc } }));
+const reply = (data: string | null, error: unknown = null) => ({
+  abortSignal: () => Promise.resolve({ data, error }),
+});
+const settings = { onboardingLanguage: "en", unrelated: "old snapshot" };
+function renderGuide(preferences = settings) {
+  return renderHook(function useGuide() {
+    return useTrainingOnboarding({ userId: "user-1", interfaceLanguage: "ru", preferences });
   });
-
-  test("auto-detects missing language and merges into existing preferences", async () => {
-    const { result } = renderHook(() =>
-      useTrainingOnboarding({
-        userId: "user-1",
-        interfaceLanguage: "ru",
-        preferences: {
-          onboardingCompleted: false,
-          unrelated: "keep",
-        },
-      }),
-    );
-
-    await waitFor(() => expect(result.current.onboardingLang).toBe("ru"));
-
-    expect(updateUserPreferences).toHaveBeenCalledWith({
-      userId: "user-1",
-      preferences: {
-        onboardingCompleted: false,
-        unrelated: "keep",
-        onboardingLanguage: "ru",
-      },
-    });
+}
+beforeEach(() => {
+  rpc.mockReset();
+  loadLanguage.mockReset().mockResolvedValue(undefined);
+  window.localStorage.clear();
+});
+test("late auto-detection uses the saved language returned by the account", async () => {
+  rpc.mockReturnValue(reply("nl"));
+  const { result } = renderGuide({ onboardingLanguage: "", unrelated: "old" });
+  await waitFor(() => expect(result.current.onboardingLang).toBe("nl"));
+  expect(rpc).toHaveBeenCalledWith("save_onboarding_preferences_v1", {
+    p_user_id: "user-1", p_language: "ru", p_language_if_unset: true,
   });
-
-  test("language selection persists merged preferences and starts the tour", async () => {
-    const { result } = renderHook(() =>
-      useTrainingOnboarding({
-        userId: "user-1",
-        interfaceLanguage: "en",
-        preferences: {
-          onboardingCompleted: false,
-          unrelated: "keep",
-        },
-      }),
-    );
-
-    await waitFor(() => expect(updateUserPreferences).toHaveBeenCalled());
-    updateUserPreferences.mockClear();
-
-    await act(async () => {
-      await result.current.handleLanguageSelect("nl");
-    });
-
-    expect(result.current.onboardingLang).toBe("nl");
-    expect(result.current.runTour).toBe(true);
-    expect(window.localStorage.getItem("onboarding_language")).toBe("nl");
-    expect(updateUserPreferences).toHaveBeenCalledWith({
-      userId: "user-1",
-      preferences: {
-        onboardingCompleted: false,
-        unrelated: "keep",
-        onboardingLanguage: "nl",
-      },
-    });
+  expect(window.localStorage.getItem("onboarding_language")).toBe("nl");
+  expect(loadLanguage.mock.calls.map(([code]) => code)).toEqual(["ru", "nl"]);
+});
+test("a failed explicit language save keeps the previous choice and retries only the intended field", async () => {
+  rpc.mockReturnValueOnce(reply(null, { message: "offline" })).mockReturnValueOnce(reply("nl"));
+  const { result } = renderGuide();
+  await act(async () => { await result.current.handleLanguageSelect("nl"); });
+  expect(result.current.runTour).toBe(false);
+  expect(result.current.onboardingLang).toBe("en");
+  expect(window.localStorage.getItem("onboarding_language")).toBe("en");
+  await act(async () => { result.current.retryLanguageSave!(); });
+  expect(result.current.onboardingLang).toBe("nl");
+  expect(result.current.retryLanguageSave).toBeUndefined();
+  expect(rpc).toHaveBeenLastCalledWith("save_onboarding_preferences_v1", {
+    p_user_id: "user-1", p_language: "nl", p_language_if_unset: false,
   });
+  expect(result.current.runTour).toBe(true);
+});
+test("an unconfirmed completion stays open and can be saved again without writing the language", async () => {
+  rpc.mockReturnValueOnce(reply(null)).mockReturnValueOnce(reply(null, new Error("offline"))).mockReturnValueOnce(reply("nl"));
+  const { result } = renderGuide();
+  await act(async () => { await result.current.startOnboarding(); });
+  await act(async () => { await expect(result.current.completeOnboarding()).rejects.toThrow("offline"); });
+  expect(result.current.onboardingCompleted).toBe(false);
+  expect(result.current.runTour).toBe(true);
+  await act(async () => { await result.current.completeOnboarding(); });
+  expect(result.current.runTour).toBe(false);
+  expect(result.current.onboardingCompleted).toBe(true);
+  expect(rpc).toHaveBeenLastCalledWith("save_onboarding_preferences_v1", { p_user_id: "user-1", p_completed: true });
+});
+test("skipping a guide leaves completion unchanged", async () => {
+  rpc.mockReturnValue(reply(null));
+  const { result } = renderGuide();
+  await act(async () => { await result.current.startOnboarding(); });
+  await act(async () => { await result.current.handleJoyrideCallback({ status: "skipped" } as never); });
+  expect(result.current.runTour).toBe(false);
+  expect(result.current.onboardingCompleted).toBe(false);
+  expect(rpc).toHaveBeenCalledTimes(1);
+});
 
-  test("settings language choice persists without starting onboarding", async () => {
-    const { result } = renderHook(() =>
-      useTrainingOnboarding({
-        userId: "user-1",
-        interfaceLanguage: "en",
-        preferences: {
-          onboardingCompleted: true,
-          unrelated: "keep",
-        },
-      }),
-    );
-
-    await waitFor(() => expect(updateUserPreferences).toHaveBeenCalled());
-    updateUserPreferences.mockClear();
-
-    await act(async () => {
-      await result.current.saveOnboardingLanguageChoice("ru");
-    });
-
-    expect(result.current.onboardingLang).toBe("ru");
-    expect(result.current.runTour).toBe(false);
-    expect(window.localStorage.getItem("onboarding_language")).toBe("ru");
-    expect(updateUserPreferences).toHaveBeenCalledWith({
-      userId: "user-1",
-      preferences: {
-        onboardingCompleted: true,
-        unrelated: "keep",
-        onboardingLanguage: "ru",
-      },
-    });
-  });
-
-  test.each(["finished", "skipped"])("%s persists without clobbering other preferences", async (status) => {
-    const { result } = renderHook(() =>
-      useTrainingOnboarding({
-        userId: "user-1",
-        interfaceLanguage: "en",
-        preferences: {
-          onboardingLanguage: "en",
-          unrelated: "keep",
-        },
-      }),
-    );
-
-    await waitFor(() => expect(result.current.onboardingLang).toBe("en"));
-
-    act(() => {
-      result.current.startOnboarding();
-    });
-    expect(result.current.runTour).toBe(true);
-    expect(result.current.onboardingCompleted).toBe(false);
-
-    await act(async () => {
-      await result.current.handleJoyrideCallback({ status } as any);
-    });
-
-    expect(result.current.runTour).toBe(false);
-    expect(result.current.onboardingCompleted).toBe(status === "finished");
-    const completionExpectation = expect(updateUserPreferences);
-    if (status === "finished") completionExpectation.toHaveBeenCalledWith({
-      userId: "user-1",
-      preferences: {
-        onboardingLanguage: "en",
-        unrelated: "keep",
-        onboardingCompleted: true,
-      },
-    });
-    if (status === "skipped") expect(updateUserPreferences.mock.calls.some(([value])=>value.preferences?.onboardingCompleted===true)).toBe(false);
-    expect(updateUserPreferences).toHaveBeenCalledWith({
-      userId: "user-1",
-      preferences: {
-        onboardingLanguage: "en",
-        unrelated: "keep",
-        onboardingCompleted: false,
-      },
-    });
+test("a slower catalog download cannot overwrite a later language choice", async () => {
+  let finishDownload!: () => void;
+  loadLanguage.mockImplementationOnce(() => new Promise<void>(resolve => { finishDownload = resolve; }));
+  rpc.mockReturnValue(reply("fr"));
+  const { result } = renderGuide();
+  let first!: Promise<void>;
+  await act(async () => { first = result.current.saveOnboardingLanguageChoice("nl"); });
+  await act(async () => { await result.current.saveOnboardingLanguageChoice("fr"); });
+  await act(async () => { finishDownload(); await first; });
+  expect(result.current.onboardingLang).toBe("fr");
+  expect(rpc).toHaveBeenCalledTimes(1);
+  expect(rpc).toHaveBeenCalledWith("save_onboarding_preferences_v1", {
+    p_user_id: "user-1", p_language: "fr", p_language_if_unset: false,
   });
 });

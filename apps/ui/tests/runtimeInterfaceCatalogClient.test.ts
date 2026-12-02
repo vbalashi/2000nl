@@ -1,43 +1,76 @@
-import {afterEach,beforeEach,expect,test,vi} from 'vitest';
-import {webcrypto,createHash} from 'node:crypto';
-import {canonicalJson,snapshotPayload} from '@/lib/i18n/snapshot-contract.mjs';
-import {bundledInterfaceSnapshot,type InterfaceSnapshot} from '@/lib/i18n/runtime';
-const make=(label:string):InterfaceSnapshot=>{
- const value=structuredClone(bundledInterfaceSnapshot);
- value.registry.it={name:'Italiano',direction:'ltr',formatLocale:'it-IT'};
- value.catalogs.it=structuredClone(value.catalogs.en);value.catalogs.it.ui.navigation.library=label;
- value.revision=createHash('sha256').update(canonicalJson(snapshotPayload(value))).digest('hex');return value;
-};
-const key=`2000nl:interface-catalog:${bundledInterfaceSnapshot.contract}`;
-const setBootstrap=(value:unknown)=>{(window as Window&{__2000NL_INTERFACE_CATALOG__?:unknown}).__2000NL_INTERFACE_CATALOG__=value;};
-beforeEach(()=>{vi.resetModules();localStorage.clear();setBootstrap(undefined);vi.stubGlobal('crypto',webcrypto);});
-afterEach(()=>{setBootstrap(undefined);vi.restoreAllMocks();vi.unstubAllGlobals();});
-test('bootstrap installs a new language before consumers mount and pins that snapshot for the document',async()=>{
- const snapshot=make('Biblioteca');setBootstrap(snapshot);const fetch=vi.fn();vi.stubGlobal('fetch',fetch);
- const {localizedSection,getInterfaceCatalog}=await import('@/lib/i18n/catalog');
- const section=localizedSection('releases');
- const {initializeInterfaceSnapshot}=await import('@/lib/i18n/clientSnapshot');await initializeInterfaceSnapshot();
- expect((await import('@/lib/i18n/registry')).isInterfaceLanguage('it')).toBe(true);
- expect(section.it.about).toBeDefined();expect(getInterfaceCatalog('it').ui.navigation.library).toBe('Biblioteca');expect(fetch).not.toHaveBeenCalled();
- expect(JSON.parse(localStorage.getItem(key)!).revision).toBe(snapshot.revision);
- setBootstrap(make('A later revision'));await initializeInterfaceSnapshot();expect(getInterfaceCatalog('it').ui.navigation.library).toBe('Biblioteca');
+import {afterEach, beforeEach, expect, test, vi} from "vitest";
+import {createHash, webcrypto} from "node:crypto";
+import {canonicalJson, snapshotPayload} from "@/lib/i18n/snapshot-contract.mjs";
+import {bundledInterfaceSnapshot} from "@/lib/i18n/runtime";
+import type {CatalogIndex} from "@/lib/i18n/catalogDelivery";
+
+const hash = (value: unknown) => createHash("sha256").update(canonicalJson(value)).digest("hex");
+function fixture(label: string) {
+  const snapshot = structuredClone(bundledInterfaceSnapshot);
+  snapshot.registry.it = {name: "Italiano", direction: "ltr"};
+  snapshot.catalogs.it = structuredClone(snapshot.catalogs.en);
+  snapshot.catalogs.it.ui.navigation.library = label;
+  snapshot.revision = hash(snapshotPayload(snapshot));
+  const index: CatalogIndex = {contract: snapshot.contract, revision: snapshot.revision, registry: snapshot.registry,
+    hashes: Object.fromEntries(Object.entries(snapshot.catalogs).map(([code, value]) => [code, hash(value)]))};
+  return {snapshot, index};
+}
+const bootstrap = (value: unknown) => { (window as Window & {__2000NL_INTERFACE_CATALOG__?: unknown}).__2000NL_INTERFACE_CATALOG__ = value; };
+const cacheKey = "2000nl:interface-locale:" + bundledInterfaceSnapshot.contract + ":";
+beforeEach(() => {
+  vi.resetModules(); localStorage.clear(); bootstrap(undefined);
+  vi.stubGlobal("crypto", webcrypto);
 });
-test('a broken bootstrap and unavailable endpoint use only a verified compatible cached snapshot',async()=>{
- const snapshot=make('Cached library');localStorage.setItem(key,JSON.stringify(snapshot));setBootstrap({...snapshot,revision:'0'.repeat(64)});
- vi.stubGlobal('fetch',vi.fn().mockRejectedValue(new TypeError('offline')));
- await (await import('@/lib/i18n/clientSnapshot')).initializeInterfaceSnapshot();
- expect((await import('@/lib/i18n/catalog')).getInterfaceCatalog('it').ui.navigation.library).toBe('Cached library');
+afterEach(() => { bootstrap(undefined); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+test("only the chosen locale is fetched and verified; subsequent switches keep the document revision", async () => {
+  const {snapshot, index} = fixture("Biblioteca");
+  bootstrap(index); localStorage.setItem("onboarding_language", "it");
+  const fetch = vi.fn(async (url: string) => {
+    const params = new URL(url, location.href).searchParams;
+    expect(params.get("revision")).toBe(snapshot.revision);
+    return Response.json(snapshot.catalogs[params.get("locale")!]);
+  });
+  vi.stubGlobal("fetch", fetch);
+  const {initializeInterfaceSnapshot, ensureInterfaceLanguage} = await import("@/lib/i18n/clientSnapshot");
+  await initializeInterfaceSnapshot();
+  const {getInterfaceCatalog, localizedSection} = await import("@/lib/i18n/catalog");
+  expect(getInterfaceCatalog("it").ui.navigation.library).toBe("Biblioteca");
+  expect(fetch.mock.calls.map(([url]) => new URL(url, location.href).searchParams.get("locale"))).toEqual(["it"]);
+  bootstrap(fixture("Later").index);
+  await Promise.all([ensureInterfaceLanguage("ar"), ensureInterfaceLanguage("ar")]);
+  expect(fetch.mock.calls.length).toBe(2);
+  expect(localizedSection("releases").ar.about).toBe(snapshot.catalogs.ar.features.releases.about);
+  expect((await import("@/lib/i18n/registry")).interfaceDirection("ar")).toBe("rtl");
 });
-test('corrupt cache and blocked storage cannot prevent bundled startup',async()=>{
- localStorage.setItem(key,'{"invalid":true}');vi.stubGlobal('fetch',vi.fn().mockRejectedValue(new TypeError('offline')));
- vi.spyOn(Storage.prototype,'getItem').mockImplementation(()=>{throw new Error('blocked');});
- vi.spyOn(Storage.prototype,'setItem').mockImplementation(()=>{throw new Error('blocked');});
- await (await import('@/lib/i18n/clientSnapshot')).initializeInterfaceSnapshot();
- expect((await import('@/lib/i18n/catalog')).getInterfaceCatalog('en').ui.navigation.library).toBe(bundledInterfaceSnapshot.catalogs.en.ui.navigation.library);
+
+test("cold offline reload restores the selected language from the verified locale cache", async () => {
+  const {snapshot, index} = fixture("Cached");
+  localStorage.setItem("onboarding_language", "it");
+  localStorage.setItem(cacheKey + "index", JSON.stringify({value: index, checksum: hash(index)}));
+  localStorage.setItem(cacheKey + "it", JSON.stringify(snapshot.catalogs.it));
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+  await (await import("@/lib/i18n/clientSnapshot")).initializeInterfaceSnapshot();
+  expect((await import("@/lib/i18n/catalog")).getInterfaceCatalog("it").ui.navigation.library).toBe("Cached");
 });
-test('a valid server rollback wins over a newer local copy',async()=>{
- localStorage.setItem(key,JSON.stringify(make('Newer cached text')));const rollback=make('Rolled back text');setBootstrap(rollback);
- vi.stubGlobal('fetch',vi.fn());await (await import('@/lib/i18n/clientSnapshot')).initializeInterfaceSnapshot();
- expect((await import('@/lib/i18n/catalog')).getInterfaceCatalog('it').ui.navigation.library).toBe('Rolled back text');
- expect(JSON.parse(localStorage.getItem(key)!).revision).toBe(rollback.revision);
+
+test("a rollback selects the published text and rejects newer cached text", async () => {
+  const old = fixture("Old"), newer = fixture("New");
+  localStorage.setItem("onboarding_language", "it");
+  localStorage.setItem(cacheKey + "it", JSON.stringify(newer.snapshot.catalogs.it));
+  bootstrap(old.index);
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json(old.snapshot.catalogs.it)));
+  await (await import("@/lib/i18n/clientSnapshot")).initializeInterfaceSnapshot();
+  expect((await import("@/lib/i18n/catalog")).getInterfaceCatalog("it").ui.navigation.library).toBe("Old");
+});
+
+test("corrupt payloads or unavailable cache preserve the English fallback", async () => {
+  const {index} = fixture("Library from publication");
+  localStorage.setItem("onboarding_language", "it");
+  bootstrap(index);
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json(fixture("Wrong").snapshot.catalogs.it)));
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {throw Error("blocked");});
+  await (await import("@/lib/i18n/clientSnapshot")).initializeInterfaceSnapshot();
+  expect((await import("@/lib/i18n/catalog")).getInterfaceCatalog("it").ui.navigation.library)
+    .toBe(bundledInterfaceSnapshot.catalogs.en.ui.navigation.library);
 });

@@ -1,5 +1,7 @@
 "use client";
 import { matchInterfaceLanguage } from "@/lib/i18n/registry";
+import { ensureInterfaceLanguage } from "@/lib/i18n/clientSnapshot";
+import { getInterfaceSnapshot, subscribeInterfaceSnapshot } from "@/lib/i18n/runtime";
 
 import React from "react";
 import type {PlatformEntryNoteMaterialV2} from "../../../../../packages/shared/types/platformV2";
@@ -43,6 +45,16 @@ type ArticleTranslationProps = {
  markContentTranslation?: boolean;
 };
 
+function LiteralTranslation({ text, language, visible }: { text: string; language: string; visible: boolean }) {
+  const readLabel = (): string | undefined => getInterfaceSnapshot().catalogs[language]?.ui.article.literally;
+  // The server can have more languages than the browser has at hydration.
+  const label = React.useSyncExternalStore(subscribeInterfaceSnapshot, readLabel, () => undefined);
+  React.useEffect(() => {
+    if (visible && !label) void ensureInterfaceLanguage(language);
+  }, [visible, language, label]);
+  return <span data-literal-translation="true" className={s.literalTranslation}>({label && label + ": "}{text})</span>;
+}
+
 export function ArticleTranslation({text,literalText,visible,pending=false,failed=false,onRetry,interfaceLanguage="en",emphasis=false,multiline=false,language,classes=s,translationKey,sourceTextFingerprint,testId,markContentTranslation=true}:ArticleTranslationProps){
  const additional=useAdditionalCardTranslation();
  const secondary=additionalTranslationText(additional,translationKey,sourceTextFingerprint);
@@ -52,7 +64,6 @@ export function ArticleTranslation({text,literalText,visible,pending=false,faile
  const row=(value:string|null|undefined,literal:string|null|undefined,code:string|undefined,loading:boolean,error:boolean,retry:(()=>void)|undefined,label:boolean)=>{
   if(!value&&!loading&&!error)return null;
   const literalLanguage = matchInterfaceLanguage(code) ?? interfaceLanguage;
-  const literalLabel = getUiMessages(literalLanguage).article.literally;
   return <SenseCardReveal open={visible}>
    {value ? <p
     lang={code} dir="auto"
@@ -63,7 +74,7 @@ export function ArticleTranslation({text,literalText,visible,pending=false,faile
    >
     {label&&<span className={s.languageLabel}>{code?.toUpperCase()}</span>}
     {value}
-    {literal&&<> <span data-literal-translation="true" className={s.literalTranslation}>({literalLabel}: {literal})</span></>}
+    {literal&&<> <LiteralTranslation text={literal} language={literalLanguage} visible={visible}/></>}
    </p> : <div data-translation-language={code}>
     {label&&<span className={s.languageLabel}>{code?.toUpperCase()}</span>}
     {error&&retry ? <TranslationFailure language={interfaceLanguage} onRetry={retry}/> : loading ? <TranslationPlaceholder emphasis={emphasis} multiline={multiline}/> : null}

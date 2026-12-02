@@ -1,17 +1,16 @@
 import { parsePersonalCatalogPage } from "@/lib/collections/sharing/personalCatalogContract";
 import { copyUuid } from "./independentEntryCopyContract";
 import {
-  assistantCollectionWordLimit, type CollectionAdditionPreview, type CollectionAdditionRow, type SourceHit,
+  assistantCollectionWordLimit, type CollectionAdditionPreview, type CollectionAdditionRow,
 } from "./personalCardAssistantContract";
 import type { AuthenticatedSupabase } from "./serverSupabase";
 
-const normalize = (word: string) => word.trim().normalize("NFC").toLowerCase();
+import { collectionTermBatchSize, normalizeCollectionTerm as normalize, readAssistantCollectionTerms } from "./readAssistantCollectionTerms";
 
 export async function prepareAssistantCollectionAddition(
   auth: AuthenticatedSupabase,
   args: Record<string, unknown>,
   context: {language: string; selectedId: unknown; selectedName: string | null; signal: AbortSignal},
-  lookup: (term: string, signal: AbortSignal) => Promise<SourceHit[] | Response>,
 ): Promise<CollectionAdditionPreview | "invalid" | "unavailable"> {
   const { terms, collectionQuery, a2Count } = args;
   const estimate = typeof a2Count === "number" && Number.isInteger(a2Count) &&
@@ -43,32 +42,35 @@ export async function prepareAssistantCollectionAddition(
     seen.add(key);
   }
 
-  // Bound concurrent database traffic and leave remaining rows retryable if the lookup budget expires.
   const lookupSignal = AbortSignal.any([context.signal, AbortSignal.timeout(18_000)]);
-  for (let offset = 0; offset < pending.length && !lookupSignal.aborted; offset += 6) {
-    await Promise.all(pending.slice(offset, offset + 6).map(async row => {
-      try {
-        const matches = await lookup(row.term, lookupSignal);
-        if (matches instanceof Response) return;
-        row.candidates = matches;
-        row.status = matches.length ? "found" : "missing";
-      } catch {
-        // A failed read is different from a verified miss.
+  for (let offset = 0; offset < pending.length && !lookupSignal.aborted; offset += collectionTermBatchSize) {
+    const group = pending.slice(offset, offset + collectionTermBatchSize);
+    try {
+      const byTerm = await readAssistantCollectionTerms(auth.user.id, context.language, group.map(row => row.term), lookupSignal);
+      for (const row of group) {
+        const candidates = byTerm.get(row.term);
+        if (!candidates) continue;
+        row.candidates = candidates;
+        row.status = candidates.length ? "found" : "missing";
       }
-    }));
+    } catch {
+      // Keep this group retryable. Later groups can still return verified results.
+    }
     if (estimate && rows.filter(row => row.status === "found").length >= estimate) break;
   }
 
   const {data, error} = await catalog;
   const page = !error && parsePersonalCatalogPage(data, limit, ownership);
-  if (!page) return "unavailable";
+  if (!page || !pending.some(row => row.status === "found" || row.status === "missing")) return "unavailable";
   const exact = query ? page.collections.filter(collection => normalize(collection.name) === normalize(query)) : [];
   const pinned = !explicit && copyUuid(context.selectedId) && page.collections.find(collection => collection.id === context.selectedId);
   const matches = pinned ? [pinned] : exact.length ? exact : page.collections;
   const selected = (pinned || (matches.length === 1 && matches[0])) || undefined;
   // Generated reserve words are useful only when the earlier candidates did not resolve.
   const found = estimate ? rows.filter(row => row.status === "found").slice(0,estimate) : [];
-  const displayed = estimate ? [...found, ...rows.filter(row => row.status !== "found").slice(0,estimate-found.length)] : rows;
+  const displayed = estimate
+    ? [...found, ...rows.filter(row => row.status === "missing"), ...rows.filter(row => row.status === "unavailable")].slice(0,estimate)
+    : rows;
   return {
     collections:matches.map(({id,name,ownership,itemCount}) => ({id,name,ownership,itemCount})),
     selectedCollectionId:selected?.ownership === "owned" ? selected.id : undefined,

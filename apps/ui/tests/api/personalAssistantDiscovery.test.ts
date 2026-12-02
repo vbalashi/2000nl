@@ -4,6 +4,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/library/card-assistant/route";
 
 const recordLookup = vi.hoisted(() => vi.fn());
+const soupId = "68100000-0000-4000-8000-000000000011";
+const ladleId = "68100000-0000-4000-8000-000000000012";
+function batchRows(terms: string[]) {
+  return terms.map(term => ({term, candidates: ["soep","soeplepel"].includes(term) ? [{
+    entryId: term === "soep" ? soupId : ladleId, dictionaryId:"68100000-0000-4000-8000-000000000013",
+    dictionary:"Demo", word:term, definition:"A dictionary definition.",
+  }] : []}));
+}
 const catalogRpc = vi.hoisted(() => vi.fn());
 const progressRead = vi.hoisted(() => vi.fn());
 
@@ -17,6 +25,7 @@ vi.mock("@/lib/platform/serverSupabase", () => ({
     supabase: {
       rpc: (name: string, args: unknown) => {
         const override = recordLookup(name, args);
+        if (!override && name === "assistant_collection_terms_v1") return {abortSignal: async () => ({data:batchRows((args as {p_terms:string[]}).p_terms),error:null})};
         if (override) return { abortSignal: async () => override };
         if (name === "assistant_unpractised_v1") return { abortSignal: progressRead };
         return {
@@ -705,13 +714,13 @@ it("previews exact meanings, duplicate inputs and misses without writing", async
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({mode:"collectionAddition",collectionAddition:{
     selectedCollectionId:collectionId,rows:[
-      {term:"soep",status:"found",candidates:[{entryId:"soup"}]},
+      {term:"soep",status:"found",candidates:[{entryId:soupId}]},
       {term:"Soep",status:"duplicate",candidates:[]},
       {term:"so",status:"missing",candidates:[]},
       {term:"unknown",status:"missing",candidates:[]},
     ],
   }});
-  expect(recordLookup.mock.calls.map(([,args])=>args.p_query)).toEqual(["soep","so","unknown"]);
+  expect(recordLookup.mock.calls.flatMap(([,args])=>args.p_terms)).toEqual(["soep","so","unknown"]);
   expect(catalogRpc.mock.calls.map(([name])=>name)).toEqual(["read_personal_collection_catalog_v2"]);
 });
 
@@ -734,15 +743,15 @@ it("fills an incomplete Dutch A2 estimate with a checked reserve", async () => {
   }));
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({mode:"collectionAddition",collectionAddition:{
-    estimatedA2:1,rows:[{term:"soep",status:"found",candidates:[{entryId:"soup"}]}],
+    estimatedA2:1,rows:[{term:"soep",status:"found",candidates:[{entryId:soupId}]}],
   }});
-  expect(recordLookup.mock.calls.map(([,args])=>args.p_query)).toEqual(["onbekend","soep"]);
+  expect(recordLookup.mock.calls.flatMap(([,args])=>args.p_terms)).toEqual(["onbekend","soep"]);
 });
 
 it.each([10, 3])("selects only available distinct dictionary entries when guesses miss (available: %s)", async count => {
   catalogRpc.mockReturnValue({abortSignal:async()=>({data:{revision:1,nextCursor:null,collections:[]},error:null})});
   const words = ["afspraak","boodschap","buurt","sleutel","winkel","betalen","reizen","begrijpen","vergeten","beginnen"].slice(0,count);
-  recordLookup.mockImplementation((_name, args) => ({data:{groups:[{items:args.p_group === "alphabetical" ? words.map((word, i) => ({
+  recordLookup.mockImplementation((name, args) => name === "assistant_collection_terms_v1" ? {data:batchRows(args.p_terms)} : ({data:{groups:[{items:args.p_group === "alphabetical" ? words.map((word, i) => ({
     entry:{id:`id-${i}`,headword:word,summaryDefinition:`Betekenis ${i}`},dictionary:{id:"demo",name:"Demo"},
   })) : []}]}}));
   vi.stubGlobal("fetch", vi.fn()
@@ -790,6 +799,25 @@ it.each([false,true])("grounds an example follow-up in the open draft (repeated 
   expect(recordLookup).not.toHaveBeenCalled();
 });
 
+it("keeps a partial A2 preview retryable without requesting replacement words for an outage", async () => {
+  catalogRpc.mockClear().mockReturnValue({abortSignal:async()=>({data:{revision:1,nextCursor:null,collections:[]},error:null})});
+  recordLookup.mockImplementation(() => ({data:batchRows(["soep"])}));
+  const provider = vi.fn(async () => Response.json({
+    choices:[{message:{tool_calls:[{id:"batch",function:{name:"prepare_collection_addition",
+      arguments:JSON.stringify({terms:["soep","other"],a2Count:2})}}]}}],
+  }));
+  vi.stubGlobal("fetch",provider);
+  try {
+    const response = await POST(new NextRequest("http://localhost/api/library/card-assistant", {method:"POST",
+      body:JSON.stringify({surface:"global",intent:"global-request",languageCode:"nl",interfaceLanguage:"en",
+        question:"Add two Dutch A2 words to my collection",word:"",definition:""})}));
+    expect((await response.json()).collectionAddition.rows).toMatchObject([
+      {term:"soep",status:"found"}, {term:"other",status:"unavailable"},
+    ]);
+    expect(provider).toHaveBeenCalledTimes(1);
+  } finally { recordLookup.mockReset(); }
+});
+
 it.each([5, 10, 100])("preserves all %i input rows across a transient lookup failure and resubmission", async size => {
   const terms = ["soep", "SOEP", "soeplepel", ...Array.from({ length: size - 3 }, (_, i) => "onbekend" + i)];
   catalogRpc.mockClear().mockReturnValue({ abortSignal: async () => ({
@@ -797,7 +825,7 @@ it.each([5, 10, 100])("preserves all %i input rows across a transient lookup fai
   }) });
   let failLadleLookup = true;
   recordLookup.mockImplementation((_name, args) => {
-    if (args.p_query === "soeplepel" && failLadleLookup) throw new Error("temporary lookup failure");
+    return {data:batchRows(args.p_terms).map(row => row.term === "soeplepel" && failLadleLookup ? {...row,candidates:null} : row)};
   });
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({
     choices: [{ message: { tool_calls: [{ id: "batch", function: {
@@ -823,6 +851,7 @@ it.each([5, 10, 100])("preserves all %i input rows across a transient lookup fai
       })));
     }
     expect(catalogRpc.mock.calls.map(([name]) => name)).toEqual(Array(2).fill("read_personal_collection_catalog_v2"));
+    expect(recordLookup).toHaveBeenCalledTimes(2 * Math.ceil((size-1)/20));
   } finally {
     recordLookup.mockReset();
   }

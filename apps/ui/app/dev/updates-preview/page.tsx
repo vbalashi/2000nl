@@ -1,3 +1,4 @@
+import { PreviewLocaleBoundary } from "../PreviewLocaleBoundary";
 import { notFound } from "next/navigation";
 import { UpdatesPreview } from "./preview";
 import { GET } from "@/app/api/app-release/route";
@@ -15,9 +16,8 @@ export default async function Page({
     new Request(`http://localhost/api/app-release?language=${language}`),
   );
   return (
-    <UpdatesPreview
-      release={parseAppRelease(await response.json())}
-      language={language}
-    />
+    <PreviewLocaleBoundary language={language}>
+      <UpdatesPreview release={parseAppRelease(await response.json())} language={language} />
+    </PreviewLocaleBoundary>
   );
 }

@@ -84,7 +84,7 @@ export function ApprovedSettingsDestination(props: SettingsDestinationProps) {
             <>
               <SettingsPanel title={copy.languages}>
                 <SettingsRow title={copy.interfaceLanguage}>
-                  <button type="button" className={s.select} data-onboarding="interface" aria-label={copy.interfaceLanguage}
+                  <button type="button" className={s.select} data-onboarding="interface" disabled={props.languageSaving} aria-label={copy.interfaceLanguage}
                     aria-haspopup="menu" aria-expanded={Boolean(interfaceAnchor)}
                     onClick={event => setInterfaceAnchor(event.currentTarget)}>
                     {interfaceLanguages.find(item => item.code === props.interfaceLanguage)?.name}
@@ -97,6 +97,10 @@ export function ApprovedSettingsDestination(props: SettingsDestinationProps) {
                       onSelect:() => { closeInterfaceMenu(); void props.onInterfaceLanguageChange(item.code); },
                     }))}/>}
                 </SettingsRow>
+                {props.retryLanguageSave && <p role="alert">
+                  {getUiMessages(props.interfaceLanguage).materialPreferences.saveError}{" "}
+                  <button type="button" onClick={props.retryLanguageSave}>{getUiMessages(props.interfaceLanguage).materialPreferences.retry}</button>
+                </p>}
                 <SettingsRow
                   title={<span className={s.helpLabel}>{copy.translationLanguage}<SettingsHelp label={copy.translationLanguage} text={copy.translationAttribution} /></span>}
                 >

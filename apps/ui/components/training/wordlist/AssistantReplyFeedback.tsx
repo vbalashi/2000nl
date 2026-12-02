@@ -7,7 +7,7 @@ import { IconAction } from "@/components/practice/ui/IconAction";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import {
-  assistantFeedbackBodyLimit,
+  serializeAssistantFeedback,
   type AssistantFeedbackExchange,
   type AssistantFeedbackVote,
 } from "@/lib/platform/assistantFeedbackContract";
@@ -58,13 +58,11 @@ export function AssistantReplyFeedback({
     setBusy(true);
     setFailed(false);
     try {
-      const history = details && includeHistory ? getHistory() : undefined;
-      const body = JSON.stringify({
+      const history = details && includeHistory ? getHistory() : [];
+      const body = serializeAssistantFeedback({
         vote, replyRef,
         ...(details ? { comment } : {}),
-        ...(history?.length ? { includeHistory: true, history } : {}),
-      });
-      if (new Blob([body]).size > assistantFeedbackBodyLimit) throw new Error("feedback_failed");
+      }, history);
       const response = await fetch("/api/library/card-assistant/feedback", {
         method: "POST",
         headers: await authenticatedJsonHeaders(),

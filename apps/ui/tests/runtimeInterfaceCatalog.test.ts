@@ -61,6 +61,7 @@ test('reader adopts atomic edits and rollback, retains last good on corruption, 
 });
 test('bootstrap is JSON data and cannot terminate its script element',()=>{
  const {snapshot}=fixture();snapshot.registry.it.name='</script><script>alert(1)</script>\u2028';
+ expect(interfaceSnapshotScript(snapshot)).not.toContain(snapshot.catalogs.en.ui.navigation.library);
  const text=interfaceSnapshotScript(snapshot);expect(text).not.toContain('</script>');expect(text).toContain('\\u003c');expect(text).toContain('\\u2028');
 });
 test('publisher validates review state, preserves revisions and reactivates a previous snapshot without a build',()=>{

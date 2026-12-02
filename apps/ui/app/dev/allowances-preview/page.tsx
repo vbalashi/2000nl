@@ -1,7 +1,8 @@
+import { PreviewLocaleBoundary } from "../PreviewLocaleBoundary";
 import { notFound } from "next/navigation";
 import { AllowancesPreview } from "./preview";
 
 export default function Page() {
   if (process.env.NODE_ENV === "production") notFound();
-  return <AllowancesPreview />;
+  return <PreviewLocaleBoundary language="en"><AllowancesPreview /></PreviewLocaleBoundary>;
 }

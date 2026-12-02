@@ -112,8 +112,11 @@ After the initial deployment of this mechanism, publishing compatible wording or
 an additional language needs no rebuild, container restart or app-version change.
 A normal page reload adopts the published revision. An already open document pins
 its revision: publication never remounts an active card, clears a draft, or changes
-a running training selection. Changing the selected interface language still works
-immediately among the languages available to that document.
+a running training selection. The document carries a small index of locale names, directions and catalog hashes.
+English is the initial JavaScript fallback. The browser requests the selected
+language by revision, verifies its hash and retains the text locally. Switching
+languages fetches its translation for the same revision and preserves the training
+session. The per-locale response is immutable and eligible for browser caching.
 
 `lib/i18n` owns validation, server delivery, startup and compatibility adapters.
 Existing components continue to use the same typed message keys. Locale IDs are
@@ -167,7 +170,7 @@ npm run i18n:publish -- --catalog-dir /path/to/catalog-checkout --out-dir /path/
 
 A valid server rollback wins over a newer browser cache; revisions are content
 hashes, not a counter that could prevent rollback. Never edit an archive in place.
-Retain archives needed for rollback through the operator's normal retention policy.
+Keep revision archives available to open tabs as well as to the rollback workflow.
 Hosted publication and volume provisioning follow the private managed operational
 workflow; this public application change does not itself deploy or change traffic.
 
@@ -176,9 +179,11 @@ message structure and interpolation parameters, and a matching SHA-256 content
 revision. A missing, truncated, incompatible or corrupted file leaves the last
 verified snapshot active in that process, or the bundled fallback on a cold start.
 File reads are bounded to 750 ms and snapshots to 8 MiB, 32 languages and 32 KiB per
-message. The browser validates the bootstrap before mounting preference readers;
-if needed it tries a bounded same-origin read, then a verified compatible local
-copy, then its bundled fallback. The browser retains at most the current and one
+message. The browser validates the index before mounting preference readers. A
+missing index triggers a bounded same-origin read, then a compatible local index
+with its checksum. A matching verified locale can be used offline. If the
+published locale is unavailable, the application tries its bundled language
+chunk and ultimately uses its English fallback. The browser retains at most the current and one
 previous contract cache. Blocked/full browser storage cannot block startup.
 Catalog data is rendered as text; the document bootstrap escapes script delimiters.
 Browser integrity verification uses Web Crypto (HTTPS or localhost); unsupported

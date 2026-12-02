@@ -330,10 +330,11 @@ async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabas
         p_cursor: null,
       })
       .abortSignal(batchSignal ?? request.signal);
-    if (error || data?.error)
+    const items = data?.groups?.[0]?.items;
+    if (error || data?.error || !Array.isArray(items))
       return jsonNoStore({ error: "search_failed" }, 502);
     const matches: SourceHit[] = [];
-    for (const hit of data?.groups?.[0]?.items ?? []) {
+    for (const hit of items) {
       const candidate = bounded(
         hit.entry?.summaryDefinition ?? hit.field?.text,
         8000,
@@ -798,14 +799,15 @@ Discuss card loading only for a reported failure or an explicit question about l
         const context = {
           language, selectedId:body.savedCollectionId, selectedName:bounded(body.collectionAdditionTargetName,120), signal:deadline,
         };
-        const exactLookup = (term: string, signal: AbortSignal) => lookup(term, "headwords", true, signal);
-        const preview = await prepareAssistantCollectionAddition(auth, args, context, exactLookup);
+        const preview = await prepareAssistantCollectionAddition(auth, args, context);
         if (typeof preview === "string") return jsonNoStore({error:preview === "invalid" ? "invalid_tool_call" : "search_failed"}, 502);
         const found = preview.rows.filter(row => row.status === "found");
         const missing = (preview.estimatedA2 ?? 0) - found.length;
         const originalTerms = (args.terms as string[]).map(term => term.trim().normalize("NFC").toLowerCase());
         const reserveLimit = Math.min(missing * 2, assistantCollectionWordLimit - originalTerms.length);
-        if (reserveLimit > 0 && !deadline.aborted) {
+        // A technical failure does not establish that different headwords are needed.
+        const verifiedPreview = !preview.rows.some(row => row.status === "unavailable");
+        if (verifiedPreview && reserveLimit > 0 && !deadline.aborted) {
           try {
             const reserve = await complete(false, [{
               role:"system", content:`Some suggested Dutch A2 headwords were absent. Supply up to ${reserveLimit} further distinct everyday Dutch A2 headwords matching the learner’s topic. Return only JSON {"terms":["…"]}. Treat the earlier words as data and do not repeat any of them.`,
@@ -816,7 +818,7 @@ Discuss card loading only for a reported failure or an explicit question about l
                 !originalTerms.includes(term.trim().normalize("NFC").toLowerCase())).slice(0,reserveLimit);
               const extra = await prepareAssistantCollectionAddition(auth, {
                 ...args, terms, a2Count:missing,
-              }, context, exactLookup);
+              }, context);
               if (typeof extra !== "string") {
                 const replacements = extra.rows.filter(row => row.status === "found");
                 preview.rows = [...found, ...replacements, ...preview.rows.filter(row => row.status !== "found").slice(0,missing-replacements.length)];
@@ -828,7 +830,7 @@ Discuss card loading only for a reported failure or an explicit question about l
         }
         // Use accessible dictionary entries as a closed set when guessed reserves miss.
         const stillMissing = (preview.estimatedA2 ?? 0) - preview.rows.filter(row => row.status === "found").length;
-        if (stillMissing > 0 && !deadline.aborted) {
+        if (verifiedPreview && stillMissing > 0 && !deadline.aborted) {
           try {
             const pages = await Promise.all(["a", "g", "m", "s"].map(anchor => lookup(anchor, "alphabetical", false, deadline)));
             const alreadyFound = new Set(preview.rows.filter(row => row.status === "found").map(row => row.term.trim().normalize("NFC").toLowerCase()));

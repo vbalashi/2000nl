@@ -19,6 +19,8 @@ export type SettingsDestinationProps = {
   secondaryTranslationLanguage?: string | null;
   onSecondaryTranslationLanguageChange?: (language: string | null) => void;
   onThemeChange: (theme: ThemePreference) => void;
+  languageSaving?: boolean;
+  retryLanguageSave?: () => void;
   onInterfaceLanguageChange: (
     language: OnboardingLanguage,
   ) => void | Promise<void>;

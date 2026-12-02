@@ -74,7 +74,10 @@ test('changing accounts immediately clears the prior account and field draft',as
  mocks.fetch.mockReturnValueOnce(new Promise(()=>{}));view.rerender(<CollectionDetailsController {...props} userId="other"/>);expect(screen.queryByText('Maker')).toBeNull();expect(screen.queryByDisplayValue('Private draft')).toBeNull();
 });
 
-test('entering a publication date persists through reading and reopening its field editor',async()=>{
+test('entering a publication date persists through reading and reopening its field editor',async({onTestFinished})=>{
+ vi.useFakeTimers({toFake:['Date']});
+ onTestFinished(()=>{vi.useRealTimers();});
+ vi.setSystemTime(new Date('2026-03-15T12:00:00Z'));
  let stored={...record,source:{...source,publishedOn:null as string|null}};
  mocks.fetch.mockImplementation(async (_url:string,options:RequestInit)=>{
   if(options.method==='POST'){
@@ -86,7 +89,9 @@ test('entering a publication date persists through reading and reopening its fie
  const view=render(<CollectionDetailsController {...props}/>);await screen.findByText('Maker');edit('Publication date');
  fireEvent.click(screen.getByRole('button',{name:'Publication date —'}));
  const year=screen.getByRole('spinbutton',{name:'Year'});fireEvent.change(year,{target:{value:'2020'}});fireEvent.blur(year);
- const month=new Date().getMonth();for(let i=month;i>1;i--)fireEvent.click(screen.getByRole('button',{name:'Previous month'}));if(month===0)fireEvent.click(screen.getByRole('button',{name:'Next month'}));
+ expect(screen.getByRole('grid',{name:'March 2020'})).toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Previous month'}));
+ expect(screen.getByRole('grid',{name:'February 2020'})).toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'Saturday, February 29, 2020'}));
  await screen.findByText('February 29, 2020');
  edit('Publication date');expect(screen.getByRole('button',{name:'Publication date Feb 29, 2020'})).toBeInTheDocument();

@@ -1,5 +1,6 @@
+/** @vitest-environment node */
 import { NextRequest } from "next/server";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GET, POST as ask } from "../app/api/library/card-assistant/route";
 import { POST as dictate } from "../app/api/audio/dictation/route";
 import { withAssistantAllowance } from "@/lib/platform/assistantAccess";
@@ -13,8 +14,13 @@ vi.mock("@/lib/platform/serverSupabase", () => ({
 const operationId = "106e44a5-c2c0-49bd-99d4-60c39d92910e";
 const request = (method = "POST") => new NextRequest("http://localhost/api", { method, headers: { "X-Dilum-Operation-Id": operationId } });
 const user = { id: "fd040de6-d97a-4b4c-ab20-600534e00072", user_metadata: { subscription_tier: "premium" } };
-const identity = (authKind: string) => ({ principal: { authKind }, user, supabase: { rpc } });
+const identity = (authKind: string) => ({ principal: { authKind, userId: user.id }, user, supabase: { rpc } });
 const allowances = { premium: false, manualUntil: null, aiRepliesRemaining: 2, dictationsRemaining: 10, personalMeaningsRemaining: 100 };
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -68,4 +74,67 @@ it("marks a delivered provider result as uncertain if its settlement is unavaila
   const response = await withAssistantAllowance(request(), "ai_reply", async () => Response.json({ message: "Een woord." }));
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ error: "assistant_operation_unconfirmed" });
+});
+
+// DB426 accepts at most 20 distinct terms per call. The duplicate still has a row in the preview.
+const fillerTerms = Array.from({ length: 19 }, (_, i) => "woord" + i);
+const firstChunk = ["soep", ...fillerTerms];
+const lastChunk = ["boek"];
+const terms = ["soep", "SOEP", ...fillerTerms, ...lastChunk];
+const misses = fillerTerms.map(() => "missing");
+const unavailable = fillerTerms.map(() => "unavailable");
+
+it.each([
+  { chunks: ["error", "error"], settled: false, rows: [] },
+  { chunks: ["malformed", "throw"], settled: false, rows: [] },
+  { chunks: ["empty", "empty"], settled: true, rows: ["missing", "duplicate", ...misses, "missing"] },
+  { chunks: ["hit", "error"], settled: true, rows: ["found", "duplicate", ...misses, "unavailable"] },
+  { chunks: ["error", "hit"], settled: true, rows: ["unavailable", "duplicate", ...unavailable, "found"] },
+])("settles a Free collection preview according to its verified chunks ($chunks)", async ({ chunks, settled, rows }) => {
+  vi.stubEnv("OPENAI_API_KEY", "test");
+  vi.stubEnv("AZURE_OPENAI_API_KEY", "");
+  vi.stubEnv("TRANSLATION_PROMPTS_JSON", JSON.stringify({ "personal_card_search_v1.txt": "Select a tool." }));
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    choices: [{ message: { tool_calls: [{ id: "batch", function: {
+      name: "prepare_collection_addition", arguments: JSON.stringify({ terms }),
+    } }] } }],
+  })));
+  rpc.mockImplementation((name: string, args: { p_terms?: string[] }) => {
+    if (name === "read_personal_collection_catalog_v2") {
+      return { abortSignal: async () => ({ data: { revision: 1, nextCursor: null, collections: [] }, error: null }) };
+    }
+    if (name === "assistant_collection_terms_v1" && args.p_terms) {
+      const requested = args.p_terms;
+      const outcome = chunks[requested[0] === firstChunk[0] ? 0 : 1];
+      return { abortSignal: async () => {
+        if (outcome === "error") return { data: null, error: { message: "unavailable" } };
+        if (outcome === "malformed") return { data: null, error: null };
+        if (outcome === "throw") throw new Error("lookup transport");
+        return { data: requested.map((term, index) => ({ term, candidates: outcome === "hit" && index === 0 ? [{
+          entryId: "68100000-0000-4000-8000-000000000001", dictionaryId: "68100000-0000-4000-8000-000000000002",
+          word: term, dictionary: "Demo", definition: "Een definitie.",
+        }] : [] })), error: null };
+      } };
+    }
+    if (name === "reserve_assistant_allowance_v1") return Promise.resolve({ data: { ...allowances, decision: "reserved" } });
+    if (name === "settle_assistant_allowance_v1") return Promise.resolve({ data: true });
+    throw new Error("Unexpected RPC " + name);
+  });
+  const response = await ask(new NextRequest("http://localhost/api/library/card-assistant", {
+    method: "POST", headers: { "X-Dilum-Operation-Id": operationId },
+    body: JSON.stringify({ surface: "global", intent: "global-request", languageCode: "nl", interfaceLanguage: "en",
+      word: "", definition: "", question: "Add these words to my collection: " + terms.join(", ") }),
+  }));
+  expect(rpc.mock.calls.filter(([name]) => name === "assistant_collection_terms_v1")).toEqual(
+    [firstChunk, lastChunk].map(p_terms => ["assistant_collection_terms_v1", { p_user: user.id, p_language: "nl", p_terms }]),
+  );
+  expect(response.status).toBe(settled ? 200 : 502);
+  const result = await response.json();
+  if (settled) expect(result.collectionAddition.rows.map((row: { term: string; status: string }) => [row.term, row.status]))
+    .toEqual(terms.map((term, index) => [term, rows[index]]));
+  else expect(result).toEqual({ error: "search_failed" });
+  expect(rpc.mock.calls.filter(([name]) => name === "reserve_assistant_allowance_v1")).toHaveLength(1);
+  expect(rpc.mock.calls.filter(([name]) => name === "settle_assistant_allowance_v1")).toEqual([
+    ["settle_assistant_allowance_v1", { p_user: user.id, p_feature: "ai_reply", p_operation: operationId, p_success: settled }],
+  ]);
 });

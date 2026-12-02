@@ -25,10 +25,11 @@ import { buildTrainingSenseCardModel, type TrainingSenseCardContent } from "@/co
 import { gateBankGroup, gateFurnitureEntry } from "@/lib/platform/fixtures/senseCardV1GateFixture";
 import { localizedSection } from "@/lib/i18n/catalog";
 import { getStoredOnboardingLanguage, type OnboardingLanguage } from "@/lib/onboardingI18n";
+import { usePreviewLocale } from "../PreviewLocaleBoundary";
 import { getUiMessages } from "@/lib/uiMessages";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
 import { languageDisplayName } from "@/lib/languages/languageDisplayName";
-import { previewLocales, previewSteps, progressLabel, type PreviewCopy, type PreviewStage } from "./content";
+import { getPreviewCopy, previewSteps, progressLabel, type PreviewCopy, type PreviewStage } from "./content";
 import { readPreviewPreferences, resolvePreviewPreferences, savePreviewPreferences, type PreviewPreferences, type PreviewTranslationLanguage } from "./preferences";
 import { JourneyScreens, isLibraryStage, isBuilderStage, isPickerStage, buttonWithText } from "./JourneyScreens";
 import { emptyJourney, readJourney, saveJourney, learnMeaning, type Journey } from "./journeyState";
@@ -68,7 +69,7 @@ export function OnboardingPreview() {
   const [builderCheckpoint, setBuilderCheckpoint] = useState<BuilderCheckpoint | null>(null);
   const [statsEntryId, setStatsEntryId] = useState(gateFurnitureEntry.entryId);
   const [statsOpen, setStatsOpen] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [restored, setRestored] = useState(false);
   const [stage, setStage] = useState<PreviewStage>("interface");
   const [revealed, setRevealed] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -85,8 +86,10 @@ export function OnboardingPreview() {
   const [modalPortal, setModalPortal] = useState<HTMLElement | null>(null);
   const [sessionCompleted, setSessionCompleted] = useState(0);
   const [editingTrainingId, setEditingTrainingId] = useState<string | null>(null);
-  const language = preferences.interfaceLanguage;
-  const copy = previewLocales[language];
+  const loadedLanguage = usePreviewLocale(restored ? preferences.interfaceLanguage : null);
+  const language = loadedLanguage ?? preferences.interfaceLanguage;
+  const ready = loadedLanguage !== null;
+  const copy = getPreviewCopy(language);
   const ui = getUiMessages(language);
   const settingsTour = ["appearance-section", "appearance-choice", "appearance-done", "languages-section", "languages-choice"].includes(stage);
   const catalogStage = stage.startsWith("sharing-");
@@ -110,7 +113,7 @@ export function OnboardingPreview() {
         setSettingsOpen(!checkpoint.running || ["appearance-section","appearance-choice","appearance-done","languages-section","languages-choice"].includes(checkpoint.stage));
       }
     } catch { /* preview remains restartable without storage */ }
-    setReady(true);
+    setRestored(true);
   }, []);
   useEffect(() => {
     if (!ready) return;

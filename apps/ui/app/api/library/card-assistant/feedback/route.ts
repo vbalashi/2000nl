@@ -2,7 +2,7 @@ import { readAssistantAttemptId, readAssistantFailure } from "@/lib/platform/ass
 import { readBoundedJson } from "@/lib/http/readBoundedJson";
 import { consumeAudioRateLimit } from "@/lib/audio/audioRateLimit";
 import {
-  assistantFeedbackAnswerLimit, assistantFeedbackBodyLimit, assistantFeedbackQuestionLimit, assistantFeedbackReasons,
+  assistantFeedbackAnswerLimit, assistantFeedbackBodyLimit, assistantFeedbackExcerpt, assistantFeedbackQuestionLimit, assistantFeedbackReasons,
   assistantFeedbackSourcesLimit, assistantFeedbackSourceTextLimit, type AssistantFeedbackSource,
 } from "@/lib/platform/assistantFeedbackContract";
 import { readAssistantFeedbackRef } from "@/lib/platform/assistantFeedbackRef";
@@ -36,7 +36,9 @@ function readHistory(value: unknown) {
   if (!Array.isArray(value) || !value.length) return null;
   const exchanges = [];
   for (const exchange of value) {
-    const question = text(exchange?.question, assistantFeedbackQuestionLimit);
+    // Older clients attach the original global-chat question, including long subtitle pastes.
+    const question = typeof exchange?.question === "string"
+      ? assistantFeedbackExcerpt(exchange.question.trim(), assistantFeedbackQuestionLimit) : null;
     const answer = text(exchange?.answer, assistantFeedbackAnswerLimit);
     if (!question) return null;
     const intent = text(exchange?.intent, 80);

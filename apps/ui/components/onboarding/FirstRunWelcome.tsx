@@ -10,10 +10,21 @@ import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { getUiMessages } from "@/lib/uiMessages";
 import styles from "./learningLanguageWelcome.module.css";
 
-export function FirstRunWelcome({ language, onContinue, onManageLanguages }: {
+export function firstRunMaterialState(
+  account: { status: "loading" | "ready" | "error"; catalog: { code: string; hasTrainingEligibleLists: boolean }[] } | null,
+  code: string,
+) {
+  if (!account || account.status === "error") return "error";
+  if (account.status === "loading") return "loading";
+  return account.catalog.some(item => item.code === code && item.hasTrainingEligibleLists) ? "available" : "empty";
+}
+
+export function FirstRunWelcome({ language, material, onContinue, onManageLanguages, onRetry }: {
   language: OnboardingLanguage;
-  onContinue: () => void;
-  onManageLanguages?: () => void;
+  material: ReturnType<typeof firstRunMaterialState>;
+  onContinue: (destination: "training" | "library") => void;
+  onManageLanguages: () => void;
+  onRetry: () => void;
 }) {
   const title = useId();
   const description = useId();
@@ -26,13 +37,20 @@ export function FirstRunWelcome({ language, onContinue, onManageLanguages }: {
       <div className={styles.content}>
         <header className={styles.header}>
           <h2 id={title}>{copy.welcomeTitle}</h2>
-          <p id={description}>{onManageLanguages ? copy.noStarterBody : copy.welcomeBody}</p>
+          <p id={description} aria-live="polite">{material === "loading" ? messages.materialPreferences.loading :
+            material === "error" ? messages.materialPreferences.loadError :
+            material === "empty" ? copy.noStarterBody : copy.welcomeBody}</p>
         </header>
-        <ActionButton variant="primary" onClick={onContinue}>
-          {onManageLanguages ? messages.navigation.library : copy.continue}
-        </ActionButton>
-        {onManageLanguages && <ActionButton onClick={onManageLanguages}>{messages.settings.learningLanguages}</ActionButton>}
-        {onManageLanguages && <LearningLanguagesHelp language={language} />}
+        {material === "error" ? (
+          <ActionButton variant="primary" onClick={onRetry}>{messages.materialPreferences.retry}</ActionButton>
+        ) : (
+          <ActionButton variant="primary" disabled={material === "loading"}
+            onClick={() => onContinue(material === "empty" ? "library" : "training")}>
+            {material === "empty" ? messages.navigation.library : copy.continue}
+          </ActionButton>
+        )}
+        {material === "empty" && <ActionButton onClick={onManageLanguages}>{messages.settings.learningLanguages}</ActionButton>}
+        {material === "empty" && <LearningLanguagesHelp language={language} />}
       </div>
     </DialogSurface>
   );

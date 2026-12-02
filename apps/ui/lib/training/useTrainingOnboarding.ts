@@ -1,14 +1,13 @@
+import { ensureInterfaceLanguage } from "@/lib/i18n/clientSnapshot";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EventData } from "react-joyride";
 import { STATUS } from "react-joyride";
-import { trainingDebug } from "@/lib/trainingDebug";
 import {
   isOnboardingLanguage,
   setOnboardingLanguage,
   type OnboardingLanguage,
 } from "@/lib/onboardingI18n";
-import type { UserPreferences } from "@/lib/trainingService";
-import { updateUserPreferences } from "../trainingService";
+import { saveOnboardingPreferences, type UserPreferences } from "./preferencesService";
 
 export function useTrainingOnboarding(params: {
   userId?: string;
@@ -19,147 +18,96 @@ export function useTrainingOnboarding(params: {
   const [runTour, setRunTour] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [showLanguageSelection, setShowLanguageSelection] = useState(false);
-  const [onboardingLang, setOnboardingLang] =
-    useState<OnboardingLanguage>(interfaceLanguage);
-  const [onboardingCompleted, setOnboardingCompleted] = useState(
-    Boolean(preferences.onboardingCompleted),
-  );
-  const preferencesRef = useRef<UserPreferences["preferences"]>(preferences);
-  const initializedUserRef = useRef<string | undefined>();
+  const [onboardingLang, setOnboardingLang] = useState<OnboardingLanguage>(interfaceLanguage);
+  const [onboardingCompleted, setOnboardingCompleted] = useState(Boolean(preferences.onboardingCompleted));
+  const [languageSaving, setLanguageSaving] = useState(false);
+  const [failedLanguage, setFailedLanguage] = useState<{ lang: string; detected: boolean; startTour: boolean }>();
+  const initializedUserRef = useRef<string>();
+  const languageRequest = useRef(0);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
-  const updateOnboardingPreferences = useCallback(
-    async (patch: Record<string, any>) => {
-      if (!userId) return;
-      const preferences = {
-        ...preferencesRef.current,
-        ...patch,
-      };
-      preferencesRef.current = preferences;
-      await updateUserPreferences({ userId, preferences });
-    },
-    [userId],
-  );
+  const setOnboardingLanguageChoice = useCallback((lang: OnboardingLanguage) => {
+    setOnboardingLang(lang);
+    setOnboardingLanguage(lang);
+  }, []);
+
+  const persistLanguage = useCallback(async (lang: OnboardingLanguage, detected = false, startTour = false) => {
+    const request = ++languageRequest.current;
+    setLanguageSaving(true);
+    setFailedLanguage(undefined);
+    try {
+      await ensureInterfaceLanguage(lang);
+      if (!mounted.current || request !== languageRequest.current) return false;
+      const saved = userId ? await saveOnboardingPreferences(userId, { language: lang, detected }) : lang;
+      if (!mounted.current || request !== languageRequest.current) return false;
+      const effective = isOnboardingLanguage(saved) ? saved : lang;
+      if (effective !== lang) {
+        await ensureInterfaceLanguage(effective);
+        if (!mounted.current || request !== languageRequest.current) return false;
+      }
+      setOnboardingLanguageChoice(effective);
+      if (startTour) {
+        setShowLanguageSelection(false);
+        setRunTour(true);
+      }
+      return true;
+    } catch {
+      if (mounted.current && request === languageRequest.current) setFailedLanguage({ lang, detected, startTour });
+      return false;
+    } finally {
+      if (mounted.current && request === languageRequest.current) setLanguageSaving(false);
+    }
+  }, [setOnboardingLanguageChoice, userId]);
 
   useEffect(() => {
-    if (!userId) return;
-    if (initializedUserRef.current === userId) return;
+    if (!userId || initializedUserRef.current === userId) return;
     initializedUserRef.current = userId;
-
-    const savedLanguage = preferences.onboardingLanguage;
-    if (isOnboardingLanguage(savedLanguage)) {
-      setOnboardingLang(savedLanguage);
-      setOnboardingLanguage(savedLanguage);
-      return;
+    if (isOnboardingLanguage(preferences.onboardingLanguage)) {
+      setOnboardingLanguageChoice(preferences.onboardingLanguage);
+    } else {
+      setOnboardingLanguageChoice(interfaceLanguage);
+      void persistLanguage(interfaceLanguage, true);
     }
-
-    setOnboardingLang(interfaceLanguage);
-    setOnboardingLanguage(interfaceLanguage);
-    void updateOnboardingPreferences({
-      onboardingLanguage: interfaceLanguage,
-    }).catch((e) => {
-      console.error("[Onboarding] Failed to save detected language:", e);
-    });
-  }, [
-    interfaceLanguage,
-    preferences.onboardingLanguage,
-    updateOnboardingPreferences,
-    userId,
-  ]);
+  }, [interfaceLanguage, persistLanguage, preferences.onboardingLanguage, setOnboardingLanguageChoice, userId]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-
-    const updateDarkMode = () => {
-      setIsDarkMode(document.documentElement.classList.contains("dark"));
-    };
-
+    const updateDarkMode = () => setIsDarkMode(document.documentElement.classList.contains("dark"));
     updateDarkMode();
-
     const observer = new MutationObserver(updateDarkMode);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class"],
-    });
-
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     return () => observer.disconnect();
   }, []);
 
-  const setOnboardingLanguageChoice = useCallback(
-    (lang: OnboardingLanguage) => {
-      setOnboardingLang(lang);
-      setOnboardingLanguage(lang);
-    },
-    [],
-  );
-
-  const saveOnboardingLanguageChoice = useCallback(
-    async (lang: OnboardingLanguage) => {
-      setOnboardingLanguageChoice(lang);
-
-      if (userId) {
-        try {
-          await updateOnboardingPreferences({
-            onboardingLanguage: lang,
-          });
-        } catch (e) {
-          console.error("[Onboarding] Failed to save language:", e);
-        }
-      }
-    },
-    [setOnboardingLanguageChoice, updateOnboardingPreferences, userId],
-  );
-
-  const handleLanguageSelect = useCallback(
-    async (lang: OnboardingLanguage) => {
-      await saveOnboardingLanguageChoice(lang);
-      setShowLanguageSelection(false);
-
-      setRunTour(true);
-    },
-    [saveOnboardingLanguageChoice],
-  );
-
-  const startOnboarding = useCallback(() => {
+  const saveOnboardingLanguageChoice = async (lang: OnboardingLanguage) => { await persistLanguage(lang); };
+  const retryLanguageSave = failedLanguage
+    ? () => { void persistLanguage(failedLanguage.lang, failedLanguage.detected, failedLanguage.startTour); } : undefined;
+  const handleLanguageSelect = async (lang: OnboardingLanguage) => {
+    await persistLanguage(lang, false, true);
+  };
+  const startOnboarding = async () => {
+    if (userId) await saveOnboardingPreferences(userId, { completed: false });
     setOnboardingCompleted(false);
-
-    if (userId) {
-      void updateOnboardingPreferences({
-        onboardingCompleted: false,
-      }).catch((e) => {
-        console.error("[Onboarding] Failed to reset completion:", e);
-      });
-    }
-
     setRunTour(true);
-  }, [updateOnboardingPreferences, userId]);
-
-  const completeOnboarding = useCallback(async () => {
-    setRunTour(false);
+  };
+  const completeOnboarding = async () => {
+    if (userId) await saveOnboardingPreferences(userId, { completed: true });
     setOnboardingCompleted(true);
-    if (!userId) return;
-    try {
-      await updateOnboardingPreferences({onboardingCompleted:true});
-      trainingDebug.log("[Onboarding] Marked as completed in DB");
-    } catch (e) { console.error("[Onboarding] Failed to save completion:",e); }
-  },[updateOnboardingPreferences,userId]);
-
-  const handleJoyrideCallback = useCallback(async (data:EventData) => {
-    if(data.status===STATUS.FINISHED) await completeOnboarding();
-    else if(data.status===STATUS.SKIPPED) setRunTour(false);
-  },[completeOnboarding]);
+    setRunTour(false);
+  };
+  const handleJoyrideCallback = async (data: EventData) => {
+    if (data.status === STATUS.FINISHED) await completeOnboarding();
+    else if (data.status === STATUS.SKIPPED) setRunTour(false);
+  };
 
   return {
-    completeOnboarding,
-    handleJoyrideCallback,
-    handleLanguageSelect,
-    isDarkMode,
-    onboardingCompleted,
-    onboardingLang,
-    runTour,
-    saveOnboardingLanguageChoice,
-    setOnboardingLanguageChoice,
-    setShowLanguageSelection,
-    showLanguageSelection,
-    startOnboarding,
+    completeOnboarding, handleJoyrideCallback, handleLanguageSelect, isDarkMode,
+    languageSaving, retryLanguageSave, onboardingCompleted, onboardingLang, runTour,
+    saveOnboardingLanguageChoice, setOnboardingLanguageChoice, setShowLanguageSelection,
+    showLanguageSelection, startOnboarding,
   };
 }

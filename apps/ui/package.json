@@ -5,6 +5,9 @@
   "engines": {
     "node": ">=20"
   },
+  "browser": {
+    "./lib/i18n/bundledCatalogs.ts": "./lib/i18n/bundledEnglish.ts"
+  },
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0",
     "build": "node scripts/next-build-with-metadata.js",
@@ -42,11 +45,10 @@
     "@google-cloud/text-to-speech": "^6.4.0",
     "@supabase/ssr": "0.8.0",
     "@supabase/supabase-js": "^2.45.0",
-    "clsx": "^1.2.1",
-    "html-encoding-sniffer": "4.0.0",
     "country-flag-icons": "1.6.13",
+    "html-encoding-sniffer": "4.0.0",
     "lucide-react": "^1.31.0",
-    "next": "15.5.28",
+    "next": "15.5.29",
     "nodemailer": "10.5.0",
     "parse5": "7.3.0",
     "react": "^18.3.1",
@@ -56,7 +58,6 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.41.0",
-    "@radix-ui/themes": "3.1.6",
     "@testing-library/jest-dom": "^6.0.0",
     "@testing-library/react": "^14.0.0",
     "@testing-library/user-event": "^14.5.9",

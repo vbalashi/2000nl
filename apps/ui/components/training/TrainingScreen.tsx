@@ -26,7 +26,7 @@ import { applyResolvedTheme } from "@/lib/preferences/resolvedTheme";
 import {TrainingStartupGate} from "./pilot/TrainingStartupGate";
 import practiceTheme from "@/components/practice/ui/practiceTheme.module.css";
 import { LearningLanguageWelcome } from "@/components/onboarding/LearningLanguageWelcome";
-import { FirstRunWelcome } from "@/components/onboarding/FirstRunWelcome";
+import { FirstRunWelcome, firstRunMaterialState } from "@/components/onboarding/FirstRunWelcome";
 import { TrainingQuestionFeatureProvider, useLearnerConfiguration } from "@/lib/preferences/learnerConfiguration";
 import { AccountMaterialProvider, useAccountMaterial } from "@/components/practice/material/AccountMaterialProvider";
 import { AccountPresentationReady } from "@/components/practice/ui/AccountPresentationReady";
@@ -632,7 +632,10 @@ function TrainingScreenContent({
 
   const {
     completeOnboarding,
+    onboardingCompleted,
     onboardingLang,
+    languageSaving,
+    retryLanguageSave,
     saveOnboardingLanguageChoice,
     showLanguageSelection,
   } = useTrainingOnboarding({
@@ -2371,8 +2374,8 @@ function TrainingScreenContent({
     }
   }, [premiumOpen]);
 
-  const finishCoreOnboarding = () => {
-    void completeOnboarding();
+  const finishCoreOnboarding = async () => {
+    await completeOnboarding();
     if (initialPreferences.preferences.onboardingCompleted || sawOnboardingOffer.current) return false;
     sawOnboardingOffer.current = true;
     setPremiumEntry("checking");
@@ -2399,9 +2402,9 @@ function TrainingScreenContent({
     setOnboardingSection("languages");
     onRequestDestination("settings");
   };
-  const firstRunAvailable = !initialPreferences.preferences.onboardingCompleted &&
+  const firstRunAvailable = !onboardingCompleted &&
     sessionResumeResolved && !invitationCode && !hasResumableSession && !runSelection &&
-    !navigationBlocked && !wordId && accountMaterial?.status !== "loading";
+    !navigationBlocked && !wordId;
   const trainingEntry = presentedCard?.group.entries.find(entry => entry.kind === "sense-card" && entry.entryId === presentedCard.entry.entryId);
   const trainingContext = visibleDestination === "training" && presentedCard?.userId === user.id &&
     presentedCard && (presentedCard.sessionId ?? null) === (specializedSessionId ?? trainingSessionId ?? null) &&
@@ -2449,13 +2452,11 @@ function TrainingScreenContent({
   }, [accountMaterial?.status, destination, firstRunConfirmation, handleTrainingLanguageChange,
     hasResumableSession, languageChoices, learningLanguages, navigationBlocked, openTrainingEditor,
     runSelection, sessionResumeResolved, setupTrainingLanguage, trainingPilot.surface]);
-  const hasTrainingMaterial = (code: string) => accountMaterial?.status === "ready" &&
-    accountMaterial.catalog.some(item => item.code === code && item.hasTrainingEligibleLists);
   return (
     <TrainingQuestionFeatureProvider value={learnerConfiguration.trainingQuestionReminder}>
     <OnboardingProvider key={user.id} userId={user.id} language={onboardingLang}
       autoStart={learnerConfiguration.ready && !languageChoices && !firstRunConfirmation && firstRunAvailable &&
-        trainingStartupVisible && hasTrainingMaterial(currentTrainingLanguage)}
+        trainingStartupVisible && firstRunMaterialState(accountMaterial, currentTrainingLanguage) === "available"}
       port={{prepare:prepareOnboarding,pause:pauseOnboarding,canNavigate:!navigationBlocked&&!navigationGuardBlocked,destination,isPrepared:(topic,step)=>destination===onboardingDestination(topic,step),interrupted:(topic,step)=>destination==='settings'&&onboardingDestination(topic,step)!=='settings',completeCore:finishCoreOnboarding,enter:(topic,step)=>{if(topic==='appearance'&&step===1){setOpenTrainingEditor(false);trainingPilot.returnToToday();onRequestDestination('training');}}}}>
     <CollectionSelectionContext.Provider value={{userId:user.id,languageCode:currentTrainingLanguage,onTrainingResolved:(ids,rows)=>rememberTrainingReferences(ids,rows.map(row=>({id:row.id,name:row.name,type:'user',ownership:row.ownership,item_count:row.availableItemCount,available_item_count:row.availableItemCount})))}}>
     <CardTranslationLanguagesProvider ownerId={user.id} primary={translationLang} secondary={secondaryTranslationLang}>
@@ -2902,6 +2903,7 @@ function TrainingScreenContent({
         translationLanguage={translationLang}
         onThemeChange={setTheme}
         onInterfaceLanguageChange={saveOnboardingLanguageChoice}
+          languageSaving={languageSaving} retryLanguageSave={retryLanguageSave}
         onTranslationLanguageChange={setTranslationLang}
         onSectionChange={section => {
           if (section !== "feedback") setFeedbackDraft(undefined);
@@ -2929,6 +2931,7 @@ function TrainingScreenContent({
       {languageChoices && firstRunAvailable && (
         <LearningLanguageWelcome language={onboardingLang} options={languageChoices} onRetry={learnerConfiguration.retry}
           onInterfaceLanguageChange={saveOnboardingLanguageChoice}
+          languageSaving={languageSaving} retryLanguageSave={retryLanguageSave}
           onConfirm={async (codes, addedCodes) => {
             const primary = codes[0];
             const confirmation = { owner: user.id, code: primary };
@@ -2948,14 +2951,14 @@ function TrainingScreenContent({
           }} />
       )}
       {firstRunConfirmation?.status === "welcoming" && (
-        <FirstRunWelcome language={onboardingLang} onManageLanguages={accountMaterial?.status === "ready" &&
-          !hasTrainingMaterial(firstRunConfirmation.code) ? () => {
+        <FirstRunWelcome language={onboardingLang} material={firstRunMaterialState(accountMaterial, firstRunConfirmation.code)}
+          onRetry={() => accountMaterial?.reload()} onManageLanguages={() => {
             setLanguageConfirmation(undefined);
             openLearningLanguages();
-          } : undefined} onContinue={() => {
-          setLanguageConfirmation(undefined);
-          if (!hasTrainingMaterial(firstRunConfirmation.code)) onRequestDestination("library");
-        }} />
+          }} onContinue={nextDestination => {
+            setLanguageConfirmation(undefined);
+            onRequestDestination(nextDestination);
+          }} />
       )}
     </CardTranslationLanguagesProvider>
     </CollectionSelectionContext.Provider>
