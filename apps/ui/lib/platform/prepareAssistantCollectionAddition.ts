@@ -61,14 +61,16 @@ export async function prepareAssistantCollectionAddition(
 
   const {data, error} = await catalog;
   const page = !error && parsePersonalCatalogPage(data, limit, ownership);
-  if (!page) return "unavailable";
+  if (!page || !pending.some(row => row.status === "found" || row.status === "missing")) return "unavailable";
   const exact = query ? page.collections.filter(collection => normalize(collection.name) === normalize(query)) : [];
   const pinned = !explicit && copyUuid(context.selectedId) && page.collections.find(collection => collection.id === context.selectedId);
   const matches = pinned ? [pinned] : exact.length ? exact : page.collections;
   const selected = (pinned || (matches.length === 1 && matches[0])) || undefined;
   // Generated reserve words are useful only when the earlier candidates did not resolve.
   const found = estimate ? rows.filter(row => row.status === "found").slice(0,estimate) : [];
-  const displayed = estimate ? [...found, ...rows.filter(row => row.status !== "found").slice(0,estimate-found.length)] : rows;
+  const displayed = estimate
+    ? [...found, ...rows.filter(row => row.status === "missing"), ...rows.filter(row => row.status === "unavailable")].slice(0,estimate)
+    : rows;
   return {
     collections:matches.map(({id,name,ownership,itemCount}) => ({id,name,ownership,itemCount})),
     selectedCollectionId:selected?.ownership === "owned" ? selected.id : undefined,

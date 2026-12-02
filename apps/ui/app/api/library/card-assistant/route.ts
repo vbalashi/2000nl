@@ -330,10 +330,11 @@ async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabas
         p_cursor: null,
       })
       .abortSignal(batchSignal ?? request.signal);
-    if (error || data?.error)
+    const items = data?.groups?.[0]?.items;
+    if (error || data?.error || !Array.isArray(items))
       return jsonNoStore({ error: "search_failed" }, 502);
     const matches: SourceHit[] = [];
-    for (const hit of data?.groups?.[0]?.items ?? []) {
+    for (const hit of items) {
       const candidate = bounded(
         hit.entry?.summaryDefinition ?? hit.field?.text,
         8000,

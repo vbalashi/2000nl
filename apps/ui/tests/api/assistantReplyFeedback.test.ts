@@ -1,6 +1,7 @@
 /** @vitest-environment node */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/library/card-assistant/feedback/route";
+import { assistantFeedbackBodyLimit, assistantFeedbackQuestionLimit, serializeAssistantFeedback } from "@/lib/platform/assistantFeedbackContract";
 import { issueAssistantFeedbackRef } from "@/lib/platform/assistantFeedbackRef";
 
 const { upsert } = vi.hoisted(() => ({ upsert: vi.fn() }));
@@ -36,6 +37,36 @@ const history = [
   { question: "Which word fits?", answer: "Wandlamp." },
   { question: "Is this also a sconce?", answer: "Yes, it can be." },
 ];
+
+it.each([1501, 6000, 128000])("saves the comment and a bounded excerpt for a %i-character question", async length => {
+  const ref = issueAssistantFeedbackRef("account", "search", "nl")!;
+  const prefix = length === 128000 ? "WEBVTT\n\n00:01.000 --> 00:04.000\n" : "Explain: ";
+  const question = prefix.padEnd(1498, "a") + "🍲" + "b".repeat(length - 1500);
+  const exchanges = [{ question, answer: "Ready." }];
+  const comment = "The words were useful.";
+  const projected = JSON.parse(serializeAssistantFeedback({ vote: "down", replyRef: ref, comment }, exchanges));
+  const excerpt = projected.history[0].question;
+  expect(excerpt).toBe(question.slice(0, 1498) + "…");
+  expect(excerpt.length).toBeLessThanOrEqual(assistantFeedbackQuestionLimit);
+  for (const attached of [projected.history, exchanges]) {
+    expect((await feedback(ref, { comment, includeHistory: true, history: attached })).status).toBe(200);
+    expect(upsert).toHaveBeenLastCalledWith(expect.objectContaining({
+      comment, chat_history: [{ question: excerpt, answer: "Ready." }],
+    }), { onConflict: "reply_id" });
+  }
+});
+
+it("keeps the complete comment and recent exchanges when the conversation exceeds the UTF-8 envelope", () => {
+  const exchanges = Array.from({ length: 250 }, (_, index) => ({ question: String(index), answer: "🍲".repeat(3000) }));
+  const comment = "🍲".repeat(500);
+  const serialized = serializeAssistantFeedback({ vote: "down", replyRef: "ref", comment }, exchanges);
+  expect(Buffer.byteLength(serialized)).toBeLessThanOrEqual(assistantFeedbackBodyLimit);
+  const attached = JSON.parse(serialized);
+  expect(attached.comment).toBe(comment);
+  expect(attached.history.length).toBeGreaterThan(0);
+  expect(attached.history.length).toBeLessThan(exchanges.length);
+  expect(attached.history).toEqual(exchanges.slice(-attached.history.length));
+});
 
 it.each([{}, { includeHistory: "true" }])("drops chat history without boolean opt-in (%j)", async flags => {
   const ref = issueAssistantFeedbackRef("account", "search", "nl");
