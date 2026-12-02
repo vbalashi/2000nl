@@ -1,4 +1,6 @@
 import React from "react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { createHash, webcrypto } from "node:crypto";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -63,4 +65,29 @@ it("loads literal labels for visible content and follows the current language wh
   expect(requests.map(url => [url.searchParams.get("locale"), url.searchParams.get("revision")])).toEqual([
     ["ru", revision], ["nl", revision],
   ]);
+});
+
+it("hydrates the same literal text with a full server catalog and an English-only browser", async () => {
+  const article = (visible: boolean) => <ArticleTranslation interfaceLanguage="en" language="ru"
+    text="Приносит пользу" literalText="Приносит выгоду" visible={visible} />;
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(article(false));
+  const serverLiteral = container.querySelector("[data-literal-translation]");
+  expect(serverLiteral).toHaveTextContent("Приносит выгоду");
+  installInterfaceSnapshot({ ...bundledInterfaceSnapshot, catalogs: { en: bundledInterfaceSnapshot.catalogs.en } });
+  const onRecoverableError = vi.fn();
+  const root = hydrateRoot(container, article(false), { onRecoverableError });
+  try {
+    await act(async () => {});
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(container.querySelector("[data-literal-translation]")).toBe(serverLiteral);
+    expect(serverLiteral?.textContent).toBe("(Приносит выгоду)");
+    await act(async () => {
+      installInterfaceSnapshot(bundledInterfaceSnapshot);
+      root.render(article(true));
+    });
+    expect(serverLiteral).toHaveTextContent("(буквально: Приносит выгоду)");
+  } finally {
+    await act(async () => root.unmount());
+  }
 });

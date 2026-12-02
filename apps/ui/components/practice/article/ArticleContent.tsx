@@ -46,8 +46,9 @@ type ArticleTranslationProps = {
 };
 
 function LiteralTranslation({ text, language, visible }: { text: string; language: string; visible: boolean }) {
-  const readLabel = () => getInterfaceSnapshot().catalogs[language]?.ui.article.literally;
-  const label = React.useSyncExternalStore(subscribeInterfaceSnapshot, readLabel, readLabel);
+  const readLabel = (): string | undefined => getInterfaceSnapshot().catalogs[language]?.ui.article.literally;
+  // The server can have more languages than the browser has at hydration.
+  const label = React.useSyncExternalStore(subscribeInterfaceSnapshot, readLabel, () => undefined);
   React.useEffect(() => {
     if (visible && !label) void ensureInterfaceLanguage(language);
   }, [visible, language, label]);
