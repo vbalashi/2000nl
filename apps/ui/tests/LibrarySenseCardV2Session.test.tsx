@@ -237,10 +237,13 @@ describe("LibrarySenseCardV2Session", () => {
     expect(performAction).not.toHaveBeenCalled();
   });
   test("completion refresh failure exposes retry instead of permanent loading", async () => {
-    fetchGroup.mockResolvedValueOnce(multiSenseBankGroup).mockRejectedValueOnce(new Error("offline")).mockResolvedValue(multiSenseBankGroup);
+    const initial = deferred<PlatformHeadwordGroupV2>();
+    fetchGroup.mockReturnValueOnce(initial.promise).mockRejectedValueOnce(new Error("offline")).mockResolvedValue(multiSenseBankGroup);
     render(<LibrarySenseCardV2Session entryId={financeEntry.entryId} headword="bank" contentLanguageCode="nl" translationTargetLanguageCode="en" interfaceLanguage="en" />);
-    await screen.findByTestId("library-sense-card-group");
-    act(() => publishDictionaryTranslationReady({entryId:financeEntry.entryId,targetLanguageCode:"en"}));
+    await act(async () => initial.resolve(multiSenseBankGroup));
+    expect(screen.getByTestId("library-sense-card-group")).toBeInTheDocument();
+    await act(async () => publishDictionaryTranslationReady({entryId:financeEntry.entryId,targetLanguageCode:"en"}));
+    expect(fetchGroup).toHaveBeenCalledTimes(2);
     fireEvent.click(await screen.findByRole("button", {name:"Retry"}));
     await waitFor(() => expect(fetchGroup).toHaveBeenCalledTimes(3));
     await waitFor(() => expect(screen.queryByRole("button", {name:"Retry"})).not.toBeInTheDocument());
