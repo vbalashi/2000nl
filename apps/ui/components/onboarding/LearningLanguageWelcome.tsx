@@ -41,11 +41,13 @@ function LanguageFlag({ code }: { code: string }) {
     : <Globe className={styles.globe} aria-hidden="true" />;
 }
 
-export function LearningLanguageWelcome({ language, options, onConfirm, onRetry, onInterfaceLanguageChange }: {
+export function LearningLanguageWelcome({ language, options, onConfirm, onRetry, onInterfaceLanguageChange, languageSaving, retryLanguageSave }: {
   language: OnboardingLanguage;
   options: LearningLanguageChoice[];
   onConfirm: (codes: string[], addedCodes: string[]) => Promise<void>;
   onRetry: () => void;
+  languageSaving?: boolean;
+  retryLanguageSave?: () => void;
   onInterfaceLanguageChange?: (language: OnboardingLanguage) => void;
 }) {
   const messages = getUiMessages(language);
@@ -91,7 +93,7 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onRetry,
       {onInterfaceLanguageChange && <div className={styles.interfaceLanguage}>
         <span>{messages.settings.interfaceLanguage}</span>
         <button type="button" className={styles.interfaceButton} aria-label={messages.settings.interfaceLanguage}
-          aria-haspopup="menu" aria-expanded={Boolean(interfaceAnchor)} disabled={saving}
+          aria-haspopup="menu" aria-expanded={Boolean(interfaceAnchor)} disabled={saving || languageSaving}
           onClick={event => setInterfaceAnchor(interfaceAnchor ? undefined : event.currentTarget)}>
           {interfaceLanguages.find(item => item.code === language)?.name}
           <ChevronDown size={15} aria-hidden="true" />
@@ -104,6 +106,9 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onRetry,
             onSelect: () => { setInterfaceAnchor(undefined); onInterfaceLanguageChange(item.code); },
           }))} />}
       </div>}
+      {retryLanguageSave && <p role="alert">{messages.materialPreferences.saveError}{" "}
+        <button type="button" onClick={retryLanguageSave}>{messages.materialPreferences.retry}</button>
+      </p>}
       {options.length === 0 ? (
         <div className={styles.content}>
           <h2 id={title}>{copy.title}</h2>

@@ -143,6 +143,8 @@ function AccountMaterialSession({
         catalog,
         reload: () => {
           setSaveStatus("idle");
+          // An explicit refresh after language selection invalidates the previous catalog.
+          if (!pending.current) setStatus("loading");
           void load();
         },
         change,

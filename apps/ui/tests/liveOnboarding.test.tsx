@@ -4,7 +4,10 @@ import {beforeEach,expect,test,vi} from 'vitest';
 import {parseTourRecord,tourStorageKey,tourFlows,tourCopy,topics,pausePoint} from '@/lib/onboarding/model';
 import {OnboardingProvider,OnboardingSettings,useOnboardingQueryLocked} from '@/components/onboarding/Onboarding';
 import {ONBOARDING_SIGNAL,signalOnboarding} from '@/lib/onboarding/signals';
-vi.mock('react-joyride',()=>({Joyride:()=>null}));
+vi.mock('react-joyride',()=>({
+ Joyride:({tooltipComponent:Tooltip,steps}: {tooltipComponent:React.ComponentType<any>;steps:unknown[]}) =>
+  <Tooltip step={steps[0]} tooltipProps={{}}/>,
+}));
 const port={prepare:vi.fn(),pause:vi.fn(),completeCore:vi.fn()};
 const record={version:1 as const,topic:'collections' as const,step:3,status:'paused' as const,coreCompleted:true};
 beforeEach(()=>{localStorage.clear();vi.clearAllMocks();});
@@ -87,4 +90,27 @@ test('resume waits for guarded navigation and pauses if the learner leaves for s
  await waitFor(()=>expect(screen.getByTestId('locked')).toHaveTextContent('true'));
  destination='settings';act(()=>rerenderHost());
  await waitFor(()=>expect(screen.getByTestId('locked')).toHaveTextContent('false'));
+});
+
+test('the last core step stays resumable until the account confirms completion, then pauses once', async () => {
+ const saved = () => parseTourRecord(localStorage.getItem(tourStorageKey('new')));
+ port.completeCore.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(false);
+ const host = render(<OnboardingProvider userId="new" autoStart language="en" port={port}>
+  <div data-app-frame data-testid="host"/><OnboardingSettings collections sharing/>
+ </OnboardingProvider>);
+ const target = host.getByTestId('host');
+ vi.spyOn(target, 'getClientRects').mockReturnValue([target.getBoundingClientRect()] as unknown as DOMRectList);
+ target.scrollIntoView = vi.fn();
+ for (const [index, step] of tourFlows.core.slice(0, -1).entries()) {
+  await waitFor(() => expect(saved()).toMatchObject({ step: index, status: 'running' }));
+  act(() => window.dispatchEvent(new CustomEvent(ONBOARDING_SIGNAL, { detail: step.next })));
+ }
+ fireEvent.click(await screen.findByRole('button', { name: tourCopy.en.done }));
+ expect(await screen.findByRole('alert')).toHaveTextContent('Try again');
+ expect(saved()).toMatchObject({ status: 'running', coreCompleted: false });
+ expect(port.pause).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+ await waitFor(() => expect(saved()).toMatchObject({ status: 'complete', coreCompleted: true }));
+ expect(port.completeCore).toHaveBeenCalledTimes(2);
+ expect(port.pause).toHaveBeenCalledOnce();
 });

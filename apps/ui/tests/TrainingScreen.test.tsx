@@ -4987,7 +4987,14 @@ test.each([
   learnerConfigFixture.choices = [{ code: "nl", paused: false }, { code: "en", paused: true }];
   const dutchCatalog = defaultAvailableLearningLanguages.filter(item => item.code === "nl");
   fetchAvailableLearningLanguages.mockResolvedValue(dutchCatalog);
-  vi.mocked(fetchMaterialLanguages).mockResolvedValue(dutchCatalog);
+  let failRefresh: ((error: Error) => void) | undefined;
+  let holdRefresh = code === "nl";
+  vi.mocked(fetchMaterialLanguages).mockImplementation(() => {
+    if (holdRefresh && learnerConfigFixture.choices === null) {
+      return new Promise((_, reject) => { failRefresh = reject; });
+    }
+    return Promise.resolve(dutchCatalog);
+  });
   const onRequestDestination = vi.fn();
   render(<ProductionTrainingScreen user={user} destination="training" onRequestDestination={onRequestDestination}
     trainingTodaySetupEnabled={false} startupSnapshot={{
@@ -5003,6 +5010,16 @@ test.each([
   await waitFor(() => expect(learnerConfigFixture.confirm).toHaveBeenCalledWith({ p_languages: code === "en" ? ["en", "nl"] : [code] }));
   const introduction = await screen.findByRole("dialog", { name: "Welcome to 2000NL!" });
   expect(onRequestDestination).not.toHaveBeenCalledWith(destination);
+  if (holdRefresh) {
+    const next = within(introduction).getByRole("button", { name: "Continue" });
+    expect(next).toBeDisabled();
+    fireEvent.click(next);
+    await act(async () => { failRefresh!(new Error("offline")); });
+    expect(onRequestDestination).not.toHaveBeenCalledWith("library");
+    holdRefresh = false;
+    fireEvent.click(within(introduction).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(within(introduction).getByRole("button", { name: "Continue" })).toBeEnabled());
+  }
   if (welcomeAction === "Library") {
     expect(within(introduction).getByRole("button", { name: "Learning languages" })).toBeVisible();
   }

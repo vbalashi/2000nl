@@ -1,3 +1,4 @@
+import { withPreferenceDeadline } from "../preferences/requestDeadline";
 import type { InterfaceLanguage } from "@/lib/i18n/registry";
 import type { AudioQuality } from "../audio/types";
 import { supabase } from "../supabaseClient";
@@ -94,6 +95,22 @@ export async function fetchUserPreferences(
   };
 }
 
+export async function saveOnboardingPreferences(
+  userId: string,
+  patch: { language: InterfaceLanguage; detected?: boolean } | { completed: boolean },
+): Promise<string | null> {
+  const { data, error } = await withPreferenceDeadline(signal =>
+    supabase.rpc("save_onboarding_preferences_v1", {
+      p_user_id: userId,
+      ...("language" in patch
+        ? { p_language: patch.language, p_language_if_unset: patch.detected ?? false }
+        : { p_completed: patch.completed }),
+    }).abortSignal(signal),
+  );
+  if (error) throw error;
+  return data;
+}
+
 export async function updateUserPreferences(params: {
   userId: string;
   themePreference?: "light" | "dark" | "system";
@@ -105,7 +122,6 @@ export async function updateUserPreferences(params: {
   activeScenario?: string;
   translationLang?: string | null;
   secondaryTranslationLang?: string | null;
-  preferences?: Record<string, any>;
   /** @deprecated Use modesEnabled instead */
   trainingMode?: TrainingMode;
 }): Promise<{ error: any }> {
@@ -144,10 +160,6 @@ export async function updateUserPreferences(params: {
   }
   if (params.secondaryTranslationLang !== undefined) {
     updates.secondary_translation_lang = params.secondaryTranslationLang === "off" ? null : params.secondaryTranslationLang;
-  }
-  // Handle preferences JSONB field
-  if (params.preferences !== undefined) {
-    updates.preferences = params.preferences;
   }
   const modesEnabled =
     params.modesEnabled ??
