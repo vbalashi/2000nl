@@ -625,7 +625,7 @@
   "ui.settings.sizeDesktop": {"source":"Cards and interface · saved for this computer.","translationHash":"989609bbb28c71298596ca2b231af6471ac6458b2a5f7de2727c3ee1e9feadfb"},
   "ui.settings.sizeUnsaved": {"source":"Available for this visit. Your browser could not save this preference.","translationHash":"0b350dbb619eaf979a21c1f6c7f091d621459821b19264b02d5bb64563e3addc"},
   "ui.settings.trainingShortcuts": {"source":"Training shortcuts","translationHash":"9c896b419aa0bf45b8eee76b143dec68525054503846895c35fc5d5c289d73c1"},
-  "ui.settings.shortcutsHint": {"source":"Assign up to two keys to each action. Shortcuts are saved to your account.","translationHash":"d6b5f82dd52ba37cd46864804670ffc065ada3cee43b0a4a1c244e80db576a46"},
+  "ui.settings.shortcutsHint": {"source":"Assign up to two keys to each action.","translationHash":"31537865c5c0f69f03b64b3bc53d96df601108b9ce1b0c7d6ba8b2ae2a720b58"},
   "ui.settings.dictionaryIntro": {"source":"Choose the dictionaries you want to use.","translationHash":"d898554d4afc5b9afefd797d801ede2d44d6f311cfd71f56f47e0a2cf4a9d746"},
   "ui.settings.personalDictionary": {"source":"Personal dictionary","translationHash":"6025d926b0b972a3813cff0f53d947c45304cd084615f15467c2af10f6a4df74"},
   "ui.settings.personalHint": {"source":"One dictionary for all languages. Always available; cannot be turned off.","translationHash":"e5bdc4e568b6854b190cf9c5d5ba505deab789e3a2c9085c8d8f8fa9fd954520"},

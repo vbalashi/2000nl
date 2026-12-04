@@ -19,7 +19,6 @@ export const TrainingShortcutContext = React.createContext<{
   bindings: TrainingBindings;
   showBadges: boolean;
   enabled: boolean;
-  openOverview?: () => void;
   account?: TrainingShortcutPreferences;
 }>({ bindings: defaultTrainingBindings, showBadges: false, enabled: true });
 
@@ -64,11 +63,18 @@ export function useTrainingCardShortcuts(
 export function useTrainingShortcut(action?: TrainingHotkeyId) {
   const { bindings, showBadges } = React.useContext(TrainingShortcutContext);
   const keys = action ? bindings[action].filter((key): key is string => key !== null) : [];
+  const labels = keys.map(trainingKeyLabel);
   return {
     aria: keys.length ? keys.join(" ") : undefined,
-    label: keys.map(trainingKeyLabel).join(" / "),
-    badge: showBadges && keys.length > 0
-      ? <kbd dir="ltr" aria-hidden="true" className={styles.badge}>{keys.map(trainingKeyLabel).join(" / ")}</kbd>
+    label: labels.join(" / "),
+    badge: showBadges && labels.length > 0
+      ? <span dir="ltr" aria-hidden="true" className={styles.badge}>
+          {labels.map(label => <kbd key={label}>{label}</kbd>)}
+        </span>
       : null,
   };
+}
+
+export function TrainingShortcutLabel({ label, badge }: { label: string; badge: React.ReactNode }) {
+  return <span className={styles.labeledAction}><span>{label}</span>{badge}</span>;
 }

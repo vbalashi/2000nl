@@ -1,4 +1,5 @@
 import {
+  compactTrainingBindingPair,
   conflictingTrainingBinding,
   defaultTrainingBindings,
   isAssignableTrainingKey,
@@ -12,7 +13,7 @@ import { withPreferenceDeadline } from "./requestDeadline";
 const preferenceKey = "trainingShortcuts";
 
 export type TrainingShortcutChange =
-  | { action: TrainingHotkeyId; slot: 0 | 1; key: string | null }
+  | { action: TrainingHotkeyId; previousKey: string | null; key: string | null }
   | { reset: true }
   | { import: TrainingBindings };
 
@@ -48,13 +49,18 @@ export const trainingShortcutRepository = {
           if (saved !== undefined) return { bindings };
           next = normalizeTrainingBindings(change.import);
         } else if ("action" in change) {
-          const { action, slot, key } = change;
+          const { action, previousKey, key } = change;
           if (key !== null && !isAssignableTrainingKey(key)) throw new Error("invalid_training_shortcut");
+          const pair = bindings[action];
+          const slot = pair.indexOf(previousKey);
+          if (slot !== 0 && slot !== 1) {
+            if (key === null || pair.includes(key)) return { bindings };
+            throw new Error("training_shortcuts_changed_concurrently");
+          }
           const conflict = key ? conflictingTrainingBinding(bindings, action, slot, key) : undefined;
           if (conflict) return { bindings, conflict };
-          const pair = [...bindings[action]] as TrainingBindings[TrainingHotkeyId];
-          pair[slot] = key;
-          next = { ...bindings, [action]: pair };
+          const edited: TrainingBindings[TrainingHotkeyId] = slot === 0 ? [key, pair[1]] : [pair[0], key];
+          next = { ...bindings, [action]: compactTrainingBindingPair(edited) };
         }
 
         const preferences = { ...previous, [preferenceKey]: next };

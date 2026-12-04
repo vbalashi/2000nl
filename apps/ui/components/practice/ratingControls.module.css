@@ -10,7 +10,7 @@
 .ratingTarget[data-rating=Hard]{--rating-color:var(--practice-warning)}
 .ratingTarget[data-rating=Good]{--rating-color:var(--practice-success)}
 .ratingTarget[data-rating=Easy]{--rating-color:var(--practice-info)}
-.ratingPreview{--rating-height:28px;display:inline-flex;color:var(--rating-color);font-weight:550;padding-inline:12px}
+.ratingPreview{--rating-height:28px;display:inline-flex;padding-inline:12px;color:var(--rating-color);font-weight:550}
 .ratings button:hover>span{background:var(--practice-surface-hover)}
 .ratings button:focus-visible{outline:none}.ratings button:focus-visible>span{outline:2px solid var(--practice-focus);outline-offset:2px}
 

@@ -101,13 +101,18 @@ test("account shortcuts persist on reload and update the overview and badges", a
   await page.getByRole("button", { name: "Shortcuts", exact: true }).filter({ visible: true }).click();
   const slot = page.getByRole("button", { name: /^Good 2 / });
   await expect(slot).toBeEnabled();
+  await expect(page.getByText("Assign up to two keys to each action.", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 755, height: 989 });
   const alternateHint = page.getByRole("button", { name: /^Show hint 2 / });
-  const hintBounds = await alternateHint.boundingBox();
-  const gradeBounds = await slot.boundingBox();
-  expect(hintBounds?.width).toBe(gradeBounds?.width);
-  expect(hintBounds?.x).toBe(gradeBounds?.x);
   await expect(alternateHint).toHaveText("");
+  const primaryHint = page.getByRole("button", { name: "Show hint 1 (I)" });
+  const primaryDetails = page.getByRole("button", { name: "Open word details 1 (Shift+R)" });
+  const hintBounds = (await primaryHint.boundingBox())!;
+  const detailsBounds = (await primaryDetails.boundingBox())!;
+  const addBounds = (await alternateHint.boundingBox())!;
+  expect(hintBounds.x + hintBounds.width).toBeCloseTo(detailsBounds.x + detailsBounds.width);
+  expect(hintBounds.width).toBeLessThan(detailsBounds.width);
+  expect(addBounds.x + addBounds.width).toBeLessThan(hintBounds.x);
   for (const key of ["Shift+R", "Shift+Space"]) {
     const binding = page.getByRole("button", { name: new RegExp(`^Open word details .*\\(${key.replace("+", "\\+")}\\)$`) });
     const dimensions = await binding.locator("kbd").evaluate(node => {
@@ -118,16 +123,43 @@ test("account shortcuts persist on reload and update the overview and badges", a
       return {
         lines: range.getClientRects().length,
         labelWidth: range.getBoundingClientRect().width,
-        contentWidth: slot.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+        contentWidth: slot.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+          - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth),
       };
     });
     expect(dimensions.lines).toBe(1);
-    expect(dimensions.labelWidth).toBeLessThanOrEqual(dimensions.contentWidth);
+    expect(dimensions.labelWidth).toBeLessThanOrEqual(dimensions.contentWidth + 0.1);
   }
   await expect(page.getByRole("heading", { name: "Toggle translation" })).toBeVisible();
   const gradePreview = page.locator('[data-rating-preview][data-rating="Good"]');
   await expect(gradePreview).toHaveText("Good");
-  const goodColor = await gradePreview.evaluate(node => getComputedStyle(node).color);
+  const ratingAppearance = (node: Element) => {
+    const style = getComputedStyle(node);
+    return [style.backgroundColor, style.borderRadius, style.color, getComputedStyle(node, "::before").backgroundColor];
+  };
+  const previewAppearance = await gradePreview.evaluate(ratingAppearance);
+  const previewHeight = (await gradePreview.boundingBox())!.height;
+
+  await primaryDetails.click();
+  await page.keyboard.press("Backspace");
+  await expect(primaryDetails).toHaveCount(0);
+  const remaining = page.getByRole("button", { name: "Open word details 1 (Shift+Space)" });
+  await expect(remaining).toBeEnabled();
+  await expect(remaining).toBeFocused();
+  const addAlternate = page.getByRole("button", { name: "Open word details 2 (Add key)" });
+  await addAlternate.click();
+  await page.keyboard.press("Shift+r");
+  const alternateDetails = page.getByRole("button", { name: "Open word details 2 (Shift+R)" });
+  await expect(alternateDetails).toBeEnabled();
+  await expect(remaining).toBeVisible();
+  await alternateDetails.click();
+  await page.keyboard.press("Backspace");
+  await expect(addAlternate).toBeEnabled();
+  await remaining.click();
+  await page.keyboard.press("Delete");
+  const addDetails = page.getByRole("button", { name: "Open word details 1 (Add key)" });
+  await expect(addDetails).toBeEnabled();
+  await expect(page.getByRole("button", { name: /^Open word details [12] / })).toHaveCount(1);
   await page.setViewportSize({ width: 1280, height: 720 });
   await slot.click();
   await page.keyboard.press("h");
@@ -156,6 +188,7 @@ test("account shortcuts persist on reload and update the overview and badges", a
   const card = page.getByTestId("training-sense-card-stage");
   const reveal = card.getByRole("button", { name: "Show answer", exact: true });
   await expect(reveal).toBeEnabled();
+  await expect(page.getByTestId("training-session-chrome").getByRole("button", { name: "Keyboard shortcuts" })).toHaveCount(0);
   await page.keyboard.press("?");
   const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   await expect(dialog.getByText("Space", { exact: true })).toHaveCount(2);
@@ -165,11 +198,19 @@ test("account shortcuts persist on reload and update the overview and badges", a
   await expect(dialog).toHaveCount(0);
 
   await page.keyboard.press("Shift+h");
-  await expect(reveal.locator("kbd")).toHaveText("Space / →");
+  await expect(reveal.locator("kbd")).toHaveText(["Space", "→"]);
+  const hint = card.getByRole("button", { name: "Show hint", exact: true });
+  await expect(hint.locator("kbd")).toHaveCount(0);
+  await hint.hover();
+  await expect(card.getByRole("tooltip", { name: /Show hint\s+I/ })).toHaveCSS("opacity", "1");
+  await page.keyboard.press("i");
+  await expect(card.getByRole("button", { name: "Hide hint", exact: true })).toBeVisible();
   await page.keyboard.press("ArrowRight");
   const good = card.getByRole("button", { name: "Good", exact: true });
-  await expect(good).toHaveCSS("color", goodColor);
-  await expect(good.locator("kbd")).toHaveText("K / Space");
+  const goodFace = good.locator(":scope > span");
+  expect(await goodFace.evaluate(ratingAppearance)).toEqual(previewAppearance);
+  expect((await goodFace.boundingBox())!.height).toBeGreaterThan(previewHeight);
+  await expect(good.locator("kbd")).toHaveText(["K", "Space"]);
   const reading = card.getByTestId("training-answer-scroll");
   await reading.focus();
   await page.keyboard.press("?");

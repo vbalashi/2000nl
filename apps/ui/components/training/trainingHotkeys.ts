@@ -15,7 +15,8 @@ export const defaultTrainingBindings = {
 } satisfies Record<string, [string | null, string | null]>;
 
 export type TrainingHotkeyId = keyof typeof defaultTrainingBindings;
-export type TrainingBindings = Record<TrainingHotkeyId, [string | null, string | null]>;
+type BindingPair = [string | null, string | null];
+export type TrainingBindings = Record<TrainingHotkeyId, BindingPair>;
 export const trainingHotkeyIds = Object.keys(defaultTrainingBindings) as TrainingHotkeyId[];
 export const ratingHotkeys = { Again: "again", Hard: "hard", Good: "good", Easy: "easy" } as const;
 
@@ -70,6 +71,10 @@ export function conflictingTrainingBinding(
   );
 }
 
+export function compactTrainingBindingPair([primary, alternate]: BindingPair): BindingPair {
+  return primary === null ? [alternate, null] : [primary, alternate];
+}
+
 export function normalizeTrainingBindings(saved: unknown): TrainingBindings {
   if (!saved || typeof saved !== "object") return defaultTrainingBindings;
   const bindings: TrainingBindings = { ...defaultTrainingBindings };
@@ -77,7 +82,7 @@ export function normalizeTrainingBindings(saved: unknown): TrainingBindings {
     const pair = (saved as Record<string, unknown>)[action];
     if (Array.isArray(pair) && pair.length === 2 &&
         pair.every(key => key === null || (typeof key === "string" && isAssignableTrainingKey(key)))) {
-      bindings[action] = [pair[0], pair[1]];
+      bindings[action] = compactTrainingBindingPair([pair[0], pair[1]]);
     }
   }
   const hasConflicts = trainingHotkeyIds.some(action => bindings[action].some((key, slot) =>

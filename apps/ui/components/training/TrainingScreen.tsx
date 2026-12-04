@@ -2447,7 +2447,6 @@ function TrainingScreenContent({
       account: shortcutPreferences,
       showBadges: showShortcutBadges,
       enabled: destination === "training" && !navigationGuardBlocked && !assistantOpen && !detailsOpen && !showHotkeys && !premiumOpen,
-      openOverview: openHotkeys,
     }}>
     <AppReleaseContext.Provider value={appRelease}>
     <AssistantShortcutContext.Provider value={{host:shortcutHost, owner:shortcutOwner, attach:attachShortcut, showGeneral:showGeneralAssistant, close:closeAssistant}}>

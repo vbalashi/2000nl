@@ -1,7 +1,7 @@
 "use client";
 import React,{useLayoutEffect,useRef,useState} from "react";
 import {getTrainingRatingLabels,ratingHotkeys} from "@/components/training/trainingHotkeys";
-import {useTrainingShortcut} from "@/components/training/TrainingShortcutContext";
+import {TrainingShortcutLabel,useTrainingShortcut} from "@/components/training/TrainingShortcutContext";
 import {getUiMessages} from "@/lib/uiMessages";
 import type {OnboardingLanguage} from "@/lib/onboardingI18n";
 import s from "./ratingControls.module.css";
@@ -48,7 +48,9 @@ function RatingButton({item, buttonRef, disabled, onRate, trainingShortcuts}: {
   return (
     <button type="button" ref={buttonRef} disabled={disabled} className={s.ratingTarget} data-rating={item.rating}
       aria-keyshortcuts={shortcut.aria} onClick={() => onRate(item.rating)}>
-      <span className={s.ratingFace}>{item.label}{shortcut.badge}</span>
+      <span className={s.ratingFace}>
+        {shortcut.badge ? <TrainingShortcutLabel label={item.label} badge={shortcut.badge} /> : item.label}
+      </span>
     </button>
   );
 }

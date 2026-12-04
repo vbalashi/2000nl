@@ -3,19 +3,16 @@ import { localizedSection } from "@/lib/i18n/catalog";
 
 import React from "react";
 import { AssistantLauncher } from "@/components/navigation/AppUtilityNav";
-import { History, Keyboard, X } from "lucide-react";
+import { History, X } from "lucide-react";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import type { CardFilter, TrainingMode } from "@/lib/types";
 import { trainingSessionLabel } from "./trainingSessionLabels";
 import type { TrainingSessionPresentationSnapshot } from "./useTrainingSessionPresentation";
 import styles from "./TrainingSessionLayout.module.css";
 import { TrainingSessionProgress } from "./TrainingSessionProgress";
-import { TrainingShortcutContext } from "../TrainingShortcutContext";
 import { useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
 
 const copy = localizedSection("sessionChrome") satisfies Record<OnboardingLanguage, { close: string; history: string }>;
-
-const shortcutCopy = localizedSection("hotkeyDialog");
 
 export type TrainingSessionChromeProps = {
   interfaceLanguage: OnboardingLanguage;
@@ -48,7 +45,6 @@ export function TrainingSessionChrome({
   approvedPresentation = false,
 }: TrainingSessionChromeProps) {
   const text = copy[interfaceLanguage];
-  const { openOverview } = React.useContext(TrainingShortcutContext);
   const { preferences } = useTrainingInteractions();
   const name =
     sessionName ??
@@ -72,12 +68,6 @@ export function TrainingSessionChrome({
       </span>}
       <div className={styles.utilities}>
         <AssistantLauncher immersive language={interfaceLanguage} disabled={disabled} />
-        {openOverview && (
-          <button type="button" aria-label={shortcutCopy[interfaceLanguage].title}
-            aria-haspopup="dialog" aria-keyshortcuts="?" disabled={disabled} onClick={openOverview}>
-            <Keyboard aria-hidden="true" />
-          </button>
-        )}
         {onHistory ? (
           <button
             ref={historyButtonRef}

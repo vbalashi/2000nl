@@ -27,8 +27,7 @@ import {
 import styles from "./trainingShortcuts.module.css";
 
 const dialogCopy = localizedSection("hotkeyDialog");
-const slots = [0, 1] as const;
-type Slot = (typeof slots)[number];
+type Slot = 0 | 1;
 
 function actionLabel(language: OnboardingLanguage, action: TrainingHotkeyId) {
   return action === "audio"
@@ -135,7 +134,7 @@ export function TrainingShortcutSettings({ language }: { language: OnboardingLan
     }
 
     clearCapture();
-    void account?.save({ action, slot, key: clear ? null : key }).then(setConflict);
+    void account?.save({ action, previousKey: bindings[action][slot], key: clear ? null : key }).then(setConflict);
   }
 
   return (
@@ -147,16 +146,18 @@ export function TrainingShortcutSettings({ language }: { language: OnboardingLan
       <div className={styles.editable} aria-busy={account?.saving || account?.loadStatus === "loading" || undefined}>
         {trainingHotkeyIds.map(action => {
           const label = actionLabel(language, action);
+          const pair = bindings[action];
+          const visibleSlots = pair[0] ? [1, 0] as const : [0] as const;
           return <SettingsRow key={action} title={<ShortcutActionLabel action={action} label={label} />} className={styles.bindingRow}>
             <div className={styles.slots}>
-              {slots.map(slot => {
-                const key = bindings[action][slot];
+              {visibleSlots.map(slot => {
+                const key = pair[slot];
                 const value = key ? trainingKeyLabel(key) : copy.add;
                 const active = capture?.action === action && capture.slot === slot;
                 return <button
                   key={slot}
                   type="button"
-                  className={styles.slot}
+                  className={`${styles.key} ${styles.slot}`}
                   data-empty={!key || undefined}
                   aria-label={`${label} ${slot + 1} (${active ? copy.capture : value})`}
                   aria-pressed={active}
@@ -171,9 +172,7 @@ export function TrainingShortcutSettings({ language }: { language: OnboardingLan
                   onBlur={() => { if (active) clearCapture(); }}
                   onKeyDown={event => handleKey(event, action, slot)}
                 >
-                  {active ? <Keyboard size={14} aria-hidden="true" />
-                    : key ? <kbd dir="ltr">{value}</kbd>
-                    : <Plus size={15} aria-hidden="true" />}
+                  {key ? <kbd dir="ltr">{value}</kbd> : <Plus size={15} aria-hidden="true" />}
                 </button>;
               })}
             </div>

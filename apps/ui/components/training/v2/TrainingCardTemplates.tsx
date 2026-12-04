@@ -5,7 +5,7 @@ import { useTrainingQuestionFeature } from "@/lib/preferences/learnerConfigurati
 import React from "react";
 import {useAdditionalCardTranslation} from "@/components/practice/article/AdditionalCardTranslation";
 import { useTrainingFaceFit } from "../useTrainingFaceFit";
-import { useTrainingShortcut } from "../TrainingShortcutContext";
+import { TrainingShortcutLabel, useTrainingShortcut } from "../TrainingShortcutContext";
 import type { TrainingHotkeyId } from "../trainingHotkeys";
 import shortcutStyles from "../trainingShortcuts.module.css";
 import { useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
@@ -515,20 +515,24 @@ export function TrainingCardFaceControls({
 }) {
   const answer = useTrainingShortcut("answer");
   const hint = useTrainingShortcut("hint");
+  const hintLabel = hintVisible ? hideHintLabel : showHintLabel;
   return (
     <div className="flex gap-2">
       {hintAvailable ? (
-        <button
-          type="button"
-          aria-label={hintVisible ? hideHintLabel : showHintLabel}
-          aria-keyshortcuts={hint.aria}
-          disabled={busy}
-          onClick={onToggleHint}
-          className={`${approved.hint} ${hint.badge ? shortcutStyles.hintWithBadge : ""}`}
-        >
-          <Lightbulb aria-hidden="true" className="h-5 w-5" />
-          {hint.badge}
-        </button>
+        <Tooltip showOnFocus={false} mouseHoverOnly content={
+          <>{hintLabel}{!busy && hint.label && <>{" "}<kbd className={shortcutStyles.tooltipKey} dir="ltr">{hint.label}</kbd></>}</>
+        }>
+          <button
+            type="button"
+            aria-label={hintLabel}
+            aria-keyshortcuts={hint.aria}
+            disabled={busy}
+            onClick={onToggleHint}
+            className={approved.hint}
+          >
+            <Lightbulb aria-hidden="true" className="h-5 w-5" />
+          </button>
+        </Tooltip>
       ) : null}
       <button
         data-onboarding="reveal" ref={showAnswerRef}
@@ -539,8 +543,7 @@ export function TrainingCardFaceControls({
         onClick={onShowAnswer}
         className={`${approved.primary} flex-1`}
       >
-        <span>{showAnswerLabel}</span>
-        {answer.badge}
+        <TrainingShortcutLabel label={showAnswerLabel} badge={answer.badge} />
       </button>
     </div>
   );
