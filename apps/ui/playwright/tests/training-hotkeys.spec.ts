@@ -1,5 +1,32 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Request } from "@playwright/test";
 import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
+
+test("repeated Space leaves a new word open without activating Learn", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await setupAuthenticatedTrainingAttributionPage(page, 0, {
+    settingsOverrides: { preferences: { onboardingCompleted: true, onboardingLanguage: "en" } },
+  });
+  await page.getByRole("button", { name: "Start training", exact: true }).click();
+  const card = page.getByTestId("training-sense-card-stage");
+  await expect(card.getByRole("button", { name: "Show answer", exact: true })).toBeEnabled();
+  await page.keyboard.down("Space");
+  const learn = card.getByRole("button", { name: "Learn", exact: true });
+  await expect(learn).toBeFocused();
+  const started = (request: Request) =>
+    new URL(request.url()).pathname === "/api/platform/v2/actions" && request.method() === "POST" &&
+    request.postDataJSON().actionId === "start-learning";
+  const learningRequests: string[] = [];
+  page.on("request", request => { if (started(request)) learningRequests.push(request.url()); });
+  await page.keyboard.down("Space");
+  await page.keyboard.up("Space");
+  await page.keyboard.press("Space");
+  await expect(learn).toBeFocused();
+  await expect(learn).toBeEnabled();
+  expect(learningRequests).toEqual([]);
+  const intentional = page.waitForRequest(started);
+  await page.keyboard.press("Enter");
+  await intentional;
+});
 
 test("word training accepts Space and letters with a card button focused and supports an arrow-only clicker", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });

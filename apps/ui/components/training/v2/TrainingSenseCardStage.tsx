@@ -504,7 +504,7 @@ function AnswerDock({
         <span className="inline-flex items-center gap-2">
           <Check aria-hidden="true" className="h-4 w-4" /> {t("senseCard.known.marked")}
         </span>
-        <button ref={primaryActionRef} type="button" disabled={busy} onClick={() => onAction(model.undoKnownCapability!)}>
+        <button ref={primaryActionRef} type="button" data-training-answer-action disabled={busy} onClick={() => onAction(model.undoKnownCapability!)}>
           {t(model.undoKnownCapability.messageKey)}
         </button>
       </div>
@@ -520,7 +520,7 @@ function AnswerDock({
     <div className={approvedCard.dock}>
       {model.learnCapability ? (
         <button
-          data-onboarding="learn" ref={primaryActionRef}
+          data-onboarding="learn" ref={primaryActionRef} data-training-answer-action
           type="button"
           disabled={busy}
           onClick={() => onAction(model.learnCapability!)}
