@@ -24,6 +24,8 @@ type Props = {
    * feel "sticky".
    */
   showOnFocus?: boolean;
+  /** Ignore hover emulated by touch and dismiss the bubble on activation. */
+  mouseHoverOnly?: boolean;
 };
 
 const EDGE_PADDING = 8;
@@ -65,12 +67,14 @@ export function Tooltip({
   hideOnMobile = false,
   focusable = false,
   showOnFocus = true,
+  mouseHoverOnly = false,
 }: Props) {
   const wrapperRef = React.useRef<HTMLSpanElement | null>(null);
   const tooltipRef = React.useRef<HTMLSpanElement | null>(null);
   const [position, setPosition] = React.useState<{ top: number; left: number } | null>(
     null
   );
+  const [mouseHover, setMouseHover] = React.useState(false);
   const id = React.useId();
   const hasContent = content != null && String(content).trim().length > 0;
 
@@ -170,7 +174,15 @@ export function Tooltip({
       tabIndex={focusable ? 0 : undefined}
       aria-describedby={focusable ? id : undefined}
       ref={wrapperRef}
-      onMouseEnter={updatePosition}
+      onPointerEnter={mouseHoverOnly ? event => {
+        if (event.pointerType === "mouse") {
+          updatePosition();
+          setMouseHover(true);
+        }
+      } : undefined}
+      onPointerLeave={mouseHoverOnly ? () => setMouseHover(false) : undefined}
+      onPointerDown={mouseHoverOnly ? () => setMouseHover(false) : undefined}
+      onMouseEnter={mouseHoverOnly ? undefined : updatePosition}
       onFocus={updatePosition}
     >
       {child}
@@ -188,8 +200,10 @@ export function Tooltip({
           "backdrop-blur-sm",
           "dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200 dark:shadow-slate-950/35",
           // Motion / visibility
-          "origin-top opacity-0 scale-95 transition duration-150",
-          "group-hover:opacity-100 group-hover:scale-100",
+          "origin-top transition duration-150",
+          mouseHoverOnly
+            ? (mouseHover ? "opacity-100 scale-100" : "opacity-0 scale-95")
+            : "opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100",
           showOnFocus
             ? "group-focus-within:opacity-100 group-focus-within:scale-100"
             : "",

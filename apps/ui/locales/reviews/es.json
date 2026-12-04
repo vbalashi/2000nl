@@ -625,7 +625,7 @@
   "ui.settings.sizeDesktop": {"source":"Cards and interface · saved for this computer.","translationHash":"84e19b38a418ca36e3d040a5bb73068caa32865635a1a0dd6353db19b20af363"},
   "ui.settings.sizeUnsaved": {"source":"Available for this visit. Your browser could not save this preference.","translationHash":"12c7f01da79ce9698a8ff6c136464ed6f9a156ed0378601ae8f5d1502c720cf7"},
   "ui.settings.trainingShortcuts": {"source":"Training shortcuts","translationHash":"e253c3921797b6e66a3eecd987e147b2510681f7e106e07746adb1affeb57546"},
-  "ui.settings.shortcutsHint": {"source":"The shortcuts used in the current app. Shown here for reference.","translationHash":"6b86d104eadb5386ff0abdbfe8a62ed5f3af039d305b3dd31b9e26076cd0834a"},
+  "ui.settings.shortcutsHint": {"source":"Select a slot and press a key. Delete or Backspace clears the slot. Your shortcuts are saved in this browser.","translationHash":"bd7b1e458041e59fbf168c64005afd96a51e952051cd1fa8415e26002bf9c636"},
   "ui.settings.dictionaryIntro": {"source":"Choose the dictionaries you want to use.","translationHash":"a3d70a6b94b27d054282ab85474d2071c384cd25623f5f9911e3ef7ccf46574c"},
   "ui.settings.personalDictionary": {"source":"Personal dictionary","translationHash":"455bdcc57838cda1d01033ae8d5b2dd4480195fefc89db6cf9408353bb265055"},
   "ui.settings.personalHint": {"source":"One dictionary for all languages. Always available; cannot be turned off.","translationHash":"f9036c469da997760822b828e234556ad0ba19849cbac780f75aaa11a13ea297"},
@@ -684,7 +684,7 @@
   "ui.languagePicker.languageOther": {"source":"{count} languages","translationHash":"957e60f08767a063fc4314d611594a22c43c456b957472abdb5327f43c3e4636"},
   "ui.languagePicker.languageZero": {"source":"{count} languages","translationHash":"957e60f08767a063fc4314d611594a22c43c456b957472abdb5327f43c3e4636"},
   "ui.languagePicker.languageTwo": {"source":"{count} languages","translationHash":"957e60f08767a063fc4314d611594a22c43c456b957472abdb5327f43c3e4636"},
-  "ui.trainingHotkeys.answer": {"source":"Show or hide the answer","translationHash":"10ae0a8011bb1139ec367a9d9d20dcab695f92ae651ceac23b4c6101a710596f"},
+  "ui.trainingHotkeys.answer": {"source":"Show the answer","translationHash":"6ff357338404f2cbd710aa554adc1b4f974ee76990aaec9ab8781a3385b1a5f9"},
   "ui.trainingHotkeys.hint": {"source":"Show a context and example hint","translationHash":"d127c7b9a3d4d8b4f1873b0b58cd4907b92bdfee9764a8d74dea9dcbf8cf4beb"},
   "ui.trainingHotkeys.details": {"source":"Open word details","translationHash":"f1b5e4549359ade4b6584be62d39f8b13e1f2fd6cf77c0ce6343e0ded22b2bac"},
   "ui.trainingHotkeys.translation": {"source":"Show or hide the translation","translationHash":"a057b162d81212f09cc8ef5d34af06f56640b8bd8f7fb34c2396427e43ec7efa"},
@@ -2215,5 +2215,9 @@
   "features.personalAssistant.dictionaryUnavailable": {"source":"This dictionary is no longer available in your Library.","translationHash":"4e7be45b5381d97dd54474917f9a6b5901ba0206703c079feccf10f91efa6dc2"},
   "features.personalAssistant.dictionaryOpen": {"source":"Open dictionary","translationHash":"c3b0a38172898e89d9696cbe94d548b2db57d9d4bfa85422fa37ed3faf0127ef"},
   "features.personalAssistant.appDictionaryGuide": {"source":"Chat cannot search dictionary titles yet. Open the dictionary selector in Library to see the available dictionaries.","translationHash":"1becc05909bddd3a9c028bfc043353ac0323d884e82de3c739dafd93ea8e2845"},
-  "features.personalAssistant.appTextWords": {"source":"Words from the passage: {words}. Which word would you like to prepare as a personal card?","translationHash":"f1d01dc208e47caefb7499dc6cf324c61a93cabcdb252e66eb53e1e5d9f9c57a"}
+  "features.personalAssistant.appTextWords": {"source":"Words from the passage: {words}. Which word would you like to prepare as a personal card?","translationHash":"f1d01dc208e47caefb7499dc6cf324c61a93cabcdb252e66eb53e1e5d9f9c57a"},
+  "features.hotkeyDialog.badges": {"source":"Toggle shortcuts on buttons","translationHash":"63336f1bb16294ea45f2d6c93fb9bf9a6c32a9770319b5037a8936d40417bbac"},
+  "features.hotkeyDialog.capture": {"source":"Press a letter, number, arrow, Space, Page Up or Page Down.","translationHash":"25d36a2003484fd6d812820fc4be9b6f278ee89429e32b68507b6e9b301bbe42"},
+  "features.hotkeyDialog.conflict": {"source":"Already assigned to {action}.","translationHash":"192d69ca4a98cb5d8159dadfae4f6ba2cf186ec262dd123d60897817982e1289"},
+  "features.hotkeyDialog.restore": {"source":"Restore defaults","translationHash":"1d321d8f9e8bb466141d8d131ea7aca66fc123631970a05b80cbf97056bf963d"}
 }

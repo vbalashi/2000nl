@@ -42,6 +42,12 @@
     "reason": "Semantic form identity used for grouping. ArticleWordForms localizes it through ui.wordDetails.forms."
   },
   {
+    "file": "components/training/trainingHotkeys.ts",
+    "rule": "property",
+    "text": "I",
+    "reason": "Keyboard binding token for the existing card hint action."
+  },
+  {
     "file": "components/training/v2/TrainingCardTemplates.tsx",
     "rule": "expression",
     "text": "zn.",

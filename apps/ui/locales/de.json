@@ -757,7 +757,7 @@
       "sizeDesktop": "Karten und Oberfläche · für diesen Computer gespeichert.",
       "sizeUnsaved": "Gilt für diesen Besuch. Dein Browser konnte diese Einstellung nicht speichern.",
       "trainingShortcuts": "Tastenkürzel zum Üben",
-      "shortcutsHint": "Hier findest du die Tastenkürzel der App zum Nachschlagen.",
+      "shortcutsHint": "Wähle ein Feld und drücke eine Taste. Mit Entf oder der Rücktaste leerst du das Feld. Deine Tastenkürzel werden in diesem Browser gespeichert.",
       "dictionaryIntro": "Wähle die Wörterbücher, die du verwenden möchtest.",
       "personalDictionary": "Eigenes Wörterbuch",
       "personalHint": "Ein Wörterbuch für alle Sprachen. Es steht dir immer zur Verfügung.",
@@ -824,7 +824,7 @@
       "languageTwo": "{count} Sprachen"
     },
     "trainingHotkeys": {
-      "answer": "Antwort ein- oder ausblenden",
+      "answer": "Antwort anzeigen",
       "hint": "Hinweis mit Kontext und Beispiel anzeigen",
       "details": "Wortdetails öffnen",
       "translation": "Übersetzung ein- oder ausblenden",
@@ -1641,7 +1641,11 @@
     },
     "hotkeyDialog": {
       "title": "Tastenkürzel",
-      "close": "Schließen"
+      "close": "Schließen",
+      "badges": "Tastenkürzel auf Schaltflächen ein- oder ausblenden",
+      "capture": "Drücke einen Buchstaben, eine Ziffer, eine Pfeiltaste, die Leertaste, Bild auf oder Bild ab.",
+      "conflict": "Bereits „{action}“ zugewiesen.",
+      "restore": "Standardbelegung wiederherstellen"
     },
     "sessionFooter": {
       "new": "Neu",

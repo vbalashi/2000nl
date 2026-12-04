@@ -757,7 +757,7 @@
       "sizeDesktop": "Kartlar ve arayüz · bu bilgisayar için kaydedildi.",
       "sizeUnsaved": "Bu ziyaret boyunca geçerli. Tarayıcınız bu tercihi kaydedemedi.",
       "trainingShortcuts": "Alıştırma kısayolları",
-      "shortcutsHint": "Uygulamanın güncel kısayolları.",
+      "shortcutsHint": "Bir kutu seçip bir tuşa bas. Delete veya Backspace kutuyu temizler. Kısayolların bu tarayıcıda saklanır.",
       "dictionaryIntro": "Kullanmak istediğiniz sözlükleri seçin.",
       "personalDictionary": "Kişisel sözlük",
       "personalHint": "Tüm diller için tek sözlük. Her zaman kullanılabilir ve kapatılamaz.",
@@ -824,7 +824,7 @@
       "languageTwo": "{count} dil"
     },
     "trainingHotkeys": {
-      "answer": "Cevabı göster veya gizle",
+      "answer": "Yanıtı göster",
       "hint": "Bağlam ve örnek ipucunu göster",
       "details": "Kelime ayrıntılarını aç",
       "translation": "Çeviriyi göster veya gizle",
@@ -1641,7 +1641,11 @@
     },
     "hotkeyDialog": {
       "title": "Klavye kısayolları",
-      "close": "Kapat"
+      "close": "Kapat",
+      "badges": "Düğmelerdeki kısayolları göster veya gizle",
+      "capture": "Bir harfe, rakama, ok tuşuna, boşluk tuşuna, Page Up veya Page Down tuşuna bas.",
+      "conflict": "Bu tuş zaten «{action}» işlemine atanmış.",
+      "restore": "Varsayılanları geri yükle"
     },
     "sessionFooter": {
       "new": "Yeni",

@@ -4,6 +4,9 @@ import { useTrainingQuestionFeature } from "@/lib/preferences/learnerConfigurati
 import React from "react";
 import {useAdditionalCardTranslation} from "@/components/practice/article/AdditionalCardTranslation";
 import { useTrainingFaceFit } from "../useTrainingFaceFit";
+import { useTrainingShortcut } from "../TrainingShortcutContext";
+import type { TrainingHotkeyId } from "../trainingHotkeys";
+import shortcutStyles from "../trainingShortcuts.module.css";
 import { useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
 import {
   Languages,
@@ -221,7 +224,7 @@ export function TrainingCardAnswerHeader({
           className="flex shrink-0 items-center gap-[7px]"
         >
           <TrainingCardIconButton
-            tour="audio" label={audioLabel}
+            tour="audio" label={audioLabel} shortcut="audio"
             disabled={busy || !onPlayAudio}
             onClick={() => onPlayAudio?.()}
           >
@@ -229,7 +232,7 @@ export function TrainingCardAnswerHeader({
           </TrainingCardIconButton>
           {(
             <TrainingCardIconButton
-              label={translationLabel}
+              label={translationLabel} shortcut="translation"
               active={translationVisible}
               pending={translationVisible && (translationPending || additional?.status === "pending")}
               disabled={busy || !translationAvailable}
@@ -240,7 +243,7 @@ export function TrainingCardAnswerHeader({
           )}
           {onOpenDetails ? (
             <TrainingCardIconButton
-              tour="details" label={moreLabel}
+              tour="details" label={moreLabel} shortcut="details"
               disabled={busy}
               onClick={onOpenDetails}
             >
@@ -509,28 +512,34 @@ export function TrainingCardFaceControls({
   onShowAnswer: () => void;
   showAnswerRef: React.RefObject<HTMLButtonElement>;
 }) {
+  const answer = useTrainingShortcut("answer");
+  const hint = useTrainingShortcut("hint");
   return (
     <div className="flex gap-2">
       {hintAvailable ? (
         <button
           type="button"
           aria-label={hintVisible ? hideHintLabel : showHintLabel}
+          aria-keyshortcuts={hint.aria}
           disabled={busy}
           onClick={onToggleHint}
-          className={approved.hint}
+          className={`${approved.hint} ${hint.badge ? shortcutStyles.iconWithBadge : ""}`}
         >
           <Lightbulb aria-hidden="true" className="h-5 w-5" />
+          {hint.badge}
         </button>
       ) : null}
       <button
         data-onboarding="reveal" ref={showAnswerRef}
         type="button"
         aria-label={showAnswerLabel}
+        aria-keyshortcuts={answer.aria}
         disabled={busy}
         onClick={onShowAnswer}
         className={`${approved.primary} flex-1`}
       >
         <span>{showAnswerLabel}</span>
+        {answer.badge}
       </button>
     </div>
   );
@@ -584,6 +593,7 @@ function TrainingScrollCues({
 export function TrainingCardIconButton({
   tour,
   label,
+  shortcut,
   active = false,
   pending = false,
   disabled = false,
@@ -592,24 +602,28 @@ export function TrainingCardIconButton({
 }: {
   tour?:string;
   label: string;
+  shortcut?: TrainingHotkeyId;
   active?: boolean;
   pending?: boolean;
   disabled?: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
+  const key = useTrainingShortcut(disabled ? undefined : shortcut);
   return (
     <button data-onboarding={tour}
       type="button"
       aria-label={label}
+      aria-keyshortcuts={key.aria}
       title={label}
       aria-pressed={active}
       aria-busy={pending || undefined}
       disabled={disabled}
       onClick={onClick}
-      className={`${chrome.iconAction} ${pending ? translationFeedback.shimmer : ""}`}
+      className={`${chrome.iconAction} ${key.badge ? shortcutStyles.iconWithBadge : ""} ${pending ? translationFeedback.shimmer : ""}`}
     >
       {children}
+      {key.badge}
     </button>
   );
 }

@@ -44,7 +44,7 @@ export function AssistantLauncher({ language, disabled, immersive = false }: {
       <Sparkles aria-hidden="true" size={18} strokeWidth={1.5} />
     </button>
   );
-  return immersive ? button : <Tooltip content={label} side="bottom" showOnFocus={false}>{button}</Tooltip>;
+  return immersive ? button : <Tooltip content={label} side="bottom" showOnFocus={false} mouseHoverOnly>{button}</Tooltip>;
 }
 
 function UtilityButton({
@@ -66,7 +66,7 @@ function UtilityButton({
 }) {
   const descriptionId = React.useId();
   return (
-    <Tooltip content={label} side="bottom" showOnFocus={false}>
+    <Tooltip content={label} side="bottom" showOnFocus={false} mouseHoverOnly>
       <button
         type="button"
         aria-label={label}

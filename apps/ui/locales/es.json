@@ -757,7 +757,7 @@
       "sizeDesktop": "Tarjetas e interfaz · Se guarda para este ordenador.",
       "sizeUnsaved": "Solo para esta visita. El navegador no ha podido guardar la preferencia.",
       "trainingShortcuts": "Atajos de práctica",
-      "shortcutsHint": "Consulta los atajos disponibles en la aplicación.",
+      "shortcutsHint": "Selecciona una casilla y pulsa una tecla. Usa Supr o Retroceso para vaciarla. Los atajos se guardan en este navegador.",
       "dictionaryIntro": "Elige los diccionarios que quieres usar.",
       "personalDictionary": "Diccionario personal",
       "personalHint": "Un diccionario para todos los idiomas. Está siempre disponible.",
@@ -824,7 +824,7 @@
       "languageTwo": "{count} idiomas"
     },
     "trainingHotkeys": {
-      "answer": "Mostrar u ocultar la respuesta",
+      "answer": "Mostrar la respuesta",
       "hint": "Mostrar una pista con contexto y un ejemplo",
       "details": "Abrir detalles de la palabra",
       "translation": "Mostrar u ocultar la traducción",
@@ -1641,7 +1641,11 @@
     },
     "hotkeyDialog": {
       "title": "Atajos de teclado",
-      "close": "Cerrar"
+      "close": "Cerrar",
+      "badges": "Mostrar u ocultar los atajos en los botones",
+      "capture": "Pulsa una letra, un número, una flecha, la barra espaciadora, Re Pág o Av Pág.",
+      "conflict": "Ya asignada a «{action}».",
+      "restore": "Restaurar valores predeterminados"
     },
     "sessionFooter": {
       "new": "Nuevas",

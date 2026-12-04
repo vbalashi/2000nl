@@ -129,27 +129,6 @@
 .danger {
   color: var(--practice-danger);
 }
-.shortcuts > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--practice-border);
-  font-size: var(--practice-text-caption);
-}
-.shortcuts > div:last-child {
-  border: 0;
-}
-.shortcuts kbd {
-  flex-shrink: 0;
-  background: var(--practice-canvas);
-  border: 1px solid var(--practice-border);
-  border-radius: var(--practice-radius-control);
-  padding: 3px 7px;
-  font-size: var(--practice-text-label);
-  color: var(--practice-text-muted);
-}
 .settings button:focus-visible,
 .settings select:focus-visible {
   outline: 2px solid var(--practice-focus);

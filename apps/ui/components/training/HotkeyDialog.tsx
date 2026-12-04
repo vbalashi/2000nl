@@ -1,60 +1,157 @@
 "use client";
+
+import React from "react";
+import { DialogSurface } from "@/components/practice/ui/DialogSurface";
+import practiceTheme from "@/components/practice/ui/practiceTheme.module.css";
 import { localizedSection } from "@/lib/i18n/catalog";
-
-import React, { useEffect } from "react";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
-import { getTrainingHotkeys } from "./trainingHotkeys";
+import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
+import { formatUiMessage, getUiMessages } from "@/lib/uiMessages";
+import { TrainingShortcutContext } from "./TrainingShortcutContext";
+import {
+  badgesKey,
+  conflictingTrainingBinding,
+  defaultTrainingBindings,
+  isAssignableTrainingKey,
+  overviewKey,
+  readTrainingKey,
+  trainingHotkeyIds,
+  trainingKeyLabel,
+  type TrainingHotkeyId,
+} from "./trainingHotkeys";
+import styles from "./trainingShortcuts.module.css";
 
-type Props = {
-  interfaceLanguage?: OnboardingLanguage;
+const dialogCopy = localizedSection("hotkeyDialog");
+
+function actionLabel(language: OnboardingLanguage, action: TrainingHotkeyId) {
+  return action === "audio"
+    ? platformV2Message(language, "senseCard.audio.play")
+    : getUiMessages(language).trainingHotkeys[action];
+}
+
+function ShortcutReference({ language }: { language: OnboardingLanguage }) {
+  const ui = getUiMessages(language).trainingHotkeys;
+  return (
+    <>
+      <div className={styles.row}><dt>{ui.overview}</dt><dd><kbd dir="ltr">{overviewKey}</kbd></dd></div>
+      <div className={styles.row}><dt>{dialogCopy[language].badges}</dt><dd><kbd dir="ltr">{trainingKeyLabel(badgesKey)}</kbd></dd></div>
+    </>
+  );
+}
+
+export function HotkeyDialog({ interfaceLanguage, onClose }: {
+  interfaceLanguage: OnboardingLanguage;
   onClose: () => void;
-};
-
-const dialogCopy = localizedSection("hotkeyDialog") satisfies Record<OnboardingLanguage, { title: string; close: string }>;
-
-export function HotkeyDialog({ interfaceLanguage = "nl", onClose }: Props) {
+}) {
+  const { bindings } = React.useContext(TrainingShortcutContext);
+  const titleId = React.useId();
+  const closeRef = React.useRef<HTMLButtonElement>(null);
   const copy = dialogCopy[interfaceLanguage];
-  const hotkeys = getTrainingHotkeys(interfaceLanguage);
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl shadow-slate-900/15 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-            {copy.title}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full border border-slate-200 px-2 py-1 text-sm text-slate-500 transition hover:border-primary hover:text-primary dark:border-slate-700 dark:text-slate-400 dark:hover:border-primary-light dark:hover:text-primary-light"
-          >
-            {copy.close}
-          </button>
-        </div>
-        <div className="mt-4 space-y-3">
-          {hotkeys.map((item) => (
-            <div
-              key={item.key}
-              className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
-            >
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                {item.key}
-              </span>
-              <span>{item.description}</span>
-            </div>
-          ))}
-        </div>
+    <DialogSurface
+      className={`${practiceTheme.theme} ${styles.dialog}`}
+      aria-labelledby={titleId}
+      initialFocusRef={closeRef}
+      onDismiss={onClose}
+    >
+      <div className={styles.heading}>
+        <h2 id={titleId}>{copy.title}</h2>
+        <button ref={closeRef} type="button" className={styles.control} onClick={onClose}>{copy.close}</button>
       </div>
-    </div>
+      <dl className={styles.list}>
+        {trainingHotkeyIds.map(action => (
+          <div className={styles.row} key={action}>
+            <dt>{actionLabel(interfaceLanguage, action)}</dt>
+            <dd dir="ltr">{bindings[action].filter((key): key is string => key !== null).map(key => (
+              <kbd key={key}>{trainingKeyLabel(key)}</kbd>
+            ))}{bindings[action].every(key => !key) && "—"}</dd>
+          </div>
+        ))}
+        <ShortcutReference language={interfaceLanguage} />
+      </dl>
+    </DialogSurface>
+  );
+}
+
+export function TrainingShortcutSettings({ language }: { language: OnboardingLanguage }) {
+  const { bindings, save } = React.useContext(TrainingShortcutContext);
+  const [capture, setCapture] = React.useState<{ action: TrainingHotkeyId; slot: number }>();
+  const [conflict, setConflict] = React.useState<TrainingHotkeyId>();
+  const ui = getUiMessages(language);
+  const copy = dialogCopy[language];
+
+  function handleKey(event: React.KeyboardEvent, action: TrainingHotkeyId, slot: number) {
+    if (capture?.action !== action || capture.slot !== slot || event.key === "Tab") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat || event.nativeEvent.isComposing) return;
+    if (event.key === "Escape") {
+      setCapture(undefined);
+      setConflict(undefined);
+      return;
+    }
+    const key = readTrainingKey(event.nativeEvent);
+    const clear = event.key === "Backspace" || event.key === "Delete";
+    if (!clear && (!key || !isAssignableTrainingKey(key))) return;
+
+    const duplicate = !clear && key ? conflictingTrainingBinding(bindings, action, slot, key) : undefined;
+    if (duplicate) {
+      setConflict(duplicate);
+      return;
+    }
+
+    const pair = [...bindings[action]] as [string | null, string | null];
+    pair[slot] = clear ? null : key;
+    save?.({ ...bindings, [action]: pair });
+    setCapture(undefined);
+    setConflict(undefined);
+  }
+
+  return (
+    <>
+      <p>{ui.settings.shortcutsHint}</p>
+      <dl className={styles.list}>
+        {trainingHotkeyIds.map(action => {
+          const label = actionLabel(language, action);
+          return (
+            <div className={styles.row} key={action}>
+              <dt>{label}</dt>
+              <dd>
+                {bindings[action].map((key, slot) => {
+                  const active = capture?.action === action && capture.slot === slot;
+                  const value = active ? "…" : key ? trainingKeyLabel(key) : "—";
+                  return (
+                    <button
+                      key={slot}
+                      type="button"
+                      dir="ltr"
+                      className={styles.control}
+                      aria-label={`${label} ${slot + 1} (${value})`}
+                      aria-pressed={active}
+                      disabled={!save}
+                      onClick={event => {
+                        event.currentTarget.focus();
+                        setCapture(active ? undefined : { action, slot });
+                        setConflict(undefined);
+                      }}
+                      onBlur={() => { setCapture(undefined); setConflict(undefined); }}
+                      onKeyDown={event => handleKey(event, action, slot)}
+                    >
+                      <kbd>{value}</kbd>
+                    </button>
+                  );
+                })}
+              </dd>
+            </div>
+          );
+        })}
+        <ShortcutReference language={language} />
+      </dl>
+      <p role="status" className={styles.status}>{capture ? conflict ? formatUiMessage(copy.conflict, { action: actionLabel(language, conflict) }) : copy.capture : ""}</p>
+      <button type="button" className={styles.control} disabled={!save} onClick={() => save?.(defaultTrainingBindings)}>
+        {copy.restore}
+      </button>
+    </>
   );
 }

@@ -493,7 +493,7 @@
   "ui.settings.sizeDesktop": {"source":"Cards and interface · saved for this computer.","translationHash":"ab5a338d5534ca1b511eb4cb293daba84eaeb3eaddde8722a6a543641635101b"},
   "ui.settings.sizeUnsaved": {"source":"Available for this visit. Your browser could not save this preference.","translationHash":"75bf5ee287dbfa0869d660696c91812fce36ed41f1f049ee0abc627540133b6d"},
   "ui.settings.trainingShortcuts": {"source":"Training shortcuts","translationHash":"a1760aa43f3c2f9a7eefdd7fa565f79fb86f2b2fa840d3fb4540e7dce2fa1e0d"},
-  "ui.settings.shortcutsHint": {"source":"The shortcuts used in the current app. Shown here for reference.","translationHash":"872ebc572db6328a44db8198ba21855fd3201ae777601d92b56e58905b996101"},
+  "ui.settings.shortcutsHint": {"source":"Select a slot and press a key. Delete or Backspace clears the slot. Your shortcuts are saved in this browser.","translationHash":"49366be620022803917bfe549d5e8cca4eaf75aad59bad5223ebab716b272a96"},
   "ui.settings.dictionaryIntro": {"source":"Choose the dictionaries you want to use.","translationHash":"cc59de650b68e0cea1062722d37b13fa357279749c788876f30ebd4fa86dbedd"},
   "ui.settings.personalDictionary": {"source":"Personal dictionary","translationHash":"4149813b6e9d5b813860774b6b7c83b2df612f6c7bfa03cdd021316c0037649c"},
   "ui.settings.personalHint": {"source":"One dictionary for all languages. Always available; cannot be turned off.","translationHash":"7f17960238eac74e4b94eff566a751f2c7bc9d330c60cc7744bda4927f881df7"},
@@ -552,7 +552,7 @@
   "ui.languagePicker.languageOther": {"source":"{count} languages","translationHash":"734cab98cc0eb320a001fb9a4bca9a3303e26797251a6decabede6379971986d"},
   "ui.languagePicker.languageZero": {"source":"{count} languages","translationHash":"734cab98cc0eb320a001fb9a4bca9a3303e26797251a6decabede6379971986d"},
   "ui.languagePicker.languageTwo": {"source":"{count} languages","translationHash":"734cab98cc0eb320a001fb9a4bca9a3303e26797251a6decabede6379971986d"},
-  "ui.trainingHotkeys.answer": {"source":"Show or hide the answer","translationHash":"40c3bd7b21035bc9b2a1fb4ce7e146cec19312e36fad11826ca135520643169a"},
+  "ui.trainingHotkeys.answer": {"source":"Show the answer","translationHash":"e2531f76c8b1f45a0589ba1597793e696568e14e52acb6f4604956eb7098a84d"},
   "ui.trainingHotkeys.hint": {"source":"Show a context and example hint","translationHash":"e1c5f5ab0a747f450733db794999f68f952659962e1e708c09ac93c61a225296"},
   "ui.trainingHotkeys.details": {"source":"Open word details","translationHash":"77b6d42f3a94ffbe99710c3935621a4213abf5a29e38c2aa8c7cd0535ce7dd0b"},
   "ui.trainingHotkeys.translation": {"source":"Show or hide the translation","translationHash":"9920e8c36964d814caed67b1c2582d269a9483984a8512111c20fde45e1edabd"},
@@ -2217,5 +2217,9 @@
   "ui.learningLanguagesHelp.body": {"source":"Starter training is available once a language has a prepared set of words. We’re gradually adding dictionaries and starter sets. For other languages, you can add your own words in Library.","translationHash":"b7cc1f53425966b2dd7175694267dce1968245a508627dd80a093fa6148cb284"},
   "ui.learningLanguagesHelp.starters": {"source":"Languages with a starter training","translationHash":"763f07701d896526cd393d7d32035a5f8666a561a0b64b81b249a8d5f543ad0c"},
   "ui.learningLanguagesHelp.empty": {"source":"No starter training is currently available.","translationHash":"48b4ac5530cbaff8c2af3fc4343d12c49e09bfb2c49c8f179e28119f8b1b3cbc"},
-  "tour.skipInvitation": {"source":"Skip this topic","translationHash":"5d4ef53dee5bd90179e30c2996fc2c605b8adb77f4d80b5b8aaf9ca57cad98f7"}
+  "tour.skipInvitation": {"source":"Skip this topic","translationHash":"5d4ef53dee5bd90179e30c2996fc2c605b8adb77f4d80b5b8aaf9ca57cad98f7"},
+  "features.hotkeyDialog.badges": {"source":"Toggle shortcuts on buttons","translationHash":"8aec25066177e6e58f08ca8eb7e08515884bac794346c503cc2e7481c5168fe8"},
+  "features.hotkeyDialog.capture": {"source":"Press a letter, number, arrow, Space, Page Up or Page Down.","translationHash":"9e4f6a0fd3309b57eb0e7ae007fc41e6b435b87d76564e5fd813f26445dcf624"},
+  "features.hotkeyDialog.conflict": {"source":"Already assigned to {action}.","translationHash":"06af372518060b00485d1aef2069b5ccae6dc7c32346b6d960deb33499ad5b9a"},
+  "features.hotkeyDialog.restore": {"source":"Restore defaults","translationHash":"ffd725352a045a8cfa5eae3aa094796b8c62c976225632a954f6ced2f2075c91"}
 }

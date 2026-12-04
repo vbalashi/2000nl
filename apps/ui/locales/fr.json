@@ -757,7 +757,7 @@
       "sizeDesktop": "Cartes et interface · réglage pour cet ordinateur.",
       "sizeUnsaved": "Réglage valable pour cette visite. Votre navigateur n’a pas pu l’enregistrer.",
       "trainingShortcuts": "Raccourcis d’entraînement",
-      "shortcutsHint": "Raccourcis utilisés dans cette version de l’application.",
+      "shortcutsHint": "Sélectionnez une case et appuyez sur une touche. Suppr ou Retour arrière vide la case. Les raccourcis sont enregistrés dans ce navigateur.",
       "dictionaryIntro": "Choisissez les dictionnaires que vous souhaitez utiliser.",
       "personalDictionary": "Dictionnaire personnel",
       "personalHint": "Un dictionnaire pour toutes les langues, toujours disponible.",
@@ -824,7 +824,7 @@
       "languageTwo": "{count} langues"
     },
     "trainingHotkeys": {
-      "answer": "Afficher ou masquer la réponse",
+      "answer": "Afficher la réponse",
       "hint": "Afficher un indice avec du contexte et un exemple",
       "details": "Ouvrir les détails du mot",
       "translation": "Afficher ou masquer la traduction",
@@ -1641,7 +1641,11 @@
     },
     "hotkeyDialog": {
       "title": "Raccourcis clavier",
-      "close": "Fermer"
+      "close": "Fermer",
+      "badges": "Afficher ou masquer les raccourcis sur les boutons",
+      "capture": "Appuyez sur une lettre, un chiffre, une flèche, Espace, Page précédente ou Page suivante.",
+      "conflict": "Touche déjà attribuée à « {action} ».",
+      "restore": "Rétablir les valeurs par défaut"
     },
     "sessionFooter": {
       "new": "Nouveau",

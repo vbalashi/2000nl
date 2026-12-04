@@ -757,7 +757,7 @@
       "sizeDesktop": "Cards and interface · saved for this computer.",
       "sizeUnsaved": "Available for this visit. Your browser could not save this preference.",
       "trainingShortcuts": "Training shortcuts",
-      "shortcutsHint": "The shortcuts used in the current app. Shown here for reference.",
+      "shortcutsHint": "Select a slot and press a key. Delete or Backspace clears the slot. Your shortcuts are saved in this browser.",
       "dictionaryIntro": "Choose the dictionaries you want to use.",
       "personalDictionary": "Personal dictionary",
       "personalHint": "One dictionary for all languages. Always available; cannot be turned off.",
@@ -824,7 +824,7 @@
       "languageTwo": "{count} languages"
     },
     "trainingHotkeys": {
-      "answer": "Show or hide the answer",
+      "answer": "Show the answer",
       "hint": "Show a context and example hint",
       "details": "Open word details",
       "translation": "Show or hide the translation",
@@ -1641,7 +1641,11 @@
     },
     "hotkeyDialog": {
       "title": "Keyboard shortcuts",
-      "close": "Close"
+      "close": "Close",
+      "badges": "Toggle shortcuts on buttons",
+      "capture": "Press a letter, number, arrow, Space, Page Up or Page Down.",
+      "conflict": "Already assigned to {action}.",
+      "restore": "Restore defaults"
     },
     "sessionFooter": {
       "new": "New",
