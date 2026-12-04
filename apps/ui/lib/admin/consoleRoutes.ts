@@ -11,6 +11,7 @@ export const adminConsolePermissions = {
   releases: "audit.read",
   notifications: "notifications.manage",
   configuration: "owner",
+  groups: "owner",
 } as const;
 
 type ConsoleView = keyof typeof adminConsolePermissions;

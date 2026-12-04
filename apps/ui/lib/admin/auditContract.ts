@@ -1,5 +1,6 @@
 export const ADMIN_AUDIT_ACTIONS = [
   "learner.configuration.read", "learner.defaults.updated", "learner.feature.updated", "user.qa.removed",
+  "learner.group.created", "learner.group.updated",
   "notifications.configuration.read", "notifications.configuration.updated",
   "auth.sign_in",
   "auth.sign_in_denied",

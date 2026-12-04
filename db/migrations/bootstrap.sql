@@ -131,3 +131,5 @@
 \i db/migrations/424_onboarding_catalog_languages.sql
 \i db/migrations/425_onboarding_preferences.sql
 \i db/migrations/426_assistant_collection_terms.sql
+\i db/migrations/427_learner_group_policies.sql
+\i db/migrations/428_product_analytics_outbox.sql
