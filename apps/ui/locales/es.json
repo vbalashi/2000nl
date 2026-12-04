@@ -1639,10 +1639,6 @@
       "retry": "Reintentar",
       "preview": "Vista previa en este dispositivo"
     },
-    "trainingMediaPins": {
-      "pin": "Fijar (mantener pulsado / Mayús+clic)",
-      "unpin": "Desfijar (mantener pulsado / Mayús+clic)"
-    },
     "hotkeyDialog": {
       "title": "Atajos de teclado",
       "close": "Cerrar",

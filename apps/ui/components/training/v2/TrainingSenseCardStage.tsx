@@ -222,7 +222,7 @@ export function TrainingSenseCardStage({
         {!answerVisible && mode === "word-to-definition" ? (
           <div data-testid="training-card-audio-corner" className="absolute right-[18px] top-[18px] z-20">
             <IconButton
-              label={t("senseCard.audio.play")} shortcut="audio" pin="faceAudio" language={interfaceLanguage}
+              label={t("senseCard.audio.play")} shortcut="audio" pin="faceAudio"
               disabled={busy || moving || !model.audioCapability || !onPlayAudio}
               onClick={() => onPlayAudio?.()}
             >

@@ -1,7 +1,6 @@
 "use client";
 
 import { Tooltip } from "@/components/Tooltip";
-import { localizedSection } from "@/lib/i18n/catalog";
 import { useTrainingQuestionFeature } from "@/lib/preferences/learnerConfiguration";
 import React from "react";
 import {useAdditionalCardTranslation} from "@/components/practice/article/AdditionalCardTranslation";
@@ -229,7 +228,7 @@ export function TrainingCardAnswerHeader({
         >
           <TrainingCardIconButton
             tour="audio" label={audioLabel} shortcut="audio"
-            pin="answerAudio" language={interfaceLanguage}
+            pin="answerAudio"
             disabled={busy || !onPlayAudio}
             onClick={() => onPlayAudio?.()}
           >
@@ -238,7 +237,7 @@ export function TrainingCardAnswerHeader({
           {(
             <TrainingCardIconButton
               label={translationLabel} shortcut="translation"
-              pin="translation" language={interfaceLanguage}
+              pin="translation"
               active={translationVisible}
               pending={translationVisible && (translationPending || additional?.status === "pending")}
               disabled={busy || !translationAvailable}
@@ -599,14 +598,11 @@ function TrainingScrollCues({
   );
 }
 
-const mediaPinCopy = localizedSection("trainingMediaPins");
-
 export function TrainingCardIconButton({
   tour,
   label,
   shortcut,
   pin,
-  language = "en",
   active,
   pending = false,
   disabled = false,
@@ -617,7 +613,6 @@ export function TrainingCardIconButton({
   label: string;
   shortcut?: TrainingHotkeyId;
   pin?: TrainingMediaPin;
-  language?: OnboardingLanguage;
   active?: boolean;
   pending?: boolean;
   disabled?: boolean;
@@ -627,7 +622,6 @@ export function TrainingCardIconButton({
   const key = useTrainingShortcut(shortcut);
   const mediaPin = useTrainingMediaPin(pin);
   const gesture = useTrainingPinGesture(mediaPin, disabled, onClick, active);
-  const pinCopy = mediaPinCopy[language];
   const button = (
     <button data-onboarding={tour}
       type="button"
@@ -645,9 +639,8 @@ export function TrainingCardIconButton({
       {mediaPin?.pinned && <Lock size={10} className={approved.mediaLock} aria-hidden="true" />}
     </button>
   );
-  return <Tooltip side="bottom" showOnFocus={false} mouseHoverOnly allowWrap={Boolean(mediaPin)} content={
-    <>{label}{!disabled && key.labels.length > 0 && <>{" "}<TrainingShortcutKeys labels={key.labels} tooltip /></>}
-      {mediaPin && !disabled && <span className={approved.mediaPinHint}>{" · "}{mediaPin.pinned ? pinCopy.unpin : pinCopy.pin}</span>}</>
+  return <Tooltip side="bottom" showOnFocus={false} mouseHoverOnly content={
+    <>{label}{!disabled && key.labels.length > 0 && <>{" "}<TrainingShortcutKeys labels={key.labels} tooltip /></>}</>
   }>{button}</Tooltip>;
 }
 

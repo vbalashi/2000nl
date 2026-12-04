@@ -2224,7 +2224,5 @@
   "features.hotkeyDialog.fixed": {"source":"Built-in shortcuts","translationHash":"64a0f852a41c9698c9709e4a8d351c2d7054e5323b287b1dd16a91c95b657abf"},
   "features.hotkeyDialog.clear": {"source":"Delete or Backspace clears the binding.","translationHash":"1698dd02ed0b44a45ccc209c1f593d0bcd3a38894ca459ae02054361e6954be9"},
   "features.hotkeyDialog.unassigned": {"source":"No key assigned","translationHash":"da974576b029198a7bd22bca6b36836269bf3f0da5606bceb686022b6b475951"},
-  "features.hotkeyDialog.error": {"source":"Could not sync your shortcuts. Try again.","translationHash":"272783ce3769af4405a8ea1bd5f130b88db82dfa6c478c3213f80aa2e4a32a33"},
-  "features.trainingMediaPins.pin": {"source":"Pin (hold / Shift-click)","translationHash":"b705f4427e4d82351aab66b191382fd478d3f6ff3132bef0fe3c4c04d397c881"},
-  "features.trainingMediaPins.unpin": {"source":"Unpin (hold / Shift-click)","translationHash":"857a1a280f8304adea5f2ca10a0fc1fb69a6a1695b1defb46f73073b61c80b4f"}
+  "features.hotkeyDialog.error": {"source":"Could not sync your shortcuts. Try again.","translationHash":"272783ce3769af4405a8ea1bd5f130b88db82dfa6c478c3213f80aa2e4a32a33"}
 }

@@ -1639,10 +1639,6 @@
       "retry": "Yeniden dene",
       "preview": "Bu cihazdaki önizleme"
     },
-    "trainingMediaPins": {
-      "pin": "Sabitle (basılı tut / Shift+tıkla)",
-      "unpin": "Sabitlemeyi kaldır (basılı tut / Shift+tıkla)"
-    },
     "hotkeyDialog": {
       "title": "Klavye kısayolları",
       "close": "Kapat",

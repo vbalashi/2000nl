@@ -234,7 +234,7 @@ test("account shortcuts persist on reload and update the overview and badges", a
   await translation.hover();
   const translationTooltip = translation.locator("..").getByRole("tooltip");
   await expect(translationTooltip).toHaveCSS("opacity", "1");
-  await expect(translationTooltip).toHaveText("Translate T ↓ · Pin (hold / Shift-click)");
+  await expect(translationTooltip).toHaveText("Translate T ↓");
   await expect(translationTooltip.locator("kbd")).toHaveText(["T", "↓"]);
   const keycapAppearance = (node: Element) => {
     const style = getComputedStyle(node);

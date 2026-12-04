@@ -96,10 +96,6 @@
   inset-inline-end: 0;
   pointer-events: none;
 }
-.mediaPinHint {
-  margin-inline-start: 0.5em;
-  opacity: 0.75;
-}
 .primary:focus-visible,
 .hint:focus-visible,
 .quietAction:focus-visible,

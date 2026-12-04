@@ -1639,10 +1639,6 @@
       "retry": "Opnieuw proberen",
       "preview": "Voorbeeld voor dit apparaat"
     },
-    "trainingMediaPins": {
-      "pin": "Vastzetten (vasthouden / Shift-klik)",
-      "unpin": "Losmaken (vasthouden / Shift-klik)"
-    },
     "hotkeyDialog": {
       "title": "Sneltoetsen",
       "close": "Sluiten",

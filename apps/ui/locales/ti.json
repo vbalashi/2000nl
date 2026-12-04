@@ -1639,10 +1639,6 @@
       "retry": "ደጊምካ ፈትን",
       "preview": "ቅድመ ትርኢት ናይዚ መሳርሒ"
     },
-    "trainingMediaPins": {
-      "pin": "ስኻዕ (ጸቒጥካ ሓዝ / Shift ምስ ጠውቕ)",
-      "unpin": "ፍታሕ (ጸቒጥካ ሓዝ / Shift ምስ ጠውቕ)"
-    },
     "hotkeyDialog": {
       "title": "ናይ መፍትሕ ሰሌዳ ኣቋራጺታት",
       "close": "ዕጾ",

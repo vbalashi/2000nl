@@ -26,8 +26,6 @@ type Props = {
   showOnFocus?: boolean;
   /** Ignore hover emulated by touch and dismiss the bubble on activation. */
   mouseHoverOnly?: boolean;
-  /** Allow compact instructions to wrap when the viewport is narrow. */
-  allowWrap?: boolean;
 };
 
 const EDGE_PADDING = 8;
@@ -70,7 +68,6 @@ export function Tooltip({
   focusable = false,
   showOnFocus = true,
   mouseHoverOnly = false,
-  allowWrap = false,
 }: Props) {
   const wrapperRef = React.useRef<HTMLSpanElement | null>(null);
   const tooltipRef = React.useRef<HTMLSpanElement | null>(null);
@@ -196,8 +193,9 @@ export function Tooltip({
           hideOnMobile ? "hidden md:block" : "",
           "pointer-events-none fixed z-50",
           // Bubble
-          "max-w-[min(360px,calc(100vw-2rem))] rounded-lg border border-slate-200 bg-white/95 px-2 py-1",
-          allowWrap ? "w-max whitespace-normal" : "truncate",
+          // Keep tooltips single-line to match the app’s visual language.
+          // Truncate long strings instead of wrapping.
+          "max-w-[min(360px,calc(100vw-2rem))] truncate rounded-lg border border-slate-200 bg-white/95 px-2 py-1",
           "text-[11px] font-semibold leading-snug text-slate-700 shadow-lg shadow-slate-900/10 normal-case",
           "backdrop-blur-sm",
           "dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200 dark:shadow-slate-950/35",

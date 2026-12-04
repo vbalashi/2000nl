@@ -1639,10 +1639,6 @@
       "retry": "Réessayer",
       "preview": "Aperçu pour cet appareil"
     },
-    "trainingMediaPins": {
-      "pin": "Épingler (appui long / Maj+clic)",
-      "unpin": "Détacher (appui long / Maj+clic)"
-    },
     "hotkeyDialog": {
       "title": "Raccourcis clavier",
       "close": "Fermer",
