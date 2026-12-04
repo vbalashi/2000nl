@@ -43,7 +43,8 @@ export function trainingKeyLabel(key: string) {
 
 export function readTrainingKey(event: KeyboardEvent) {
   if (event.isComposing || event.key === "Process" || event.ctrlKey || event.altKey || event.metaKey) return null;
-  if (event.key === "?") return overviewKey;
+  // Keep the physical Shift+/ chord usable when the layout produces another symbol.
+  if (event.key === overviewKey || (event.shiftKey && event.code === "Slash")) return overviewKey;
 
   // Letter positions remain usable when the learner switches to a non-Latin layout.
   let key = event.key;

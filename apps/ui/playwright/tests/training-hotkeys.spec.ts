@@ -189,8 +189,12 @@ test("account shortcuts persist on reload and update the overview and badges", a
   const reveal = card.getByRole("button", { name: "Show answer", exact: true });
   await expect(reveal).toBeEnabled();
   await expect(page.getByTestId("training-session-chrome").getByRole("button", { name: "Keyboard shortcuts" })).toHaveCount(0);
-  await page.keyboard.press("?");
   const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await reveal.dispatchEvent("keydown", { key: ".", code: "Slash", bubbles: true });
+  await expect(dialog).toHaveCount(0);
+  // Russian PC layout produces a comma on the physical Shift+/ chord.
+  await reveal.dispatchEvent("keydown", { key: ",", code: "Slash", shiftKey: true, bubbles: true, cancelable: true });
+  await expect(dialog).toBeVisible();
   await expect(dialog.getByText("Space", { exact: true })).toHaveCount(2);
   await page.keyboard.press("ArrowRight");
   await expect(card).toHaveAttribute("data-side", "face");
@@ -213,7 +217,7 @@ test("account shortcuts persist on reload and update the overview and badges", a
   await expect(good.locator("kbd")).toHaveText(["K", "Space"]);
   const reading = card.getByTestId("training-answer-scroll");
   await reading.focus();
-  await page.keyboard.press("?");
+  await reading.dispatchEvent("keydown", { key: "?", code: "Digit7", shiftKey: true, bubbles: true, cancelable: true });
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(reading).toBeFocused();
