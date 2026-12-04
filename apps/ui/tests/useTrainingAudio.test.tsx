@@ -3,9 +3,15 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { useTrainingAudio } from "@/lib/training/useTrainingAudio";
 
 const audioPlay = vi.fn(() => Promise.resolve());
-const audioConstructor = vi.fn(class MockAudio {
+class MockAudio {
+  constructor(public src: string) {}
+  paused = true;
+  currentTime = 0;
+  getAttribute() { return this.src; }
   play = audioPlay;
-});
+  pause() {}
+}
+const audioConstructor = vi.fn(function (src: string) { return new MockAudio(src); });
 
 describe("useTrainingAudio", () => {
   beforeEach(() => {
@@ -74,7 +80,18 @@ describe("useTrainingAudio", () => {
     window.localStorage.clear();
     const { result } = renderHook(() => useTrainingAudio());
 
-    expect(result.current).toEqual({ playAudio: expect.any(Function) });
+    expect(result.current).toEqual({ playAudio: expect.any(Function), unlockAudio: expect.any(Function) });
     expect(window.localStorage.getItem("audioModeEnabled")).toBeNull();
+  });
+
+  test("reuses the player activated during the pin gesture for later audio", async () => {
+    const { result } = renderHook(() => useTrainingAudio());
+    await act(async () => { result.current.unlockAudio(); });
+    await act(async () => { await result.current.playAudio("https://audio.example/huis.mp3", "huis"); });
+
+    expect(audioConstructor).toHaveBeenCalledOnce();
+    expect(audioConstructor.mock.calls[0][0]).toMatch(/^data:audio\/wav/);
+    expect(audioPlay).toHaveBeenCalledTimes(2);
+    expect(audioConstructor.mock.results[0].value.src).toBe("https://audio.example/huis.mp3");
   });
 });

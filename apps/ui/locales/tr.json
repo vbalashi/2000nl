@@ -757,7 +757,7 @@
       "sizeDesktop": "Kartlar ve arayüz · bu bilgisayar için kaydedildi.",
       "sizeUnsaved": "Bu ziyaret boyunca geçerli. Tarayıcınız bu tercihi kaydedemedi.",
       "trainingShortcuts": "Alıştırma kısayolları",
-      "shortcutsHint": "Uygulamanın güncel kısayolları.",
+      "shortcutsHint": "Her işleme en fazla iki tuş ata.",
       "dictionaryIntro": "Kullanmak istediğiniz sözlükleri seçin.",
       "personalDictionary": "Kişisel sözlük",
       "personalHint": "Tüm diller için tek sözlük. Her zaman kullanılabilir ve kapatılamaz.",
@@ -824,10 +824,10 @@
       "languageTwo": "{count} dil"
     },
     "trainingHotkeys": {
-      "answer": "Cevabı göster veya gizle",
-      "hint": "Bağlam ve örnek ipucunu göster",
+      "answer": "Yanıtı göster",
+      "hint": "İpucunu göster",
       "details": "Kelime ayrıntılarını aç",
-      "translation": "Çeviriyi göster veya gizle",
+      "translation": "Çeviriyi aç/kapat",
       "search": "Ara",
       "again": "Tekrar",
       "hard": "Zor",
@@ -1641,7 +1641,16 @@
     },
     "hotkeyDialog": {
       "title": "Klavye kısayolları",
-      "close": "Kapat"
+      "close": "Kapat",
+      "badges": "Düğmelerdeki kısayolları göster veya gizle",
+      "capture": "Bir tuşa bas",
+      "conflict": "Bu tuş zaten «{action}» işlemine atanmış.",
+      "restore": "Varsayılanları geri yükle",
+      "add": "Ekle",
+      "fixed": "Sabit kısayollar",
+      "clear": "Delete veya Backspace atamayı siler.",
+      "unassigned": "Tuş atanmamış",
+      "error": "Kısayollar eşitlenemedi. Tekrar dene."
     },
     "sessionFooter": {
       "new": "Yeni",

@@ -122,7 +122,10 @@ import { TrainingDetailsDrawer } from "./TrainingDetailsDrawer";
 import { TrainingMoreSenseCardV2Session } from "./library-v2/LibrarySenseCardV2Session";
 import type { FooterStatsProps } from "./FooterStats";
 import { HotkeyDialog } from "./HotkeyDialog";
-import { areTrainingHotkeysSuspended } from "./trainingHotkeys";
+import { badgesKey, ignoreTrainingKey, overviewKey, readTrainingKey, trainingShortcutCardSelector, usesNativeSpaceActivation } from "./trainingHotkeys";
+import { TrainingShortcutContext } from "./TrainingShortcutContext";
+import { TrainingMediaPinsProvider } from "./TrainingMediaPins";
+import { useTrainingShortcutPreferences } from "@/lib/preferences/useTrainingShortcutPreferences";
 import { projectPlatformV2SenseContent } from "@/lib/platform/projections/platformV2SenseContent";
 import { GlobalAssistantContextProvider, useGlobalAssistantContext } from "./wordlist/GlobalAssistantContext";
 import { librarySelectionToTraining } from "@/lib/vocabulary/libraryTrainingHandoff";
@@ -628,7 +631,11 @@ function TrainingScreenContent({
   // Fixed Y value for HERHALING counter - set once at session start, never changes
   const [initialReviewDue, setInitialReviewDue] = useState<number | null>(null);
   const [showHotkeys, setShowHotkeys] = useState(false);
-  const { playAudio } = useTrainingAudio();
+  const [showShortcutBadges, setShowShortcutBadges] = useState(false);
+  const shortcutPreferences = useTrainingShortcutPreferences(user.id);
+  const shortcutBindings = shortcutPreferences.bindings;
+  const openHotkeys = useCallback(() => setShowHotkeys(true), []);
+  const { playAudio, unlockAudio } = useTrainingAudio();
 
   const {
     completeOnboarding,
@@ -1373,59 +1380,28 @@ function TrainingScreenContent({
     }
   }, [navigationBlocked, onRequestDestination]);
 
-  // Keep the navigation-oriented shortcuts available in the V2 session.
-  // Card grading/reveal shortcuts belong to the V2 card itself; this boundary
-  // only owns actions that remain valid for the whole Training surface.
+  // Cards own reveal and grading. These shortcuts act on the training surface.
   useEffect(() => {
+    if (destination !== "training" || navigationBlocked || navigationGuardBlocked || assistantOpen || detailsOpen || showHotkeys) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (areTrainingHotkeysSuspended() || navigationBlocked) return;
-      const target = event.target;
-      if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target instanceof HTMLSelectElement ||
-        (target instanceof HTMLElement && target.isContentEditable)
-      ) {
-        return;
-      }
-
-      const key = event.key.toLowerCase();
-      if (
-        key === "s" &&
-        !event.shiftKey &&
-        !event.metaKey &&
-        !event.ctrlKey &&
-        !event.altKey
-      ) {
-        event.preventDefault();
-        openSearch();
-        return;
-      }
-      if (
-        key === "i" &&
-        event.shiftKey &&
-        !event.metaKey &&
-        !event.ctrlKey &&
-        !event.altKey
-      ) {
-        event.preventDefault();
-        handleShowCurrentWordDetails();
-        return;
-      }
-      if (
-        event.key === "?" &&
-        !event.metaKey &&
-        !event.ctrlKey &&
-        !event.altKey
-      ) {
-        event.preventDefault();
-        setShowHotkeys(true);
-      }
+      if (ignoreTrainingKey(event)) return;
+      const key = readTrainingKey(event);
+      if (!key) return;
+      const shortcut = key === overviewKey ? openHotkeys
+        : key === badgesKey ? () => setShowShortcutBadges(show => !show)
+        : shortcutBindings.search.includes(key) ? openSearch
+        : shortcutBindings.details.includes(key) ? () => handleShowCurrentWordDetails()
+        : undefined;
+      if (!shortcut) return;
+      if (usesNativeSpaceActivation(event) &&
+          !(event.target instanceof Element && event.target.closest(trainingShortcutCardSelector))) return;
+      event.preventDefault();
+      if (!event.repeat) shortcut();
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleShowCurrentWordDetails, navigationBlocked, openSearch]);
+  }, [assistantOpen, destination, detailsOpen, handleShowCurrentWordDetails, navigationBlocked, navigationGuardBlocked, openHotkeys, openSearch, shortcutBindings, showHotkeys]);
 
   const openAppSettings = useCallback(() => {
     if (!navigationBlocked) {
@@ -2467,6 +2443,14 @@ function TrainingScreenContent({
         ? { onRetry: () => void trainingPilot.retry() } : undefined}
       interfaceLanguage={onboardingLang}
     >
+    <TrainingShortcutContext.Provider value={{
+      bindings: shortcutBindings,
+      account: shortcutPreferences,
+      showBadges: showShortcutBadges,
+      enabled: destination === "training" && !navigationGuardBlocked && !assistantOpen && !detailsOpen && !showHotkeys && !premiumOpen,
+    }}>
+    <TrainingMediaPinsProvider active={destination === "training" && !assistantOpen && !detailsOpen && !showHotkeys && !premiumOpen}
+      unlockAudio={unlockAudio}>
     <AppReleaseContext.Provider value={appRelease}>
     <AssistantShortcutContext.Provider value={{host:shortcutHost, owner:shortcutOwner, attach:attachShortcut, showGeneral:showGeneralAssistant, close:closeAssistant}}>
     <AssistantLauncherContext.Provider value={{
@@ -2927,6 +2911,8 @@ function TrainingScreenContent({
       setPremiumEntry(null);
     }} />}
     </AppReleaseContext.Provider>
+    </TrainingMediaPinsProvider>
+    </TrainingShortcutContext.Provider>
     </TrainingStartupGate>
       {languageChoices && firstRunAvailable && (
         <LearningLanguageWelcome language={onboardingLang} options={languageChoices} onRetry={learnerConfiguration.retry}

@@ -713,17 +713,14 @@ describe("TrainingSenseCardStage", () => {
     ).toBeInTheDocument();
     fireEvent.keyDown(stage, { key: " " });
     expect(
-      screen.queryByRole("heading", { name: model.headword }),
-    ).not.toBeInTheDocument();
-    fireEvent.keyDown(stage, { key: " " });
-    expect(
       screen.getByRole("heading", { name: model.headword }),
     ).toBeInTheDocument();
+    expect(onAction).not.toHaveBeenCalled();
     fireEvent.keyDown(window, { key: "k" });
     expect(onAction).toHaveBeenCalledWith(model.reviewCapabilities[2]);
   });
 
-  test("leaves Space native for every interactive card action", () => {
+  test("uses Space to reveal and preserves native non-rating actions on the answer", () => {
     const onAction = vi.fn();
     const onReport = vi.fn();
     const model = buildTrainingSenseCardModel({
@@ -749,32 +746,20 @@ describe("TrainingSenseCardStage", () => {
     );
 
     const stage = screen.getByTestId("training-sense-card-stage");
-    for (const name of [
-      "Play audio",
-      "Show hint",
-      "Show answer",
-      "Report",
-      "Mark as known",
-    ]) {
-      const control = screen.getByRole("button", { name });
-      control.focus();
-      expect(fireEvent.keyDown(control, { key: " " })).toBe(true);
-      expect(stage).toHaveAttribute("data-side", "face");
-    }
-
-    fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
+    expect(fireEvent.keyDown(screen.getByRole("button", { name: "Show hint" }), { key: " " })).toBe(false);
+    expect(stage).toHaveAttribute("data-side", "answer");
     for (const name of [
       "Play audio",
       "Word details",
       "Report",
       "Mark as known",
-      "Good",
     ]) {
       const control = screen.getByRole("button", { name });
-      control.focus();
       expect(fireEvent.keyDown(control, { key: " " })).toBe(true);
-      expect(stage).toHaveAttribute("data-side", "answer");
     }
+    expect(fireEvent.keyDown(screen.getByRole("button", { name: "Good" }), { key: " " })).toBe(false);
+    expect(stage).toHaveAttribute("data-side", "answer");
+    expect(onAction).not.toHaveBeenCalled();
   });
 
   test("keeps modified Space and controls outside the card native", () => {

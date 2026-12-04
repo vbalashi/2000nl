@@ -67,20 +67,28 @@ test("@pilot accepted finite-session actions advance to distinct targets", async
 });
 
 
-test("@pilot ownership refresh fences answers without dimming; offline remains visibly blocked", async ({page}) => {
-  await setupAuthenticatedTrainingAttributionPage(page, 0, {visualProfile: "answer", devTestLogin: process.env.TRAINING_RELIABILITY_DEV_LOGIN === "true"});
+test("@pilot ownership refresh keeps focus and fences answers; offline remains visibly blocked", async ({page}) => {
+  const fixture = await setupAuthenticatedTrainingAttributionPage(page, 0, {visualProfile: "answer", devTestLogin: process.env.TRAINING_RELIABILITY_DEV_LOGIN === "true"});
   await page.getByRole("button", {name: /^(Start training|Начать тренировку|Training starten)$/i}).click();
   await expect(page.getByTestId("training-sense-card-v2")).toBeVisible();
+  const card = page.getByTestId("training-sense-card-stage");
+  await card.getByRole("button", {name: /Show answer|Antwoord tonen|Показать ответ/i}).click();
+  const grade = card.locator('[data-rating="Again"]');
+  await expect(grade).toBeFocused();
+  const initialBounds = await grade.boundingBox();
   await page.route("**/rpc/get_training_session_snapshot", async route => { await new Promise(resolve => setTimeout(resolve, 700)); await route.fallback(); });
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   const surface = page.locator("[data-authority-refreshing]");
   await expect(surface).toBeVisible();
-  const disabled = surface.locator("button:disabled");
-  expect(await disabled.count()).toBeGreaterThan(0);
-  expect(await disabled.evaluateAll(buttons => buttons.map(button => getComputedStyle(button).opacity))).toEqual(Array(await disabled.count()).fill("1"));
+  await expect(grade).toBeFocused();
+  await expect(grade).toBeDisabled();
+  await expect(grade).toHaveCSS("opacity", "1");
+  expect(await grade.boundingBox()).toEqual(initialBounds);
+  await page.keyboard.press("ArrowLeft");
   await expect(surface).toHaveCount(0);
+  expect(fixture.requests.progressActions).toHaveLength(0);
+  await expect(grade).toBeFocused();
   await page.evaluate(() => window.dispatchEvent(new Event("offline")));
-  const reveal = page.getByRole("button", {name: /Show answer|Показать ответ|Antwoord Tonen/i});
-  await expect(reveal).toBeDisabled();
+  await expect(grade).toBeDisabled();
   await expect(surface).toHaveCount(0);
 });

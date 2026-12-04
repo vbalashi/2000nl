@@ -177,7 +177,8 @@ export function TrainingIdiomSession({
           interfaceLanguage={interfaceLanguage}
           revealed={revealed}
           onReveal={() => setRevealed(true)}
-          busy={interactionDisabled || submitting || choiceOpen || false || runtime.actionRetryRequired}
+          busy={(interactionDisabled && !authorityRefreshing) || submitting || choiceOpen || runtime.actionRetryRequired}
+          mediaReady={!interactionDisabled}
           onExclude={() => setChoiceIdentity(`${session.sessionId}:${candidate.targetId}`)}
           onGrade={(result) => { if(!interactionDisabled && currentCard.ready && !choiceOpen)void runtime.grade(result); }}
         />

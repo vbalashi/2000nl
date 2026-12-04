@@ -1,13 +1,19 @@
 "use client";
 
+import { Tooltip } from "@/components/Tooltip";
 import { useTrainingQuestionFeature } from "@/lib/preferences/learnerConfiguration";
 import React from "react";
 import {useAdditionalCardTranslation} from "@/components/practice/article/AdditionalCardTranslation";
 import { useTrainingFaceFit } from "../useTrainingFaceFit";
+import { TrainingShortcutKeys, TrainingShortcutLabel, useTrainingShortcut } from "../TrainingShortcutContext";
+import { useTrainingMediaPin, type TrainingMediaPin } from "../TrainingMediaPins";
+import { useTrainingPinGesture } from "../useTrainingPinGesture";
+import type { TrainingHotkeyId } from "../trainingHotkeys";
 import { useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
 import {
   Languages,
   Lightbulb,
+  Lock,
   MoreHorizontal,
   Volume2,
 } from "lucide-react";
@@ -221,7 +227,8 @@ export function TrainingCardAnswerHeader({
           className="flex shrink-0 items-center gap-[7px]"
         >
           <TrainingCardIconButton
-            tour="audio" label={audioLabel}
+            tour="audio" label={audioLabel} shortcut="audio"
+            pin="answerAudio"
             disabled={busy || !onPlayAudio}
             onClick={() => onPlayAudio?.()}
           >
@@ -229,7 +236,8 @@ export function TrainingCardAnswerHeader({
           </TrainingCardIconButton>
           {(
             <TrainingCardIconButton
-              label={translationLabel}
+              label={translationLabel} shortcut="translation"
+              pin="translation"
               active={translationVisible}
               pending={translationVisible && (translationPending || additional?.status === "pending")}
               disabled={busy || !translationAvailable}
@@ -240,7 +248,7 @@ export function TrainingCardAnswerHeader({
           )}
           {onOpenDetails ? (
             <TrainingCardIconButton
-              tour="details" label={moreLabel}
+              tour="details" label={moreLabel} shortcut="details"
               disabled={busy}
               onClick={onOpenDetails}
             >
@@ -316,7 +324,7 @@ export function TrainingCardFace({
         // Space scrolls a focused reading region; it must not reveal the answer.
         if (event.key === " ") event.stopPropagation();
       }}
-      className={`h-full min-h-0 overflow-y-auto overscroll-contain rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--practice-focus,#818cf8)] ${approved.cardScroll}`}
+      className={`h-full min-h-0 overflow-y-auto overscroll-contain rounded-[14px] outline-none ${approved.cardScroll}`}
     >
       <div ref={fit.layout} className={approved.faceLayout}>
         <div className={approved.facePrelude}>
@@ -509,28 +517,37 @@ export function TrainingCardFaceControls({
   onShowAnswer: () => void;
   showAnswerRef: React.RefObject<HTMLButtonElement>;
 }) {
+  const answer = useTrainingShortcut("answer");
+  const hint = useTrainingShortcut("hint");
+  const hintLabel = hintVisible ? hideHintLabel : showHintLabel;
   return (
     <div className="flex gap-2">
       {hintAvailable ? (
-        <button
-          type="button"
-          aria-label={hintVisible ? hideHintLabel : showHintLabel}
-          disabled={busy}
-          onClick={onToggleHint}
-          className={approved.hint}
-        >
-          <Lightbulb aria-hidden="true" className="h-5 w-5" />
-        </button>
+        <Tooltip showOnFocus={false} mouseHoverOnly content={
+          <>{hintLabel}{!busy && hint.labels.length > 0 && <>{" "}<TrainingShortcutKeys labels={hint.labels} tooltip /></>}</>
+        }>
+          <button
+            type="button"
+            aria-label={hintLabel}
+            aria-keyshortcuts={hint.aria}
+            disabled={busy}
+            onClick={onToggleHint}
+            className={approved.hint}
+          >
+            <Lightbulb aria-hidden="true" className="h-5 w-5" />
+          </button>
+        </Tooltip>
       ) : null}
       <button
         data-onboarding="reveal" ref={showAnswerRef}
         type="button"
         aria-label={showAnswerLabel}
+        aria-keyshortcuts={answer.aria}
         disabled={busy}
         onClick={onShowAnswer}
         className={`${approved.primary} flex-1`}
       >
-        <span>{showAnswerLabel}</span>
+        <TrainingShortcutLabel label={showAnswerLabel} badge={answer.badge} />
       </button>
     </div>
   );
@@ -584,7 +601,9 @@ function TrainingScrollCues({
 export function TrainingCardIconButton({
   tour,
   label,
-  active = false,
+  shortcut,
+  pin,
+  active,
   pending = false,
   disabled = false,
   onClick,
@@ -592,26 +611,37 @@ export function TrainingCardIconButton({
 }: {
   tour?:string;
   label: string;
+  shortcut?: TrainingHotkeyId;
+  pin?: TrainingMediaPin;
   active?: boolean;
   pending?: boolean;
   disabled?: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
-  return (
+  const key = useTrainingShortcut(shortcut);
+  const mediaPin = useTrainingMediaPin(pin);
+  const gesture = useTrainingPinGesture(mediaPin, disabled, onClick, active);
+  const button = (
     <button data-onboarding={tour}
       type="button"
       aria-label={label}
-      title={label}
+      aria-keyshortcuts={!disabled ? key.aria : undefined}
       aria-pressed={active}
       aria-busy={pending || undefined}
       disabled={disabled}
-      onClick={onClick}
+      data-training-media-pin={mediaPin ? pin : undefined}
+      data-training-media-pinned={mediaPin?.pinned}
+      {...gesture}
       className={`${chrome.iconAction} ${pending ? translationFeedback.shimmer : ""}`}
     >
       {children}
+      {mediaPin?.pinned && <Lock size={10} className={approved.mediaLock} aria-hidden="true" />}
     </button>
   );
+  return <Tooltip side="bottom" showOnFocus={false} mouseHoverOnly content={
+    <>{label}{!disabled && key.labels.length > 0 && <>{" "}<TrainingShortcutKeys labels={key.labels} tooltip /></>}</>
+  }>{button}</Tooltip>;
 }
 
 export function TrainingCardSecondaryActions({

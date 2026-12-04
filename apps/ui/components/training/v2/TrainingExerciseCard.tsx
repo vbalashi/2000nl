@@ -10,7 +10,8 @@ import {
   hasTrainingCardTranslation,
   type TrainingExercisePresentation,
 } from "@/lib/training/exerciseCardPresentation";
-import { areTrainingHotkeysSuspended } from "../trainingHotkeys";
+import { useTrainingCardShortcuts } from "../TrainingShortcutContext";
+import { useTrainingMediaOnPresentation, type TrainingAudioAction } from "../TrainingMediaPins";
 import { useCardVerticalSwipe } from "@/components/practice/ui/useTranslationSwipe";
 import { useTrainingPromptReveal } from "@/components/practice/ui/useTrainingPromptReveal";
 import { RatingControls, type Rating } from "@/components/practice/RatingControls";
@@ -24,7 +25,6 @@ import {
 } from "./TrainingCardTemplates";
 
 type Grade = "fail" | "hard" | "success" | "easy";
-const gradeKeys = { h: "fail", j: "hard", k: "success", l: "easy" } as const;
 const ratingGrades: Record<Rating, Grade> = { Again: "fail", Hard: "hard", Good: "success", Easy: "easy" };
 
 /** Presentation only: the session owns target identity, retries, and grade persistence. */
@@ -38,6 +38,8 @@ export function TrainingExerciseCard({
   revealed,
   onReveal,
   busy,
+  mediaIdentity = presentation.promptTarget.contentNodeId,
+  mediaReady = true,
   onGrade,
   onPlayAudio,
   onOpenDetails,
@@ -54,8 +56,10 @@ export function TrainingExerciseCard({
   revealed: boolean;
   onReveal: () => void;
   busy: boolean;
+  mediaIdentity?: string;
+  mediaReady?: boolean;
   onGrade: (grade: Grade) => void;
-  onPlayAudio?: () => void;
+  onPlayAudio?: TrainingAudioAction;
   onOpenDetails?: () => void;
   onRequestTranslation?: () => Promise<void>;
   secondaryActions?: React.ReactNode;
@@ -76,15 +80,14 @@ export function TrainingExerciseCard({
   const additionalLanguage = useAdditionalTranslationLanguage();
   const hasTranslation = hasTrainingCardTranslation(presentation.answer);
   const translationAvailable = hasTranslation || Boolean(onRequestTranslation) || Boolean(additionalLanguage && entryId);
-  const toggleTranslation = async () => {
-    if (actionBusy) return;
-    if (!translationVisible && additionalLanguage && entryId) {
+  const showTranslation = async () => {
+    if (additionalLanguage && entryId) {
       setTranslationVisible(true);
       // One language must not hold the other behind its provider request.
       if (onRequestTranslation) void onRequestTranslation().catch(() => {});
       return;
     }
-    if (!translationVisible && onRequestTranslation) {
+    if (onRequestTranslation) {
       try {
         await onRequestTranslation();
         setTranslationVisible(true);
@@ -93,8 +96,20 @@ export function TrainingExerciseCard({
       }
       return;
     }
-    setTranslationVisible((v) => !v);
+    setTranslationVisible(true);
   };
+  const toggleTranslation = () => {
+    if (actionBusy) return;
+    if (translationVisible) setTranslationVisible(false);
+    else void showTranslation();
+  };
+  useTrainingMediaOnPresentation({
+    identity: mediaIdentity,
+    side: revealed ? "answer" : "face",
+    ready: mediaReady && !actionBusy,
+    onPlayAudio: revealed ? onPlayAudio : undefined,
+    onShowTranslation: translationAvailable ? () => { if (!translationVisible) void showTranslation(); } : undefined,
+  });
 
   useCardVerticalSwipe({root: stageRef, enabled: revealed && !actionBusy && translationAvailable, onToggle: () => void toggleTranslation(), audioEnabled: !actionBusy && Boolean(onPlayAudio), onPlayAudio});
 
@@ -106,54 +121,27 @@ export function TrainingExerciseCard({
     if (revealed && !moving) firstGradeRef.current?.focus();
   }, [revealed, moving]);
 
-  function onKeyDown(event: React.KeyboardEvent) {
-    if (
-      actionBusy ||
-      areTrainingHotkeysSuspended() ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.altKey ||
-      event.shiftKey
-    )
-      return;
-    if (
-      event.target instanceof HTMLElement &&
-      event.target.closest(
-        "input,textarea,select,[contenteditable='true'],[role='textbox']",
-      )
-    )
-      return;
-    const key = event.key.toLowerCase();
-    // Native button Space/Enter activation must remain intact. Letter shortcuts
-    // still work after reveal moves focus to the first grade button.
-    const interactive =
-      event.target instanceof HTMLElement &&
-      event.target.closest("button,a,[role='button']");
-    if ((key === " " || key === "enter") && interactive) return;
-    if (key === " " && !revealed) {
-      event.preventDefault();
-      reveal();
-    }
-    if (key === "i" && !revealed && presentation.hint) {
-      event.preventDefault();
-      setHintVisible((v) => !v);
-    }
-    if (key === "t" && revealed && translationAvailable) {
-      event.preventDefault();
-      void toggleTranslation();
-    }
-    const grade = gradeKeys[key as keyof typeof gradeKeys];
-    if (revealed && grade) {
-      event.preventDefault();
-      onGrade(grade);
-    }
-  }
+  const toggleHint = () => setHintVisible(visible => !visible);
+  useTrainingCardShortcuts(stageRef, busy ? {} : {
+    ...(!moving && {
+      answer: revealed ? undefined : reveal,
+      audio: onPlayAudio,
+      hint: !revealed && presentation.hint ? toggleHint : undefined,
+      translation: revealed && translationAvailable ? toggleTranslation : undefined,
+    }),
+    ...(revealed && {
+      again: () => onGrade("fail"),
+      hard: () => onGrade("hard"),
+      good: () => onGrade("success"),
+      easy: () => onGrade("easy"),
+    }),
+  });
 
   return (
     <section
       ref={stageRef}
+      data-training-shortcut-card
       tabIndex={-1}
-      onKeyDown={onKeyDown}
       aria-label={t("senseCard.training.cardChanged")}
       data-testid="training-exercise-card"
       data-side={revealed ? "answer" : "face"}
@@ -175,7 +163,7 @@ export function TrainingExerciseCard({
               audioLabel={t("senseCard.audio.play")}
               moreLabel={t("senseCard.wordDetails.open")}
               busy={actionBusy}
-              onToggleTranslation={() => void toggleTranslation()}
+              onToggleTranslation={toggleTranslation}
               onPlayAudio={onPlayAudio}
               onOpenDetails={onOpenDetails}
             />
@@ -202,7 +190,7 @@ export function TrainingExerciseCard({
       </TrainingAnswerTranslationProvider>
       <footer className="shrink-0 flex flex-col gap-2">
         {revealed ? (
-          <RatingControls language={interfaceLanguage} height="adaptive" disabled={busy}
+          <RatingControls language={interfaceLanguage} height="adaptive" trainingShortcuts disabled={busy}
             label={t("senseCard.sections.reviewPrompt")} firstRef={firstGradeRef}
             options={(Object.keys(ratingGrades) as Rating[]).map(rating => ({ rating, label: t(`senseCard.review.${ratingGrades[rating]}`) }))}
             onRate={rating => onGrade(ratingGrades[rating])} />
@@ -214,7 +202,7 @@ export function TrainingExerciseCard({
             showHintLabel={t("senseCard.hint.show")}
             hideHintLabel={t("senseCard.hint.hide")}
             showAnswerLabel={t("senseCard.answer.show")}
-            onToggleHint={() => setHintVisible((v) => !v)}
+            onToggleHint={toggleHint}
             onShowAnswer={reveal}
             showAnswerRef={revealRef}
           />

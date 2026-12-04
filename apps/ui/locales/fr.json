@@ -757,7 +757,7 @@
       "sizeDesktop": "Cartes et interface · réglage pour cet ordinateur.",
       "sizeUnsaved": "Réglage valable pour cette visite. Votre navigateur n’a pas pu l’enregistrer.",
       "trainingShortcuts": "Raccourcis d’entraînement",
-      "shortcutsHint": "Raccourcis utilisés dans cette version de l’application.",
+      "shortcutsHint": "Attribuez jusqu’à deux touches par action.",
       "dictionaryIntro": "Choisissez les dictionnaires que vous souhaitez utiliser.",
       "personalDictionary": "Dictionnaire personnel",
       "personalHint": "Un dictionnaire pour toutes les langues, toujours disponible.",
@@ -824,10 +824,10 @@
       "languageTwo": "{count} langues"
     },
     "trainingHotkeys": {
-      "answer": "Afficher ou masquer la réponse",
-      "hint": "Afficher un indice avec du contexte et un exemple",
+      "answer": "Afficher la réponse",
+      "hint": "Afficher un indice",
       "details": "Ouvrir les détails du mot",
-      "translation": "Afficher ou masquer la traduction",
+      "translation": "Basculer la traduction",
       "search": "Rechercher",
       "again": "Encore",
       "hard": "Difficile",
@@ -1641,7 +1641,16 @@
     },
     "hotkeyDialog": {
       "title": "Raccourcis clavier",
-      "close": "Fermer"
+      "close": "Fermer",
+      "badges": "Afficher ou masquer les raccourcis sur les boutons",
+      "capture": "Appuyez sur une touche",
+      "conflict": "Touche déjà attribuée à « {action} ».",
+      "restore": "Rétablir les valeurs par défaut",
+      "add": "Ajouter",
+      "fixed": "Raccourcis intégrés",
+      "clear": "Suppr ou Retour arrière efface l’attribution.",
+      "unassigned": "Aucune touche attribuée",
+      "error": "Impossible de synchroniser les raccourcis. Réessayez."
     },
     "sessionFooter": {
       "new": "Nouveau",

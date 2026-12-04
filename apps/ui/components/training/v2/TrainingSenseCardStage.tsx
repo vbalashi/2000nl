@@ -11,7 +11,9 @@ import {useAdditionalTranslationLanguage} from "@/components/practice/article/Ad
 import React from "react";
 import {type TranslationPreparationState} from "@/components/practice/article/TranslationFeedback";
 import { Check, Volume2 } from "lucide-react";
-import { areTrainingHotkeysSuspended } from "../trainingHotkeys";
+import { ratingHotkeys } from "../trainingHotkeys";
+import { useTrainingCardShortcuts } from "../TrainingShortcutContext";
+import { useTrainingMediaOnPresentation, type TrainingAudioAction } from "../TrainingMediaPins";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import type { TrainingMode } from "@/lib/types";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
@@ -46,9 +48,11 @@ type Props = {
   translationState?: TranslationPreparationState;
   onRetryTranslation?: () => void;
   busy?: boolean;
+  mediaIdentity?: string;
+  mediaReady?: boolean;
   focusOnMount?: boolean;
   restoringChoice?: boolean;
-  onPlayAudio?: () => void;
+  onPlayAudio?: TrainingAudioAction;
   onOpenDetails?: () => void;
   reportAction?: React.ReactNode;
   exclusionAction?: React.ReactNode;
@@ -69,6 +73,8 @@ export function TrainingSenseCardStage({
   translationState = null,
   onRetryTranslation,
   busy = false,
+  mediaIdentity = model.entryId,
+  mediaReady = true,
   focusOnMount = false,
   restoringChoice = false,
   onPlayAudio,
@@ -134,14 +140,17 @@ export function TrainingSenseCardStage({
   const { capture, moving } = useTrainingPromptReveal({ root: stageRef, revealed: answerVisible,
     enabled: !listeningMode, identity: model.entryId });
   const revealAnswer = React.useCallback(() => { capture(); onSideChange("answer"); }, [capture, onSideChange]);
+  const showTranslation = React.useCallback(() => {
+    setTranslationVisible(true);
+    if (model.requestTranslationCapability) onAction(model.requestTranslationCapability);
+  }, [model.requestTranslationCapability, onAction]);
   const toggleTranslation = React.useCallback(() => {
     if (busy || moving) return;
-    if (!translationVisible && model.requestTranslationCapability) {
-      setTranslationVisible(true); onAction(model.requestTranslationCapability); return;
-    }
-    setTranslationVisible(visible => !visible);
-  }, [busy, moving, model, onAction, translationVisible]);
-  useCardVerticalSwipe({ root: stageRef, audioEnabled: !busy && !moving && Boolean(model.audioCapability && onPlayAudio), onPlayAudio, enabled: answerVisible && !busy && !moving && (hasDisplayTranslation || translationActionAvailable || Boolean(additionalLanguage)), onToggle: toggleTranslation });
+    if (translationVisible) setTranslationVisible(false);
+    else showTranslation();
+  }, [busy, moving, showTranslation, translationVisible]);
+  const translationAvailable = hasDisplayTranslation || translationActionAvailable || Boolean(additionalLanguage);
+  useCardVerticalSwipe({ root: stageRef, audioEnabled: !busy && !moving && Boolean(model.audioCapability && onPlayAudio), onPlayAudio, enabled: answerVisible && !busy && !moving && translationAvailable, onToggle: toggleTranslation });
 
   React.useEffect(() => {
     if (!focusOnMount || restoringChoice) return;
@@ -152,6 +161,13 @@ export function TrainingSenseCardStage({
     setHintVisible(false);
     setTranslationVisible(wordInContext);
   }, [model.entryId, wordInContext]);
+  useTrainingMediaOnPresentation({
+    identity: mediaIdentity,
+    side,
+    ready: mediaReady && !busy && !moving,
+    onPlayAudio: answerVisible || mode === "word-to-definition" ? onPlayAudio : undefined,
+    onShowTranslation: translationAvailable ? () => { if (!translationVisible) showTranslation(); } : undefined,
+  });
 
   React.useEffect(() => {
     if (previousAnswerVisibleRef.current === answerVisible) return;
@@ -171,60 +187,25 @@ export function TrainingSenseCardStage({
     if (answerVisible && !moving && !restoringChoice) primaryAnswerActionRef.current?.focus();
   }, [answerVisible, moving, restoringChoice]);
 
-  React.useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (areTrainingHotkeysSuspended()) return;
-      if (event.metaKey || event.ctrlKey || event.altKey || busy || moving) {
-        return;
-      }
-      const targetInsideStage =
-        event.target instanceof Node &&
-        stageRef.current?.contains(event.target);
-      if (isInteractiveTarget(event.target)) return;
-      if (
-        event.key === " " &&
-        !event.shiftKey &&
-        !isTextEntryTarget(event.target) &&
-        targetInsideStage
-      ) {
-        event.preventDefault();
-        if (answerVisible) onSideChange("face"); else revealAnswer();
-        return;
-      }
-      const key = event.key.toLowerCase();
-      if (key === "i" && !event.shiftKey && !answerVisible && hint) {
-        event.preventDefault();
-        toggleHint();
-        return;
-      }
-      if (key === "t" && answerVisible && (hasDisplayTranslation || translationActionAvailable || Boolean(additionalLanguage))) {
-        event.preventDefault();
-        toggleTranslation();
-        return;
-      }
-      if (!answerVisible) return;
-      const reviewResult = (
-        {
-          h: "fail",
-          j: "hard",
-          k: "success",
-          l: "easy",
-        } as const
-      )[key as "h" | "j" | "k" | "l"];
-      const capability = model.reviewCapabilities.find(
-        (candidate) => candidate.reviewResult === reviewResult,
-      );
-      if (!capability) return;
-      event.preventDefault();
-      onAction(capability);
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [additionalLanguage, answerVisible, busy, moving, hint, hasDisplayTranslation, translationActionAvailable, toggleTranslation, model, onAction, onSideChange, revealAnswer, toggleHint]);
+  const reviewCapabilities = getReviewCapabilities(model, mode);
+  const reviewShortcuts = Object.fromEntries(reviewCapabilities.map(capability => [
+    ratingHotkeys[reviewRating[capability.reviewResult]], () => onAction(capability),
+  ]));
+  useTrainingCardShortcuts(stageRef, busy ? {} : {
+    ...(answerVisible && !(model.isKnown && model.undoKnownCapability) ? reviewShortcuts : {}),
+    ...(!moving && {
+      answer: !answerVisible ? revealAnswer : undefined,
+      hint: !answerVisible && !listeningMode && hint ? toggleHint : undefined,
+      audio: model.audioCapability ? onPlayAudio : undefined,
+      translation: answerVisible && translationAvailable
+        ? toggleTranslation : undefined,
+    }),
+  });
 
   return (
     <section
       ref={stageRef}
+      data-training-shortcut-card
       tabIndex={-1}
       aria-label={t("senseCard.training.cardChanged")}
       data-testid="training-sense-card-stage"
@@ -238,15 +219,11 @@ export function TrainingSenseCardStage({
       </span>
       <TrainingAnswerTranslationProvider currentCard={currentCard} entryId={model.entryId} contentLanguage={contentLanguage}>
       <TrainingCardShell answerVisible={answerVisible} question={question} contentLabel={t("senseCard.training.content")} scrollMoreLabel={t("senseCard.scroll.more")} onReachEnd={() => primaryAnswerActionRef.current?.focus()}>
-        {mode === "word-to-definition" &&
-        !answerVisible ? (
-          <div
-            data-testid="training-card-audio-corner"
-            className="absolute right-[18px] top-[18px] z-20"
-          >
+        {!answerVisible && mode === "word-to-definition" ? (
+          <div data-testid="training-card-audio-corner" className="absolute right-[18px] top-[18px] z-20">
             <IconButton
-              label={t("senseCard.audio.play")}
-              disabled={busy || !model.audioCapability || !onPlayAudio}
+              label={t("senseCard.audio.play")} shortcut="audio" pin="faceAudio"
+              disabled={busy || moving || !model.audioCapability || !onPlayAudio}
               onClick={() => onPlayAudio?.()}
             >
               <Volume2 aria-hidden="true" className="h-5 w-5" />
@@ -263,10 +240,8 @@ export function TrainingSenseCardStage({
               translationPending={translationState === "pending"}
               translationFailed={translationState === "failed"}
               onRetryTranslation={onRetryTranslation}
-              translationAvailable={
-                hasDisplayTranslation || translationActionAvailable || Boolean(additionalLanguage)
-              }
-              translationLabel={t(hasDisplayTranslation || translationActionAvailable || Boolean(additionalLanguage) ? "senseCard.translation.request" : "senseCard.translation.disabled")}
+              translationAvailable={translationAvailable}
+              translationLabel={t(translationAvailable ? "senseCard.translation.request" : "senseCard.translation.disabled")}
               audioLabel={t("senseCard.audio.play")}
               busy={busy || moving}
               moreLabel={t("senseCard.wordDetails.open")}
@@ -395,6 +370,7 @@ function ListeningFaceBody({
         {onPlayAudio ? (
           <IconButton
             label={t("senseCard.audio.play")}
+            shortcut="audio"
             disabled={busy}
             onClick={onPlayAudio}
           >
@@ -487,6 +463,17 @@ const reviewRating: Record<TrainingSenseCardModel["reviewCapabilities"][number][
   easy: "Easy",
 };
 
+
+function getReviewCapabilities(model: TrainingSenseCardModel, mode: TrainingMode) {
+  return mode === "listen-recognize"
+      ? model.reviewCapabilities.filter(
+          (capability) =>
+            capability.reviewResult === "fail" ||
+            capability.reviewResult === "success",
+        )
+      : model.reviewCapabilities;
+}
+
 function AnswerDock({
   model,
   mode,
@@ -509,14 +496,7 @@ function AnswerDock({
   exclusionAction?: React.ReactNode;
 }) {
   const t = (key: string) => platformV2Message(interfaceLanguage, key);
-  const reviewCapabilities =
-    mode === "listen-recognize"
-      ? model.reviewCapabilities.filter(
-          (capability) =>
-            capability.reviewResult === "fail" ||
-            capability.reviewResult === "success",
-        )
-      : model.reviewCapabilities;
+  const reviewCapabilities = getReviewCapabilities(model, mode);
 
   if (model.isKnown && model.undoKnownCapability) {
     return (
@@ -555,6 +535,7 @@ function AnswerDock({
           <RatingControls
             language={interfaceLanguage}
             height="adaptive"
+            trainingShortcuts
             disabled={ratingBusy}
             label={t("senseCard.sections.reviewPrompt")}
             firstRef={primaryActionRef}
@@ -606,27 +587,5 @@ function MarkKnownAction({
     >
       <Check aria-hidden="true" className="h-4 w-4" /> {label}
     </button>
-  );
-}
-
-function isInteractiveTarget(target: EventTarget | null) {
-  return (
-    target instanceof HTMLElement &&
-    Boolean(
-      target.closest(
-        "button, a, input, textarea, select, summary, [role='button'], [contenteditable='true']",
-      ),
-    )
-  );
-}
-
-function isTextEntryTarget(target: EventTarget | null) {
-  return (
-    target instanceof HTMLElement &&
-    Boolean(
-      target.closest(
-        "input, textarea, select, [contenteditable='true'], [role='textbox']",
-      ),
-    )
   );
 }

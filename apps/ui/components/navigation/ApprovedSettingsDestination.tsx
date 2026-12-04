@@ -14,7 +14,7 @@ import {
 import { languageDisplayName } from "@/lib/languages/languageDisplayName";
 import { Languages, Palette, Keyboard, UserRound, Library, CreditCard, RefreshCw, ChevronDown, Check, Compass, MessageSquare } from "lucide-react";
 import { getUiMessages } from "@/lib/uiMessages";
-import { getTrainingHotkeys } from "@/components/training/trainingHotkeys";
+import { TrainingShortcutSettings } from "@/components/training/HotkeyDialog";
 import {
   SettingsLayout,
   SettingsPanel,
@@ -173,15 +173,7 @@ export function ApprovedSettingsDestination(props: SettingsDestinationProps) {
         if (section === "shortcuts")
           return (
             <SettingsPanel title={copy.trainingShortcuts}>
-              <p className={s.hint}>{copy.shortcutsHint}</p>
-              <div className={s.shortcuts}>
-                {getTrainingHotkeys(props.interfaceLanguage).map((item) => (
-                  <div key={item.key}>
-                    <span>{item.description}</span>
-                    <kbd>{item.key}</kbd>
-                  </div>
-                ))}
-              </div>
+              <TrainingShortcutSettings language={props.interfaceLanguage} />
             </SettingsPanel>
           );
         return (

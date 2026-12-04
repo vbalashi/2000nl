@@ -212,13 +212,15 @@ describe("LibrarySenseCardV2Session", () => {
         nextReviewAt: null, stability: null, difficulty: null,
       })),
     };
-    fetchGroup.mockResolvedValue(group);
+    const initial = deferred<PlatformHeadwordGroupV2>();
+    fetchGroup.mockReturnValueOnce(initial.promise).mockResolvedValue(group);
     render(<LibrarySenseCardV2Session entryId={financeEntry.entryId} initialGroup={group} headword="bank"
       contentLanguageCode="nl" translationTargetLanguageCode="en" interfaceLanguage="en" />);
     await waitFor(() => expect(fetchGroup).toHaveBeenCalledOnce());
+    await act(async () => initial.resolve(group));
     expect(within(screen.getByTestId(`library-sense-card-${financeEntry.entryId}`)).getByText("Not studied")).toBeInTheDocument();
-    act(() => publishDictionaryTranslationReady({entryId: financeEntry.entryId, targetLanguageCode: "en"}));
-    await waitFor(() => expect(fetchGroup).toHaveBeenCalledTimes(2));
+    await act(async () => publishDictionaryTranslationReady({entryId: financeEntry.entryId, targetLanguageCode: "en"}));
+    expect(fetchGroup).toHaveBeenCalledTimes(2);
     expect(within(screen.getByTestId(`library-sense-card-${financeEntry.entryId}`)).getByText("Not studied")).toBeInTheDocument();
     expect(performAction).not.toHaveBeenCalled();
   });

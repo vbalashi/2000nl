@@ -757,7 +757,7 @@
       "sizeDesktop": "ካርድታትን መተግበሪን · ነዚ ኮምፒዩተር ይዕቀብ።",
       "sizeUnsaved": "ኣብዚ ግዜ ጥራይ ይርከብ። መርበብ መርኣዪኻ ነዚ ምርጫ ክዕቅቦ ኣይከኣለን።",
       "trainingShortcuts": "ሓጸርቲ መቐይሮታት ልምምድ",
-      "shortcutsHint": "ኣብዚ መተግበሪ ዝዓዩ ሓጸርቲ መቐይሮታት። ንመወከሲ ኣብዚ ተዘርዚሮም።",
+      "shortcutsHint": "ንሓደ ተግባር ክሳዕ ክልተ መፍትሕታት መድብ።",
       "dictionaryIntro": "ክትጥቀመሎም እትደሊ መዝገበ ቃላት ምረጽ።",
       "personalDictionary": "ብሕታዊ መዝገበ ቃላት",
       "personalHint": "ንኹሎም ቋንቋታት ሓደ መዝገበ ቃላት። ወትሩ ይርከብ፣ ክጠፍእ ኣይክእልን።",
@@ -824,10 +824,10 @@
       "languageTwo": "{count} ቋንቋታት"
     },
     "trainingHotkeys": {
-      "answer": "መልሲ ኣርኢ ወይ ሕባእ",
-      "hint": "ከባቢ ጽሑፍን ኣብነትን ከም ሓበሬታ ኣርኢ",
+      "answer": "መልሲ ኣርኢ",
+      "hint": "ሓበሬታ ኣርኢ",
       "details": "ዝርዝር ቃል ክፈት",
-      "translation": "ትርጉም ኣርኢ ወይ ሕባእ",
+      "translation": "ምርኣይ ትርጉም ቀይር",
       "search": "ድለ",
       "again": "እንደገና",
       "hard": "ከቢድ",
@@ -1641,7 +1641,16 @@
     },
     "hotkeyDialog": {
       "title": "ናይ መፍትሕ ሰሌዳ ኣቋራጺታት",
-      "close": "ዕጾ"
+      "close": "ዕጾ",
+      "badges": "ኣቋራጺ መፍትሕታት ኣብ መጠወቒታት ኣርኢ ወይ ሕባእ",
+      "capture": "መፍትሕ ጠውቕ",
+      "conflict": "እዚ መፍትሕ ድሮ ን«{action}» ተመዲቡ ኣሎ።",
+      "restore": "ናብ ነባሪ ቅጥዒ ምለስ",
+      "add": "ወስኽ",
+      "fixed": "ቀወምቲ ኣቋራጺ መፍትሕታት",
+      "clear": "Delete ወይ Backspace ነቲ ዝተመደበ መፍትሕ የጽርዮ።",
+      "unassigned": "መፍትሕ ኣይተመደበን",
+      "error": "ኣቋራጺ መፍትሕታት ምስንኻል ኣይተኻእለን። እንደገና ፈትን።"
     },
     "sessionFooter": {
       "new": "ሓድሽ",

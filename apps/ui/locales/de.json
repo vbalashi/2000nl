@@ -757,7 +757,7 @@
       "sizeDesktop": "Karten und Oberfläche · für diesen Computer gespeichert.",
       "sizeUnsaved": "Gilt für diesen Besuch. Dein Browser konnte diese Einstellung nicht speichern.",
       "trainingShortcuts": "Tastenkürzel zum Üben",
-      "shortcutsHint": "Hier findest du die Tastenkürzel der App zum Nachschlagen.",
+      "shortcutsHint": "Weise jeder Aktion bis zu zwei Tasten zu.",
       "dictionaryIntro": "Wähle die Wörterbücher, die du verwenden möchtest.",
       "personalDictionary": "Eigenes Wörterbuch",
       "personalHint": "Ein Wörterbuch für alle Sprachen. Es steht dir immer zur Verfügung.",
@@ -824,10 +824,10 @@
       "languageTwo": "{count} Sprachen"
     },
     "trainingHotkeys": {
-      "answer": "Antwort ein- oder ausblenden",
-      "hint": "Hinweis mit Kontext und Beispiel anzeigen",
+      "answer": "Antwort anzeigen",
+      "hint": "Hinweis anzeigen",
       "details": "Wortdetails öffnen",
-      "translation": "Übersetzung ein- oder ausblenden",
+      "translation": "Übersetzung umschalten",
       "search": "Suchen",
       "again": "Nochmal",
       "hard": "Schwer",
@@ -1641,7 +1641,16 @@
     },
     "hotkeyDialog": {
       "title": "Tastenkürzel",
-      "close": "Schließen"
+      "close": "Schließen",
+      "badges": "Tastenkürzel auf Schaltflächen ein- oder ausblenden",
+      "capture": "Taste drücken",
+      "conflict": "Bereits „{action}“ zugewiesen.",
+      "restore": "Standardbelegung wiederherstellen",
+      "add": "Hinzufügen",
+      "fixed": "Feste Tastenkürzel",
+      "clear": "Mit Entf oder der Rücktaste löschst du die Belegung.",
+      "unassigned": "Nicht zugewiesen",
+      "error": "Tastenkürzel konnten nicht synchronisiert werden. Versuche es erneut."
     },
     "sessionFooter": {
       "new": "Neu",

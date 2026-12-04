@@ -757,7 +757,7 @@
       "sizeDesktop": "Cards and interface · saved for this computer.",
       "sizeUnsaved": "Available for this visit. Your browser could not save this preference.",
       "trainingShortcuts": "Training shortcuts",
-      "shortcutsHint": "The shortcuts used in the current app. Shown here for reference.",
+      "shortcutsHint": "Assign up to two keys to each action.",
       "dictionaryIntro": "Choose the dictionaries you want to use.",
       "personalDictionary": "Personal dictionary",
       "personalHint": "One dictionary for all languages. Always available; cannot be turned off.",
@@ -824,10 +824,10 @@
       "languageTwo": "{count} languages"
     },
     "trainingHotkeys": {
-      "answer": "Show or hide the answer",
-      "hint": "Show a context and example hint",
+      "answer": "Show the answer",
+      "hint": "Show hint",
       "details": "Open word details",
-      "translation": "Show or hide the translation",
+      "translation": "Toggle translation",
       "search": "Search",
       "again": "Again",
       "hard": "Hard",
@@ -1641,7 +1641,16 @@
     },
     "hotkeyDialog": {
       "title": "Keyboard shortcuts",
-      "close": "Close"
+      "close": "Close",
+      "badges": "Toggle shortcuts on buttons",
+      "capture": "Press a key",
+      "conflict": "Already assigned to {action}.",
+      "restore": "Restore defaults",
+      "add": "Add key",
+      "fixed": "Built-in shortcuts",
+      "clear": "Delete or Backspace clears the binding.",
+      "unassigned": "No key assigned",
+      "error": "Could not sync your shortcuts. Try again."
     },
     "sessionFooter": {
       "new": "New",

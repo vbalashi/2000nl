@@ -1207,7 +1207,7 @@ test("global Details and shortcut help preserve the V2 turn and omit retired act
   ).toBeInTheDocument();
   expect(screen.queryByText("Freeze until tomorrow")).not.toBeInTheDocument();
   expect(screen.queryByText("Do not show again")).not.toBeInTheDocument();
-  fireEvent.keyDown(window, { key: "Escape" });
+  fireEvent(screen.getByRole("dialog", { name: "Keyboard shortcuts" }), new Event("cancel", { cancelable: true }));
   expect(
     screen.queryByRole("heading", { name: "Keyboard shortcuts" }),
   ).not.toBeInTheDocument();

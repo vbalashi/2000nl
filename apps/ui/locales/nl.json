@@ -757,7 +757,7 @@
       "sizeDesktop": "Kaarten en interface · opgeslagen voor deze computer.",
       "sizeUnsaved": "Beschikbaar tijdens dit bezoek. Je browser kon deze voorkeur niet opslaan.",
       "trainingShortcuts": "Sneltoetsen voor training",
-      "shortcutsHint": "De sneltoetsen van de huidige app, ter referentie.",
+      "shortcutsHint": "Wijs maximaal twee toetsen per actie toe.",
       "dictionaryIntro": "Kies de woordenboeken die je wilt gebruiken.",
       "personalDictionary": "Persoonlijk woordenboek",
       "personalHint": "Eén woordenboek voor alle talen. Altijd beschikbaar; kan niet worden uitgeschakeld.",
@@ -824,10 +824,10 @@
       "languageTwo": "{count} talen"
     },
     "trainingHotkeys": {
-      "answer": "Antwoord tonen of verbergen",
-      "hint": "Hint met context en voorbeeld",
+      "answer": "Toon het antwoord",
+      "hint": "Hint tonen",
       "details": "Woorddetails openen",
-      "translation": "Vertaling tonen of verbergen",
+      "translation": "Vertaling aan/uit",
       "search": "Zoeken",
       "again": "Opnieuw",
       "hard": "Moeilijk",
@@ -1641,7 +1641,16 @@
     },
     "hotkeyDialog": {
       "title": "Sneltoetsen",
-      "close": "Sluiten"
+      "close": "Sluiten",
+      "badges": "Sneltoetsen op knoppen tonen of verbergen",
+      "capture": "Druk op een toets",
+      "conflict": "Al toegewezen aan ‘{action}’.",
+      "restore": "Standaardwaarden herstellen",
+      "add": "Toevoegen",
+      "fixed": "Vaste sneltoetsen",
+      "clear": "Met Delete of Backspace wis je de sneltoets.",
+      "unassigned": "Geen toets toegewezen",
+      "error": "Synchroniseren van je sneltoetsen is mislukt. Probeer het opnieuw."
     },
     "sessionFooter": {
       "new": "Nieuw",

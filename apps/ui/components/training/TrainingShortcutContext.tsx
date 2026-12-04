@@ -1,0 +1,87 @@
+"use client";
+
+import React from "react";
+import {
+  defaultTrainingBindings,
+  ignoreTrainingKey,
+  readTrainingKey,
+  trainingHotkeyIds,
+  trainingKeyLabel,
+  trainingShortcutCardSelector,
+  usesNativeSpaceActivation,
+  type TrainingBindings,
+  type TrainingHotkeyId,
+} from "./trainingHotkeys";
+import styles from "./trainingShortcuts.module.css";
+import type { TrainingShortcutPreferences } from "@/lib/preferences/useTrainingShortcutPreferences";
+
+export const TrainingShortcutContext = React.createContext<{
+  bindings: TrainingBindings;
+  showBadges: boolean;
+  enabled: boolean;
+  account?: TrainingShortcutPreferences;
+}>({ bindings: defaultTrainingBindings, showBadges: false, enabled: true });
+
+type Handlers = Partial<Record<TrainingHotkeyId, () => void>>;
+
+export function useTrainingCardShortcuts(
+  root: React.RefObject<HTMLElement>,
+  handlers: Handlers,
+) {
+  const { bindings, enabled } = React.useContext(TrainingShortcutContext);
+  React.useEffect(() => {
+    if (!enabled) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      const card = root.current;
+      if (!card || card.closest('[aria-hidden="true"], [inert], [data-authority-refreshing="true"]') || ignoreTrainingKey(event)) return;
+      const target = event.target instanceof Element ? event.target : null;
+      const focusedCard = target?.closest(trainingShortcutCardSelector);
+      if (focusedCard ? focusedCard !== card : document.querySelectorAll(trainingShortcutCardSelector).length !== 1) return;
+      const nativeSpace = usesNativeSpaceActivation(event);
+      if (event.repeat && nativeSpace && focusedCard) {
+        event.preventDefault();
+        return;
+      }
+      const key = readTrainingKey(event);
+      if (!key) return;
+      const action = trainingHotkeyIds.find(id => handlers[id] && bindings[id].includes(key));
+      const handler = action && handlers[action];
+      if (!handler) {
+        // Revealing moves focus to the first rating. Another Space must not grade by accident.
+        if (key === "Space" && bindings.answer.includes(key) && focusedCard && target?.closest("button[data-rating]")) {
+          event.preventDefault();
+        }
+        return;
+      }
+      if (nativeSpace && !focusedCard) return;
+      event.preventDefault();
+      if (!event.repeat) handler();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [root, bindings, enabled, handlers]);
+}
+
+export function useTrainingShortcut(action?: TrainingHotkeyId) {
+  const { bindings, showBadges } = React.useContext(TrainingShortcutContext);
+  const keys = action ? bindings[action].filter((key): key is string => key !== null) : [];
+  const labels = keys.map(trainingKeyLabel);
+  return {
+    aria: keys.length ? keys.join(" ") : undefined,
+    labels,
+    badge: showBadges && labels.length > 0 ? <TrainingShortcutKeys labels={labels} /> : null,
+  };
+}
+
+export function TrainingShortcutKeys({ labels, tooltip = false }: { labels: string[]; tooltip?: boolean }) {
+  if (!labels.length) return null;
+  return <span dir="ltr" aria-hidden={tooltip ? undefined : true} className={tooltip ? styles.tooltipKeys : styles.badge}>
+    {labels.map((label, index) => <React.Fragment key={label}>
+      {index > 0 && " "}<kbd className={styles.keycap}>{label}</kbd>
+    </React.Fragment>)}
+  </span>;
+}
+
+export function TrainingShortcutLabel({ label, badge }: { label: string; badge: React.ReactNode }) {
+  return <span className={styles.labeledAction}><span>{label}</span>{badge}</span>;
+}

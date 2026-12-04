@@ -679,7 +679,8 @@ export function TrainingSenseCardV2Session({
   };
 
   const handlePlayAudio = useTrainingAudioPlayback({
-    identity: JSON.stringify([cacheOwnerId, actionScopeKey, currentCard.context?.permitId]),
+    identity: JSON.stringify([cacheOwnerId, actionScopeKey, currentCard.context?.permitId,
+      mode === "word-to-definition" ? cardSide : null]),
     active: presentationActive,
     enabled: Boolean(result?.group.header.audio && onPlayResolvedAudio) && !busy && !interactionDisabled,
     onStart: () => { setNoticeTone("error"); setError(null); },
@@ -781,13 +782,16 @@ export function TrainingSenseCardV2Session({
       {presentationAnnouncement}
     </span>
   );
+  const quietAuthorityRead = authorityRefreshing && !busy && !exclusion.busy &&
+    !exclusion.failed && !acceptedActionRecoveryPending;
+  const presentationDisabled = interactionDisabled && !quietAuthorityRead;
   const renderLayout = (content: React.ReactNode) => (
     <TrainingSessionSurface
       phase={resolveTrainingSessionLayoutPhase(sessionState)}
       chrome={sessionChrome}
       footer={sessionFooter}
       notice={sessionNotice}
-      authorityRefreshing={authorityRefreshing && !busy && !exclusion.busy && !exclusion.failed && !acceptedActionRecoveryPending}
+      authorityRefreshing={quietAuthorityRead}
       readySurface={swipeSurface}
     >
       {cardAnnouncementRegion}
@@ -877,12 +881,14 @@ export function TrainingSenseCardV2Session({
           } : undefined}
           mode={mode}
           interfaceLanguage={interfaceLanguage}
-          busy={busy || exclusion.busy || exclusion.failed || interactionDisabled || acceptedActionRecoveryPending}
+          busy={busy || exclusion.busy || exclusion.failed || presentationDisabled || acceptedActionRecoveryPending}
+          mediaIdentity={actionScopeKey}
+          mediaReady={!interactionDisabled}
           focusOnMount={handlePresentation}
           restoringChoice={knownChoiceReturnIdentity===JSON.stringify([cacheOwnerId,trainingSessionId,cardIdentity])}
           onPlayAudio={
             result.group.header.audio && onPlayResolvedAudio
-              ? () => void handlePlayAudio()
+              ? trigger => void handlePlayAudio(trigger)
               : undefined
           }
           onOpenDetails={
@@ -899,7 +905,7 @@ export function TrainingSenseCardV2Session({
                 label: platformV2Message(interfaceLanguage, model.markKnownCapability.messageKey),
                 onClick: () => void handleAction(model.markKnownCapability!),
               } : undefined}
-              disabled={busy || exclusion.busy || interactionDisabled || acceptedActionRecoveryPending}
+              disabled={busy || exclusion.busy || presentationDisabled || acceptedActionRecoveryPending}
               onClick={() => void exclusion.exclude()} />
           ) : undefined}
           reportAction={
@@ -923,7 +929,7 @@ export function TrainingSenseCardV2Session({
                 })}
                 interfaceLanguage={interfaceLanguage}
                 disabled={
-                  busy || interactionDisabled || acceptedActionRecoveryPending
+                  busy || presentationDisabled || acceptedActionRecoveryPending
                 }
               />
             ) : undefined

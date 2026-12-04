@@ -20,11 +20,11 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 it("opens the journal for an audit-only operator without a forbidden dictionary read", async () => {
   render(<AdminConsole />);
-  expect(await screen.findByRole("heading", { name: "Журнал" })).toBeInTheDocument();
+  await waitFor(() => expect(new URLSearchParams(window.location.search).get("before")).toBe("2026-09-24T10:00:00.000Z"));
+  await screen.findByRole("heading", { name: "Журнал" });
   expect(screen.queryByRole("button", { name: "Словари" })).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Уведомления" })).not.toBeInTheDocument();
   expect(fetchMock.mock.calls.some(([url]) => url.startsWith("/api/admin/dictionaries"))).toBe(false);
-  await waitFor(() => expect(new URLSearchParams(window.location.search).get("before")).toBe("2026-09-24T10:00:00.000Z"));
 });
 it("reports an incomplete logout instead of claiming success", async () => {
   render(<AdminConsole />);
