@@ -37,7 +37,16 @@ describe.skipIf(!url)("Owner access groups", () => {
       expect(await call(ids.owner, null, true)).toEqual({ error: "invalid_request" });
       for (const member of [false, true, true, false, false]) {
         const result = await call(ids.owner, ids.group, member);
-        expect(result.groups).toEqual(expect.arrayContaining([{ id: ids.group, name: "Reviewers", description: null, member }]));
+        expect(result.groups).toEqual(expect.arrayContaining([{
+          id: ids.group,
+          name: "Reviewers",
+          description: null,
+          member,
+          source: member ? "manual" : null,
+          grantsPremium: false,
+          dictionaries: [],
+          productAnalytics: "inherited",
+        }]));
       }
 
       const counts = await client.query(
