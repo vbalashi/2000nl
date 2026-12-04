@@ -47,8 +47,9 @@ export function useTrainingCardShortcuts(
       const action = trainingHotkeyIds.find(id => handlers[id] && bindings[id].includes(key));
       const handler = action && handlers[action];
       if (!handler) {
-        // Revealing moves focus to the first rating. Another Space must not grade by accident.
-        if (key === "Space" && bindings.answer.includes(key) && focusedCard && target?.closest("button[data-rating]")) {
+        // Revealing focuses the primary answer action, including Learn on a new card.
+        if (key === "Space" && bindings.answer.includes(key) && focusedCard &&
+            target?.closest("button[data-rating], button[data-training-answer-action]")) {
           event.preventDefault();
         }
         return;
