@@ -13,6 +13,7 @@ import {type TranslationPreparationState} from "@/components/practice/article/Tr
 import { Check, Volume2 } from "lucide-react";
 import { ratingHotkeys } from "../trainingHotkeys";
 import { useTrainingCardShortcuts } from "../TrainingShortcutContext";
+import { useTrainingMediaOnPresentation, type TrainingAudioAction } from "../TrainingMediaPins";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import type { TrainingMode } from "@/lib/types";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
@@ -47,9 +48,11 @@ type Props = {
   translationState?: TranslationPreparationState;
   onRetryTranslation?: () => void;
   busy?: boolean;
+  mediaIdentity?: string;
+  mediaReady?: boolean;
   focusOnMount?: boolean;
   restoringChoice?: boolean;
-  onPlayAudio?: () => void;
+  onPlayAudio?: TrainingAudioAction;
   onOpenDetails?: () => void;
   reportAction?: React.ReactNode;
   exclusionAction?: React.ReactNode;
@@ -70,6 +73,8 @@ export function TrainingSenseCardStage({
   translationState = null,
   onRetryTranslation,
   busy = false,
+  mediaIdentity = model.entryId,
+  mediaReady = true,
   focusOnMount = false,
   restoringChoice = false,
   onPlayAudio,
@@ -135,14 +140,17 @@ export function TrainingSenseCardStage({
   const { capture, moving } = useTrainingPromptReveal({ root: stageRef, revealed: answerVisible,
     enabled: !listeningMode, identity: model.entryId });
   const revealAnswer = React.useCallback(() => { capture(); onSideChange("answer"); }, [capture, onSideChange]);
+  const showTranslation = React.useCallback(() => {
+    setTranslationVisible(true);
+    if (model.requestTranslationCapability) onAction(model.requestTranslationCapability);
+  }, [model.requestTranslationCapability, onAction]);
   const toggleTranslation = React.useCallback(() => {
     if (busy || moving) return;
-    if (!translationVisible && model.requestTranslationCapability) {
-      setTranslationVisible(true); onAction(model.requestTranslationCapability); return;
-    }
-    setTranslationVisible(visible => !visible);
-  }, [busy, moving, model, onAction, translationVisible]);
-  useCardVerticalSwipe({ root: stageRef, audioEnabled: !busy && !moving && Boolean(model.audioCapability && onPlayAudio), onPlayAudio, enabled: answerVisible && !busy && !moving && (hasDisplayTranslation || translationActionAvailable || Boolean(additionalLanguage)), onToggle: toggleTranslation });
+    if (translationVisible) setTranslationVisible(false);
+    else showTranslation();
+  }, [busy, moving, showTranslation, translationVisible]);
+  const translationAvailable = hasDisplayTranslation || translationActionAvailable || Boolean(additionalLanguage);
+  useCardVerticalSwipe({ root: stageRef, audioEnabled: !busy && !moving && Boolean(model.audioCapability && onPlayAudio), onPlayAudio, enabled: answerVisible && !busy && !moving && translationAvailable, onToggle: toggleTranslation });
 
   React.useEffect(() => {
     if (!focusOnMount || restoringChoice) return;
@@ -153,6 +161,13 @@ export function TrainingSenseCardStage({
     setHintVisible(false);
     setTranslationVisible(wordInContext);
   }, [model.entryId, wordInContext]);
+  useTrainingMediaOnPresentation({
+    identity: mediaIdentity,
+    side,
+    ready: mediaReady && !busy && !moving,
+    onPlayAudio: answerVisible || mode === "word-to-definition" ? onPlayAudio : undefined,
+    onShowTranslation: translationAvailable ? () => { if (!translationVisible) showTranslation(); } : undefined,
+  });
 
   React.useEffect(() => {
     if (previousAnswerVisibleRef.current === answerVisible) return;
@@ -182,7 +197,7 @@ export function TrainingSenseCardStage({
       answer: !answerVisible ? revealAnswer : undefined,
       hint: !answerVisible && !listeningMode && hint ? toggleHint : undefined,
       audio: model.audioCapability ? onPlayAudio : undefined,
-      translation: answerVisible && (hasDisplayTranslation || translationActionAvailable || Boolean(additionalLanguage))
+      translation: answerVisible && translationAvailable
         ? toggleTranslation : undefined,
     }),
   });
@@ -204,16 +219,11 @@ export function TrainingSenseCardStage({
       </span>
       <TrainingAnswerTranslationProvider currentCard={currentCard} entryId={model.entryId} contentLanguage={contentLanguage}>
       <TrainingCardShell answerVisible={answerVisible} question={question} contentLabel={t("senseCard.training.content")} scrollMoreLabel={t("senseCard.scroll.more")} onReachEnd={() => primaryAnswerActionRef.current?.focus()}>
-        {mode === "word-to-definition" &&
-        !answerVisible ? (
-          <div
-            data-testid="training-card-audio-corner"
-            className="absolute right-[18px] top-[18px] z-20"
-          >
+        {!answerVisible && mode === "word-to-definition" ? (
+          <div data-testid="training-card-audio-corner" className="absolute right-[18px] top-[18px] z-20">
             <IconButton
-              label={t("senseCard.audio.play")}
-              shortcut="audio"
-              disabled={busy || !model.audioCapability || !onPlayAudio}
+              label={t("senseCard.audio.play")} shortcut="audio" pin="faceAudio" language={interfaceLanguage}
+              disabled={busy || moving || !model.audioCapability || !onPlayAudio}
               onClick={() => onPlayAudio?.()}
             >
               <Volume2 aria-hidden="true" className="h-5 w-5" />
@@ -230,10 +240,8 @@ export function TrainingSenseCardStage({
               translationPending={translationState === "pending"}
               translationFailed={translationState === "failed"}
               onRetryTranslation={onRetryTranslation}
-              translationAvailable={
-                hasDisplayTranslation || translationActionAvailable || Boolean(additionalLanguage)
-              }
-              translationLabel={t(hasDisplayTranslation || translationActionAvailable || Boolean(additionalLanguage) ? "senseCard.translation.request" : "senseCard.translation.disabled")}
+              translationAvailable={translationAvailable}
+              translationLabel={t(translationAvailable ? "senseCard.translation.request" : "senseCard.translation.disabled")}
               audioLabel={t("senseCard.audio.play")}
               busy={busy || moving}
               moreLabel={t("senseCard.wordDetails.open")}

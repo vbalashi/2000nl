@@ -1639,6 +1639,10 @@
       "retry": "Erneut versuchen",
       "preview": "Vorschau für dieses Gerät"
     },
+    "trainingMediaPins": {
+      "pin": "Gedrückt halten oder mit Umschalt klicken, um anzupinnen",
+      "unpin": "Angepinnt. Gedrückt halten oder mit Umschalt klicken, um zu lösen"
+    },
     "hotkeyDialog": {
       "title": "Tastenkürzel",
       "close": "Schließen",

@@ -1639,6 +1639,10 @@
       "retry": "Retry",
       "preview": "Preview for this device"
     },
+    "trainingMediaPins": {
+      "pin": "Hold or Shift-click to pin",
+      "unpin": "Pinned. Hold or Shift-click to unpin"
+    },
     "hotkeyDialog": {
       "title": "Keyboard shortcuts",
       "close": "Close",

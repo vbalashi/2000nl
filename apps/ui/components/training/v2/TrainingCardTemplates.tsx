@@ -1,17 +1,21 @@
 "use client";
 
 import { Tooltip } from "@/components/Tooltip";
+import { localizedSection } from "@/lib/i18n/catalog";
 import { useTrainingQuestionFeature } from "@/lib/preferences/learnerConfiguration";
 import React from "react";
 import {useAdditionalCardTranslation} from "@/components/practice/article/AdditionalCardTranslation";
 import { useTrainingFaceFit } from "../useTrainingFaceFit";
 import { TrainingShortcutLabel, useTrainingShortcut } from "../TrainingShortcutContext";
+import { useTrainingMediaPin, type TrainingMediaPin } from "../TrainingMediaPins";
+import { useTrainingPinGesture } from "../useTrainingPinGesture";
 import type { TrainingHotkeyId } from "../trainingHotkeys";
 import shortcutStyles from "../trainingShortcuts.module.css";
 import { useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
 import {
   Languages,
   Lightbulb,
+  Lock,
   MoreHorizontal,
   Volume2,
 } from "lucide-react";
@@ -226,6 +230,7 @@ export function TrainingCardAnswerHeader({
         >
           <TrainingCardIconButton
             tour="audio" label={audioLabel} shortcut="audio"
+            pin="answerAudio" language={interfaceLanguage}
             disabled={busy || !onPlayAudio}
             onClick={() => onPlayAudio?.()}
           >
@@ -234,6 +239,7 @@ export function TrainingCardAnswerHeader({
           {(
             <TrainingCardIconButton
               label={translationLabel} shortcut="translation"
+              pin="translation" language={interfaceLanguage}
               active={translationVisible}
               pending={translationVisible && (translationPending || additional?.status === "pending")}
               disabled={busy || !translationAvailable}
@@ -594,11 +600,15 @@ function TrainingScrollCues({
   );
 }
 
+const mediaPinCopy = localizedSection("trainingMediaPins");
+
 export function TrainingCardIconButton({
   tour,
   label,
   shortcut,
-  active = false,
+  pin,
+  language = "en",
+  active,
   pending = false,
   disabled = false,
   onClick,
@@ -607,6 +617,8 @@ export function TrainingCardIconButton({
   tour?:string;
   label: string;
   shortcut?: TrainingHotkeyId;
+  pin?: TrainingMediaPin;
+  language?: OnboardingLanguage;
   active?: boolean;
   pending?: boolean;
   disabled?: boolean;
@@ -614,6 +626,9 @@ export function TrainingCardIconButton({
   children: React.ReactNode;
 }) {
   const key = useTrainingShortcut(shortcut);
+  const mediaPin = useTrainingMediaPin(pin);
+  const gesture = useTrainingPinGesture(mediaPin, disabled, onClick);
+  const pinCopy = mediaPinCopy[language];
   const button = (
     <button data-onboarding={tour}
       type="button"
@@ -622,14 +637,18 @@ export function TrainingCardIconButton({
       aria-pressed={active}
       aria-busy={pending || undefined}
       disabled={disabled}
-      onClick={onClick}
+      data-training-media-pin={mediaPin ? pin : undefined}
+      data-training-media-pinned={mediaPin?.pinned}
+      {...gesture}
       className={`${chrome.iconAction} ${pending ? translationFeedback.shimmer : ""}`}
     >
       {children}
+      {mediaPin?.pinned && <span className={approved.mediaLock}><Lock size={10} aria-hidden="true" /></span>}
     </button>
   );
   return <Tooltip side="bottom" showOnFocus={false} mouseHoverOnly content={
-    <>{label}{!disabled && key.label && <>{" "}<kbd className={shortcutStyles.tooltipKey} dir="ltr">{key.label}</kbd></>}</>
+    <>{label}{!disabled && key.label && <>{" "}<kbd className={shortcutStyles.tooltipKey} dir="ltr">{key.label}</kbd></>}
+      {mediaPin && !disabled && <span className={approved.mediaPinHint}>{" "}{mediaPin.pinned ? pinCopy.unpin : pinCopy.pin}</span>}</>
   }>{button}</Tooltip>;
 }
 

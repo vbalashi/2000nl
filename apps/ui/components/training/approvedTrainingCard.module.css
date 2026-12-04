@@ -85,6 +85,29 @@
 .hint:hover {
   background: var(--practice-surface-hover);
 }
+.stage [data-training-media-pin] {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.mediaLock {
+  position: absolute;
+  inset-block-start: -3px;
+  inset-inline-end: -3px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--practice-border);
+  border-radius: 50%;
+  background: var(--practice-selected);
+  color: var(--practice-selected-text);
+  pointer-events: none;
+}
+.mediaPinHint {
+  margin-inline-start: 0.5em;
+  opacity: 0.75;
+}
 .primary:focus-visible,
 .hint:focus-visible,
 .quietAction:focus-visible,

@@ -39,6 +39,7 @@ export function TrainingIdiomCard({
   revealed,
   onReveal,
   busy,
+  mediaReady,
   onGrade,
   onExclude,
   onPlayResolvedAudio,
@@ -55,6 +56,7 @@ export function TrainingIdiomCard({
   revealed: boolean;
   onReveal: () => void;
   busy: boolean;
+  mediaReady?: boolean;
   onGrade: (result: PlatformTrainingExerciseReviewResultV2) => void;
   onExclude?: () => void;
   onPlayResolvedAudio?: (url: string, label: string) => void | Promise<boolean>;
@@ -170,10 +172,12 @@ export function TrainingIdiomCard({
         revealed={revealed}
         onReveal={onReveal}
         busy={busy || actionBusy}
+        mediaIdentity={JSON.stringify([currentCard?.sessionId, candidate.targetKey])}
+        mediaReady={mediaReady}
         onGrade={onGrade}
         onPlayAudio={
           content.group?.header.audio && onPlayResolvedAudio
-            ? () => { void playAudio(); }
+            ? trigger => { void playAudio(trigger); }
             : undefined
         }
         onOpenDetails={

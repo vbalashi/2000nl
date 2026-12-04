@@ -11,6 +11,7 @@ import {
   type TrainingExercisePresentation,
 } from "@/lib/training/exerciseCardPresentation";
 import { useTrainingCardShortcuts } from "../TrainingShortcutContext";
+import { useTrainingMediaOnPresentation, type TrainingAudioAction } from "../TrainingMediaPins";
 import { useCardVerticalSwipe } from "@/components/practice/ui/useTranslationSwipe";
 import { useTrainingPromptReveal } from "@/components/practice/ui/useTrainingPromptReveal";
 import { RatingControls, type Rating } from "@/components/practice/RatingControls";
@@ -37,6 +38,8 @@ export function TrainingExerciseCard({
   revealed,
   onReveal,
   busy,
+  mediaIdentity = presentation.promptTarget.contentNodeId,
+  mediaReady = true,
   onGrade,
   onPlayAudio,
   onOpenDetails,
@@ -53,8 +56,10 @@ export function TrainingExerciseCard({
   revealed: boolean;
   onReveal: () => void;
   busy: boolean;
+  mediaIdentity?: string;
+  mediaReady?: boolean;
   onGrade: (grade: Grade) => void;
-  onPlayAudio?: () => void;
+  onPlayAudio?: TrainingAudioAction;
   onOpenDetails?: () => void;
   onRequestTranslation?: () => Promise<void>;
   secondaryActions?: React.ReactNode;
@@ -75,15 +80,14 @@ export function TrainingExerciseCard({
   const additionalLanguage = useAdditionalTranslationLanguage();
   const hasTranslation = hasTrainingCardTranslation(presentation.answer);
   const translationAvailable = hasTranslation || Boolean(onRequestTranslation) || Boolean(additionalLanguage && entryId);
-  const toggleTranslation = async () => {
-    if (actionBusy) return;
-    if (!translationVisible && additionalLanguage && entryId) {
+  const showTranslation = async () => {
+    if (additionalLanguage && entryId) {
       setTranslationVisible(true);
       // One language must not hold the other behind its provider request.
       if (onRequestTranslation) void onRequestTranslation().catch(() => {});
       return;
     }
-    if (!translationVisible && onRequestTranslation) {
+    if (onRequestTranslation) {
       try {
         await onRequestTranslation();
         setTranslationVisible(true);
@@ -92,8 +96,20 @@ export function TrainingExerciseCard({
       }
       return;
     }
-    setTranslationVisible((v) => !v);
+    setTranslationVisible(true);
   };
+  const toggleTranslation = () => {
+    if (actionBusy) return;
+    if (translationVisible) setTranslationVisible(false);
+    else void showTranslation();
+  };
+  useTrainingMediaOnPresentation({
+    identity: mediaIdentity,
+    side: revealed ? "answer" : "face",
+    ready: mediaReady && !actionBusy,
+    onPlayAudio: revealed ? onPlayAudio : undefined,
+    onShowTranslation: translationAvailable ? () => { if (!translationVisible) void showTranslation(); } : undefined,
+  });
 
   useCardVerticalSwipe({root: stageRef, enabled: revealed && !actionBusy && translationAvailable, onToggle: () => void toggleTranslation(), audioEnabled: !actionBusy && Boolean(onPlayAudio), onPlayAudio});
 
@@ -147,7 +163,7 @@ export function TrainingExerciseCard({
               audioLabel={t("senseCard.audio.play")}
               moreLabel={t("senseCard.wordDetails.open")}
               busy={actionBusy}
-              onToggleTranslation={() => void toggleTranslation()}
+              onToggleTranslation={toggleTranslation}
               onPlayAudio={onPlayAudio}
               onOpenDetails={onOpenDetails}
             />

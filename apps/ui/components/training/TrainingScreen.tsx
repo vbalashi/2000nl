@@ -124,6 +124,7 @@ import type { FooterStatsProps } from "./FooterStats";
 import { HotkeyDialog } from "./HotkeyDialog";
 import { badgesKey, ignoreTrainingKey, overviewKey, readTrainingKey, trainingShortcutCardSelector, usesNativeSpaceActivation } from "./trainingHotkeys";
 import { TrainingShortcutContext } from "./TrainingShortcutContext";
+import { TrainingMediaPinsProvider } from "./TrainingMediaPins";
 import { useTrainingShortcutPreferences } from "@/lib/preferences/useTrainingShortcutPreferences";
 import { projectPlatformV2SenseContent } from "@/lib/platform/projections/platformV2SenseContent";
 import { GlobalAssistantContextProvider, useGlobalAssistantContext } from "./wordlist/GlobalAssistantContext";
@@ -634,7 +635,7 @@ function TrainingScreenContent({
   const shortcutPreferences = useTrainingShortcutPreferences(user.id);
   const shortcutBindings = shortcutPreferences.bindings;
   const openHotkeys = useCallback(() => setShowHotkeys(true), []);
-  const { playAudio } = useTrainingAudio();
+  const { playAudio, unlockAudio } = useTrainingAudio();
 
   const {
     completeOnboarding,
@@ -2448,6 +2449,8 @@ function TrainingScreenContent({
       showBadges: showShortcutBadges,
       enabled: destination === "training" && !navigationGuardBlocked && !assistantOpen && !detailsOpen && !showHotkeys && !premiumOpen,
     }}>
+    <TrainingMediaPinsProvider active={destination === "training" && !assistantOpen && !detailsOpen && !showHotkeys && !premiumOpen}
+      unlockAudio={unlockAudio}>
     <AppReleaseContext.Provider value={appRelease}>
     <AssistantShortcutContext.Provider value={{host:shortcutHost, owner:shortcutOwner, attach:attachShortcut, showGeneral:showGeneralAssistant, close:closeAssistant}}>
     <AssistantLauncherContext.Provider value={{
@@ -2908,6 +2911,7 @@ function TrainingScreenContent({
       setPremiumEntry(null);
     }} />}
     </AppReleaseContext.Provider>
+    </TrainingMediaPinsProvider>
     </TrainingShortcutContext.Provider>
     </TrainingStartupGate>
       {languageChoices && firstRunAvailable && (

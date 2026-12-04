@@ -679,7 +679,8 @@ export function TrainingSenseCardV2Session({
   };
 
   const handlePlayAudio = useTrainingAudioPlayback({
-    identity: JSON.stringify([cacheOwnerId, actionScopeKey, currentCard.context?.permitId]),
+    identity: JSON.stringify([cacheOwnerId, actionScopeKey, currentCard.context?.permitId,
+      mode === "word-to-definition" ? cardSide : null]),
     active: presentationActive,
     enabled: Boolean(result?.group.header.audio && onPlayResolvedAudio) && !busy && !interactionDisabled,
     onStart: () => { setNoticeTone("error"); setError(null); },
@@ -881,11 +882,13 @@ export function TrainingSenseCardV2Session({
           mode={mode}
           interfaceLanguage={interfaceLanguage}
           busy={busy || exclusion.busy || exclusion.failed || presentationDisabled || acceptedActionRecoveryPending}
+          mediaIdentity={actionScopeKey}
+          mediaReady={!interactionDisabled}
           focusOnMount={handlePresentation}
           restoringChoice={knownChoiceReturnIdentity===JSON.stringify([cacheOwnerId,trainingSessionId,cardIdentity])}
           onPlayAudio={
             result.group.header.audio && onPlayResolvedAudio
-              ? () => void handlePlayAudio()
+              ? trigger => void handlePlayAudio(trigger)
               : undefined
           }
           onOpenDetails={
