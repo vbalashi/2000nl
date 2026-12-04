@@ -122,7 +122,7 @@ import { TrainingDetailsDrawer } from "./TrainingDetailsDrawer";
 import { TrainingMoreSenseCardV2Session } from "./library-v2/LibrarySenseCardV2Session";
 import type { FooterStatsProps } from "./FooterStats";
 import { HotkeyDialog } from "./HotkeyDialog";
-import { badgesKey, ignoreTrainingKey, overviewKey, readTrainingKey, trainingShortcutCardSelector, usesNativeSpaceActivation } from "./trainingHotkeys";
+import { badgesKey, ignoreTrainingKey, overviewKey, readTrainingKey, trainingNativeActivationSelector, trainingShortcutCardSelector, usesNativeSpaceActivation } from "./trainingHotkeys";
 import { TrainingShortcutContext } from "./TrainingShortcutContext";
 import { TrainingMediaPinsProvider } from "./TrainingMediaPins";
 import { useTrainingShortcutPreferences } from "@/lib/preferences/useTrainingShortcutPreferences";
@@ -1387,6 +1387,7 @@ function TrainingScreenContent({
       if (ignoreTrainingKey(event)) return;
       const key = readTrainingKey(event);
       if (!key) return;
+      if (key === "Enter" && event.target instanceof Element && event.target.closest(trainingNativeActivationSelector)) return;
       const shortcut = key === overviewKey ? openHotkeys
         : key === badgesKey ? () => setShowShortcutBadges(show => !show)
         : shortcutBindings.search.includes(key) ? openSearch

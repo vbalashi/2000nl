@@ -7,8 +7,8 @@ import {
   readTrainingKey,
   trainingHotkeyIds,
   trainingKeyLabel,
+  trainingNativeActivationSelector,
   trainingShortcutCardSelector,
-  usesNativeSpaceActivation,
   type TrainingBindings,
   type TrainingHotkeyId,
 } from "./trainingHotkeys";
@@ -37,7 +37,8 @@ export function useTrainingCardShortcuts(
       const target = event.target instanceof Element ? event.target : null;
       const focusedCard = target?.closest(trainingShortcutCardSelector);
       if (focusedCard ? focusedCard !== card : document.querySelectorAll(trainingShortcutCardSelector).length !== 1) return;
-      const nativeSpace = usesNativeSpaceActivation(event);
+      const nativeControl = target?.closest(trainingNativeActivationSelector);
+      const nativeSpace = event.key === " " && Boolean(nativeControl);
       if (event.repeat && nativeSpace && focusedCard) {
         event.preventDefault();
         return;
@@ -45,9 +46,12 @@ export function useTrainingCardShortcuts(
       const key = readTrainingKey(event);
       if (!key) return;
       const action = trainingHotkeyIds.find(id => handlers[id] && bindings[id].includes(key));
+      // Enter keeps its native behavior on controls other than the Learn button.
+      if (key === "Enter" && nativeControl &&
+          (action !== "learn" || !nativeControl.matches("[data-training-learn-action]"))) return;
       const handler = action && handlers[action];
       if (!handler) {
-        // Revealing focuses the primary answer action, including Learn on a new card.
+        // A reveal key remains safe when the primary answer button has focus.
         if (key === "Space" && bindings.answer.includes(key) && focusedCard &&
             target?.closest("button[data-rating], button[data-training-answer-action]")) {
           event.preventDefault();

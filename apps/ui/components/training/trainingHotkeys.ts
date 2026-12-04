@@ -8,6 +8,7 @@ export const defaultTrainingBindings = {
   audio: ["ArrowUp", null],
   translation: ["T", "ArrowDown"],
   search: ["S", null],
+  learn: ["ArrowRight", "Enter"],
   again: ["H", "ArrowLeft"],
   hard: ["J", null],
   good: ["K", "ArrowRight"],
@@ -24,13 +25,18 @@ export const overviewKey = "?";
 export const badgesKey = "Shift+H";
 export const trainingShortcutCardSelector = "[data-training-shortcut-card]";
 
+const questionPhase = 1;
+const reviewPhase = 2;
+const learnPhase = 4;
+const answerPhases = reviewPhase | learnPhase;
+const allPhases = questionPhase | answerPhases;
 const phases: Record<TrainingHotkeyId, number> = {
-  // 1 = question, 2 = answer. ArrowRight can reveal first, then grade.
-  answer: 1, hint: 1, details: 3, audio: 3, translation: 2, search: 3,
-  again: 2, hard: 2, good: 2, easy: 2,
+  answer: questionPhase, hint: questionPhase,
+  details: allPhases, audio: allPhases, search: allPhases, translation: answerPhases,
+  learn: learnPhase, again: reviewPhase, hard: reviewPhase, good: reviewPhase, easy: reviewPhase,
 };
 
-const keyPattern = /^(?:Shift\+)?(?:[A-Z0-9]|Space|Arrow(?:Up|Down|Left|Right)|Page(?:Up|Down))$/;
+const keyPattern = /^(?:Shift\+)?(?:[A-Z0-9]|Enter|Space|Arrow(?:Up|Down|Left|Right)|Page(?:Up|Down))$/;
 const keySymbols: Record<string, string> = {
   ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓",
   PageUp: "PgUp", PageDown: "PgDn",
@@ -78,13 +84,21 @@ export function compactTrainingBindingPair([primary, alternate]: BindingPair): B
 
 export function normalizeTrainingBindings(saved: unknown): TrainingBindings {
   if (!saved || typeof saved !== "object") return defaultTrainingBindings;
-  const bindings: TrainingBindings = { ...defaultTrainingBindings };
+  const bindings: TrainingBindings = { ...defaultTrainingBindings, learn: [null, null] };
+  let hasSavedLearn = false;
   for (const action of trainingHotkeyIds) {
     const pair = (saved as Record<string, unknown>)[action];
     if (Array.isArray(pair) && pair.length === 2 &&
         pair.every(key => key === null || (typeof key === "string" && isAssignableTrainingKey(key)))) {
       bindings[action] = compactTrainingBindingPair([pair[0], pair[1]]);
+      if (action === "learn") hasSavedLearn = true;
     }
+  }
+  if (!hasSavedLearn) {
+    // Older accounts may already use ArrowRight for an action on new answers.
+    const [primary, alternate] = defaultTrainingBindings.learn.map(key =>
+      key && !conflictingTrainingBinding(bindings, "learn", 0, key) ? key : null);
+    bindings.learn = compactTrainingBindingPair([primary, alternate]);
   }
   const hasConflicts = trainingHotkeyIds.some(action => bindings[action].some((key, slot) =>
     key && conflictingTrainingBinding(bindings, action, slot, key)));
@@ -105,9 +119,11 @@ export function ignoreTrainingKey(event: KeyboardEvent) {
     )));
 }
 
+export const trainingNativeActivationSelector = 'button, a[href], summary, [role="button"]';
+
 export function usesNativeSpaceActivation(event: KeyboardEvent) {
   return event.key === " " && event.target instanceof Element &&
-    Boolean(event.target.closest('button, a[href], summary, [role="button"]'));
+    Boolean(event.target.closest(trainingNativeActivationSelector));
 }
 
 /** Reuse the actual interface copy in rating previews and controls. */

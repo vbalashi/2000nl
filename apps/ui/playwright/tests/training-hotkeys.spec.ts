@@ -1,31 +1,78 @@
 import { expect, test, type Request } from "@playwright/test";
 import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
 
-test("repeated Space leaves a new word open without activating Learn", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+for (const key of ["ArrowRight", "Enter"]) {
+  test(`repeated reveal does not activate Learn, but a separate ${key} does`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await setupAuthenticatedTrainingAttributionPage(page, 0, {
+      settingsOverrides: { preferences: { onboardingCompleted: true, onboardingLanguage: "en" } },
+    });
+    await page.getByRole("button", { name: "Start training", exact: true }).click();
+    const card = page.getByTestId("training-sense-card-stage");
+    await expect(card.getByRole("button", { name: "Show answer", exact: true })).toBeEnabled();
+    await page.keyboard.press("Shift+h");
+    const heldKey = key === "ArrowRight" ? "ArrowRight" : "Space";
+    await page.keyboard.down(heldKey);
+    const learn = card.getByRole("button", { name: "Learn", exact: true });
+    await expect(card).toBeFocused();
+    await expect(card).toHaveCSS("outline-style", "none");
+    await expect(learn).not.toBeFocused();
+    await expect(learn).toHaveAttribute("aria-keyshortcuts", "ArrowRight Enter");
+    await expect(learn.locator("kbd")).toHaveText(["→", "Enter"]);
+    const started = (request: Request) =>
+      new URL(request.url()).pathname === "/api/platform/v2/actions" && request.method() === "POST" &&
+      request.postDataJSON().actionId === "start-learning";
+    const learningRequests: string[] = [];
+    page.on("request", request => { if (started(request)) learningRequests.push(request.url()); });
+    await page.keyboard.down(heldKey);
+    await page.keyboard.up(heldKey);
+    await page.keyboard.press("Space");
+    await expect(learn).toBeEnabled();
+    expect(learningRequests).toEqual([]);
+    // Explicit keyboard navigation still marks the focused button.
+    for (let tab = 0; tab < 12 && !await learn.evaluate(button => button === document.activeElement); tab++) {
+      await page.keyboard.press("Tab");
+    }
+    await expect(learn).toBeFocused();
+    await expect(learn).toHaveCSS("outline-style", "solid");
+    await card.focus();
+    const intentional = page.waitForRequest(started);
+    await page.keyboard.press(key);
+    await intentional;
+    expect(learningRequests).toHaveLength(1);
+  });
+}
+
+test("the shortcut overview and individual keycaps use the dark palette", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await setupAuthenticatedTrainingAttributionPage(page, 0, {
-    settingsOverrides: { preferences: { onboardingCompleted: true, onboardingLanguage: "en" } },
+    settingsOverrides: {
+      practice_palette: "indigo", theme_preference: "system",
+      preferences: { onboardingCompleted: true, onboardingLanguage: "en" },
+    },
   });
   await page.getByRole("button", { name: "Start training", exact: true }).click();
   const card = page.getByTestId("training-sense-card-stage");
-  await expect(card.getByRole("button", { name: "Show answer", exact: true })).toBeEnabled();
-  await page.keyboard.down("Space");
-  const learn = card.getByRole("button", { name: "Learn", exact: true });
-  await expect(learn).toBeFocused();
-  const started = (request: Request) =>
-    new URL(request.url()).pathname === "/api/platform/v2/actions" && request.method() === "POST" &&
-    request.postDataJSON().actionId === "start-learning";
-  const learningRequests: string[] = [];
-  page.on("request", request => { if (started(request)) learningRequests.push(request.url()); });
-  await page.keyboard.down("Space");
-  await page.keyboard.up("Space");
-  await page.keyboard.press("Space");
-  await expect(learn).toBeFocused();
-  await expect(learn).toBeEnabled();
-  expect(learningRequests).toEqual([]);
-  const intentional = page.waitForRequest(started);
-  await page.keyboard.press("Enter");
-  await intentional;
+  const reveal = card.getByRole("button", { name: "Show answer", exact: true });
+  await expect(reveal).toBeEnabled();
+  await page.keyboard.press("Shift+h");
+  const keycaps = reveal.locator("kbd");
+  await expect(keycaps).toHaveText(["Space", "→"]);
+  const buttonBackground = await reveal.evaluate(el => getComputedStyle(el).backgroundColor);
+  const surface = await card.getByTestId("training-sense-card-shell").evaluate(el => getComputedStyle(el).backgroundColor);
+  expect(surface).not.toBe(buttonBackground);
+  for (const keycap of await keycaps.all()) {
+    await expect(keycap).toHaveCSS("background-color", surface);
+    await expect(keycap).not.toHaveCSS("box-shadow", "none");
+  }
+  await page.keyboard.press("Shift+/");
+  const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(dialog).toHaveCSS("color-scheme", "dark");
+  await expect(dialog).toHaveCSS("background-color", surface);
+  const learnRow = dialog.locator("dl > div").filter({ has: page.getByText("Learn", { exact: true }) });
+  await expect(learnRow.locator("kbd")).toHaveText(["→", "Enter"]);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
 });
 
 test("word training accepts Space and letters with a card button focused and supports an arrow-only clicker", async ({ page }) => {
@@ -63,7 +110,7 @@ test("word training accepts Space and letters with a card button focused and sup
   await card.getByRole("button", { name: "Show hint", exact: true }).focus();
   await page.keyboard.down("Space");
   await expect(card).toHaveAttribute("data-side", "answer");
-  await expect(card.getByRole("button", { name: "Again", exact: true })).toBeFocused();
+  await expect(card).toBeFocused();
   await page.keyboard.down("Space");
   await page.keyboard.up("Space");
   await page.keyboard.press("Space");
