@@ -30,9 +30,9 @@ const dialogCopy = localizedSection("hotkeyDialog");
 type Slot = 0 | 1;
 
 function actionLabel(language: OnboardingLanguage, action: TrainingHotkeyId) {
-  return action === "audio"
-    ? platformV2Message(language, "senseCard.audio.play")
-    : getUiMessages(language).trainingHotkeys[action];
+  if (action === "audio") return platformV2Message(language, "senseCard.audio.play");
+  if (action === "learn") return platformV2Message(language, "senseCard.learning.start");
+  return getUiMessages(language).trainingHotkeys[action];
 }
 
 const shortcutIcons: Partial<Record<TrainingHotkeyId, LucideIcon>> = {
@@ -46,7 +46,7 @@ const shortcutIcons: Partial<Record<TrainingHotkeyId, LucideIcon>> = {
 function ShortcutActionLabel({ action, label }: { action: TrainingHotkeyId; label: string }) {
   const rating = (Object.keys(ratingHotkeys) as Rating[]).find(key => ratingHotkeys[key] === action);
   if (rating) return <RatingPreview rating={rating} label={label} />;
-  if (action === "answer") return <span className={styles.answerPreview}>{label}</span>;
+  if (action === "answer" || action === "learn") return <span className={styles.answerPreview}>{label}</span>;
   const Icon = shortcutIcons[action];
   return <span className={styles.actionLabel}>
     {Icon && <Icon size={16} aria-hidden="true" />}
@@ -78,6 +78,7 @@ export function HotkeyDialog({ interfaceLanguage, onClose }: {
   return (
     <DialogSurface
       className={`${practiceTheme.theme} ${styles.dialog}`}
+      data-colour-mode="app"
       aria-labelledby={titleId}
       initialFocusRef={closeRef}
       onDismiss={onClose}

@@ -21,7 +21,8 @@
 .keycap {
   padding: 0.08em 0.35em;
   border-radius: calc(var(--practice-radius-control) / 2);
-  background: color-mix(in srgb, var(--practice-surface-hover) 55%, transparent);
+  background: var(--practice-surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--practice-control-border) 65%, var(--practice-surface));
   font: inherit;
   white-space: nowrap;
 }
