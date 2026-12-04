@@ -76,6 +76,7 @@ COPY --from=builder /workspace/apps/ui/public ./public
 COPY --from=builder /workspace/apps/ui/.next/standalone ./
 COPY --from=builder /workspace/apps/ui/.next/static ./.next/static
 COPY --from=builder /workspace/apps/ui/.next/dictionary-translation-worker.cjs ./dictionary-translation-worker.cjs
+COPY --from=builder /workspace/apps/ui/scripts/posthog-staging-smoke.mjs ./scripts/posthog-staging-smoke.mjs
 # Translation prompts use dynamic runtime filenames and are not discovered by
 # Next's standalone file tracer. Keep them beside the server bundle explicitly.
 # Inject TRANSLATION_PROMPTS_JSON or mount TRANSLATION_PROMPTS_DIR at runtime.
