@@ -12,7 +12,7 @@ import React from "react";
 import {type TranslationPreparationState} from "@/components/practice/article/TranslationFeedback";
 import { Check, Volume2 } from "lucide-react";
 import { ratingHotkeys } from "../trainingHotkeys";
-import { useTrainingCardShortcuts } from "../TrainingShortcutContext";
+import { TrainingShortcutLabel, useTrainingCardShortcuts, useTrainingShortcut } from "../TrainingShortcutContext";
 import { useTrainingMediaOnPresentation, type TrainingAudioAction } from "../TrainingMediaPins";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import type { TrainingMode } from "@/lib/types";
@@ -98,6 +98,7 @@ export function TrainingSenseCardStage({
   const primaryAnswerActionRef = React.useRef<HTMLButtonElement>(null);
   const showAnswerRef = React.useRef<HTMLButtonElement>(null);
   const previousAnswerVisibleRef = React.useRef(answerVisible);
+  const shortcutRevealEntry = React.useRef<string | null>(null);
   const [announcement, setAnnouncement] = React.useState("");
   const t = React.useCallback(
     (key: string) => platformV2Message(interfaceLanguage, key),
@@ -140,6 +141,11 @@ export function TrainingSenseCardStage({
   const { capture, moving } = useTrainingPromptReveal({ root: stageRef, revealed: answerVisible,
     enabled: !listeningMode, identity: model.entryId });
   const revealAnswer = React.useCallback(() => { capture(); onSideChange("answer"); }, [capture, onSideChange]);
+  function revealWithShortcut() {
+    shortcutRevealEntry.current = model.entryId;
+    stageRef.current?.focus({ preventScroll: true });
+    revealAnswer();
+  }
   const showTranslation = React.useCallback(() => {
     setTranslationVisible(true);
     if (model.requestTranslationCapability) onAction(model.requestTranslationCapability);
@@ -177,24 +183,27 @@ export function TrainingSenseCardStage({
         answerVisible ? "senseCard.answer.revealed" : "senseCard.answer.hidden",
       ),
     );
-    window.requestAnimationFrame(() => {
-      if (answerVisible && !moving) {
-        primaryAnswerActionRef.current?.focus();
-      } else showAnswerRef.current?.focus();
-    });
-  }, [answerVisible, t, moving]);
+    if (!answerVisible) {
+      shortcutRevealEntry.current = null;
+      window.requestAnimationFrame(() => showAnswerRef.current?.focus());
+    }
+  }, [answerVisible, t]);
   React.useEffect(() => {
-    if (answerVisible && !moving && !restoringChoice) primaryAnswerActionRef.current?.focus();
-  }, [answerVisible, moving, restoringChoice]);
+    if (answerVisible && !moving && !restoringChoice && shortcutRevealEntry.current !== model.entryId) {
+      primaryAnswerActionRef.current?.focus();
+    }
+  }, [answerVisible, model.entryId, moving, restoringChoice]);
 
   const reviewCapabilities = getReviewCapabilities(model, mode);
+  const learnCapability = model.isKnown && model.undoKnownCapability ? undefined : model.learnCapability;
   const reviewShortcuts = Object.fromEntries(reviewCapabilities.map(capability => [
     ratingHotkeys[reviewRating[capability.reviewResult]], () => onAction(capability),
   ]));
   useTrainingCardShortcuts(stageRef, busy ? {} : {
-    ...(answerVisible && !(model.isKnown && model.undoKnownCapability) ? reviewShortcuts : {}),
+    ...(answerVisible && !learnCapability && !(model.isKnown && model.undoKnownCapability) ? reviewShortcuts : {}),
     ...(!moving && {
-      answer: !answerVisible ? revealAnswer : undefined,
+      answer: !answerVisible ? revealWithShortcut : undefined,
+      learn: answerVisible && learnCapability ? () => onAction(learnCapability) : undefined,
       hint: !answerVisible && !listeningMode && hint ? toggleHint : undefined,
       audio: model.audioCapability ? onPlayAudio : undefined,
       translation: answerVisible && translationAvailable
@@ -497,6 +506,7 @@ function AnswerDock({
 }) {
   const t = (key: string) => platformV2Message(interfaceLanguage, key);
   const reviewCapabilities = getReviewCapabilities(model, mode);
+  const learnShortcut = useTrainingShortcut("learn");
 
   if (model.isKnown && model.undoKnownCapability) {
     return (
@@ -520,13 +530,14 @@ function AnswerDock({
     <div className={approvedCard.dock}>
       {model.learnCapability ? (
         <button
-          data-onboarding="learn" ref={primaryActionRef} data-training-answer-action
+          data-onboarding="learn" ref={primaryActionRef} data-training-answer-action data-training-learn-action
           type="button"
+          aria-keyshortcuts={learnShortcut.aria}
           disabled={busy}
           onClick={() => onAction(model.learnCapability!)}
           className={approvedCard.primary}
         >
-          {t(model.learnCapability.messageKey)}
+          <TrainingShortcutLabel label={t(model.learnCapability.messageKey)} badge={learnShortcut.badge} />
         </button>
       ) : null}
 
