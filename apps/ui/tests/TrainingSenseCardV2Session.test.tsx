@@ -1301,11 +1301,6 @@ describe("TrainingSenseCardV2Session", () => {
     const markKnownButton = screen.getByRole("button", {
       name: "Markeer als bekend",
     });
-    fireEvent.keyDown(markKnownButton, { key: " " });
-    expect(screen.getByTestId("training-sense-card-stage")).toHaveAttribute(
-      "data-side",
-      "face",
-    );
     fireEvent.click(markKnownButton);
     await waitFor(() =>
       expect(performAction).toHaveBeenCalledWith(
@@ -1314,6 +1309,26 @@ describe("TrainingSenseCardV2Session", () => {
       ),
     );
     expect(onProgressActionAccepted).toHaveBeenCalledWith(markKnown);
+  });
+
+  test("Space reveals the answer when Mark Known has focus without applying the capability", async () => {
+    render(
+      <TestTrainingSenseCardV2Session
+        word={word}
+        mode="word-to-definition"
+        contentLanguageCode="nl"
+        translationTargetLanguageCode="en"
+        interfaceLanguage="nl"
+        onProgressActionAccepted={vi.fn()}
+      />,
+    );
+
+    const markKnownButton = await screen.findByRole("button", { name: "Markeer als bekend" });
+    markKnownButton.focus();
+    expect(markKnownButton).toHaveFocus();
+    fireEvent.keyDown(markKnownButton, { key: " ", code: "Space" });
+    expect(screen.getByTestId("training-sense-card-stage")).toHaveAttribute("data-side", "answer");
+    expect(performAction).not.toHaveBeenCalled();
   });
 
   test("does not invent Mark Known on the face when the server omits the capability", async () => {
