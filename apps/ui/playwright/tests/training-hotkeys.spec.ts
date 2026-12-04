@@ -89,19 +89,45 @@ test("account shortcuts persist on reload and update the overview and badges", a
   await page.emulateMedia({ reducedMotion: "reduce" });
   await setupAuthenticatedTrainingAttributionPage(page, 0, {
     visualProfile: "answer",
-    settingsOverrides: { preferences: { onboardingCompleted: true, onboardingLanguage: "en" } },
+    settingsOverrides: {
+      preferences: {
+        onboardingCompleted: true,
+        onboardingLanguage: "en",
+        trainingShortcuts: { details: ["Shift+R", "Shift+Space"] },
+      },
+    },
   });
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Shortcuts", exact: true }).filter({ visible: true }).click();
   const slot = page.getByRole("button", { name: /^Good 2 / });
   await expect(slot).toBeEnabled();
-  await page.setViewportSize({ width: 737, height: 989 });
-  const alternateHint = page.getByRole("button", { name: /^Show a context and example hint 2 / });
+  await page.setViewportSize({ width: 755, height: 989 });
+  const alternateHint = page.getByRole("button", { name: /^Show hint 2 / });
   const hintBounds = await alternateHint.boundingBox();
   const gradeBounds = await slot.boundingBox();
-  expect(hintBounds?.width).toBe(48);
+  expect(hintBounds?.width).toBe(gradeBounds?.width);
   expect(hintBounds?.x).toBe(gradeBounds?.x);
   await expect(alternateHint).toHaveText("");
+  for (const key of ["Shift+R", "Shift+Space"]) {
+    const binding = page.getByRole("button", { name: new RegExp(`^Open word details .*\\(${key.replace("+", "\\+")}\\)$`) });
+    const dimensions = await binding.locator("kbd").evaluate(node => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const slot = node.parentElement!;
+      const style = getComputedStyle(slot);
+      return {
+        lines: range.getClientRects().length,
+        labelWidth: range.getBoundingClientRect().width,
+        contentWidth: slot.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+      };
+    });
+    expect(dimensions.lines).toBe(1);
+    expect(dimensions.labelWidth).toBeLessThanOrEqual(dimensions.contentWidth);
+  }
+  await expect(page.getByRole("heading", { name: "Toggle translation" })).toBeVisible();
+  const gradePreview = page.locator('[data-rating-preview][data-rating="Good"]');
+  await expect(gradePreview).toHaveText("Good");
+  const goodColor = await gradePreview.evaluate(node => getComputedStyle(node).color);
   await page.setViewportSize({ width: 1280, height: 720 });
   await slot.click();
   await page.keyboard.press("h");
@@ -142,6 +168,7 @@ test("account shortcuts persist on reload and update the overview and badges", a
   await expect(reveal.locator("kbd")).toHaveText("Space / →");
   await page.keyboard.press("ArrowRight");
   const good = card.getByRole("button", { name: "Good", exact: true });
+  await expect(good).toHaveCSS("color", goodColor);
   await expect(good.locator("kbd")).toHaveText("K / Space");
   const reading = card.getByTestId("training-answer-scroll");
   await reading.focus();

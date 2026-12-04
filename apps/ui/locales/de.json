@@ -825,9 +825,9 @@
     },
     "trainingHotkeys": {
       "answer": "Antwort anzeigen",
-      "hint": "Hinweis mit Kontext und Beispiel anzeigen",
+      "hint": "Hinweis anzeigen",
       "details": "Wortdetails öffnen",
-      "translation": "Übersetzung ein- oder ausblenden",
+      "translation": "Übersetzung umschalten",
       "search": "Suchen",
       "again": "Nochmal",
       "hard": "Schwer",

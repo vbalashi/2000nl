@@ -825,9 +825,9 @@
     },
     "trainingHotkeys": {
       "answer": "Mostrar la respuesta",
-      "hint": "Mostrar una pista con contexto y un ejemplo",
+      "hint": "Mostrar pista",
       "details": "Abrir detalles de la palabra",
-      "translation": "Mostrar u ocultar la traducción",
+      "translation": "Alternar traducción",
       "search": "Buscar",
       "again": "Repetir",
       "hard": "Difícil",

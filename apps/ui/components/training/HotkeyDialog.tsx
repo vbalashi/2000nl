@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { Keyboard, Plus, RotateCcw, X } from "lucide-react";
+import { Keyboard, Languages, Lightbulb, MoreHorizontal, Plus, RotateCcw, Search, Volume2, X, type LucideIcon } from "lucide-react";
+import { RatingPreview, type Rating } from "@/components/practice/RatingControls";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
 import { IconAction } from "@/components/practice/ui/IconAction";
@@ -17,6 +18,7 @@ import {
   conflictingTrainingBinding,
   isAssignableTrainingKey,
   overviewKey,
+  ratingHotkeys,
   readTrainingKey,
   trainingHotkeyIds,
   trainingKeyLabel,
@@ -32,6 +34,25 @@ function actionLabel(language: OnboardingLanguage, action: TrainingHotkeyId) {
   return action === "audio"
     ? platformV2Message(language, "senseCard.audio.play")
     : getUiMessages(language).trainingHotkeys[action];
+}
+
+const shortcutIcons: Partial<Record<TrainingHotkeyId, LucideIcon>> = {
+  hint: Lightbulb,
+  details: MoreHorizontal,
+  audio: Volume2,
+  translation: Languages,
+  search: Search,
+};
+
+function ShortcutActionLabel({ action, label }: { action: TrainingHotkeyId; label: string }) {
+  const rating = (Object.keys(ratingHotkeys) as Rating[]).find(key => ratingHotkeys[key] === action);
+  if (rating) return <RatingPreview rating={rating} label={label} />;
+  if (action === "answer") return <span className={styles.answerPreview}>{label}</span>;
+  const Icon = shortcutIcons[action];
+  return <span className={styles.actionLabel}>
+    {Icon && <Icon size={16} aria-hidden="true" />}
+    {label}
+  </span>;
 }
 
 function FixedShortcuts({ language }: { language: OnboardingLanguage }) {
@@ -126,7 +147,7 @@ export function TrainingShortcutSettings({ language }: { language: OnboardingLan
       <div className={styles.editable} aria-busy={account?.saving || account?.loadStatus === "loading" || undefined}>
         {trainingHotkeyIds.map(action => {
           const label = actionLabel(language, action);
-          return <SettingsRow key={action} title={label} className={styles.bindingRow}>
+          return <SettingsRow key={action} title={<ShortcutActionLabel action={action} label={label} />} className={styles.bindingRow}>
             <div className={styles.slots}>
               {slots.map(slot => {
                 const key = bindings[action][slot];

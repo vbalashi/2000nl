@@ -118,10 +118,33 @@
   flex: none;
 }
 
+.actionLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.actionLabel svg {
+  flex: none;
+  color: var(--practice-text-secondary);
+}
+
+.answerPreview {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding-inline: 12px;
+  border: 1px solid var(--practice-border);
+  border-radius: var(--practice-radius-control);
+  background: var(--practice-selected);
+  color: var(--practice-selected-text);
+}
+
 .slots {
   display: grid;
-  grid-template-columns: repeat(2, 3rem);
+  grid-template-columns: repeat(2, max(3.75rem, 6.75em));
   gap: 0.35rem;
+  font-size: var(--practice-text-caption);
 }
 
 .bindingRow .slot {
@@ -131,8 +154,7 @@
   gap: 0.25rem;
   min-width: 0;
   min-height: 28px;
-  overflow-wrap: anywhere;
-  padding: 0.15rem 0.25rem;
+  padding: 0.15rem 0.2rem;
   border: 1px solid var(--practice-border);
   border-radius: var(--practice-radius-control);
   background: var(--practice-surface);
@@ -145,6 +167,7 @@
 .slot kbd {
   font: inherit;
   font-weight: 500;
+  white-space: nowrap;
 }
 .bindingRow .slot[data-empty] {
   border-style: dashed;

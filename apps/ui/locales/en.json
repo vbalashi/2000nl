@@ -825,9 +825,9 @@
     },
     "trainingHotkeys": {
       "answer": "Show the answer",
-      "hint": "Show a context and example hint",
+      "hint": "Show hint",
       "details": "Open word details",
-      "translation": "Show or hide the translation",
+      "translation": "Toggle translation",
       "search": "Search",
       "again": "Again",
       "hard": "Hard",

@@ -30,6 +30,13 @@ export function RatingControls({language="en",ink="tonal",marker="left",layout="
  </div>;
 }
 
+/** The appearance of a grade in settings, where the key binding is the action. */
+export function RatingPreview({rating, label}: RatingOption) {
+  return <span className={`${s.ratingFace} ${s.ratingTarget} ${s.ratingPreview}`} data-rating={rating} data-rating-preview>
+    {label}
+  </span>;
+}
+
 function RatingButton({item, buttonRef, disabled, onRate, trainingShortcuts}: {
   item: RatingOption;
   buttonRef?: React.Ref<HTMLButtonElement>;
@@ -39,9 +46,9 @@ function RatingButton({item, buttonRef, disabled, onRate, trainingShortcuts}: {
 }) {
   const shortcut = useTrainingShortcut(trainingShortcuts ? ratingHotkeys[item.rating] : undefined);
   return (
-    <button type="button" ref={buttonRef} disabled={disabled} data-rating={item.rating}
+    <button type="button" ref={buttonRef} disabled={disabled} className={s.ratingTarget} data-rating={item.rating}
       aria-keyshortcuts={shortcut.aria} onClick={() => onRate(item.rating)}>
-      <span>{item.label}{shortcut.badge}</span>
+      <span className={s.ratingFace}>{item.label}{shortcut.badge}</span>
     </button>
   );
 }

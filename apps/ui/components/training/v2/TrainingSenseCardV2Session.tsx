@@ -782,7 +782,7 @@ export function TrainingSenseCardV2Session({
     </span>
   );
   const quietAuthorityRead = authorityRefreshing && !busy && !exclusion.busy &&
-    !exclusion.failed && !acceptedActionRecoveryPending && !knownChoiceOpen;
+    !exclusion.failed && !acceptedActionRecoveryPending;
   const presentationDisabled = interactionDisabled && !quietAuthorityRead;
   const renderLayout = (content: React.ReactNode) => (
     <TrainingSessionSurface
