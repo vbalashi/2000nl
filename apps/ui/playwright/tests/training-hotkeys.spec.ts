@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
 
-test("word training accepts letters with a rating button focused and supports an arrow-only clicker", async ({ page }) => {
+test("word training accepts Space and letters with a card button focused and supports an arrow-only clicker", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/platform/v2/audio", route => route.fulfill({
     contentType: "audio/mpeg",
@@ -33,11 +33,17 @@ test("word training accepts letters with a rating button focused and supports an
   await page.keyboard.press("ArrowUp");
   await expect.poll(() => audioPlays.evaluate(calls => calls.length)).toBe(initialPlays + 1);
 
+  await card.getByRole("button", { name: "Show hint", exact: true }).focus();
   await page.keyboard.down("Space");
   await expect(card).toHaveAttribute("data-side", "answer");
   await expect(card.getByRole("button", { name: "Again", exact: true })).toBeFocused();
   await page.keyboard.down("Space");
   await page.keyboard.up("Space");
+  await page.keyboard.press("Space");
+  await expect(card).toHaveAttribute("data-side", "answer");
+  await card.getByTestId("training-answer-scroll").focus();
+  await page.keyboard.press("Space");
+  await expect(card).toHaveAttribute("data-side", "answer");
   expect(actions).toHaveLength(0);
 
   const translation = card.getByTestId("training-answer-header-actions").getByRole("button", { name: "Translate", exact: true });

@@ -185,7 +185,7 @@ export function TrainingSenseCardStage({
       translation: answerVisible && (hasDisplayTranslation || translationActionAvailable || Boolean(additionalLanguage))
         ? toggleTranslation : undefined,
     }),
-  }, answerVisible && !busy && !moving ? () => onSideChange("face") : undefined);
+  });
 
   return (
     <section

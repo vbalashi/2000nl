@@ -27,7 +27,6 @@ type Handlers = Partial<Record<TrainingHotkeyId, () => void>>;
 export function useTrainingCardShortcuts(
   root: React.RefObject<HTMLElement>,
   handlers: Handlers,
-  hideAnswer?: () => void,
 ) {
   const { bindings, enabled } = React.useContext(TrainingShortcutContext);
   React.useEffect(() => {
@@ -46,18 +45,21 @@ export function useTrainingCardShortcuts(
       const key = readTrainingKey(event);
       if (!key) return;
       const action = trainingHotkeyIds.find(id => handlers[id] && bindings[id].includes(key));
-      const handler = action ? handlers[action]
-        : key === "Space" && focusedCard && !nativeSpace && bindings.answer.includes(key) ? hideAnswer
-        : undefined;
-      if (!handler) return;
-      // Keep the focused control's native Space activation when revealing.
-      if (nativeSpace && (!focusedCard || action === "answer")) return;
+      const handler = action && handlers[action];
+      if (!handler) {
+        // Revealing moves focus to the first rating. Another Space must not grade by accident.
+        if (key === "Space" && bindings.answer.includes(key) && focusedCard && target?.closest("button[data-rating]")) {
+          event.preventDefault();
+        }
+        return;
+      }
+      if (nativeSpace && !focusedCard) return;
       event.preventDefault();
       if (!event.repeat) handler();
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [root, bindings, enabled, handlers, hideAnswer]);
+  }, [root, bindings, enabled, handlers]);
 }
 
 export function useTrainingShortcut(action?: TrainingHotkeyId) {
