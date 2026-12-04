@@ -92,16 +92,8 @@
 }
 .mediaLock {
   position: absolute;
-  inset-block-start: -3px;
-  inset-inline-end: -3px;
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  border: 1px solid var(--practice-border);
-  border-radius: 50%;
-  background: var(--practice-selected);
-  color: var(--practice-selected-text);
+  inset-block-start: 0;
+  inset-inline-end: 0;
   pointer-events: none;
 }
 .mediaPinHint {

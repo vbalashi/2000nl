@@ -627,7 +627,7 @@ export function TrainingCardIconButton({
 }) {
   const key = useTrainingShortcut(shortcut);
   const mediaPin = useTrainingMediaPin(pin);
-  const gesture = useTrainingPinGesture(mediaPin, disabled, onClick);
+  const gesture = useTrainingPinGesture(mediaPin, disabled, onClick, active);
   const pinCopy = mediaPinCopy[language];
   const button = (
     <button data-onboarding={tour}
@@ -643,7 +643,7 @@ export function TrainingCardIconButton({
       className={`${chrome.iconAction} ${pending ? translationFeedback.shimmer : ""}`}
     >
       {children}
-      {mediaPin?.pinned && <span className={approved.mediaLock}><Lock size={10} aria-hidden="true" /></span>}
+      {mediaPin?.pinned && <Lock size={10} className={approved.mediaLock} aria-hidden="true" />}
     </button>
   );
   return <Tooltip side="bottom" showOnFocus={false} mouseHoverOnly content={

@@ -6,13 +6,15 @@ export function useTrainingPinGesture(pin: {
   pinned: boolean;
   toggle: () => void;
   unlockAudio?: () => void;
-} | undefined, disabled: boolean, activate: () => void) {
+} | undefined, disabled: boolean, activate: () => void, alreadyActive = false) {
+  const activation = React.useRef<(() => void) | null>(null);
+  activation.current = !disabled && !alreadyActive ? activate : null;
   const press = React.useRef<{
     id: number;
     x: number;
     y: number;
     touch: boolean;
-    unlockAudio?: () => void;
+    activateOnRelease?: () => void;
     timer: ReturnType<typeof setTimeout>;
     held: boolean;
   } | null>(null);
@@ -29,15 +31,26 @@ export function useTrainingPinGesture(pin: {
       cancel();
       press.current = null;
       if (event.button !== 0 || event.shiftKey) return;
-      const { pointerId, clientX, clientY } = event;
+      const { pointerId, clientX, clientY, pointerType } = event;
+      const unlockAudio = !pin.pinned ? pin.unlockAudio : undefined;
+      if (pointerType === "mouse") unlockAudio?.();
       press.current = {
         id: pointerId, x: clientX, y: clientY, held: false,
-        touch: event.pointerType === "touch",
-        unlockAudio: !pin.pinned ? pin.unlockAudio : undefined,
+        touch: pointerType === "touch",
         timer: setTimeout(() => {
           if (!press.current) return;
           press.current.held = true;
           pin.toggle();
+          if (pin.pinned) return;
+          if (unlockAudio && pointerType !== "mouse") {
+            // Touch and pen receive their media gesture when the pointer is released.
+            press.current.activateOnRelease = () => {
+              unlockAudio();
+              activation.current?.();
+            };
+          } else {
+            activation.current?.();
+          }
         }, holdMs),
       };
     },
@@ -57,7 +70,9 @@ export function useTrainingPinGesture(pin: {
     onPointerUp(event: React.PointerEvent<HTMLButtonElement>) {
       if (press.current?.id !== event.pointerId) return;
       cancel();
-      if (press.current.held) press.current.unlockAudio?.();
+      const activateOnRelease = press.current.activateOnRelease;
+      press.current.activateOnRelease = undefined;
+      activateOnRelease?.();
     },
     onContextMenu(event: React.MouseEvent<HTMLButtonElement>) {
       if (pin && press.current?.touch) event.preventDefault();
@@ -67,12 +82,15 @@ export function useTrainingPinGesture(pin: {
       cancel();
       press.current = null;
       if (event.detail > 0 && current?.held) {
-        current.unlockAudio?.();
+        current.activateOnRelease?.();
         return;
       }
       if (pin && event.shiftKey) {
-        if (!pin.pinned) pin.unlockAudio?.();
         pin.toggle();
+        if (!pin.pinned) {
+          pin.unlockAudio?.();
+          activation.current?.();
+        }
         return;
       }
       pin?.unlockAudio?.();
