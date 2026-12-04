@@ -757,7 +757,7 @@
       "sizeDesktop": "Karten und Oberfläche · für diesen Computer gespeichert.",
       "sizeUnsaved": "Gilt für diesen Besuch. Dein Browser konnte diese Einstellung nicht speichern.",
       "trainingShortcuts": "Tastenkürzel zum Üben",
-      "shortcutsHint": "Wähle ein Feld und drücke eine Taste. Mit Entf oder der Rücktaste leerst du das Feld. Deine Tastenkürzel werden in diesem Browser gespeichert.",
+      "shortcutsHint": "Weise jeder Aktion bis zu zwei Tasten zu. Die Tastenkürzel werden in deinem Konto gespeichert.",
       "dictionaryIntro": "Wähle die Wörterbücher, die du verwenden möchtest.",
       "personalDictionary": "Eigenes Wörterbuch",
       "personalHint": "Ein Wörterbuch für alle Sprachen. Es steht dir immer zur Verfügung.",
@@ -1643,9 +1643,14 @@
       "title": "Tastenkürzel",
       "close": "Schließen",
       "badges": "Tastenkürzel auf Schaltflächen ein- oder ausblenden",
-      "capture": "Drücke einen Buchstaben, eine Ziffer, eine Pfeiltaste, die Leertaste, Bild auf oder Bild ab.",
+      "capture": "Taste drücken",
       "conflict": "Bereits „{action}“ zugewiesen.",
-      "restore": "Standardbelegung wiederherstellen"
+      "restore": "Standardbelegung wiederherstellen",
+      "add": "Hinzufügen",
+      "fixed": "Feste Tastenkürzel",
+      "clear": "Mit Entf oder der Rücktaste löschst du die Belegung.",
+      "unassigned": "Nicht zugewiesen",
+      "error": "Tastenkürzel konnten nicht synchronisiert werden. Versuche es erneut."
     },
     "sessionFooter": {
       "new": "Neu",

@@ -1,32 +1,23 @@
 .badge {
   display: inline-block;
   max-width: 100%;
-  margin-inline: 0.25em;
-  padding-inline: 0.3em;
-  border: 1px solid currentColor;
-  border-radius: 0.25em;
-  font-size: var(--practice-text-label, inherit);
-  font-weight: 600;
-  line-height: 1.25;
+  margin-inline-start: 0.4em;
+  color: color-mix(in srgb, var(--practice-text) 65%, var(--practice-surface));
+  font-size: var(--practice-text-label);
+  font-weight: 500;
+  line-height: 1.3;
   white-space: normal;
-  opacity: 0.84;
 }
 
-.iconWithBadge {
-  flex-direction: column;
+.hintWithBadge {
+  align-content: center;
   gap: 1px;
 }
 
-button.iconWithBadge {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  width: auto;
-  min-width: 34px;
-  min-height: 34px;
-  height: auto;
-  padding: 3px 4px;
-  border-radius: 0.6em;
+.tooltipKey {
+  margin-inline-start: 0.5em;
+  font: inherit;
+  opacity: 0.75;
 }
 
 .dialog {
@@ -36,7 +27,7 @@ button.iconWithBadge {
   padding: 1.25rem;
   overflow: auto;
   border: 1px solid var(--practice-border);
-  border-radius: 16px;
+  border-radius: var(--practice-radius-dialog);
   background: var(--practice-surface);
   color: var(--practice-text);
 }
@@ -54,17 +45,33 @@ button.iconWithBadge {
 
 .heading h2 {
   font-size: var(--practice-text-body-lg);
-  font-weight: 600;
+  font-weight: 500;
+}
+
+.close {
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: var(--practice-radius-control);
+  color: var(--practice-text-secondary);
+}
+
+.close:hover, .dialog .close:focus-visible {
+  outline: none;
+  background: var(--practice-surface-subtle);
 }
 
 .list {
   margin-block: 0.75rem;
-  font-size: var(--practice-text-body);
+  font-size: var(--practice-text-small);
 }
 
 .row {
   padding-block: 0.35rem;
   border-bottom: 1px solid var(--practice-border);
+}
+
+.row:last-child {
+  border-bottom: 0;
 }
 
 .row dd {
@@ -73,29 +80,120 @@ button.iconWithBadge {
   min-width: max-content;
 }
 
-.row kbd {
-  font-family: inherit;
-  font-weight: 600;
+.key {
+  padding: 0.18em 0.55em;
+  border-radius: var(--practice-radius-control);
+  background: var(--practice-surface-subtle);
+  color: var(--practice-text-secondary);
+  font: inherit;
+  font-weight: 500;
 }
 
-.control {
-  min-width: 3rem;
-  padding: 0.25rem 0.5rem;
+.muted, .status {
+  color: var(--practice-text-muted);
+}
+
+.intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin-block-end: 0.65rem;
+  padding: 0.75rem;
+  border-radius: var(--practice-radius-control);
+  background: var(--practice-surface-subtle);
+  color: var(--practice-text-secondary);
+  font-size: var(--practice-text-small);
+  line-height: 1.5;
+}
+.intro svg {
+  flex: none;
+}
+
+.editable .bindingRow {
+  gap: 0.5rem;
+  padding: 0.2rem 0;
+}
+
+.bindingRow > :last-child {
+  flex: none;
+}
+
+.slots {
+  display: grid;
+  grid-template-columns: repeat(2, 3rem);
+  gap: 0.35rem;
+}
+
+.bindingRow .slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 0;
+  min-height: 28px;
+  overflow-wrap: anywhere;
+  padding: 0.15rem 0.25rem;
   border: 1px solid var(--practice-border);
-  border-radius: 6px;
+  border-radius: var(--practice-radius-control);
   background: var(--practice-surface);
+  color: var(--practice-text-secondary);
+  font-family: var(--practice-font-ui);
+  font-size: var(--practice-text-caption);
+  cursor: pointer;
 }
 
-.control:hover, .control[aria-pressed="true"] {
-  background: var(--practice-surface-hover);
+.slot kbd {
+  font: inherit;
+  font-weight: 500;
+}
+.bindingRow .slot[data-empty] {
+  border-style: dashed;
+  background: transparent;
+  color: var(--practice-text-muted);
+}
+.bindingRow .slot:not(:disabled):hover {
+  background: var(--practice-surface-subtle);
+}
+.bindingRow .slot[aria-pressed="true"] {
+  border-color: var(--practice-control-border);
+  background: var(--practice-selected);
+  color: var(--practice-selected-text);
+}
+.slot:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
-.control:focus-visible {
-  outline: 2px solid var(--practice-focus);
-  outline-offset: 2px;
+.settingsFooter {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.7rem;
+  margin-block-start: 0.65rem;
 }
 
 .status {
-  min-height: 1.3em;
-  margin-block: 0.5rem;
+  min-width: 0;
+  font-size: var(--practice-text-caption);
+}
+.fixed {
+  margin-block-start: 1rem;
+}
+.fixed h3 {
+  color: var(--practice-text);
+  font-size: var(--practice-text-body);
+  font-weight: 600;
+}
+.fixed .list {
+  margin-block-start: 0.35rem;
+}
+.fixed .row {
+  color: var(--practice-text-secondary);
+}
+
+@media (pointer: coarse) {
+  .bindingRow .slot {
+    min-height: var(--practice-action-height);
+  }
 }

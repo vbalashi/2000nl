@@ -27,9 +27,8 @@
 .trainingScrollFade {
   --card-scroll-fade-surface: var(--practice-surface);
 }
-.answerScroll:focus-visible {
-  outline: 2px solid var(--practice-focus);
-  outline-offset: -2px;
+.shell .cardScroll:focus-visible {
+  outline: none;
 }
 .headerRow {
   display: flex;
@@ -349,5 +348,4 @@
 
 /* On short screens the question, header and answer share one reading region. */
 .compactAnswerScroll { height:100%; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
-.compactAnswerScroll:focus-visible { outline:2px solid var(--practice-focus); outline-offset:-2px; }
 .compactAnswerScroll .questionReminder { max-height:none; overflow:visible; }

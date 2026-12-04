@@ -4,7 +4,6 @@ import React from "react";
 import {
   defaultTrainingBindings,
   ignoreTrainingKey,
-  parseTrainingBindings,
   readTrainingKey,
   trainingHotkeyIds,
   trainingKeyLabel,
@@ -14,42 +13,15 @@ import {
   type TrainingHotkeyId,
 } from "./trainingHotkeys";
 import styles from "./trainingShortcuts.module.css";
+import type { TrainingShortcutPreferences } from "@/lib/preferences/useTrainingShortcutPreferences";
 
 export const TrainingShortcutContext = React.createContext<{
   bindings: TrainingBindings;
   showBadges: boolean;
   enabled: boolean;
   openOverview?: () => void;
-  save?: (bindings: TrainingBindings) => void;
+  account?: TrainingShortcutPreferences;
 }>({ bindings: defaultTrainingBindings, showBadges: false, enabled: true });
-
-export function useTrainingShortcutPreferences(userId: string) {
-  const storageKey = `2000nl:training-shortcuts:v1:${userId}`;
-  const [saved, setSaved] = React.useState<{ storageKey: string; bindings: TrainingBindings }>();
-  React.useEffect(() => {
-    const load = (value: string | null) => setSaved({ storageKey, bindings: parseTrainingBindings(value) });
-    try {
-      load(localStorage.getItem(storageKey));
-    } catch {
-      load(null);
-    }
-    const sync = (event: StorageEvent) => {
-      if (event.storageArea === localStorage && (event.key === storageKey || event.key === null)) load(event.newValue);
-    };
-    window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
-  }, [storageKey]);
-
-  const save = (bindings: TrainingBindings) => {
-    setSaved({ storageKey, bindings });
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(bindings));
-    } catch {
-      // The current page can still use the bindings when storage is unavailable.
-    }
-  };
-  return [saved?.storageKey === storageKey ? saved.bindings : defaultTrainingBindings, save] as const;
-}
 
 type Handlers = Partial<Record<TrainingHotkeyId, () => void>>;
 
@@ -63,7 +35,7 @@ export function useTrainingCardShortcuts(
     if (!enabled) return;
     function handleKeyDown(event: KeyboardEvent) {
       const card = root.current;
-      if (!card || card.closest('[aria-hidden="true"], [inert]') || ignoreTrainingKey(event)) return;
+      if (!card || card.closest('[aria-hidden="true"], [inert], [data-authority-refreshing="true"]') || ignoreTrainingKey(event)) return;
       const target = event.target instanceof Element ? event.target : null;
       const focusedCard = target?.closest(trainingShortcutCardSelector);
       if (focusedCard ? focusedCard !== card : document.querySelectorAll(trainingShortcutCardSelector).length !== 1) return;
@@ -94,6 +66,7 @@ export function useTrainingShortcut(action?: TrainingHotkeyId) {
   const keys = action ? bindings[action].filter((key): key is string => key !== null) : [];
   return {
     aria: keys.length ? keys.join(" ") : undefined,
+    label: keys.map(trainingKeyLabel).join(" / "),
     badge: showBadges && keys.length > 0
       ? <kbd dir="ltr" aria-hidden="true" className={styles.badge}>{keys.map(trainingKeyLabel).join(" / ")}</kbd>
       : null,

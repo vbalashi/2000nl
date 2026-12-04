@@ -22,7 +22,7 @@ export function RatingControls({language="en",ink="tonal",marker="left",layout="
  },[labelKey,items.length,height]);
  const displayedColumns=layout==="two"?2:Math.min(columns,items.length);
  const displayedHeight=height==="adaptive"?(displayedColumns===2&&items.length>2?28:46):height;
- return <div ref={ref} role="group" className={s.ratings} data-compact={compact || undefined} data-ink={ink} data-marker={marker} data-columns={displayedColumns} style={{"--rating-height":`${displayedHeight}px`} as React.CSSProperties} aria-label={label??getUiMessages(language).trainingSession.rate} lang={language}>
+ return <div ref={ref} role="group" className={s.ratings} data-compact={compact || undefined} data-training-ratings={trainingShortcuts || undefined} data-ink={ink} data-marker={marker} data-columns={displayedColumns} style={{"--rating-height":`${displayedHeight}px`} as React.CSSProperties} aria-label={label??getUiMessages(language).trainingSession.rate} lang={language}>
   <div ref={measure} className={s.measure} aria-hidden="true">{items.map(item=><span key={item.rating}>{item.label}</span>)}</div>
   {items.map((item, index) => <RatingButton key={item.rating} item={item}
     buttonRef={index === 0 ? firstRef : undefined} disabled={disabled}

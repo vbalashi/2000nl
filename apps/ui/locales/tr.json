@@ -757,7 +757,7 @@
       "sizeDesktop": "Kartlar ve arayüz · bu bilgisayar için kaydedildi.",
       "sizeUnsaved": "Bu ziyaret boyunca geçerli. Tarayıcınız bu tercihi kaydedemedi.",
       "trainingShortcuts": "Alıştırma kısayolları",
-      "shortcutsHint": "Bir kutu seçip bir tuşa bas. Delete veya Backspace kutuyu temizler. Kısayolların bu tarayıcıda saklanır.",
+      "shortcutsHint": "Her işleme en fazla iki tuş ata. Kısayollar hesabında saklanır.",
       "dictionaryIntro": "Kullanmak istediğiniz sözlükleri seçin.",
       "personalDictionary": "Kişisel sözlük",
       "personalHint": "Tüm diller için tek sözlük. Her zaman kullanılabilir ve kapatılamaz.",
@@ -1643,9 +1643,14 @@
       "title": "Klavye kısayolları",
       "close": "Kapat",
       "badges": "Düğmelerdeki kısayolları göster veya gizle",
-      "capture": "Bir harfe, rakama, ok tuşuna, boşluk tuşuna, Page Up veya Page Down tuşuna bas.",
+      "capture": "Bir tuşa bas",
       "conflict": "Bu tuş zaten «{action}» işlemine atanmış.",
-      "restore": "Varsayılanları geri yükle"
+      "restore": "Varsayılanları geri yükle",
+      "add": "Ekle",
+      "fixed": "Sabit kısayollar",
+      "clear": "Delete veya Backspace atamayı siler.",
+      "unassigned": "Tuş atanmamış",
+      "error": "Kısayollar eşitlenemedi. Tekrar dene."
     },
     "sessionFooter": {
       "new": "Yeni",

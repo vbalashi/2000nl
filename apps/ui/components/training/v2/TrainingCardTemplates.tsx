@@ -1,5 +1,6 @@
 "use client";
 
+import { Tooltip } from "@/components/Tooltip";
 import { useTrainingQuestionFeature } from "@/lib/preferences/learnerConfiguration";
 import React from "react";
 import {useAdditionalCardTranslation} from "@/components/practice/article/AdditionalCardTranslation";
@@ -319,7 +320,7 @@ export function TrainingCardFace({
         // Space scrolls a focused reading region; it must not reveal the answer.
         if (event.key === " ") event.stopPropagation();
       }}
-      className={`h-full min-h-0 overflow-y-auto overscroll-contain rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--practice-focus,#818cf8)] ${approved.cardScroll}`}
+      className={`h-full min-h-0 overflow-y-auto overscroll-contain rounded-[14px] outline-none ${approved.cardScroll}`}
     >
       <div ref={fit.layout} className={approved.faceLayout}>
         <div className={approved.facePrelude}>
@@ -523,7 +524,7 @@ export function TrainingCardFaceControls({
           aria-keyshortcuts={hint.aria}
           disabled={busy}
           onClick={onToggleHint}
-          className={`${approved.hint} ${hint.badge ? shortcutStyles.iconWithBadge : ""}`}
+          className={`${approved.hint} ${hint.badge ? shortcutStyles.hintWithBadge : ""}`}
         >
           <Lightbulb aria-hidden="true" className="h-5 w-5" />
           {hint.badge}
@@ -609,23 +610,24 @@ export function TrainingCardIconButton({
   onClick: () => void;
   children: React.ReactNode;
 }) {
-  const key = useTrainingShortcut(disabled ? undefined : shortcut);
-  return (
+  const key = useTrainingShortcut(shortcut);
+  const button = (
     <button data-onboarding={tour}
       type="button"
       aria-label={label}
-      aria-keyshortcuts={key.aria}
-      title={label}
+      aria-keyshortcuts={!disabled ? key.aria : undefined}
       aria-pressed={active}
       aria-busy={pending || undefined}
       disabled={disabled}
       onClick={onClick}
-      className={`${chrome.iconAction} ${key.badge ? shortcutStyles.iconWithBadge : ""} ${pending ? translationFeedback.shimmer : ""}`}
+      className={`${chrome.iconAction} ${pending ? translationFeedback.shimmer : ""}`}
     >
       {children}
-      {key.badge}
     </button>
   );
+  return <Tooltip side="bottom" showOnFocus={false} mouseHoverOnly content={
+    <>{label}{!disabled && key.label && <>{" "}<kbd className={shortcutStyles.tooltipKey} dir="ltr">{key.label}</kbd></>}</>
+  }>{button}</Tooltip>;
 }
 
 export function TrainingCardSecondaryActions({

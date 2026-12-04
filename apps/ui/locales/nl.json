@@ -757,7 +757,7 @@
       "sizeDesktop": "Kaarten en interface · opgeslagen voor deze computer.",
       "sizeUnsaved": "Beschikbaar tijdens dit bezoek. Je browser kon deze voorkeur niet opslaan.",
       "trainingShortcuts": "Sneltoetsen voor training",
-      "shortcutsHint": "Kies een vak en druk op een toets. Met Delete of Backspace maak je het vak leeg. Je sneltoetsen worden in deze browser opgeslagen.",
+      "shortcutsHint": "Wijs maximaal twee toetsen per actie toe. Sneltoetsen worden in je account opgeslagen.",
       "dictionaryIntro": "Kies de woordenboeken die je wilt gebruiken.",
       "personalDictionary": "Persoonlijk woordenboek",
       "personalHint": "Eén woordenboek voor alle talen. Altijd beschikbaar; kan niet worden uitgeschakeld.",
@@ -1643,9 +1643,14 @@
       "title": "Sneltoetsen",
       "close": "Sluiten",
       "badges": "Sneltoetsen op knoppen tonen of verbergen",
-      "capture": "Druk op een letter, cijfer, pijltoets, spatie, Page Up of Page Down.",
+      "capture": "Druk op een toets",
       "conflict": "Al toegewezen aan ‘{action}’.",
-      "restore": "Standaardwaarden herstellen"
+      "restore": "Standaardwaarden herstellen",
+      "add": "Toevoegen",
+      "fixed": "Vaste sneltoetsen",
+      "clear": "Met Delete of Backspace wis je de sneltoets.",
+      "unassigned": "Geen toets toegewezen",
+      "error": "Synchroniseren van je sneltoetsen is mislukt. Probeer het opnieuw."
     },
     "sessionFooter": {
       "new": "Nieuw",

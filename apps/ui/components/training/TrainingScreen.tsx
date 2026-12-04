@@ -123,7 +123,8 @@ import { TrainingMoreSenseCardV2Session } from "./library-v2/LibrarySenseCardV2S
 import type { FooterStatsProps } from "./FooterStats";
 import { HotkeyDialog } from "./HotkeyDialog";
 import { badgesKey, ignoreTrainingKey, overviewKey, readTrainingKey, trainingShortcutCardSelector, usesNativeSpaceActivation } from "./trainingHotkeys";
-import { TrainingShortcutContext, useTrainingShortcutPreferences } from "./TrainingShortcutContext";
+import { TrainingShortcutContext } from "./TrainingShortcutContext";
+import { useTrainingShortcutPreferences } from "@/lib/preferences/useTrainingShortcutPreferences";
 import { projectPlatformV2SenseContent } from "@/lib/platform/projections/platformV2SenseContent";
 import { GlobalAssistantContextProvider, useGlobalAssistantContext } from "./wordlist/GlobalAssistantContext";
 import { librarySelectionToTraining } from "@/lib/vocabulary/libraryTrainingHandoff";
@@ -630,7 +631,8 @@ function TrainingScreenContent({
   const [initialReviewDue, setInitialReviewDue] = useState<number | null>(null);
   const [showHotkeys, setShowHotkeys] = useState(false);
   const [showShortcutBadges, setShowShortcutBadges] = useState(false);
-  const [shortcutBindings, saveShortcutBindings] = useTrainingShortcutPreferences(user.id);
+  const shortcutPreferences = useTrainingShortcutPreferences(user.id);
+  const shortcutBindings = shortcutPreferences.bindings;
   const openHotkeys = useCallback(() => setShowHotkeys(true), []);
   const { playAudio } = useTrainingAudio();
 
@@ -2442,7 +2444,7 @@ function TrainingScreenContent({
     >
     <TrainingShortcutContext.Provider value={{
       bindings: shortcutBindings,
-      save: saveShortcutBindings,
+      account: shortcutPreferences,
       showBadges: showShortcutBadges,
       enabled: destination === "training" && !navigationGuardBlocked && !assistantOpen && !detailsOpen && !showHotkeys && !premiumOpen,
       openOverview: openHotkeys,

@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi, type Mock } from "vitest";
 
 /** Runs against mounted production renderers and the real current-card hook.
@@ -37,9 +37,14 @@ export function trainingLifecyclePresentationContract(family: string, prepare: (
       vi.stubEnv("NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED","true");
       try{
         const adapter=prepare();adapter.acknowledge.mockReset().mockResolvedValue({permitId:"permit",expiresAt:new Date(Date.now()+60_000).toISOString(),runGeneration:1});
-        const mounted=render(adapter.view(true));await screen.findByRole("button",{name:"Show answer"});
-        mounted.rerender(adapter.view(true,true,true));
-        expect(screen.getByRole("button",{name:"Show answer"})).toBeDisabled();
+        const mounted = render(adapter.view(true));
+        const reveal = await screen.findByRole("button", { name: "Show answer" });
+        reveal.focus();
+        mounted.rerender(adapter.view(true, true, true));
+        expect(reveal).toHaveFocus();
+        expect(reveal.closest('[aria-disabled="true"]')).not.toBeNull();
+        fireEvent.click(reveal);
+        expect(screen.getByRole("button", { name: "Show answer" })).toBe(reveal);
         expect(document.querySelector("[data-authority-refreshing]")).not.toBeNull();
         expect(adapter.acknowledge).toHaveBeenCalledOnce();expect(adapter.action).not.toHaveBeenCalled();
         mounted.rerender(adapter.view(true,false,false));expect(screen.getByRole("button",{name:"Show answer"})).toBeEnabled();

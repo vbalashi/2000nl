@@ -781,13 +781,16 @@ export function TrainingSenseCardV2Session({
       {presentationAnnouncement}
     </span>
   );
+  const quietAuthorityRead = authorityRefreshing && !busy && !exclusion.busy &&
+    !exclusion.failed && !acceptedActionRecoveryPending && !knownChoiceOpen;
+  const presentationDisabled = interactionDisabled && !quietAuthorityRead;
   const renderLayout = (content: React.ReactNode) => (
     <TrainingSessionSurface
       phase={resolveTrainingSessionLayoutPhase(sessionState)}
       chrome={sessionChrome}
       footer={sessionFooter}
       notice={sessionNotice}
-      authorityRefreshing={authorityRefreshing && !busy && !exclusion.busy && !exclusion.failed && !acceptedActionRecoveryPending}
+      authorityRefreshing={quietAuthorityRead}
       readySurface={swipeSurface}
     >
       {cardAnnouncementRegion}
@@ -877,7 +880,7 @@ export function TrainingSenseCardV2Session({
           } : undefined}
           mode={mode}
           interfaceLanguage={interfaceLanguage}
-          busy={busy || exclusion.busy || exclusion.failed || interactionDisabled || acceptedActionRecoveryPending}
+          busy={busy || exclusion.busy || exclusion.failed || presentationDisabled || acceptedActionRecoveryPending}
           focusOnMount={handlePresentation}
           restoringChoice={knownChoiceReturnIdentity===JSON.stringify([cacheOwnerId,trainingSessionId,cardIdentity])}
           onPlayAudio={
@@ -899,7 +902,7 @@ export function TrainingSenseCardV2Session({
                 label: platformV2Message(interfaceLanguage, model.markKnownCapability.messageKey),
                 onClick: () => void handleAction(model.markKnownCapability!),
               } : undefined}
-              disabled={busy || exclusion.busy || interactionDisabled || acceptedActionRecoveryPending}
+              disabled={busy || exclusion.busy || presentationDisabled || acceptedActionRecoveryPending}
               onClick={() => void exclusion.exclude()} />
           ) : undefined}
           reportAction={
@@ -923,7 +926,7 @@ export function TrainingSenseCardV2Session({
                 })}
                 interfaceLanguage={interfaceLanguage}
                 disabled={
-                  busy || interactionDisabled || acceptedActionRecoveryPending
+                  busy || presentationDisabled || acceptedActionRecoveryPending
                 }
               />
             ) : undefined

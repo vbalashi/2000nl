@@ -85,7 +85,7 @@ for (const width of [390, 820]) {
   });
 }
 
-test("shortcut settings reject conflicts and update the overview and badges after a reload", async ({ page }) => {
+test("account shortcuts persist on reload and update the overview and badges", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await setupAuthenticatedTrainingAttributionPage(page, 0, {
     visualProfile: "answer",
@@ -94,10 +94,26 @@ test("shortcut settings reject conflicts and update the overview and badges afte
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Shortcuts", exact: true }).filter({ visible: true }).click();
   const slot = page.getByRole("button", { name: /^Good 2 / });
+  await expect(slot).toBeEnabled();
+  await page.setViewportSize({ width: 737, height: 989 });
+  const alternateHint = page.getByRole("button", { name: /^Show a context and example hint 2 / });
+  const hintBounds = await alternateHint.boundingBox();
+  const gradeBounds = await slot.boundingBox();
+  expect(hintBounds?.width).toBe(48);
+  expect(hintBounds?.x).toBe(gradeBounds?.x);
+  await expect(alternateHint).toHaveText("");
+  await page.setViewportSize({ width: 1280, height: 720 });
   await slot.click();
   await page.keyboard.press("h");
   await expect(page.getByRole("status").filter({ hasText: "Already assigned to Again." })).toBeVisible();
+  const saved = page.waitForResponse(response => response.request().method() === "PATCH" &&
+    new URL(response.url()).pathname === "/rest/v1/user_settings");
   await page.keyboard.press("Space");
+  const save = await saved;
+  expect(save.ok()).toBe(true);
+  expect(save.request().postDataJSON().preferences).toMatchObject({
+    onboardingCompleted: true, onboardingLanguage: "en", trainingShortcuts: { good: ["K", "Space"] },
+  });
   await expect(slot).toHaveAccessibleName("Good 2 (Space)");
 
   await page.reload();
@@ -106,6 +122,8 @@ test("shortcut settings reject conflicts and update the overview and badges afte
   if (await settings.getAttribute("aria-current") !== "page") await settings.click();
   await page.getByRole("button", { name: "Shortcuts", exact: true }).filter({ visible: true }).click();
   await expect(slot).toHaveAccessibleName("Good 2 (Space)");
+  await expect(page.getByRole("heading", { name: "Built-in shortcuts" })).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage).some(key => key.includes("training-shortcuts")))).toBe(false);
 
   await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "Training", exact: true }).click();
   await page.getByRole("button", { name: "Start training", exact: true }).click();
@@ -125,10 +143,22 @@ test("shortcut settings reject conflicts and update the overview and badges afte
   await page.keyboard.press("ArrowRight");
   const good = card.getByRole("button", { name: "Good", exact: true });
   await expect(good.locator("kbd")).toHaveText("K / Space");
+  const reading = card.getByTestId("training-answer-scroll");
+  await reading.focus();
+  await page.keyboard.press("?");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(reading).toBeFocused();
+  await expect(reading).toHaveCSS("outline-style", "none");
+  const translation = card.getByRole("button", { name: "Translate", exact: true });
+  await expect(translation.locator("kbd")).toHaveCount(0);
+  await translation.hover();
+  await expect(card.getByRole("tooltip", { name: /Translate\s+T \/ ↓/ })).toHaveCSS("opacity", "1");
   await page.keyboard.press("ArrowRight");
   await expect(card).toHaveAttribute("data-side", "answer");
   await page.keyboard.press("Shift+h");
   await expect(good.locator("kbd")).toHaveCount(0);
+  await good.focus();
   const review = page.waitForRequest(request => new URL(request.url()).pathname === "/api/platform/v2/actions" &&
     request.method() === "POST" && request.postDataJSON().reviewResult === "success");
   await page.keyboard.press("Space");

@@ -757,7 +757,7 @@
       "sizeDesktop": "Tarjetas e interfaz · Se guarda para este ordenador.",
       "sizeUnsaved": "Solo para esta visita. El navegador no ha podido guardar la preferencia.",
       "trainingShortcuts": "Atajos de práctica",
-      "shortcutsHint": "Selecciona una casilla y pulsa una tecla. Usa Supr o Retroceso para vaciarla. Los atajos se guardan en este navegador.",
+      "shortcutsHint": "Asigna hasta dos teclas por acción. Los atajos se guardan en tu cuenta.",
       "dictionaryIntro": "Elige los diccionarios que quieres usar.",
       "personalDictionary": "Diccionario personal",
       "personalHint": "Un diccionario para todos los idiomas. Está siempre disponible.",
@@ -1643,9 +1643,14 @@
       "title": "Atajos de teclado",
       "close": "Cerrar",
       "badges": "Mostrar u ocultar los atajos en los botones",
-      "capture": "Pulsa una letra, un número, una flecha, la barra espaciadora, Re Pág o Av Pág.",
+      "capture": "Pulsa una tecla",
       "conflict": "Ya asignada a «{action}».",
-      "restore": "Restaurar valores predeterminados"
+      "restore": "Restaurar valores predeterminados",
+      "add": "Añadir",
+      "fixed": "Atajos fijos",
+      "clear": "Supr o Retroceso borra la asignación.",
+      "unassigned": "Sin asignar",
+      "error": "No se han podido sincronizar los atajos. Inténtalo de nuevo."
     },
     "sessionFooter": {
       "new": "Nuevas",

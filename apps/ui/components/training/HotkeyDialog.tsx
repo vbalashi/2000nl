@@ -1,9 +1,13 @@
 "use client";
 
 import React from "react";
+import { Keyboard, Plus, RotateCcw, X } from "lucide-react";
+import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
+import { IconAction } from "@/components/practice/ui/IconAction";
+import { SettingsRow } from "@/components/practice/settings/SettingsLayout";
 import practiceTheme from "@/components/practice/ui/practiceTheme.module.css";
-import { localizedSection } from "@/lib/i18n/catalog";
+import { getInterfaceCatalog, localizedSection } from "@/lib/i18n/catalog";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
 import { formatUiMessage, getUiMessages } from "@/lib/uiMessages";
@@ -11,7 +15,6 @@ import { TrainingShortcutContext } from "./TrainingShortcutContext";
 import {
   badgesKey,
   conflictingTrainingBinding,
-  defaultTrainingBindings,
   isAssignableTrainingKey,
   overviewKey,
   readTrainingKey,
@@ -22,6 +25,8 @@ import {
 import styles from "./trainingShortcuts.module.css";
 
 const dialogCopy = localizedSection("hotkeyDialog");
+const slots = [0, 1] as const;
+type Slot = (typeof slots)[number];
 
 function actionLabel(language: OnboardingLanguage, action: TrainingHotkeyId) {
   return action === "audio"
@@ -29,14 +34,16 @@ function actionLabel(language: OnboardingLanguage, action: TrainingHotkeyId) {
     : getUiMessages(language).trainingHotkeys[action];
 }
 
-function ShortcutReference({ language }: { language: OnboardingLanguage }) {
+function FixedShortcuts({ language }: { language: OnboardingLanguage }) {
   const ui = getUiMessages(language).trainingHotkeys;
-  return (
-    <>
-      <div className={styles.row}><dt>{ui.overview}</dt><dd><kbd dir="ltr">{overviewKey}</kbd></dd></div>
-      <div className={styles.row}><dt>{dialogCopy[language].badges}</dt><dd><kbd dir="ltr">{trainingKeyLabel(badgesKey)}</kbd></dd></div>
-    </>
-  );
+  const copy = dialogCopy[language];
+  return <section className={styles.fixed}>
+    <h3>{copy.fixed}</h3>
+    <dl className={styles.list}>
+      <div className={styles.row}><dt>{ui.overview}</dt><dd><kbd className={styles.key} dir="ltr">{overviewKey}</kbd></dd></div>
+      <div className={styles.row}><dt>{copy.badges}</dt><dd><kbd className={styles.key} dir="ltr">{trainingKeyLabel(badgesKey)}</kbd></dd></div>
+    </dl>
+  </section>;
 }
 
 export function HotkeyDialog({ interfaceLanguage, onClose }: {
@@ -57,38 +64,43 @@ export function HotkeyDialog({ interfaceLanguage, onClose }: {
     >
       <div className={styles.heading}>
         <h2 id={titleId}>{copy.title}</h2>
-        <button ref={closeRef} type="button" className={styles.control} onClick={onClose}>{copy.close}</button>
+        <IconAction ref={closeRef} label={copy.close} className={styles.close} onClick={onClose}>
+          <X size={18} aria-hidden="true" />
+        </IconAction>
       </div>
       <dl className={styles.list}>
-        {trainingHotkeyIds.map(action => (
-          <div className={styles.row} key={action}>
+        {trainingHotkeyIds.map(action => {
+          const keys = bindings[action].filter((key): key is string => key !== null);
+          return <div className={styles.row} key={action}>
             <dt>{actionLabel(interfaceLanguage, action)}</dt>
-            <dd dir="ltr">{bindings[action].filter((key): key is string => key !== null).map(key => (
-              <kbd key={key}>{trainingKeyLabel(key)}</kbd>
-            ))}{bindings[action].every(key => !key) && "—"}</dd>
-          </div>
-        ))}
-        <ShortcutReference language={interfaceLanguage} />
+            <dd>{keys.length ? keys.map(key => (
+              <kbd className={styles.key} dir="ltr" key={key}>{trainingKeyLabel(key)}</kbd>
+            )) : <span className={styles.muted}>{copy.unassigned}</span>}</dd>
+          </div>;
+        })}
       </dl>
+      <FixedShortcuts language={interfaceLanguage} />
     </DialogSurface>
   );
 }
 
 export function TrainingShortcutSettings({ language }: { language: OnboardingLanguage }) {
-  const { bindings, save } = React.useContext(TrainingShortcutContext);
-  const [capture, setCapture] = React.useState<{ action: TrainingHotkeyId; slot: number }>();
+  const { bindings, account } = React.useContext(TrainingShortcutContext);
+  const [capture, setCapture] = React.useState<{ action: TrainingHotkeyId; slot: Slot }>();
   const [conflict, setConflict] = React.useState<TrainingHotkeyId>();
   const ui = getUiMessages(language);
   const copy = dialogCopy[language];
+  const retry = getInterfaceCatalog(language).common.retry;
+  const disabled = account?.loadStatus !== "ready";
+  const clearCapture = () => { setCapture(undefined); setConflict(undefined); };
 
-  function handleKey(event: React.KeyboardEvent, action: TrainingHotkeyId, slot: number) {
+  function handleKey(event: React.KeyboardEvent, action: TrainingHotkeyId, slot: Slot) {
     if (capture?.action !== action || capture.slot !== slot || event.key === "Tab") return;
     event.preventDefault();
     event.stopPropagation();
-    if (event.repeat || event.nativeEvent.isComposing) return;
+    if (event.repeat || event.nativeEvent.isComposing || account?.saving) return;
     if (event.key === "Escape") {
-      setCapture(undefined);
-      setConflict(undefined);
+      clearCapture();
       return;
     }
     const key = readTrainingKey(event.nativeEvent);
@@ -101,57 +113,65 @@ export function TrainingShortcutSettings({ language }: { language: OnboardingLan
       return;
     }
 
-    const pair = [...bindings[action]] as [string | null, string | null];
-    pair[slot] = clear ? null : key;
-    save?.({ ...bindings, [action]: pair });
-    setCapture(undefined);
-    setConflict(undefined);
+    clearCapture();
+    void account?.save({ action, slot, key: clear ? null : key }).then(setConflict);
   }
 
   return (
     <>
-      <p>{ui.settings.shortcutsHint}</p>
-      <dl className={styles.list}>
+      <div className={styles.intro}>
+        <Keyboard size={18} aria-hidden="true" />
+        <p>{ui.settings.shortcutsHint}</p>
+      </div>
+      <div className={styles.editable} aria-busy={account?.saving || account?.loadStatus === "loading" || undefined}>
         {trainingHotkeyIds.map(action => {
           const label = actionLabel(language, action);
-          return (
-            <div className={styles.row} key={action}>
-              <dt>{label}</dt>
-              <dd>
-                {bindings[action].map((key, slot) => {
-                  const active = capture?.action === action && capture.slot === slot;
-                  const value = active ? "…" : key ? trainingKeyLabel(key) : "—";
-                  return (
-                    <button
-                      key={slot}
-                      type="button"
-                      dir="ltr"
-                      className={styles.control}
-                      aria-label={`${label} ${slot + 1} (${value})`}
-                      aria-pressed={active}
-                      disabled={!save}
-                      onClick={event => {
-                        event.currentTarget.focus();
-                        setCapture(active ? undefined : { action, slot });
-                        setConflict(undefined);
-                      }}
-                      onBlur={() => { setCapture(undefined); setConflict(undefined); }}
-                      onKeyDown={event => handleKey(event, action, slot)}
-                    >
-                      <kbd>{value}</kbd>
-                    </button>
-                  );
-                })}
-              </dd>
+          return <SettingsRow key={action} title={label} className={styles.bindingRow}>
+            <div className={styles.slots}>
+              {slots.map(slot => {
+                const key = bindings[action][slot];
+                const value = key ? trainingKeyLabel(key) : copy.add;
+                const active = capture?.action === action && capture.slot === slot;
+                return <button
+                  key={slot}
+                  type="button"
+                  className={styles.slot}
+                  data-empty={!key || undefined}
+                  aria-label={`${label} ${slot + 1} (${active ? copy.capture : value})`}
+                  aria-pressed={active}
+                  aria-disabled={account?.saving || undefined}
+                  disabled={disabled}
+                  onClick={event => {
+                    if (account?.saving) return;
+                    event.currentTarget.focus();
+                    setCapture(active ? undefined : { action, slot });
+                    setConflict(undefined);
+                  }}
+                  onBlur={() => { if (active) clearCapture(); }}
+                  onKeyDown={event => handleKey(event, action, slot)}
+                >
+                  {active ? <Keyboard size={14} aria-hidden="true" />
+                    : key ? <kbd dir="ltr">{value}</kbd>
+                    : <Plus size={15} aria-hidden="true" />}
+                </button>;
+              })}
             </div>
-          );
+          </SettingsRow>;
         })}
-        <ShortcutReference language={language} />
-      </dl>
-      <p role="status" className={styles.status}>{capture ? conflict ? formatUiMessage(copy.conflict, { action: actionLabel(language, conflict) }) : copy.capture : ""}</p>
-      <button type="button" className={styles.control} disabled={!save} onClick={() => save?.(defaultTrainingBindings)}>
-        {copy.restore}
-      </button>
+        <div className={styles.settingsFooter}>
+          <div className={styles.status} role="status">
+            {conflict ? formatUiMessage(copy.conflict, { action: actionLabel(language, conflict) })
+              : capture ? `${copy.capture}. ${copy.clear}`
+              : account?.loadStatus === "error" || account?.saveError ? copy.error : ""}
+            {account?.loadStatus === "error" && <ActionButton onClick={() => void account.refresh()}>{retry}</ActionButton>}
+          </div>
+          <ActionButton disabled={disabled || account?.saving} onClick={() => { clearCapture(); void account?.save({ reset: true }); }}>
+            <RotateCcw size={14} aria-hidden="true" />
+            {copy.restore}
+          </ActionButton>
+        </div>
+      </div>
+      <FixedShortcuts language={language} />
     </>
   );
 }

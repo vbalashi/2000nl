@@ -25,6 +25,15 @@ export function resolveTrainingSessionLayoutPhase(
   return "failure";
 }
 
+function stopCardActivation(event: React.SyntheticEvent) {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+function stopCardActivationKey(event: React.KeyboardEvent) {
+  if (event.key === " " || event.key === "Enter") stopCardActivation(event);
+}
+
 export function TrainingSessionV2Layout({
   phase,
   contentOnly = false,
@@ -50,7 +59,7 @@ export function TrainingSessionV2Layout({
   const interaction = phase === "ready" ? readySurface : undefined;
   const body = (
       <div data-training-session-main={contentOnly || undefined} data-training-session-phase={phase} data-authority-refreshing={authorityRefreshing || undefined}
-        className={`flex min-h-0 flex-1 flex-col ${authorityRefreshing ? styles.authorityRefreshing : ""}`}>
+        className="flex min-h-0 flex-1 flex-col">
           <div
             data-testid="training-card-scroll-region"
             className="flex min-h-0 flex-1 flex-col overflow-clip px-0"
@@ -58,6 +67,12 @@ export function TrainingSessionV2Layout({
             {notice}
             <div
               data-testid="training-card-frame"
+              aria-disabled={authorityRefreshing || undefined}
+              onClickCapture={authorityRefreshing ? stopCardActivation : undefined}
+              onKeyDownCapture={authorityRefreshing ? stopCardActivationKey : undefined}
+              onTouchStartCapture={authorityRefreshing ? event => event.stopPropagation() : undefined}
+              onTouchMoveCapture={authorityRefreshing ? event => event.stopPropagation() : undefined}
+              onTouchEndCapture={authorityRefreshing ? event => event.stopPropagation() : undefined}
               className="relative mx-auto min-h-0 w-full flex-1 overflow-hidden transition-[height] duration-200"
             >
               <div
@@ -81,7 +96,7 @@ export function TrainingSessionV2Layout({
   return <>
     <div data-training-session-main data-training-session-phase={phase}
       data-authority-refreshing={authorityRefreshing || undefined}
-      className={`${styles.main} ${approvedPresentation ? styles.mainApproved : ""} ${authorityRefreshing ? styles.authorityRefreshing : ""}`}>
+      className={`${styles.main} ${approvedPresentation ? styles.mainApproved : ""}`}>
       <section className={styles.stack}>{chrome}{body}</section>
     </div>
     {showFooter ? footer : null}

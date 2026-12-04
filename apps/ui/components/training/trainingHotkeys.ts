@@ -70,25 +70,19 @@ export function conflictingTrainingBinding(
   );
 }
 
-export function parseTrainingBindings(stored: string | null): TrainingBindings {
-  if (!stored) return defaultTrainingBindings;
-  try {
-    const saved = JSON.parse(stored);
-    if (!saved || typeof saved !== "object") return defaultTrainingBindings;
-    const bindings: TrainingBindings = { ...defaultTrainingBindings };
-    for (const action of trainingHotkeyIds) {
-      const pair = saved[action];
-      if (Array.isArray(pair) && pair.length === 2 &&
-          pair.every(key => key === null || (typeof key === "string" && isAssignableTrainingKey(key)))) {
-        bindings[action] = [pair[0], pair[1]];
-      }
+export function normalizeTrainingBindings(saved: unknown): TrainingBindings {
+  if (!saved || typeof saved !== "object") return defaultTrainingBindings;
+  const bindings: TrainingBindings = { ...defaultTrainingBindings };
+  for (const action of trainingHotkeyIds) {
+    const pair = (saved as Record<string, unknown>)[action];
+    if (Array.isArray(pair) && pair.length === 2 &&
+        pair.every(key => key === null || (typeof key === "string" && isAssignableTrainingKey(key)))) {
+      bindings[action] = [pair[0], pair[1]];
     }
-    const hasConflicts = trainingHotkeyIds.some(action => bindings[action].some((key, slot) =>
-      key && conflictingTrainingBinding(bindings, action, slot, key)));
-    return hasConflicts ? defaultTrainingBindings : bindings;
-  } catch {
-    return defaultTrainingBindings;
   }
+  const hasConflicts = trainingHotkeyIds.some(action => bindings[action].some((key, slot) =>
+    key && conflictingTrainingBinding(bindings, action, slot, key)));
+  return hasConflicts ? defaultTrainingBindings : bindings;
 }
 
 export function areTrainingHotkeysSuspended() {

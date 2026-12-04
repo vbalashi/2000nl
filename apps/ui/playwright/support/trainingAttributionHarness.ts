@@ -1080,6 +1080,16 @@ export async function setupAuthenticatedTrainingAttributionPage(
       return;
     }
     if (pathname.endsWith("/user_settings")) {
+      if (method === "PATCH" && body.preferences?.trainingShortcuts) {
+        const previous = url.searchParams.get("preferences");
+        if (previous !== `eq.${JSON.stringify(accountPreferences)}`) {
+          await fulfillJson(route, null, "settings-conflict");
+          return;
+        }
+        Object.assign(accountPreferences, body.preferences);
+        await fulfillJson(route, { user_id: userSession.id }, "settings");
+        return;
+      }
       await fulfillJson(
         route,
         method === "GET" || method === "HEAD"
