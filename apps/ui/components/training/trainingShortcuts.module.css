@@ -1,4 +1,4 @@
-.labeledAction, .badge {
+.labeledAction, .badge, .tooltipKeys {
   display: inline-flex;
   justify-content: center;
   flex-wrap: wrap;
@@ -10,7 +10,7 @@
   gap: 0.15em 0.65em;
 }
 
-.badge {
+.badge, .tooltipKeys {
   gap: 0.2em;
   color: color-mix(in srgb, var(--practice-text) 65%, var(--practice-surface));
   font-size: var(--practice-text-label);
@@ -18,7 +18,7 @@
   line-height: 1.3;
 }
 
-.badge kbd {
+.keycap {
   padding: 0.08em 0.35em;
   border-radius: calc(var(--practice-radius-control) / 2);
   background: color-mix(in srgb, var(--practice-surface-hover) 55%, transparent);
@@ -26,10 +26,8 @@
   white-space: nowrap;
 }
 
-.tooltipKey {
+.tooltipKeys {
   margin-inline-start: 0.5em;
-  font: inherit;
-  opacity: 0.75;
 }
 
 .dialog {

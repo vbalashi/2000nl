@@ -6,11 +6,10 @@ import { useTrainingQuestionFeature } from "@/lib/preferences/learnerConfigurati
 import React from "react";
 import {useAdditionalCardTranslation} from "@/components/practice/article/AdditionalCardTranslation";
 import { useTrainingFaceFit } from "../useTrainingFaceFit";
-import { TrainingShortcutLabel, useTrainingShortcut } from "../TrainingShortcutContext";
+import { TrainingShortcutKeys, TrainingShortcutLabel, useTrainingShortcut } from "../TrainingShortcutContext";
 import { useTrainingMediaPin, type TrainingMediaPin } from "../TrainingMediaPins";
 import { useTrainingPinGesture } from "../useTrainingPinGesture";
 import type { TrainingHotkeyId } from "../trainingHotkeys";
-import shortcutStyles from "../trainingShortcuts.module.css";
 import { useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
 import {
   Languages,
@@ -526,7 +525,7 @@ export function TrainingCardFaceControls({
     <div className="flex gap-2">
       {hintAvailable ? (
         <Tooltip showOnFocus={false} mouseHoverOnly content={
-          <>{hintLabel}{!busy && hint.label && <>{" "}<kbd className={shortcutStyles.tooltipKey} dir="ltr">{hint.label}</kbd></>}</>
+          <>{hintLabel}{!busy && hint.labels.length > 0 && <>{" "}<TrainingShortcutKeys labels={hint.labels} tooltip /></>}</>
         }>
           <button
             type="button"
@@ -646,9 +645,9 @@ export function TrainingCardIconButton({
       {mediaPin?.pinned && <Lock size={10} className={approved.mediaLock} aria-hidden="true" />}
     </button>
   );
-  return <Tooltip side="bottom" showOnFocus={false} mouseHoverOnly content={
-    <>{label}{!disabled && key.label && <>{" "}<kbd className={shortcutStyles.tooltipKey} dir="ltr">{key.label}</kbd></>}
-      {mediaPin && !disabled && <span className={approved.mediaPinHint}>{" "}{mediaPin.pinned ? pinCopy.unpin : pinCopy.pin}</span>}</>
+  return <Tooltip side="bottom" showOnFocus={false} mouseHoverOnly allowWrap={Boolean(mediaPin)} content={
+    <>{label}{!disabled && key.labels.length > 0 && <>{" "}<TrainingShortcutKeys labels={key.labels} tooltip /></>}
+      {mediaPin && !disabled && <span className={approved.mediaPinHint}>{" · "}{mediaPin.pinned ? pinCopy.unpin : pinCopy.pin}</span>}</>
   }>{button}</Tooltip>;
 }
 

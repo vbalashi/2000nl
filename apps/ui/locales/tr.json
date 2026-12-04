@@ -1640,8 +1640,8 @@
       "preview": "Bu cihazdaki önizleme"
     },
     "trainingMediaPins": {
-      "pin": "Sabitlemek için basılı tut veya Shift ile tıkla",
-      "unpin": "Sabitlendi. Kaldırmak için basılı tut veya Shift ile tıkla"
+      "pin": "Sabitle (basılı tut / Shift+tıkla)",
+      "unpin": "Sabitlemeyi kaldır (basılı tut / Shift+tıkla)"
     },
     "hotkeyDialog": {
       "title": "Klavye kısayolları",

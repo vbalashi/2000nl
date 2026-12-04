@@ -68,13 +68,18 @@ export function useTrainingShortcut(action?: TrainingHotkeyId) {
   const labels = keys.map(trainingKeyLabel);
   return {
     aria: keys.length ? keys.join(" ") : undefined,
-    label: labels.join(" / "),
-    badge: showBadges && labels.length > 0
-      ? <span dir="ltr" aria-hidden="true" className={styles.badge}>
-          {labels.map(label => <kbd key={label}>{label}</kbd>)}
-        </span>
-      : null,
+    labels,
+    badge: showBadges && labels.length > 0 ? <TrainingShortcutKeys labels={labels} /> : null,
   };
+}
+
+export function TrainingShortcutKeys({ labels, tooltip = false }: { labels: string[]; tooltip?: boolean }) {
+  if (!labels.length) return null;
+  return <span dir="ltr" aria-hidden={tooltip ? undefined : true} className={tooltip ? styles.tooltipKeys : styles.badge}>
+    {labels.map((label, index) => <React.Fragment key={label}>
+      {index > 0 && " "}<kbd className={styles.keycap}>{label}</kbd>
+    </React.Fragment>)}
+  </span>;
 }
 
 export function TrainingShortcutLabel({ label, badge }: { label: string; badge: React.ReactNode }) {

@@ -1640,8 +1640,8 @@
       "preview": "Aperçu pour cet appareil"
     },
     "trainingMediaPins": {
-      "pin": "Maintenez enfoncé ou cliquez avec Maj pour épingler",
-      "unpin": "Épinglé. Maintenez enfoncé ou cliquez avec Maj pour détacher"
+      "pin": "Épingler (appui long / Maj+clic)",
+      "unpin": "Détacher (appui long / Maj+clic)"
     },
     "hotkeyDialog": {
       "title": "Raccourcis clavier",

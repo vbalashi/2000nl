@@ -230,8 +230,19 @@ test("account shortcuts persist on reload and update the overview and badges", a
   await expect(reading).toHaveCSS("outline-style", "none");
   const translation = card.getByRole("button", { name: "Translate", exact: true });
   await expect(translation.locator("kbd")).toHaveCount(0);
+  await page.setViewportSize({ width: 755, height: 989 });
   await translation.hover();
-  await expect(card.getByRole("tooltip", { name: /Translate\s+T \/ ↓/ })).toHaveCSS("opacity", "1");
+  const translationTooltip = translation.locator("..").getByRole("tooltip");
+  await expect(translationTooltip).toHaveCSS("opacity", "1");
+  await expect(translationTooltip).toHaveText("Translate T ↓ · Pin (hold / Shift-click)");
+  await expect(translationTooltip.locator("kbd")).toHaveText(["T", "↓"]);
+  const keycapAppearance = (node: Element) => {
+    const style = getComputedStyle(node);
+    return [style.backgroundColor, style.borderRadius];
+  };
+  expect(await translationTooltip.locator("kbd").first().evaluate(keycapAppearance))
+    .toEqual(await good.locator("kbd").first().evaluate(keycapAppearance));
+  expect(await translationTooltip.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   await page.keyboard.press("ArrowRight");
   await expect(card).toHaveAttribute("data-side", "answer");
   await page.keyboard.press("Shift+h");
