@@ -92,6 +92,7 @@ CREATE TABLE IF NOT EXISTS auth.users (
   email_confirmed_at timestamptz
 );
 ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS email_confirmed_at timestamptz;
+ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS is_anonymous boolean NOT NULL DEFAULT false;
 ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
 ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS raw_app_meta_data jsonb;
 CREATE TABLE IF NOT EXISTS auth.identities (
