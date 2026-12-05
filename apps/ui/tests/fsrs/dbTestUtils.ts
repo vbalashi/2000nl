@@ -109,7 +109,11 @@ export async function ensureAuthSchema(pool: Pool) {
 
   if (hasSupabaseAuth && hasSupabaseAuth > 0) {
     await pool.query(supabaseCompatSql);
-    await pool.query(`alter table auth.users add column if not exists last_sign_in_at timestamptz; alter table auth.users add column if not exists email_confirmed_at timestamptz`);
+    await pool.query(`
+      alter table auth.users add column if not exists last_sign_in_at timestamptz;
+      alter table auth.users add column if not exists email_confirmed_at timestamptz;
+      alter table auth.users add column if not exists is_anonymous boolean not null default false
+    `);
     await ensureCronTestApi(pool);
     return;
   }
@@ -149,6 +153,7 @@ export async function ensureAuthSchema(pool: Pool) {
       created_at timestamptz default now(),
       last_sign_in_at timestamptz,
       email_confirmed_at timestamptz,
+      is_anonymous boolean not null default false,
       deleted_at timestamptz,
       raw_app_meta_data jsonb
     );

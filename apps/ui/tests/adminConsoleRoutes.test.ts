@@ -33,6 +33,7 @@ describe("unified Admin login returns", () => {
     ["view=users&id=usr", "users.read"],
     ["view=journal&page=2", "audit.read"],
     ["view=configuration", "owner"],
+    ["view=groups", "owner"],
   ])("requires the permission for %s", (query, permission) => {
     const target = `${path}?${query}`;
     expect(adminReturnPath(target, origin, [permission], true)).toBe(target);

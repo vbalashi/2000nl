@@ -23,7 +23,7 @@ export async function PUT(request: Request) {
     if (!isAdminMutationOrigin(request)) return configurationResponse({ error: "forbidden_origin" }, 403);
     const principal = await requireAdmin(request, "owner");
     const body = await request.json().catch(() => null);
-    if (!body || !["registration", "training_question_reminder"].includes(body.key)
+    if (!body || !["registration", "training_question_reminder", "product_analytics"].includes(body.key)
       || typeof body.revision !== "string" || !/^[0-9a-f]{32}$/.test(body.revision)
       || !body.value || typeof body.value !== "object" || Array.isArray(body.value)
       || JSON.stringify(body.value).length > 82_000) {

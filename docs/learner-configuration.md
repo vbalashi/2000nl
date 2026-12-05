@@ -110,6 +110,33 @@ admin journal in the same transaction. The server authenticates the
 administrative session and requires same-origin mutations. Learner reads
 continue through the DB405 runtime.
 
+## Groups and Product Analytics
+
+Owners manage group definitions in Admin under **Groups**. An account can
+belong to several groups. Registration and invitation settings apply when the
+account is confirmed. An invitation comes from the existing Admin email
+invitation workflow. Group edits do not assign memberships to existing
+accounts. Existing members can be added or removed on their user profile.
+The profile shows the membership source and configured group benefits.
+The `testers` group requires manual membership.
+
+A group can grant Premium for as long as membership and the group grant
+are active. Paid access and individual timed grants are evaluated independently.
+Dictionary publication and per-group dictionary access use the existing
+dictionary access rules.
+
+Product Analytics has its own entry in Admin Configuration. Its audience
+defaults to **All**. In **Selected audience**, any selected account or included
+group qualifies. An excluded account or group overrides inclusion in either
+mode. **Off** disables capture for everyone. Audience changes apply without
+rebuilding or restarting the app. Existing PostHog events remain in the project.
+
+The app queues confirmed signups, first personal meaning saves, training
+starts, and completed training sessions. Delivery uses a separate server-side
+runtime setting. Until it is configured, the application sends no Product
+Analytics events. Events use a deployment-specific account pseudonym and
+omit email addresses and learning content.
+
 ## Remove a disposable QA account
 
 A profile offers removal only to an owner and only if the server verifies

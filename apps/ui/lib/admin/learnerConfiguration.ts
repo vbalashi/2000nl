@@ -13,6 +13,7 @@ const writeErrors = {
   not_found: 404,
   stale_revision: 409,
   audience_unavailable: 409,
+  group_key_conflict: 409,
   qa_account_ineligible: 409,
   qa_account_protected: 409,
 } as const;
