@@ -69,6 +69,7 @@ export type TrainingSessionStartContext = {
 export type TrainingPilotSession = TrainingSession | PlatformIdiomExerciseSessionV2 | PlatformTranslationExerciseSessionV2;
 
 type CommitPilotDraftParams = {
+  ensureFreshCatalogForStart?: () => Promise<boolean>;
   userId?: string;
   languageCode: string;
   resolveList: (value: string) => WordListSummary | null;
@@ -131,6 +132,7 @@ export function useCommitTrainingPilotDraft({
   userId,
   languageCode,
   resolveList,
+  ensureFreshCatalogForStart,
   applyListLocally,
   applyPreferences,
   applyFocusFilter,
@@ -162,6 +164,15 @@ export function useCommitTrainingPilotDraft({
       if (isTrainingSetupPaused(draft)) {
         reportError("training_sentences_unavailable");
         return false;
+      }
+      if (ensureFreshCatalogForStart) {
+        const fresh = await ensureFreshCatalogForStart();
+        if (!operation.isCurrent()) return false;
+        if (!fresh) {
+          finishStart("scope-unconfirmed");
+          reportError("training_catalog_unconfirmed");
+          return false;
+        }
       }
       const collectionMode = !draft.materialMode || draft.materialMode === "collection";
       const selectedList = collectionMode ? resolveList(draft.listValue) : null;
@@ -347,6 +358,7 @@ export function useCommitTrainingPilotDraft({
       reportError,
       resetQueue,
       resolveList,
+      ensureFreshCatalogForStart,
       startIdiomSession,
       startTranslationSession,
       userId,

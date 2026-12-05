@@ -18,6 +18,9 @@ type SelectedListScope = {
 };
 
 type ListUpdatedCallbacks = {
+  requireFresh?: boolean;
+  signal?: AbortSignal;
+  confirmed?: (snapshot: CatalogSnapshot) => void;
   onResolvedActiveList?: (
     list: WordListSummary,
     scope: ActiveTrainingScope,
@@ -32,6 +35,22 @@ export type TrainingListCatalogStatus = "loading" | "ready" | "error";
 
 const isTrainingEligibleList = (list: WordListSummary) =>
   !isDictionarySourceList(list);
+
+type CatalogSnapshot = { scope: ActiveTrainingScope | null; lists: WordListSummary[] };
+type WakeResult = "unchanged" | "changed" | "failed";
+type CatalogWake = {
+  owner: string;
+  before: string;
+  request: AbortController;
+  done: Promise<WakeResult>;
+  finish: (result: WakeResult) => void;
+  result?: WakeResult;
+};
+
+function catalogSelectionKey({ scope, lists }: CatalogSnapshot) {
+  return JSON.stringify([scope, lists.filter(list => list.ownership !== "received" && isTrainingEligibleList(list))
+    .map(list => [list.type, list.id])]);
+}
 
 export function useTrainingActiveList(params: {
   userId?: string;
@@ -75,8 +94,18 @@ export function useTrainingActiveList(params: {
   const [savingSelection,setSavingSelection]=useState<{scope:string}|null>(null);
   const selectionScope=useRef('');const nextSelectionScope=JSON.stringify([userId,language]);
   if(selectionScope.current!==nextSelectionScope){selectionScope.current=nextSelectionScope;pendingSelection.current=null;}
+  const wake = useRef<CatalogWake | null>(null);
+  const flushSelectionHints = useRef<() => void>(() => {});
+  useEffect(() => () => {
+    wake.current?.request.abort();
+    wake.current?.finish("failed");
+    wake.current = null;
+  }, [userId, language]);
   const catalogAbort=useRef<AbortController|null>(null);
-  useEffect(()=>()=>catalogAbort.current?.abort(),[userId,language]);
+  useEffect(() => () => {
+    catalogAbort.current?.abort();
+    scopeRefreshIdRef.current += 1;
+  }, [userId, language]);
   const clearList = useCallback(() => {
     setWordListId(null);
     setWordListType(null);
@@ -133,8 +162,6 @@ export function useTrainingActiveList(params: {
     }
   }, [language, userId]);
 
-  const scopeHintRefresh=useRef<(()=>Promise<unknown>)|null>(null);
-  useUserEventHints(userId,["collections.changed"],async()=>{if(scopeHintRefresh.current)await scopeHintRefresh.current();else await refreshAvailableLists();});
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
@@ -247,6 +274,7 @@ export function useTrainingActiveList(params: {
     ) => {
       const scope=selectionScope.current;
       if (!isTrainingEligibleList(list)||pendingSelection.current?.scope===scope) return null;
+      scopeRefreshIdRef.current += 1;
       const lease={scope};pendingSelection.current=lease;setSavingSelection(lease);
       try{
 
@@ -275,7 +303,13 @@ export function useTrainingActiveList(params: {
         listId: list.id,
         listType: list.type,
       } satisfies SelectedListScope;
-      }finally{if(pendingSelection.current===lease){pendingSelection.current=null;setSavingSelection(null);}}
+      } finally {
+        if (pendingSelection.current === lease) {
+          pendingSelection.current = null;
+          setSavingSelection(null);
+          flushSelectionHints.current();
+        }
+      }
     },
     [applyList, language, userId],
   );
@@ -290,15 +324,16 @@ export function useTrainingActiveList(params: {
       const languageGeneration = languageGenerationRef.current;
       const requestedLanguage = language;
       const isCurrentRequest = () =>
-        refreshId === scopeRefreshIdRef.current &&
+        !callbacks.signal?.aborted && refreshId === scopeRefreshIdRef.current &&
         languageGeneration === languageGenerationRef.current &&
         requestedLanguage === currentLanguageRef.current;
 
       catalogAbort.current?.abort();const abort=new AbortController();catalogAbort.current=abort;
       let lists: WordListSummary[];
       try {
-        const owned=await fetchAvailableLists(userId,language);
-        lists=owned;
+        lists = callbacks.signal
+          ? await fetchAvailableLists(userId, language, callbacks.signal)
+          : await fetchAvailableLists(userId, language);
       } catch {
         if (isCurrentRequest()) {
           setCatalogOwner({userId, language: requestedLanguage});
@@ -312,29 +347,44 @@ export function useTrainingActiveList(params: {
       setListCatalogStatus("ready");
 
       let active:ActiveTrainingScope;
-      try{active=await fetchActiveTrainingScope({userId,languageCode:language});}
-      catch{if(isCurrentRequest())setScopeReadError(JSON.stringify([userId,language]));return null;}
+      try {
+        active = await fetchActiveTrainingScope({
+          userId, languageCode: language,
+          ...(callbacks.requireFresh && {requireFresh: true}),
+          ...(callbacks.signal && {signal: callbacks.signal}),
+        });
+      } catch {
+        if (isCurrentRequest()) setScopeReadError(JSON.stringify([userId, language]));
+        return null;
+      }
       if(!isCurrentRequest())return null;
       setScopeReadError(null);
       setHydratedLanguage(language);setListHydrated(true);
       setActiveTrainingScope(active);
       if (active.activeListId) {
-        if(active.activeListOwnership==='received'&&!active.isValid){applyUnavailableSelection(active);return null;}
+        if (active.activeListOwnership === "received" && !active.isValid) {
+          applyUnavailableSelection(active);
+          callbacks.confirmed?.({scope: active, lists});
+          return null;
+        }
         const listType = active.activeListType ?? "curated";
         const resolved = await fetchListSummaryById({
           userId,
           listId: active.activeListId,
           listType,
+          ...(callbacks.signal && {signal: callbacks.signal}),
         });
         if (!isCurrentRequest()) return null;
         if(!resolved&&active.activeListOwnership==='received'){applyUnavailableSelection(active);return null;}
         if (resolved && isTrainingEligibleList(resolved)) {
           applyList(resolved);
           callbacks.onResolvedActiveList?.(resolved, active);
+          callbacks.confirmed?.({scope:active, lists});
           return resolved;
         }
       }
 
+      if (!active.activeListId) callbacks.confirmed?.({scope:active, lists});
       const primary = lists.find(isTrainingEligibleList);
       if (primary) {
         applyList(primary);
@@ -348,7 +398,90 @@ export function useTrainingActiveList(params: {
     [applyList, applyUnavailableSelection, clearList, language, userId],
   );
 
-  scopeHintRefresh.current=handleListsUpdated;
+  // A different tab can change the active scope without a collections event.
+  // Keep the scope safety read on its original schedule even when nobody is
+  // interacting. Received material also keeps its full access reconciliation.
+  const checkIdleScope = async () => {
+    if (!userId || pendingSelection.current) return;
+    if (!activeTrainingScope || activeTrainingScope.activeListOwnership === "received" ||
+        activeList?.ownership === "received" || listCatalogStatus !== "ready" || scopeReadError) {
+      await handleListsUpdated({requireFresh: true});
+      return;
+    }
+    const generation = scopeRefreshIdRef.current;
+    const owner = selectionScope.current;
+    const lifetime = catalogAbort.current?.signal;
+    const current = () => !lifetime?.aborted && owner === selectionScope.current &&
+      generation === scopeRefreshIdRef.current && !pendingSelection.current;
+    try {
+      const observed = await fetchActiveTrainingScope({userId, languageCode: language, requireFresh: true});
+      if (current() && JSON.stringify(observed) !== JSON.stringify(activeTrainingScope)) {
+        await handleListsUpdated({requireFresh: true});
+      }
+    } catch {
+      if (current()) setScopeReadError(owner);
+    }
+  };
+  // Capture this before queuing the read: the same trusted input may start a run.
+  // Both the scheduler and Start observe the result for this wake and owner.
+  const beginWake = (before = catalogSelectionKey({scope: activeTrainingScope, lists: readableLists})) => {
+    if (wake.current && !wake.current.result) return wake.current;
+    let finish!: (result: WakeResult) => void;
+    const done = new Promise<WakeResult>(resolve => { finish = resolve; });
+    const check: CatalogWake = {
+      owner: selectionScope.current,
+      before,
+      request: new AbortController(),
+      done,
+      finish(result) {
+        if (check.result) return;
+        clearTimeout(deadline);
+        check.result = result;
+        finish(result);
+      },
+    };
+    // Include time queued behind another read or an optimistic write.
+    const deadline = setTimeout(() => {
+      check.request.abort();
+      check.finish("failed");
+    }, 10_000);
+    wake.current = check;
+    return check;
+  };
+  const fullHintRead = async () => {
+    const check = wake.current;
+    if (!check || check.result || check.owner !== selectionScope.current) {
+      return handleListsUpdated();
+    }
+    let outcome: WakeResult = "failed";
+    try {
+      const read = handleListsUpdated({
+        requireFresh: true,
+        signal: check.request.signal,
+        confirmed: snapshot => {
+          outcome = check.before === catalogSelectionKey(snapshot) ? "unchanged" : "changed";
+        },
+      });
+      await Promise.race([read, check.done]);
+    } finally {
+      check.finish(outcome);
+    }
+  };
+  flushSelectionHints.current = useUserEventHints(userId, ["collections.changed"], fullHintRead,
+    () => Boolean(pendingSelection.current), checkIdleScope, beginWake);
+  const ensureFreshCatalogForStart = async () => {
+    let check = wake.current;
+    if (!check) return true;
+    if (check.owner !== selectionScope.current || pendingSelection.current) return false;
+    if (check.result === "failed") {
+      check = beginWake(check.before);
+      void fullHintRead().catch(() => {});
+    }
+    const result = await check.done;
+    if (check !== wake.current || check.owner !== selectionScope.current) return false;
+    if (result !== "failed") wake.current = null;
+    return result === "unchanged";
+  };
   const activeListValue = wordListId
     ? `${wordListType ?? "curated"}:${wordListId}`
     : trainingAvailableLists[0]
@@ -372,6 +505,7 @@ export function useTrainingActiveList(params: {
   },[]);
   return {
     rememberTrainingReferences,
+    ensureFreshCatalogForStart,
     selectionSaving:Boolean(savingSelection&&savingSelection===pendingSelection.current&&savingSelection.scope===selectionScope.current),
     activeList,
     activeTrainingScope,

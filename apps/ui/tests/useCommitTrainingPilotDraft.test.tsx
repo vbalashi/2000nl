@@ -647,3 +647,22 @@ test("only the latest Continue intent can commit its validated transition",async
   await act(async()=>{expect(await result.current({...draft,family:'word-in-context',modes:['definition-to-word'],materialMode:'all-dictionaries',sourceWordStatus})).toBe(true);});
   expect(startTrainingSession.mock.calls[0][2].trainingFilter).toMatchObject({sourceWordStatus:sourceWordStatus??'learning',presentationMode:'word-in-context'});
  });
+
+test("Start waits for catalog recovery and cannot overwrite a selection changed during idle", async () => {
+  updateActiveTrainingScope.mockClear();
+  startTrainingSession.mockClear();
+  let resolve!: (fresh: boolean) => void;
+  const recovery = new Promise<boolean>(done => { resolve = done; });
+  const { result } = renderHook(() => useCommitTrainingPilotDraft({
+    userId: "user-1", languageCode: "nl", ensureFreshCatalogForStart: () => recovery,
+    resolveList: () => null, applyListLocally: vi.fn(), applyPreferences: vi.fn(),
+    applyFocusFilter: vi.fn(), resetQueue: vi.fn(), loadStats: vi.fn(),
+    loadWord: vi.fn(), reportError: vi.fn(),
+  }));
+  const start = result.current({ ...draft, materialMode: "all-dictionaries" });
+  expect(updateActiveTrainingScope).not.toHaveBeenCalled();
+  resolve(false);
+  expect(await start).toBe(false);
+  expect(updateActiveTrainingScope).not.toHaveBeenCalled();
+  expect(startTrainingSession).not.toHaveBeenCalled();
+});

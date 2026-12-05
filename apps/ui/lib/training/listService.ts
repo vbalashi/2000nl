@@ -147,6 +147,7 @@ const mapEntryLearningListMembership = (
 
 export async function fetchCuratedLists(
   languageCode?: string,
+  signal?: AbortSignal,
 ): Promise<WordListSummary[]> {
   const { userId, error: userError } = await sessionUserId();
   if (userError || !userId) {
@@ -157,11 +158,12 @@ export async function fetchCuratedLists(
     throw userError ?? new Error("not_authenticated");
   }
 
-  const { data, error } = await supabase.rpc("get_available_word_lists", {
+  const query = supabase.rpc("get_available_word_lists", {
     p_user_id: userId,
     p_language_code: languageCode ?? null,
     p_list_type: "curated",
   });
+  const { data, error } = await (signal ? query.abortSignal(signal) : query);
 
   if (error || !Array.isArray(data)) {
     if (error) console.error("Error fetching curated lists", error);
@@ -174,12 +176,14 @@ export async function fetchCuratedLists(
 export async function fetchUserLists(
   userId: string,
   languageCode?: string,
+  signal?: AbortSignal,
 ): Promise<WordListSummary[]> {
-  const { data, error } = await supabase.rpc("get_available_word_lists", {
+  const query = supabase.rpc("get_available_word_lists", {
     p_user_id: userId,
     p_language_code: languageCode ?? null,
     p_list_type: "user",
   });
+  const { data, error } = await (signal ? query.abortSignal(signal) : query);
   if (error || !Array.isArray(data)) {
     throw error ?? new Error("user_lists_unavailable");
   }
@@ -244,10 +248,11 @@ export async function fetchAvailableDictionarySources(params: {
 export async function fetchAvailableLists(
   userId: string,
   languageCode?: string,
+  signal?: AbortSignal,
 ): Promise<WordListSummary[]> {
   const [curated, user] = await Promise.all([
-    fetchCuratedLists(languageCode),
-    fetchUserLists(userId, languageCode),
+    fetchCuratedLists(languageCode, signal),
+    fetchUserLists(userId, languageCode, signal),
   ]);
   return [...curated, ...user];
 }
@@ -271,31 +276,37 @@ export async function fetchActiveList(
 
 export async function fetchActiveTrainingScope(params: {
   userId: string;
+  signal?: AbortSignal;
   languageCode: string;
+  requireFresh?: boolean;
 }): Promise<ActiveTrainingScope> {
-  const { data, error } = await supabase.rpc("get_active_training_scope", {
+  const query = supabase.rpc("get_active_training_scope", {
     p_user_id: params.userId,
     p_language_code: params.languageCode,
   });
+  const { data, error } = await (params.signal ? query.abortSignal(params.signal) : query);
 
   if (error) {
     console.error("Error fetching active training scope", error);
-    if(process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED==="true")throw error;
+    if (params.requireFresh || process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED === "true") throw error;
   }
 
+  if (params.requireFresh && !data) throw new Error("training_scope_unavailable");
   return mapActiveTrainingScope(data);
 }
 
 export async function fetchListSummaryById(params: {
   userId: string;
+  signal?: AbortSignal;
   listId: string;
   listType: WordListType;
 }): Promise<WordListSummary | null> {
-  const { data, error } = await supabase.rpc("get_word_list_summary", {
+  const query = supabase.rpc("get_word_list_summary", {
     p_user_id: params.userId,
     p_list_id: params.listId,
     p_list_type: params.listType,
   });
+  const { data, error } = await (params.signal ? query.abortSignal(params.signal) : query);
 
   if (error || !data) {
     if (error) {

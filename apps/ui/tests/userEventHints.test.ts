@@ -100,3 +100,35 @@ test.each([undefined, "signed-out", "owner"])("does not subscribe or poll invali
   expect(refresh).not.toHaveBeenCalled();
   subscription.dispose();
 });
+
+test("only periodic safety reads use the idle policy; real events, reconnect and wake still do full reads", async () => {
+  const full = vi.fn();
+  const idle = vi.fn();
+  const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  const subscription = subscribeUserEventHints("11111111-1111-4111-8111-111111111111",
+    ["collections.changed"], full, undefined, idle);
+  try {
+    await vi.advanceTimersByTimeAsync(5 * 60_000 + 1);
+    expect(full).toHaveBeenCalledTimes(4);
+    expect(idle).toHaveBeenCalledOnce();
+    transport.subscriptions[0].listener({kind: "collections.changed"});
+    await vi.advanceTimersByTimeAsync(1);
+    expect(full).toHaveBeenLastCalledWith(true);
+    visible.mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(idle).toHaveBeenCalledOnce();
+    visible.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+    transport.connections[0]({status: "connected"});
+    await vi.advanceTimersByTimeAsync(1);
+    expect(full).toHaveBeenCalledTimes(6);
+    expect(full).toHaveBeenLastCalledWith(false);
+    await vi.advanceTimersByTimeAsync(15 * 60_000);
+    expect(idle).toHaveBeenCalledTimes(2);
+  } finally {
+    subscription.dispose();
+    visible.mockRestore();
+  }
+});
