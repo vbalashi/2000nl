@@ -1102,3 +1102,10 @@ describe("trainingService list and preference characterization", () => {
     expect(queries).toHaveLength(1);
   });
 });
+
+test("a required fresh scope distinguishes an unavailable read from an empty selection", async () => {
+  const {fetchActiveTrainingScope} = await importService();
+  rpc.mockResolvedValueOnce({data: null, error: null});
+  await expect(fetchActiveTrainingScope({userId: "owner", languageCode: "nl", requireFresh: true}))
+    .rejects.toThrow("training_scope_unavailable");
+});
