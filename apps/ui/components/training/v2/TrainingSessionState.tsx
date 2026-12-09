@@ -16,13 +16,15 @@ export function useTrainingCardLoadingDelay(loading: boolean) {
   const localClock = React.useRef<LoadingClock | null>(null);
   const clock = React.useContext(TrainingLoadingClockContext) ?? localClock;
   const [visible, setVisible] = React.useState(false);
-  const [continuing] = React.useState(() => clock.current?.shown === true);
+  const [continuing, setContinuing] = React.useState(() => clock.current?.shown === true);
   React.useEffect(() => {
     setVisible(false);
     if (!loading) {
       clock.current = null;
+      setContinuing(false);
       return;
     }
+    setContinuing(clock.current?.shown === true);
     const waiting = clock.current ??= { startedAt: Date.now(), shown: false };
     const remaining = Math.max(0, 500 - (Date.now() - waiting.startedAt));
     const show = () => {

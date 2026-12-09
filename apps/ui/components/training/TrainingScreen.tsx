@@ -282,6 +282,7 @@ function TrainingScreenContent({
   const trainingScenarioCatalog = trainingScenarioCatalogRef.current;
   const { wordId, devMode } = useCardParams();
   const [currentWord, setCurrentWord] = useState<TrainingWord | null>(null);
+  const [presentedCard, setPresentedCard] = useState<import("./v2/useCurrentTrainingCard").PresentedTrainingCard | null>(null);
   const [activeExerciseFamily, setActiveExerciseFamily] =
     useState<TrainingExerciseFamily>("meaning");
   const [idiomSession, setIdiomSession] =
@@ -1005,6 +1006,9 @@ function TrainingScreenContent({
     interfaceLanguage: onboardingLang,
     enableOneAhead: activeExerciseFamily === "meaning" &&
       process.env.NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED === "true",
+    currentDisplayAcknowledged: Boolean(presentedCard?.currentCard &&
+      presentedCard.currentCard.sessionId === trainingSessionId &&
+      presentedCard.entry.entryId === currentWord?.id && presentedCard.cardTypeId === currentMode),
     userId: user.id,
     currentWord,
     setCurrentWord,
@@ -1342,7 +1346,6 @@ function TrainingScreenContent({
     [currentTrainingLanguage],
   );
 
-  const [presentedCard, setPresentedCard] = useState<import("./v2/useCurrentTrainingCard").PresentedTrainingCard | null>(null);
   const presentedTrainingCardRef = React.useRef<import("./v2/useCurrentTrainingCard").PresentedTrainingCard | null>(null);
   const lastPresentedEntry = useRef<{ userId: string; sessionId: string; entryId: string } | null>(null);
   const handleCurrentCardContextChange = useCallback((value: import("./v2/useCurrentTrainingCard").PresentedTrainingCard | null) => {

@@ -258,6 +258,21 @@ const fetchEntry=async(c:PoolClient,id:string)=>(await c.query("select fetch_dic
       await c.query("savepoint pending_promotion");
       await expect(reserve(afterNext)).rejects.toThrow("current_training_reservation_pending");
       await c.query("rollback to savepoint pending_promotion");
+      await c.query("savepoint reloaded_current");
+      await c.query("select acknowledge_current_training_card_v1($1,$2,$3,'word-to-definition',1,'untracked')",
+        [f.viewer, run, next]);
+      expect((await reserve(afterNext)).permitId).toBeTruthy();
+      await c.query("rollback to savepoint reloaded_current");
+
+      await c.query("savepoint downgraded_tier");
+      await c.query("reset role");
+      const starter = (await c.query("insert into public.word_lists(language_code,slug,name) values('nl',$1,'Starter') returning id",
+        [randomUUID()])).rows[0].id;
+      await c.query("update private.starter_training_config set collection_id=$1 where singleton", [starter]);
+      await c.query("update public.user_settings set subscription_tier='free' where user_id=$1", [f.viewer]);
+      await c.query("set local role authenticated");
+      await expect(promote()).rejects.toThrow("current_training_card_unavailable");
+      await c.query("rollback to savepoint downgraded_tier");
       await c.query("reset role");
       await user(c, f.owner);
       for (const list of f.lists) {

@@ -108,6 +108,7 @@ type OptimisticAdvance = {
 type Inputs = {
   interfaceLanguage?: InterfaceLanguage;
   enableOneAhead?: boolean;
+  currentDisplayAcknowledged?: boolean;
   userId: string;
   currentWord: TrainingWord | null;
   setCurrentWord: (word: TrainingWord | null) => void;
@@ -158,6 +159,7 @@ export function useTrainingTurnController(input: Inputs) {
   const {
     userId,
     enableOneAhead = false,
+    currentDisplayAcknowledged = false,
     interfaceLanguage = "en",
     currentWord,
     setCurrentWord,
@@ -209,6 +211,8 @@ export function useTrainingTurnController(input: Inputs) {
     runId: string;
     previousKeys: string[];
     reload: boolean;
+    transitionId?: string;
+    accepted: boolean;
   } | null>(null);
   const enqueueingRef = useRef(false);
   const actionLoadingRef = useRef(false);
@@ -288,7 +292,7 @@ export function useTrainingTurnController(input: Inputs) {
     nextTransitionId,
   } = usePreparedNextTrainingTurn({
     cacheOwnerId: userId,
-    reserveSessionId: enableOneAhead ? trainingSessionId ?? undefined : undefined,
+    reserveSessionId: enableOneAhead && currentDisplayAcknowledged ? trainingSessionId ?? undefined : undefined,
     paused: Boolean(reservedPresentation && !reservedPresentation.acknowledged),
     currentWord,
     currentMode,
@@ -1004,6 +1008,7 @@ export function useTrainingTurnController(input: Inputs) {
       }
     } else {
       setQueuedGradeError(result.code);
+      finishTrainingUserTransition(result.grade.transitionId, "error-action");
       if (result.code === "training_session_superseded") {
         setReservedPresentation(null);
         return;
@@ -1016,6 +1021,8 @@ export function useTrainingTurnController(input: Inputs) {
       runId: trainingSessionId,
       previousKeys: [...(current?.runId === trainingSessionId ? current.previousKeys : []), previousKey],
       reload: Boolean(advance || (current?.runId === trainingSessionId && current.reload)),
+      transitionId: result.kind === "accepted" ? result.grade.transitionId : undefined,
+      accepted: result.kind === "accepted",
     }));
   }, [recordAcceptedCard, refreshAfterAccepted, trainingSessionId]);
 
@@ -1025,9 +1032,31 @@ export function useTrainingTurnController(input: Inputs) {
     setRecoverAfterSelection(null);
     if (!recoverAfterSelection.reload &&
         !recoverAfterSelection.previousKeys.includes(getTrainingCardKey(currentWord, currentMode))) return;
+    const recovery = operations.capture("recovery");
     presentWord(null);
-    void loadNextWord({ trainingSessionId, emptyOutcome: "session-complete" }).catch(() => undefined);
-  }, [currentMode, currentWord, loadNextWord, loadingWord, presentWord, recoverAfterSelection, trainingSessionId]);
+    if (recoverAfterSelection.accepted && sessionPlannedTotal !== null &&
+        completedActionCountRef.current >= sessionPlannedTotal) {
+      setUsableCandidatesExhausted(true);
+      if (recoverAfterSelection.transitionId) {
+        finishTrainingUserTransition(recoverAfterSelection.transitionId, "session-complete");
+      }
+      void refreshAfterAccepted({ statsLabel: "AFTER queued training grade", sessionComplete: true }).catch(() => undefined);
+      return;
+    }
+    const retry = {
+      queueTurn,
+      emptyOutcome: "session-complete" as const,
+      excludeCardKeys: [...reviewedCardKeysRef.current],
+    };
+    void loadNextWord({ ...retry, trainingSessionId, transitionId: recoverAfterSelection.transitionId })
+      .catch(() => "error" as const).then(result => {
+        if (!componentMountedRef.current || !recovery.isCurrent()) return;
+        const stalled = isTrainingLoadFailure(result);
+        acceptedTransitionRetryRef.current = stalled ? retry : null;
+        setAcceptedTransitionLoadStalled(stalled);
+      });
+  }, [currentMode, currentWord, loadNextWord, loadingWord, operations, presentWord, queueTurn,
+    recoverAfterSelection, refreshAfterAccepted, sessionPlannedTotal, trainingSessionId]);
 
   const settleQueuedGradeRef = useRef(settleQueuedGrade);
   useLayoutEffect(() => { settleQueuedGradeRef.current = settleQueuedGrade; }, [settleQueuedGrade]);
@@ -1065,6 +1094,14 @@ export function useTrainingTurnController(input: Inputs) {
     if (!enableOneAhead || !trainingSessionId || !currentWord || actionLoadingRef.current) return false;
     const currentKey = getTrainingCardKey(currentWord, currentMode);
     const pending = readPendingTrainingGrade(userId);
+    if (pending && pending.request.trainingSessionId !== trainingSessionId) return false;
+    if (readSettledTrainingGrade(userId).some(result =>
+      result.kind === "accepted" && result.grade.request.trainingSessionId === trainingSessionId &&
+      result.grade.request.target.entryId === currentWord.id &&
+      result.grade.request.target.cardTypeId === currentMode)) {
+      flushQueuedGrade();
+      return "occupied";
+    }
     const previous = optimisticAdvance.current;
     const reserved = reservedPresentation?.sessionId === trainingSessionId &&
       reservedPresentation.lookup.entry.entryId === currentWord.id &&

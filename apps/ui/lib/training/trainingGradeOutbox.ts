@@ -144,7 +144,9 @@ export async function deliverPendingTrainingGrade(
         const invalidated = result.kind === "rejected"
           ? pending.filter(item => item.previousEventId === eventId(grade)) : [];
         const settled: SettledGrade[] = [result, ...invalidated.map(item => ({
-          kind: "rejected" as const, grade: item, code: "training_session_member_not_available",
+          kind: "rejected" as const, grade: item,
+          code: result.kind === "rejected" && result.code === "training_session_superseded"
+            ? result.code : "training_session_member_not_available",
         }))];
         const outbox = {
           pending: pending.filter(item => !invalidated.includes(item)),

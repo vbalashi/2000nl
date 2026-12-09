@@ -104,14 +104,17 @@ test("persists B while A is being delivered, then sends B only after A settles",
   expect(readPendingTrainingGrade("learner")).toBeNull();
 });
 
-test("retires the dependent intent on a terminal scheduler rejection", async () => {
-  submit.mockRejectedValueOnce(new ActionError("training_session_member_not_available", 409));
+test.each(["training_session_member_not_available", "training_session_superseded"])(
+  "retires the dependent intent when the head fails with %s", async code => {
+  submit.mockRejectedValueOnce(new ActionError(code, 409));
   const result = vi.fn();
   await persistTrainingGrade("learner", grade);
   await persistTrainingGrade("learner", second);
   await deliverPendingTrainingGrade("learner", result);
   expect(submit).toHaveBeenCalledOnce();
-  expect(readSettledTrainingGrade("learner").map(item => item.kind)).toEqual(["rejected", "rejected"]);
+  expect(readSettledTrainingGrade("learner")).toEqual([
+    { kind: "rejected", grade, code }, { kind: "rejected", grade: second, code },
+  ]);
   expect(readPendingTrainingGrade("learner")).toBeNull();
 });
 

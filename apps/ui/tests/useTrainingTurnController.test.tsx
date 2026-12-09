@@ -273,6 +273,30 @@ describe("useTrainingTurnController transition matrix", () => {
     expect(controller.result.current.queuedGradeError).toBeNull();
   });
 
+  test("retains a retry when selection fails after a durable answer was accepted", async () => {
+    const delivered = deferred<void>();
+    const grade = { transitionId: "queued", request: {
+      trainingSessionId: "run", clientEventId: "queued-grade",
+      target: { entryId: word1.id, cardTypeId: word1.mode },
+    } };
+    outbox.read.mockReturnValue(grade);
+    outbox.deliver.mockImplementation(async (_user, settle) => {
+      await delivered.promise;
+      outbox.read.mockReturnValue(null);
+      settle({ kind: "accepted", grade });
+    });
+    const selectNext = vi.fn().mockResolvedValueOnce(word1)
+      .mockRejectedValueOnce(new Error("network error"))
+      .mockResolvedValueOnce(word2);
+    const controller = renderController({ enableOneAhead: true, trainingSessionId: "run", selectNext });
+    await act(async () => { expect(await controller.result.current.loadNextWord()).toBe("loaded"); });
+    await act(async () => { delivered.resolve(); });
+    await waitFor(() => expect(controller.result.current.acceptedTransitionLoadStalled).toBe(true));
+    await act(async () => { expect(await controller.result.current.retryAcceptedTransitionLoad()).toBe("loaded"); });
+    expect(controller.result.current.acceptedTransitionLoadStalled).toBe(false);
+    expect(controller.setCurrentWord).toHaveBeenLastCalledWith(word2);
+  });
+
   test("refreshes only the exact prepared card before a Platform progress action", () => {
     const controller = renderController();
 
