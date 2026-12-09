@@ -97,7 +97,7 @@ import {
   TrainingSenseCardV2Session,
 } from "./v2/TrainingSenseCardV2Session";
 import { TrainingUsableCandidatesExhausted } from "./v2/TrainingUsableCandidatesExhausted";
-import { TrainingSessionState } from "./v2/TrainingSessionState";
+import { TrainingCardLoadingState } from "./v2/TrainingSessionState";
 import { TrainingUnsupportedMode } from "./v2/TrainingUnsupportedMode";
 import {
   TrainingSessionSurface,
@@ -996,8 +996,14 @@ function TrainingScreenContent({
     resetQueueForFilter,
     preparePlatformProgressAction: prepareV2ProgressAction,
     acceptPlatformProgressAction: handleV2ProgressActionAccepted,
+    queueProgressAction,
+    reservedPresentation,
+    queuedGradeError,
+    recoveringQueuedGrade,
   } = useTrainingTurnController({
     interfaceLanguage: onboardingLang,
+    enableOneAhead: activeExerciseFamily === "meaning" &&
+      process.env.NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED === "true",
     userId: user.id,
     currentWord,
     setCurrentWord,
@@ -1019,7 +1025,7 @@ function TrainingScreenContent({
     onSessionCardAccepted: recordSessionCardAccepted,
   });
   const [presentationResetKey, setPresentationResetKey] = useState(0);
-  const navigationBlocked = actionLoading || platformProgressActionPending;
+  const navigationBlocked = actionLoading || platformProgressActionPending || recoveringQueuedGrade;
   const currentPresentationIdentity =
     currentWord && currentPresentationId
       ? `${currentPresentationId}:${currentWord.id}:${currentMode}`
@@ -2102,6 +2108,12 @@ function TrainingScreenContent({
       user?.id,
     ],
   );
+  useEffect(() => {
+    if (queuedGradeError === "training_session_superseded") handleTrainingSessionSuperseded();
+  }, [handleTrainingSessionSuperseded, queuedGradeError]);
+  const recoverUnavailableReservedCard = useCallback(() => {
+    void loadNextWord({ emptyOutcome: "session-complete" });
+  }, [loadNextWord]);
   useUserEventHints(user?.id, ["training.changed"], async () => {
     if (sessionAuthority.ownerToken.sessionId) await validateTrainingSessionAuthority();
   });
@@ -2305,6 +2317,8 @@ function TrainingScreenContent({
           retryDisabled: actionLoading,
           onRetry: () => void retryAcceptedTransitionLoad(),
         }
+      : queuedGradeError
+        ? { kind: "status", message: platformV2Message(onboardingLang, "senseCard.training.actionFailed") }
       : nextCardOverrideNotice
         ? { kind: "status", message: nextCardOverrideNotice }
         : null;
@@ -2707,6 +2721,9 @@ function TrainingScreenContent({
             focusOnPresentation={isSubsequentSessionCard}
             onPlayResolvedAudio={(url, label) => playAudio(url, label)}
             onOpenDetails={handleShowCurrentWordDetails} onCurrentCardContextChange={handleCurrentCardContextChange}
+            reservedPresentation={reservedPresentation}
+            onReservedCardUnavailable={recoverUnavailableReservedCard}
+            onQueueProgressAction={queueProgressAction}
             onProgressActionAccepted={handleV2ProgressActionAccepted}
             onProgressActionStarting={prepareV2ProgressAction}
             onProgressActionPendingChange={
@@ -2751,7 +2768,7 @@ function TrainingScreenContent({
               />
             ) : (
               <div className="h-full min-h-0" data-testid="training-v2-loading" data-training-renderer="v2" data-training-v2-state="loading">
-                <TrainingSessionState loading title={platformV2Message(onboardingLang, "senseCard.training.loading")} />
+                <TrainingCardLoadingState title={platformV2Message(onboardingLang, "senseCard.training.loading")} />
               </div>
             )}
           </TrainingSessionSurface>

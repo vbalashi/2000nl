@@ -34,23 +34,27 @@ async function handlePOST(request: NextRequest) {
     return jsonNoStore({ error: "invalid_current_training_card_request" }, 400);
   const denied = requirePlatformScope(
     auth,
-    input.operation === "acknowledge" ? "platform:write" : "platform:read",
+    input.operation === "read" ? "platform:read" : "platform:write",
   );
   if (denied) return denied;
-  if (input.operation === "acknowledge") {
-    const { data, error } = await auth.supabase.rpc(
-      "acknowledge_current_training_card_v1",
-      {
-        p_user_id: auth.user.id,
-        p_session_id: input.sessionId,
-        p_entry_id: input.entryId,
-        p_card_type_id: input.cardTypeId,
-        p_content_version: input.sourceVersion,
-        p_state_revision: input.stateRevision,
-        p_target_id: input.targetId ?? null,
-        p_direction: input.direction ?? null,
-      },
-    );
+  if (input.operation !== "read") {
+    const target = {
+      p_user_id: auth.user.id,
+      p_session_id: input.sessionId,
+      p_entry_id: input.entryId,
+      p_card_type_id: input.cardTypeId,
+      p_content_version: input.sourceVersion,
+      p_state_revision: input.stateRevision,
+    };
+    const { data, error } = input.operation === "reserve-next"
+      ? await auth.supabase.rpc("reserve_next_training_card_v1", target)
+      : input.operation === "promote-next"
+        ? await auth.supabase.rpc("promote_next_training_card_v1", { ...target, p_permit_id: input.permitId })
+        : await auth.supabase.rpc("acknowledge_current_training_card_v1", {
+          ...target,
+          p_target_id: input.targetId ?? null,
+          p_direction: input.direction ?? null,
+        });
     if (error) {
       const status =
         error.code === "42501"

@@ -7,7 +7,13 @@ import { useTrainingOperationScope } from "./useTrainingOperationScope";
 import type { TrainingOperation } from "@/lib/training/trainingOperationScope";
 import { trainingDebug } from "@/lib/trainingDebug";
 import { clearPlatformV2TrainingClientCaches } from "@/lib/platform/platformV2TrainingClient";
-import type { PlatformV2TrainingActionCapability } from "@/lib/platform/platformV2TrainingActionClient";
+import { buildPlatformV2TrainingActionRequest, type PlatformV2TrainingActionCapability } from "@/lib/platform/platformV2TrainingActionClient";
+import {
+  deliverPendingTrainingGrade,
+  persistTrainingGrade,
+  readPendingTrainingGrade,
+  type TrainingGradeDelivery,
+} from "@/lib/training/trainingGradeOutbox";
 import {
   beginTrainingUserTransition,
   createTrainingTransitionId,
@@ -38,6 +44,7 @@ import {
 import {
   usePreparedNextTrainingTurn,
   type PreparedNextTrainingTurn,
+  type ReservedTrainingCard,
   type TrainingWarmResult,
 } from "./v2/usePreparedNextTrainingTurn";
 import type { TrainingCardSwipeCommitOutcome } from "./v2/useTrainingCardSwipeSurface";
@@ -81,8 +88,20 @@ type AcceptedCardTransition = {
   transitionId: string;
 };
 
+export type ReservedTrainingPresentation = ReservedTrainingCard & {
+  waitingForPreviousGrade: boolean;
+};
+
+type OptimisticAdvance = {
+  eventId: string;
+  previousKey: string;
+  operation: TrainingOperation;
+  queue: ReturnType<typeof getNextQueueTransition>;
+};
+
 type Inputs = {
   interfaceLanguage?: InterfaceLanguage;
+  enableOneAhead?: boolean;
   userId: string;
   currentWord: TrainingWord | null;
   setCurrentWord: (word: TrainingWord | null) => void;
@@ -132,6 +151,7 @@ const trainingWarmFailure = (result: TrainingWarmResult): string =>
 export function useTrainingTurnController(input: Inputs) {
   const {
     userId,
+    enableOneAhead = false,
     interfaceLanguage = "en",
     currentWord,
     setCurrentWord,
@@ -174,6 +194,10 @@ export function useTrainingTurnController(input: Inputs) {
   const [currentPresentationId, setCurrentPresentationId] = useState<
     string | null
   >(null);
+  const [reservedPresentation, setReservedPresentation] = useState<ReservedTrainingPresentation | null>(null);
+  const [queuedGradeError, setQueuedGradeError] = useState<string | null>(null);
+  const optimisticAdvance = useRef<OptimisticAdvance | null>(null);
+  const enqueueingRef = useRef(false);
   const actionLoadingRef = useRef(false);
   const loadingInProgressRef = useRef(false);
   const operations = useTrainingOperationScope(userId);
@@ -211,8 +235,9 @@ export function useTrainingTurnController(input: Inputs) {
     currentWord?.mode ?? enabledModes[0] ?? "word-to-definition";
 
   const presentWord = useCallback(
-    (word: TrainingWord | null, transitionId?: string) => {
+    (word: TrainingWord | null, transitionId?: string, reserved?: ReservedTrainingPresentation) => {
       clearAcceptedTransitionRecovery();
+      setReservedPresentation(reserved ?? null);
       if (word) {
         if (transitionId) claimTrainingEntryPresentation(word.id, transitionId);
         else markTrainingEntryPresentationStarted(word.id);
@@ -245,10 +270,13 @@ export function useTrainingTurnController(input: Inputs) {
     refreshForCard: refreshPreparedNextTurn,
     revalidateAfterCommit: revalidatePreparedAfterCommit,
     consumeForCard: consumePreparedNextTurn,
+    peekReservation,
     reset: resetPreparedNextTurn,
     nextTransitionId,
   } = usePreparedNextTrainingTurn({
     cacheOwnerId: userId,
+    reserveSessionId: enableOneAhead ? trainingSessionId ?? undefined : undefined,
+    paused: reservedPresentation?.waitingForPreviousGrade === true,
     currentWord,
     currentMode,
     enabledModes,
@@ -268,6 +296,9 @@ export function useTrainingTurnController(input: Inputs) {
     cardFailureRef.current = null;
     unavailableMarkPromiseRef.current = null;
     setUsableCandidatesExhausted(false);
+    optimisticAdvance.current = null;
+    setReservedPresentation(null);
+    setQueuedGradeError(null);
     clearAcceptedTransitionRecovery();
   }, [clearAcceptedTransitionRecovery, operations]);
 
@@ -705,6 +736,13 @@ export function useTrainingTurnController(input: Inputs) {
     [],
   );
 
+  const recordAcceptedCard = useCallback((cardKey: string) => {
+    if (reviewedCardKeysRef.current.has(cardKey)) return;
+    reviewedCardKeysRef.current.add(cardKey);
+    completedActionCountRef.current += 1;
+    onSessionCardAccepted?.(cardKey);
+  }, [onSessionCardAccepted]);
+
   const beginAcceptedCardTransition = useCallback((actionTransitionId?: string) => {
     if (!currentWord) return null;
     const wordMode = currentWord.mode ?? enabledModes[0] ?? "word-to-definition";
@@ -718,11 +756,7 @@ export function useTrainingTurnController(input: Inputs) {
     });
     setQueueTurn(queue.queueTurn);
     setReviewCounter(queue.reviewCounter);
-    if (!reviewedCardKeysRef.current.has(currentCardKey)) {
-      reviewedCardKeysRef.current.add(currentCardKey);
-      completedActionCountRef.current += 1;
-      onSessionCardAccepted?.(currentCardKey);
-    }
+    recordAcceptedCard(currentCardKey);
     const prefetched = consumePreparedNextTurn(currentCardKey);
     const transitionId =
       actionTransitionId ?? prefetched?.transitionId ?? nextTransitionId ?? createTrainingTransitionId();
@@ -756,7 +790,7 @@ export function useTrainingTurnController(input: Inputs) {
     enabledModes,
     newReviewRatio,
     nextTransitionId,
-    onSessionCardAccepted,
+    recordAcceptedCard,
     operations,
     presentPreparedCandidate,
     queueTurn,
@@ -931,6 +965,89 @@ export function useTrainingTurnController(input: Inputs) {
     }, [beginAcceptedCardTransition, currentWord, finishAcceptedCardTransition, resetPreparedNextTurn],
   );
 
+  const settleQueuedGrade = useCallback((result: TrainingGradeDelivery) => {
+    const { request } = result.grade;
+    if (result.kind === "pending" || request.trainingSessionId !== trainingSessionId) return;
+    const advance = optimisticAdvance.current;
+    if (advance?.eventId === request.clientEventId) {
+      optimisticAdvance.current = null;
+      if (!advance.operation.isCurrent()) return;
+      if (result.kind === "accepted") {
+        recordAcceptedCard(advance.previousKey);
+        setQueueTurn(advance.queue.queueTurn);
+        setReviewCounter(advance.queue.reviewCounter);
+        setReservedPresentation(current => current ? { ...current, waitingForPreviousGrade: false } : current);
+        void refreshAfterAccepted({ statsLabel: "AFTER queued training grade" }).catch(() => undefined);
+        return;
+      }
+    }
+    // A reloaded tab has no optimistic renderer. Reload the server's first
+    // unanswered member after settling the persisted command.
+    const rejected = result.kind === "rejected";
+    setQueuedGradeError(rejected ? result.code : null);
+    if (rejected && result.code === "training_session_superseded") {
+      setReservedPresentation(null);
+      setLoadError(result.code);
+      return;
+    }
+    if (advance || currentWord || loadingInProgressRef.current) {
+      cancelActiveSelection();
+      presentWord(null);
+      void loadNextWord({ trainingSessionId, emptyOutcome: "session-complete" }).catch(() => undefined);
+    }
+  }, [cancelActiveSelection, currentWord, loadNextWord, presentWord, recordAcceptedCard, refreshAfterAccepted, trainingSessionId]);
+
+  const settleQueuedGradeRef = useRef(settleQueuedGrade);
+  useLayoutEffect(() => { settleQueuedGradeRef.current = settleQueuedGrade; }, [settleQueuedGrade]);
+
+  const flushQueuedGrade = useCallback(() => {
+    if (!trainingSessionId || readPendingTrainingGrade(userId)?.request.trainingSessionId !== trainingSessionId) return;
+    void deliverPendingTrainingGrade(userId, result => {
+      if (componentMountedRef.current) settleQueuedGradeRef.current(result);
+    }).catch(() => undefined);
+  }, [trainingSessionId, userId]);
+
+  useEffect(() => {
+    if (!enableOneAhead || !trainingSessionId) return;
+    flushQueuedGrade();
+    const timer = window.setInterval(flushQueuedGrade, 3000);
+    window.addEventListener("online", flushQueuedGrade);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", flushQueuedGrade);
+    };
+  }, [enableOneAhead, flushQueuedGrade, trainingSessionId]);
+
+  const queueProgressAction = useCallback(async (
+    capability: PlatformV2TrainingActionCapability,
+    transitionId: string,
+  ) => {
+    if (!enableOneAhead || !trainingSessionId || !currentWord || actionLoadingRef.current ||
+        enqueueingRef.current || optimisticAdvance.current ||
+        (sessionPlannedTotal !== null && completedActionCountRef.current + 1 >= sessionPlannedTotal)) return false;
+    const currentKey = getTrainingCardKey(currentWord, currentMode);
+    if (nextCardOverrideActiveKeyRef.current === currentKey) return false;
+    const candidate = peekReservation(currentKey);
+    if (!candidate) return false;
+    const operation = operations.capture("recovery");
+    const request = buildPlatformV2TrainingActionRequest(capability, crypto.randomUUID(), trainingSessionId);
+    enqueueingRef.current = true;
+    try {
+      if (!await persistTrainingGrade(userId, { request, transitionId })) return false;
+      if (componentMountedRef.current && operation.isCurrent()) {
+        const queue = getNextQueueTransition({ cardFilter, queueTurn, reviewCounter, newReviewRatio });
+        optimisticAdvance.current = { eventId: request.clientEventId, previousKey: currentKey, operation, queue };
+        consumePreparedNextTurn(currentKey);
+        setQueuedGradeError(null);
+        presentWord(candidate.word, transitionId, { ...candidate.reserved, waitingForPreviousGrade: true });
+      }
+      flushQueuedGrade();
+      return true;
+    } finally { enqueueingRef.current = false; }
+  }, [cardFilter, consumePreparedNextTurn, currentMode, currentWord, enableOneAhead, flushQueuedGrade,
+    newReviewRatio, operations, peekReservation, presentWord, queueTurn, reviewCounter, sessionPlannedTotal,
+    trainingSessionId, userId]);
+
   const retryAcceptedTransitionLoad = useCallback(async () => {
     const retry = acceptedTransitionRetryRef.current;
     if (!retry || actionLoadingRef.current) return "skipped" as const;
@@ -980,5 +1097,12 @@ export function useTrainingTurnController(input: Inputs) {
     clearReviewedSession,
     preparePlatformProgressAction,
     acceptPlatformProgressAction,
+    queueProgressAction,
+    reservedPresentation: reservedPresentation && reservedPresentation.sessionId === trainingSessionId &&
+      reservedPresentation.lookup.entry.entryId === currentWord?.id &&
+      reservedPresentation.cardTypeId === currentMode ? reservedPresentation : null,
+    queuedGradeError,
+    recoveringQueuedGrade: Boolean(enableOneAhead && trainingSessionId && !optimisticAdvance.current &&
+      readPendingTrainingGrade(userId)?.request.trainingSessionId === trainingSessionId),
   };
 }

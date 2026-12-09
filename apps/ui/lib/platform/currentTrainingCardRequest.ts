@@ -12,7 +12,8 @@ const exerciseCards = new Set([
 export type CurrentTrainingCardRead = { sessionId: string; permitId: string };
 export type CurrentTrainingCardRequest =
   | {
-      operation: "acknowledge";
+      operation: "acknowledge" | "reserve-next" | "promote-next";
+      permitId?: string;
       sessionId: string;
       entryId: string;
       cardTypeId: string;
@@ -41,7 +42,7 @@ export function parseCurrentTrainingCardRequest(
     typeof r.cardTypeId !== "string"
   )
     return null;
-  if (r.operation === "acknowledge") {
+  if (r.operation === "acknowledge" || r.operation === "reserve-next" || r.operation === "promote-next") {
     if (
       Object.keys(r).some(
         (k) =>
@@ -54,8 +55,10 @@ export function parseCurrentTrainingCardRequest(
             "stateRevision",
             "targetId",
             "direction",
+            "permitId",
           ].includes(k),
       ) ||
+      (r.operation === "promote-next" ? !uuid(r.permitId) : r.permitId !== undefined) ||
       !Number.isSafeInteger(r.sourceVersion) ||
       Number(r.sourceVersion) < 1 ||
       typeof r.stateRevision !== "string" ||
@@ -64,7 +67,7 @@ export function parseCurrentTrainingCardRequest(
     )
       return null;
     if (exerciseCards.has(r.cardTypeId)) {
-      if (!uuid(r.targetId) || r.direction !== r.cardTypeId.split(":")[1])
+      if (r.operation !== "acknowledge" || !uuid(r.targetId) || r.direction !== r.cardTypeId.split(":")[1])
         return null;
     } else if (
       !isPlatformCardTypeId(r.cardTypeId) ||

@@ -4,6 +4,22 @@ import { FailureIcon } from "@/components/system/FailureIcon";
 import { LoadingIndicator } from "@/components/system/LoadingIndicator";
 import approved from "../approvedTrainingCard.module.css";
 
+export function useTrainingCardLoadingDelay(loading: boolean) {
+  const [visible, setVisible] = React.useState(false);
+  React.useEffect(() => {
+    setVisible(false);
+    if (!loading) return;
+    const timer = window.setTimeout(() => setVisible(true), 1000);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
+  return loading && visible;
+}
+
+export function TrainingCardLoadingState({ title }: { title: string }) {
+  const visible = useTrainingCardLoadingDelay(true);
+  return visible ? <TrainingSessionState loading title={title} /> : null;
+}
+
 /** State presentation only; session termination and navigation stay with the owner. */
 export function TrainingSessionState({
   title,

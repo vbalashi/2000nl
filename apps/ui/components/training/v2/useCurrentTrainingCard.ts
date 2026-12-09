@@ -2,6 +2,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   acknowledgeCurrentTrainingCard,
+  promoteNextTrainingCard,
   type CurrentTrainingCardTarget,
   type CurrentTrainingCardPermit,
   type CurrentTrainingCardContext,
@@ -18,6 +19,7 @@ export function useCurrentTrainingCard(input: {
   userId: string;
   target: CurrentTrainingCardTarget | null;
   active: boolean;
+  reserved?: { permit: CurrentTrainingCardPermit; waitingForPreviousGrade: boolean };
 }) {
   const enabled =
     process.env.NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED === "true";
@@ -31,7 +33,7 @@ export function useCurrentTrainingCard(input: {
     controller.current?.abort();
   }, [key, input.active, attempt]);
   useLayoutEffect(() => {
-    if (!enabled || !input.active || !input.target) return;
+    if (!enabled || !input.active || !input.target || input.reserved?.waitingForPreviousGrade) return;
     const request = new AbortController();
     controller.current = request;
     let expiration: ReturnType<typeof setTimeout> | undefined;
@@ -73,7 +75,14 @@ export function useCurrentTrainingCard(input: {
         setState({ key, status: "failed" });
         return;
       }
-      void acknowledgeCurrentTrainingCard(userId, target, request.signal)
+      const permission = input.reserved
+        ? promoteNextTrainingCard(userId, target, input.reserved.permit.permitId, request.signal)
+            .catch(error => {
+              if (request.signal.aborted) throw error;
+              return acknowledgeCurrentTrainingCard(userId, target, request.signal);
+            })
+        : acknowledgeCurrentTrainingCard(userId, target, request.signal);
+      void permission
         .then((permit) => {
           if (request.signal.aborted) return;
           setState({ key, status: "ready", permit });
@@ -97,7 +106,7 @@ export function useCurrentTrainingCard(input: {
     };
     // key contains the complete canonical target and account identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, key, input.active, attempt]);
+  }, [enabled, key, input.active, input.reserved, attempt]);
   const current = state.key === key ? state : null;
   const ready =
     !enabled ||
@@ -113,16 +122,40 @@ export function useCurrentTrainingCard(input: {
       ? { sessionId: input.target.sessionId, permitId: current.permit.permitId }
       : undefined;
   const missingTarget = enabled && input.active && !input.target;
+  const failed = enabled && (missingTarget || current?.status === "failed" ||
+    Boolean(current?.permit && Date.parse(current.permit.expiresAt) <= Date.now()));
+  const [, recheckReservation] = useState(0);
+  const reservationDeadline = input.reserved?.permit.expiresAt;
+  useLayoutEffect(() => {
+    if (!reservationDeadline || ready || !input.active) return;
+    const timeout = setTimeout(() => recheckReservation(value => value + 1),
+      Math.max(0, Date.parse(reservationDeadline) - Date.now()));
+    return () => clearTimeout(timeout);
+  }, [input.active, ready, reservationDeadline]);
+  const canShowReservation = Boolean(input.active && input.target && reservationDeadline &&
+    !failed && Date.parse(reservationDeadline) > Date.now());
+  const waiters = useRef(new Set<(value: boolean) => void>());
+  useLayoutEffect(() => {
+    if (!ready && !failed) return;
+    waiters.current.forEach(resolve => resolve(ready));
+    waiters.current.clear();
+  }, [ready, failed]);
+  useLayoutEffect(() => {
+    const pending = waiters.current;
+    return () => {
+      pending.forEach(resolve => resolve(false));
+      pending.clear();
+    };
+  }, [key, input.active]);
   return {
     enabled,
     ready,
+    displayReady: ready || canShowReservation,
+    waitForAuthority: () => ready || failed
+      ? Promise.resolve(ready)
+      : new Promise<boolean>(resolve => waiters.current.add(resolve)),
     missingTarget,
-    failed:
-      enabled &&
-      (missingTarget || current?.status === "failed" ||
-        Boolean(
-          current?.permit && Date.parse(current.permit.expiresAt) <= Date.now(),
-        )),
+    failed,
     context,
     retry: () => setAttempt((value) => value + 1),
   };

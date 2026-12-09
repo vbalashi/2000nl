@@ -36,9 +36,11 @@ import {TrainingInteractionPreferencesProvider,defaultTrainingInteractions} from
 const render = (ui:React.ReactElement, options?:Parameters<typeof testingRender>[1]) => testingRender(ui,{...options,wrapper:({children})=><TrainingInteractionPreferencesProvider userId="swipe-tests" initial={{...defaultTrainingInteractions,gradeSwipe:true}}>{children}</TrainingInteractionPreferencesProvider>});
 
 const acknowledgeCurrent = vi.fn();
+const promoteCurrent = vi.fn();
 const readCurrent = vi.fn();
 vi.mock("@/lib/platform/trainingCurrentCardClient",()=>({
   acknowledgeCurrentTrainingCard:(...args:unknown[])=>acknowledgeCurrent(...args),
+  promoteNextTrainingCard:(...args:unknown[])=>promoteCurrent(...args),
   readCurrentTrainingCard:(...args:unknown[])=>readCurrent(...args),
 }));
 const fetchSingleSense = vi.fn();
@@ -145,6 +147,41 @@ const word: TrainingWord = {
 };
 
 describe("TrainingSenseCardV2Session", () => {
+  test("shows the reserved card while the previous grade is pending and promotes it without flashing loading", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED", "true");
+    const permit = { permitId: "future-card", expiresAt: new Date(Date.now() + 60_000).toISOString(), runGeneration: 1 };
+    const entry = { ...singleSenseEntry, sourceVersion: 1 };
+    const promotion = vi.fn();
+    let confirm!: (value: typeof permit) => void;
+    promoteCurrent.mockImplementationOnce(() => new Promise(resolve => { confirm = resolve; }));
+    const props = {
+      word, mode: "word-to-definition" as const, trainingSessionId: "ahead-run",
+      contentLanguageCode: "nl", translationTargetLanguageCode: "en", interfaceLanguage: "en" as const,
+      onProgressActionAccepted: promotion,
+    };
+    const reservation = {
+      sessionId: props.trainingSessionId, cardTypeId: props.mode, permit,
+      lookup: { state: "ready" as const, group: singleSenseGroup, entry },
+    };
+    const view = render(<TestTrainingSenseCardV2Session {...props}
+      reservedPresentation={{ ...reservation, waitingForPreviousGrade: true }} />);
+    expect(screen.getByRole("heading", { name: "hand" })).toBeVisible();
+    expect(screen.queryByTestId("training-v2-loading")).toBeNull();
+    expect(promoteCurrent).not.toHaveBeenCalled();
+    expect(acknowledgeCurrent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Good" }));
+    expect(performAction).not.toHaveBeenCalled();
+    view.rerender(<TestTrainingSenseCardV2Session {...props}
+      reservedPresentation={{ ...reservation, waitingForPreviousGrade: false }} />);
+    await waitFor(() => expect(promoteCurrent).toHaveBeenCalledOnce());
+    expect(screen.queryByTestId("training-v2-loading")).toBeNull();
+    expect(performAction).not.toHaveBeenCalled();
+    await act(async () => confirm(permit));
+    await waitFor(() => expect(performAction).toHaveBeenCalledOnce());
+    expect(promotion).toHaveBeenCalledOnce();
+  });
+
   test("returning during a stalled context read exposes recovery and keeps the scheduled card", async () => {
     vi.useFakeTimers();
     try {
@@ -338,6 +375,7 @@ describe("TrainingSenseCardV2Session", () => {
     rememberPendingKnownUndo(null);
     window.sessionStorage.clear();
     fetchSingleSense.mockReset();
+    promoteCurrent.mockReset();
     loadContextPrompt.mockReset();
     performAction.mockReset();
     resolveAudio.mockReset();

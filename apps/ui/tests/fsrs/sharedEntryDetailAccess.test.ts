@@ -206,6 +206,64 @@ const fetchEntry=async(c:PoolClient,id:string)=>(await c.query("select fetch_dic
     });
   });
 
+  test("one-ahead reservation is read-inactive until the previous shared grade commits", async () => {
+    await withTransaction(pool, async c => {
+      const f = await fixture(c);
+      await user(c, f.owner);
+      const other = (await c.query("select create_user_dictionary_entry($1,null,$2) id",
+        [f.owner, { headword: "boot", languageCode: "nl", definition: "Another shared meaning" }])).rows[0].id;
+      await c.query("insert into user_word_list_items(list_id,word_id) values($1,$2)", [f.lists[0], other]);
+      await user(c, f.viewer);
+      const run = (await c.query("select start_training_session($1,array['word-to-definition'],$2,'user','new','{}','5',$3) plan",
+        [f.viewer, f.lists[0], randomUUID()])).rows[0].plan.sessionId;
+      const members = (await c.query("select entry_id from training_session_members where session_id=$1 order by ordinal", [run])).rows;
+      expect(members).toHaveLength(2);
+      const [first, next] = members.map(m => m.entry_id);
+      await c.query("set local role authenticated");
+      const reserve = async (entry: string) => (await c.query(
+        "select reserve_next_training_card_v1($1,$2,$3,'word-to-definition',1,'untracked') permit",
+        [f.viewer, run, entry])).rows[0].permit;
+      await c.query("savepoint wrong_candidate");
+      await expect(reserve(first)).rejects.toThrow("current_training_target_not_next");
+      await c.query("rollback to savepoint wrong_candidate");
+      const current = (await c.query(
+        "select acknowledge_current_training_card_v1($1,$2,$3,'word-to-definition',1,'untracked') permit",
+        [f.viewer, run, first])).rows[0].permit;
+      const future = await reserve(next);
+      const promote = async () => (await c.query(
+        "select promote_next_training_card_v1($1,$2,$3,'word-to-definition',1,'untracked',$4) permit",
+        [f.viewer, run, next, future.permitId])).rows[0].permit;
+      const read = async (permit: string) => (await c.query(
+        "select read_current_training_entry_v1($1,$2,$3) payload", [f.viewer, run, permit])).rows[0].payload;
+      expect((await read(future.permitId)).error).toBe("current_training_permit_invalid");
+      expect((await read(current.permitId)).items.map((item: { id: string }) => item.id)).toEqual([first]);
+      await c.query("savepoint too_early");
+      await expect(promote()).rejects.toThrow("current_training_card_unavailable");
+      await c.query("rollback to savepoint too_early");
+
+      await c.query("reset role");
+      await user(c, f.owner);
+      for (const list of f.lists) {
+        await c.query("select private.mutate_collection_share_v1($1,'close',$2,1)", [randomUUID(), list]);
+      }
+      await user(c, f.viewer);
+      await c.query("select set_config('request.jwt.claim.role','service_role',true)");
+      const grade = async (entry: string, event: string) => (await c.query(
+        "select perform_platform_v2_card_action_as_principal($1,'start-learning',$2,'word-to-definition','untracked',null,null,null,$3,null,'first_party',null,$4) receipt",
+        [f.viewer, entry, event, run])).rows[0].receipt;
+      const previousEvent = randomUUID();
+      expect((await grade(first, previousEvent)).status).toBe("accepted");
+      expect((await grade(first, previousEvent)).status).toBe("duplicate");
+      await c.query("set local role authenticated");
+      expect(await promote()).toEqual(future);
+      expect(await promote()).toEqual(future);
+      expect((await read(future.permitId)).items.map((item: { id: string }) => item.id)).toEqual([next]);
+      expect(await fetchEntry(c, next)).toBeNull();
+      await c.query("set local role service_role");
+      expect((await grade(next, randomUUID())).status).toBe("accepted");
+    });
+  });
+
   test.each(["start-learning","review-card"])("a revoked displayed shared meaning completes %s once without lending permission to Library",async(action)=>{
     await withTransaction(pool,async c=>{
       const f=await fixture(c);
