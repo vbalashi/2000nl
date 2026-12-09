@@ -138,3 +138,5 @@
 \i db/migrations/431_admin_dictionary_metadata.sql
 \i db/migrations/432_idiom_training_one_ahead.sql
 \i db/migrations/433_sentence_training_one_ahead.sql
+\i db/migrations/434_support_lifecycle.sql
+\i db/migrations/435_support_agent_runs.sql
