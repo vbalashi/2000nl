@@ -52,6 +52,7 @@ export function TrainingSessionChrome({
   const chrome = (
     <section
       data-testid="training-session-chrome"
+      data-training-session-header={approvedPresentation ? undefined : ""}
       data-visual-spec={approvedPresentation ? "training-approved-v1" : "training-height-b"}
       className={`${styles.session} ${approvedPresentation ? styles.sessionApproved : ""} font-sense-sans`}
     >
@@ -103,7 +104,7 @@ export function TrainingSessionChrome({
   );
   if (!approvedPresentation) return chrome;
   return (
-    <div className={styles.progressHeader}>
+    <div className={styles.progressHeader} data-training-session-header="">
       {chrome}
       {!unlimited && presentation.kind === "planned" && preferences.progressAnimation !== "off" ? (
         <TrainingSessionProgress

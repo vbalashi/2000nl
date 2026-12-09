@@ -12,6 +12,7 @@ import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { getUiMessages, formatUiMessage } from "@/lib/uiMessages";
 import type { ThemePreference } from "@/lib/training/useTrainingPreferences";
 import styles from "./AppFrame.module.css";
+import { useTrainingAssistantSheet } from "./useTrainingAssistantSheet";
 
 export type AppFrameProps = {
   activeDestination: AppDestination;
@@ -30,10 +31,12 @@ export type AppFrameProps = {
   diagnostics?: React.ReactNode;
   assistantPanel?: React.ReactNode;
   assistantOpen?: boolean;
+  trainingAssistant?: boolean;
+  onCloseAssistant?: () => void;
   className?: string;
 };
 
-type AppHeaderProps = Omit<AppFrameProps, "children" | "assistantPanel" | "assistantOpen" | "diagnostics" | "className" | "immersive" | "blockedByOverlay">;
+type AppHeaderProps = Omit<AppFrameProps, "children" | "assistantPanel" | "assistantOpen" | "trainingAssistant" | "onCloseAssistant" | "diagnostics" | "className" | "immersive" | "blockedByOverlay">;
 
 const primaryDestination = (destination: AppDestination) =>
   destination === "training" || destination === "library" || destination === "statistics"
@@ -96,28 +99,36 @@ export function AppFrame({
   diagnostics,
   assistantPanel,
   assistantOpen = false,
+  trainingAssistant = false,
+  onCloseAssistant,
   immersive = false,
   blockedByOverlay = false,
   ...headerProps
 }: AppFrameProps) {
   const panelRef = React.useRef<HTMLDivElement>(null);
   const mainRef = React.useRef<HTMLElement>(null);
+  const workspaceRef = React.useRef<HTMLDivElement>(null);
+  const sheetGrip = useTrainingAssistantSheet(workspaceRef, panelRef, trainingAssistant, onCloseAssistant);
   React.useLayoutEffect(() => {
     panelRef.current?.toggleAttribute("inert", !assistantOpen);
     if (assistantOpen) {
       const target = panelRef.current?.querySelector<HTMLButtonElement>("[data-card-header-close]") ?? panelRef.current;
       target?.focus({ preventScroll: true });
     }
+  }, [assistantOpen]);
+  React.useLayoutEffect(() => {
     const main = mainRef.current;
     const narrow = matchMedia("(max-width: 700px)");
-    const update = () => main?.toggleAttribute("inert", assistantOpen && narrow.matches);
+    const trainingBody = trainingAssistant ? main?.querySelector("[data-training-session-body]") : null;
+    const background = trainingBody ?? main;
+    const update = () => background?.toggleAttribute("inert", assistantOpen && narrow.matches);
     update();
     narrow.addEventListener?.("change", update);
     return () => {
       narrow.removeEventListener?.("change", update);
-      main?.removeAttribute("inert");
+      background?.removeAttribute("inert");
     };
-  }, [assistantOpen]);
+  }, [assistantOpen, trainingAssistant]);
   const [keyboardOpen, setKeyboardOpen] = React.useState(false);
   const [landscapePhone, setLandscapePhone] = React.useState(false);
   const frameRef = React.useRef<HTMLDivElement>(null);
@@ -169,6 +180,14 @@ export function AppFrame({
       data-app-frame="true"
       data-keyboard-open={keyboardOpen ? "true" : undefined}
       data-immersive={immersive ? "true" : undefined}
+      data-training-assistant={trainingAssistant || undefined}
+      onKeyDown={event => {
+        if (trainingAssistant && assistantOpen && !blockedByOverlay &&
+            event.key === "Escape" && !event.nativeEvent.isComposing && !event.defaultPrevented &&
+            event.target instanceof Node && !panelRef.current?.contains(event.target)) {
+          onCloseAssistant?.();
+        }
+      }}
     >
       {diagnostics}
       <AppHeader
@@ -178,15 +197,18 @@ export function AppFrame({
       <div className={`${practiceTheme.theme} ${styles.releaseSurface}`} data-colour-mode="app">
         <MaintenanceOrReleaseBanner language={headerProps.interfaceLanguage} />
       </div>
-      <div className={styles.workspace}>
+      <div className={styles.workspace} ref={workspaceRef}>
         <main className={styles.content} ref={mainRef}>{children}</main>
-        {assistantPanel && <div id="global-assistant-panel" ref={panelRef} tabIndex={-1}
+        <div id="global-assistant-panel" ref={panelRef} tabIndex={-1}
           aria-hidden={!assistantOpen || undefined} data-open={assistantOpen}
           data-global-assistant="" data-colour-mode="app"
           data-training-hotkeys-suspended={assistantOpen || undefined}
           className={`${practiceTheme.theme} ${styles.assistantPane}`}>
-          <div className={styles.assistantPaneInner}>{assistantPanel}</div>
-        </div>}
+          <div className={styles.assistantPaneInner}>
+            {trainingAssistant && <div className={styles.assistantGrip} data-assistant-sheet-grip="" aria-hidden="true" {...sheetGrip}><span /></div>}
+            <div className={styles.assistantPaneBody}>{assistantPanel}</div>
+          </div>
+        </div>
       </div>
       <div className={styles.tabBar} data-app-mobile-navigation="tabs">
         <AppDestinationNav

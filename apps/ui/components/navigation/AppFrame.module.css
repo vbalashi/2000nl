@@ -374,3 +374,67 @@
 @media (max-width: 700px), (max-width: 1024px) and (max-height: 500px) {
   .frame[data-immersive="true"] .immersiveAssistant { display: inline-flex; }
 }
+
+.assistantPaneInner {
+  display: flex;
+  flex-direction: column;
+}
+
+.assistantPaneBody {
+  flex: 1;
+  min-height: 0;
+}
+
+.assistantGrip { display: none; }
+
+.frame[data-training-assistant="true"] .immersiveAssistant { display: inline-flex; }
+.frame[data-training-assistant="true"] .header .assistantLauncher { display: none; }
+
+@media (max-width: 700px) {
+  .frame[data-training-assistant="true"] .assistantPane {
+    --assistant-duration: 460ms;
+    --assistant-easing: cubic-bezier(.32, .72, 0, 1);
+    inset: var(--assistant-sheet-top, 0px) 0 var(--assistant-sheet-bottom, 0px);
+    border-radius: 22px 22px 0 0;
+    border: 1px solid var(--app-frame-line);
+    border-bottom: 0;
+    transform: translateY(calc(100% + var(--assistant-sheet-bottom, 0px)));
+    transition-duration: 320ms, 0s;
+    transition-timing-function: ease-in, linear;
+    transition-delay: 0s, 320ms;
+  }
+
+  .frame[data-training-assistant="true"] .assistantPane[data-open="true"] {
+    transform: translateY(var(--assistant-drag-y, 0px));
+    transition-duration: var(--assistant-duration), 0s;
+    transition-timing-function: var(--assistant-easing), linear;
+    transition-delay: 0s;
+  }
+
+  .frame[data-training-assistant="true"] .assistantPane[data-dragging="true"] {
+    transition: none;
+  }
+
+  .assistantGrip {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    height: 22px;
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+  }
+
+  .assistantGrip span {
+    width: 36px;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--practice-text-muted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .frame[data-training-assistant="true"] .assistantPane {
+      transition-property: none;
+    }
+  }
+}

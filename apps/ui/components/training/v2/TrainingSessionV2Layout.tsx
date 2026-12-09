@@ -58,7 +58,7 @@ export function TrainingSessionV2Layout({
   const showFooter = phase !== "failure" && !approvedPresentation;
   const interaction = phase === "ready" ? readySurface : undefined;
   const body = (
-      <div data-training-session-main={contentOnly || undefined} data-training-session-phase={phase} data-authority-refreshing={authorityRefreshing || undefined}
+      <div data-training-session-body="" data-training-session-main={contentOnly || undefined} data-training-session-phase={phase} data-authority-refreshing={authorityRefreshing || undefined}
         className="flex min-h-0 flex-1 flex-col">
           <div
             data-testid="training-card-scroll-region"
