@@ -11,7 +11,7 @@ import {
 } from "./dictionaryContract";
 
 const DICTIONARY_COLUMNS =
-  "id,slug,name,language_code,kind,visibility,publication_state,owner_user_id,source_provider,source_version,schema_key,schema_version,is_editable,minimum_subscription_tier,description,created_at,updated_at,dictionary_schemas(title,retired_at)";
+  "id,slug,name,language_code,kind,visibility:admin_visibility,publication_state,owner_user_id,source_provider,source_version,schema_key,schema_version,is_editable,minimum_subscription_tier,description,created_at,updated_at,dictionary_schemas(title,retired_at)";
 
 function createAdminReadClient() {
   const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
