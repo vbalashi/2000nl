@@ -154,7 +154,7 @@ DECLARE
   expected public.training_session_members%ROWTYPE;
   already_current boolean;
   access_ok boolean;
-  free_material uuid;
+  free_material uuid[];
 BEGIN
   generation := private.require_active_training_session_v1(p_user_id, p_session_id);
   -- Replays after an ambiguous response reuse the promoted permit.
@@ -184,14 +184,14 @@ BEGIN
   END IF;
   access_ok := private.next_training_card_has_access_v1(p_user_id,p_entry_id);
   IF access_ok IS NOT TRUE THEN
-    free_material := private.free_training_collection_v1(p_user_id);
+    free_material := private.free_training_collections_v2(p_user_id);
     -- Grace is only for the last shared read path disappearing while the
     -- unarchived source and the learner's training entitlement are unchanged.
     IF reservation.shared_author_user_id IS NULL
       OR private.can_read_shared_author_entry_v1(p_user_id,p_entry_id)
       OR NOT EXISTS (SELECT 1 FROM public.word_entries e WHERE e.id=p_entry_id AND e.archived_at IS NULL)
       OR (free_material IS NOT NULL AND NOT EXISTS (
-        SELECT 1 FROM private.free_training_entries_v1(p_user_id,free_material,p_entry_id)
+        SELECT 1 FROM private.free_training_entries_v2(p_user_id,free_material,p_entry_id)
       )) THEN
       RAISE EXCEPTION 'current_training_card_unavailable' USING ERRCODE='42501';
     END IF;
