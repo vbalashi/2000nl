@@ -1,3 +1,5 @@
+import { PlatformTrainingActionError } from "./platformV2TrainingActionClient";
+import { parseTrainingCardPermit } from "./trainingCurrentCardClient";
 import { invalidateTrainingAvailability } from "../training/availability/cache";
 import { supabase } from "@/lib/supabaseClient";
 import { platformV2AuthenticatedJsonHeaders } from "./platformV2Http";
@@ -101,6 +103,23 @@ export async function fetchPlatformV2IdiomTrainingSessionSnapshot(
   return session;
 }
 
+export async function reserveNextIdiomTrainingCard(userId: string, sessionId: string, currentTargetId: string, signal: AbortSignal) {
+  const { data, error } = await supabase.rpc("reserve_next_idiom_training_card_v1", {
+    p_user_id: userId,
+    p_session_id: sessionId,
+    p_current_target_id: currentTargetId,
+  }).abortSignal(signal);
+  if (error) throw error;
+  if (data === null) return null;
+  const item = asRecord(data);
+  const candidate = parseNext(item.candidate);
+  if (candidate?.status !== "ready" || candidate.sessionId !== sessionId ||
+      candidate.targetId === currentTargetId || !integerAtLeastOne(item.sourceVersion)) {
+    throw new Error("invalid_idiom_training_reservation");
+  }
+  return { candidate, permit: parseTrainingCardPermit(data), sourceVersion: item.sourceVersion };
+}
+
 export async function fetchNextPlatformV2IdiomTrainingSessionExercise(
   userId: string,
   sessionId: string,
@@ -163,7 +182,7 @@ export async function markPlatformV2IdiomTrainingSessionMemberUnavailable(
   };
 }
 
-export async function performPlatformV2IdiomExerciseAction(input: {
+export function buildIdiomExerciseActionRequest(input: {
   trainingSessionId: string;
   /** Reuse this identity when retrying the same intentional grade after an uncertain response. */
   clientEventId?: string;
@@ -173,8 +192,8 @@ export async function performPlatformV2IdiomExerciseAction(input: {
   >;
   reviewResult: PlatformTrainingExerciseReviewResultV2;
   sourceContext?: PlatformSourceContextV2;
-}): Promise<PlatformIdiomExerciseActionResponseV2> {
-  const request = {
+}) {
+  return {
     actionId: "review-exercise" as const,
     clientEventId: input.clientEventId ?? crypto.randomUUID(),
     trainingSessionId: input.trainingSessionId,
@@ -188,7 +207,15 @@ export async function performPlatformV2IdiomExerciseAction(input: {
     reviewResult: input.reviewResult,
     ...(input.sourceContext ? { sourceContext: input.sourceContext } : {}),
   };
-  const headers = await platformV2AuthenticatedJsonHeaders();
+}
+export type IdiomExerciseActionRequest = ReturnType<typeof buildIdiomExerciseActionRequest>;
+
+export function performPlatformV2IdiomExerciseAction(input: Parameters<typeof buildIdiomExerciseActionRequest>[0]) {
+  return submitIdiomExerciseAction(buildIdiomExerciseActionRequest(input));
+}
+
+export async function submitIdiomExerciseAction(request: IdiomExerciseActionRequest, userId?: string): Promise<PlatformIdiomExerciseActionResponseV2> {
+  const headers = await platformV2AuthenticatedJsonHeaders(userId);
   let response: Response;
   try {
     response = await platformFetchWithTimeout("/api/platform/v2/actions", {
@@ -218,9 +245,10 @@ export async function performPlatformV2IdiomExerciseAction(input: {
     );
   }
   const payload = await readJson(response);
-  if (!response.ok) throw platformError(payload, "idiom_exercise_action_failed");
+  if (!response.ok) throw new PlatformTrainingActionError(platformError(payload, "idiom_exercise_action_failed").message, response.status);
   const result = parseActionResponse(payload, request.clientEventId);
-  if (!result) throw new Error("invalid_platform_v2_idiom_action_response");
+  if (!result || result.exercise.targetId !== request.target.targetId || result.exercise.direction !== request.target.direction)
+    throw new Error("invalid_platform_v2_idiom_action_response");
   invalidateTrainingAvailability();
   return result;
 }

@@ -987,7 +987,7 @@ export function useTrainingTurnController(input: Inputs) {
     advance: OptimisticAdvance | null,
   ) {
     const { request } = result.grade;
-    if (!trainingSessionId) return;
+    if (!trainingSessionId || request.actionId === "review-exercise") return;
     const previousKey = `${request.target.entryId}:${request.target.cardTypeId}`;
 
     if (result.kind === "accepted") {

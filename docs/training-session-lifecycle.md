@@ -74,7 +74,7 @@ all renderers. Keep card payload models and approved shells family-specific.
 | ACK accepted for current target | Expose ready presentation | Word or context prompt | Expression | Prepared sentence translation |
 | ACK rejected / expired | Retain target; retry read authority | Existing current-card Retry | Same behavior | Same behavior |
 | Reveal | Change presentation only | No grade | No grade | No grade |
-| Grade accepted | Settle receipt once; advance once | Consume exact prefetch or select | Load next target | Load next target |
+| Grade accepted | Settle receipt once; advance once | Promote reserved successor or select | Promote reserved successor or select | Load next target |
 | Accepted grade, next preparation fails | Recover preparation; never repeat accepted mutation | Existing accepted-next-unavailable | Shared exercise lifecycle | Shared exercise lifecycle |
 | Grade ambiguous | Keep event ID/payload; reconcile | Existing action reconciliation | Existing client reconciliation | Existing client reconciliation |
 | Grade rejected | No progress; retain recoverable turn or retire on superseded | Existing action semantics | #24 retirement | Shared exercise lifecycle |
@@ -207,6 +207,21 @@ server-confirmed path handles the click when no conflicting grade is pending.
 The session retains one loading deadline through successive keyed renders.
 Loading feedback fades in after half a second, and the arriving card fades in
 when ready. Reduced motion disables the fades. Review history, counts and completion still use server receipts.
+
+## One-card lookahead for idiom recall
+
+Idiom recall uses the same durable grade transition and preserves the exact
+exercise target, direction and event ID in its queue. While the current
+presentation has authority, the server can reserve the second eligible member
+for that run generation. The browser prepares its content through the ordinary
+authorized dictionary projection. Once the grade is stored locally, the
+prepared idiom can display while the grade is sent.
+
+The reserved card has no current-card authority. After the server accepts the
+previous grade, promotion revalidates the ordered target, access and content
+and state revisions before issuing the current permit. Missing preparation,
+storage or reservation uses the server-confirmed path. A lost grade response
+can be replayed after reload with its original event ID.
 
 ## Session presentation continuity
 

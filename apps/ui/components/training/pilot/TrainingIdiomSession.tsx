@@ -9,7 +9,7 @@ import { useLatchedTranslationBuffer } from "../v2/useLatchedTranslationBuffer";
 
 import React from "react";
 import { useTrainingExerciseSession } from "../useTrainingExerciseSession";
-import { idiomExerciseAdapter } from "./trainingExerciseAdapters";
+import { idiomExerciseAdapter, idiomExerciseLookahead } from "./trainingExerciseAdapters";
 import { getUiMessages } from "@/lib/uiMessages";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import type {
@@ -90,14 +90,24 @@ export function TrainingIdiomSession({
     identity,
     preparationIdentity:JSON.stringify([contentLanguageCode,translationTargetLanguageCode]),session,
     adapter:idiomExerciseAdapter({userId,sessionId:session.sessionId,contentLanguageCode,translationTargetLanguageCode,readPermit:currentReadRef}),
+    lookahead: session.runGeneration !== null && process.env.NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED === "true"
+      ? idiomExerciseLookahead({ userId, sessionId: session.sessionId, contentLanguageCode, translationTargetLanguageCode }, session.runGeneration)
+      : undefined,
     onProgress,onSuperseded:onSessionSuperseded ?? onExit,
   });
   const {candidate,content,revealed,setRevealed,loading,submitting,failed:error,terminal,superseded,completed:completedCount,replaceSession}=runtime;
   const footerStats = useIdiomTrainingStats(session.sessionId, completedCount);
-  const currentCard = useCurrentTrainingCard({ userId, active: !superseded && presentationActive && Boolean(candidate && content) && !loading && !terminal,
+  const currentCard = useCurrentTrainingCard({ userId, reserved: runtime.reservation, active: !superseded && presentationActive && Boolean(candidate && content) && !loading && !terminal,
     target: candidate && content ? { sessionId: session.sessionId, entryId: candidate.entryId,
       cardTypeId: `${candidate.family}:${candidate.direction}`, targetId: candidate.targetId, direction: candidate.direction,
       sourceVersion: content.entry.sourceVersion ?? 0, stateRevision: candidate.state?.stateRevision ?? "untracked" } : null });
+  const { prepareSuccessor, reservation, loadNext } = runtime;
+  React.useEffect(() => {
+    if (reservation && currentCard.failed) void loadNext();
+  }, [reservation, currentCard.failed, loadNext]);
+  React.useEffect(() => {
+    if (currentCard.ready) return prepareSuccessor();
+  }, [currentCard.ready, prepareSuccessor]);
   useCardLoadDiagnostics(JSON.stringify([userId, session.sessionId, candidate?.targetId]),
     superseded || !presentationActive || terminal ? "inactive" : currentCard.failed || (error && !candidate) ? "failed" : loading || (candidate && !currentCard.ready) ? "loading" : "ready");
   usePresentedTrainingCard(presentationActive && !superseded && !loading && !terminal && candidate && currentCard.ready && content ? { userId, group: content.group, entry: content.entry, sessionId: session.sessionId,
@@ -113,7 +123,7 @@ export function TrainingIdiomSession({
   useRecordedStudyTime({ ownerId: userId, sessionId: session.sessionId, family: "idiom", entryId: candidate?.entryId, targetId: candidate?.targetId,
     enabled: studyTimeEnabled && currentCard.ready && Boolean(candidate && content) && !loading && !terminal && !submitting && !choiceOpen });
 
-  const waitingForCard = loading || Boolean(candidate && !currentCard.ready && !currentCard.failed);
+  const waitingForCard = loading || Boolean(candidate && !currentCard.displayReady && !currentCard.failed);
   const preparationFailed = error && !candidate && !loading && !terminal;
   const sessionPresentation = {
     kind: "planned" as const,
@@ -164,7 +174,7 @@ export function TrainingIdiomSession({
       {preparationFailed ? <TrainingSessionState failure title={t.failed} announcement="alert"
         action={{label:t.retry,onClick:()=>void runtime.retry()}} /> : null}
       {!loading && terminal ? <TrainingCompletion sessionSize={sessionSize} empty={terminal==="empty"} emptyDetail={cardFilter==="review" && session.plannedTotal===0?localizedField("idiomSession", "noDue")[interfaceLanguage]:undefined} ownerId={userId} sessionId={session.sessionId} interfaceLanguage={interfaceLanguage} completedCount={completedCount} onExit={onExit} onRestart={onRestart} onEdit={onEdit} pending={pending} startFailed={startFailed} /> : null}
-      {!loading && !terminal && currentCard.ready && candidate && content ? (
+      {!loading && !terminal && currentCard.displayReady && candidate && content ? (
         choiceOpen ? <TrainingExerciseKnownChoice key={choiceIdentity!} targetId={candidate.targetId} entryId={candidate.entryId} sessionId={session.sessionId} family="idiom" direction={candidate.direction} prompt={content.expression.text} answer={content.explanation.text} language={interfaceLanguage} contentLanguage={contentLanguageCode} originSide={revealed?"answer":"face"} disabled={interactionDisabled||submitting} onBack={()=>setChoiceIdentity(null)} onStarting={runtime.prepareExternalAcceptance} onAccepted={runtime.acceptAndAdvance} onSuperseded={runtime.replaceSession}/> : <TrainingIdiomCard
           presentationActive={presentationActive}
           currentCard={currentCard.context}
@@ -179,8 +189,8 @@ export function TrainingIdiomSession({
           interfaceLanguage={interfaceLanguage}
           revealed={revealed}
           onReveal={() => setRevealed(true)}
-          busy={(interactionDisabled && !authorityRefreshing) || submitting || choiceOpen || runtime.actionRetryRequired}
-          mediaReady={!interactionDisabled}
+          busy={(interactionDisabled && !authorityRefreshing) || !currentCard.ready || submitting || choiceOpen || runtime.actionRetryRequired || runtime.recoveringGrade}
+          mediaReady={!interactionDisabled && currentCard.ready}
           onExclude={() => setChoiceIdentity(`${session.sessionId}:${candidate.targetId}`)}
           onGrade={(result) => { if(!interactionDisabled && currentCard.ready && !choiceOpen)void runtime.grade(result); }}
         />

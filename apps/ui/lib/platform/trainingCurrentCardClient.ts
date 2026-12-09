@@ -72,7 +72,10 @@ async function requestTrainingCardPermit(
   body: object,
   signal?: AbortSignal,
 ): Promise<CurrentTrainingCardPermit> {
-  const payload = await requestCurrentCard(userId, body, signal);
+  return parseTrainingCardPermit(await requestCurrentCard(userId, body, signal));
+}
+
+export function parseTrainingCardPermit(payload: unknown): CurrentTrainingCardPermit {
   if (!payload || typeof payload !== "object")
     throw new Error("current_card_contract_invalid");
   const value = payload as Record<string, unknown>;

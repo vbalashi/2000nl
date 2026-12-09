@@ -7,6 +7,8 @@ import {
   readPendingTrainingGrade,
   readSettledTrainingGrade,
   subscribeToTrainingGradeStorage,
+  trainingGradeTargetKey,
+  type TrainingGradeLane,
   type PendingTrainingGrade,
   type TrainingGradeDelivery,
 } from "@/lib/training/trainingGradeOutbox";
@@ -32,11 +34,13 @@ export function useQueuedTrainingGradeTransition<Advance>({
   userId,
   sessionId,
   enabled,
+  lane = "ordinary",
   onReceipt,
 }: {
   userId: string;
   sessionId?: string | null;
   enabled: boolean;
+  lane?: TrainingGradeLane;
   onReceipt: (receipt: Receipt, advance: Advance | null) => void;
 }) {
   const account = useRef<string | null>(null);
@@ -72,30 +76,30 @@ export function useQueuedTrainingGradeTransition<Advance>({
   }, [onReceipt, sessionId]);
 
   const flush = useCallback(() => {
-    if (account.current === userId) readSettledTrainingGrade(userId).forEach(settle.current);
-    if (!readPendingTrainingGrade(userId)) return;
+    if (account.current === userId) readSettledTrainingGrade(userId, lane).forEach(settle.current);
+    if (!readPendingTrainingGrade(userId, lane)) return;
     void deliverPendingTrainingGrade(userId, result => {
       if (account.current !== userId) return;
       settle.current(result);
       if (result.kind !== "pending") refreshOutbox(value => value + 1);
-    }).catch(() => undefined);
-  }, [userId]);
+    }, lane).catch(() => undefined);
+  }, [lane, userId]);
 
   useEffect(() => {
-    if (!enabled && !readPendingTrainingGrade(userId)) return;
+    if (!enabled && !readPendingTrainingGrade(userId, lane)) return;
     flush();
     const timer = window.setInterval(flush, 3000);
     const unsubscribe = subscribeToTrainingGradeStorage(userId, () => {
       refreshOutbox(value => value + 1);
       flush();
-    });
+    }, lane);
     window.addEventListener("online", flush);
     return () => {
       window.clearInterval(timer);
       unsubscribe();
       window.removeEventListener("online", flush);
     };
-  }, [enabled, flush, sessionId, userId]);
+  }, [enabled, flush, lane, sessionId, userId]);
 
   const queue = useCallback(async ({
     cardKey,
@@ -105,12 +109,12 @@ export function useQueuedTrainingGradeTransition<Advance>({
     createGrade,
   }: QueueGrade<Advance>): Promise<false | true | "queued" | "occupied"> => {
     if (!enabled || !sessionId) return false;
-    const pending = readPendingTrainingGrade(userId);
+    const pending = readPendingTrainingGrade(userId, lane);
     if (pending && pending.request.trainingSessionId !== sessionId) return false;
-    if (readSettledTrainingGrade(userId).some(result => {
+    if (readSettledTrainingGrade(userId, lane).some(result => {
       const { request } = result.grade;
       return result.kind === "accepted" && request.trainingSessionId === sessionId &&
-        `${request.target.entryId}:${request.target.cardTypeId}` === cardKey;
+        trainingGradeTargetKey(request) === cardKey;
     })) {
       flush();
       return "occupied";
@@ -131,7 +135,7 @@ export function useQueuedTrainingGradeTransition<Advance>({
     try {
       const persistence = await persistTrainingGrade(userId, grade);
       if (persistence === "occupied") return "occupied";
-      if (persistence === "unavailable") return pending || readPendingTrainingGrade(userId) ? "occupied" : false;
+      if (persistence === "unavailable") return pending || readPendingTrainingGrade(userId, lane) ? "occupied" : false;
 
       const isActive = account.current === userId;
       const mayAdvance = successor && isActive && successor.isCurrent();
@@ -146,7 +150,7 @@ export function useQueuedTrainingGradeTransition<Advance>({
     } finally {
       saving.current = false;
     }
-  }, [enabled, flush, sessionId, userId]);
+  }, [enabled, flush, lane, sessionId, userId]);
 
   return { queue, resetPresentation };
 }

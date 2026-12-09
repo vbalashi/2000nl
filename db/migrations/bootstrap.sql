@@ -134,3 +134,4 @@
 \i db/migrations/427_learner_group_policies.sql
 \i db/migrations/428_product_analytics_outbox.sql
 \i db/migrations/429_training_one_ahead.sql
+\i db/migrations/432_idiom_training_one_ahead.sql
