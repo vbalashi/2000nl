@@ -12,7 +12,7 @@ import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { getUiMessages, formatUiMessage } from "@/lib/uiMessages";
 import type { ThemePreference } from "@/lib/training/useTrainingPreferences";
 import styles from "./AppFrame.module.css";
-import { useTrainingAssistantSheet } from "./useTrainingAssistantSheet";
+import { useAssistantSheet } from "./useAssistantSheet";
 
 export type AppFrameProps = {
   activeDestination: AppDestination;
@@ -108,7 +108,7 @@ export function AppFrame({
   const panelRef = React.useRef<HTMLDivElement>(null);
   const mainRef = React.useRef<HTMLElement>(null);
   const workspaceRef = React.useRef<HTMLDivElement>(null);
-  const sheetGrip = useTrainingAssistantSheet(workspaceRef, panelRef, trainingAssistant, onCloseAssistant);
+  const sheetGrip = useAssistantSheet(workspaceRef, panelRef, trainingAssistant, onCloseAssistant);
   React.useLayoutEffect(() => {
     panelRef.current?.toggleAttribute("inert", !assistantOpen);
     if (assistantOpen) {
@@ -182,9 +182,9 @@ export function AppFrame({
       data-immersive={immersive ? "true" : undefined}
       data-training-assistant={trainingAssistant || undefined}
       onKeyDown={event => {
-        if (trainingAssistant && assistantOpen && !blockedByOverlay &&
+        if (assistantOpen && !blockedByOverlay &&
             event.key === "Escape" && !event.nativeEvent.isComposing && !event.defaultPrevented &&
-            event.target instanceof Node && !panelRef.current?.contains(event.target)) {
+            event.target instanceof Element && !event.target.closest("dialog[open]") && !panelRef.current?.contains(event.target)) {
           onCloseAssistant?.();
         }
       }}
@@ -205,7 +205,7 @@ export function AppFrame({
           data-training-hotkeys-suspended={assistantOpen || undefined}
           className={`${practiceTheme.theme} ${styles.assistantPane}`}>
           <div className={styles.assistantPaneInner}>
-            {trainingAssistant && <div className={styles.assistantGrip} data-assistant-sheet-grip="" aria-hidden="true" {...sheetGrip}><span /></div>}
+            <div className={styles.assistantGrip} data-assistant-sheet-grip="" aria-hidden="true" {...sheetGrip}><span /></div>
             <div className={styles.assistantPaneBody}>{assistantPanel}</div>
           </div>
         </div>

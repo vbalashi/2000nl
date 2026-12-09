@@ -323,7 +323,11 @@
   border-radius: 9px;
   color: var(--app-frame-ink);
 }
-.assistantLauncher:hover, .assistantLauncher[aria-expanded="true"] { background: var(--app-frame-control-surface); }
+.assistantLauncher:hover { background: var(--app-frame-control-surface); }
+.assistantLauncher[aria-expanded="true"] {
+  background: var(--practice-selected);
+  color: var(--practice-selected-text);
+}
 .assistantLauncher:focus-visible { outline: 2px solid var(--practice-focus); }
 .frame .immersiveAssistant { display: none; }
 .assistantPane {
@@ -345,6 +349,8 @@
   transition-delay: 0ms;
 }
 .assistantPaneInner {
+  display: flex;
+  flex-direction: column;
   width: var(--assistant-width);
   height: 100%;
   border-inline-start: 1px solid var(--app-frame-line);
@@ -353,31 +359,8 @@
   .assistantPaneInner { transform: translateX(36px); transition: transform var(--assistant-duration) var(--assistant-easing); }
   .assistantPane[data-open="true"] > .assistantPaneInner { transform: translateX(0); }
 }
-@media (max-width: 700px) {
-  .assistantLauncher { width: 36px; height: 36px; }
-  .workspace { overflow: clip; }
-  .workspace:has(.assistantPane[data-open="true"]) > .content { isolation: isolate; }
-  .assistantPane {
-    --assistant-width: 100%;
-    position: absolute;
-    inset: 0;
-    z-index: 45;
-    transform: translateX(100%);
-    transition: transform var(--assistant-duration) var(--assistant-easing), visibility 0s linear var(--assistant-duration);
-  }
-  .assistantPane[data-open="true"] { transform: translateX(0); }
-  .assistantPaneInner { border: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .assistantPane { transition: none; }
-}
 @media (max-width: 700px), (max-width: 1024px) and (max-height: 500px) {
   .frame[data-immersive="true"] .immersiveAssistant { display: inline-flex; }
-}
-
-.assistantPaneInner {
-  display: flex;
-  flex-direction: column;
 }
 
 .assistantPaneBody {
@@ -391,29 +374,36 @@
 .frame[data-training-assistant="true"] .header .assistantLauncher { display: none; }
 
 @media (max-width: 700px) {
-  .frame[data-training-assistant="true"] .assistantPane {
+  .assistantLauncher { width: 36px; height: 36px; }
+  .workspace { overflow: clip; }
+  .workspace:has(.assistantPane[data-open="true"]) > .content { isolation: isolate; }
+
+  .assistantPane {
+    --assistant-width: 100%;
     --assistant-duration: 460ms;
     --assistant-easing: cubic-bezier(.32, .72, 0, 1);
+    position: absolute;
+    z-index: 45;
     inset: var(--assistant-sheet-top, 0px) 0 var(--assistant-sheet-bottom, 0px);
     border-radius: 22px 22px 0 0;
     border: 1px solid var(--app-frame-line);
     border-bottom: 0;
     transform: translateY(calc(100% + var(--assistant-sheet-bottom, 0px)));
-    transition-duration: 320ms, 0s;
-    transition-timing-function: ease-in, linear;
-    transition-delay: 0s, 320ms;
+    transition: transform 320ms ease-in, visibility 0s linear 320ms;
   }
 
-  .frame[data-training-assistant="true"] .assistantPane[data-open="true"] {
+  .assistantPane[data-open="true"] {
     transform: translateY(var(--assistant-drag-y, 0px));
     transition-duration: var(--assistant-duration), 0s;
     transition-timing-function: var(--assistant-easing), linear;
     transition-delay: 0s;
   }
 
-  .frame[data-training-assistant="true"] .assistantPane[data-dragging="true"] {
+  .assistantPane[data-dragging="true"] {
     transition: none;
   }
+
+  .assistantPaneInner { border: 0; }
 
   .assistantGrip {
     display: grid;
@@ -432,9 +422,8 @@
     background: var(--practice-text-muted);
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .frame[data-training-assistant="true"] .assistantPane {
-      transition-property: none;
-    }
-  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistantPane { transition: none; }
 }

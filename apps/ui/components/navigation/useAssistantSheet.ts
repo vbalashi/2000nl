@@ -1,10 +1,10 @@
 import React from "react";
 
-/** Keep the sheet below the session chrome and above the mobile keyboard. */
-export function useTrainingAssistantSheet(
+/** Anchor the sheet inside the workspace, below session chrome when present. */
+export function useAssistantSheet(
   workspaceRef: React.RefObject<HTMLDivElement>,
   panelRef: React.RefObject<HTMLDivElement>,
-  enabled: boolean,
+  trainingAssistant: boolean,
   onDismiss?: () => void,
 ) {
   const gesture = React.useRef<{ pointerId: number; startY: number }>();
@@ -12,19 +12,18 @@ export function useTrainingAssistantSheet(
   React.useLayoutEffect(() => {
     const workspace = workspaceRef.current;
     const panel = panelRef.current;
-    if (!enabled || !workspace || !panel) return;
-    const header = workspace.querySelector("[data-training-session-header]");
-    if (!header) return;
+    if (!workspace || !panel) return;
+    const sessionHeader = trainingAssistant ? workspace.querySelector("[data-training-session-header]") : null;
     const viewport = window.visualViewport;
     const update = () => {
       const area = workspace.getBoundingClientRect();
-      const top = header.getBoundingClientRect().bottom - area.top;
+      const top = sessionHeader ? sessionHeader.getBoundingClientRect().bottom - area.top : 0;
       panel.style.setProperty("--assistant-sheet-top", `${Math.max(0, top)}px`);
       const bottom = viewport?.scale === 1 ? area.bottom - viewport.height - viewport.offsetTop : 0;
       panel.style.setProperty("--assistant-sheet-bottom", `${Math.max(0, bottom)}px`);
     };
     const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update);
-    observer?.observe(header);
+    if (sessionHeader) observer?.observe(sessionHeader);
     observer?.observe(workspace);
     viewport?.addEventListener("resize", update);
     viewport?.addEventListener("scroll", update);
@@ -36,7 +35,7 @@ export function useTrainingAssistantSheet(
       panel.style.removeProperty("--assistant-sheet-top");
       panel.style.removeProperty("--assistant-sheet-bottom");
     };
-  }, [enabled, panelRef, workspaceRef]);
+  }, [trainingAssistant, panelRef, workspaceRef]);
 
   function finish(event: React.PointerEvent, cancelled: boolean) {
     const drag = gesture.current;
