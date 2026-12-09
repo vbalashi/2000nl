@@ -21,12 +21,18 @@ test('phone-width finite plans preserve one dot per card and advance the thread 
     const marks=Array.from(el.querySelectorAll('span')).slice(0,-1);
     const activeMarks=marks.filter(mark=>Number(getComputedStyle(mark).opacity)>.3);
     const centers=marks.map(mark=>{const r=mark.getBoundingClientRect();return r.x+r.width/2});
-    return {count:marks.length,active:activeMarks.length,runner:el.querySelectorAll('span')[marks.length].getBoundingClientRect().x,activeX:activeMarks.at(-1)?.getBoundingClientRect().x,thread:el.querySelector('polyline')?.getAttribute('points')?.split(' ').length,minGap:Math.min(...centers.slice(1).map((x,i)=>x-centers[i]))};
+    const runner=el.querySelectorAll('span')[marks.length].getBoundingClientRect();
+    return {
+     count:marks.length,active:activeMarks.length,runner:runner.x,runnerCenter:runner.x+runner.width/2,
+     activeX:activeMarks.at(-1)?.getBoundingClientRect().x,
+     threadEnd:el.querySelector('line')?.getBoundingClientRect().right,
+     minGap:Math.min(...centers.slice(1).map((x,i)=>x-centers[i])),
+    };
    });
    expect(geometry.count).toBe(total);
    expect(geometry.active).toBe(completed + 1);
    expect(geometry.runner).toBeCloseTo(geometry.activeX!, 1);
-   expect(geometry.thread).toBe(completed + 1);
+   expect(geometry.threadEnd).toBeCloseTo(geometry.runnerCenter,1);
    expect(geometry.minGap).toBeGreaterThan(3);
   }
   if(completed===6)await page.getByRole('button',{name:'Следующая карточка',exact:true}).click();

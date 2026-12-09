@@ -1,7 +1,7 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { TrainingSessionState } from "@/components/training/v2/TrainingSessionState";
+import { TrainingCardLoadingState, TrainingLoadingClockProvider, TrainingSessionState, useTrainingCardLoadingDelay } from "@/components/training/v2/TrainingSessionState";
 import { TrainingSessionNotice, TrainingSessionSurface } from "@/components/training/v2/TrainingSessionSurface";
 import { formatUiCount, getUiMessages } from "@/lib/uiMessages";
 
@@ -18,6 +18,44 @@ test("loading does not expose a premature return action or heading", () => {
   render(<TrainingSessionState loading title="Preparing" />);
   expect(screen.getByRole("status")).toHaveTextContent("Preparing");
   expect(screen.queryByRole("heading")).toBeNull(); expect(screen.queryByRole("button")).toBeNull();
+});
+test("card transitions only announce loading after half a second", () => {
+  vi.useFakeTimers();
+  try {
+    const fast = render(<TrainingCardLoadingState title="Loading the next card" />);
+    act(() => vi.advanceTimersByTime(499));
+    expect(screen.queryByTestId("loading-indicator")).toBeNull();
+    fast.unmount();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.queryByRole("status")).toBeNull();
+    render(<TrainingCardLoadingState title="Loading the next card" />);
+    act(() => vi.advanceTimersByTime(500));
+    expect(screen.getByRole("status")).toHaveTextContent("Loading the next card");
+    expect(screen.getByTestId("loading-indicator")).toBeInTheDocument();
+  } finally { vi.useRealTimers(); }
+});
+test("keeps the existing indicator across remount and fades in again on a later wait", () => {
+  function Card({ busy }: { busy: boolean }) {
+    const { visible, continuing } = useTrainingCardLoadingDelay(busy);
+    return visible ? <TrainingSessionState loading continuingLoading={continuing} title="Preparing" /> : null;
+  }
+  const view = (card: string, busy: boolean) => <TrainingLoadingClockProvider>
+    <Card key={card} busy={busy} />
+  </TrainingLoadingClockProvider>;
+  vi.useFakeTimers();
+  try {
+    const { rerender } = render(view("A", true));
+    act(() => vi.advanceTimersByTime(500));
+    expect(screen.getByTestId("training-session-state")).not.toHaveAttribute("data-loading-continuation");
+    rerender(view("B", true));
+    expect(screen.getByTestId("training-session-state")).toHaveAttribute("data-loading-continuation");
+    rerender(view("B", false));
+    rerender(view("B", true));
+    act(() => vi.advanceTimersByTime(499));
+    expect(screen.queryByTestId("loading-indicator")).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByTestId("training-session-state")).not.toHaveAttribute("data-loading-continuation");
+  } finally { vi.useRealTimers(); }
 });
 test("approved error retry respects the owner's busy guard", () => {
   const retry=vi.fn();

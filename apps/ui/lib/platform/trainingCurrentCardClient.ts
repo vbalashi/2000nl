@@ -51,11 +51,28 @@ export async function acknowledgeCurrentTrainingCard(
   target: CurrentTrainingCardTarget,
   signal?: AbortSignal,
 ): Promise<CurrentTrainingCardPermit> {
-  const payload = await requestCurrentCard(
-    userId,
-    { operation: "acknowledge", ...target },
-    signal,
-  );
+  return requestTrainingCardPermit(userId, { operation: "acknowledge", ...target }, signal);
+}
+
+export function reserveNextTrainingCard(userId: string, target: CurrentTrainingCardTarget, signal?: AbortSignal) {
+  return requestTrainingCardPermit(userId, { operation: "reserve-next", ...target }, signal);
+}
+
+export function promoteNextTrainingCard(
+  userId: string,
+  target: CurrentTrainingCardTarget,
+  permitId: string,
+  signal?: AbortSignal,
+) {
+  return requestTrainingCardPermit(userId, { operation: "promote-next", ...target, permitId }, signal);
+}
+
+async function requestTrainingCardPermit(
+  userId: string,
+  body: object,
+  signal?: AbortSignal,
+): Promise<CurrentTrainingCardPermit> {
+  const payload = await requestCurrentCard(userId, body, signal);
   if (!payload || typeof payload !== "object")
     throw new Error("current_card_contract_invalid");
   const value = payload as Record<string, unknown>;

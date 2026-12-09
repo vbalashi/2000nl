@@ -42,6 +42,7 @@ export function TrainingSessionV2Layout({
   notice,
   readySurface,
   authorityRefreshing = false,
+  animateContentArrival = false,
   approvedPresentation = false,
   children,
 }: {
@@ -52,11 +53,13 @@ export function TrainingSessionV2Layout({
   notice?: React.ReactNode;
   readySurface?: TrainingSessionReadySurface;
   authorityRefreshing?: boolean;
+  animateContentArrival?: boolean;
   approvedPresentation?: boolean;
   children: React.ReactNode;
 }) {
   const showFooter = phase !== "failure" && !approvedPresentation;
   const interaction = phase === "ready" ? readySurface : undefined;
+  const arrivalClass = animateContentArrival && phase !== "loading" ? styles.contentArrival : "";
   const body = (
       <div data-training-session-main={contentOnly || undefined} data-training-session-phase={phase} data-authority-refreshing={authorityRefreshing || undefined}
         className="flex min-h-0 flex-1 flex-col">
@@ -78,7 +81,7 @@ export function TrainingSessionV2Layout({
               <div
                 ref={interaction?.ref}
                 data-testid="training-card-swipe-wrapper"
-                className={`relative h-full min-h-0 overflow-hidden ${interaction?.className ?? ""}`}
+                className={`relative h-full min-h-0 overflow-hidden ${interaction?.className ?? ""} ${arrivalClass}`}
                 style={interaction?.style}
                 onTouchStart={interaction?.onTouchStart}
                 onTouchMove={interaction?.onTouchMove}
