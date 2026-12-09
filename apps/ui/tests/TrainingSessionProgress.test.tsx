@@ -36,9 +36,9 @@ test('dots land on a mark instead of stopping partway through a jump',()=>{
  expect(marks.some(mark=>mark.style.left===runner.style.left && mark.style.top===runner.style.top)).toBe(true);
 });
 
-test('completed dots are joined by a subtle thread',()=>{
+test('the straight thread ends at the current dot',()=>{
  const {container}=render(<TrainingSessionProgress presentation={planned} language="en" variant="dots"/>);
- expect(container.querySelector('polyline')?.getAttribute('points')?.split(' ')).toHaveLength(8);
+ expect(Number(container.querySelector('line')?.getAttribute('x2'))).toBeCloseTo(7 * 314 / 14);
 });
 
 test.each(['dots','wave'] as const)('%s highlights the destination only when the bead arrives', variant => {
@@ -69,7 +69,9 @@ test.each(['dots','wave'] as const)('%s highlights the destination only when the
   expect(origin.style.opacity).toBe('0.48');
   expect(destination.style.opacity).toBe('0.15');
   if (variant === 'dots') {
-   expect(container.querySelector('polyline')?.getAttribute('points')?.split(' ')).toHaveLength(15);
+   const threadEnd = Number(container.querySelector('line')?.getAttribute('x2'));
+   expect(threadEnd).toBeCloseTo(parseFloat(bead.style.left) * 314 / 100);
+   expect(threadEnd).toBeGreaterThan(parseFloat(origin.style.left) * 314 / 100);
   }
 
   act(() => frame(620));
@@ -88,7 +90,7 @@ test.each([4,6])('twenty-card plan has one dot per card and %i completed marks',
  const marks=Array.from(container.querySelectorAll('span')).slice(0,-1);
  expect(marks).toHaveLength(20);
  expect(marks.filter(mark=>mark.style.opacity==='0.48')).toHaveLength(completed + 1);
- expect(container.querySelector('polyline')?.getAttribute('points')?.split(' ')).toHaveLength(completed + 1);
+ expect(Number(container.querySelector('line')?.getAttribute('x2'))).toBeCloseTo(completed * 314 / 19);
  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow',String(completed));
 });
 

@@ -65,7 +65,11 @@ export function TrainingSessionProgress({ presentation, language, variant }: {
       <path d={wave} fill="none" stroke="currentColor" strokeOpacity=".312" strokeWidth="1.4" pathLength="1" strokeDasharray={`${waveX / 314} 1`} vectorEffect="non-scaling-stroke" />
     </svg> : null}
     {line ? <svg viewBox="0 0 314 11" preserveAspectRatio="none" aria-hidden="true" className={styles.progressThread}><path d="M0 8 H314" fill="none" stroke="currentColor" strokeOpacity=".15" strokeWidth="1" vectorEffect="non-scaling-stroke" /><path d="M0 8 H314" fill="none" stroke="currentColor" strokeOpacity=".35" strokeWidth="1" pathLength="1" strokeDasharray={`${position} 1`} vectorEffect="non-scaling-stroke" /></svg> : null}
-    {variant === "dots" && !line && reachedMarks >= 2 ? <svg viewBox="0 0 314 11" preserveAspectRatio="none" aria-hidden="true" className={styles.progressThread}><polyline points={Array.from({length: Math.min(count, reachedMarks)}, (_, i) => `${dotX(i)},8`).join(" ")} fill="none" stroke="currentColor" strokeOpacity=".22" strokeWidth="1" vectorEffect="non-scaling-stroke" /></svg> : null}
+    {variant === "dots" && exactDots && count > 1 && x > 0 ? (
+      <svg viewBox="0 0 314 11" preserveAspectRatio="none" aria-hidden="true" className={styles.progressThread}>
+        <line x1="0" y1="8" x2={x} y2="8" stroke="currentColor" strokeOpacity=".22" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+      </svg>
+    ) : null}
     {exactDots ? Array.from({length: count}, (_, i) => <span aria-hidden="true" data-progress-mark="" key={i} className={styles.progressDot} style={{left:`${variant === "wave" ? waveLeft(dotX(i)) : dotX(i)/314*100}%`,top:variant === "wave" ? waveY(dotX(i)) : 8,opacity:i<reachedMarks?.48:.15}} />) : null}
     <span aria-hidden="true" className={styles.progressDot} style={{
       left:`${variant === "wave" ? waveLeft(waveX) : line ? position*100 : x/314*100}%`,
