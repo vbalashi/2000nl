@@ -10,6 +10,7 @@ import { Tooltip } from "@/components/Tooltip";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { searchRecoveryCopy } from "@/components/training/wordlist/searchRecoveryCopy";
 import styles from "./AppFrame.module.css";
+import practiceTheme from "@/components/practice/ui/practiceTheme.module.css";
 import type { ThemePreference } from "@/lib/training/useTrainingPreferences";
 
 const copy = localizedSection("utilityNavigation") satisfies Record<OnboardingLanguage, Record<string, string>>;
@@ -37,7 +38,8 @@ export function AssistantLauncher({ language, disabled, immersive = false }: {
   if (!assistant) return null;
   const label = searchRecoveryCopy(language).chat;
   const button = (
-    <button type="button" className={immersive ? styles.immersiveAssistant : styles.assistantLauncher}
+    <button type="button" className={immersive ? styles.immersiveAssistant : `${practiceTheme.theme} ${styles.assistantLauncher}`}
+      data-colour-mode={immersive ? undefined : "app"}
       data-global-assistant="" data-tour="global-assistant" aria-label={label}
       aria-expanded={assistant.open} aria-controls={assistant.open ? "global-assistant-panel" : undefined}
       disabled={disabled} onClick={event => assistant.toggle(event.currentTarget)}>
