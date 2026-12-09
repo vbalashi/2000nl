@@ -678,6 +678,16 @@
       "sha256": "4988eecd8428476c0f5414f21e3ff1a090ee2b6b3fa0a6f51446aca5b9982eaa"
     },
     {
+      "migrationId": 430,
+      "file": "db/migrations/430_dictionary_visibility_metadata.sql",
+      "sha256": "3614b02abe2e046ea2e857e33bcbdd45d5edc21af97c74e4d956fa415d296e60"
+    },
+    {
+      "migrationId": 431,
+      "file": "db/migrations/431_admin_dictionary_metadata.sql",
+      "sha256": "ec437b87e92799122fb60caff36a6e3236f85c2943341c3b53247ba40264ee6e"
+    },
+    {
       "migrationId": 432,
       "file": "db/migrations/432_idiom_training_one_ahead.sql",
       "sha256": "cd0c0b477a9386349efb1293062f38915862f6ad66d934325f38107bdb3e5c5f"
