@@ -384,6 +384,10 @@ function actionError(error: unknown): PlatformV2ActionOperationResult {
   if (message.includes("platform_action_idempotency_conflict")) {
     return { payload: { error: "idempotency_conflict" }, status: 409 };
   }
+  if (message.includes("training_session_member_not_available") ||
+      message.includes("training_session_action_binding_conflict")) {
+    return { payload: { error: "training_session_member_not_available" }, status: 409 };
+  }
   if (message.includes("platform_card_state_conflict")) {
     return { payload: { error: "state_conflict" }, status: 409 };
   }

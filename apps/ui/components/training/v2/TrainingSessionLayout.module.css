@@ -269,10 +269,10 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .contentArrival {
-    animation: training-card-arrival 160ms ease-out backwards;
+    animation: training-card-arrival 180ms ease-out backwards;
   }
 }
 @keyframes training-card-arrival {
-  from { opacity: 0.6; }
+  from { opacity: 0.7; }
   to { opacity: 1; }
 }

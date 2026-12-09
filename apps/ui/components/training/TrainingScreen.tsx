@@ -2720,7 +2720,8 @@ function TrainingScreenContent({
               (trainingTodaySetupEnabled && !trainingSessionId) ||
               returnedToTraining
             }
-            focusOnPresentation={isSubsequentSessionCard}
+            focusOnPresentation={isSubsequentSessionCard || Boolean(reservedPresentation)}
+            queuedGradeWaiting={recoveringQueuedGrade}
             onPlayResolvedAudio={(url, label) => playAudio(url, label)}
             onOpenDetails={handleShowCurrentWordDetails} onCurrentCardContextChange={handleCurrentCardContextChange}
             reservedPresentation={reservedPresentation}

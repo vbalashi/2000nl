@@ -233,6 +233,8 @@ const fetchEntry=async(c:PoolClient,id:string)=>(await c.query("select fetch_dic
         "select acknowledge_current_training_card_v1($1,$2,$3,'word-to-definition',1,'untracked') permit",
         [f.viewer, run, first])).rows[0].permit;
       const future = await reserve(next);
+      const renewed = await reserve(next);
+      expect(renewed.permitId).toBe(future.permitId);
       const promote = async () => (await c.query(
         "select promote_next_training_card_v1($1,$2,$3,'word-to-definition',1,'untracked',$4) permit",
         [f.viewer, run, next, future.permitId])).rows[0].permit;
@@ -263,8 +265,8 @@ const fetchEntry=async(c:PoolClient,id:string)=>(await c.query("select fetch_dic
       }
       await user(c, f.viewer);
       await c.query("set local role authenticated");
-      expect(await promote()).toEqual(future);
-      expect(await promote()).toEqual(future);
+      expect(await promote()).toEqual(renewed);
+      expect(await promote()).toEqual(renewed);
       expect((await read(future.permitId)).items.map((item: { id: string }) => item.id)).toEqual([next]);
       expect(await fetchEntry(c, next)).toBeNull();
       await c.query("set local role service_role");

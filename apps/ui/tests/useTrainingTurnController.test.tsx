@@ -28,7 +28,8 @@ const prepared = vi.hoisted(() => ({
 const outbox = vi.hoisted(() => ({ read: vi.fn(), persist: vi.fn(), deliver: vi.fn() }));
 vi.mock("@/lib/training/trainingGradeOutbox", () => ({
   readPendingTrainingGrade: outbox.read,
-  readSettledTrainingGrade: () => null,
+  readSettledTrainingGrade: () => [],
+  hasPendingTrainingGrade: () => false,
   subscribeToTrainingGradeStorage: () => () => undefined,
   persistTrainingGrade: outbox.persist,
   deliverPendingTrainingGrade: outbox.deliver,
@@ -227,7 +228,7 @@ describe("useTrainingTurnController transition matrix", () => {
     prepared.peek.mockReturnValue({ word: word2, reserved });
     outbox.persist.mockImplementation((_user, grade) => saved.promise.then(ok => {
       if (ok) outbox.read.mockReturnValue(grade);
-      return ok;
+      return ok ? "saved" : "unavailable";
     }));
     outbox.deliver.mockImplementation(async (_user, settle) => {
       await committed.promise;
@@ -236,7 +237,7 @@ describe("useTrainingTurnController transition matrix", () => {
       settle({ kind: "accepted", grade });
     });
     const controller = renderController({ enableOneAhead: true, trainingSessionId: "run", onSessionCardAccepted: record });
-    let click!: Promise<boolean>;
+    let click!: ReturnType<typeof controller.result.current.queueProgressAction>;
     act(() => {
       click = controller.result.current.queueProgressAction({
         actionId: "review-card", elementId: "review", messageKey: "senseCard.training.good",

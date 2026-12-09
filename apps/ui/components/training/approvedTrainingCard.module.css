@@ -195,7 +195,7 @@
   text-align: center;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .state[data-state="loading"] .stateContent {
+  .state[data-state="loading"]:not([data-loading-continuation]) .stateContent {
     animation: training-loading-appear 160ms ease-out both;
   }
 }

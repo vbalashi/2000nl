@@ -58,6 +58,7 @@ DECLARE
   author uuid;
   revision text;
   reservation private.training_current_card_permits;
+  previous_id uuid;
 BEGIN
   generation := private.require_active_training_session_v1(p_user_id, p_session_id);
   SELECT LEAST(s.expires_at, issued_at + interval '2 minutes') INTO expires_at
@@ -85,6 +86,13 @@ BEGIN
     ) first ON first.entry_id=(p.permit).entry_id AND first.card_type_id=(p.permit).card_type_id
     WHERE p.user_id=p_user_id AND (p.permit).session_id=p_session_id
       AND (p.permit).run_generation=generation AND (p.permit).expires_at>issued_at
+      AND NOT EXISTS (
+        SELECT 1 FROM private.training_current_card_permits current_card
+        WHERE current_card.user_id=p_user_id AND current_card.session_id=p_session_id
+          AND current_card.run_generation=generation AND current_card.entry_id=first.entry_id
+          AND current_card.card_type_id=first.card_type_id
+          AND private.current_training_permit_valid_v1(current_card)
+      )
   ) THEN
     RAISE EXCEPTION 'current_training_reservation_pending' USING ERRCODE='42501';
   END IF;
@@ -107,8 +115,16 @@ BEGIN
   WHERE d.id=source.dictionary_id AND d.kind='user' AND source.management_kind='user'
     AND d.owner_user_id IS DISTINCT FROM p_user_id;
 
+  -- Keep the live ID during renewal so a click can use the prior HTTP response
+  -- even while the renewed expiry is still in flight.
+  SELECT (p.permit).permit_id INTO previous_id FROM private.training_next_card_permits p
+  WHERE p.user_id=p_user_id AND (p.permit).session_id=p_session_id
+    AND (p.permit).run_generation=generation AND (p.permit).entry_id=p_entry_id
+    AND (p.permit).card_type_id=p_card_type_id AND (p.permit).content_version=p_content_version
+    AND (p.permit).state_revision=p_state_revision AND (p.permit).expires_at>issued_at
+    AND (p.permit).shared_author_user_id IS NOT DISTINCT FROM author;
   reservation.user_id := p_user_id;
-  reservation.permit_id := gen_random_uuid();
+  reservation.permit_id := COALESCE(previous_id,gen_random_uuid());
   reservation.session_id := p_session_id;
   reservation.run_generation := generation;
   reservation.entry_id := p_entry_id;
@@ -137,6 +153,8 @@ DECLARE
   reservation private.training_current_card_permits;
   expected public.training_session_members%ROWTYPE;
   already_current boolean;
+  access_ok boolean;
+  free_material uuid;
 BEGIN
   generation := private.require_active_training_session_v1(p_user_id, p_session_id);
   -- Replays after an ambiguous response reuse the promoted permit.
@@ -164,10 +182,21 @@ BEGIN
     OR private.current_training_permit_valid_v1(reservation) IS NOT TRUE THEN
     RAISE EXCEPTION 'current_training_card_unavailable' USING ERRCODE='42501';
   END IF;
-  -- Keep the short original deadline if access has been revoked. A still
-  -- accessible card gets the same display lifetime as an ordinary ACK.
-  IF NOT already_current AND private.next_training_card_has_access_v1(p_user_id,p_entry_id)
-      AND EXISTS (SELECT 1 FROM public.word_entries e WHERE e.id=p_entry_id AND e.archived_at IS NULL) THEN
+  access_ok := private.next_training_card_has_access_v1(p_user_id,p_entry_id);
+  IF access_ok IS NOT TRUE THEN
+    free_material := private.free_training_collection_v1(p_user_id);
+    -- Grace is only for the last shared read path disappearing while the
+    -- unarchived source and the learner's training entitlement are unchanged.
+    IF reservation.shared_author_user_id IS NULL
+      OR private.can_read_shared_author_entry_v1(p_user_id,p_entry_id)
+      OR NOT EXISTS (SELECT 1 FROM public.word_entries e WHERE e.id=p_entry_id AND e.archived_at IS NULL)
+      OR (free_material IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM private.free_training_entries_v1(p_user_id,free_material,p_entry_id)
+      )) THEN
+      RAISE EXCEPTION 'current_training_card_unavailable' USING ERRCODE='42501';
+    END IF;
+  END IF;
+  IF NOT already_current AND access_ok THEN
     SELECT LEAST(s.expires_at, private.training_reference_now_v1() + interval '30 minutes')
     INTO reservation.expires_at FROM public.training_sessions s WHERE s.id=p_session_id;
   END IF;

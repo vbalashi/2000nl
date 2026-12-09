@@ -14,6 +14,8 @@ import {
   type TrainingSessionReadySurface,
 } from "./TrainingSessionV2Layout";
 
+import { TrainingLoadingClockProvider } from "./TrainingSessionState";
+
 export type TrainingSessionNoticeInput =
   | {
       kind: "error";
@@ -60,12 +62,12 @@ export function TrainingSessionFrame({chrome, children}: {
   chrome?: TrainingSessionChromeProps | null;
   children: React.ReactNode;
 }) {
-  if (!chrome) return <>{children}</>;
+  if (!chrome) return <TrainingLoadingClockProvider>{children}</TrainingLoadingClockProvider>;
   return <SessionFrameContext.Provider value={true}>
     <div className={`${styles.main} ${styles.mainApproved}`}>
       <section className={styles.stack}>
         <TrainingSessionChrome {...chrome} approvedPresentation />
-        {children}
+        <TrainingLoadingClockProvider>{children}</TrainingLoadingClockProvider>
       </section>
     </div>
   </SessionFrameContext.Provider>;

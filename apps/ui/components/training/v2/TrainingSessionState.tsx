@@ -4,20 +4,44 @@ import { FailureIcon } from "@/components/system/FailureIcon";
 import { LoadingIndicator } from "@/components/system/LoadingIndicator";
 import approved from "../approvedTrainingCard.module.css";
 
+type LoadingClock = { startedAt: number; shown: boolean };
+const TrainingLoadingClockContext = React.createContext<React.MutableRefObject<LoadingClock | null> | null>(null);
+
+export function TrainingLoadingClockProvider({ children }: { children: React.ReactNode }) {
+  const clock = React.useRef<LoadingClock | null>(null);
+  return <TrainingLoadingClockContext.Provider value={clock}>{children}</TrainingLoadingClockContext.Provider>;
+}
+
 export function useTrainingCardLoadingDelay(loading: boolean) {
+  const localClock = React.useRef<LoadingClock | null>(null);
+  const clock = React.useContext(TrainingLoadingClockContext) ?? localClock;
   const [visible, setVisible] = React.useState(false);
+  const [continuing] = React.useState(() => clock.current?.shown === true);
   React.useEffect(() => {
     setVisible(false);
-    if (!loading) return;
-    const timer = window.setTimeout(() => setVisible(true), 500);
+    if (!loading) {
+      clock.current = null;
+      return;
+    }
+    const waiting = clock.current ??= { startedAt: Date.now(), shown: false };
+    const remaining = Math.max(0, 500 - (Date.now() - waiting.startedAt));
+    const show = () => {
+      waiting.shown = true;
+      setVisible(true);
+    };
+    if (remaining === 0) {
+      show();
+      return;
+    }
+    const timer = window.setTimeout(show, remaining);
     return () => window.clearTimeout(timer);
-  }, [loading]);
-  return loading && visible;
+  }, [clock, loading]);
+  return { visible: loading && (visible || clock.current?.shown === true), continuing };
 }
 
 export function TrainingCardLoadingState({ title }: { title: string }) {
-  const visible = useTrainingCardLoadingDelay(true);
-  return visible ? <TrainingSessionState loading title={title} /> : null;
+  const { visible, continuing } = useTrainingCardLoadingDelay(true);
+  return visible ? <TrainingSessionState loading continuingLoading={continuing} title={title} /> : null;
 }
 
 /** State presentation only; session termination and navigation stay with the owner. */
@@ -25,6 +49,7 @@ export function TrainingSessionState({
   title,
   detail,
   loading = false,
+  continuingLoading = false,
   action,
   secondaryAction,
   tertiaryAction,
@@ -35,6 +60,7 @@ export function TrainingSessionState({
   title: string;
   detail?: string;
   loading?: boolean;
+  continuingLoading?: boolean;
   action?: { label: string; onClick: () => void; disabled?: boolean };
   secondaryAction?: { label: string; onClick: () => void; disabled?: boolean };
   tertiaryAction?: { label: string; onClick: () => void; disabled?: boolean };
@@ -43,7 +69,7 @@ export function TrainingSessionState({
   failure?: boolean;
 }) {
   return (
-    <section className={approved.state} data-testid="training-session-state" data-state={loading ? "loading" : "terminal"} aria-busy={loading || undefined}>
+    <section className={approved.state} data-testid="training-session-state" data-state={loading ? "loading" : "terminal"} data-loading-continuation={continuingLoading || undefined} aria-busy={loading || undefined}>
       <div className={approved.stateReading} role="region" aria-label={title} tabIndex={0}>
         <div className={`${approved.stateContent} ${failure ? approved.failureContent : ""}`} role={announcement}>
           {loading ? <LoadingIndicator /> : failure ? <FailureIcon className={approved.failureIcon} /> : null}

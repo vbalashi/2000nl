@@ -7,7 +7,7 @@ import {clearPlatformNoteMaterial} from "@/lib/platform/noteMaterialPresentation
 import { useCurrentTrainingCard, usePresentedTrainingCard, type PresentedTrainingCard } from "./useCurrentTrainingCard";
 import { readCurrentTrainingCard, type CurrentTrainingCardContext } from "@/lib/platform/trainingCurrentCardClient";
 import { useWordContextPrompt } from "./useWordContextPrompt";
-import { TrainingCardLoadingState, TrainingSessionState, useTrainingCardLoadingDelay } from "./TrainingSessionState";
+import { TrainingSessionState, useTrainingCardLoadingDelay } from "./TrainingSessionState";
 import { getUiMessages } from "@/lib/uiMessages";
 import { TrainingKnownChoice } from "./TrainingKnownChoice";
 import { useTrainingExclusion } from "./useTrainingExclusion";
@@ -92,10 +92,11 @@ type Props = {
   sessionNotice?: TrainingSessionNoticeInput | null;
   interactionDisabled?: boolean;
   authorityRefreshing?: boolean;
+  queuedGradeWaiting?: boolean;
   reservedPresentation?: ReservedTrainingPresentation | null;
   onReservedCardUnavailable?: () => void;
   onReservedCardAcknowledged?: (permitId: string) => void;
-  onQueueProgressAction?: (capability: PlatformV2TrainingActionCapability, transitionId: string) => Promise<boolean>;
+  onQueueProgressAction?: (capability: PlatformV2TrainingActionCapability, transitionId: string) => Promise<false | true | "queued" | "occupied">;
   focusOnPresentation?: boolean;
   onPlayResolvedAudio?: (url: string, label: string) => void | Promise<boolean>;
   onCurrentCardContextChange?: (value: PresentedTrainingCard | null) => void;
@@ -164,6 +165,7 @@ export function TrainingSenseCardV2Session({
   sessionNotice,
   interactionDisabled = false,
   authorityRefreshing = false,
+  queuedGradeWaiting = false,
   reservedPresentation,
   onReservedCardUnavailable,
   onReservedCardAcknowledged,
@@ -223,7 +225,6 @@ export function TrainingSenseCardV2Session({
     translationTargetLanguageCode, word.id, wordInContext]);
   const [busy, setBusy] = React.useState(false);
   const [waitingForNext, setWaitingForNext] = React.useState(false);
-  const showSlowTransition = useTrainingCardLoadingDelay(waitingForNext);
   const [acceptedActionRecoveryPending, setAcceptedActionRecoveryPending] =
     React.useState(false);
   const [knownChoiceDockHeight,setKnownChoiceDockHeight]=React.useState(76);
@@ -452,6 +453,8 @@ export function TrainingSenseCardV2Session({
   }, [currentCard.context, lookupInput]);
   const sessionState: TrainingV2SessionState = contentState === "ready" && !currentCard.displayReady
     ? currentCard.failed ? "lookup-http-error" : "loading" : contentState;
+  const { visible: showSlowTransition, continuing: continuingLoader } =
+    useTrainingCardLoadingDelay(sessionState === "loading" || waitingForNext || queuedGradeWaiting);
   useCardLoadDiagnostics(JSON.stringify([cacheOwnerId, word.id, mode, nextTransitionId]),
     !presentationActive ? "inactive" : sessionState === "loading" ? "loading" : sessionState === "ready" ? "ready" : "failed");
   const translationPreparing = useTrainingAnswerTranslationPreparation({
@@ -541,7 +544,6 @@ export function TrainingSenseCardV2Session({
         return "accepted";
       }
       if (!isPlatformV2TrainingActionCapability(capability)) return "rejected";
-      if (!currentCard.ready && (!await currentCard.waitForAuthority() || !actionIsCurrent())) return "rejected";
       if (capability.actionId === "start-learning" || capability.actionId === "review-card") {
         progressTransitionId = progressCallbacks.current.nextTransitionId ?? createTrainingTransitionId();
         beginTrainingUserTransition(
@@ -549,13 +551,17 @@ export function TrainingSenseCardV2Session({
           capability.actionId === "start-learning" ? "learn" : "review",
         );
       }
-      if (progressTransitionId && progressCallbacks.current.onQueueProgressAction &&
-          await progressCallbacks.current.onQueueProgressAction(capability, progressTransitionId)) {
-        rememberPendingKnownUndo(null);
-        progressCompletion = null;
-        return "accepted-next-presented";
+      if (progressTransitionId && progressCallbacks.current.onQueueProgressAction) {
+        const queued = await progressCallbacks.current.onQueueProgressAction(capability, progressTransitionId);
+        if (queued === "occupied") return "rejected";
+        if (queued) {
+          rememberPendingKnownUndo(null);
+          progressCompletion = null;
+          return queued === true ? "accepted-next-presented" : "accepted";
+        }
       }
-      if (!actionIsCurrent()) return "rejected";
+      if (!actionIsCurrent() ||
+          !currentCard.ready && (!await currentCard.waitForAuthority() || !actionIsCurrent())) return "rejected";
       if (wordInContext && contextHintWriteRef.current &&
           (capability.actionId === "start-learning" || capability.actionId === "review-card" || capability.actionId === "mark-known")) {
         await contextHintWriteRef.current;
@@ -849,14 +855,15 @@ export function TrainingSenseCardV2Session({
 
   if (showSlowTransition && sessionState === "ready") {
     return renderLayout(
-      <TrainingSessionState loading title={platformV2Message(interfaceLanguage, "senseCard.training.loading")} />,
+      <TrainingSessionState loading continuingLoading={continuingLoader} title={platformV2Message(interfaceLanguage, "senseCard.training.loading")} />,
     );
   }
 
   if (sessionState === "loading") {
     return renderLayout(
       <div className="h-full min-h-0" data-testid="training-v2-loading" data-training-renderer="v2" data-training-v2-state="loading">
-        <TrainingCardLoadingState title={platformV2Message(interfaceLanguage, "senseCard.training.loading")} />
+        {showSlowTransition ? <TrainingSessionState loading continuingLoading={continuingLoader}
+          title={platformV2Message(interfaceLanguage, "senseCard.training.loading")} /> : null}
       </div>,
     );
   }
