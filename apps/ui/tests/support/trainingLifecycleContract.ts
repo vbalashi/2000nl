@@ -86,3 +86,62 @@ export function trainingLifecyclePresentationContract(family: string, prepare: (
     });
   });
 }
+
+export function exerciseTransitionLoadingContract<Candidate extends { targetId: string; targetKey: string; ordinal: number }>(
+  family: string,
+  prepare: () => { view: () => ReactElement; next: Mock; acknowledge: Mock; action: Mock; candidate: Candidate },
+) {
+  describe(`${family}: post-grade loading indicator`, () => {
+    test.each([100, 500])("uses a single deadline across selection and display acknowledgement (%i ms)", async (duration) => {
+      vi.stubEnv("NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED", "true");
+      try {
+        const { view, next, acknowledge, action, candidate } = prepare();
+        const permit = { permitId: "permit", expiresAt: new Date(Date.now() + 60_000).toISOString(), runGeneration: 1 };
+        const successor = { ...candidate, targetId: "successor", targetKey: "successor", ordinal: 2 };
+        let acceptGrade!: (receipt: object) => void;
+        let selectSuccessor!: (target: Candidate) => void;
+        let acknowledgeSuccessor!: (permit: object) => void;
+        action.mockReset().mockImplementationOnce(() => new Promise(resolve => { acceptGrade = resolve; }));
+        next.mockReset().mockResolvedValueOnce(candidate)
+          .mockImplementationOnce(() => new Promise(resolve => { selectSuccessor = resolve; }));
+        acknowledge.mockReset().mockResolvedValueOnce(permit)
+          .mockImplementationOnce(() => new Promise(resolve => { acknowledgeSuccessor = resolve; }));
+
+        const { container } = render(view());
+        fireEvent.click(await screen.findByRole("button", { name: "Show answer" }));
+        vi.useFakeTimers();
+        const loading = () => container.querySelector('[data-state="loading"] [data-testid="loading-indicator"]');
+
+        const grade = screen.getByRole("button", { name: "Good" });
+        fireEvent.click(grade);
+        await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+        expect(grade).toBeDisabled();
+        expect(next).toHaveBeenCalledOnce();
+        expect(loading()).toBeNull();
+
+        await act(async () => acceptGrade({}));
+        expect(next).toHaveBeenCalledTimes(2);
+        await act(async () => { await vi.advanceTimersByTimeAsync(duration - 50); });
+        expect(loading()).toBeNull();
+
+        await act(async () => selectSuccessor(successor));
+        expect(acknowledge).toHaveBeenCalledTimes(2);
+        expect(acknowledge.mock.lastCall?.[1]).toMatchObject({ targetId: successor.targetId });
+        await act(async () => { await vi.advanceTimersByTimeAsync(49); });
+        expect(loading()).toBeNull();
+        await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+
+        if (duration === 500) expect(loading()).toBeInTheDocument();
+        else expect(loading()).toBeNull();
+
+        await act(async () => acknowledgeSuccessor(permit));
+        expect(loading()).toBeNull();
+        expect(screen.getByRole("button", { name: "Show answer" })).toBeEnabled();
+        expect(action).toHaveBeenCalledOnce();
+      } finally {
+        vi.useRealTimers();
+        vi.unstubAllEnvs();
+      }
+    });
+  });
+}

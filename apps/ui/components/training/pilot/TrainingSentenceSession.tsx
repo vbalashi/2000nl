@@ -18,7 +18,7 @@ import { resolveSentenceExerciseContent, type SentenceExerciseContent } from "@/
 import { loadSentenceExerciseContent } from "@/lib/training/sentenceExerciseLoader";
 import { buildSentenceCardPresentation } from "@/lib/training/sentenceCardPresentation";
 import { TrainingCompletion, type TrainingCompletionActions } from "../v2/TrainingCompletion";
-import { TrainingSessionState } from "../v2/TrainingSessionState";
+import { TrainingCardLoadingState, TrainingSessionState } from "../v2/TrainingSessionState";
 import { TrainingSessionV2Layout } from "../v2/TrainingSessionV2Layout";
 import { TrainingSessionNotice } from "../v2/TrainingSessionSurface";
 import { TrainingSessionChrome } from "../v2/TrainingSessionChrome";
@@ -63,8 +63,9 @@ export function TrainingSentenceSession(props: Props) {
   const studyTimeEnabled = props.studyTimeEnabled ?? false;
   const t = getUiMessages(interfaceLanguage).trainingExercises.sentence;
   const currentReadRef = React.useRef<{targetId:string; context:CurrentTrainingCardContext} | null>(null);
-  const runtime=useTrainingExerciseSession({
-    identity:JSON.stringify([userId,session.sessionId,session.runGeneration]),
+  const identity = JSON.stringify([userId, session.sessionId, session.runGeneration]);
+  const runtime = useTrainingExerciseSession({
+    identity,
     preparationIdentity:JSON.stringify([contentLanguageCode,translationTargetLanguageCode]),session,
     adapter:sentenceExerciseAdapter({userId,sessionId:session.sessionId,contentLanguageCode,translationTargetLanguageCode,readPermit:currentReadRef}),
     onProgress:props.onProgress,onSuperseded:onSessionSuperseded ?? onExit,
@@ -101,6 +102,7 @@ export function TrainingSentenceSession(props: Props) {
   const choiceOpen=choiceIdentity===`${session.sessionId}:${candidate?.targetId}`;
   useRecordedStudyTime({ ownerId: userId, sessionId: session.sessionId, family: "sentence", entryId: candidate?.entryId, targetId: candidate?.targetId,
     enabled: studyTimeEnabled && currentCard.ready && Boolean(candidate && content) && !loading && !terminal && !submitting && !choiceOpen });
+  const waitingForCard = loading || Boolean(candidate && !currentCard.ready && !currentCard.failed);
   const preparationFailed = failed && !candidate && !loading && !terminal;
   const sessionPresentation = { kind: "planned" as const, position: Math.min(completed, session.requestedTotal), total: session.requestedTotal, fraction: session.requestedTotal ? Math.min(completed / session.requestedTotal, 1) : 0 };
   const noteMaterial=useEntryNoteMaterial({userId,entryId:content?.entry.entryId,scope:JSON.stringify([session.sessionId,session.runGeneration,candidate?.targetId]),active:props.presentationActive!==false&&content?.entry.noteMaterial!==undefined,busy:loading||submitting});
@@ -122,13 +124,13 @@ export function TrainingSentenceSession(props: Props) {
 
   if(runtime.superseded)return null;
   const presentationDisabled = props.interactionDisabled && !props.authorityRefreshing;
-  return <TrainingSessionV2Layout authorityRefreshing={props.authorityRefreshing && !submitting && !choiceOpen} approvedPresentation={true} phase={loading || translationPending || (candidate && !currentCard.ready && !currentCard.failed) ? "loading" : currentCard.failed || (failed && !candidate) ? "failure" : "ready"}
+  return <TrainingSessionV2Layout authorityRefreshing={props.authorityRefreshing && !submitting && !choiceOpen} approvedPresentation={true} phase={waitingForCard || translationPending ? "loading" : currentCard.failed || (failed && !candidate) ? "failure" : "ready"}
     chrome={<TrainingSessionChrome approvedPresentation={true} interfaceLanguage={interfaceLanguage} scenario="idiom" mode="word-to-definition" cardFilter="both" sessionName={props.sessionName || t.title} presentation={sessionPresentation} unlimited={props.sessionSize === "all-due-today"} onHistory={onHistory} onClose={onExit} disabled={submitting || choiceOpen} />}
     notice={!preparationFailed && failed ? <TrainingSessionNotice notice={{kind:"error",message:t.failed,retryLabel:t.retry,retryDisabled:submitting||loading,onRetry:()=>void runtime.retry()}} /> : null}
     footer={<TrainingSessionStatsFooter {...stats} interfaceLanguage={interfaceLanguage} />}>
-      {currentCard.enabled && candidate && !loading && !currentCard.ready ? <TrainingSessionState failure={currentCard.failed} loading={!currentCard.failed} title={currentCard.failed ? t.failed : t.loading}
-        action={currentCard.failed ? {label:t.retry,onClick:currentCard.retry} : undefined} /> : null}
-      {loading ? <TrainingSessionState loading title={t.loading} /> : null}
+      {candidate && !loading && currentCard.failed ? <TrainingSessionState failure title={t.failed}
+        action={{ label: t.retry, onClick: currentCard.retry }} /> : null}
+      <TrainingCardLoadingState key={identity} loading={waitingForCard} title={t.loading} />
       {!loading && translationPending ? <TrainingSessionState title={translationPendingCopy[interfaceLanguage]} action={{label:t.retry,onClick:()=>void runtime.retry()}} secondaryAction={{label:getUiMessages(interfaceLanguage).trainingSession.back,onClick:onExit}} /> : null}
       {preparationFailed ? <TrainingSessionState failure title={t.failed} announcement="alert"
         action={{label:t.retry,onClick:()=>void runtime.retry(true)}} /> : null}

@@ -1,7 +1,7 @@
 import {fetchExerciseChoice,saveExerciseChoice} from "@/lib/platform/exerciseChoiceClient";
 vi.mock("@/lib/platform/exerciseChoiceClient",()=>({fetchExerciseChoice:vi.fn(),saveExerciseChoice:vi.fn()}));
 import {TrainingInteractionPreferencesProvider, defaultTrainingInteractions} from "@/components/practice/ui/TrainingInteractionPreferences";
-import { trainingLifecyclePresentationContract } from "./support/trainingLifecycleContract";
+import { exerciseTransitionLoadingContract, trainingLifecyclePresentationContract } from "./support/trainingLifecycleContract";
 const focusedNotes=vi.hoisted(()=>({read:vi.fn(),refresh:undefined as undefined|(()=>void|Promise<unknown>)}));
 vi.mock("@/lib/platform/entryNoteMaterialClient",()=>({readEntryNoteMaterial:focusedNotes.read}));
 vi.mock("@/lib/events/userEventHints",async importOriginal=>{
@@ -728,6 +728,21 @@ test("late rejected grading from an unmounted idiom run cannot replace its succe
   await act(async()=>{reject(new Error("training_session_superseded"));});
   expect(replaced).not.toHaveBeenCalled();expect(progress).not.toHaveBeenCalled();
   expect(screen.getByRole("button",{name:"Show answer"})).toBeVisible();
+});
+
+exerciseTransitionLoadingContract("idiom", () => {
+  vi.mocked(loadIdiomExerciseContent).mockReset().mockResolvedValue({
+    state: "ready",
+    content: { ...content, entry: { ...content.entry, sourceVersion: 1 } },
+  } as never);
+  return {
+    view: () => <TrainingIdiomSession userId="user-1" session={{ ...session, plannedTotal: 2, requestedTotal: 2 }} contentLanguageCode="nl"
+      translationTargetLanguageCode={null} interfaceLanguage="en" onExit={vi.fn()} />,
+    next: vi.mocked(fetchNextPlatformV2IdiomTrainingSessionExercise),
+    acknowledge: currentAcknowledge,
+    action: vi.mocked(performPlatformV2IdiomExerciseAction),
+    candidate,
+  };
 });
 
 trainingLifecyclePresentationContract("idiom", () => {

@@ -18,7 +18,7 @@ import type {
 import type { IdiomExerciseContent } from "@/lib/training/idiomExerciseContent";
 
 import { TrainingCompletion, type TrainingCompletionActions } from "../v2/TrainingCompletion";
-import { TrainingSessionState } from "../v2/TrainingSessionState";
+import { TrainingCardLoadingState, TrainingSessionState } from "../v2/TrainingSessionState";
 import { TrainingSessionV2Layout } from "../v2/TrainingSessionV2Layout";
 import { TrainingSessionNotice } from "../v2/TrainingSessionSurface";
 import { TrainingSessionChrome } from "../v2/TrainingSessionChrome";
@@ -85,8 +85,9 @@ export function TrainingIdiomSession({
 }: Props) {
   const t = getUiMessages(interfaceLanguage).trainingExercises.idiom;
   const currentReadRef = React.useRef<{targetId:string; context:CurrentTrainingCardContext} | null>(null);
+  const identity = JSON.stringify([userId, session.sessionId, session.runGeneration]);
   const runtime = useTrainingExerciseSession({
-    identity:JSON.stringify([userId,session.sessionId,session.runGeneration]),
+    identity,
     preparationIdentity:JSON.stringify([contentLanguageCode,translationTargetLanguageCode]),session,
     adapter:idiomExerciseAdapter({userId,sessionId:session.sessionId,contentLanguageCode,translationTargetLanguageCode,readPermit:currentReadRef}),
     onProgress,onSuperseded:onSessionSuperseded ?? onExit,
@@ -112,6 +113,7 @@ export function TrainingIdiomSession({
   useRecordedStudyTime({ ownerId: userId, sessionId: session.sessionId, family: "idiom", entryId: candidate?.entryId, targetId: candidate?.targetId,
     enabled: studyTimeEnabled && currentCard.ready && Boolean(candidate && content) && !loading && !terminal && !submitting && !choiceOpen });
 
+  const waitingForCard = loading || Boolean(candidate && !currentCard.ready && !currentCard.failed);
   const preparationFailed = error && !candidate && !loading && !terminal;
   const sessionPresentation = {
     kind: "planned" as const,
@@ -128,7 +130,7 @@ export function TrainingIdiomSession({
     <TrainingSessionV2Layout
       authorityRefreshing={authorityRefreshing && !submitting && !choiceOpen}
       approvedPresentation={true}
-            phase={loading || (candidate && !currentCard.ready && !currentCard.failed) ? "loading" : currentCard.failed || (error && !candidate) ? "failure" : "ready"}
+            phase={waitingForCard ? "loading" : currentCard.failed || (error && !candidate) ? "failure" : "ready"}
       chrome={
         <TrainingSessionChrome
           approvedPresentation={true}
@@ -156,9 +158,9 @@ export function TrainingIdiomSession({
         />
       }
     >
-      {currentCard.enabled && candidate && !loading && !currentCard.ready ? <TrainingSessionState failure={currentCard.failed} loading={!currentCard.failed} title={currentCard.failed ? t.failed : t.loading}
-        action={currentCard.failed ? {label:t.retry,onClick:currentCard.retry} : undefined} /> : null}
-      {loading ? <TrainingSessionState loading title={t.loading} /> : null}
+      {candidate && !loading && currentCard.failed ? <TrainingSessionState failure title={t.failed}
+        action={{ label: t.retry, onClick: currentCard.retry }} /> : null}
+      <TrainingCardLoadingState key={identity} loading={waitingForCard} title={t.loading} />
       {preparationFailed ? <TrainingSessionState failure title={t.failed} announcement="alert"
         action={{label:t.retry,onClick:()=>void runtime.retry()}} /> : null}
       {!loading && terminal ? <TrainingCompletion sessionSize={sessionSize} empty={terminal==="empty"} emptyDetail={cardFilter==="review" && session.plannedTotal===0?localizedField("idiomSession", "noDue")[interfaceLanguage]:undefined} ownerId={userId} sessionId={session.sessionId} interfaceLanguage={interfaceLanguage} completedCount={completedCount} onExit={onExit} onRestart={onRestart} onEdit={onEdit} pending={pending} startFailed={startFailed} /> : null}

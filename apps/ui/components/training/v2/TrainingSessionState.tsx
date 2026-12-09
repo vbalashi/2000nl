@@ -41,8 +41,8 @@ export function useTrainingCardLoadingDelay(loading: boolean) {
   return { visible: loading && (visible || clock.current?.shown === true), continuing };
 }
 
-export function TrainingCardLoadingState({ title }: { title: string }) {
-  const { visible, continuing } = useTrainingCardLoadingDelay(true);
+export function TrainingCardLoadingState({ title, loading = true }: { title: string; loading?: boolean }) {
+  const { visible, continuing } = useTrainingCardLoadingDelay(loading);
   return visible ? <TrainingSessionState loading continuingLoading={continuing} title={title} /> : null;
 }
 
