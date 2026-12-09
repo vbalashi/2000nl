@@ -220,5 +220,11 @@
     "rule": "catalog",
     "text": "Inline interface-language catalog (personOrders); move copy to locales/.",
     "reason": "Ordering for grammatical person keys in the learning language."
+  },
+  {
+    "file": "components/training/useTrainingTurnController.ts",
+    "rule": "property",
+    "text": "AFTER queued training grade",
+    "reason": "Diagnostic context for training statistics refresh logs."
   }
 ]
