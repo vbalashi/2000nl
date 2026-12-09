@@ -1,5 +1,14 @@
 # Contributing
 
+The public repository is maintained by [vbalashi](https://github.com/vbalashi),
+its owner. Development and review happen through the repository's
+[issues](https://github.com/vbalashi/2000nl/issues) and
+[pull requests](https://github.com/vbalashi/2000nl/pulls). The
+[application checks workflow](.github/workflows/checks.yml) runs automated
+checks on changes; passing checks does not by itself imply a release. For a
+local starting point, see [local development](docs/local-development.md).
+There is no promised response time or commercial support guarantee.
+
 Keep changes focused. Explain the user-visible problem and how you checked the
 change. Run typecheck, lint and relevant tests from `apps/ui`; database changes
 also need the database contract suite.
