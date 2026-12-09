@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
 
 test("@pilot opens the prepared successor before a delayed grade receipt", async ({ page }) => {
-  test.skip(process.env.NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED !== "true", "requires server display permits");
   const { requests } = await setupAuthenticatedTrainingAttributionPage(page, 0, {
     oneAhead: true,
     useUuidEntryIds: true,
