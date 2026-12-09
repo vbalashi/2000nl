@@ -998,6 +998,7 @@ function TrainingScreenContent({
     acceptPlatformProgressAction: handleV2ProgressActionAccepted,
     queueProgressAction,
     reservedPresentation,
+    acknowledgeReservedPresentation,
     queuedGradeError,
     recoveringQueuedGrade,
   } = useTrainingTurnController({
@@ -1025,7 +1026,7 @@ function TrainingScreenContent({
     onSessionCardAccepted: recordSessionCardAccepted,
   });
   const [presentationResetKey, setPresentationResetKey] = useState(0);
-  const navigationBlocked = actionLoading || platformProgressActionPending || recoveringQueuedGrade;
+  const navigationBlocked = actionLoading || platformProgressActionPending;
   const currentPresentationIdentity =
     currentWord && currentPresentationId
       ? `${currentPresentationId}:${currentWord.id}:${currentMode}`
@@ -2714,6 +2715,7 @@ function TrainingScreenContent({
             interactionDisabled={
               navigationBlocked ||
               acceptedTransitionLoadStalled ||
+              recoveringQueuedGrade ||
               sessionAuthorityChecking ||
               (trainingTodaySetupEnabled && !trainingSessionId) ||
               returnedToTraining
@@ -2722,6 +2724,7 @@ function TrainingScreenContent({
             onPlayResolvedAudio={(url, label) => playAudio(url, label)}
             onOpenDetails={handleShowCurrentWordDetails} onCurrentCardContextChange={handleCurrentCardContextChange}
             reservedPresentation={reservedPresentation}
+            onReservedCardAcknowledged={acknowledgeReservedPresentation}
             onReservedCardUnavailable={recoverUnavailableReservedCard}
             onQueueProgressAction={queueProgressAction}
             onProgressActionAccepted={handleV2ProgressActionAccepted}

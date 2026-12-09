@@ -300,6 +300,7 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
     const token = tokenRef.current;
     const controller = new AbortController();
     let renewal: ReturnType<typeof setTimeout> | undefined;
+    let renewOnReturn: (() => void) | undefined;
     controllerRef.current = controller;
     activeTransitionIdRef.current = transitionId;
 
@@ -333,34 +334,51 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
           contentLanguageCode, translationTargetLanguageCode,
           signal: controller.signal, transitionId,
         };
+        let requestingReservation = false;
         const reserve = async (revalidate: boolean) => {
-          if (controller.signal.aborted || candidateRef.current !== candidate) return;
-          const lookup = revalidate
-            ? await prefetchPlatformV2TrainingEntry({ ...lookupInput, bypassCache: true })
-            : peekPrefetchedPlatformV2TrainingEntry(lookupInput);
-          if (lookup?.state !== "ready" || !lookup.entry.sourceVersion ||
-              !evaluateTrainingCardRenderability(lookup.entry, mode).renderable ||
-              candidateRef.current !== candidate) return;
-          const permit = await reserveNextTrainingCard(cacheOwnerId, {
-            sessionId: reserveSessionId,
-            entryId: word.id,
-            cardTypeId: mode,
-            sourceVersion: lookup.entry.sourceVersion,
-            stateRevision: lookup.entry.card?.stateRevision ?? "untracked",
-          }, controller.signal);
-          if (controller.signal.aborted || candidateRef.current !== candidate) return;
-          candidate.reserved = { sessionId: reserveSessionId, cardTypeId: mode, lookup, permit };
-          const renewIn = Date.parse(permit.expiresAt) - Date.now() - 20_000;
-          if (renewIn > 0) renewal = setTimeout(() => {
-            if (document.visibilityState !== "hidden") void reserve(true).catch(() => undefined);
-          }, renewIn);
+          if (controller.signal.aborted || candidateRef.current !== candidate || requestingReservation) return;
+          requestingReservation = true;
+          try {
+            const lookup = revalidate
+              ? await prefetchPlatformV2TrainingEntry({ ...lookupInput, bypassCache: true })
+              : peekPrefetchedPlatformV2TrainingEntry(lookupInput);
+            if (lookup?.state !== "ready" || !lookup.entry.sourceVersion ||
+                !evaluateTrainingCardRenderability(lookup.entry, mode).renderable ||
+                candidateRef.current !== candidate) return;
+            const permit = await reserveNextTrainingCard(cacheOwnerId, {
+              sessionId: reserveSessionId,
+              entryId: word.id,
+              cardTypeId: mode,
+              sourceVersion: lookup.entry.sourceVersion,
+              stateRevision: lookup.entry.card?.stateRevision ?? "untracked",
+            }, controller.signal);
+            if (controller.signal.aborted || candidateRef.current !== candidate) return;
+            candidate.reserved = { sessionId: reserveSessionId, cardTypeId: mode, lookup, permit };
+            clearTimeout(renewal);
+            const renewIn = Date.parse(permit.expiresAt) - Date.now() - 20_000;
+            if (renewIn > 0) renewal = setTimeout(() => renewOnReturn?.(), renewIn);
+          } finally {
+            requestingReservation = false;
+          }
         };
+        renewOnReturn = () => {
+          const expiresAt = candidate.reserved?.permit.expiresAt;
+          if (document.visibilityState === "hidden" ||
+              (expiresAt && Date.parse(expiresAt) - Date.now() > 20_000)) return;
+          void reserve(true).catch(() => undefined);
+        };
+        document.addEventListener("visibilitychange", renewOnReturn);
+        window.addEventListener("online", renewOnReturn);
         await reserve(false);
       })
       .catch(() => undefined);
 
     return () => {
       clearTimeout(renewal);
+      if (renewOnReturn) {
+        document.removeEventListener("visibilitychange", renewOnReturn);
+        window.removeEventListener("online", renewOnReturn);
+      }
       cancelCurrent();
     };
   }, [

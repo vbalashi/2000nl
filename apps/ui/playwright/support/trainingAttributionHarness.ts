@@ -18,9 +18,13 @@ import type {
 export async function installCurrentTrainingCardFixture(page: Page, options: {
   sessionId: string;
   resolveGroup: (entryId: string) => PlatformHeadwordGroupV2 | undefined;
+  lookaheadMember?: (offset: number) => string | undefined;
 }) {
   const acknowledgements: Record<string, unknown>[] = [];
   const reads: Record<string, unknown>[] = [];
+  const reservations: Record<string, unknown>[] = [];
+  const promotions: Record<string, unknown>[] = [];
+  let reserved: { permitId: string; entryId: string; cardTypeId: string } | null = null;
   const permits = new Map<string, { sessionId: string; entryId: string; cardTypeId: string }>();
   await page.route("**/api/platform/v2/training/current-card", async route => {
     const body = route.request().postDataJSON() as Record<string, unknown>;
@@ -36,6 +40,23 @@ export async function installCurrentTrainingCardFixture(page: Page, options: {
       permits.set(permitId, { sessionId: options.sessionId, entryId: entry.entryId, cardTypeId: String(body.cardTypeId) });
       return route.fulfill({ json: { permitId, expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(), runGeneration: 1 } });
     }
+    if (options.lookaheadMember && body.operation === "reserve-next") {
+      if (options.lookaheadMember(1) !== entry.entryId || body.sourceVersion !== entry.sourceVersion ||
+          body.stateRevision !== (entry.card?.stateRevision ?? "untracked")) return deny();
+      reservations.push({ ...body });
+      reserved = { entryId: entry.entryId, cardTypeId: String(body.cardTypeId),
+        permitId: `75410000-0000-4000-8000-${String(reservations.length).padStart(12, "0")}` };
+      return route.fulfill({ json: { permitId: reserved.permitId, runGeneration: 1,
+        expiresAt: new Date(Date.now() + 120_000).toISOString() } });
+    }
+    if (options.lookaheadMember && body.operation === "promote-next") {
+      if (!reserved || reserved.permitId !== body.permitId || reserved.entryId !== entry.entryId ||
+          reserved.cardTypeId !== body.cardTypeId || options.lookaheadMember(0) !== entry.entryId) return deny();
+      promotions.push({ ...body });
+      permits.set(reserved.permitId, { ...reserved, sessionId: options.sessionId });
+      return route.fulfill({ json: { permitId: reserved.permitId, runGeneration: 1,
+        expiresAt: new Date(Date.now() + 120_000).toISOString() } });
+    }
     if (body.operation === "read") {
       const permit = permits.get(String(body.permitId));
       if (!permit || permit.sessionId !== body.sessionId || permit.entryId !== body.entryId || (permit.cardTypeId !== body.cardTypeId && body.cardTypeId !== "word-to-definition")) return deny();
@@ -49,7 +70,7 @@ export async function installCurrentTrainingCardFixture(page: Page, options: {
     }
     return deny();
   });
-  return { acknowledgements, reads };
+  return { acknowledgements, reads, reservations, promotions };
 }
 
 export const TRAINING_ATTRIBUTION_THRESHOLD_MS = 1_000;
@@ -220,6 +241,7 @@ export async function setupAuthenticatedTrainingAttributionPage(
     statsDelayMs?: number;
     lookupDelayMs?: number;
     actionDelayMs?: number;
+    oneAhead?: boolean;
     advanceLeaseClockMs?: number;
     advanceLeaseClockOnAction?: number;
     forceOnDemandLookupEveryAction?: boolean;
@@ -1131,6 +1153,10 @@ export async function setupAuthenticatedTrainingAttributionPage(
   // Install after broad routes so fake credentials never reach the real ACK API.
   const currentCards = await installCurrentTrainingCardFixture(page, {
     sessionId: fixtureSessionId,
+    lookaheadMember: options.oneAhead
+      ? offset => sessionMembers.filter(member => !consumedSessionEntryIds.has(member.id) &&
+        !unavailableSessionEntryIds.has(member.id))[offset]?.id
+      : undefined,
     resolveGroup: entryId => {
       const entry = entries.find(candidate => candidate.id === entryId);
       if (!entry) return undefined;

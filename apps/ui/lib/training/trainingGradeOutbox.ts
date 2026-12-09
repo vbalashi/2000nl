@@ -11,16 +11,41 @@ export type PendingTrainingGrade = {
   transitionId: string;
 };
 
-export function readPendingTrainingGrade(userId: string): PendingTrainingGrade | null {
+type StoredGrade = { state: "pending"; grade: PendingTrainingGrade } |
+  { state: "settled"; result: Exclude<TrainingGradeDelivery, { kind: "pending" }> };
+
+function readStoredGrade(userId: string): StoredGrade | null {
   try {
     const raw = localStorage.getItem(storageKey(userId));
-    if (!raw) return null;
-    const value = JSON.parse(raw) as PendingTrainingGrade;
-    return value.request?.trainingSessionId && value.request.clientEventId
-      ? value : null;
+    return raw ? JSON.parse(raw) as StoredGrade : null;
   } catch {
     return null;
   }
+}
+
+export function readPendingTrainingGrade(userId: string): PendingTrainingGrade | null {
+  const item = readStoredGrade(userId);
+  return item?.state === "pending" ? item.grade : null;
+}
+
+export function readSettledTrainingGrade(userId: string) {
+  const item = readStoredGrade(userId);
+  return item?.state === "settled" ? item.result : null;
+}
+
+export function subscribeToTrainingGradeStorage(
+  userId: string,
+  onSettled: (result: Exclude<TrainingGradeDelivery, { kind: "pending" }>) => void,
+) {
+  const listener = (event: StorageEvent) => {
+    if (event.key !== storageKey(userId) || !event.newValue) return;
+    try {
+      const item = JSON.parse(event.newValue) as StoredGrade;
+      if (item.state === "settled") onSettled(item.result);
+    } catch { /* An invalid local record cannot settle a grade. */ }
+  };
+  window.addEventListener("storage", listener);
+  return () => window.removeEventListener("storage", listener);
 }
 
 /** Publish a speculative successor only after this local write succeeds. */
@@ -28,8 +53,9 @@ export async function persistTrainingGrade(userId: string, grade: PendingTrainin
   if (typeof navigator === "undefined" || !navigator.locks) return false;
   try {
     return await navigator.locks.request(storageKey(userId), { ifAvailable: true }, lock => {
-      if (!lock || localStorage.getItem(storageKey(userId))) return false;
-      localStorage.setItem(storageKey(userId), JSON.stringify(grade));
+      if (!lock || readPendingTrainingGrade(userId)) return false;
+      const item: StoredGrade = { state: "pending", grade };
+      localStorage.setItem(storageKey(userId), JSON.stringify(item));
       return true;
     });
   } catch {
@@ -38,7 +64,8 @@ export async function persistTrainingGrade(userId: string, grade: PendingTrainin
 }
 
 export type TrainingGradeDelivery =
-  | { kind: "accepted" | "pending"; grade: PendingTrainingGrade }
+  | { kind: "accepted"; grade: PendingTrainingGrade }
+  | { kind: "pending"; grade: PendingTrainingGrade }
   | { kind: "rejected"; grade: PendingTrainingGrade; code: string };
 
 export async function deliverPendingTrainingGrade(
@@ -61,7 +88,12 @@ export async function deliverPendingTrainingGrade(
         result = { kind: "pending", grade };
       }
     }
-    if (result.kind !== "pending") localStorage.removeItem(storageKey(userId));
+    if (result.kind !== "pending") {
+      // A retry can settle in another tab. Keep its event ID and outcome until
+      // the next local command so resumed tabs can observe the same receipt.
+      const item: StoredGrade = { state: "settled", result };
+      localStorage.setItem(storageKey(userId), JSON.stringify(item));
+    }
     settle(result);
   });
 }

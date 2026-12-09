@@ -675,7 +675,7 @@
     {
       "migrationId": 429,
       "file": "db/migrations/429_training_one_ahead.sql",
-      "sha256": "12fb5e9e239405f0e9cfef13171e9f911c46a892e5b19f0449dda1a66b0845ff"
+      "sha256": "ebfb3fe12b0c45db0e768f4d423b091f9ddca0e0cee7f2a2ddf10e815c33969f"
     }
   ],
   "postflightProbe": "db/deploy-contract/postflight-429.sql",

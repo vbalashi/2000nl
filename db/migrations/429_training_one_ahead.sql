@@ -8,6 +8,40 @@ CREATE TABLE private.training_next_card_permits (
 ALTER TABLE private.training_next_card_permits ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.training_next_card_permits FROM PUBLIC, anon, authenticated, service_role;
 
+-- Match current-card issuance, including locks used by direct root writers.
+CREATE FUNCTION private.next_training_card_has_access_v1(p_user_id uuid, p_entry_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+SET search_path TO pg_catalog, public, private, pg_temp
+AS $$
+DECLARE
+  author uuid;
+  roots uuid[];
+BEGIN
+  PERFORM private.lock_shared_learning_source_v1(p_user_id,p_entry_id);
+  SELECT d.owner_user_id INTO author FROM public.word_entries e
+  JOIN public.dictionaries d ON d.id=e.dictionary_id
+  WHERE e.id=p_entry_id AND d.kind='user' AND e.management_kind='user'
+    AND d.owner_user_id IS DISTINCT FROM p_user_id;
+  IF author IS NOT NULL THEN
+    SELECT COALESCE(array_agg(DISTINCT path.root_id ORDER BY path.root_id),ARRAY[]::uuid[])
+    INTO roots FROM private.collection_access_paths_for_user_v1(p_user_id) path
+    JOIN public.user_word_list_items item ON item.list_id=path.collection_id
+    WHERE path.owner_user_id=author AND item.word_id=p_entry_id;
+    PERFORM root.id FROM private.collection_sharing_roots root
+    WHERE root.id=ANY(roots) ORDER BY root.id FOR SHARE;
+    PERFORM root.id FROM private.label_sharing_roots root
+    WHERE root.id=ANY(roots) ORDER BY root.id FOR SHARE;
+    IF NOT EXISTS (
+      SELECT 1 FROM private.shared_author_entry_memberships_v1 shared
+      WHERE shared.user_id=p_user_id AND shared.entry_id=p_entry_id AND shared.root_id=ANY(roots)
+    ) THEN RETURN false; END IF;
+  END IF;
+  RETURN private.entry_access_v1(p_user_id,p_entry_id,'train');
+END;
+$$;
+REVOKE ALL ON FUNCTION private.next_training_card_has_access_v1(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+
 CREATE FUNCTION public.reserve_next_training_card_v1(
   p_user_id uuid, p_session_id uuid, p_entry_id uuid, p_card_type_id text,
   p_content_version bigint, p_state_revision text
@@ -40,10 +74,26 @@ BEGIN
     RAISE EXCEPTION 'current_training_target_not_next' USING ERRCODE='42501';
   END IF;
 
-  PERFORM private.lock_shared_learning_source_v1(p_user_id,p_entry_id);
+  -- The prior answer may have made an existing reservation current before
+  -- the browser has promoted it. Keep that reservation until promotion.
+  IF EXISTS (
+    SELECT 1 FROM private.training_next_card_permits p
+    JOIN LATERAL (
+      SELECT m.entry_id, m.card_type_id FROM public.training_session_members m
+      WHERE m.session_id=p_session_id AND m.consumed_at IS NULL AND m.unavailable_at IS NULL
+      ORDER BY m.ordinal LIMIT 1
+    ) first ON first.entry_id=(p.permit).entry_id AND first.card_type_id=(p.permit).card_type_id
+    WHERE p.user_id=p_user_id AND (p.permit).session_id=p_session_id
+      AND (p.permit).run_generation=generation AND (p.permit).expires_at>issued_at
+  ) THEN
+    RAISE EXCEPTION 'current_training_reservation_pending' USING ERRCODE='42501';
+  END IF;
+
+  IF private.next_training_card_has_access_v1(p_user_id,p_entry_id) IS NOT TRUE THEN
+    RAISE EXCEPTION 'current_training_card_unavailable' USING ERRCODE='42501';
+  END IF;
   SELECT * INTO source FROM public.word_entries e WHERE e.id=p_entry_id;
   IF NOT FOUND OR source.archived_at IS NOT NULL
-    OR NOT private.entry_access_v1(p_user_id,p_entry_id,'train')
     OR private.training_pair_excluded_v1(p_user_id,'meaning',p_entry_id,NULL,NULL,p_card_type_id) THEN
     RAISE EXCEPTION 'current_training_card_unavailable' USING ERRCODE='42501';
   END IF;
@@ -116,7 +166,7 @@ BEGIN
   END IF;
   -- Keep the short original deadline if access has been revoked. A still
   -- accessible card gets the same display lifetime as an ordinary ACK.
-  IF NOT already_current AND private.entry_access_v1(p_user_id,p_entry_id,'train')
+  IF NOT already_current AND private.next_training_card_has_access_v1(p_user_id,p_entry_id)
       AND EXISTS (SELECT 1 FROM public.word_entries e WHERE e.id=p_entry_id AND e.archived_at IS NULL) THEN
     SELECT LEAST(s.expires_at, private.training_reference_now_v1() + interval '30 minutes')
     INTO reservation.expires_at FROM public.training_sessions s WHERE s.id=p_session_id;

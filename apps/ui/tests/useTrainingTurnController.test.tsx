@@ -28,6 +28,8 @@ const prepared = vi.hoisted(() => ({
 const outbox = vi.hoisted(() => ({ read: vi.fn(), persist: vi.fn(), deliver: vi.fn() }));
 vi.mock("@/lib/training/trainingGradeOutbox", () => ({
   readPendingTrainingGrade: outbox.read,
+  readSettledTrainingGrade: () => null,
+  subscribeToTrainingGradeStorage: () => () => undefined,
   persistTrainingGrade: outbox.persist,
   deliverPendingTrainingGrade: outbox.deliver,
 }));
@@ -251,6 +253,23 @@ describe("useTrainingTurnController transition matrix", () => {
     await act(async () => { committed.resolve(); });
     expect(record).toHaveBeenCalledExactlyOnceWith("word-1:word-to-definition");
     expect(controller.result.current.reservedPresentation?.waitingForPreviousGrade).toBe(false);
+  });
+
+  test("delivers an old run's saved grade without advancing the current run", async () => {
+    const savedGrade = { request: { trainingSessionId: "old-run", clientEventId: "old-grade" } };
+    outbox.read.mockReturnValue(savedGrade);
+    const processed = vi.fn();
+    outbox.deliver.mockImplementation(async (_user, settle) => {
+      processed();
+      settle({ kind: "rejected", code: "training_session_superseded", grade: savedGrade });
+      outbox.read.mockReturnValue(null);
+    });
+    const recorded = vi.fn();
+    const controller = renderController({ enableOneAhead: true, trainingSessionId: "new-run", onSessionCardAccepted: recorded });
+    await waitFor(() => expect(processed).toHaveBeenCalledOnce());
+    expect(recorded).not.toHaveBeenCalled();
+    expect(controller.setCurrentWord).not.toHaveBeenCalled();
+    expect(controller.result.current.queuedGradeError).toBeNull();
   });
 
   test("refreshes only the exact prepared card before a Platform progress action", () => {

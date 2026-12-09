@@ -149,37 +149,39 @@ const word: TrainingWord = {
 describe("TrainingSenseCardV2Session", () => {
   test("shows the reserved card while the previous grade is pending and promotes it without flashing loading", async () => {
     vi.stubEnv("NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED", "true");
-    const permit = { permitId: "future-card", expiresAt: new Date(Date.now() + 60_000).toISOString(), runGeneration: 1 };
-    const entry = { ...singleSenseEntry, sourceVersion: 1 };
-    const promotion = vi.fn();
-    let confirm!: (value: typeof permit) => void;
-    promoteCurrent.mockImplementationOnce(() => new Promise(resolve => { confirm = resolve; }));
-    const props = {
-      word, mode: "word-to-definition" as const, trainingSessionId: "ahead-run",
-      contentLanguageCode: "nl", translationTargetLanguageCode: "en", interfaceLanguage: "en" as const,
-      onProgressActionAccepted: promotion,
-    };
-    const reservation = {
-      sessionId: props.trainingSessionId, cardTypeId: props.mode, permit,
-      lookup: { state: "ready" as const, group: singleSenseGroup, entry },
-    };
-    const view = render(<TestTrainingSenseCardV2Session {...props}
-      reservedPresentation={{ ...reservation, waitingForPreviousGrade: true }} />);
-    expect(screen.getByRole("heading", { name: "hand" })).toBeVisible();
-    expect(screen.queryByTestId("training-v2-loading")).toBeNull();
-    expect(promoteCurrent).not.toHaveBeenCalled();
-    expect(acknowledgeCurrent).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
-    fireEvent.click(screen.getByRole("button", { name: "Good" }));
-    expect(performAction).not.toHaveBeenCalled();
-    view.rerender(<TestTrainingSenseCardV2Session {...props}
-      reservedPresentation={{ ...reservation, waitingForPreviousGrade: false }} />);
-    await waitFor(() => expect(promoteCurrent).toHaveBeenCalledOnce());
-    expect(screen.queryByTestId("training-v2-loading")).toBeNull();
-    expect(performAction).not.toHaveBeenCalled();
-    await act(async () => confirm(permit));
-    await waitFor(() => expect(performAction).toHaveBeenCalledOnce());
-    expect(promotion).toHaveBeenCalledOnce();
+    try {
+      const permit = { permitId: "future-card", expiresAt: new Date(Date.now() + 60_000).toISOString(), runGeneration: 1 };
+      const entry = { ...singleSenseEntry, sourceVersion: 1 };
+      const promotion = vi.fn();
+      let confirm!: (value: typeof permit) => void;
+      promoteCurrent.mockImplementationOnce(() => new Promise(resolve => { confirm = resolve; }));
+      const props = {
+        word, mode: "word-to-definition" as const, trainingSessionId: "ahead-run",
+        contentLanguageCode: "nl", translationTargetLanguageCode: "en", interfaceLanguage: "en" as const,
+        onProgressActionAccepted: promotion,
+      };
+      const reservation = {
+        sessionId: props.trainingSessionId, cardTypeId: props.mode, permit,
+        lookup: { state: "ready" as const, group: singleSenseGroup, entry },
+      };
+      const view = render(<TestTrainingSenseCardV2Session {...props}
+        reservedPresentation={{ ...reservation, waitingForPreviousGrade: true }} />);
+      expect(screen.getByRole("heading", { name: "hand" })).toBeVisible();
+      expect(screen.queryByTestId("training-v2-loading")).toBeNull();
+      expect(promoteCurrent).not.toHaveBeenCalled();
+      expect(acknowledgeCurrent).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
+      fireEvent.click(screen.getByRole("button", { name: "Good" }));
+      expect(performAction).not.toHaveBeenCalled();
+      view.rerender(<TestTrainingSenseCardV2Session {...props}
+        reservedPresentation={{ ...reservation, waitingForPreviousGrade: false }} />);
+      await waitFor(() => expect(promoteCurrent).toHaveBeenCalledOnce());
+      expect(screen.queryByTestId("training-v2-loading")).toBeNull();
+      expect(performAction).not.toHaveBeenCalled();
+      await act(async () => confirm(permit));
+      await waitFor(() => expect(performAction).toHaveBeenCalledOnce());
+      expect(promotion).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllEnvs(); }
   });
 
   test("returning during a stalled context read exposes recovery and keeps the scheduled card", async () => {

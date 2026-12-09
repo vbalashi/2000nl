@@ -213,12 +213,15 @@ const fetchEntry=async(c:PoolClient,id:string)=>(await c.query("select fetch_dic
       const other = (await c.query("select create_user_dictionary_entry($1,null,$2) id",
         [f.owner, { headword: "boot", languageCode: "nl", definition: "Another shared meaning" }])).rows[0].id;
       await c.query("insert into user_word_list_items(list_id,word_id) values($1,$2)", [f.lists[0], other]);
+      const third = (await c.query("select create_user_dictionary_entry($1,null,$2) id",
+        [f.owner, { headword: "fiets", languageCode: "nl", definition: "A third shared meaning" }])).rows[0].id;
+      await c.query("insert into user_word_list_items(list_id,word_id) values($1,$2)", [f.lists[0], third]);
       await user(c, f.viewer);
       const run = (await c.query("select start_training_session($1,array['word-to-definition'],$2,'user','new','{}','5',$3) plan",
         [f.viewer, f.lists[0], randomUUID()])).rows[0].plan.sessionId;
       const members = (await c.query("select entry_id from training_session_members where session_id=$1 order by ordinal", [run])).rows;
-      expect(members).toHaveLength(2);
-      const [first, next] = members.map(m => m.entry_id);
+      expect(members).toHaveLength(3);
+      const [first, next, afterNext] = members.map(m => m.entry_id);
       await c.query("set local role authenticated");
       const reserve = async (entry: string) => (await c.query(
         "select reserve_next_training_card_v1($1,$2,$3,'word-to-definition',1,'untracked') permit",
@@ -242,11 +245,6 @@ const fetchEntry=async(c:PoolClient,id:string)=>(await c.query("select fetch_dic
       await c.query("rollback to savepoint too_early");
 
       await c.query("reset role");
-      await user(c, f.owner);
-      for (const list of f.lists) {
-        await c.query("select private.mutate_collection_share_v1($1,'close',$2,1)", [randomUUID(), list]);
-      }
-      await user(c, f.viewer);
       await c.query("select set_config('request.jwt.claim.role','service_role',true)");
       const grade = async (entry: string, event: string) => (await c.query(
         "select perform_platform_v2_card_action_as_principal($1,'start-learning',$2,'word-to-definition','untracked',null,null,null,$3,null,'first_party',null,$4) receipt",
@@ -254,6 +252,16 @@ const fetchEntry=async(c:PoolClient,id:string)=>(await c.query("select fetch_dic
       const previousEvent = randomUUID();
       expect((await grade(first, previousEvent)).status).toBe("accepted");
       expect((await grade(first, previousEvent)).status).toBe("duplicate");
+      await c.query("set local role authenticated");
+      await c.query("savepoint pending_promotion");
+      await expect(reserve(afterNext)).rejects.toThrow("current_training_reservation_pending");
+      await c.query("rollback to savepoint pending_promotion");
+      await c.query("reset role");
+      await user(c, f.owner);
+      for (const list of f.lists) {
+        await c.query("select private.mutate_collection_share_v1($1,'close',$2,1)", [randomUUID(), list]);
+      }
+      await user(c, f.viewer);
       await c.query("set local role authenticated");
       expect(await promote()).toEqual(future);
       expect(await promote()).toEqual(future);

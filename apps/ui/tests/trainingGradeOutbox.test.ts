@@ -3,6 +3,7 @@ import {
   deliverPendingTrainingGrade,
   persistTrainingGrade,
   readPendingTrainingGrade,
+  readSettledTrainingGrade,
   type PendingTrainingGrade,
 } from "@/lib/training/trainingGradeOutbox";
 
@@ -50,4 +51,8 @@ test("persists one answer before delivery and sends the identical request after 
     ["learner", grade.request, grade.transitionId],
   ]);
   expect(readPendingTrainingGrade("learner")).toBeNull();
+  expect(readSettledTrainingGrade("learner")).toEqual({ kind: "accepted", grade });
+  const next = { ...grade, request: { ...grade.request, trainingSessionId: "another-run" } };
+  expect(await persistTrainingGrade("learner", next)).toBe(true);
+  expect(readPendingTrainingGrade("learner")).toEqual(next);
 });

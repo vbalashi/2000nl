@@ -94,6 +94,7 @@ type Props = {
   authorityRefreshing?: boolean;
   reservedPresentation?: ReservedTrainingPresentation | null;
   onReservedCardUnavailable?: () => void;
+  onReservedCardAcknowledged?: (permitId: string) => void;
   onQueueProgressAction?: (capability: PlatformV2TrainingActionCapability, transitionId: string) => Promise<boolean>;
   focusOnPresentation?: boolean;
   onPlayResolvedAudio?: (url: string, label: string) => void | Promise<boolean>;
@@ -165,6 +166,7 @@ export function TrainingSenseCardV2Session({
   authorityRefreshing = false,
   reservedPresentation,
   onReservedCardUnavailable,
+  onReservedCardAcknowledged,
   onQueueProgressAction,
   focusOnPresentation = false,
   onPlayResolvedAudio,
@@ -437,8 +439,10 @@ export function TrainingSenseCardV2Session({
       stateRevision: result.entry.card?.stateRevision ?? "untracked" } : null,
     reserved: reservedPresentation ?? undefined });
   React.useEffect(() => {
-    if (reservedPresentation && currentCard.failed) onReservedCardUnavailable?.();
-  }, [currentCard.failed, onReservedCardUnavailable, reservedPresentation]);
+    if (!reservedPresentation) return;
+    if (currentCard.failed) onReservedCardUnavailable?.();
+    else if (currentCard.ready) onReservedCardAcknowledged?.(reservedPresentation.permit.permitId);
+  }, [currentCard.failed, currentCard.ready, onReservedCardAcknowledged, onReservedCardUnavailable, reservedPresentation]);
   const headword = model ? [model.article, model.plainHeadword ?? model.headword].filter(Boolean).join(" ") : "";
   const meaningPrompt = model && selectTrainingReversePrompt([...model.definitions, ...model.examples])?.text;
   const exercise = contextPrompt ? {prompt:contextPrompt.text, answer:contextPrompt.sourceText}
