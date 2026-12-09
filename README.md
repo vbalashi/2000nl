@@ -6,7 +6,7 @@ Build your personal dictionary, save useful meanings and examples, and practise
 words across languages. 2000NL brings vocabulary learning, personal collections
 and flashcards together. Our first in-house dictionary focuses on Dutch.
 
-[Visit Dilum](https://dilum.io) · [Open the app](https://2000.dilum.io) · [Run your own copy](docs/development.md)
+[Visit 2000NL](https://2000nl.app) · [Open the app](https://app.2000nl.app) · [Run locally](docs/local-development.md)
 
 ![Your vocabulary library: explore meanings and examples, and choose what to learn](docs/images/library-1024.png)
 
@@ -39,4 +39,4 @@ Run your own copy, adapt it, or use the hosted app. Full dictionaries, proprieta
 translation prompts and dictionary creation tools are separate from this release.
 A small demonstration dataset is included so you can explore the application.
 
-[How it fits together](docs/architecture.md) · [Code and content](CONTENT-LICENSING.md) · [Contributing](CONTRIBUTING.md)
+[How it fits together](docs/architecture.md) · [Self-hosting](docs/development.md) · [Code and content](CONTENT-LICENSING.md) · [Contributing and maintenance](CONTRIBUTING.md)
