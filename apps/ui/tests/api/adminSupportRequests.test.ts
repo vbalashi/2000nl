@@ -1,0 +1,189 @@
+/** @vitest-environment node */
+import { beforeEach, expect, it, vi } from "vitest";
+import { GET as list } from "@/app/api/admin/support-requests/route";
+import { GET as detail, PATCH } from "@/app/api/admin/support-requests/[id]/route";
+import { POST as addEvent } from "@/app/api/admin/support-requests/[id]/events/route";
+import { POST as startRun } from "@/app/api/admin/support-requests/[id]/runs/route";
+
+const mocks = vi.hoisted(() => ({
+  from: vi.fn(), rpc: vi.fn(), requireReviewer: vi.fn(), auditReview: vi.fn(),
+}));
+vi.mock("@/lib/admin/adminServerClient", () => ({
+  createAdminServiceClient: () => ({ from: mocks.from, rpc: mocks.rpc }),
+}));
+vi.mock("@/lib/admin/supportReview", () => ({
+  auditReview: mocks.auditReview,
+  requireFeedbackReviewer: mocks.requireReviewer,
+  supportStatuses: ["new", "in_progress", "waiting_for_reply", "parked", "closed"],
+  reviewId: /^[0-9a-f-]{36}$/i,
+}));
+vi.mock("@/lib/admin/adminAccess", () => ({
+  adminErrorResponse: () => Response.json({ error: "unexpected" }, { status: 500 }),
+}));
+vi.mock("@/lib/admin/learnerConfiguration", () => ({ isAdminMutationOrigin: () => true }));
+vi.mock("@/lib/platform/serverSupabase", () => ({ jsonNoStore: (body: unknown, status = 200) => Response.json(body, { status }) }));
+
+const id = "1b99dd2b-87d2-4e97-a65d-c56178b5c859";
+const operator = { userId: "verified-owner", requestId: "request", clientContext: { clientIp: "127.0.0.1", userAgent: "test" } };
+
+function query(table: string, result: unknown, options: { count?: number } = {}) {
+  const q: any = {
+    select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), gt: vi.fn().mockReturnThis(),
+    gte: vi.fn().mockReturnThis(), lte: vi.fn().mockReturnThis(), or: vi.fn().mockReturnThis(), filter: vi.fn().mockReturnThis(),
+    is: vi.fn().mockReturnThis(), not: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(),
+    order: vi.fn().mockReturnThis(), range: vi.fn().mockResolvedValue({ data: result, error: null }),
+    maybeSingle: vi.fn().mockResolvedValue({ data: result, error: null }),
+    limit: vi.fn().mockReturnThis(),
+    then: (resolve: (value: unknown) => unknown, reject: (error: unknown) => unknown) =>
+      Promise.resolve({ data: result, count: options.count ?? null, error: null }).then(resolve, reject),
+  };
+  return q;
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.requireReviewer.mockResolvedValue(operator);
+  mocks.auditReview.mockResolvedValue(undefined);
+});
+
+it("keeps list shape, filters archived rows explicitly, and adds expiry/candidate summaries", async () => {
+  const item = { id, user_id: "private-user", description: "Synthetic support issue", status: "in_progress",
+    created_at: "2026-12-01T00:00:00Z", issue_url: null, attachment_count: 0,
+    archived_at: null, expires_at: new Date(Date.now() + 10 * 86400000).toISOString(),
+    waiting_for_actor: null, waiting_for_question: null };
+  const listQuery = query("support_requests", [item]);
+  const countQuery = query("support_requests", null, { count: 4 });
+  const candidateQuery = query("support_request_candidates", [{ id: "2b99dd2b-87d2-4e97-a65d-c56178b5c859", request_id: id, revision: 3 }]);
+  let supportCall = 0;
+  mocks.from.mockImplementation((table: string) => {
+    if (table === "support_request_candidates") return candidateQuery;
+    supportCall += 1;
+    return supportCall === 1 ? listQuery : countQuery;
+  });
+  const response = await list(new Request("http://localhost/api/admin/support-requests?id=" + id));
+  expect(listQuery.eq).toHaveBeenCalledWith("id", id);
+  const body = await response.json();
+  expect(response.status).toBe(200);
+  expect(body).toMatchObject({ page: 1, hasNext: false, newCount: 4, items: [{ id, status: "in_progress", candidate_revision: 3 }] });
+  expect(body.items[0].expires_in_days).toBe(10);
+  expect(listQuery.is).toHaveBeenCalledWith("archived_at", null);
+  expect(countQuery.is).toHaveBeenCalledWith("archived_at", null);
+
+  const archivedQuery = query("support_requests", []);
+  supportCall = 0;
+  mocks.from.mockImplementation((table: string) => table === "support_request_candidates" ? candidateQuery : (supportCall++ === 0 ? archivedQuery : query(table, null, { count: 0 })));
+  const archivedResponse = await list(new Request("http://localhost/api/admin/support-requests?archived=true"));
+  expect(archivedResponse.status).toBe(200);
+  expect(archivedQuery.not).toHaveBeenCalledWith("archived_at", "is", null);
+});
+
+it("applies literal description search before paging while keeping visibility and the new counter", async () => {
+  const listQuery = query("support_requests", []);
+  const countQuery = query("support_requests", null, { count: 4 });
+  mocks.from.mockReturnValueOnce(listQuery).mockReturnValueOnce(countQuery);
+  const params = new URLSearchParams({ q: 'a*(b)_%', page: "2", status: "closed", archived: "true" });
+
+  const response = await list(new Request(`http://localhost/api/admin/support-requests?${params}`));
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ page: 2, items: [], hasNext: false, newCount: 4 });
+  expect(listQuery.filter).toHaveBeenCalledWith("description", "imatch", "***=a*(b)_%");
+  expect(listQuery.filter.mock.invocationCallOrder[0]).toBeLessThan(listQuery.range.mock.invocationCallOrder[0]);
+  expect(listQuery.range).toHaveBeenCalledWith(25, 50);
+  expect(listQuery.eq).toHaveBeenCalledWith("status", "closed");
+  expect(listQuery.not).toHaveBeenCalledWith("archived_at", "is", null);
+  expect(countQuery.filter).not.toHaveBeenCalled();
+});
+
+it("searches the whole UUID range for a displayed Support number", async () => {
+  const listQuery = query("support_requests", []);
+  mocks.from.mockReturnValueOnce(listQuery).mockReturnValueOnce(query("support_requests", null));
+  const result = await list(new Request("http://localhost/api/admin/support-requests?q=SUP-1B99DD2B"));
+
+  expect(result.status).toBe(200);
+  expect(listQuery.gte).toHaveBeenCalledWith("id", "1b99dd2b-0000-0000-0000-000000000000");
+  expect(listQuery.lte).toHaveBeenCalledWith("id", "1b99dd2b-ffff-ffff-ffff-ffffffffffff");
+});
+
+it("adds events and immutable candidate details while preserving detail and attachment shape", async () => {
+  const row = { id, status: "waiting_for_reply", expires_at: new Date(Date.now() + 86400000).toISOString(), archived_at: null };
+  const eventRows = [{ id: "3b99dd2b-87d2-4e97-a65d-c56178b5c859", kind: "status_changed", actor_role: "owner", actor_label: "Owner", created_at: "2026-12-01T00:00:00Z", payload: { from: "new", to: "waiting_for_reply" } }];
+  const candidate = { id: "2b99dd2b-87d2-4e97-a65d-c56178b5c859", revision: 1, state: "ready", summary: "Synthetic fix", commit_sha: "a".repeat(40), code_url: null, pr_url: null, issue_url: "https://github.com/acme/app/issues/9", test_evidence: [{ label: "unit", result: "pass" }], decision: null, decided_at: null };
+  mocks.from.mockImplementation((table: string) => {
+    if (table === "support_requests") return query(table, row);
+    if (table === "support_request_attachments") return query(table, []);
+    if (table === "support_request_events") return query(table, eventRows);
+    if (table === "support_request_runs") return query(table, []);
+    return query(table, [candidate]);
+  });
+  const response = await detail(new Request(`http://localhost/api/admin/support-requests/${id}`), { params: Promise.resolve({ id }) });
+  const body = await response.json();
+  expect(response.status).toBe(200);
+  expect(body).toMatchObject({ item: { id, status: "waiting_for_reply", candidate_revision: 1 }, attachments: [], events: eventRows, candidate });
+  expect(body.item.expires_in_days).toBe(1);
+});
+
+it("sends lifecycle updates through the atomic RPC and preserves the legacy status/issueUrl patch", async () => {
+  mocks.rpc.mockResolvedValue({ data: { item: { id, status: "parked", archived_at: null } }, error: null });
+  const response = await PATCH(new Request(`http://localhost/api/admin/support-requests/${id}`, {
+    method: "PATCH", headers: { origin: "http://localhost", "content-type": "application/json" },
+    body: JSON.stringify({ status: "parked", statusNote: "Waiting for a product decision", archived: false }),
+  }), { params: Promise.resolve({ id }) });
+  expect(response.status).toBe(200);
+  expect(mocks.rpc).toHaveBeenCalledWith("update_support_request_v2", expect.objectContaining({
+    p_id: id, p_actor_role: "owner", p_actor_label: "Owner",
+    p_patch: { status: "parked", statusNote: "Waiting for a product decision", archived: false },
+  }));
+});
+
+it("rejects stale candidate approval without converting it into a request update", async () => {
+  mocks.rpc.mockResolvedValue({ data: { error: "stale_candidate" }, error: null });
+  const response = await PATCH(new Request(`http://localhost/api/admin/support-requests/${id}`, {
+    method: "PATCH", headers: { origin: "http://localhost", "content-type": "application/json" },
+    body: JSON.stringify({ candidateDecision: { candidateId: "2b99dd2b-87d2-4e97-a65d-c56178b5c859", revision: 2, decision: "accept" } }),
+  }), { params: Promise.resolve({ id }) });
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({ error: "stale_candidate" });
+});
+
+it("appends bounded timeline evidence with author derived from the verified owner session", async () => {
+  mocks.rpc.mockResolvedValue({ data: { id: "3b99dd2b-87d2-4e97-a65d-c56178b5c859", kind: "quote_selected", actor_role: "owner" }, error: null });
+  const response = await addEvent(new Request(`http://localhost/api/admin/support-requests/${id}/events`, {
+    method: "POST", headers: { origin: "http://localhost", "content-type": "application/json" },
+    body: JSON.stringify({ kind: "quote_selected", payload: { quote: "Synthetic selected line", source: "support_message" }, actorRole: "agent" }),
+  }), { params: Promise.resolve({ id }) });
+  expect(response.status).toBe(400);
+  expect(mocks.rpc).not.toHaveBeenCalled();
+
+  const accepted = await addEvent(new Request(`http://localhost/api/admin/support-requests/${id}/events`, {
+    method: "POST", headers: { origin: "http://localhost", "content-type": "application/json" },
+    body: JSON.stringify({ kind: "quote_selected", payload: { quote: "Synthetic selected line", source: "support_message" } }),
+  }), { params: Promise.resolve({ id }) });
+  expect(accepted.status).toBe(200);
+  expect(mocks.rpc).toHaveBeenCalledWith("append_support_request_event_v1", expect.objectContaining({
+    p_id: id, p_kind: "quote_selected", p_actor_role: "owner", p_actor_label: "Owner",
+  }));
+});
+
+it("creates an idempotent Support run from the verified owner identity, never from body actor fields", async () => {
+  const key = "4b99dd2b-87d2-4e97-a65d-c56178b5c859";
+  const run = { id: "5b99dd2b-87d2-4e97-a65d-c56178b5c859", request_id: id, status: "queued", owner_message: "Analyze the synthetic report" };
+  mocks.rpc.mockResolvedValue({ data: run, error: null });
+  const makeRequest = (body: unknown) => new Request(`http://localhost/api/admin/support-requests/${id}/runs`, {
+    method: "POST", headers: { origin: "http://localhost", "content-type": "application/json", "idempotency-key": key },
+    body: JSON.stringify(body),
+  });
+  const context = { params: Promise.resolve({ id }) };
+  const spoofed = await startRun(makeRequest({ message: "Analyze the synthetic report", actorRole: "agent" }), context);
+  expect(spoofed.status).toBe(400);
+  expect(mocks.rpc).not.toHaveBeenCalled();
+
+  const first = await startRun(makeRequest({ message: "Analyze the synthetic report" }), context);
+  const replay = await startRun(makeRequest({ message: "Analyze the synthetic report" }), context);
+  expect(first.status).toBe(202);
+  expect(replay.status).toBe(202);
+  expect(mocks.rpc).toHaveBeenCalledTimes(2);
+  expect(mocks.rpc).toHaveBeenLastCalledWith("start_support_request_run_v1", expect.objectContaining({
+    p_request: id, p_idempotency: key, p_owner: operator.userId, p_message: "Analyze the synthetic report",
+  }));
+});
