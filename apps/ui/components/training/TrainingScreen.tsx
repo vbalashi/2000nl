@@ -586,9 +586,11 @@ function TrainingScreenContent({
     activeShortcut.current?.dismiss();
     setAssistantVisibility("closed");
     requestAnimationFrame(() => {
+      if (document.getElementById("global-assistant-panel")?.dataset.open === "true") return;
       const opener = assistantOpener.current;
       const visibleLauncher = opener?.getClientRects().length ? opener :
-        document.querySelector<HTMLButtonElement>('[data-app-header] [data-tour="global-assistant"]');
+        Array.from(document.querySelectorAll<HTMLButtonElement>('[data-tour="global-assistant"]'))
+          .find(button => button.getClientRects().length > 0);
       visibleLauncher?.focus({ preventScroll: true });
     });
   };
@@ -2487,6 +2489,8 @@ function TrainingScreenContent({
     }}>
     <AppFrame
       assistantOpen={assistantOpen}
+      trainingAssistant={destination === "training" && Boolean(sessionChrome || specializedSessionId)}
+      onCloseAssistant={closeAssistant}
       assistantPanel={assistantVisibility !== "unused" && (<>
         <div ref={setShortcutHost} hidden={!shortcutOwner} className="h-full min-h-0"/>
         <div hidden={Boolean(shortcutOwner)} className="h-full min-h-0">

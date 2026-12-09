@@ -267,6 +267,12 @@
 .progressThread { position: absolute; inset: 0; pointer-events: none; }
 .progressDot { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: currentColor; transform: translate(-50%, -50%); pointer-events: none; }
 
+.utilities button[aria-expanded="true"],
+.viewportApproved .utilities button[aria-expanded="true"] {
+  background: var(--practice-selected);
+  color: var(--practice-selected-text, var(--practice-text));
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .contentArrival {
     animation: training-card-arrival 180ms ease-out backwards;
