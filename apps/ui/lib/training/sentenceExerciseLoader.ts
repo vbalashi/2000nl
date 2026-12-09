@@ -108,11 +108,15 @@ export async function loadSentenceExerciseContent(input: {
     if (!group) return { state: "entry-not-found" };
     let content = resolveSentenceExerciseContent(input.candidate, group);
     if (!content) return { state: "projection-missing" };
+    const prompt = resolveSentencePrompt(content, input.translationTargetLanguageCode);
+    if (input.readOnly) {
+      // The entry can still need translations for other nodes.
+      return prompt.status === "ready" ? { state: "ready", content } : { state: "translation-pending" };
+    }
     const capability = content.entry.capabilities?.find(
         (item) => item.actionId === "request-translation" && item.target.entryId === input.candidate.entryId && item.targetLanguageCode === input.translationTargetLanguageCode,
       );
-    if (resolveSentencePrompt(content, input.translationTargetLanguageCode).status !== "ready" || capability) {
-      if (input.readOnly) return { state: "translation-pending" };
+    if (prompt.status !== "ready" || capability) {
       if (!capability || capability.actionId !== "request-translation") return { state: "translation-unavailable" };
       const request = () => requestPlatformV2LibraryTranslation({ entryId: input.candidate.entryId, targetLanguageCode: input.translationTargetLanguageCode, force: input.force, ...(input.currentCard ? {currentCard:input.currentCard} : {}), ...(input.signal ? {signal:input.signal} : {}) });
       const result = input.force ? await observeManualTranslation(request, input.signal) : await request();

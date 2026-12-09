@@ -105,7 +105,8 @@ for (const [family, scenario] of [
           const entry = {
             ...gateFurnitureEntry, entryId: fixture.entryId, sourceVersion: 1,
             translation: null, summaryContentNodeId: null,
-            capabilities: awaiting ? [{
+            // The whole entry can need translations even when this example is ready.
+            capabilities: sentence && !reload && index !== firstIndex ? [{
               actionId: "request-translation", elementId: "translate-sentence",
               messageKey: "senseCard.translation.request", targetLanguageCode: "ru",
               target: { kind: "entry", entryId: fixture.entryId, contentRevision: gateFurnitureEntry.contentRevision },
