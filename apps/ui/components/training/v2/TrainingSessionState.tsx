@@ -9,7 +9,7 @@ export function useTrainingCardLoadingDelay(loading: boolean) {
   React.useEffect(() => {
     setVisible(false);
     if (!loading) return;
-    const timer = window.setTimeout(() => setVisible(true), 1000);
+    const timer = window.setTimeout(() => setVisible(true), 500);
     return () => window.clearTimeout(timer);
   }, [loading]);
   return loading && visible;

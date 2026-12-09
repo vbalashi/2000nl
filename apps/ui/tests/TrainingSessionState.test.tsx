@@ -19,17 +19,17 @@ test("loading does not expose a premature return action or heading", () => {
   expect(screen.getByRole("status")).toHaveTextContent("Preparing");
   expect(screen.queryByRole("heading")).toBeNull(); expect(screen.queryByRole("button")).toBeNull();
 });
-test("card transitions only announce loading after a full second", () => {
+test("card transitions only announce loading after half a second", () => {
   vi.useFakeTimers();
   try {
     const fast = render(<TrainingCardLoadingState title="Loading the next card" />);
-    act(() => vi.advanceTimersByTime(999));
+    act(() => vi.advanceTimersByTime(499));
     expect(screen.queryByTestId("loading-indicator")).toBeNull();
     fast.unmount();
     act(() => vi.advanceTimersByTime(1));
     expect(screen.queryByRole("status")).toBeNull();
     render(<TrainingCardLoadingState title="Loading the next card" />);
-    act(() => vi.advanceTimersByTime(1000));
+    act(() => vi.advanceTimersByTime(500));
     expect(screen.getByRole("status")).toHaveTextContent("Loading the next card");
     expect(screen.getByTestId("loading-indicator")).toBeInTheDocument();
   } finally { vi.useRealTimers(); }

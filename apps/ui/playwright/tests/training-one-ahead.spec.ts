@@ -40,6 +40,11 @@ test("@pilot shows the indicator only for a slow transition without a reserved c
   const indicator = page.getByTestId("training-card-frame").getByTestId("loading-indicator");
   await expect(indicator).toHaveCount(0);
   await expect(indicator).toBeVisible({ timeout: 2000 });
+  await expect(indicator.locator("..")).toHaveCSS("animation-name", /training-loading-appear/);
   await expect(page.getByRole("heading", { name: "woord2", exact: true })).toBeVisible();
   await expect(indicator).toHaveCount(0);
+  const surface = page.getByTestId("training-card-swipe-wrapper");
+  await expect(surface).toHaveCSS("animation-name", /training-card-arrival/);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(surface).toHaveCSS("animation-name", "none");
 });

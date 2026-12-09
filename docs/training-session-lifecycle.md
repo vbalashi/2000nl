@@ -199,8 +199,9 @@ The short-lived reservation and current permit never authorize Library reads.
 
 The browser advances at most one card past a confirmed grade. If its storage
 lock or an exact ready reservation is unavailable, the normal server-confirmed
-path handles the click. Loading feedback for ordinary card transitions waits
-one second. Review history, counts and completion still use server receipts.
+path handles the click. Loading feedback for ordinary card transitions fades in after
+half a second. The arriving card fades in as soon as it is ready, with motion
+disabled when the learner prefers reduced motion. Review history, counts and completion still use server receipts.
 
 ## Session presentation continuity
 

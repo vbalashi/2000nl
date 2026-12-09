@@ -819,7 +819,9 @@ export function TrainingSenseCardV2Session({
   const presentationDisabled = interactionDisabled && !quietAuthorityRead;
   const renderLayout = (content: React.ReactNode) => (
     <TrainingSessionSurface
-      phase={resolveTrainingSessionLayoutPhase(sessionState)}
+      phase={showSlowTransition && sessionState === "ready"
+        ? "loading" : resolveTrainingSessionLayoutPhase(sessionState)}
+      animateContentArrival
       chrome={sessionChrome}
       footer={sessionFooter}
       notice={sessionNotice}
