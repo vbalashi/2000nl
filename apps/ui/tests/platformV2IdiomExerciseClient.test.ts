@@ -16,7 +16,8 @@ vi.mock("@/lib/platform/platformV2Http", () => ({
     "Content-Type": "application/json",
   })),
 }));
-vi.mock("@/lib/platform/platformFetchWithTimeout", () => ({
+vi.mock("@/lib/platform/platformFetchWithTimeout", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/platform/platformFetchWithTimeout")>(),
   platformFetchWithTimeout: vi.fn(),
 }));
 

@@ -256,6 +256,44 @@ describe("useTrainingTurnController transition matrix", () => {
     expect(controller.result.current.reservedPresentation?.waitingForPreviousGrade).toBe(false);
   });
 
+  test("delivers a grade saved after unmount without presenting its successor", async () => {
+    const saved = deferred<void>();
+    const deliver = vi.fn();
+    const record = vi.fn();
+    prepared.peek.mockReturnValue({
+      word: word2,
+      reserved: {
+        sessionId: "run", cardTypeId: word2.mode,
+        lookup: { entry: { entryId: word2.id } },
+        permit: { permitId: "prepared", expiresAt: new Date(Date.now() + 60_000).toISOString() },
+      },
+    });
+    outbox.persist.mockImplementation(async (_user, grade) => {
+      await saved.promise;
+      outbox.read.mockReturnValue(grade);
+      return "saved";
+    });
+    outbox.deliver.mockImplementation(async (_user, settle) => {
+      deliver();
+      settle({ kind: "accepted", grade: outbox.read() });
+      outbox.read.mockReturnValue(null);
+    });
+
+    const controller = renderController({ enableOneAhead: true, trainingSessionId: "run", onSessionCardAccepted: record });
+    const grade = controller.result.current.queueProgressAction({
+      actionId: "review-card", elementId: "review", messageKey: "senseCard.training.good",
+      target: { kind: "sense-card", entryId: word1.id, cardTypeId: "word-to-definition", stateRevision: "state" },
+      reviewResult: "success",
+    }, "transition");
+    controller.unmount();
+    saved.resolve();
+
+    await expect(grade).resolves.toBe("queued");
+    expect(deliver).toHaveBeenCalledOnce();
+    expect(controller.setCurrentWord).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+  });
+
   test("delivers an old run's saved grade without advancing the current run", async () => {
     const savedGrade = { request: { trainingSessionId: "old-run", clientEventId: "old-grade" } };
     outbox.read.mockReturnValue(savedGrade);

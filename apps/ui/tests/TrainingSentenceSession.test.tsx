@@ -1,7 +1,7 @@
 import {fetchExerciseChoice,saveExerciseChoice} from "@/lib/platform/exerciseChoiceClient";
 vi.mock("@/lib/platform/exerciseChoiceClient",()=>({fetchExerciseChoice:vi.fn(),saveExerciseChoice:vi.fn()}));
 import {TrainingInteractionPreferencesProvider, defaultTrainingInteractions} from "@/components/practice/ui/TrainingInteractionPreferences";
-import { trainingLifecyclePresentationContract } from "./support/trainingLifecycleContract";
+import { exerciseTransitionLoadingContract, trainingLifecyclePresentationContract } from "./support/trainingLifecycleContract";
 const focusedNotes=vi.hoisted(()=>({read:vi.fn(),refresh:undefined as undefined|(()=>void|Promise<unknown>)}));
 vi.mock("@/lib/platform/entryNoteMaterialClient",()=>({readEntryNoteMaterial:focusedNotes.read}));
 vi.mock("@/lib/events/userEventHints",async importOriginal=>{
@@ -33,6 +33,7 @@ import { goedGroup } from "./platformV2IdiomHierarchyFixture";
 vi.mock("@/lib/platform/platformV2TranslationExerciseClient", () => ({
   fetchNextPlatformV2TranslationTrainingSessionExercise: vi.fn(),
   markPlatformV2TranslationTrainingSessionMemberUnavailable: vi.fn(),
+  reserveNextTranslationTrainingCard: vi.fn().mockResolvedValue(null),
   performPlatformV2TranslationExerciseAction: vi.fn(),
 }));
 vi.mock("@/lib/training/sentenceExerciseLoader", () => ({
@@ -261,6 +262,21 @@ test("sentence notes clear on revoke hints without advancing, grading or hiding 
  act(()=>{pending=Promise.resolve(focusedNotes.refresh!());});expect(screen.queryByText("Live teaching note")).not.toBeInTheDocument();expect(screen.getByRole("button",{name:"Good"})).toBeInTheDocument();
  await act(async()=>{finish([]);await pending;});expect(screen.queryByText("Live teaching note")).not.toBeInTheDocument();expect(screen.getByRole("button",{name:"Good"})).toBeInTheDocument();
  expect(fetchNextPlatformV2TranslationTrainingSessionExercise).toHaveBeenCalledOnce();expect(performPlatformV2TranslationExerciseAction).not.toHaveBeenCalled();
+});
+
+exerciseTransitionLoadingContract("sentence", () => {
+  vi.mocked(loadSentenceExerciseContent).mockReset().mockResolvedValue({
+    state: "ready",
+    content: { ...content, entry: { ...content.entry, sourceVersion: 1 } },
+  } as never);
+  return {
+    view: () => <TrainingSentenceSession userId="user-1" session={{ ...session, plannedTotal: 2, requestedTotal: 2 }} contentLanguageCode="nl"
+      translationTargetLanguageCode={"ru"} interfaceLanguage="en" onExit={vi.fn()} />,
+    next: vi.mocked(fetchNextPlatformV2TranslationTrainingSessionExercise),
+    acknowledge: currentAcknowledge,
+    action: vi.mocked(performPlatformV2TranslationExerciseAction),
+    candidate,
+  };
 });
 
 trainingLifecyclePresentationContract("sentence", () => {

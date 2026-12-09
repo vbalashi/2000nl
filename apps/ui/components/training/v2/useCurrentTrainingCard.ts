@@ -78,7 +78,7 @@ export function useCurrentTrainingCard(input: {
       const permission = input.reserved
         ? promoteNextTrainingCard(userId, target, input.reserved.permit.permitId, request.signal)
             .catch(error => {
-              if (request.signal.aborted) throw error;
+              if (request.signal.aborted || target.targetId) throw error;
               return acknowledgeCurrentTrainingCard(userId, target, request.signal);
             })
         : acknowledgeCurrentTrainingCard(userId, target, request.signal);

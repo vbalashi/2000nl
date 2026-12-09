@@ -1,6 +1,9 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTrainingOperationScope } from "./useTrainingOperationScope";
+import { useQueuedTrainingGradeTransition } from "./useQueuedTrainingGradeTransition";
+import { readPendingTrainingGrade, type PendingTrainingGrade, type TrainingGradeDelivery, type TrainingGradeLane } from "@/lib/training/trainingGradeOutbox";
+import type { CurrentTrainingCardPermit } from "@/lib/platform/trainingCurrentCardClient";
 import { useTrainingExerciseProgress } from "./useTrainingExerciseProgress";
 import type { TrainingSessionProgress } from "@/lib/training/sessionLifecycle";
 import type { PlatformTrainingExerciseReviewResultV2 } from "../../../../packages/shared/types/platformV2";
@@ -8,6 +11,14 @@ import type { TrainingOperation } from "@/lib/training/trainingOperationScope";
 import { beginTrainingUserTransition, createTrainingTransitionId, finishTrainingUserTransition, measureTrainingTransitionStage, type TrainingTransitionStage } from "@/lib/training/trainingTransitionTiming";
 
 type Candidate = {targetId:string;targetKey:string;entryId:string};
+type Ready<C> = C & { status: "ready"; ordinal: number };
+export type ExerciseLookahead<C, T> = {
+  userId: string;
+  lane: TrainingGradeLane;
+  prepare: (current: C, signal: AbortSignal) =>
+    Promise<{ candidate: Ready<C>; content: T; permit: CurrentTrainingCardPermit } | null>;
+  createGrade: (candidate: C, result: PlatformTrainingExerciseReviewResultV2, eventId: string) => PendingTrainingGrade["request"];
+};
 type UnavailableReason = "projection-missing" | "dictionary-access-revoked" | "entry-not-found" | "pair-excluded";
 export type ExerciseNext<C> = (C & {status:"ready";ordinal:number})
   | {status:"completed"|"exhausted"|"superseded"|"not-member";completedActions?:number}
@@ -24,19 +35,21 @@ export type TrainingExerciseAdapter<C,T> = {
 };
 
 /** Shared exercise lifecycle. Content/target models and transport remain adapters.
- * Accepted mutations settle before next preparation; retries never repeat them. */
+ * An exact reserved successor can display after durable storage. The normal
+ * path waits for acceptance; retries reuse the original event ID. */
 export function useTrainingExerciseSession<C extends Candidate,T>(input:{
   identity:string;
   preparationIdentity:string;
   session:{sessionId:string;completedActions:number;plannedTotal:number;members?:Array<{targetId:string;consumedAt:string|null;unavailableAt:string|null}>};
   adapter:TrainingExerciseAdapter<C,T>;
+  lookahead?: ExerciseLookahead<C, T>;
   onProgress?: (progress:TrainingSessionProgress)=>void;
   onSuperseded:()=>void;
 }) {
   const operations=useTrainingOperationScope(input.identity);
   const callbacks=useRef(input);
   useLayoutEffect(()=>{callbacks.current=input;});
-  const [candidate,setCandidate]=useState<(C & {status:"ready";ordinal:number})|null>(null);
+  const [candidate,setCandidate]=useState<Ready<C>|null>(null);
   const [content,setContent]=useState<T|null>(null);
   const [revealed,setRevealed]=useState(false);
   const [loading,setLoading]=useState(false);
@@ -52,6 +65,22 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
   const transition=useRef<string|null>(null);
   const intent=useRef<{candidate:C;result:PlatformTrainingExerciseReviewResultV2;eventId:string;commit:()=>number}|null>(null);
   const [actionRetryRequired,setActionRetryRequired]=useState(false);
+  const [reservation, setReservation] = useState<{
+    permit: CurrentTrainingCardPermit;
+    waitingForPreviousGrade: boolean;
+  }>();
+  const prepared = useRef<{
+    predecessor: string;
+    operation: TrainingOperation;
+    successor: NonNullable<Awaited<ReturnType<ExerciseLookahead<C, T>["prepare"]>>>;
+  } | null>(null);
+  const { queue, resetPresentation } = useQueuedTrainingGradeTransition({
+    userId: input.lookahead?.userId ?? "",
+    sessionId: input.session.sessionId,
+    enabled: Boolean(input.lookahead),
+    lane: input.lookahead?.lane,
+    onReceipt: settleGrade,
+  });
   const externalAcceptance=useRef<{targetId:string;commit:()=>number}|null>(null);
   const endTransition=useCallback((outcome:string)=>{
     if(transition.current)finishTrainingUserTransition(transition.current,outcome);
@@ -59,16 +88,19 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
   },[]);
   const replaceSession=useCallback(()=>{
     if(retired.current)return;
-    retired.current=true;operations.reset();intent.current=null;activeLoad.current=null;trailingRead.current=false;
+    retired.current=true;operations.reset();resetPresentation();setReservation(undefined);intent.current=null;activeLoad.current=null;trailingRead.current=false;
     endTransition("session-superseded");
     setSuperseded(true);setCandidate(null);setContent(null);setLoading(false);setSubmitting(false);setFailed(false);setPendingEntryId(null);setActionRetryRequired(false);
     callbacks.current.onSuperseded();
-  },[operations,endTransition]);
+  },[operations,endTransition,resetPresentation]);
 
   const loadNext=useCallback(async(force=false,recovery=false)=>{
     if(retired.current||intent.current)return;
     if(recovery && activeLoad.current?.isCurrent()){trailingRead.current=true;return;}
     trailingRead.current=false;
+    operations.cancel("lookahead");
+    prepared.current = null;
+    setReservation(undefined);
     const operation=operations.begin("selection");activeLoad.current=operation;
     const adapter=callbacks.current.adapter;
     const preparationIdentity=callbacks.current.preparationIdentity;
@@ -115,12 +147,53 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
       }
     }
   },[operations,endTransition,finish,replaceSession]);
+  function settleGrade(
+    receipt: Exclude<TrainingGradeDelivery, { kind: "pending" }>,
+    advance: { operation: TrainingOperation; commit: () => number } | null,
+  ) {
+    const { request } = receipt.grade;
+    if (retired.current || request.actionId !== "review-exercise") return;
+    if (receipt.kind === "accepted") {
+      if (advance?.operation.isCurrent()) {
+        advance.commit();
+        setReservation(current => current ? { ...current, waitingForPreviousGrade: false } : current);
+        return;
+      }
+      // A replay can arrive before selection, while the old card is visible,
+      // or after the resumed run already loaded the server's next card.
+      if (candidate?.targetId === request.target.targetId) prepareAcceptance(request.target.targetId)();
+      else if (candidate) return;
+    } else if (receipt.code === "training_session_superseded") {
+      replaceSession();
+      return;
+    } else if (!advance && candidate && candidate.targetId !== request.target.targetId) {
+      return;
+    }
+    void loadNext();
+  }
+
+  const prepareSuccessor = useCallback(() => {
+    const lookahead = callbacks.current.lookahead;
+    if (!lookahead || !candidate || retired.current) return;
+    const operation = operations.begin("lookahead");
+    prepared.current = null;
+    void lookahead.prepare(candidate, operation.signal).then(successor => {
+      if (successor && operation.isCurrent() && callbacks.current.preparationIdentity === input.preparationIdentity) {
+        prepared.current = { predecessor: candidate.targetId, operation, successor };
+      }
+    }).catch(() => undefined); // A missing reservation uses normal selection after the grade.
+    return () => {
+      if (operation.isCurrent()) operations.cancel("lookahead");
+    };
+  }, [candidate, input.preparationIdentity, operations]);
+
   useEffect(()=>{if(candidate&&content)endTransition("ready");},[candidate,content,endTransition]);
   useEffect(()=>{
     retired.current=false;busy.current=false;intent.current=null;externalAcceptance.current=null;trailingRead.current=false;
+    resetPresentation();setReservation(undefined);
     setSuperseded(false);setSubmitting(false);setActionRetryRequired(false);
     return ()=>{operations.reset();activeLoad.current=null;trailingRead.current=false;endTransition("cancelled");};
-  },[input.identity,operations,endTransition]);
+  },[input.identity,operations,endTransition,resetPresentation]);
   useEffect(()=>{
     void loadNext();
     return ()=>{operations.cancel("selection");activeLoad.current=null;trailingRead.current=false;endTransition("cancelled");};
@@ -129,13 +202,13 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
   // An authoritative snapshot can retire the visible member after another client
   // changes progress. Preserve a still-valid revealed turn; reload only that member.
   useEffect(()=>{
-    if(!candidate || submitting || retired.current)return;
+    if(!candidate || submitting || reservation?.waitingForPreviousGrade || retired.current)return;
     const members=input.session.members;
     const member=members?.find(item=>item.targetId===candidate.targetId);
     if(members && ((member && (member.consumedAt || member.unavailableAt)) || (!member && members.length>0))){
       intent.current=null;setActionRetryRequired(false);void loadNext();
     }
-  },[candidate,input.session.members,submitting,loadNext]);
+  },[candidate,input.session.members,submitting,reservation?.waitingForPreviousGrade,loadNext]);
 
   const performIntent=useCallback(async()=>{
     const request=intent.current;
@@ -154,9 +227,47 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
   },[operations,loadNext,replaceSession]);
   const grade=useCallback(async(result:PlatformTrainingExerciseReviewResultV2)=>{
     if(!candidate||!content||busy.current||retired.current||intent.current)return;
-    intent.current={candidate:structuredClone(candidate),result,eventId:crypto.randomUUID(),commit:prepareAcceptance(candidate.targetId)};
+    const request = { candidate: structuredClone(candidate), result, eventId: crypto.randomUUID(), commit: prepareAcceptance(candidate.targetId) };
+    const lookahead = callbacks.current.lookahead;
+    if (lookahead) {
+      const operation = operations.begin("action");
+      const transitionId = createTrainingTransitionId();
+      busy.current = true;
+      setSubmitting(true);
+      try {
+        const queued = await queue({
+          cardKey: candidate.targetId,
+          canQueueCurrent: false,
+          reservation: undefined,
+          createGrade: () => ({ request: lookahead.createGrade(request.candidate, result, request.eventId), transitionId }),
+          prepareSuccessor: () => {
+            const ready = prepared.current;
+            if (ready?.predecessor !== candidate.targetId || !ready.operation.isCurrent() ||
+                Date.parse(ready.successor.permit.expiresAt) <= Date.now()) return null;
+            return {
+              advance: { operation, commit: request.commit },
+              isCurrent: () => operation.isCurrent() && ready.operation.isCurrent(),
+              present: () => {
+                const { candidate: next, content: nextContent, permit } = ready.successor;
+                prepared.current = null;
+                endTransition("cancelled");
+                setFailed(false);
+                setRevealed(false);
+                setCandidate(next);
+                setContent(nextContent);
+                setReservation({ permit, waitingForPreviousGrade: true });
+              },
+            };
+          },
+        });
+        if (queued || !operation.isCurrent()) return;
+      } finally {
+        if (operation.isCurrent()) { busy.current = false; setSubmitting(false); }
+      }
+    }
+    intent.current=request;
     await performIntent();
-  },[candidate,content,performIntent,prepareAcceptance]);
+  },[candidate,content,performIntent,prepareAcceptance,operations,queue,endTransition]);
   const retry=useCallback(async(force=false)=>{
     if(intent.current)await performIntent();else await loadNext(force);
   },[performIntent,loadNext]);
@@ -170,6 +281,27 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
     const commit=externalAcceptance.current?.commit??prepareAcceptance(candidate.targetId);
     externalAcceptance.current=null;commit();await loadNext();
   },[candidate,prepareAcceptance,loadNext]);
-  return {candidate,content,setContent,revealed,setRevealed,loading,submitting,failed,setFailed,
+  const pendingGrade = input.lookahead && readPendingTrainingGrade(input.lookahead.userId, input.lookahead.lane);
+  const recoveringGrade = pendingGrade && pendingGrade.request.trainingSessionId === input.session.sessionId;
+  return {reservation,prepareSuccessor,recoveringGrade:Boolean(recoveringGrade),candidate,content,setContent,revealed,setRevealed,loading,submitting,failed,setFailed,
     superseded,pendingEntryId:pendingIdentity===input.preparationIdentity?pendingEntryId:null,terminal,completed,actionRetryRequired,loadNext,retry,grade,prepareExternalAcceptance,acceptAndAdvance,replaceSession,operations};
+}
+
+
+// Reservation failures go back through authoritative selection. Without a
+// reservation, current-card retry remains owned by the renderer.
+export function useTrainingExerciseLookahead(
+  { reservation, loadNext, prepareSuccessor }: {
+    reservation: object | undefined;
+    loadNext: () => Promise<void>;
+    prepareSuccessor: () => (() => void) | undefined;
+  },
+  { ready, failed }: { ready: boolean; failed: boolean },
+) {
+  useEffect(() => {
+    if (reservation && failed) void loadNext();
+  }, [reservation, failed, loadNext]);
+  useEffect(() => {
+    if (ready) return prepareSuccessor();
+  }, [ready, prepareSuccessor]);
 }

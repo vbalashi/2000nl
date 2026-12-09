@@ -1,4 +1,4 @@
-import {createIdiomFixture} from "./knownExerciseFixtures";
+import {createIdiomFixture, createSavedSentenceRun} from "./knownExerciseFixtures";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { randomUUID } from "node:crypto";
 import { Pool, type PoolClient } from "pg";
@@ -182,6 +182,110 @@ describeIfDb("content-bound training exercise database contract", () => {
 
   afterAll(async () => {
     await pool.end();
+  });
+
+  test("reserves the successor of a saved sentence run and replays its grade without a second event", async () => {
+    await withTransaction(pool, async client => {
+      const user = randomUUID();
+      const { sessionId, fixtures: [first, successor] } = await createSavedSentenceRun(client, user);
+      await client.query("select set_config('request.jwt.claim.sub',$1,true)", [user]);
+      const reservation = await asAuthenticated(client, async () => {
+        await client.query(
+          "select acknowledge_current_training_card_v1($1,$2,$3,'translation:recall',1,'untracked',$4,'recall')",
+          [user, sessionId, first.entryId, first.targetId],
+        );
+        const { rows } = await client.query(
+          "select reserve_next_translation_training_card_v1($1,$2,$3) reserved", [user, sessionId, first.targetId],
+        );
+        expect(rows[0].reserved.candidate).toMatchObject({ targetId: successor.targetId, ordinal: 2, direction: "recall" });
+        return rows[0].reserved;
+      });
+      const promote = () => client.query(
+        "select promote_next_translation_training_card_v1($1,$2,$3,'translation:recall',1,'untracked',$4,'recall',$5) permit",
+        [user, sessionId, successor.entryId, successor.targetId, reservation.permitId],
+      );
+      await client.query("savepoint before_sentence_receipt");
+      await expect(asAuthenticated(client, promote)).rejects.toThrow("current_training_target_not_next");
+      await client.query("rollback to savepoint before_sentence_receipt");
+      const eventId = randomUUID();
+      const submit = () => asServiceRole(client, () => client.query(
+        "select perform_platform_v2_translation_exercise_action_as_principal_v1($1,$2,'untracked','success',$3,'recall',$4,null) value",
+        [user, first.targetId, eventId, sessionId],
+      ));
+      expect((await submit()).rows[0].value.status).toBe("accepted");
+      expect((await submit()).rows[0].value.status).toBe("duplicate");
+      const permitted = (await asAuthenticated(client, promote)).rows[0].permit;
+      expect(permitted).toMatchObject({ targetId: successor.targetId });
+      const { rows } = await client.query(
+        "select count(*)::int as count from public.user_training_exercise_action_events where user_id=$1 and client_event_id=$2",
+        [user, eventId],
+      );
+      expect(rows[0].count).toBe(1);
+    });
+  });
+
+  test("reserves the exact idiom successor without granting reads and accepts a replay only once", async () => {
+    await withTransaction(pool, async client => {
+      const user = randomUUID();
+      await createIdiomFixture(client, user);
+      await createIdiomFixture(client, user);
+      await client.query("select set_config('request.jwt.claim.sub',$1,true)", [user]);
+      const run = await startIdiomSession(client, user, "direct", 2, randomUUID());
+      const first = await readIdiomSessionNext(client, user, run.sessionId);
+      const ack = async () => (await client.query(
+        "select acknowledge_current_training_card_v1($1,$2,$3,'idiom:direct',1,'untracked',$4,'direct') permit",
+        [user, run.sessionId, first.entryId, first.targetId],
+      )).rows[0].permit;
+      const reserve = async () => (await client.query(
+        "select reserve_next_idiom_training_card_v1($1,$2,$3) reserved",
+        [user, run.sessionId, first.targetId],
+      )).rows[0].reserved;
+      const reserved = await asAuthenticated(client, async () => {
+        await ack();
+        const value = await reserve();
+        expect(value.candidate).toMatchObject({ status: "ready", ordinal: 2 });
+        expect(value.candidate.targetId).not.toBe(first.targetId);
+        expect((await reserve()).permitId).toBe(value.permitId);
+        const before = await client.query(
+          "select read_current_training_entry_v1($1,$2,$3) entry", [user, run.sessionId, value.permitId],
+        );
+        expect(before.rows[0].entry.error).toBe("current_training_permit_invalid");
+        return value;
+      });
+      const successor = reserved.candidate;
+      await client.query("savepoint foreign_reservation");
+      const stranger = randomUUID();
+      await client.query("select set_config('request.jwt.claim.sub',$1,true)", [stranger]);
+      await expect(asAuthenticated(client, reserve)).rejects.toThrow("unauthorized");
+      await client.query("rollback to savepoint foreign_reservation");
+
+      const promote = (targetId = successor.targetId, direction = "direct") => client.query(
+        "select promote_next_idiom_training_card_v1($1,$2,$3,$4,$5,$6,$7,$8,$9) permit",
+        [user, run.sessionId, successor.entryId, "idiom:direct", reserved.sourceVersion,
+          "untracked", targetId, direction, reserved.permitId],
+      );
+      await client.query("savepoint before_receipt");
+      await expect(asAuthenticated(client, () => promote())).rejects.toThrow("current_training_target_not_next");
+      await client.query("rollback to savepoint before_receipt");
+      const eventId = randomUUID();
+      const send = () => performIdiomAction(client, user, first.targetId as string, eventId, { sessionId: run.sessionId });
+      expect(await send()).toMatchObject({ status: "accepted" });
+      expect(await send()).toMatchObject({ status: "duplicate" });
+      await client.query("savepoint wrong_target");
+      await expect(asAuthenticated(client, () => promote(first.targetId))).rejects.toThrow("current_training_card_unavailable");
+      await client.query("rollback to savepoint wrong_target");
+      await client.query("savepoint wrong_direction");
+      await expect(asAuthenticated(client, () => promote(successor.targetId, "reverse"))).rejects.toThrow("current_training_card_unavailable");
+      await client.query("rollback to savepoint wrong_direction");
+      const promoted = (await asAuthenticated(client, () => promote())).rows[0].permit;
+      expect((await asAuthenticated(client, () => promote())).rows[0].permit).toEqual(promoted);
+      expect(await readIdiomSessionNext(client, user, run.sessionId)).toMatchObject({ targetId: successor.targetId });
+      const recorded = await client.query(
+        "select count(*)::int as count from public.user_training_exercise_action_events where user_id=$1 and client_event_id=$2",
+        [user, eventId],
+      );
+      expect(recorded.rows[0].count).toBe(1);
+    });
   });
 
   test("preserves ordinary state while isolating idioms, translation, and retirement", async () => {

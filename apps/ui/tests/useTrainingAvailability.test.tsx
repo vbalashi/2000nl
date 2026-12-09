@@ -4,7 +4,10 @@ const { load } = vi.hoisted(() => ({ load: vi.fn() }));
 vi.mock("@/lib/training/availability/client", () => ({ fetchTrainingAvailability: load }));
 vi.mock("@/lib/supabaseClient", () => ({ supabase: { rpc: vi.fn() } }));
 vi.mock("@/lib/platform/platformV2Http", () => ({ platformV2AuthenticatedJsonHeaders: vi.fn(async () => ({})) }));
-vi.mock("@/lib/platform/platformFetchWithTimeout", () => ({ platformFetchWithTimeout: vi.fn() }));
+vi.mock(import("@/lib/platform/platformFetchWithTimeout"), async importOriginal => ({
+  ...await importOriginal(),
+  platformFetchWithTimeout: vi.fn(),
+}));
 import { platformFetchWithTimeout } from "@/lib/platform/platformFetchWithTimeout";
 import { performPlatformV2IdiomExerciseAction } from "@/lib/platform/platformV2IdiomExerciseClient";
 import { useTrainingAvailability, clearTrainingAvailabilityCache } from "@/lib/training/availability/useTrainingAvailability";
