@@ -14,6 +14,8 @@ import {
   type TrainingSessionReadySurface,
 } from "./TrainingSessionV2Layout";
 
+import { TrainingLoadingClockProvider } from "./TrainingSessionState";
+
 export type TrainingSessionNoticeInput =
   | {
       kind: "error";
@@ -30,6 +32,7 @@ export type TrainingSessionNoticeInput =
 export type TrainingSessionSurfaceProps = {
   phase: TrainingSessionLayoutPhase;
   authorityRefreshing?: boolean;
+  animateContentArrival?: boolean;
   chrome?: TrainingSessionChromeProps | null;
   footer: FooterStatsProps;
   notice?: TrainingSessionNoticeInput | null;
@@ -59,12 +62,12 @@ export function TrainingSessionFrame({chrome, children}: {
   chrome?: TrainingSessionChromeProps | null;
   children: React.ReactNode;
 }) {
-  if (!chrome) return <>{children}</>;
+  if (!chrome) return <TrainingLoadingClockProvider>{children}</TrainingLoadingClockProvider>;
   return <SessionFrameContext.Provider value={true}>
     <div className={`${styles.main} ${styles.mainApproved}`}>
       <section className={styles.stack}>
         <TrainingSessionChrome {...chrome} approvedPresentation />
-        {children}
+        <TrainingLoadingClockProvider>{children}</TrainingLoadingClockProvider>
       </section>
     </div>
   </SessionFrameContext.Provider>;
@@ -77,6 +80,7 @@ export function TrainingSessionSurface({
   notice,
   readySurface,
   authorityRefreshing,
+  animateContentArrival,
   children,
 }: TrainingSessionSurfaceProps) {
   const framed = React.useContext(SessionFrameContext);
@@ -86,6 +90,7 @@ export function TrainingSessionSurface({
       phase={phase}
       contentOnly={framed}
       authorityRefreshing={authorityRefreshing}
+      animateContentArrival={animateContentArrival}
       chrome={!framed && chrome ? (
         <TrainingSessionChrome
           {...chrome}

@@ -3,6 +3,10 @@
 2000NL can run on your own infrastructure. You choose where to host it,
 which dictionaries to load and which optional services to connect.
 
+For a disposable local installation with public demonstration data, follow the
+[step-by-step local development guide](local-development.md). This page is
+an overview of self-hosting considerations, not a production deployment recipe.
+
 ## What you need
 
 - **The application:** a Node.js environment, or a container built from the
@@ -16,7 +20,7 @@ which dictionaries to load and which optional services to connect.
 
 Connect the application to these services through its environment settings.
 The repository includes an example configuration and a local setup script;
-those files are the current reference as the application evolves.
+the local guide explains their use and limitations.
 
 Dictionary names and catalog settings can be supplied through a source profile.
 These settings are visible to the browser: use them for labels and catalog

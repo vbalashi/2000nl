@@ -21,8 +21,18 @@ const prepared = vi.hoisted(() => ({
   reset: vi.fn(),
   warm: vi.fn(),
   refresh: vi.fn(),
+  peek: vi.fn(),
   revalidate: vi.fn((candidate: { v2Ready: unknown }) => candidate.v2Ready),
   selectNext: null as null | ((queueTurn: "new" | "review", cardKey: string) => Promise<TrainingWord | null>),
+}));
+const outbox = vi.hoisted(() => ({ read: vi.fn(), persist: vi.fn(), deliver: vi.fn() }));
+vi.mock("@/lib/training/trainingGradeOutbox", () => ({
+  readPendingTrainingGrade: outbox.read,
+  readSettledTrainingGrade: () => [],
+  hasPendingTrainingGrade: () => false,
+  subscribeToTrainingGradeStorage: () => () => undefined,
+  persistTrainingGrade: outbox.persist,
+  deliverPendingTrainingGrade: outbox.deliver,
 }));
 const transitionTiming = vi.hoisted(() => ({
   begin: vi.fn(),
@@ -46,6 +56,7 @@ vi.mock("@/components/training/v2/usePreparedNextTrainingTurn", () => ({
       refreshForCard: prepared.refresh,
       revalidateAfterCommit: prepared.revalidate,
       consumeForCard: prepared.consume,
+      peekReservation: prepared.peek,
       reset: prepared.reset,
       nextTransitionId: "transition-1",
     };
@@ -110,6 +121,7 @@ function deferred<T>(): Deferred<T> {
 
 function renderController(overrides: {
   currentWord?: TrainingWord | null;
+  enableOneAhead?: boolean;
   selectNext?: (request: TrainingTurnSelectionRequest) => Promise<TrainingWord | null>;
   setCurrentWord?: (word: TrainingWord | null) => void;
   lookupOverride?: (wordId: string) => Promise<TrainingWord | null>;
@@ -148,6 +160,7 @@ function renderController(overrides: {
     }) =>
       useTrainingTurnController({
       userId: "user-1",
+      enableOneAhead: overrides.enableOneAhead,
       currentWord,
       setCurrentWord,
       enabledModes: ["word-to-definition"],
@@ -190,6 +203,10 @@ describe("useTrainingTurnController transition matrix", () => {
     prepared.warm.mockReset();
     prepared.warm.mockResolvedValue(true);
     prepared.refresh.mockReset();
+    prepared.peek.mockReset();
+    outbox.read.mockReset();
+    outbox.persist.mockReset();
+    outbox.deliver.mockReset();
     prepared.selectNext = null;
     transitionTiming.begin.mockReset();
     transitionTiming.measure.mockReset();
@@ -197,6 +214,87 @@ describe("useTrainingTurnController transition matrix", () => {
     transitionTiming.finish.mockReset();
     transitionTiming.failEntry.mockReset();
     transitionTiming.register.mockReset();
+  });
+
+  test("locally persists first, presents the reserved successor, then counts the server receipt", async () => {
+    const saved = deferred<boolean>();
+    const committed = deferred<void>();
+    const record = vi.fn();
+    const reserved = {
+      sessionId: "run", cardTypeId: word2.mode,
+      lookup: { entry: { entryId: word2.id } },
+      permit: { permitId: "prepared", expiresAt: new Date(Date.now() + 60_000).toISOString() },
+    };
+    prepared.peek.mockReturnValue({ word: word2, reserved });
+    outbox.persist.mockImplementation((_user, grade) => saved.promise.then(ok => {
+      if (ok) outbox.read.mockReturnValue(grade);
+      return ok ? "saved" : "unavailable";
+    }));
+    outbox.deliver.mockImplementation(async (_user, settle) => {
+      await committed.promise;
+      const grade = outbox.read();
+      outbox.read.mockReturnValue(null);
+      settle({ kind: "accepted", grade });
+    });
+    const controller = renderController({ enableOneAhead: true, trainingSessionId: "run", onSessionCardAccepted: record });
+    let click!: ReturnType<typeof controller.result.current.queueProgressAction>;
+    act(() => {
+      click = controller.result.current.queueProgressAction({
+        actionId: "review-card", elementId: "review", messageKey: "senseCard.training.good",
+        target: { kind: "sense-card", entryId: word1.id, cardTypeId: "word-to-definition", stateRevision: "state" },
+        reviewResult: "success",
+      }, "transition");
+    });
+    expect(controller.setCurrentWord).not.toHaveBeenCalled();
+    await act(async () => { saved.resolve(true); expect(await click).toBe(true); });
+    expect(controller.setCurrentWord).toHaveBeenLastCalledWith(word2);
+    expect(record).not.toHaveBeenCalled();
+    controller.rerender({ currentWord: word2, sessionScopeKey: "default" });
+    expect(controller.result.current.reservedPresentation?.waitingForPreviousGrade).toBe(true);
+    await act(async () => { committed.resolve(); });
+    expect(record).toHaveBeenCalledExactlyOnceWith("word-1:word-to-definition");
+    expect(controller.result.current.reservedPresentation?.waitingForPreviousGrade).toBe(false);
+  });
+
+  test("delivers an old run's saved grade without advancing the current run", async () => {
+    const savedGrade = { request: { trainingSessionId: "old-run", clientEventId: "old-grade" } };
+    outbox.read.mockReturnValue(savedGrade);
+    const processed = vi.fn();
+    outbox.deliver.mockImplementation(async (_user, settle) => {
+      processed();
+      settle({ kind: "rejected", code: "training_session_superseded", grade: savedGrade });
+      outbox.read.mockReturnValue(null);
+    });
+    const recorded = vi.fn();
+    const controller = renderController({ enableOneAhead: true, trainingSessionId: "new-run", onSessionCardAccepted: recorded });
+    await waitFor(() => expect(processed).toHaveBeenCalledOnce());
+    expect(recorded).not.toHaveBeenCalled();
+    expect(controller.setCurrentWord).not.toHaveBeenCalled();
+    expect(controller.result.current.queuedGradeError).toBeNull();
+  });
+
+  test("retains a retry when selection fails after a durable answer was accepted", async () => {
+    const delivered = deferred<void>();
+    const grade = { transitionId: "queued", request: {
+      trainingSessionId: "run", clientEventId: "queued-grade",
+      target: { entryId: word1.id, cardTypeId: word1.mode },
+    } };
+    outbox.read.mockReturnValue(grade);
+    outbox.deliver.mockImplementation(async (_user, settle) => {
+      await delivered.promise;
+      outbox.read.mockReturnValue(null);
+      settle({ kind: "accepted", grade });
+    });
+    const selectNext = vi.fn().mockResolvedValueOnce(word1)
+      .mockRejectedValueOnce(new Error("network error"))
+      .mockResolvedValueOnce(word2);
+    const controller = renderController({ enableOneAhead: true, trainingSessionId: "run", selectNext });
+    await act(async () => { expect(await controller.result.current.loadNextWord()).toBe("loaded"); });
+    await act(async () => { delivered.resolve(); });
+    await waitFor(() => expect(controller.result.current.acceptedTransitionLoadStalled).toBe(true));
+    await act(async () => { expect(await controller.result.current.retryAcceptedTransitionLoad()).toBe("loaded"); });
+    expect(controller.result.current.acceptedTransitionLoadStalled).toBe(false);
+    expect(controller.setCurrentWord).toHaveBeenLastCalledWith(word2);
   });
 
   test("refreshes only the exact prepared card before a Platform progress action", () => {

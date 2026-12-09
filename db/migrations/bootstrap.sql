@@ -133,3 +133,4 @@
 \i db/migrations/426_assistant_collection_terms.sql
 \i db/migrations/427_learner_group_policies.sql
 \i db/migrations/428_product_analytics_outbox.sql
+\i db/migrations/429_training_one_ahead.sql

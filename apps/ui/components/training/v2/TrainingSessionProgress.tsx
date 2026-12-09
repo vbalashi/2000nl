@@ -40,7 +40,7 @@ export function TrainingSessionProgress({ presentation, language, variant }: {
     const from = current.current, started = performance.now();
     const animate = (now: number) => {
       const t = Math.min(1, (now - started) / 620);
-      current.current = from + (target - from) * (t * t * (3 - 2 * t));
+      current.current = t === 1 ? target : from + (target - from) * (t * t * (3 - 2 * t));
       setPosition(current.current);
       if (t < 1) frame = requestAnimationFrame(animate);
     };
@@ -49,7 +49,9 @@ export function TrainingSessionProgress({ presentation, language, variant }: {
     return () => { cancelAnimationFrame(frame); media.removeEventListener("change", snap); };
   }, [target, variant]);
   if (presentation.kind !== "planned" || variant === "off") return null;
-  const completedMarks = Math.round(position * count);
+  const nearestMark = Math.round(position * count);
+  // Compare in the same units as target so a mark lights up exactly on arrival.
+  const reachedMarks = nearestMark / count <= position ? nearestMark : nearestMark - 1;
   const step = Math.max(0, position * count - 1), index = Math.floor(step), travel = step - index;
   const dotX = (i: number) => count === 1 ? 157 : i * 314 / (count - 1);
   const x = dotX(index) + (dotX(Math.min(index + 1, count - 1)) - dotX(index)) * travel;
@@ -63,8 +65,12 @@ export function TrainingSessionProgress({ presentation, language, variant }: {
       <path d={wave} fill="none" stroke="currentColor" strokeOpacity=".312" strokeWidth="1.4" pathLength="1" strokeDasharray={`${waveX / 314} 1`} vectorEffect="non-scaling-stroke" />
     </svg> : null}
     {line ? <svg viewBox="0 0 314 11" preserveAspectRatio="none" aria-hidden="true" className={styles.progressThread}><path d="M0 8 H314" fill="none" stroke="currentColor" strokeOpacity=".15" strokeWidth="1" vectorEffect="non-scaling-stroke" /><path d="M0 8 H314" fill="none" stroke="currentColor" strokeOpacity=".35" strokeWidth="1" pathLength="1" strokeDasharray={`${position} 1`} vectorEffect="non-scaling-stroke" /></svg> : null}
-    {variant === "dots" && !line && completedMarks >= 2 ? <svg viewBox="0 0 314 11" preserveAspectRatio="none" aria-hidden="true" className={styles.progressThread}><polyline points={Array.from({length: Math.min(count, completedMarks)}, (_, i) => `${dotX(i)},8`).join(" ")} fill="none" stroke="currentColor" strokeOpacity=".22" strokeWidth="1" vectorEffect="non-scaling-stroke" /></svg> : null}
-    {exactDots ? Array.from({length: count}, (_, i) => <span aria-hidden="true" data-progress-mark="" key={i} className={styles.progressDot} style={{left:`${variant === "wave" ? waveLeft(dotX(i)) : dotX(i)/314*100}%`,top:variant === "wave" ? waveY(dotX(i)) : 8,opacity:i<completedMarks?.48:.15}} />) : null}
+    {variant === "dots" && exactDots && count > 1 && x > 0 ? (
+      <svg viewBox="0 0 314 11" preserveAspectRatio="none" aria-hidden="true" className={styles.progressThread}>
+        <line x1="0" y1="8" x2={x} y2="8" stroke="currentColor" strokeOpacity=".22" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+      </svg>
+    ) : null}
+    {exactDots ? Array.from({length: count}, (_, i) => <span aria-hidden="true" data-progress-mark="" key={i} className={styles.progressDot} style={{left:`${variant === "wave" ? waveLeft(dotX(i)) : dotX(i)/314*100}%`,top:variant === "wave" ? waveY(dotX(i)) : 8,opacity:i<reachedMarks?.48:.15}} />) : null}
     <span aria-hidden="true" className={styles.progressDot} style={{
       left:`${variant === "wave" ? waveLeft(waveX) : line ? position*100 : x/314*100}%`,
       top:variant === "wave" ? waveY(waveX) : 8,

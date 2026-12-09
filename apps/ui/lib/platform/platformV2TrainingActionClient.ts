@@ -120,21 +120,44 @@ async function performPlatformV2Action(
     context.trainingSessionId,
   );
   context.onRequestFrozen?.(structuredClone(request));
-  const headers = await platformV2AuthenticatedJsonHeaders();
+  return submitFrozenPlatformV2Action(actionEndpoint, request, context.transitionId);
+}
+
+export class PlatformTrainingActionError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+export function submitQueuedPlatformV2TrainingAction(
+  userId: string,
+  request: PlatformOrdinaryActionRequest,
+  transitionId?: string,
+) {
+  return submitFrozenPlatformV2Action("/api/platform/v2/actions", request, transitionId, userId);
+}
+
+async function submitFrozenPlatformV2Action(
+  actionEndpoint: "/api/platform/v2/actions" | "/api/platform/v2/actions/library",
+  request: PlatformOrdinaryActionRequest,
+  transitionId?: string,
+  userId?: string,
+): Promise<PlatformActionV2Response> {
+  const headers = await platformV2AuthenticatedJsonHeaders(userId);
   let response: Response;
   try {
     response = await submitPlatformV2TrainingAction(
       actionEndpoint,
       request,
       headers,
-      context.transitionId,
+      transitionId,
     );
   } catch (error) {
     if (!isAmbiguousTransportError(error)) throw error;
     response = await reconcilePlatformV2TrainingAction(
       request.clientEventId,
       headers,
-      context.transitionId,
+      transitionId,
     );
   }
   const payload = (await response.json()) as
@@ -146,10 +169,11 @@ async function performPlatformV2Action(
     payload.contractVersion !== "platform-action-v2" ||
     !payload.accepted
   ) {
-    throw new Error(
+    throw new PlatformTrainingActionError(
       "error" in payload && payload.error
         ? payload.error
         : "platform_v2_action_failed",
+      response.status,
     );
   }
   publishPlatformV2CardStateChanged(request.target.entryId);

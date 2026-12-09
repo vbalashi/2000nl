@@ -1,5 +1,5 @@
 import React from 'react';
-import {cleanup,render,screen} from '@testing-library/react';
+import {act,cleanup,render,screen} from '@testing-library/react';
 import {afterEach,expect,test,vi} from 'vitest';
 import {TrainingSessionProgress} from '@/components/training/v2/TrainingSessionProgress';
 import {parseTrainingInteractions} from '@/lib/preferences/trainingInteractions';
@@ -36,9 +36,53 @@ test('dots land on a mark instead of stopping partway through a jump',()=>{
  expect(marks.some(mark=>mark.style.left===runner.style.left && mark.style.top===runner.style.top)).toBe(true);
 });
 
-test('completed dots are joined by a subtle thread',()=>{
+test('the straight thread ends at the current dot',()=>{
  const {container}=render(<TrainingSessionProgress presentation={planned} language="en" variant="dots"/>);
- expect(container.querySelector('polyline')?.getAttribute('points')?.split(' ')).toHaveLength(8);
+ expect(Number(container.querySelector('line')?.getAttribute('x2'))).toBeCloseTo(7 * 314 / 14);
+});
+
+test.each(['dots','wave'] as const)('%s highlights the destination only when the bead arrives', variant => {
+ const match = vi.spyOn(window, 'matchMedia').mockReturnValue({
+  matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+ } as unknown as MediaQueryList);
+ const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+ let frame!: FrameRequestCallback;
+ const animation = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
+  frame = callback;
+  return 1;
+ });
+ try {
+  const view = (position: number) => <TrainingSessionProgress
+   presentation={{kind:'planned',position,total:22,fraction:position/22}} language="en" variant={variant}
+  />;
+  const {container,rerender} = render(view(14));
+  const marks = container.querySelectorAll<HTMLElement>('[data-progress-mark]');
+  const bead = container.querySelector<HTMLElement>('span:last-child')!;
+  const origin = marks[14];
+  const destination = marks[15];
+  expect(parseFloat(bead.style.left)).toBeCloseTo(parseFloat(origin.style.left));
+
+  rerender(view(15));
+  act(() => frame(465));
+  expect(parseFloat(bead.style.left)).toBeGreaterThan(parseFloat(origin.style.left));
+  expect(parseFloat(bead.style.left)).toBeLessThan(parseFloat(destination.style.left));
+  expect(origin.style.opacity).toBe('0.48');
+  expect(destination.style.opacity).toBe('0.15');
+  if (variant === 'dots') {
+   const threadEnd = Number(container.querySelector('line')?.getAttribute('x2'));
+   expect(threadEnd).toBeCloseTo(parseFloat(bead.style.left) * 314 / 100);
+   expect(threadEnd).toBeGreaterThan(parseFloat(origin.style.left) * 314 / 100);
+  }
+
+  act(() => frame(620));
+  expect(parseFloat(bead.style.left)).toBeCloseTo(parseFloat(destination.style.left));
+  expect(parseFloat(bead.style.top)).toBeCloseTo(parseFloat(destination.style.top));
+  expect(destination.style.opacity).toBe('0.48');
+ } finally {
+  animation.mockRestore();
+  clock.mockRestore();
+  match.mockRestore();
+ }
 });
 
 test.each([4,6])('twenty-card plan has one dot per card and %i completed marks', completed=>{
@@ -46,7 +90,7 @@ test.each([4,6])('twenty-card plan has one dot per card and %i completed marks',
  const marks=Array.from(container.querySelectorAll('span')).slice(0,-1);
  expect(marks).toHaveLength(20);
  expect(marks.filter(mark=>mark.style.opacity==='0.48')).toHaveLength(completed + 1);
- expect(container.querySelector('polyline')?.getAttribute('points')?.split(' ')).toHaveLength(completed + 1);
+ expect(Number(container.querySelector('line')?.getAttribute('x2'))).toBeCloseTo(completed * 314 / 19);
  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow',String(completed));
 });
 

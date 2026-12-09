@@ -4,8 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ensurePlatformV2TrainingEntryValidThroughProgressAction,
   prefetchPlatformV2TrainingEntry,
+  peekPrefetchedPlatformV2TrainingEntry,
+  type PlatformV2TrainingEntryResult,
   type PlatformV2TrainingLookupResult,
 } from "@/lib/platform/platformV2TrainingClient";
+import { reserveNextTrainingCard, type CurrentTrainingCardPermit } from "@/lib/platform/trainingCurrentCardClient";
 import { preparePlatformV2TrainingEntry } from "@/lib/platform/platformV2TrainingPreparationClient";
 import {
   createTrainingTransitionId,
@@ -26,6 +29,13 @@ export type TrainingWarmResult =
   | boolean
   | { ready: false; unavailableReason: TrainingSessionUnavailableReason };
 
+export type ReservedTrainingCard = {
+  sessionId: string;
+  cardTypeId: TrainingMode;
+  lookup: PlatformV2TrainingEntryResult;
+  permit: CurrentTrainingCardPermit;
+};
+
 export type PreparedNextTrainingTurn = {
   forWordId: string;
   forCardKey: string;
@@ -33,11 +43,14 @@ export type PreparedNextTrainingTurn = {
   word: TrainingWord;
   v2Ready: Promise<TrainingWarmResult> | null;
   transitionId: string;
+  reserved?: ReservedTrainingCard;
 };
 
 type Inputs = {
   cacheOwnerId: string;
   currentWord: TrainingWord | null;
+  reserveSessionId?: string;
+  paused?: boolean;
   currentMode: TrainingMode;
   enabledModes: TrainingMode[];
   contentLanguageCode: string;
@@ -56,6 +69,8 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
   const {
     cacheOwnerId,
     currentWord,
+    reserveSessionId,
+    paused,
     currentMode,
     enabledModes,
     contentLanguageCode,
@@ -171,6 +186,13 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
     [cancelCurrent],
   );
 
+  const peekReservation = useCallback((cardKey: string) => {
+    const candidate = candidateRef.current;
+    if (candidate?.forCardKey !== cardKey || !candidate.reserved ||
+        Date.parse(candidate.reserved.permit.expiresAt) <= Date.now()) return null;
+    return { word: candidate.word, reserved: candidate.reserved, transitionId: candidate.transitionId };
+  }, []);
+
   const refreshForCard = useCallback(
     (cardKey: string) => {
       const candidate = candidateRef.current;
@@ -261,7 +283,7 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
   );
 
   useEffect(() => {
-    if (!currentWord?.id) return;
+    if (!currentWord?.id || paused) return;
     const forWordId = currentWord.id;
     const forCardKey = `${forWordId}:${currentWord.mode ?? currentMode}`;
     if (ownedForCardKeyRef.current === forCardKey) return;
@@ -277,6 +299,8 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
     setNextTransitionId(transitionId);
     const token = tokenRef.current;
     const controller = new AbortController();
+    let renewal: ReturnType<typeof setTimeout> | undefined;
+    let renewOnReturn: (() => void) | undefined;
     controllerRef.current = controller;
     activeTransitionIdRef.current = transitionId;
 
@@ -286,14 +310,14 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
       () => selectNext(predictedQueueTurn, forCardKey),
       (selected) => (selected ? "ready" : "empty"),
     )
-      .then((word) => {
+      .then(async (word) => {
         if (!word || controller.signal.aborted || tokenRef.current !== token)
           return;
         const mode = word.mode ?? enabledModes[0] ?? "word-to-definition";
         const v2Ready = isPlatformV2TrainingMode(mode)
           ? warmWord(word, controller.signal, transitionId)
           : null;
-        candidateRef.current = {
+        const candidate: PreparedNextTrainingTurn = {
           forWordId,
           forCardKey,
           queueTurn: predictedQueueTurn,
@@ -301,11 +325,68 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
           v2Ready,
           transitionId,
         };
+        candidateRef.current = candidate;
+        // A grade can change eligibility/state for the other direction of the same meaning.
+        if (!reserveSessionId || forWordId === word.id || !v2Ready ||
+            !isPlatformV2TrainingMode(mode) || (await v2Ready) !== true) return;
+        const lookupInput = {
+          cacheOwnerId, entryId: word.id, cardTypeId: mode,
+          contentLanguageCode, translationTargetLanguageCode,
+          signal: controller.signal, transitionId,
+        };
+        let requestingReservation = false;
+        const reserve = async (revalidate: boolean) => {
+          if (controller.signal.aborted || candidateRef.current !== candidate || requestingReservation) return;
+          requestingReservation = true;
+          try {
+            const lookup = revalidate
+              ? await prefetchPlatformV2TrainingEntry({ ...lookupInput, bypassCache: true })
+              : peekPrefetchedPlatformV2TrainingEntry(lookupInput);
+            if (lookup?.state !== "ready" || !lookup.entry.sourceVersion ||
+                !evaluateTrainingCardRenderability(lookup.entry, mode).renderable ||
+                candidateRef.current !== candidate) return;
+            const permit = await reserveNextTrainingCard(cacheOwnerId, {
+              sessionId: reserveSessionId,
+              entryId: word.id,
+              cardTypeId: mode,
+              sourceVersion: lookup.entry.sourceVersion,
+              stateRevision: lookup.entry.card?.stateRevision ?? "untracked",
+            }, controller.signal);
+            if (controller.signal.aborted || candidateRef.current !== candidate) return;
+            candidate.reserved = { sessionId: reserveSessionId, cardTypeId: mode, lookup, permit };
+            clearTimeout(renewal);
+            const renewIn = Date.parse(permit.expiresAt) - Date.now() - 20_000;
+            if (renewIn > 0) renewal = setTimeout(() => renewOnReturn?.(), renewIn);
+          } finally {
+            requestingReservation = false;
+          }
+        };
+        renewOnReturn = () => {
+          const expiresAt = candidate.reserved?.permit.expiresAt;
+          if (document.visibilityState === "hidden" ||
+              (expiresAt && Date.parse(expiresAt) - Date.now() > 20_000)) return;
+          void reserve(true).catch(() => undefined);
+        };
+        document.addEventListener("visibilitychange", renewOnReturn);
+        window.addEventListener("online", renewOnReturn);
+        await reserve(false);
       })
       .catch(() => undefined);
 
-    return cancelCurrent;
+    return () => {
+      clearTimeout(renewal);
+      if (renewOnReturn) {
+        document.removeEventListener("visibilitychange", renewOnReturn);
+        window.removeEventListener("online", renewOnReturn);
+      }
+      cancelCurrent();
+    };
   }, [
+    cacheOwnerId,
+    contentLanguageCode,
+    paused,
+    reserveSessionId,
+    translationTargetLanguageCode,
     cardFilter,
     currentMode,
     currentWord,
@@ -323,6 +404,7 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
     refreshForCard,
     revalidateAfterCommit,
     consumeForCard,
+    peekReservation,
     reset,
     nextTransitionId,
   };

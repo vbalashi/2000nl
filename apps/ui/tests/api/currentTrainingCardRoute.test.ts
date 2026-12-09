@@ -165,3 +165,20 @@ test("archive/revision failures remain explicit and do not leak database interna
     expect(JSON.stringify(await response.json())).not.toContain("private SQL");
   }
 });
+
+test.each(["reserve-next", "promote-next"] as const)("%s is an exact first-party write with no projection", async operation => {
+  const promote = operation === "promote-next";
+  const body = { ...base, operation, ...(promote ? { permitId } : {}) };
+  expect((await POST(request(body))).status).toBe(200);
+  expect(scope).toHaveBeenCalledWith(owner, "platform:write");
+  expect(rpc).toHaveBeenCalledWith(
+    promote ? "promote_next_training_card_v1" : "reserve_next_training_card_v1",
+    {
+      p_user_id: "actual-owner", p_session_id: sessionId, p_entry_id: entryId,
+      p_card_type_id: base.cardTypeId, p_content_version: 3, p_state_revision: "untracked",
+      ...(promote ? { p_permit_id: permitId } : {}),
+    },
+  );
+  expect(lookup).not.toHaveBeenCalled();
+  expect((await POST(request({ ...body, permitId: promote ? undefined : permitId }))).status).toBe(400);
+});

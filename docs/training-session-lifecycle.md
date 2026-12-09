@@ -178,6 +178,36 @@ controller seam. Database/FSRS, action semantics, authorization, provider jobs a
 visual redesign are outside this migration.
 
 
+## One-card lookahead for ordinary recall
+
+The ordinary meaning renderer can reserve the second eligible member of an
+active run. Reservation takes the run and source locks, checks the exact
+session order, source version, card-state revision and current train access,
+and expires after at most two minutes. This applies to shared collections as
+well as personal and curated material. A reserved ID carries no current-card
+read or write permission.
+
+When an answer is durably recorded in the browser, the exact reserved snapshot
+can replace the current card. The browser sends the frozen action using its
+original event ID and account. A transient failure retains the command for
+recovery. Server acknowledgement of the previous grade advances progress and
+allows the reservation to become the current permit. Promotion requires that
+the card is now first, the run is still owned, and the bound revisions match.
+A shared card can finish with its original short reservation after access is
+revoked. A changed target returns to existing selection and replacement.
+The short-lived reservation and current permit never authorize Library reads.
+
+The browser advances at most one card past a confirmed grade. It can record a
+grade on that visible successor while the preceding grade is in flight.
+Both event IDs survive reload, and the successor is delivered only after its
+predecessor is accepted. A terminal scheduler rejection frees the queue and
+reconciles the run. Pending writes in other tabs block competing grades.
+If local storage or an exact ready reservation is unavailable, the normal
+server-confirmed path handles the click when no conflicting grade is pending.
+The session retains one loading deadline through successive keyed renders.
+Loading feedback fades in after half a second, and the arriving card fades in
+when ready. Reduced motion disables the fades. Review history, counts and completion still use server receipts.
+
 ## Session presentation continuity
 
 The session header and `TrainingSessionProgress` outlive individual card renderers.
@@ -187,7 +217,7 @@ and completion. Exercise renderers cannot hide it by phase. Explicit progress-of
 unlimited and ordinal preferences retain their count presentation. Meaning and
 Word in Context use `TrainingSessionFrame` outside the keyed card; idiom and
 sentence keep the same header in their session-owned layout. Terminal counts
-remain authoritative; continuity never exposes a card before its display permit.
+remain authoritative; ordinary lookahead uses the short server reservation for initial display.
 
 `useTrainingAudioPlayback` owns a separate audio request lock for all families.
 Audio preparation does not set a card-wide action/busy state. Duplicate play

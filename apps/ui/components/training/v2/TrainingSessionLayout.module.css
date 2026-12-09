@@ -272,3 +272,13 @@
   background: var(--practice-selected);
   color: var(--practice-selected-text, var(--practice-text));
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .contentArrival {
+    animation: training-card-arrival 180ms ease-out backwards;
+  }
+}
+@keyframes training-card-arrival {
+  from { opacity: 0.7; }
+  to { opacity: 1; }
+}
