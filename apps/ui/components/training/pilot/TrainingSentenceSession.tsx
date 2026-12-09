@@ -9,8 +9,8 @@ import { useDictionaryTranslationRecovery } from "@/lib/translation/useDictionar
 import { useTrainingAnswerTranslationPreparation } from "@/components/training/v2/TrainingAnswerTranslation";
 import { translationPendingCopy } from "@/lib/training/translationPendingCopy";
 import React, { useEffect, useRef } from "react";
-import { useTrainingExerciseSession } from "../useTrainingExerciseSession";
-import { sentenceExerciseAdapter } from "./trainingExerciseAdapters";
+import { useTrainingExerciseLookahead, useTrainingExerciseSession } from "../useTrainingExerciseSession";
+import { sentenceExerciseAdapter, sentenceExerciseLookahead } from "./trainingExerciseAdapters";
 import { getUiMessages } from "@/lib/uiMessages";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import type { PlatformTranslationExerciseSessionV2 } from "../../../../../packages/shared/types/platformV2";
@@ -68,14 +68,18 @@ export function TrainingSentenceSession(props: Props) {
     identity,
     preparationIdentity:JSON.stringify([contentLanguageCode,translationTargetLanguageCode]),session,
     adapter:sentenceExerciseAdapter({userId,sessionId:session.sessionId,contentLanguageCode,translationTargetLanguageCode,readPermit:currentReadRef}),
+    lookahead: session.runGeneration !== null && process.env.NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED === "true"
+      ? sentenceExerciseLookahead({ userId, sessionId: session.sessionId, contentLanguageCode, translationTargetLanguageCode }, session.runGeneration)
+      : undefined,
     onProgress:props.onProgress,onSuperseded:onSessionSuperseded ?? onExit,
   });
   const {candidate,content,setContent,revealed,setRevealed,loading,submitting,failed,setFailed,terminal,completed,loadNext}=runtime;
   const translationPending=runtime.pendingEntryId!==null;
-  const currentCard = useCurrentTrainingCard({ userId, active: props.presentationActive !== false && Boolean(candidate && content) && !loading && !terminal,
+  const currentCard = useCurrentTrainingCard({ userId, reserved: runtime.reservation, active: props.presentationActive !== false && Boolean(candidate && content) && !loading && !terminal,
     target: candidate && content ? { sessionId: session.sessionId, entryId: candidate.entryId,
       cardTypeId: `${candidate.family}:${candidate.direction}`, targetId: candidate.targetId, direction: candidate.direction,
       sourceVersion: content.entry.sourceVersion ?? 0, stateRevision: candidate.state?.stateRevision ?? "untracked" } : null });
+  useTrainingExerciseLookahead(runtime, currentCard);
   React.useLayoutEffect(()=>{currentReadRef.current = currentCard.context && candidate ? {targetId:candidate.targetId,context:currentCard.context} : null;},[candidate,currentCard.context]);
   const additionalTranslationLanguage = useAdditionalTranslationLanguage();
   useLatchedTranslationBuffer({ ownerId: userId, sessionId: session.sessionId, generation: session.runGeneration, currentEntryId: candidate?.entryId, currentOrdinal: candidate?.ordinal, targetLanguageCode: translationTargetLanguageCode, additionalTargetLanguageCode: additionalTranslationLanguage, members: session.members });
@@ -102,7 +106,7 @@ export function TrainingSentenceSession(props: Props) {
   const choiceOpen=choiceIdentity===`${session.sessionId}:${candidate?.targetId}`;
   useRecordedStudyTime({ ownerId: userId, sessionId: session.sessionId, family: "sentence", entryId: candidate?.entryId, targetId: candidate?.targetId,
     enabled: studyTimeEnabled && currentCard.ready && Boolean(candidate && content) && !loading && !terminal && !submitting && !choiceOpen });
-  const waitingForCard = loading || Boolean(candidate && !currentCard.ready && !currentCard.failed);
+  const waitingForCard = loading || Boolean(candidate && !currentCard.displayReady && !currentCard.failed);
   const preparationFailed = failed && !candidate && !loading && !terminal;
   const sessionPresentation = { kind: "planned" as const, position: Math.min(completed, session.requestedTotal), total: session.requestedTotal, fraction: session.requestedTotal ? Math.min(completed / session.requestedTotal, 1) : 0 };
   const noteMaterial=useEntryNoteMaterial({userId,entryId:content?.entry.entryId,scope:JSON.stringify([session.sessionId,session.runGeneration,candidate?.targetId]),active:props.presentationActive!==false&&content?.entry.noteMaterial!==undefined,busy:loading||submitting});
@@ -111,7 +115,7 @@ export function TrainingSentenceSession(props: Props) {
   const playAudio = useTrainingAudioPlayback({
     identity: JSON.stringify([userId, session.sessionId, session.runGeneration, candidate?.targetId, currentCard.context?.permitId]),
     active: props.presentationActive !== false && !runtime.superseded,
-    enabled: Boolean(content?.group.header.audio && onPlayResolvedAudio) && !submitting && !props.interactionDisabled,
+    enabled: Boolean(content?.group.header.audio && onPlayResolvedAudio) && currentCard.ready && !submitting && !props.interactionDisabled,
     resolve: signal => resolvePlatformV2Audio({
       cacheOwnerId:userId,entryId:content!.entry.entryId,sourceVersion:content!.entry.sourceVersion,
       node:{contentNodeId:content!.sentence.contentNodeId,sourceTextFingerprint:content!.sentence.sourceTextFingerprint},
@@ -124,6 +128,8 @@ export function TrainingSentenceSession(props: Props) {
 
   if(runtime.superseded)return null;
   const presentationDisabled = props.interactionDisabled && !props.authorityRefreshing;
+  const cardBusy = presentationDisabled || !currentCard.ready || submitting || choiceOpen ||
+    runtime.actionRetryRequired || runtime.recoveringGrade;
   return <TrainingSessionV2Layout authorityRefreshing={props.authorityRefreshing && !submitting && !choiceOpen} approvedPresentation={true} phase={waitingForCard || translationPending ? "loading" : currentCard.failed || (failed && !candidate) ? "failure" : "ready"}
     chrome={<TrainingSessionChrome approvedPresentation={true} interfaceLanguage={interfaceLanguage} scenario="idiom" mode="word-to-definition" cardFilter="both" sessionName={props.sessionName || t.title} presentation={sessionPresentation} unlimited={props.sessionSize === "all-due-today"} onHistory={onHistory} onClose={onExit} disabled={submitting || choiceOpen} />}
     notice={!preparationFailed && failed ? <TrainingSessionNotice notice={{kind:"error",message:t.failed,retryLabel:t.retry,retryDisabled:submitting||loading,onRetry:()=>void runtime.retry()}} /> : null}
@@ -135,6 +141,6 @@ export function TrainingSentenceSession(props: Props) {
       {preparationFailed ? <TrainingSessionState failure title={t.failed} announcement="alert"
         action={{label:t.retry,onClick:()=>void runtime.retry(true)}} /> : null}
       {!loading && terminal ? terminal === "complete" ? <TrainingCompletion sessionSize={props.sessionSize} ownerId={userId} sessionId={session.sessionId} interfaceLanguage={interfaceLanguage} completedCount={completed} onExit={onExit} onRestart={props.onRestart} onEdit={props.onEdit} pending={props.pending} startFailed={props.startFailed} /> : <TrainingSessionState title={t.empty} action={{label:getUiMessages(interfaceLanguage).trainingSession.back,onClick:onExit}} /> : null}
-    {!loading && !terminal && currentCard.ready && candidate && content && presentation ? choiceOpen ? <TrainingExerciseKnownChoice key={choiceIdentity!} targetId={candidate.targetId} entryId={candidate.entryId} sessionId={session.sessionId} family="translation" direction="recall" prompt={presentation.prompt.text} answer={content.sentence.text} language={interfaceLanguage} contentLanguage={contentLanguageCode} translationLanguage={translationTargetLanguageCode} originSide={revealed?"answer":"face"} disabled={props.interactionDisabled||submitting} onBack={()=>setChoiceIdentity(null)} onStarting={runtime.prepareExternalAcceptance} onAccepted={runtime.acceptAndAdvance} onSuperseded={runtime.replaceSession}/> : <TrainingExerciseCard currentCard={currentCard.context} entryId={content.entry.entryId} contentLanguage={contentLanguageCode} translationLanguage={translationTargetLanguageCode} key={`${session.sessionId}:${candidate.targetKey}`} presentation={presentation} interfaceLanguage={interfaceLanguage} revealed={revealed} onReveal={() => setRevealed(true)} busy={presentationDisabled || submitting || choiceOpen || runtime.actionRetryRequired} onGrade={(result) => {if(!props.interactionDisabled&&currentCard.ready&&!choiceOpen)void runtime.grade(result);}} mediaIdentity={JSON.stringify([session.sessionId, session.runGeneration, candidate.targetKey])} mediaReady={!props.interactionDisabled} onPlayAudio={content.group.header.audio && onPlayResolvedAudio ? trigger => {void playAudio(trigger);} : undefined} onOpenDetails={onOpenDetails ? () => onOpenDetails({ group: content.group, entry: content.entry, ...(currentCard.context ? { currentCard: currentCard.context } : {}) }) : undefined} secondaryActions={<TrainingCardSecondaryActions>{content.entry.reportContentRevision && content.entry.capabilities?.some((cap) => cap.actionId === "report-content") ? <SenseCardReportAction appearance="training-text" snapshot={freezeSenseCardDiagnosticSnapshot({ route: "training", group: content.group, entry: content.entry, target: { kind: "content-node", entryId: content.entry.entryId, contentNodeId: content.sentence.contentNodeId, nodeKind: "example", sourceTextFingerprint: content.sentence.sourceTextFingerprint } })} interfaceLanguage={interfaceLanguage} disabled={presentationDisabled || submitting || choiceOpen || runtime.actionRetryRequired} /> : <span />}{candidate ? <TrainingExcludeAction language={interfaceLanguage} disabled={presentationDisabled || submitting || choiceOpen || runtime.actionRetryRequired} onClick={() => setChoiceIdentity(`${session.sessionId}:${candidate.targetId}`)} onChooseKnown={() => setChoiceIdentity(`${session.sessionId}:${candidate.targetId}`)} /> : null}</TrainingCardSecondaryActions>} /> : null}
+    {!loading && !terminal && currentCard.displayReady && candidate && content && presentation ? choiceOpen ? <TrainingExerciseKnownChoice key={choiceIdentity!} targetId={candidate.targetId} entryId={candidate.entryId} sessionId={session.sessionId} family="translation" direction="recall" prompt={presentation.prompt.text} answer={content.sentence.text} language={interfaceLanguage} contentLanguage={contentLanguageCode} translationLanguage={translationTargetLanguageCode} originSide={revealed?"answer":"face"} disabled={props.interactionDisabled||submitting} onBack={()=>setChoiceIdentity(null)} onStarting={runtime.prepareExternalAcceptance} onAccepted={runtime.acceptAndAdvance} onSuperseded={runtime.replaceSession}/> : <TrainingExerciseCard currentCard={currentCard.context} entryId={content.entry.entryId} contentLanguage={contentLanguageCode} translationLanguage={translationTargetLanguageCode} key={`${session.sessionId}:${candidate.targetKey}`} presentation={presentation} interfaceLanguage={interfaceLanguage} revealed={revealed} onReveal={() => setRevealed(true)} busy={cardBusy} onGrade={(result) => {if(!props.interactionDisabled&&currentCard.ready&&!choiceOpen)void runtime.grade(result);}} mediaIdentity={JSON.stringify([session.sessionId, session.runGeneration, candidate.targetKey])} mediaReady={!props.interactionDisabled && currentCard.ready} onPlayAudio={content.group.header.audio && onPlayResolvedAudio ? trigger => {void playAudio(trigger);} : undefined} onOpenDetails={onOpenDetails ? () => onOpenDetails({ group: content.group, entry: content.entry, ...(currentCard.context ? { currentCard: currentCard.context } : {}) }) : undefined} secondaryActions={<TrainingCardSecondaryActions>{content.entry.reportContentRevision && content.entry.capabilities?.some((cap) => cap.actionId === "report-content") ? <SenseCardReportAction appearance="training-text" snapshot={freezeSenseCardDiagnosticSnapshot({ route: "training", group: content.group, entry: content.entry, target: { kind: "content-node", entryId: content.entry.entryId, contentNodeId: content.sentence.contentNodeId, nodeKind: "example", sourceTextFingerprint: content.sentence.sourceTextFingerprint } })} interfaceLanguage={interfaceLanguage} disabled={cardBusy} /> : <span />}{candidate ? <TrainingExcludeAction language={interfaceLanguage} disabled={cardBusy} onClick={() => setChoiceIdentity(`${session.sessionId}:${candidate.targetId}`)} onChooseKnown={() => setChoiceIdentity(`${session.sessionId}:${candidate.targetId}`)} /> : null}</TrainingCardSecondaryActions>} /> : null}
   </TrainingSessionV2Layout>;
 }

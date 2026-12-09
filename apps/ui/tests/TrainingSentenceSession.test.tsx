@@ -33,6 +33,7 @@ import { goedGroup } from "./platformV2IdiomHierarchyFixture";
 vi.mock("@/lib/platform/platformV2TranslationExerciseClient", () => ({
   fetchNextPlatformV2TranslationTrainingSessionExercise: vi.fn(),
   markPlatformV2TranslationTrainingSessionMemberUnavailable: vi.fn(),
+  reserveNextTranslationTrainingCard: vi.fn().mockResolvedValue(null),
   performPlatformV2TranslationExerciseAction: vi.fn(),
 }));
 vi.mock("@/lib/training/sentenceExerciseLoader", () => ({

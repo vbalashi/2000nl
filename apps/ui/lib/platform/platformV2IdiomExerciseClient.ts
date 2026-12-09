@@ -1,5 +1,4 @@
-import { PlatformTrainingActionError } from "./platformV2TrainingActionClient";
-import { parseTrainingCardPermit } from "./trainingCurrentCardClient";
+import { reserveExerciseSuccessor, submitTrainingExerciseRequest } from "./platformV2ExerciseTrainingClient";
 import { invalidateTrainingAvailability } from "../training/availability/cache";
 import { supabase } from "@/lib/supabaseClient";
 import { platformV2AuthenticatedJsonHeaders } from "./platformV2Http";
@@ -103,21 +102,11 @@ export async function fetchPlatformV2IdiomTrainingSessionSnapshot(
   return session;
 }
 
-export async function reserveNextIdiomTrainingCard(userId: string, sessionId: string, currentTargetId: string, signal: AbortSignal) {
-  const { data, error } = await supabase.rpc("reserve_next_idiom_training_card_v1", {
-    p_user_id: userId,
-    p_session_id: sessionId,
-    p_current_target_id: currentTargetId,
-  }).abortSignal(signal);
-  if (error) throw error;
-  if (data === null) return null;
-  const item = asRecord(data);
-  const candidate = parseNext(item.candidate);
-  if (candidate?.status !== "ready" || candidate.sessionId !== sessionId ||
-      candidate.targetId === currentTargetId || !integerAtLeastOne(item.sourceVersion)) {
-    throw new Error("invalid_idiom_training_reservation");
-  }
-  return { candidate, permit: parseTrainingCardPermit(data), sourceVersion: item.sourceVersion };
+export function reserveNextIdiomTrainingCard(userId: string, sessionId: string, currentTargetId: string, signal: AbortSignal) {
+  return reserveExerciseSuccessor("idiom", userId, sessionId, currentTargetId, signal, value => {
+    const candidate = parseNext(value);
+    return candidate?.status === "ready" ? candidate : null;
+  });
 }
 
 export async function fetchNextPlatformV2IdiomTrainingSessionExercise(
@@ -215,37 +204,7 @@ export function performPlatformV2IdiomExerciseAction(input: Parameters<typeof bu
 }
 
 export async function submitIdiomExerciseAction(request: IdiomExerciseActionRequest, userId?: string): Promise<PlatformIdiomExerciseActionResponseV2> {
-  const headers = await platformV2AuthenticatedJsonHeaders(userId);
-  let response: Response;
-  try {
-    response = await platformFetchWithTimeout("/api/platform/v2/actions", {
-      method: "POST",
-      credentials: "same-origin",
-      cache: "no-store",
-      headers: {
-        ...Object.fromEntries(new Headers(headers).entries()),
-        "x-platform-action-attempt": "1",
-      },
-      body: JSON.stringify(request),
-    });
-  } catch (error) {
-    if (!isAmbiguousTransportError(error)) throw error;
-    response = await platformFetchWithTimeout(
-      "/api/platform/v2/actions/reconcile",
-      {
-        method: "POST",
-        credentials: "same-origin",
-        cache: "no-store",
-        headers,
-        body: JSON.stringify({
-          clientEventId: request.clientEventId,
-          actionFamily: "idiom",
-        }),
-      },
-    );
-  }
-  const payload = await readJson(response);
-  if (!response.ok) throw new PlatformTrainingActionError(platformError(payload, "idiom_exercise_action_failed").message, response.status);
+  const payload = await submitTrainingExerciseRequest(request, userId);
   const result = parseActionResponse(payload, request.clientEventId);
   if (!result || result.exercise.targetId !== request.target.targetId || result.exercise.direction !== request.target.direction)
     throw new Error("invalid_platform_v2_idiom_action_response");
@@ -517,12 +476,6 @@ async function readJson(response: Response): Promise<unknown> {
 function platformError(value: unknown, fallback: string): Error {
   const error = asRecord(value).error;
   return new Error(typeof error === "string" && error ? error : fallback);
-}
-
-function isAmbiguousTransportError(error: unknown) {
-  if (error instanceof TypeError) return true;
-  const message = error instanceof Error ? error.message : String(error);
-  return message === "Failed to fetch" || message === "platform_request_timeout";
 }
 
 function asRecord(value: unknown): Record<string, any> {

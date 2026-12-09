@@ -67,8 +67,7 @@ export function parseCurrentTrainingCardRequest(
     )
       return null;
     if (exerciseCards.has(r.cardTypeId)) {
-      if ((r.operation !== "acknowledge" &&
-          (r.operation !== "promote-next" || !r.cardTypeId.startsWith("idiom:"))) ||
+      if (r.operation === "reserve-next" ||
           !uuid(r.targetId) || r.direction !== r.cardTypeId.split(":")[1])
         return null;
     } else if (

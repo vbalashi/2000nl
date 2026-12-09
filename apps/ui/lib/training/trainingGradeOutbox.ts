@@ -10,10 +10,12 @@ import type { PlatformOrdinaryActionRequest } from "../../../../packages/shared/
 
 import { submitIdiomExerciseAction, type IdiomExerciseActionRequest } from "@/lib/platform/platformV2IdiomExerciseClient";
 
-export type TrainingGradeLane = "ordinary" | "idiom";
-type TrainingGradeRequest = PlatformOrdinaryActionRequest | IdiomExerciseActionRequest;
+import { submitTranslationExerciseAction, type TranslationExerciseActionRequest } from "@/lib/platform/platformV2TranslationExerciseClient";
+
+export type TrainingGradeLane = "ordinary" | "idiom" | "translation";
+type TrainingGradeRequest = PlatformOrdinaryActionRequest | IdiomExerciseActionRequest | TranslationExerciseActionRequest;
 const storageKey = (userId: string, lane: TrainingGradeLane) =>
-  `2000nl.training.pending-grade:${userId}${lane === "idiom" ? ":idiom" : ""}`;
+  `2000nl.training.pending-grade:${userId}${lane === "ordinary" ? "" : `:${lane}`}`;
 
 export function trainingGradeTargetKey(request: TrainingGradeRequest) {
   return request.actionId === "review-exercise"
@@ -91,7 +93,7 @@ export type TrainingGradePersistence = "saved" | "occupied" | "unavailable";
 
 /** At most one grade in flight, plus a grade on its already displayed successor. */
 export async function persistTrainingGrade(userId: string, grade: PendingTrainingGrade): Promise<TrainingGradePersistence> {
-  const lane = grade.request.actionId === "review-exercise" ? "idiom" : "ordinary";
+  const lane = grade.request.actionId === "review-exercise" ? grade.request.target.family : "ordinary";
   const key = storageKey(userId, lane);
   if (typeof navigator === "undefined" || !navigator.locks) return "unavailable";
   try {
@@ -123,8 +125,14 @@ async function submit(userId: string, grade: PendingTrainingGrade): Promise<Trai
       // already accepted receipt or use ordinary current access.
       await promoteNextTrainingCard(userId, grade.reservation.target, grade.reservation.permitId).catch(() => undefined);
     }
-    if (grade.request.actionId === "review-exercise") await submitIdiomExerciseAction(grade.request, userId);
-    else await submitQueuedPlatformV2TrainingAction(userId, grade.request, grade.transitionId);
+    const { request } = grade;
+    if (request.actionId === "review-exercise") {
+      const { target } = request;
+      if (target.family === "idiom") await submitIdiomExerciseAction({ ...request, target }, userId);
+      else await submitTranslationExerciseAction({ ...request, target }, userId);
+    } else {
+      await submitQueuedPlatformV2TrainingAction(userId, request, grade.transitionId);
+    }
     return { kind: "accepted", grade };
   } catch (error) {
     if (error instanceof PlatformTrainingActionError &&

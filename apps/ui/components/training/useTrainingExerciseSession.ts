@@ -12,7 +12,7 @@ import { beginTrainingUserTransition, createTrainingTransitionId, finishTraining
 
 type Candidate = {targetId:string;targetKey:string;entryId:string};
 type Ready<C> = C & { status: "ready"; ordinal: number };
-type ExerciseLookahead<C, T> = {
+export type ExerciseLookahead<C, T> = {
   userId: string;
   lane: TrainingGradeLane;
   prepare: (current: C, signal: AbortSignal) =>
@@ -285,4 +285,23 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
   const recoveringGrade = pendingGrade && pendingGrade.request.trainingSessionId === input.session.sessionId;
   return {reservation,prepareSuccessor,recoveringGrade:Boolean(recoveringGrade),candidate,content,setContent,revealed,setRevealed,loading,submitting,failed,setFailed,
     superseded,pendingEntryId:pendingIdentity===input.preparationIdentity?pendingEntryId:null,terminal,completed,actionRetryRequired,loadNext,retry,grade,prepareExternalAcceptance,acceptAndAdvance,replaceSession,operations};
+}
+
+
+// Reservation failures go back through authoritative selection. Without a
+// reservation, current-card retry remains owned by the renderer.
+export function useTrainingExerciseLookahead(
+  { reservation, loadNext, prepareSuccessor }: {
+    reservation: object | undefined;
+    loadNext: () => Promise<void>;
+    prepareSuccessor: () => (() => void) | undefined;
+  },
+  { ready, failed }: { ready: boolean; failed: boolean },
+) {
+  useEffect(() => {
+    if (reservation && failed) void loadNext();
+  }, [reservation, failed, loadNext]);
+  useEffect(() => {
+    if (ready) return prepareSuccessor();
+  }, [ready, prepareSuccessor]);
 }

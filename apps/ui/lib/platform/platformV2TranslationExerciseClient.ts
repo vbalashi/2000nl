@@ -8,8 +8,7 @@ import type {
   PlatformTrainingExerciseStateV2,
 } from "../../../../packages/shared/types/platformV2";
 import type { CardFilter, TrainingFocusFilter } from "@/lib/types";
-import { platformV2AuthenticatedJsonHeaders } from "./platformV2Http";
-import { platformFetchWithTimeout } from "./platformFetchWithTimeout";
+import { reserveExerciseSuccessor, submitTrainingExerciseRequest } from "./platformV2ExerciseTrainingClient";
 
 export async function startPlatformV2TranslationTrainingSession(input: {
   userId: string;
@@ -64,7 +63,18 @@ export async function fetchNextPlatformV2TranslationTrainingSessionExercise(
     { p_user_id: userId, p_session_id: sessionId },
   );
   if (error) throw error;
-  const item = record(data);
+  return parseSessionNext(data);
+}
+
+export function reserveNextTranslationTrainingCard(userId: string, sessionId: string, currentTargetId: string, signal: AbortSignal) {
+  return reserveExerciseSuccessor("translation", userId, sessionId, currentTargetId, signal, value => {
+    const candidate = parseSessionNext(value);
+    return candidate.status === "ready" ? candidate : null;
+  });
+}
+
+function parseSessionNext(value: unknown): PlatformTranslationExerciseSessionNextV2 {
+  const item = record(value);
   if (item.status === "ready") {
     const candidate = parseCandidate(item);
     if (candidate && text(item.sessionId) && positive(item.ordinal))
@@ -93,40 +103,46 @@ export async function markPlatformV2TranslationTrainingSessionMemberUnavailable(
   return result;
 }
 
-export async function performPlatformV2TranslationExerciseAction(input: {
+export function buildTranslationExerciseActionRequest(input: {
   trainingSessionId: string;
   clientEventId: string;
   candidate: PlatformTranslationExerciseCandidateV2;
   reviewResult: PlatformTrainingExerciseReviewResultV2;
-}): Promise<PlatformTranslationExerciseActionResponseV2> {
-  const headers = await platformV2AuthenticatedJsonHeaders();
-  const request = {
-      actionId: "review-exercise", clientEventId: input.clientEventId,
-      trainingSessionId: input.trainingSessionId,
-      target: { kind: "training-exercise", targetId: input.candidate.targetId, family: "translation", direction: "recall", stateRevision: input.candidate.state?.stateRevision ?? "untracked" },
-      reviewResult: input.reviewResult,
-    };
-  let response: Response;
-  try {
-    response = await platformFetchWithTimeout("/api/platform/v2/actions", {
-      method: "POST", credentials: "same-origin", cache: "no-store", headers: { ...Object.fromEntries(new Headers(headers).entries()), "x-platform-action-attempt": "1" },
-      body: JSON.stringify(request),
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (!(error instanceof TypeError) && message !== "Failed to fetch" && message !== "platform_request_timeout") throw error;
-    response = await platformFetchWithTimeout("/api/platform/v2/actions/reconcile", {
-      method: "POST", credentials: "same-origin", cache: "no-store", headers,
-      body: JSON.stringify({ clientEventId: input.clientEventId, actionFamily: "translation" }),
-    });
-  }
-  const payload = await json(response);
-  if (!response.ok) throw new Error(text(record(payload).error) ? record(payload).error : "translation_exercise_action_failed");
-  const value = record(payload);
+}) {
+  return {
+    actionId: "review-exercise",
+    clientEventId: input.clientEventId,
+    trainingSessionId: input.trainingSessionId,
+    target: {
+      kind: "training-exercise", targetId: input.candidate.targetId, family: "translation",
+      direction: "recall", stateRevision: input.candidate.state?.stateRevision ?? "untracked",
+    },
+    reviewResult: input.reviewResult,
+  } as const;
+}
+
+export type TranslationExerciseActionRequest = ReturnType<typeof buildTranslationExerciseActionRequest>;
+
+export function performPlatformV2TranslationExerciseAction(input: Parameters<typeof buildTranslationExerciseActionRequest>[0]) {
+  return submitTranslationExerciseAction(buildTranslationExerciseActionRequest(input), undefined, input.candidate.targetKey);
+}
+
+export async function submitTranslationExerciseAction(
+  request: TranslationExerciseActionRequest,
+  userId?: string,
+  expectedTargetKey?: string,
+): Promise<PlatformTranslationExerciseActionResponseV2> {
+  const value = record(await submitTrainingExerciseRequest(request, userId));
   const exercise = record(value.exercise);
   const state = parseState(exercise.state);
-  if (value.contractVersion !== "platform-action-v2" || value.actionId !== "review-exercise" || value.clientEventId !== input.clientEventId || value.accepted !== true || exercise.targetId !== input.candidate.targetId || exercise.targetKey !== input.candidate.targetKey || exercise.family !== "translation" || exercise.direction !== "recall" || !state) throw new Error("invalid_platform_v2_translation_action_response");
-  return { contractVersion: "platform-action-v2", actionId: "review-exercise", clientEventId: input.clientEventId, accepted: true, exercise: { targetId: exercise.targetId, targetKey: exercise.targetKey, family: "translation", direction: "recall", state } };
+  if (value.contractVersion !== "platform-action-v2" || value.actionId !== "review-exercise" ||
+      value.clientEventId !== request.clientEventId || value.accepted !== true ||
+      exercise.targetId !== request.target.targetId || !text(exercise.targetKey) ||
+      (expectedTargetKey !== undefined && exercise.targetKey !== expectedTargetKey) ||
+      exercise.family !== "translation" || exercise.direction !== "recall" || !state) {
+    throw new Error("invalid_platform_v2_translation_action_response");
+  }
+  return { contractVersion: "platform-action-v2", actionId: "review-exercise", clientEventId: request.clientEventId, accepted: true, exercise: { targetId: exercise.targetId, targetKey: exercise.targetKey, family: "translation", direction: "recall", state } };
 }
 
 function parseCandidate(value: unknown): PlatformTranslationExerciseCandidateV2 | null {
@@ -157,4 +173,3 @@ function integer(value: unknown): value is number { return typeof value === "num
 function positive(value: unknown): value is number { return integer(value) && value > 0; }
 function nullableText(value: unknown): string | null { return typeof value === "string" ? value : null; }
 function nullableNumber(value: unknown): number | null { return typeof value === "number" && Number.isFinite(value) ? value : null; }
-async function json(response: Response): Promise<unknown> { try { return await response.json(); } catch { return null; } }

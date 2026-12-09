@@ -183,20 +183,25 @@ test.each(["reserve-next", "promote-next"] as const)("%s is an exact first-party
   expect((await POST(request({ ...body, permitId: promote ? undefined : permitId }))).status).toBe(400);
 });
 
-test("promotes a reserved idiom by its exact target and direction", async () => {
-  const body = { ...base, operation: "promote-next", permitId, targetId: entryId, cardTypeId: "idiom:reverse", direction: "reverse" };
+test.each([
+  { family: "idiom", direction: "reverse" },
+  { family: "translation", direction: "recall" },
+])("promotes $family by its exact target and direction", async ({ family, direction }) => {
+  const cardTypeId = `${family}:${direction}`;
+  const body = { ...base, operation: "promote-next", permitId, targetId: entryId, cardTypeId, direction };
   expect((await POST(request(body))).status).toBe(200);
-  expect(rpc).toHaveBeenCalledExactlyOnceWith("promote_next_idiom_training_card_v1", {
+  expect(rpc).toHaveBeenCalledExactlyOnceWith(`promote_next_${family}_training_card_v1`, {
     p_user_id: "actual-owner",
     p_session_id: sessionId,
     p_entry_id: entryId,
-    p_card_type_id: "idiom:reverse",
+    p_card_type_id: cardTypeId,
     p_content_version: 3,
     p_state_revision: "untracked",
     p_target_id: entryId,
-    p_direction: "reverse",
+    p_direction: direction,
     p_permit_id: permitId,
   });
-  expect((await POST(request({ ...body, cardTypeId: "translation:recall", direction: "recall" }))).status).toBe(400);
+  expect((await POST(request({ ...body, targetId: undefined }))).status).toBe(400);
+  expect((await POST(request({ ...body, operation: "reserve-next", permitId: undefined }))).status).toBe(400);
   expect(rpc).toHaveBeenCalledOnce();
 });

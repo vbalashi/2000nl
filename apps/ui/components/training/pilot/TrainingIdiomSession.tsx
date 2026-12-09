@@ -8,7 +8,7 @@ import { useAdditionalTranslationLanguage } from "@/components/practice/article/
 import { useLatchedTranslationBuffer } from "../v2/useLatchedTranslationBuffer";
 
 import React from "react";
-import { useTrainingExerciseSession } from "../useTrainingExerciseSession";
+import { useTrainingExerciseLookahead, useTrainingExerciseSession } from "../useTrainingExerciseSession";
 import { idiomExerciseAdapter, idiomExerciseLookahead } from "./trainingExerciseAdapters";
 import { getUiMessages } from "@/lib/uiMessages";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
@@ -101,13 +101,7 @@ export function TrainingIdiomSession({
     target: candidate && content ? { sessionId: session.sessionId, entryId: candidate.entryId,
       cardTypeId: `${candidate.family}:${candidate.direction}`, targetId: candidate.targetId, direction: candidate.direction,
       sourceVersion: content.entry.sourceVersion ?? 0, stateRevision: candidate.state?.stateRevision ?? "untracked" } : null });
-  const { prepareSuccessor, reservation, loadNext } = runtime;
-  React.useEffect(() => {
-    if (reservation && currentCard.failed) void loadNext();
-  }, [reservation, currentCard.failed, loadNext]);
-  React.useEffect(() => {
-    if (currentCard.ready) return prepareSuccessor();
-  }, [currentCard.ready, prepareSuccessor]);
+  useTrainingExerciseLookahead(runtime, currentCard);
   useCardLoadDiagnostics(JSON.stringify([userId, session.sessionId, candidate?.targetId]),
     superseded || !presentationActive || terminal ? "inactive" : currentCard.failed || (error && !candidate) ? "failed" : loading || (candidate && !currentCard.ready) ? "loading" : "ready");
   usePresentedTrainingCard(presentationActive && !superseded && !loading && !terminal && candidate && currentCard.ready && content ? { userId, group: content.group, entry: content.entry, sessionId: session.sessionId,

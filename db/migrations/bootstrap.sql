@@ -135,3 +135,4 @@
 \i db/migrations/428_product_analytics_outbox.sql
 \i db/migrations/429_training_one_ahead.sql
 \i db/migrations/432_idiom_training_one_ahead.sql
+\i db/migrations/433_sentence_training_one_ahead.sql

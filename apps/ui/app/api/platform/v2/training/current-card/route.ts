@@ -50,7 +50,9 @@ async function handlePOST(request: NextRequest) {
       ? await auth.supabase.rpc("reserve_next_training_card_v1", target)
       : input.operation === "promote-next"
         ? input.targetId
-          ? await auth.supabase.rpc("promote_next_idiom_training_card_v1", {
+          ? await auth.supabase.rpc(input.cardTypeId === "translation:recall"
+              ? "promote_next_translation_training_card_v1"
+              : "promote_next_idiom_training_card_v1", {
               ...target, p_target_id: input.targetId, p_direction: input.direction, p_permit_id: input.permitId,
             })
           : await auth.supabase.rpc("promote_next_training_card_v1", { ...target, p_permit_id: input.permitId })

@@ -20,7 +20,7 @@ vi.mock("@/lib/events/appEvents", async () => {
   }});
   return { ...actual, subscribeAppEvents: registry.subscribe, subscribeAppEventConnection: registry.subscribeConnection };
 });
-vi.mock("@/lib/platform/platformV2TranslationExerciseClient", () => ({ fetchNextPlatformV2TranslationTrainingSessionExercise: vi.fn(), markPlatformV2TranslationTrainingSessionMemberUnavailable: vi.fn(), performPlatformV2TranslationExerciseAction: vi.fn() }));
+vi.mock("@/lib/platform/platformV2TranslationExerciseClient", () => ({ fetchNextPlatformV2TranslationTrainingSessionExercise: vi.fn(), markPlatformV2TranslationTrainingSessionMemberUnavailable: vi.fn(), performPlatformV2TranslationExerciseAction: vi.fn(), reserveNextTranslationTrainingCard: vi.fn().mockResolvedValue(null) }));
 vi.mock("@/lib/platform/platformV2LibraryClient", () => ({ requestPlatformV2LibraryTranslation: vi.fn().mockResolvedValue("pending") }));
 vi.mock("@/lib/training/sentenceExerciseLoader", () => ({ loadSentenceExerciseContent: vi.fn(), prepareSentenceExerciseTranslation: vi.fn() }));
 vi.mock("@/lib/training/translationStatsClient", () => ({ readTranslationTrainingStats: vi.fn().mockResolvedValue({ reviewCardsDone: 0, reviewCardsDue: 0, newCardsToday: 0, totalCardsStarted: 0, totalCardsInScope: 1 }) }));

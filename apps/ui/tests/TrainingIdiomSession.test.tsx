@@ -45,6 +45,7 @@ import { loadIdiomExerciseContent } from "@/lib/training/idiomExerciseLoader";
 vi.mock("@/lib/platform/platformV2IdiomExerciseClient", () => ({
   fetchNextPlatformV2IdiomTrainingSessionExercise: vi.fn(),
   markPlatformV2IdiomTrainingSessionMemberUnavailable: vi.fn(),
+  reserveNextIdiomTrainingCard: vi.fn().mockResolvedValue(null),
   performPlatformV2IdiomExerciseAction: vi.fn(),
 }));
 vi.mock("@/lib/training/idiomExerciseLoader", () => ({

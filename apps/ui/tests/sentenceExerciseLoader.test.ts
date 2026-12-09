@@ -86,6 +86,29 @@ test("sentence lookahead requests a missing translation for only that member ent
 });
 
 
+test("preparing a reserved sentence waits for a ready translation without requesting generation", async () => {
+  const group = structuredClone(goedGroup);
+  const entry = group.entries.find(item => item.kind === "sense-card" && item.entryId === entryId);
+  if (!entry || entry.kind !== "sense-card") throw new Error("fixture sense missing");
+  const sentence = entry.contentNodes.find(node => node.contentNodeId === contentNodeId)!;
+  sentence.translations = [];
+  entry.capabilities = [{
+    actionId: "request-translation", elementId: "translate", messageKey: "senseCard.translation.request",
+    target: { kind: "entry", entryId, contentRevision: entry.contentRevision }, targetLanguageCode: "ru",
+  }];
+  vi.mocked(fetchPlatformV2LibraryGroup).mockResolvedValue(group);
+  const input = {
+    candidate: { entryId, contentNodeId, sourceTextFingerprint: sentence.sourceTextFingerprint },
+    contentLanguageCode: "nl", translationTargetLanguageCode: "ru",
+  };
+
+  await expect(loadSentenceExerciseContent({ ...input, readOnly: true })).resolves.toEqual({ state: "translation-pending" });
+  expect(requestPlatformV2LibraryTranslation).not.toHaveBeenCalled();
+  vi.mocked(requestPlatformV2LibraryTranslation).mockResolvedValue("pending");
+  await expect(loadSentenceExerciseContent(input)).resolves.toEqual({ state: "translation-pending" });
+  expect(requestPlatformV2LibraryTranslation).toHaveBeenCalledOnce();
+});
+
 test.each(["failed", "pending"] as const)("sentence preparation preserves %s instead of pretending a failure is pending", async (result) => {
   const group = structuredClone(goedGroup);
   const entry = group.entries.find(item => item.kind === "sense-card" && item.entryId === entryId)!;
