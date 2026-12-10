@@ -25,11 +25,16 @@ afterEach(() => {
 function gradeFor(lane: TrainingGradeLane): PendingTrainingGrade {
   const command = { clientEventId: "original-event", trainingSessionId: "run", reviewResult: "success" as const };
   const target = { kind: "training-exercise" as const, targetId: "second", stateRevision: "revision" };
-  const request = lane === "ordinary"
-    ? { ...command, actionId: "review-card" as const, target: { kind: "sense-card" as const,
-        entryId: "second", cardTypeId: "word-to-definition" as const, stateRevision: "revision" } }
-    : { ...command, actionId: "review-exercise" as const, target: lane === "idiom"
-        ? { ...target, family: lane, direction: "direct" as const } : { ...target, family: lane, direction: "recall" as const } };
+  const exercise = { ...command, actionId: "review-exercise" as const };
+  let request: PendingTrainingGrade["request"];
+  if (lane === "ordinary") {
+    request = { ...command, actionId: "review-card", target: { kind: "sense-card",
+      entryId: "second", cardTypeId: "word-to-definition", stateRevision: "revision" } };
+  } else if (lane === "idiom") {
+    request = { ...exercise, target: { ...target, family: lane, direction: "direct" } };
+  } else {
+    request = { ...exercise, target: { ...target, family: lane, direction: "recall" } };
+  }
   return { request, transitionId: "transition" };
 }
 
