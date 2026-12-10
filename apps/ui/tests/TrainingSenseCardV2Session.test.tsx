@@ -161,7 +161,7 @@ describe("TrainingSenseCardV2Session", () => {
         onProgressActionAccepted: promotion,
       };
       const reservation = {
-        sessionId: props.trainingSessionId, cardTypeId: props.mode, permit,
+        sessionId: props.trainingSessionId, cardTypeId: props.mode, permit, retryDelivery: vi.fn(),
         lookup: { state: "ready" as const, group: singleSenseGroup, entry },
       };
       const view = render(<TestTrainingSenseCardV2Session {...props}

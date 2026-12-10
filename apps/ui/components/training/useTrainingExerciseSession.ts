@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useTrainingOperationScope } from "./useTrainingOperationScope";
 import { useQueuedTrainingGradeTransition } from "./useQueuedTrainingGradeTransition";
 import { readPendingTrainingGrade, type PendingTrainingGrade, type TrainingGradeDelivery, type TrainingGradeLane } from "@/lib/training/trainingGradeOutbox";
+import type { TrainingCardReservation } from "./v2/useCurrentTrainingCard";
 import type { CurrentTrainingCardPermit } from "@/lib/platform/trainingCurrentCardClient";
 import { useTrainingExerciseProgress } from "./useTrainingExerciseProgress";
 import type { TrainingSessionProgress } from "@/lib/training/sessionLifecycle";
@@ -65,16 +66,13 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
   const transition=useRef<string|null>(null);
   const intent=useRef<{candidate:C;result:PlatformTrainingExerciseReviewResultV2;eventId:string;commit:()=>number}|null>(null);
   const [actionRetryRequired,setActionRetryRequired]=useState(false);
-  const [reservation, setReservation] = useState<{
-    permit: CurrentTrainingCardPermit;
-    waitingForPreviousGrade: boolean;
-  }>();
+  const [reservation, setReservation] = useState<TrainingCardReservation>();
   const prepared = useRef<{
     predecessor: string;
     operation: TrainingOperation;
     successor: NonNullable<Awaited<ReturnType<ExerciseLookahead<C, T>["prepare"]>>>;
   } | null>(null);
-  const { queue, resetPresentation } = useQueuedTrainingGradeTransition({
+  const { queue, resetPresentation, retryDelivery } = useQueuedTrainingGradeTransition({
     userId: input.lookahead?.userId ?? "",
     sessionId: input.session.sessionId,
     enabled: Boolean(input.lookahead),
@@ -255,7 +253,7 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
                 setRevealed(false);
                 setCandidate(next);
                 setContent(nextContent);
-                setReservation({ permit, waitingForPreviousGrade: true });
+                setReservation({ permit, waitingForPreviousGrade: true, retryDelivery });
               },
             };
           },
@@ -267,7 +265,7 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
     }
     intent.current=request;
     await performIntent();
-  },[candidate,content,performIntent,prepareAcceptance,operations,queue,endTransition]);
+  },[candidate,content,performIntent,prepareAcceptance,operations,queue,endTransition,retryDelivery]);
   const retry=useCallback(async(force=false)=>{
     if(intent.current)await performIntent();else await loadNext(force);
   },[performIntent,loadNext]);
@@ -292,14 +290,14 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
 // reservation, current-card retry remains owned by the renderer.
 export function useTrainingExerciseLookahead(
   { reservation, loadNext, prepareSuccessor }: {
-    reservation: object | undefined;
+    reservation: TrainingCardReservation | undefined;
     loadNext: () => Promise<void>;
     prepareSuccessor: () => (() => void) | undefined;
   },
   { ready, failed }: { ready: boolean; failed: boolean },
 ) {
   useEffect(() => {
-    if (reservation && failed) void loadNext();
+    if (reservation && !reservation.waitingForPreviousGrade && failed) void loadNext();
   }, [reservation, failed, loadNext]);
   useEffect(() => {
     if (ready) return prepareSuccessor();

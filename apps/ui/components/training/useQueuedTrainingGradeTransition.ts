@@ -152,5 +152,5 @@ export function useQueuedTrainingGradeTransition<Advance>({
     }
   }, [enabled, flush, lane, sessionId, userId]);
 
-  return { queue, resetPresentation };
+  return { queue, resetPresentation, retryDelivery: flush };
 }

@@ -347,6 +347,23 @@ describe("feedback routes", () => {
     }));
   });
 
+  test("a revoked translation report is rejected without retrying the submission", async () => {
+    const { POST } = await import("@/app/api/feedback/reports/route");
+    getUser.mockResolvedValue({ data: { user: { id: "user-1", app_metadata: {} } }, error: null });
+    rpc.mockResolvedValueOnce({ data: null, error: null });
+    performPlatformV2Lookup.mockResolvedValue({ status: 404, payload: { error: "entry_not_accessible" } });
+    const body = await translationPayload();
+    const response = await POST(request("http://localhost/api/feedback/reports", {
+      method: "POST", body: JSON.stringify(body),
+    }));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "target_not_accessible" });
+    expect(performPlatformV2Lookup).toHaveBeenCalledWith(
+      expect.anything(), expect.objectContaining({ entryId: body.target.entryId, intent: "dictionary-lookup" }),
+    );
+    expect(rpc).not.toHaveBeenCalledWith("submit_diagnostic_report_as_principal", expect.anything());
+  });
+
   test("accepts only the exact fresh displayed Translation Artifact selected by Platform", async () => {
     const { POST } = await import("@/app/api/feedback/reports/route");
     getUser.mockResolvedValue({ data: { user: { id: "user-1", app_metadata: {} } }, error: null });

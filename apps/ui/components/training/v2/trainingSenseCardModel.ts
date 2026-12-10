@@ -49,9 +49,6 @@ export type TrainingSenseCardModel = {
   reviewCapabilities: Array<
     Extract<PlatformSenseCardCapabilityV2, { actionId: "review-card" }>
   >;
-  reportCapabilities: Array<
-    Extract<PlatformSenseCardCapabilityV2, { actionId: "report-content" }>
-  >;
 };
 
 const reviewOrder = ["fail", "hard", "success", "easy"] as const;
@@ -143,11 +140,5 @@ export function buildTrainingSenseCardModel({
       );
       return match ? [match] : [];
     }),
-    reportCapabilities: entry.capabilities.filter(
-      (candidate): candidate is Extract<
-        PlatformSenseCardCapabilityV2,
-        { actionId: "report-content" }
-      > => candidate.actionId === "report-content",
-    ),
   };
 }

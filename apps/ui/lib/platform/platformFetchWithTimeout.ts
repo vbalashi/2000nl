@@ -25,6 +25,30 @@ export async function platformFetchWithTimeout(
   init: RequestInit = {},
   timeoutMs = DEFAULT_PLATFORM_FETCH_TIMEOUT_MS,
 ) {
+  const controller = new AbortController();
+  const detach = forwardAbortSignal(init.signal, controller);
+  let timedOut = false;
+  const timeout = globalThis.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  try {
+    return await platformFetchWithDeadline(input, { ...init, signal: controller.signal }, init.signal ?? null);
+  } catch (error) {
+    if (timedOut) throw new Error("platform_request_timeout");
+    throw error;
+  } finally {
+    globalThis.clearTimeout(timeout);
+    detach();
+  }
+}
+
+/** The caller owns this signal through the response body read. */
+export async function platformFetchWithDeadline(
+  input: RequestInfo | URL,
+  init: RequestInit & { signal: AbortSignal },
+  cancellationSignal: AbortSignal | null = init.signal,
+) {
   const startedAt = performance.now();
   const url =
     typeof input === "string"
@@ -65,21 +89,10 @@ export async function platformFetchWithTimeout(
       /* Non-critical diagnostics. */
     }
   };
-  const controller = new AbortController();
-  const parentSignal = init.signal;
-  let timedOut = false;
-  const detachParentSignal = forwardAbortSignal(parentSignal, controller);
-
-  const timeout = globalThis.setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, timeoutMs);
-
   try {
     const response = await fetch(input, {
       ...init,
       ...(headers ? { headers } : {}),
-      signal: controller.signal,
     });
     if (monitored && response.status === 503 && response.headers.get("x-app-maintenance") === "active") {
       window.dispatchEvent(new Event(maintenanceHintEvent));
@@ -87,12 +100,8 @@ export async function platformFetchWithTimeout(
     report(response.ok ? "ready" : "failed", response.status);
     return response;
   } catch (error) {
-    report(!timedOut && parentSignal?.aborted ? "cancelled" : "failed");
-    if (timedOut) throw new Error("platform_request_timeout");
+    report(cancellationSignal?.aborted ? "cancelled" : "failed");
     throw error;
-  } finally {
-    globalThis.clearTimeout(timeout);
-    detachParentSignal();
   }
 }
 

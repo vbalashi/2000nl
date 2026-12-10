@@ -20,9 +20,7 @@ import {
   requestPlatformV2Translation,
   resolvePlatformV2Audio,
 } from "@/lib/platform/platformV2TrainingMediaClient";
-import { freezeSenseCardDiagnosticSnapshot } from "@/lib/feedback/diagnosticReportClient";
-import { SenseCardReportAction } from "@/components/feedback/SenseCardReportSheet";
-import { TrainingCardSecondaryActions } from "../v2/TrainingCardTemplates";
+import { TrainingCardSecondaryActions, trainingCardReportAction } from "../v2/TrainingCardTemplates";
 import { TrainingExcludeAction } from "../v2/TrainingExcludeAction";
 import { TrainingExerciseCard } from "../v2/TrainingExerciseCard";
 
@@ -219,32 +217,14 @@ export function TrainingIdiomCard({
           ) : translationPending ? <p role="status" className="shrink-0 text-sm">{translationPendingCopy[interfaceLanguage]}</p> : null
         }
         secondaryActions={
-          <TrainingCardSecondaryActions>
-            {content.entry.reportContentRevision &&
-            content.entry.capabilities?.some(
-              (cap) => cap.actionId === "report-content",
-            ) ? (
-              <SenseCardReportAction
-                appearance="training-text"
-                snapshot={freezeSenseCardDiagnosticSnapshot({
-                  route: "training",
-                  group: content.group,
-                  entry: content.entry,
-                  target: {
-                    kind: "content-node",
-                    entryId: content.entry.entryId,
-                    contentNodeId: content.expression.contentNodeId,
-                    nodeKind: "idiom",
-                    sourceTextFingerprint:
-                      content.expression.sourceTextFingerprint,
-                  },
-                })}
-                interfaceLanguage={interfaceLanguage}
-                disabled={busy || actionBusy}
-              />
-            ) : (
-              <span />
-            )}
+          <TrainingCardSecondaryActions reportAction={trainingCardReportAction({
+            group: content.group, entry: content.entry, interfaceLanguage, disabled: busy || actionBusy,
+            target: {
+              kind: "content-node", entryId: content.entry.entryId, nodeKind: "idiom",
+              contentNodeId: content.expression.contentNodeId,
+              sourceTextFingerprint: content.expression.sourceTextFingerprint,
+            },
+          })}>
             {onExclude ? (
               <TrainingExcludeAction
                 language={interfaceLanguage}

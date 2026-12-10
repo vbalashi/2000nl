@@ -6,9 +6,9 @@ vi.mock("@/lib/supabaseClient", () => ({ supabase: { rpc: vi.fn() } }));
 vi.mock("@/lib/platform/platformV2Http", () => ({ platformV2AuthenticatedJsonHeaders: vi.fn(async () => ({})) }));
 vi.mock(import("@/lib/platform/platformFetchWithTimeout"), async importOriginal => ({
   ...await importOriginal(),
-  platformFetchWithTimeout: vi.fn(),
+  platformFetchWithDeadline: vi.fn(),
 }));
-import { platformFetchWithTimeout } from "@/lib/platform/platformFetchWithTimeout";
+import { platformFetchWithDeadline } from "@/lib/platform/platformFetchWithTimeout";
 import { performPlatformV2IdiomExerciseAction } from "@/lib/platform/platformV2IdiomExerciseClient";
 import { useTrainingAvailability, clearTrainingAvailabilityCache } from "@/lib/training/availability/useTrainingAvailability";
 import { availabilityRecipeKey, currentAvailabilityStudyDay, type TrainingAvailabilityRecipe } from "@/lib/training/availability/model";
@@ -64,25 +64,25 @@ const idiomReceipt = () => ({ contractVersion: "platform-action-v2", actionId: "
 test("accepted idiom grade invalidates immediately on same-recipe remount", async () => {
   const r = { ...recipe(), draft: { ...recipe().draft, family: "idiom" as const, scenarioId: "idiom" } };
   const first = renderHook(() => useTrainingAvailability({ ownerId: "a", recipe: r })); await waitFor(() => expect(first.result.current.status).toBe("ready")); first.unmount();
-  vi.mocked(platformFetchWithTimeout).mockResolvedValue(Response.json(idiomReceipt())); await performPlatformV2IdiomExerciseAction(idiomInput);
+  vi.mocked(platformFetchWithDeadline).mockResolvedValue(Response.json(idiomReceipt())); await performPlatformV2IdiomExerciseAction(idiomInput);
   const second = renderHook(() => useTrainingAvailability({ ownerId: "a", recipe: r })); await waitFor(() => expect(second.result.current.status).toBe("ready")); expect(load).toHaveBeenCalledTimes(2);
 });
 test("failed or invalid idiom response preserves cached availability", async () => {
   const r = recipe(); const first = renderHook(() => useTrainingAvailability({ ownerId: "a", recipe: r })); await waitFor(() => expect(first.result.current.status).toBe("ready")); first.unmount();
-  vi.mocked(platformFetchWithTimeout).mockResolvedValue(Response.json({ error: "denied" }, { status: 403 })); await expect(performPlatformV2IdiomExerciseAction(idiomInput)).rejects.toThrow();
-  vi.mocked(platformFetchWithTimeout).mockResolvedValue(Response.json({ ...idiomReceipt(), accepted: false })); await expect(performPlatformV2IdiomExerciseAction(idiomInput)).rejects.toThrow();
+  vi.mocked(platformFetchWithDeadline).mockResolvedValue(Response.json({ error: "denied" }, { status: 403 })); await expect(performPlatformV2IdiomExerciseAction(idiomInput)).rejects.toThrow();
+  vi.mocked(platformFetchWithDeadline).mockResolvedValue(Response.json({ ...idiomReceipt(), accepted: false })); await expect(performPlatformV2IdiomExerciseAction(idiomInput)).rejects.toThrow();
   const second = renderHook(() => useTrainingAvailability({ ownerId: "a", recipe: r })); await waitFor(() => expect(second.result.current.status).toBe("ready")); expect(load).toHaveBeenCalledTimes(1);
 });
 test("accepted idiom grade refreshes a mounted overview and discards in-flight stale read", async () => {
   let resolveFirst!: (v: ReturnType<typeof value>) => void;
   load.mockImplementationOnce(() => new Promise(resolve => { resolveFirst = resolve; })).mockResolvedValueOnce(value(4));
   const { result } = renderHook(() => useTrainingAvailability({ ownerId: "a", recipe: recipe() }));
-  vi.mocked(platformFetchWithTimeout).mockResolvedValue(Response.json(idiomReceipt()));
+  vi.mocked(platformFetchWithDeadline).mockResolvedValue(Response.json(idiomReceipt()));
   await act(async () => { await performPlatformV2IdiomExerciseAction(idiomInput); resolveFirst(value(1)); });
   await waitFor(() => expect(result.current).toMatchObject({ status: "ready", value: { dueToday: 4 } })); expect(load).toHaveBeenCalledTimes(2);
 });
 test("fresh counts fetched after a grade survive immediate overview remount", async () => {
   const first = renderHook(() => useTrainingAvailability({ ownerId: "a", recipe: recipe() })); await waitFor(() => expect(first.result.current.status).toBe("ready"));
-  load.mockResolvedValueOnce(value(4)); vi.mocked(platformFetchWithTimeout).mockResolvedValue(Response.json(idiomReceipt())); await act(async () => { await performPlatformV2IdiomExerciseAction(idiomInput); }); await waitFor(() => expect(first.result.current).toMatchObject({ value: { dueToday: 4 } })); first.unmount();
+  load.mockResolvedValueOnce(value(4)); vi.mocked(platformFetchWithDeadline).mockResolvedValue(Response.json(idiomReceipt())); await act(async () => { await performPlatformV2IdiomExerciseAction(idiomInput); }); await waitFor(() => expect(first.result.current).toMatchObject({ value: { dueToday: 4 } })); first.unmount();
   const second = renderHook(() => useTrainingAvailability({ ownerId: "a", recipe: recipe() })); await waitFor(() => expect(second.result.current).toMatchObject({ value: { dueToday: 4 } })); expect(load).toHaveBeenCalledTimes(2);
 });

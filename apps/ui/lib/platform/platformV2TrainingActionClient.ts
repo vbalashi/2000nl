@@ -1,8 +1,8 @@
-import { platformV2AuthenticatedJsonHeaders } from "./platformV2Http";
+import { readTrainingActionReceipt } from "./trainingActionReceipt";
 import { publishPlatformV2CardStateChanged } from "./platformV2CardStateChanges";
 import {
   DEFAULT_PLATFORM_FETCH_TIMEOUT_MS,
-  platformFetchWithTimeout,
+  platformFetchWithDeadline,
 } from "./platformFetchWithTimeout";
 import {
   recordTrainingTransitionResponse,
@@ -143,26 +143,12 @@ async function submitFrozenPlatformV2Action(
   transitionId?: string,
   userId?: string,
 ): Promise<PlatformActionV2Response> {
-  const headers = await platformV2AuthenticatedJsonHeaders(userId);
-  let response: Response;
-  try {
-    response = await submitPlatformV2TrainingAction(
-      actionEndpoint,
-      request,
-      headers,
-      transitionId,
-    );
-  } catch (error) {
-    if (!isAmbiguousTransportError(error)) throw error;
-    response = await reconcilePlatformV2TrainingAction(
-      request.clientEventId,
-      headers,
-      transitionId,
-    );
-  }
-  const payload = (await response.json()) as
-    | PlatformActionV2Response
-    | { error?: string };
+  const { response, payload } = await readTrainingActionReceipt(
+    userId,
+    (headers, signal) => submitPlatformV2TrainingAction(actionEndpoint, request, headers, signal, transitionId),
+    (headers, signal) => reconcilePlatformV2TrainingAction(request.clientEventId, headers, signal, transitionId),
+    response => response.json() as Promise<PlatformActionV2Response | { error?: string }>,
+  );
   if (
     !response.ok ||
     !("contractVersion" in payload) ||
@@ -186,6 +172,7 @@ function submitPlatformV2TrainingAction(
     | "/api/platform/v2/actions/library",
   request: PlatformOrdinaryActionRequest,
   headers: HeadersInit,
+  signal: AbortSignal,
   transitionId?: string,
 ) {
   const correlatedHeaders = Object.fromEntries(new Headers(headers).entries());
@@ -194,8 +181,9 @@ function submitPlatformV2TrainingAction(
     "review.mutation.request",
     "attempt-1",
     () =>
-      platformFetchWithTimeout(actionEndpoint, {
+      platformFetchWithDeadline(actionEndpoint, {
         method: "POST",
+        signal,
         credentials: "same-origin",
         cache: "no-store",
         headers: {
@@ -210,6 +198,7 @@ function submitPlatformV2TrainingAction(
 function reconcilePlatformV2TrainingAction(
   clientEventId: string,
   headers: HeadersInit,
+  signal: AbortSignal,
   transitionId?: string,
 ) {
   return timedActionRequest(
@@ -217,8 +206,9 @@ function reconcilePlatformV2TrainingAction(
     "review.reconciliation.request",
     "reconcile",
     () =>
-      platformFetchWithTimeout("/api/platform/v2/actions/reconcile", {
+      platformFetchWithDeadline("/api/platform/v2/actions/reconcile", {
         method: "POST",
+        signal,
         credentials: "same-origin",
         cache: "no-store",
         headers,
@@ -254,10 +244,4 @@ async function timedActionRequest(
     });
     throw error;
   }
-}
-
-function isAmbiguousTransportError(error: unknown) {
-  if (error instanceof TypeError) return true;
-  const message = error instanceof Error ? error.message : String(error);
-  return message === "Failed to fetch" || message === "platform_request_timeout";
 }

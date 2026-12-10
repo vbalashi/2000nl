@@ -1,10 +1,24 @@
 import { describe, expect, test, vi } from "vitest";
 import { performPlatformV2Lookup } from "@/lib/platform/platformV2LookupService";
 
-describe.each(["current", "library"] as const)("%s reader report identity", (reader) => {
- test.each((["missing", "null", "present"] as const).flatMap(revisionState => (["ready", "shared-gap", "shared-prefix", "error", "throws"] as const).map(articleState => ({revisionState, articleState}))))(
-  "preserves report identity: $revisionState / $articleState",
-  async ({revisionState, articleState}) => {
+const articleCases = (["current", "library"] as const).flatMap(reader =>
+  (["missing", "null", "present"] as const).flatMap(revisionState =>
+    (["ready", "shared-gap", "shared-prefix", "error", "throws"] as const).map(articleState => ({
+      reader, revisionState, articleState, cardTypeId: "word-to-definition", browse: "allowed",
+    })),
+  ),
+);
+const exerciseCases = ["idiom:direct", "idiom:reverse", "translation:recall"].flatMap(cardTypeId =>
+  ["allowed", "denied", "stale"].map(browse => ({
+    reader: "current", revisionState: "present", articleState: "ready", cardTypeId, browse,
+  })),
+);
+
+describe("report authority in projected cards", () => {
+ const browseOnly = {reader: "verification", revisionState: "present", articleState: "ready", cardTypeId: "word-to-definition", browse: "allowed"};
+ test.each([...articleCases, ...exerciseCases, browseOnly])(
+  "$reader / $cardTypeId / $revisionState / $articleState / browse $browse",
+  async ({reader, revisionState, articleState, cardTypeId, browse}) => {
     vi.stubEnv("PLATFORM_V2_ACTIONS_ENABLED", "1");
     const entryId = "75400000-0000-4000-8000-000000000001";
     const currentCard = {
@@ -62,7 +76,8 @@ describe.each(["current", "library"] as const)("%s reader report identity", (rea
             currentTarget: {
               ...currentCard,
               entryId,
-              cardTypeId: "word-to-definition",
+              cardTypeId,
+              ...(cardTypeId.includes(":") ? {targetId: "exercise-target"} : {}),
             },
             page: {},
           },
@@ -78,9 +93,9 @@ describe.each(["current", "library"] as const)("%s reader report identity", (rea
         return {data:{items:[first,second],page:{selectedTierComplete:true,nextGroupCursor:null}},error:null};
       }
       if (name === "read_platform_v2_presentation_identity")
-        return {
+        return browse === "denied" ? {data:null,error:{message:"platform_v2_entry_not_accessible"}} : {
           data: {
-            entries: [{ ...identity, reportContentRevision: "a".repeat(64) }],
+            entries: [{ ...identity, reportContentRevision: (browse === "stale" ? "b" : "a").repeat(64) }],
           },
           error: null,
         };
@@ -98,6 +113,7 @@ describe.each(["current", "library"] as const)("%s reader report identity", (rea
       const result = await performPlatformV2Lookup(
         {
           kind: "authenticated",
+          omitLearningState: reader === "verification",
           auth: {
             user: { id: "owner" },
             principal: {
@@ -135,18 +151,31 @@ describe.each(["current", "library"] as const)("%s reader report identity", (rea
         expect(rpc).not.toHaveBeenCalledWith("read_platform_v2_training_group", expect.anything());
       }
       expect(payload.groups[0].entries[0].reportContentRevision).toBe(
-        revisionState === "null" ? null : "a".repeat(64),
+        revisionState === "null" || browse !== "allowed" ? null : "a".repeat(64),
       );
       expect(
         rpc.mock.calls.filter(
           ([name]) => name === "read_platform_v2_presentation_identity",
         ),
-      ).toHaveLength(revisionState === "missing" ? 1 : 0);
-      expect(payload.groups[0].entries[0].capabilities).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ actionId: "report-content" }),
-        ]),
-      );
+      ).toHaveLength(reader === "current" || revisionState === "missing" ? 1 : 0);
+      const capabilities = payload.groups[0].entries[0].capabilities;
+      const reports = capabilities.filter((cap: { actionId: string }) => cap.actionId === "report-content");
+      if (revisionState === "null" || browse !== "allowed") {
+        expect(reports).toEqual([]);
+      } else {
+        expect(reports).toContainEqual(expect.objectContaining({
+          target: { kind: "content-node", entryId, contentNodeId: "definition", sourceTextFingerprint: "fingerprint" },
+        }));
+      }
+      if (reader === "verification") {
+        expect(rpc.mock.calls.map(([name]) => name)).not.toContain("get_meanings_learning_progress_v1");
+        expect(rpc.mock.calls.map(([name]) => name)).not.toContain("get_platform_v2_card_states_for_entries");
+        expect(payload.groups[0].entries[0].card).toBeNull();
+      }
+      if (cardTypeId.includes(":")) {
+        expect(capabilities.map((cap: { actionId: string }) => cap.actionId)).not.toContain("start-learning");
+        expect(capabilities.every((cap: { target: { kind: string } }) => cap.target.kind !== "sense-card")).toBe(true);
+      }
     } finally {
       vi.unstubAllEnvs();
     }
