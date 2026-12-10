@@ -32,17 +32,16 @@ export function SenseCardReportAction({
   disabled = false,
   appearance = "button",
 }: {
-  snapshot: SenseCardDiagnosticSnapshot;
+  snapshot: SenseCardDiagnosticSnapshot | (() => SenseCardDiagnosticSnapshot);
   interfaceLanguage: OnboardingLanguage;
   disabled?: boolean;
   appearance?: "button" | "training-text";
 }) {
-  const [open, setOpen] = React.useState(false);
-  const [frozenSnapshot, setFrozenSnapshot] = React.useState(snapshot);
+  const [frozenSnapshot, setFrozenSnapshot] = React.useState<SenseCardDiagnosticSnapshot | null>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const t = (key: string) => platformV2Message(interfaceLanguage, key);
   const dismissReport = React.useCallback(() => {
-    setOpen(false);
+    setFrozenSnapshot(null);
     window.requestAnimationFrame(() => triggerRef.current?.focus());
   }, []);
 
@@ -53,15 +52,14 @@ export function SenseCardReportAction({
         type="button"
         disabled={disabled}
         onClick={() => {
-          setFrozenSnapshot(snapshot);
-          setOpen(true);
+          setFrozenSnapshot(typeof snapshot === "function" ? snapshot() : snapshot);
         }}
         className={appearance === "training-text" ? senseCardQuietAction() : actionStyles.quiet}
       >
         <Flag aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.8} />
         {t("senseCard.report")}
       </button>
-      {open ? <SenseCardReportSheet
+      {frozenSnapshot ? <SenseCardReportSheet
               snapshot={frozenSnapshot}
               interfaceLanguage={interfaceLanguage}
               onClose={dismissReport}

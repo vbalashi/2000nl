@@ -1,5 +1,7 @@
 "use client";
 
+import { SenseCardReportAction } from "@/components/feedback/SenseCardReportSheet";
+import { freezeSenseCardDiagnosticSnapshot } from "@/lib/feedback/diagnosticReportClient";
 import { Tooltip } from "@/components/Tooltip";
 import { useTrainingQuestionFeature } from "@/lib/preferences/learnerConfiguration";
 import React from "react";
@@ -644,13 +646,38 @@ export function TrainingCardIconButton({
   }>{button}</Tooltip>;
 }
 
+type TrainingReportInput = Omit<Parameters<typeof freezeSenseCardDiagnosticSnapshot>[0], "route"> & {
+  interfaceLanguage: OnboardingLanguage;
+  disabled: boolean;
+};
+
+export function trainingCardReportAction({
+  group, entry, target, operation, interfaceLanguage, disabled,
+}: TrainingReportInput) {
+  const available = entry.reportContentRevision && entry.capabilities.some(capability => {
+    if (capability.actionId !== "report-content" || capability.target.entryId !== entry.entryId) return false;
+    return target
+      ? target.entryId === entry.entryId && capability.target.kind === "content-node" &&
+        capability.target.contentNodeId === target.contentNodeId &&
+        capability.target.sourceTextFingerprint === target.sourceTextFingerprint
+      : capability.target.kind === "entry";
+  });
+  return available ? (
+    <SenseCardReportAction appearance="training-text" interfaceLanguage={interfaceLanguage} disabled={disabled}
+      snapshot={() => freezeSenseCardDiagnosticSnapshot({ route: "training", group, entry, target, operation })} />
+  ) : undefined;
+}
+
 export function TrainingCardSecondaryActions({
+  reportAction,
   children,
 }: {
+  reportAction?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <div data-testid="training-secondary-actions" className={approved.secondaryActions}>
+      {reportAction ?? <span />}
       {children}
     </div>
   );

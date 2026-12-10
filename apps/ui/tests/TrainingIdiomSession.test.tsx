@@ -117,7 +117,7 @@ const content = {
         actionId: "report-content" as const,
         elementId: "report",
         messageKey: "senseCard.report",
-        target: { kind: "entry" as const, entryId: "entry-1" },
+        target: { kind: "content-node" as const, entryId: "entry-1", contentNodeId: "node-1", sourceTextFingerprint: "fingerprint-1" },
       },
     ],
   },

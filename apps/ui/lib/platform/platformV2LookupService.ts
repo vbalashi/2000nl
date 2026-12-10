@@ -280,7 +280,9 @@ export async function performPlatformV2Lookup(
       asRecord(asRecord(entry).platform_v2_identity), "reportContentRevision",
     ),
   );
-  const identityPromise = embeddedIdentityComplete && reportIdentityComplete
+  // A display permit can outlive browse access. Recheck the same identity
+  // reader used by report submission even if a permit embeds a revision.
+  const identityPromise = !currentCard && embeddedIdentityComplete && reportIdentityComplete
     ? Promise.resolve<RpcResult>({
         data: { entries: embeddedIdentities },
         error: null,
@@ -359,7 +361,9 @@ export async function performPlatformV2Lookup(
     progressPromise,
   ]);
 
-  if (identityResult.error) {
+  const permitOnly = currentCard && embeddedIdentityComplete &&
+    asRecord(identityResult.error).message === "platform_v2_entry_not_accessible";
+  if (identityResult.error && !permitOnly) {
     return {
       payload: {
         error: "presentation_identity_failed",
@@ -378,7 +382,9 @@ export async function performPlatformV2Lookup(
     };
   }
 
-  const identities = identityEntries(identityResult.data);
+  const identities = permitOnly
+    ? embeddedIdentities.map(identity => ({ ...identity, reportContentRevision: null }))
+    : identityEntries(identityResult.data);
   const identityByEntryId = new Map(
     identities.map((identity) => [identity.entryId, identity]),
   );
@@ -432,6 +438,10 @@ export async function performPlatformV2Lookup(
   }
   const crossReferenceTargets = await crossReferencePromise;
 
+  const actionsEnabled = context.kind === "authenticated" &&
+    context.auth.principal.scopes.has("platform:write") && platformV2ActionsEnabled();
+  const currentTarget = asRecord(lookupPayload.currentTarget);
+  const matchingCardType = !currentCard || (!currentTarget.targetId && currentTarget.cardTypeId === request.cardTypeId);
   try {
     const projectionEntries = await measure(
       timings,
@@ -527,10 +537,13 @@ export async function performPlatformV2Lookup(
               meaningsCount: lookupResolution.meaningCounts.get(entry.id) ?? null,
             };
             const translations = translationResult.byEntryId.get(entry.id);
+            const reportContentRevision = currentCard && reportIdentityComplete &&
+              asRecord(asRecord(entry).platform_v2_identity).reportContentRevision !== identity.reportContentRevision
+              ? null : identity.reportContentRevision;
             return {
               headwordGroupId: identity.headwordGroupId,
               meaningOrdinal: identity.meaningOrdinal,
-              reportContentRevision: identity.reportContentRevision,
+              reportContentRevision,
               isOwnPersonal: context.kind === "authenticated" && entry.dictionary?.kind === "user" &&
                 entry.dictionary.owner_user_id === context.auth.user.id,
               allowEditPersonalEntry: context.kind === "authenticated" && context.auth.principal.authKind === "first_party" &&
@@ -542,10 +555,8 @@ export async function performPlatformV2Lookup(
                 request.intent==="dictionary-lookup" && process.env.NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED==="true" &&
                 context.auth.principal.scopes.has("platform:write") && dictionaryCanBeEditedByUser(entry,context.auth.user.id) &&
                 entry.dictionary?.schema_key==="user-entry-v1" && entry.dictionary?.schema_version===1,
-              allowMutationCapabilities:
-                context.kind === "authenticated" &&
-                context.auth.principal.scopes.has("platform:write") &&
-                platformV2ActionsEnabled() && (!currentCard || asRecord(lookupPayload.currentTarget).cardTypeId===request.cardTypeId),
+              allowReportCapability: actionsEnabled,
+              allowMutationCapabilities: actionsEnabled && matchingCardType,
               allowWordDetailsCapability:
                 context.kind === "authenticated",
               entry: projectedEntry,

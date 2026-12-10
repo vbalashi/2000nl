@@ -46,11 +46,8 @@ import type {
   PlatformSenseCardCapabilityV2,
 } from "../../../../../packages/shared/types/platformV2";
 import { TrainingSenseCardStage } from "./TrainingSenseCardStage";
-import { SenseCardReportAction } from "@/components/feedback/SenseCardReportSheet";
-import {
-  freezeSenseCardDiagnosticSnapshot,
-  type SenseCardTrainingOperation,
-} from "@/lib/feedback/diagnosticReportClient";
+import { trainingCardReportAction } from "./TrainingCardTemplates";
+import type { SenseCardTrainingOperation } from "@/lib/feedback/diagnosticReportClient";
 import { TransientNotice } from "@/components/system/TransientNotice";
 import { buildTrainingSenseCardModel } from "./trainingSenseCardModel";
 import { evaluateTrainingCardRenderability } from "@/lib/training/trainingCardRenderability";
@@ -955,32 +952,18 @@ export function TrainingSenseCardV2Session({
               disabled={!currentCard.ready || busy || exclusion.busy || presentationDisabled || acceptedActionRecoveryPending}
               onClick={() => void exclusion.exclude()} />
           ) : undefined}
-          reportAction={
-            model.reportCapabilities.length && result.entry.reportContentRevision ? (
-              <SenseCardReportAction
-                appearance="training-text"
-                snapshot={freezeSenseCardDiagnosticSnapshot({
-                  route: "training",
-                  group: result.group,
-                  entry: result.entry,
-                  ...(wordInContext && contextResult?.state === "ready" ? {
-                    target: {
-                      kind: "content-node" as const,
-                      entryId: result.entry.entryId,
-                      contentNodeId: contextResult.prompt.contentNodeId,
-                      nodeKind: "example" as const,
-                      sourceTextFingerprint: contextResult.prompt.sourceTextFingerprint,
-                    },
-                  } : {}),
-                  operation: reportOperation,
-                })}
-                interfaceLanguage={interfaceLanguage}
-                disabled={
-                  busy || presentationDisabled || acceptedActionRecoveryPending
-                }
-              />
-            ) : undefined
-          }
+          reportAction={trainingCardReportAction({
+            group: result.group,
+            entry: result.entry,
+            target: wordInContext && contextResult?.state === "ready" ? {
+              kind: "content-node", entryId: result.entry.entryId, nodeKind: "example",
+              contentNodeId: contextResult.prompt.contentNodeId,
+              sourceTextFingerprint: contextResult.prompt.sourceTextFingerprint,
+            } : null,
+            operation: reportOperation,
+            interfaceLanguage,
+            disabled: busy || presentationDisabled || acceptedActionRecoveryPending,
+          })}
           side={cardSide}
           onSideChange={side=>{setKnownChoiceReturnIdentity(null);setCardSide(side);}}
           onAction={(capability) => void handleAction(capability)}

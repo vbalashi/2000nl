@@ -448,8 +448,7 @@ function FaceDock({
         }}
       />
       {reportAction || exclusionAction || model.markKnownCapability ? (
-        <SecondaryActionRow>
-          {reportAction ?? <span />}
+        <SecondaryActionRow reportAction={reportAction}>
           {exclusionAction ??
             (model.markKnownCapability ? (
               <MarkKnownAction
@@ -562,8 +561,7 @@ function AnswerDock({
         </div>
       ) : null}
 
-      <SecondaryActionRow>
-        {reportAction ?? <span />}
+      <SecondaryActionRow reportAction={reportAction}>
         {exclusionAction ??
           (model.markKnownCapability ? (
             <MarkKnownAction

@@ -15,6 +15,8 @@ vi.mock("@/lib/platform/trainingCurrentCardClient",()=>({acknowledgeCurrentTrain
 import {CardTranslationLanguagesProvider} from "@/components/practice/article/AdditionalCardTranslation";
 import { requestPlatformV2LibraryTranslation } from "@/lib/platform/platformV2LibraryClient";
 vi.mock("@/lib/platform/platformV2LibraryClient", () => ({ requestPlatformV2LibraryTranslation: vi.fn() }));
+import { readCurrentTrainingCard } from "@/lib/platform/trainingCurrentCardClient";
+import * as reportClient from "@/lib/feedback/diagnosticReportClient";
 import { publishDictionaryTranslationReady } from "@/lib/translation/dictionaryTranslationEvents";
 import { getUiMessages } from "@/lib/uiMessages";
 const recordedStudy = vi.hoisted(() => vi.fn());
@@ -121,6 +123,46 @@ test("sentence session reveals the selected translation, grades the same identit
     {sessionId:session.sessionId,completedActions:1,completionReason:null},
     {sessionId:session.sessionId,completedActions:1,completionReason:"completed"},
   ]);
+});
+
+test("Report freezes the selected example and its current translation on each open", async () => {
+  vi.stubEnv("NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED", "true");
+  const capture = vi.spyOn(reportClient, "freezeSenseCardDiagnosticSnapshot");
+  try {
+    const initial = structuredClone(content);
+    initial.entry.reportContentRevision = "a".repeat(64);
+    initial.entry.sourceVersion = 1;
+    const refreshed = structuredClone(initial);
+    refreshed.sentence.translations[0].text = "Обновлённый пример.";
+    const permitId = "75300000-0000-4000-8000-000000000001";
+    currentAcknowledge.mockResolvedValue({permitId, expiresAt: new Date(Date.now() + 60_000).toISOString(), runGeneration: 1});
+    vi.mocked(loadSentenceExerciseContent).mockResolvedValue({state: "ready", content: initial});
+    vi.mocked(readCurrentTrainingCard).mockResolvedValue({groups: [refreshed.group]} as never);
+    render(<TrainingSentenceSession userId="user-1" session={session} contentLanguageCode="nl"
+      translationTargetLanguageCode="ru" interfaceLanguage="en" onExit={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", {name: "Report"}));
+    expect(capture).toHaveBeenCalledOnce();
+    await act(async () => publishDictionaryTranslationReady({entryId: candidate.entryId, targetLanguageCode: "ru"}));
+    await waitFor(() => expect(readCurrentTrainingCard).toHaveBeenCalledWith(
+      "user-1", expect.objectContaining({permitId, entryId: candidate.entryId, cardTypeId: "word-to-definition"}), expect.anything(),
+    ));
+    expect(capture).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", {name: "Back"}));
+    await screen.findByText("Обновлённый пример.");
+    fireEvent.click(screen.getByRole("button", {name: "Report"}));
+    const snapshots: reportClient.SenseCardDiagnosticSnapshot[] = capture.mock.results.map(result => result.value);
+    expect(snapshots).toHaveLength(2);
+    for (const snapshot of snapshots) {
+      expect(snapshot.target).toEqual({kind: "content-node", nodeKind: "example", entryId: candidate.entryId,
+        contentNodeId: candidate.contentNodeId, sourceTextFingerprint: candidate.sourceTextFingerprint});
+    }
+    expect(snapshots.map(snapshot => snapshot.entry.contentNodes.find(
+      node => node.contentNodeId === candidate.contentNodeId,
+    )!.translations[0].text)).toEqual(["Переведённый пример.", "Обновлённый пример."]);
+  } finally {
+    capture.mockRestore();
+    vi.unstubAllEnvs();
+  }
 });
 
 test("a pending translation stays on the same session member and can be retried", async () => {
