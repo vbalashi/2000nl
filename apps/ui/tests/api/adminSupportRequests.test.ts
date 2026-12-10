@@ -46,34 +46,47 @@ beforeEach(() => {
   mocks.auditReview.mockResolvedValue(undefined);
 });
 
-it("keeps list shape, filters archived rows explicitly, and adds expiry/candidate summaries", async () => {
+it("keeps list shape and reads one candidate and activity timestamp for each visible request", async () => {
   const item = { id, user_id: "private-user", description: "Synthetic support issue", status: "in_progress",
     created_at: "2026-12-01T00:00:00Z", issue_url: null, attachment_count: 0,
     archived_at: null, expires_at: new Date(Date.now() + 10 * 86400000).toISOString(),
     waiting_for_actor: null, waiting_for_question: null };
   const listQuery = query("support_requests", [item]);
   const countQuery = query("support_requests", null, { count: 4 });
-  const candidateQuery = query("support_request_candidates", [{ id: "2b99dd2b-87d2-4e97-a65d-c56178b5c859", request_id: id, revision: 3 }]);
-  let supportCall = 0;
-  mocks.from.mockImplementation((table: string) => {
-    if (table === "support_request_candidates") return candidateQuery;
-    supportCall += 1;
-    return supportCall === 1 ? listQuery : countQuery;
-  });
+  const candidateId = "2b99dd2b-87d2-4e97-a65d-c56178b5c859";
+  const activityAt = "2026-12-03T11:30:00Z";
+  const summaryQuery = query("support_requests", [{
+    id, latest_candidate: [{ id: candidateId, revision: 3 }], latest_event: [{ created_at: activityAt }],
+  }]);
+  mocks.from.mockReturnValueOnce(listQuery).mockReturnValueOnce(countQuery).mockReturnValueOnce(summaryQuery);
   const response = await list(new Request("http://localhost/api/admin/support-requests?id=" + id));
   expect(listQuery.eq).toHaveBeenCalledWith("id", id);
   const body = await response.json();
   expect(response.status).toBe(200);
-  expect(body).toMatchObject({ page: 1, hasNext: false, newCount: 4, items: [{ id, status: "in_progress", candidate_revision: 3 }] });
+  expect(body).toMatchObject({ page: 1, hasNext: false, newCount: 4, items: [{
+    id, status: "in_progress", created_at: item.created_at, candidate_id: candidateId,
+    candidate_revision: 3, last_activity_at: activityAt,
+  }] });
   expect(body.items[0].expires_in_days).toBe(10);
+  expect(body.items[0]).not.toHaveProperty("latest_event");
+  expect(body.items[0]).not.toHaveProperty("latest_candidate");
   expect(listQuery.is).toHaveBeenCalledWith("archived_at", null);
   expect(countQuery.is).toHaveBeenCalledWith("archived_at", null);
+  expect(summaryQuery.select).toHaveBeenCalledWith("id,latest_event:support_request_events(created_at),latest_candidate:support_request_candidates(id,revision)");
+  expect(summaryQuery.in).toHaveBeenCalledWith("id", [id]);
+  expect(summaryQuery.order).toHaveBeenCalledWith("created_at", { referencedTable: "latest_event", ascending: false });
+  expect(summaryQuery.order).toHaveBeenCalledWith("revision", { referencedTable: "latest_candidate", ascending: false });
+  expect(summaryQuery.limit).toHaveBeenCalledWith(1, { referencedTable: "latest_event" });
+  expect(summaryQuery.limit).toHaveBeenCalledWith(1, { referencedTable: "latest_candidate" });
 
-  const archivedQuery = query("support_requests", []);
-  supportCall = 0;
-  mocks.from.mockImplementation((table: string) => table === "support_request_candidates" ? candidateQuery : (supportCall++ === 0 ? archivedQuery : query(table, null, { count: 0 })));
+  const archivedQuery = query("support_requests", [{ ...item, archived_at: activityAt }]);
+  mocks.from.mockReturnValueOnce(archivedQuery).mockReturnValueOnce(countQuery)
+    .mockReturnValueOnce(query("support_requests", [{ id, latest_candidate: [], latest_event: [] }]));
   const archivedResponse = await list(new Request("http://localhost/api/admin/support-requests?archived=true"));
   expect(archivedResponse.status).toBe(200);
+  expect(await archivedResponse.json()).toMatchObject({ items: [{
+    id, created_at: item.created_at, last_activity_at: null, candidate_id: null, candidate_revision: null,
+  }] });
   expect(archivedQuery.not).toHaveBeenCalledWith("archived_at", "is", null);
 });
 
@@ -93,6 +106,7 @@ it("applies literal description search before paging while keeping visibility an
   expect(listQuery.eq).toHaveBeenCalledWith("status", "closed");
   expect(listQuery.not).toHaveBeenCalledWith("archived_at", "is", null);
   expect(countQuery.filter).not.toHaveBeenCalled();
+  expect(mocks.from).toHaveBeenCalledTimes(2);
 });
 
 it("searches the whole UUID range for a displayed Support number", async () => {

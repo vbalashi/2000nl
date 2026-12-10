@@ -57,24 +57,34 @@ export async function GET(request: Request) {
     if (error || newItems.error) throw error ?? newItems.error;
     const result = reportPage(data, page);
     const ids = result.items.map(row => row.id);
-    const candidateByRequest = new Map<string, { id: string; revision: number }>();
-    if (ids.length) {
-      const { data: candidates, error: candidateError } = await db.from("support_request_candidates")
-        .select("id,request_id,revision").in("request_id", ids).order("revision", { ascending: false });
-      if (candidateError) throw candidateError;
-      for (const candidate of candidates) if (!candidateByRequest.has(candidate.request_id)) {
-        candidateByRequest.set(candidate.request_id, { id: candidate.id, revision: candidate.revision });
-      }
-    }
+    // Both child lookups use descending index order and return at most one row
+    // per visible request. Timeline payloads and candidate evidence stay in detail.
+    const { data: summaries, error: summaryError } = ids.length
+      ? await db.from("support_requests")
+        .select("id,latest_event:support_request_events(created_at),latest_candidate:support_request_candidates(id,revision)")
+        .in("id", ids)
+        .order("created_at", { referencedTable: "latest_event", ascending: false })
+        .limit(1, { referencedTable: "latest_event" })
+        .order("revision", { referencedTable: "latest_candidate", ascending: false })
+        .limit(1, { referencedTable: "latest_candidate" })
+      : { data: [], error: null };
+    if (summaryError) throw summaryError;
+    const summaryByRequest = new Map((summaries ?? []).map(summary => [summary.id, summary]));
     await auditReview(operator, "support_registry", String(page), "feedback.registry.read");
     const nowMs = Date.parse(now);
-    return jsonNoStore({ ...result, items: result.items.map(row => ({
-      ...row,
-      description: row.description.slice(0, 200),
-      expires_in_days: Math.max(0, Math.ceil((Date.parse(row.expires_at) - nowMs) / 86400000)),
-      candidate_id: candidateByRequest.get(row.id)?.id ?? null,
-      candidate_revision: candidateByRequest.get(row.id)?.revision ?? null,
-    })), newCount: newItems.count ?? 0 });
+    const items = result.items.map(row => {
+      const summary = summaryByRequest.get(row.id);
+      const candidate = summary?.latest_candidate[0];
+      return {
+        ...row,
+        description: row.description.slice(0, 200),
+        expires_in_days: Math.max(0, Math.ceil((Date.parse(row.expires_at) - nowMs) / 86400000)),
+        last_activity_at: summary?.latest_event[0]?.created_at ?? null,
+        candidate_id: candidate?.id ?? null,
+        candidate_revision: candidate?.revision ?? null,
+      };
+    });
+    return jsonNoStore({ ...result, items, newCount: newItems.count ?? 0 });
   } catch (error) {
     return adminErrorResponse(error);
   }
