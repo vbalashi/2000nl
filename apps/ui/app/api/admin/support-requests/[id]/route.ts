@@ -2,6 +2,7 @@ import { isAdminMutationOrigin } from "@/lib/admin/learnerConfiguration";
 import { adminErrorResponse } from "@/lib/admin/adminAccess";
 import { createAdminServiceClient } from "@/lib/admin/adminServerClient";
 import { auditReview, requireFeedbackReviewer, reviewId, supportStatuses } from "@/lib/admin/supportReview";
+import { supportRunStatus, parseSupportCursor, supportHistory } from "@/lib/admin/supportHistory";
 import { readBoundedJson } from "@/lib/http/readBoundedJson";
 import { jsonNoStore } from "@/lib/platform/serverSupabase";
 
@@ -12,26 +13,47 @@ export async function GET(request: Request, context: Context) {
     const operator = await requireFeedbackReviewer(request);
     const { id } = await context.params;
     if (!reviewId.test(id)) return jsonNoStore({ error: "invalid_id" }, 400);
+    const params = new URL(request.url).searchParams;
+    const view = params.get("view");
+    const cursor = parseSupportCursor(params.get("before") ?? "");
+    if (view !== null && view !== "status" && view !== "events" && view !== "runs" ||
+        params.has("before") && (!cursor || (view !== "events" && view !== "runs"))) {
+      return jsonNoStore({ error: "invalid_history_query" }, 400);
+    }
+    const paged = request.headers.get("X-Support-History") === "paged";
     const db = createAdminServiceClient();
-    const { data: row, error } = await db.from("support_requests").select("*").eq("id", id)
+    // Sample the poll baseline before reading any detail that a run can update.
+    const activeStatus = paged && view === null ? await supportRunStatus(db, id) : undefined;
+    const { data: row, error } = await db.from("support_requests").select(view ? "id" : "*").eq("id", id)
       .gt("expires_at", new Date().toISOString()).maybeSingle();
     if (error) throw error;
     if (!row) return jsonNoStore({ error: "not_found" }, 404);
-    const { data: files, error: fileError } = await db.from("support_request_attachments").select("*").eq("request_id", id).order("id");
-    if (fileError) throw fileError;
-    const [{ data: events, error: eventError }, { data: candidates, error: candidateError }, { data: runs, error: runError }] = await Promise.all([
-      db.from("support_request_events").select("id,kind,actor_role,actor_label,created_at,payload")
-        .eq("request_id", id).order("created_at").order("id"),
+    if (view) {
+      const result = view === "status" ? await supportRunStatus(db, id)
+        : await supportHistory(db, id, view, true, cursor);
+      await auditReview(operator, "support_request", id, "feedback.detail.read");
+      return jsonNoStore(result);
+    }
+    const [{ data: files, error: fileError }, events, { data: candidates, error: candidateError }, runs] = await Promise.all([
+      db.from("support_request_attachments").select("*").eq("request_id", id).order("id"),
+      supportHistory(db, id, "events", paged),
       db.from("support_request_candidates").select("id,revision,state,summary,commit_sha,code_url,pr_url,issue_url,test_evidence,decision,decided_at")
         .eq("request_id", id).order("revision", { ascending: false }).limit(1),
-      db.from("support_request_runs").select("id,owner_message,status,agent_response,error_code,created_at,started_at,completed_at")
-        .eq("request_id", id).order("created_at").order("id"),
+      supportHistory(db, id, "runs", paged),
     ]);
-    if (eventError || candidateError || runError) throw eventError ?? candidateError ?? runError;
+    if (fileError || candidateError) throw fileError ?? candidateError;
     const attachments = files.map(file => ({
       id: file.id, name: file.name, size: file.size,
       url: `/api/admin/support-requests/${id}/attachments/${file.id}`,
     }));
+    let waitingActorRole: string | null = null;
+    if (paged && row.status === "waiting_for_reply" && row.waiting_for_actor === "owner") {
+      const { data, error } = await db.from("support_request_events").select("actor_role").eq("request_id", id)
+        .in("kind", ["waiting_changed", "waiting_for_reply"])
+        .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+      if (error) throw error;
+      waitingActorRole = data[0]?.actor_role ?? null;
+    }
     await auditReview(operator, "support_request", id, "feedback.detail.read");
     const candidate = candidates[0] ?? null;
     const item = {
@@ -40,7 +62,9 @@ export async function GET(request: Request, context: Context) {
       candidate_id: candidate?.id ?? null,
       candidate_revision: candidate?.revision ?? null,
     };
-    return jsonNoStore({ item, attachments, events, candidate, runs });
+    return jsonNoStore({ item, attachments, events: events.rows, candidate, runs: runs.rows,
+      ...(paged && { ...activeStatus, waitingActorRole, before: { events: events.before, runs: runs.before } }),
+    });
   } catch (error) {
     return adminErrorResponse(error);
   }

@@ -135,6 +135,7 @@ it("adds events and immutable candidate details while preserving detail and atta
   expect(response.status).toBe(200);
   expect(body).toMatchObject({ item: { id, status: "waiting_for_reply", candidate_revision: 1 }, attachments: [], events: eventRows, candidate });
   expect(body.item.expires_in_days).toBe(1);
+  expect(Object.keys(body).sort()).toEqual(["attachments", "candidate", "events", "item", "runs"]);
 });
 
 it("sends lifecycle updates through the atomic RPC and preserves the legacy status/issueUrl patch", async () => {
@@ -200,4 +201,89 @@ it("creates an idempotent Support run from the verified owner identity, never fr
   expect(mocks.rpc).toHaveBeenLastCalledWith("start_support_request_run_v1", expect.objectContaining({
     p_request: id, p_idempotency: key, p_owner: operator.userId, p_message: "Analyze the synthetic report",
   }));
+});
+
+it("polls active runs without reading the request history, attachments or messages", async () => {
+  const request = query("support_requests", { id });
+  const otherId = "2b99dd2b-87d2-4e97-a65d-c56178b5c859";
+  const active = query("support_request_runs", [{ id }, { id: otherId }], { count: 2 });
+  const latest = query("support_request_runs", [{ id }]);
+  mocks.from.mockReturnValueOnce(request).mockReturnValueOnce(active).mockReturnValueOnce(latest);
+  const response = await detail(new Request(`http://localhost/ticket?view=status`), { params: Promise.resolve({ id }) });
+  expect(await response.json()).toEqual({ activeRunCount: 2, activeRunIds: [id, otherId], latestRunId: id });
+  expect(request.select).toHaveBeenCalledWith("id");
+  expect(request.gt).toHaveBeenCalledWith("expires_at", expect.any(String));
+  expect(active.select).toHaveBeenCalledWith("id", { count: "exact" });
+  expect(active.in).toHaveBeenCalledWith("status", ["queued", "running"]);
+  expect(active.eq).toHaveBeenCalledWith("request_id", id);
+  expect(active.order).toHaveBeenCalledWith("id");
+  expect(active.limit).toHaveBeenCalledWith(50);
+  expect(latest.limit).toHaveBeenCalledWith(1);
+  expect(mocks.from.mock.calls.flat()).toEqual(["support_requests", "support_request_runs", "support_request_runs"]);
+  expect(mocks.auditReview).toHaveBeenCalledWith(operator, "support_request", id, "feedback.detail.read");
+});
+
+it("reports an incomplete active set without losing the total count", async () => {
+  mocks.from.mockReturnValueOnce(query("support_requests", { id }))
+    .mockReturnValueOnce(query("support_request_runs", [{ id }], { count: 51 }))
+    .mockReturnValueOnce(query("support_request_runs", [{ id }]));
+  const response = await detail(new Request("http://localhost/ticket?view=status"), { params: Promise.resolve({ id }) });
+  expect(await response.json()).toEqual({ activeRunCount: 51, activeRunIds: null, latestRunId: id });
+});
+
+it("keeps a run completion during the detail read visible to the next status poll", async () => {
+  const completedRun = { id, status: "completed", created_at: "2026-12-01T10:20:30Z" };
+  const parent = {
+    id, status: "waiting_for_reply", waiting_for_actor: "owner", waiting_for_question: "What happened?",
+    expires_at: new Date(Date.now() + 86400000).toISOString(),
+  };
+  mocks.from.mockReturnValueOnce(query("support_request_runs", [{ id }], { count: 1 }))
+    .mockReturnValueOnce(query("support_request_runs", [{ id }]))
+    .mockReturnValueOnce(query("support_requests", parent))
+    .mockReturnValueOnce(query("support_request_attachments", []))
+    .mockReturnValueOnce(query("support_request_events", []))
+    .mockReturnValueOnce(query("support_request_candidates", []))
+    .mockReturnValueOnce(query("support_request_runs", [completedRun]))
+    .mockReturnValueOnce(query("support_request_events", [{ actor_role: "agent" }]));
+
+  const response = await detail(new Request("http://localhost/ticket", { headers: { "X-Support-History": "paged" } }),
+    { params: Promise.resolve({ id }) });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ item: parent, runs: [completedRun], activeRunCount: 1,
+    activeRunIds: [id], latestRunId: id, waitingActorRole: "agent", before: { events: null, runs: null } });
+  expect(mocks.from.mock.calls.slice(0, 3).flat()).toEqual(["support_request_runs", "support_request_runs", "support_requests"]);
+});
+
+it.each(["events", "runs"])("pages %s from the newest rows and preserves timestamp precision across ties", async kind => {
+  const created_at = "2026-12-01T10:20:30.123456+00:00";
+  const rows = Array.from({ length: 51 }, (_, i) => ({
+    created_at, id: "00000000-0000-4000-8000-" + (1000 - i).toString().padStart(12, "0"),
+  }));
+  const page = query("history", rows);
+  const before = `${created_at}|${id}`;
+  mocks.from.mockReturnValueOnce(query("support_requests", { id })).mockReturnValueOnce(page);
+  const result = await detail(new Request(`http://localhost/ticket?${new URLSearchParams({ view: kind, before })}`),
+    { params: Promise.resolve({ id }) });
+  expect(await result.json()).toEqual({ rows: rows.slice(0, 50).reverse(), before: `${created_at}|${rows[49].id}` });
+  expect(page.order.mock.calls).toEqual([["created_at", { ascending: false }], ["id", { ascending: false }]]);
+  expect(page.limit).toHaveBeenCalledWith(51);
+  expect(page.or).toHaveBeenCalledWith(`created_at.lt.${created_at},and(created_at.eq.${created_at},id.lt.${id})`);
+  expect(mocks.from.mock.calls.flat()).toEqual(["support_requests", "support_request_" + kind]);
+});
+
+it("rejects malformed history cursors and keeps expired requests out of every view", async () => {
+  const ctx = { params: Promise.resolve({ id }) };
+  const invalid = await detail(new Request("http://localhost/ticket?view=events&before=invalid"), ctx);
+  expect(invalid.status).toBe(400);
+  const impossibleDay = new URLSearchParams({ view: "runs", before: `2026-02-31T12:34:56.123456Z|${id}` });
+  expect((await detail(new Request("http://localhost/ticket?" + impossibleDay), ctx)).status).toBe(400);
+  expect(mocks.from).not.toHaveBeenCalled();
+  for (const view of ["status", "events", "runs"]) {
+    mocks.from.mockReturnValueOnce(query("support_requests", null));
+    const response = await detail(new Request("http://localhost/ticket?view=" + view), ctx);
+    expect(response.status).toBe(404);
+  }
+  expect(mocks.from.mock.calls.flat()).toEqual(Array(3).fill("support_requests"));
+  expect(mocks.requireReviewer).toHaveBeenCalledTimes(5);
 });

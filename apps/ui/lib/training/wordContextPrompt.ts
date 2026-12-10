@@ -18,13 +18,14 @@ export type WordContextLoadResult =
 
 /** This records display evidence only; the ordinary review remains the sole learning mutation. */
 export async function markWordContextHintOpened(input: {
-  userId: string; sessionId: string; entryId: string;
+  userId: string; sessionId: string; entryId: string; signal?: AbortSignal;
 }): Promise<void> {
-  const { error } = await supabase.rpc("mark_training_word_context_hint_opened", {
+  const request = supabase.rpc("mark_training_word_context_hint_opened", {
     p_user_id: input.userId,
     p_session_id: input.sessionId,
     p_entry_id: input.entryId,
   });
+  const { error } = await (input.signal ? request.abortSignal(input.signal) : request);
   if (error) throw error;
 }
 
@@ -81,6 +82,8 @@ export async function loadWordContextPrompt(input: {
   translationTargetLanguageCode: string;
   signal?: AbortSignal;
   force?: boolean;
+  background?: boolean;
+  readOnly?: boolean;
 }): Promise<WordContextLoadResult> {
   if(input.currentCard && input.currentCard.sessionId !== input.sessionId) return {state:"source-unavailable"};
   const source = await readSource(input.userId, input.sessionId, input.entryId);
@@ -98,6 +101,8 @@ export async function loadWordContextPrompt(input: {
     translationTargetLanguageCode: input.translationTargetLanguageCode,
     signal: input.signal,
     force: input.force,
+    background: input.background,
+    readOnly: input.readOnly,
   });
   if (loaded.state === "translation-pending") return loaded;
   if (loaded.state === "translation-unavailable") return loaded;

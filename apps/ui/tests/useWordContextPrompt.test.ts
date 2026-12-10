@@ -1,3 +1,4 @@
+import { DICTIONARY_TRANSLATION_PENDING_MS } from "@/lib/translation/dictionaryTranslationBudgets";
 import { publishDictionaryTranslationReady } from "@/lib/translation/dictionaryTranslationEvents";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -62,23 +63,38 @@ test("failed preparation retries are bounded and manual retry starts a fresh att
   expect(loadWordContextPrompt).toHaveBeenCalledTimes(6);
 });
 
-test("fast pending retries are bounded while periodic recovery remains available", async () => {
+test("fast pending retries expose a failure at the deadline and allow periodic recovery", async () => {
   vi.useFakeTimers();
-  vi.mocked(loadWordContextPrompt).mockResolvedValue({
-    state: "translation-pending",
-  });
+  const loadPrompt = vi.mocked(loadWordContextPrompt);
+  loadPrompt.mockResolvedValue({ state: "translation-pending" });
   const view = renderHook(() => useWordContextPrompt(input));
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(360000);
+    await vi.advanceTimersByTimeAsync(DICTIONARY_TRANSLATION_PENDING_MS - 1);
   });
-  const count = vi.mocked(loadWordContextPrompt).mock.calls.length;
-  expect(count).toBeLessThan(160);
   expect(view.result.current).toEqual({ state: "translation-pending" });
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(60000);
+    await vi.advanceTimersByTimeAsync(60_001);
   });
-  expect(loadWordContextPrompt).toHaveBeenCalledTimes(count + 1);
-  expect(vi.mocked(loadWordContextPrompt).mock.lastCall?.[0].force).toBe(false);
+  const count = loadPrompt.mock.calls.length;
+  expect(count).toBeLessThan(160);
+  expect(view.result.current).toEqual({ state: "translation-unavailable" });
+
+  const ready = {
+    state: "ready" as const,
+    prompt: {
+      text: "перевод",
+      sourceText: "voorbeeld",
+      contentNodeId: "node",
+      sourceTextFingerprint: "fingerprint",
+    },
+  };
+  loadPrompt.mockResolvedValueOnce(ready);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(60_000);
+  });
+  expect(loadPrompt).toHaveBeenCalledTimes(count + 1);
+  expect(loadPrompt.mock.lastCall?.[0].force).toBe(false);
+  expect(view.result.current).toEqual(ready);
 });
 
 test("leaving the card cancels pending translation rechecks", async () => {

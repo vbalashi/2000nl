@@ -122,6 +122,8 @@ function deferred<T>(): Deferred<T> {
 function renderController(overrides: {
   currentWord?: TrainingWord | null;
   enableOneAhead?: boolean;
+  wordInContext?: boolean;
+  currentDisplayAcknowledged?: boolean;
   selectNext?: (request: TrainingTurnSelectionRequest) => Promise<TrainingWord | null>;
   setCurrentWord?: (word: TrainingWord | null) => void;
   lookupOverride?: (wordId: string) => Promise<TrainingWord | null>;
@@ -161,6 +163,8 @@ function renderController(overrides: {
       useTrainingTurnController({
       userId: "user-1",
       enableOneAhead: overrides.enableOneAhead,
+      wordInContext: overrides.wordInContext,
+      currentDisplayAcknowledged: overrides.currentDisplayAcknowledged,
       currentWord,
       setCurrentWord,
       enabledModes: ["word-to-definition"],
@@ -221,7 +225,7 @@ describe("useTrainingTurnController transition matrix", () => {
     const committed = deferred<void>();
     const record = vi.fn();
     const reserved = {
-      sessionId: "run", cardTypeId: word2.mode,
+      userId: "user-1", sessionId: "run", cardTypeId: word2.mode,
       lookup: { entry: { entryId: word2.id } },
       permit: { permitId: "prepared", expiresAt: new Date(Date.now() + 60_000).toISOString() },
     };
@@ -256,6 +260,52 @@ describe("useTrainingTurnController transition matrix", () => {
     expect(controller.result.current.reservedPresentation?.waitingForPreviousGrade).toBe(false);
   });
 
+  test("persists a Translation grade once and retains the current card while its successor finishes", async () => {
+    const committed = deferred<void>();
+    const finished = deferred<object>();
+    const record = vi.fn();
+    const context = { sessionId: "run", context: { state: "ready" } };
+    outbox.persist.mockImplementation(async (_user, grade) => {
+      outbox.read.mockReturnValue(grade);
+      return "saved";
+    });
+    outbox.deliver.mockImplementation(async (_user, settle) => {
+      await committed.promise;
+      const grade = outbox.read();
+      outbox.read.mockReturnValue(null);
+      settle({ kind: "accepted", grade });
+    });
+    const controller = renderController({
+      enableOneAhead: true, wordInContext: true, currentDisplayAcknowledged: true,
+      trainingSessionId: "run", onSessionCardAccepted: record,
+    });
+    await act(async () => { await controller.result.current.loadNextWord(); });
+    controller.setCurrentWord.mockClear();
+    prepared.candidate = { word: word2, v2Ready: null, wordContextReady: finished.promise };
+
+    const grade = () => controller.result.current.queueProgressAction({
+      actionId: "review-card", elementId: "review", messageKey: "senseCard.training.good",
+      target: { kind: "sense-card", entryId: word1.id, cardTypeId: "word-to-definition", stateRevision: "state" },
+      reviewResult: "success",
+    }, "transition");
+    await act(async () => { expect(await grade()).toBe("queued"); });
+    const eventId = outbox.persist.mock.calls[0][1].request.clientEventId;
+    expect(eventId).toBeTruthy();
+    await act(async () => { expect(await grade()).toBe("occupied"); });
+    expect(outbox.persist).toHaveBeenCalledOnce();
+    expect(controller.setCurrentWord).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+
+    await act(async () => committed.resolve());
+    expect(record).toHaveBeenCalledExactlyOnceWith("word-1:word-to-definition");
+    expect(controller.result.current.recoveringQueuedGrade).toBe(true);
+    expect(controller.setCurrentWord).not.toHaveBeenCalled();
+    await act(async () => finished.resolve(context));
+    expect(controller.setCurrentWord).toHaveBeenCalledExactlyOnceWith(word2);
+    expect(controller.result.current.preparedWordContext).toBe(context);
+    expect(outbox.persist.mock.calls[0][1].request.clientEventId).toBe(eventId);
+  });
+
   test("delivers a grade saved after unmount without presenting its successor", async () => {
     const saved = deferred<void>();
     const deliver = vi.fn();
@@ -263,7 +313,7 @@ describe("useTrainingTurnController transition matrix", () => {
     prepared.peek.mockReturnValue({
       word: word2,
       reserved: {
-        sessionId: "run", cardTypeId: word2.mode,
+        userId: "user-1", sessionId: "run", cardTypeId: word2.mode,
         lookup: { entry: { entryId: word2.id } },
         permit: { permitId: "prepared", expiresAt: new Date(Date.now() + 60_000).toISOString() },
       },

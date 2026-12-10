@@ -17,6 +17,7 @@ type SwipeChoice<T> = {
  * loading without ever repeating the accepted mutation.
  */
 export type TrainingCardSwipeCommitOutcome =
+  | "queued"
   | "accepted"
   | "accepted-next-presented"
   | "accepted-session-complete"
@@ -31,6 +32,7 @@ export function useTrainingCardSwipeSurface<T>({
   left,
   right,
   onCommit,
+  waitForPresentation = false,
 }: {
   enabled: boolean;
   busy: boolean;
@@ -38,6 +40,7 @@ export function useTrainingCardSwipeSurface<T>({
   left?: SwipeChoice<T>;
   right?: SwipeChoice<T>;
   onCommit: (value: T) => Promise<TrainingCardSwipeCommitOutcome>;
+  waitForPresentation?: boolean;
 }): TrainingSessionReadySurface {
   const {preferences} = useTrainingInteractions();
   const cardRef = React.useRef<HTMLDivElement | null>(null);
@@ -110,7 +113,7 @@ export function useTrainingCardSwipeSurface<T>({
         Math.abs(currentOffset) >= cardWidth * 0.35
       ) {
         const committedDirection = currentOffset >= 0 ? "right" : "left";
-        const committedOffset =
+        const committedOffset = waitForPresentation ? 0 :
           (committedDirection === "right" ? 1 : -1) * cardWidth * 1.1;
         offsetRef.current = committedOffset;
         setOffset(committedOffset);
@@ -145,7 +148,7 @@ export function useTrainingCardSwipeSurface<T>({
       setActive(false);
       setAnimating(true);
     },
-    [busy, enabled, identity, left, onCommit, reset, right],
+    [busy, enabled, identity, left, onCommit, reset, right, waitForPresentation],
   );
 
   const choice = direction === "left" ? left : direction === "right" ? right : null;

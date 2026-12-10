@@ -23,6 +23,7 @@ export function useWordContextPrompt({
   wordInContext,
   retry,
   getCurrentCard,
+  prepared,
 }: {
   getCurrentCard?:()=>CurrentTrainingCardContext | undefined;
   cacheOwnerId: string;
@@ -32,11 +33,14 @@ export function useWordContextPrompt({
   translationTargetLanguageCode: string | null;
   wordInContext: boolean;
   retry: number;
+  prepared?: WordContextLoadResult;
 }) {
   const getPermit = useRef(getCurrentCard); getPermit.current = getCurrentCard;
-  const [result, setResult] = useState<WordContextLoadResult | null>(null);
+  const key = JSON.stringify([cacheOwnerId, trainingSessionId, entryId, contentLanguageCode, translationTargetLanguageCode, wordInContext, retry]);
+  const [stored, store] = useState<{ key: string; result: WordContextLoadResult } | null>(null);
   useEffect(() => {
-    setResult(null);
+    store(current => current?.key === key ? current : null);
+    const setResult = (result: WordContextLoadResult) => store({ key, result });
     if (!wordInContext || !trainingSessionId || !translationTargetLanguageCode)
       return;
     const controller = new AbortController();
@@ -52,7 +56,7 @@ export function useWordContextPrompt({
     };
     let inFlight = false, dirty = false;
     const load = async (invalidate = false) => {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || (prepared && retry === 0 && !getPermit.current?.())) return;
       if (inFlight) { if (invalidate) dirty = true; return; }
       inFlight = true;
       if (timer !== undefined) {
@@ -74,14 +78,12 @@ export function useWordContextPrompt({
         }), controller.signal);
         force = false;
         if (controller.signal.aborted) return;
+        if (loaded.state === "translation-pending" && rechecks++ >= DICTIONARY_TRANSLATION_PENDING_MS / 2000) {
+          setResult({ state: "translation-unavailable" });
+          return;
+        }
         setResult(loaded);
-        if (
-          loaded.state === "translation-pending" &&
-          rechecks++ < DICTIONARY_TRANSLATION_PENDING_MS / 2000
-        )
-          timer = setTimeout(() => {
-            void load();
-          }, 2000);
+        if (loaded.state === "translation-pending") timer = setTimeout(() => { void load(); }, 2000);
         if (loaded.state === "translation-unavailable") retryFailure();
       } catch {
         if (!controller.signal.aborted) {
@@ -101,7 +103,7 @@ export function useWordContextPrompt({
         void load(true);
     }, { entryId, targetLanguageCode: translationTargetLanguageCode });
     const detachRecovery = onDictionaryTranslationRevalidate(() => void load(true), { entryId, targetLanguageCode: translationTargetLanguageCode });
-    void load();
+    if (!prepared || retry > 0) void load();
     return () => {
       detach();
       detachRecovery();
@@ -112,10 +114,12 @@ export function useWordContextPrompt({
     cacheOwnerId,
     contentLanguageCode,
     entryId,
+    key,
+    prepared,
     retry,
     trainingSessionId,
     translationTargetLanguageCode,
     wordInContext,
   ]);
-  return result;
+  return stored?.key === key ? stored.result : retry === 0 ? prepared ?? null : null;
 }

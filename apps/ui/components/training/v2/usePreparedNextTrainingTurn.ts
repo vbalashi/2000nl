@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ensurePlatformV2TrainingEntryValidThroughProgressAction,
   prefetchPlatformV2TrainingEntry,
@@ -9,6 +9,11 @@ import {
   type PlatformV2TrainingLookupResult,
 } from "@/lib/platform/platformV2TrainingClient";
 import { reserveNextTrainingCard, type CurrentTrainingCardPermit } from "@/lib/platform/trainingCurrentCardClient";
+import { withPlatformRequestTimeout } from "@/lib/platform/platformFetchWithTimeout";
+import { loadWordContextPrompt, type WordContextLoadResult } from "@/lib/training/wordContextPrompt";
+import { resolveSentenceExerciseContent, resolveSentencePrompt } from "@/lib/training/sentenceExerciseContent";
+import { onDictionaryTranslationReady } from "@/lib/translation/dictionaryTranslationEvents";
+import { preloadPlatformV2Audio } from "@/lib/platform/platformV2TrainingMediaClient";
 import { preparePlatformV2TrainingEntry } from "@/lib/platform/platformV2TrainingPreparationClient";
 import {
   createTrainingTransitionId,
@@ -29,27 +34,41 @@ export type TrainingWarmResult =
   | boolean
   | { ready: false; unavailableReason: TrainingSessionUnavailableReason };
 
+export type PreparedWordContextTrainingCard = {
+  userId: string;
+  sessionId: string;
+  contentLanguageCode: string;
+  translationTargetLanguageCode: string;
+  lookup: PlatformV2TrainingEntryResult;
+  context: Extract<WordContextLoadResult, { state: "ready" }>;
+};
+
 export type ReservedTrainingCard = {
+  userId: string;
   sessionId: string;
   cardTypeId: TrainingMode;
   lookup: PlatformV2TrainingEntryResult;
   permit: CurrentTrainingCardPermit;
+  wordContext?: PreparedWordContextTrainingCard;
 };
 
 export type PreparedNextTrainingTurn = {
   forWordId: string;
+  contextScope?: string;
   forCardKey: string;
   queueTurn: QueueTurn;
   word: TrainingWord;
   v2Ready: Promise<TrainingWarmResult> | null;
   transitionId: string;
   reserved?: ReservedTrainingCard;
+  wordContextReady?: Promise<PreparedWordContextTrainingCard | null>;
 };
 
 type Inputs = {
   cacheOwnerId: string;
   currentWord: TrainingWord | null;
   reserveSessionId?: string;
+  wordInContext?: boolean;
   paused?: boolean;
   currentMode: TrainingMode;
   enabledModes: TrainingMode[];
@@ -70,6 +89,7 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
     cacheOwnerId,
     currentWord,
     reserveSessionId,
+    wordInContext,
     paused,
     currentMode,
     enabledModes,
@@ -81,10 +101,16 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
     newReviewRatio,
     selectNext,
   } = input;
+  const contextScope = wordInContext ? JSON.stringify([
+    cacheOwnerId, reserveSessionId, contentLanguageCode, translationTargetLanguageCode,
+  ]) : undefined;
+  const currentContextScope = useRef(contextScope);
+  useLayoutEffect(() => { currentContextScope.current = contextScope; }, [contextScope]);
   const tokenRef = useRef(0);
   const [nextTransitionId, setNextTransitionId] = useState<string | null>(null);
   const candidateRef = useRef<PreparedNextTrainingTurn | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
+  const consumedContextController = useRef<AbortController | null>(null);
   const activeTransitionIdRef = useRef<string | null>(null);
   const ownedForCardKeyRef = useRef<string | null>(null);
   const warmWord = useCallback(
@@ -160,13 +186,15 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
 
   const reset = useCallback(() => {
     ownedForCardKeyRef.current = null;
+    consumedContextController.current?.abort();
+    consumedContextController.current = null;
     cancelCurrent();
   }, [cancelCurrent]);
 
   const consumeForCard = useCallback(
     (cardKey: string) => {
       const candidate = candidateRef.current;
-      if (!candidate || candidate.forCardKey !== cardKey) {
+      if (!candidate || candidate.forCardKey !== cardKey || candidate.contextScope !== contextScope) {
         // Acceptance closes preparation for the card being left even when its
         // candidate has not materialized. The on-demand fallback is now the sole
         // owner of next-card selection, so abort and invalidate the old chain.
@@ -178,17 +206,18 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
       // The accepted transition now owns this in-flight preparation. Detach its
       // controller so the next queue-turn effect cannot abort work that the
       // current transition is explicitly waiting for.
+      if (candidate.wordContextReady) consumedContextController.current = controllerRef.current;
       controllerRef.current = null;
       activeTransitionIdRef.current = null;
       ownedForCardKeyRef.current = cardKey;
       return candidate;
     },
-    [cancelCurrent],
+    [cancelCurrent, contextScope],
   );
 
   const peekReservation = useCallback((cardKey: string) => {
     const candidate = candidateRef.current;
-    if (candidate?.forCardKey !== cardKey || !candidate.reserved ||
+    if (candidate?.forCardKey !== cardKey || candidate.contextScope !== currentContextScope.current || !candidate.reserved ||
         Date.parse(candidate.reserved.permit.expiresAt) <= Date.now()) return null;
     return { word: candidate.word, reserved: candidate.reserved, transitionId: candidate.transitionId };
   }, []);
@@ -199,7 +228,7 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
       if (
         !candidate ||
         candidate.forCardKey !== cardKey ||
-        !candidate.v2Ready
+        !candidate.v2Ready || candidate.wordContextReady
       ) {
         return null;
       }
@@ -301,6 +330,7 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
     const controller = new AbortController();
     let renewal: ReturnType<typeof setTimeout> | undefined;
     let renewOnReturn: (() => void) | undefined;
+    let detachTranslation: (() => void) | undefined;
     controllerRef.current = controller;
     activeTransitionIdRef.current = transitionId;
 
@@ -314,21 +344,31 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
         if (!word || controller.signal.aborted || tokenRef.current !== token)
           return;
         const mode = word.mode ?? enabledModes[0] ?? "word-to-definition";
-        const v2Ready = isPlatformV2TrainingMode(mode)
+        const contextual = wordInContext && reserveSessionId && translationTargetLanguageCode && mode === "definition-to-word";
+        const prepareContext = contextual ? (readOnly: boolean) =>
+          prepareWordContextCard({
+            userId: cacheOwnerId, sessionId: reserveSessionId, entryId: word.id,
+            contentLanguageCode, translationTargetLanguageCode, transitionId,
+            signal: controller.signal, readOnly,
+          }) : null;
+        const wordContextReady = prepareContext?.(false);
+        const v2Ready = !wordContextReady && isPlatformV2TrainingMode(mode)
           ? warmWord(word, controller.signal, transitionId)
           : null;
         const candidate: PreparedNextTrainingTurn = {
           forWordId,
+          contextScope,
           forCardKey,
           queueTurn: predictedQueueTurn,
           word,
           v2Ready,
           transitionId,
+          wordContextReady,
         };
         candidateRef.current = candidate;
         // A grade can change eligibility/state for the other direction of the same meaning.
-        if (!reserveSessionId || forWordId === word.id || !v2Ready ||
-            !isPlatformV2TrainingMode(mode) || (await v2Ready) !== true) return;
+        if (!reserveSessionId || forWordId === word.id || !isPlatformV2TrainingMode(mode) ||
+            (!wordContextReady && (!v2Ready || (await v2Ready) !== true))) return;
         const lookupInput = {
           cacheOwnerId, entryId: word.id, cardTypeId: mode,
           contentLanguageCode, translationTargetLanguageCode,
@@ -339,7 +379,9 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
           if (controller.signal.aborted || candidateRef.current !== candidate || requestingReservation) return;
           requestingReservation = true;
           try {
-            const lookup = revalidate
+            if (revalidate && prepareContext) candidate.wordContextReady = prepareContext(true);
+            const contextCard = await candidate.wordContextReady;
+            const lookup = prepareContext ? contextCard?.lookup : revalidate
               ? await prefetchPlatformV2TrainingEntry({ ...lookupInput, bypassCache: true })
               : peekPrefetchedPlatformV2TrainingEntry(lookupInput);
             if (lookup?.state !== "ready" || !lookup.entry.sourceVersion ||
@@ -353,7 +395,8 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
               stateRevision: lookup.entry.card?.stateRevision ?? "untracked",
             }, controller.signal);
             if (controller.signal.aborted || candidateRef.current !== candidate) return;
-            candidate.reserved = { sessionId: reserveSessionId, cardTypeId: mode, lookup, permit };
+            candidate.reserved = { userId: cacheOwnerId, sessionId: reserveSessionId, cardTypeId: mode, lookup, permit,
+              ...(contextCard ? { wordContext: contextCard } : {}) };
             clearTimeout(renewal);
             const renewIn = Date.parse(permit.expiresAt) - Date.now() - 20_000;
             if (renewIn > 0) renewal = setTimeout(() => renewOnReturn?.(), renewIn);
@@ -369,12 +412,18 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
         };
         document.addEventListener("visibilitychange", renewOnReturn);
         window.addEventListener("online", renewOnReturn);
-        await reserve(false);
+        const initialReservation = reserve(false);
+        if (contextual) detachTranslation = onDictionaryTranslationReady(event => {
+          if (event.entryId !== word.id || event.targetLanguageCode !== translationTargetLanguageCode || candidate.reserved) return;
+          renewOnReturn?.();
+        }, { entryId: word.id, targetLanguageCode: translationTargetLanguageCode });
+        await initialReservation;
       })
       .catch(() => undefined);
 
     return () => {
       clearTimeout(renewal);
+      detachTranslation?.();
       if (renewOnReturn) {
         document.removeEventListener("visibilitychange", renewOnReturn);
         window.removeEventListener("online", renewOnReturn);
@@ -384,6 +433,7 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
   }, [
     cacheOwnerId,
     contentLanguageCode,
+    contextScope,
     paused,
     reserveSessionId,
     translationTargetLanguageCode,
@@ -397,7 +447,13 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
     selectNext,
     cancelCurrent,
     warmWord,
+    wordInContext,
   ]);
+
+  useEffect(() => () => {
+    consumedContextController.current?.abort();
+    consumedContextController.current = null;
+  }, [cacheOwnerId, reserveSessionId, contentLanguageCode, translationTargetLanguageCode]);
 
   return {
     warmWord,
@@ -408,6 +464,63 @@ export function usePreparedNextTrainingTurn(input: Inputs) {
     reset,
     nextTransitionId,
   };
+}
+
+async function prepareWordContextCard(input: {
+  userId: string;
+  sessionId: string;
+  entryId: string;
+  contentLanguageCode: string;
+  translationTargetLanguageCode: string;
+  transitionId: string;
+  signal: AbortSignal;
+  readOnly: boolean;
+}): Promise<PreparedWordContextTrainingCard | null> {
+  const { userId, sessionId, entryId, contentLanguageCode, translationTargetLanguageCode, transitionId } = input;
+  try {
+    return await withPlatformRequestTimeout(async signal => {
+      const loadContext = (readOnly: boolean) => loadWordContextPrompt({
+        userId, sessionId, entryId, contentLanguageCode, translationTargetLanguageCode, signal, background: true, readOnly,
+      });
+      let context = await loadContext(input.readOnly);
+      if (!input.readOnly) {
+        while (context.state === "translation-pending" && !signal.aborted) {
+          await waitForBackgroundTranslation(signal);
+          if (!signal.aborted) context = await loadContext(true);
+        }
+      }
+      if (context.state !== "ready" || signal.aborted) return null;
+      const lookup = await prefetchPlatformV2TrainingEntry({
+        cacheOwnerId: userId, entryId, cardTypeId: "definition-to-word", contentLanguageCode,
+        translationTargetLanguageCode, transitionId, signal, bypassCache: true,
+      });
+      if (lookup.state !== "ready" || signal.aborted ||
+          (lookup.entry.card && lookup.entry.card.cardTypeId !== "definition-to-word") ||
+          !evaluateTrainingCardRenderability(lookup.entry, "definition-to-word").renderable) return null;
+      const content = resolveSentenceExerciseContent({ entryId, ...context.prompt }, lookup.group);
+      if (!content || resolveSentencePrompt(content, translationTargetLanguageCode).status !== "ready") return null;
+      const audio = lookup.group.header.audio;
+      if (audio) void preloadPlatformV2Audio({
+        cacheOwnerId: userId, capability: audio, entryId, sourceVersion: lookup.entry.sourceVersion,
+        text: lookup.group.header.text, transitionId, signal: input.signal,
+      }).catch(() => undefined);
+      return { userId, sessionId, contentLanguageCode, translationTargetLanguageCode, lookup, context };
+    }, input.signal);
+  } catch {
+    return null;
+  }
+}
+
+function waitForBackgroundTranslation(signal: AbortSignal) {
+  return new Promise<void>(resolve => {
+    const finish = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, 2000);
+    signal.addEventListener("abort", finish, { once: true });
+  });
 }
 
 function trainingWarmResultFor(

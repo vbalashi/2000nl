@@ -1001,14 +1001,17 @@ function TrainingScreenContent({
     acceptPlatformProgressAction: handleV2ProgressActionAccepted,
     queueProgressAction,
     reservedPresentation,
+    preparedWordContext,
     acknowledgeReservedPresentation,
     queuedGradeError,
     recoveringQueuedGrade,
+    retryPendingContextGrade,
   } = useTrainingTurnController({
     interfaceLanguage: onboardingLang,
-    enableOneAhead: activeExerciseFamily === "meaning" &&
+    enableOneAhead: (activeExerciseFamily === "meaning" || activeExerciseFamily === "word-in-context") &&
       process.env.NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED === "true",
-    currentDisplayAcknowledged: Boolean(presentedCard?.currentCard &&
+    wordInContext: activeExerciseFamily === "word-in-context",
+    currentDisplayAcknowledged: Boolean(presentedCard?.userId === user.id && presentedCard.currentCard &&
       presentedCard.currentCard.sessionId === trainingSessionId &&
       presentedCard.entry.entryId === currentWord?.id && presentedCard.cardTypeId === currentMode),
     userId: user.id,
@@ -2699,10 +2702,8 @@ function TrainingScreenContent({
           <TrainingSenseCardV2Session
             presentationActive={visibleDestination === "training"}
             studyTimeEnabled={studyTimeEnabled}
-            key={
-              currentPresentationIdentity ??
-              `${user.id}:${currentWord.id}:${currentMode}`
-            }
+            key={JSON.stringify([user.id, trainingSessionId, currentPresentationIdentity ??
+              `${currentWord.id}:${currentMode}`, activeExerciseFamily === "word-in-context" ? translationLang : null])}
             cacheOwnerId={user.id}
             nextTransitionId={nextTransitionId ?? undefined}
             presentationIdentity={currentPresentationIdentity}
@@ -2729,9 +2730,11 @@ function TrainingScreenContent({
             }
             focusOnPresentation={isSubsequentSessionCard || Boolean(reservedPresentation)}
             queuedGradeWaiting={recoveringQueuedGrade}
+            retryPendingContextGrade={retryPendingContextGrade}
             onPlayResolvedAudio={(url, label) => playAudio(url, label)}
             onOpenDetails={handleShowCurrentWordDetails} onCurrentCardContextChange={handleCurrentCardContextChange}
             reservedPresentation={reservedPresentation}
+            preparedWordContext={preparedWordContext}
             onReservedCardAcknowledged={acknowledgeReservedPresentation}
             onReservedCardUnavailable={recoverUnavailableReservedCard}
             onQueueProgressAction={queueProgressAction}

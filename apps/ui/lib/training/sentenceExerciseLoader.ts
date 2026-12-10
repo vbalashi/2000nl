@@ -89,6 +89,7 @@ export async function loadSentenceExerciseContent(input: {
   signal?: AbortSignal;
   force?: boolean;
   readOnly?: boolean;
+  background?: boolean;
 }): Promise<SentenceExerciseLoadResult> {
   try {
     const readGroup=async()=>{
@@ -118,7 +119,7 @@ export async function loadSentenceExerciseContent(input: {
       );
     if (prompt.status !== "ready" || capability) {
       if (!capability || capability.actionId !== "request-translation") return { state: "translation-unavailable" };
-      const request = () => requestPlatformV2LibraryTranslation({ entryId: input.candidate.entryId, targetLanguageCode: input.translationTargetLanguageCode, force: input.force, ...(input.currentCard ? {currentCard:input.currentCard} : {}), ...(input.signal ? {signal:input.signal} : {}) });
+      const request = () => requestPlatformV2LibraryTranslation({ entryId: input.candidate.entryId, targetLanguageCode: input.translationTargetLanguageCode, force: input.force, background: input.background, ...(input.currentCard ? {currentCard:input.currentCard} : {}), ...(input.signal ? {signal:input.signal} : {}) });
       const result = input.force ? await observeManualTranslation(request, input.signal) : await request();
       if (result !== "ready") return { state: result === "failed" ? "translation-unavailable" : "translation-pending" };
       group = await readGroup();
