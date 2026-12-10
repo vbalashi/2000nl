@@ -440,7 +440,7 @@ export function TrainingSenseCardV2Session({
       stateRevision: result.entry.card?.stateRevision ?? "untracked" } : null,
     reserved: reservedPresentation ?? undefined });
   React.useEffect(() => {
-    if (!reservedPresentation) return;
+    if (!reservedPresentation || reservedPresentation.waitingForPreviousGrade) return;
     if (currentCard.failed) onReservedCardUnavailable?.();
     else if (currentCard.ready) onReservedCardAcknowledged?.(reservedPresentation.permit.permitId);
   }, [currentCard.failed, currentCard.ready, onReservedCardAcknowledged, onReservedCardUnavailable, reservedPresentation]);

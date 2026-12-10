@@ -85,3 +85,45 @@ test("@pilot preserves a quick second answer when the page reloads before the fi
   expect(requests.progressActions.map(action => action.clientEventId).filter(id => id !== first)).toEqual([second]);
   await expect(page.getByRole("heading", { name: "woord3", exact: true })).toBeVisible();
 });
+
+test("@pilot recovers the next word after a grade outlives its reservation", async ({ page }) => {
+  await page.clock.install();
+  const { requests } = await setupAuthenticatedTrainingAttributionPage(page, 0, {
+    oneAhead: true, useUuidEntryIds: true, useUuidSessionId: true, sessionPlannedTotal: 5,
+  });
+  const attempts: string[] = [];
+  let connected = false;
+  await page.route("**/api/platform/v2/actions", async route => {
+    attempts.push(route.request().postDataJSON().clientEventId);
+    if (!connected) return route.abort("internetdisconnected");
+    return route.fallback();
+  });
+  const answer = async () => {
+    await page.getByRole("button", { name: /^(Show answer|Antwoord tonen|Показать ответ)$/i }).click();
+    await page.getByRole("button", { name: /^(Learn|Start learning|Begin met leren|Учить|Good|Goed|Хорошо)$/i }).first().click();
+  };
+  await page.getByRole("button", { name: /^(Start training|Training starten|Начать тренировку)$/ }).click();
+  await expect.poll(() => requests.currentCards.reservations.length).toBe(1);
+  await answer();
+  await expect(page.getByRole("heading", { name: "woord2", exact: true })).toBeVisible();
+  await expect.poll(() => attempts.length).toBeGreaterThan(0);
+  const initialSelections = requests.session.length;
+  await page.clock.fastForward(121_000);
+  const retry = page.getByRole("button", { name: /^(Retry|Try again|Opnieuw proberen|Повторить)$/i });
+  await expect(retry).toBeVisible();
+  expect(requests.session).toHaveLength(initialSelections);
+  const beforeRetry = attempts.length;
+  await retry.click();
+  await expect.poll(() => attempts.length).toBeGreaterThan(beforeRetry);
+  connected = true;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => requests.currentCards.acknowledgements.map(body => body.entryId))
+    .toContain(requests.currentCards.reservations[0].entryId);
+  expect(requests.session.length).toBeGreaterThan(initialSelections);
+  expect(requests.currentCards.promotions).toHaveLength(0);
+  expect(new Set(attempts).size).toBe(1);
+  await answer();
+  await expect.poll(() => requests.progressActions.length).toBe(2);
+  expect(requests.progressActions.map(body => body.clientEventId).filter(id => id === attempts[0])).toHaveLength(1);
+  expect(requests.progressActions[1].target).toMatchObject({ entryId: requests.currentCards.reservations[0].entryId });
+});

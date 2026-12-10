@@ -12,8 +12,10 @@ const dbUrl = getDbUrl();
 for (const [family, scenario] of [
   ["idiom", "receipt"], ["idiom", "reload"],
   ["translation", "receipt"], ["translation", "reload"], ["translation", "pending"],
+  ["idiom", "expired"], ["translation", "expired"],
 ] as const) {
   const reload = scenario === "reload";
+  const expired = scenario === "expired";
   const pendingTranslation = scenario === "pending";
   test(`@pilot ${family} successor: ${scenario}`, async ({ page }) => {
     test.skip(!dbUrl, "Requires an isolated FSRS test database");
@@ -53,6 +55,7 @@ for (const [family, scenario] of [
         const firstPrompt = prompts[firstIndex];
         const nextPrompt = prompts[1 - firstIndex];
 
+        if (expired) await page.clock.install();
         await setupAuthenticatedTrainingAttributionPage(page, 0, { userId, deferNavigation: true });
         await installSupabaseSession(page, buildFakeSupabaseSession({ id: userId, email: "exercise@example.test" }));
         const ownerId = randomUUID();
@@ -72,7 +75,9 @@ for (const [family, scenario] of [
           await route.fulfill({ json: await rpc("authenticated",
             `select read_platform_v2_${family}_training_session_snapshot($1,$2) value`, [userId, sessionId]) });
         });
+        let selections = 0;
         await page.route(`**/rpc/read_platform_v2_${family}_training_session_next`, async route => {
+          selections++;
           await route.fulfill({ json: await rpc("authenticated",
             `select read_platform_v2_${family}_training_session_next($1,$2) value`, [userId, sessionId]) });
         });
@@ -82,6 +87,7 @@ for (const [family, scenario] of [
             `select reserve_next_${family}_training_card_v1($1,$2,$3) value`, [userId, sessionId, p_current_target_id]);
           await route.fulfill({ body: JSON.stringify(value), contentType: "application/json" });
         });
+        const acknowledged: string[] = [];
         let promoted = 0;
         await page.route("**/api/platform/v2/training/current-card", async route => {
           const body = route.request().postDataJSON();
@@ -91,8 +97,16 @@ for (const [family, scenario] of [
             ? await rpc("authenticated", `select promote_next_${family}_training_card_v1($1,$2,$3,$4,$5,$6,$7,$8,$9) value`, [...params, body.permitId])
             : await rpc("authenticated", "select acknowledge_current_training_card_v1($1,$2,$3,$4,$5,$6,$7,$8) value", params);
           if (body.operation === "promote-next") promoted++;
+          if (body.operation === "acknowledge") acknowledged.push(body.targetId);
           await route.fulfill({ json: value });
         });
+        let translationReady = false;
+        if (expired && sentence) {
+          await page.route("**/api/platform/translation", route => {
+            translationReady = true;
+            return route.fulfill({ json: { status: "ready" } });
+          });
+        }
         if (pendingTranslation) {
           await page.route("**/api/platform/translation", route => route.fulfill({ json: { status: "pending" } }));
         }
@@ -106,7 +120,7 @@ for (const [family, scenario] of [
             ...gateFurnitureEntry, entryId: fixture.entryId, sourceVersion: 1,
             translation: null, summaryContentNodeId: null,
             // The whole entry can need translations even when this example is ready.
-            capabilities: sentence && !reload && index !== firstIndex ? [{
+            capabilities: sentence && !reload && !translationReady && index !== firstIndex ? [{
               actionId: "request-translation", elementId: "translate-sentence",
               messageKey: "senseCard.translation.request", targetLanguageCode: "ru",
               target: { kind: "entry", entryId: fixture.entryId, contentRevision: gateFurnitureEntry.contentRevision },
@@ -131,6 +145,7 @@ for (const [family, scenario] of [
           } });
         });
 
+        let connectionRestored = false;
         const attempts: string[] = [];
         const outcomes: string[] = [];
         let releaseFirst!: () => void;
@@ -145,10 +160,11 @@ for (const [family, scenario] of [
           const body = route.request().postDataJSON();
           if (body.actionId !== "review-exercise") return route.fallback();
           attempts.push(body.clientEventId);
+          if (expired && attempts.length > 1 && !connectionRestored) return route.abort("internetdisconnected");
           if (attempts.length === 1) {
             firstGrade = body;
             await firstBlocked;
-            if (reload || !firstReceipt) {
+            if (reload || expired || !firstReceipt) {
               await route.abort().catch(() => undefined);
               return;
             }
@@ -187,7 +203,20 @@ for (const [family, scenario] of [
           const first = firstGrade!;
           firstReceipt = await submit(first);
           expect(firstReceipt).toMatchObject({ status: "accepted" });
-          if (reload) {
+          if (expired) {
+            const before = selections;
+            await page.clock.fastForward(121_000);
+            await expect(page.getByRole("button", { name: /^(Retry|Try again)$/ })).toBeVisible();
+            await client.query("select set_config('training.test_reference_now', $1, true)",
+              [await page.evaluate(() => new Date().toISOString())]);
+            expect(selections).toBe(before);
+            connectionRestored = true;
+            releaseFirst(); // The response was lost after the server committed.
+            await expect.poll(() => outcomes).toEqual(["duplicate"]);
+            await expect.poll(() => selections).toBeGreaterThan(before);
+            await expect.poll(() => acknowledged).toContain(fixtures[1 - firstIndex].targetId);
+            expect(promoted).toBe(0);
+          } else if (reload) {
             // A new page must replay the command when the original response is lost.
             await page.reload({ waitUntil: "domcontentloaded" });
             releaseFirst();
@@ -210,6 +239,13 @@ for (const [family, scenario] of [
           }, `2000nl.training.pending-grade:${userId}:${family}`)).toBe(0);
           expect(attempts.every(id => id === first.clientEventId)).toBe(true);
           expect(await eventCount()).toBe(1);
+          if (expired) {
+            await page.getByRole("button", { name: "Show answer", exact: true }).click();
+            await page.getByRole("button", { name: "Good", exact: true }).click();
+            await expect.poll(() => outcomes).toEqual(["duplicate", "accepted"]);
+            expect(attempts.at(-1)).not.toBe(first.clientEventId);
+            expect(await eventCount()).toBe(2);
+          }
         } finally {
           releaseFirst();
         }

@@ -14,12 +14,18 @@ type State = {
   permit?: CurrentTrainingCardPermit;
 };
 
+export type TrainingCardReservation = {
+  permit: CurrentTrainingCardPermit;
+  waitingForPreviousGrade: boolean;
+  retryDelivery: () => void;
+};
+
 /** Only the mounted, ready current presentation acknowledges display. Prefetch never calls this hook. */
 export function useCurrentTrainingCard(input: {
   userId: string;
   target: CurrentTrainingCardTarget | null;
   active: boolean;
-  reserved?: { permit: CurrentTrainingCardPermit; waitingForPreviousGrade: boolean };
+  reserved?: TrainingCardReservation;
 }) {
   const enabled =
     process.env.NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED === "true";
@@ -75,6 +81,10 @@ export function useCurrentTrainingCard(input: {
         setState({ key, status: "failed" });
         return;
       }
+      if (input.reserved && Date.parse(input.reserved.permit.expiresAt) <= Date.now()) {
+        setState({ key, status: "failed" });
+        return;
+      }
       const permission = input.reserved
         ? promoteNextTrainingCard(userId, target, input.reserved.permit.permitId, request.signal)
             .catch(error => {
@@ -122,10 +132,12 @@ export function useCurrentTrainingCard(input: {
       ? { sessionId: input.target.sessionId, permitId: current.permit.permitId }
       : undefined;
   const missingTarget = enabled && input.active && !input.target;
-  const failed = enabled && (missingTarget || current?.status === "failed" ||
+  const reservationDeadline = input.reserved?.permit.expiresAt;
+  const retryPendingGrade = input.active && input.reserved?.waitingForPreviousGrade &&
+    Date.parse(input.reserved.permit.expiresAt) <= Date.now() ? input.reserved.retryDelivery : undefined;
+  const failed = enabled && (Boolean(retryPendingGrade) || missingTarget || current?.status === "failed" ||
     Boolean(current?.permit && Date.parse(current.permit.expiresAt) <= Date.now()));
   const [, recheckReservation] = useState(0);
-  const reservationDeadline = input.reserved?.permit.expiresAt;
   useLayoutEffect(() => {
     if (!reservationDeadline || ready || !input.active) return;
     const timeout = setTimeout(() => recheckReservation(value => value + 1),
@@ -157,7 +169,7 @@ export function useCurrentTrainingCard(input: {
     missingTarget,
     failed,
     context,
-    retry: () => setAttempt((value) => value + 1),
+    retry: retryPendingGrade ?? (() => setAttempt((value) => value + 1)),
   };
 }
 

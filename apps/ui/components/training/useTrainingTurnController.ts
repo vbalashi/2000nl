@@ -47,6 +47,7 @@ import {
   type ReservedTrainingCard,
   type TrainingWarmResult,
 } from "./v2/usePreparedNextTrainingTurn";
+import type { TrainingCardReservation } from "./v2/useCurrentTrainingCard";
 import type { TrainingCardSwipeCommitOutcome } from "./v2/useTrainingCardSwipeSurface";
 import type {
   TrainingTurnSelectionPort,
@@ -88,12 +89,12 @@ type AcceptedCardTransition = {
   transitionId: string;
 };
 
-export type ReservedTrainingPresentation = ReservedTrainingCard & {
-  waitingForPreviousGrade: boolean;
+export type ReservedTrainingPresentation = ReservedTrainingCard & TrainingCardReservation & {
   acknowledged?: boolean;
 };
 
 type OptimisticAdvance = {
+  expiresAt: string;
   operation: TrainingOperation;
   queue: ReturnType<typeof getNextQueueTransition>;
 };
@@ -295,7 +296,7 @@ export function useTrainingTurnController(input: Inputs) {
     selectNext: selectPreparedCandidate,
   });
 
-  const { queue: queueGrade, resetPresentation: resetGradePresentation } =
+  const { queue: queueGrade, resetPresentation: resetGradePresentation, retryDelivery } =
     useQueuedTrainingGradeTransition({
       userId,
       sessionId: trainingSessionId,
@@ -996,8 +997,12 @@ export function useTrainingTurnController(input: Inputs) {
       if (advance?.operation.isCurrent()) {
         setQueueTurn(advance.queue.queueTurn);
         setReviewCounter(advance.queue.reviewCounter);
-        setReservedPresentation(current => current ? { ...current, waitingForPreviousGrade: false } : current);
-        return;
+        if (Date.parse(advance.expiresAt) > Date.now()) {
+          setReservedPresentation(current => current ? { ...current, waitingForPreviousGrade: false } : current);
+          return;
+        }
+        // The reservation no longer represents a displayable member. Reuse
+        // accepted-grade recovery, including its retry if selection fails.
       }
     } else {
       setQueuedGradeError(result.code);
@@ -1088,18 +1093,22 @@ export function useTrainingTurnController(input: Inputs) {
         if (!candidate) return null;
         const operation = operations.capture("recovery");
         return {
-          advance: { operation, queue: getNextQueueTransition({ cardFilter, queueTurn, reviewCounter, newReviewRatio }) },
+          advance: {
+            operation,
+            expiresAt: candidate.reserved.permit.expiresAt,
+            queue: getNextQueueTransition({ cardFilter, queueTurn, reviewCounter, newReviewRatio }),
+          },
           isCurrent: () => componentMountedRef.current && operation.isCurrent(),
           present: () => {
             consumePreparedNextTurn(cardKey);
             setQueuedGradeError(null);
-            presentWord(candidate.word, transitionId, { ...candidate.reserved, waitingForPreviousGrade: true });
+            presentWord(candidate.word, transitionId, { ...candidate.reserved, waitingForPreviousGrade: true, retryDelivery });
           },
         };
       },
     });
   }, [cardFilter, consumePreparedNextTurn, currentMode, currentWord, enableOneAhead, newReviewRatio,
-    operations, peekReservation, presentWord, queueGrade, queueTurn, reservedPresentation, reviewCounter,
+    operations, peekReservation, presentWord, queueGrade, queueTurn, reservedPresentation, reviewCounter, retryDelivery,
     sessionPlannedTotal, trainingSessionId]);
 
   const markReservedPresentationAcknowledged = useCallback((permitId: string) => {
