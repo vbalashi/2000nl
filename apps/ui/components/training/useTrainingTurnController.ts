@@ -44,6 +44,7 @@ import {
 import {
   usePreparedNextTrainingTurn,
   type PreparedNextTrainingTurn,
+  type PreparedWordContextTrainingCard,
   type ReservedTrainingCard,
   type TrainingWarmResult,
 } from "./v2/usePreparedNextTrainingTurn";
@@ -102,6 +103,7 @@ type OptimisticAdvance = {
 type Inputs = {
   interfaceLanguage?: InterfaceLanguage;
   enableOneAhead?: boolean;
+  wordInContext?: boolean;
   currentDisplayAcknowledged?: boolean;
   userId: string;
   currentWord: TrainingWord | null;
@@ -153,6 +155,7 @@ export function useTrainingTurnController(input: Inputs) {
   const {
     userId,
     enableOneAhead = false,
+    wordInContext = false,
     currentDisplayAcknowledged = false,
     interfaceLanguage = "en",
     currentWord,
@@ -196,14 +199,30 @@ export function useTrainingTurnController(input: Inputs) {
   const [currentPresentationId, setCurrentPresentationId] = useState<
     string | null
   >(null);
-  const [reservedPresentation, setReservedPresentation] = useState<ReservedTrainingPresentation | null>(null);
+  const [reservation, setReservedPresentation] = useState<ReservedTrainingPresentation | null>(null);
+  const reservedPresentation = reservation?.userId === userId && reservation.sessionId === trainingSessionId
+    ? reservation : null;
+  const [preparedWordContext, setPreparedWordContext] = useState<PreparedWordContextTrainingCard | null>(null);
   const [queuedGradeError, setQueuedGradeError] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    const contextMatches = (context: PreparedWordContextTrainingCard) => context.userId === userId &&
+      context.sessionId === trainingSessionId && context.contentLanguageCode === contentLanguageCode &&
+      context.translationTargetLanguageCode === translationTargetLanguageCode;
+    setPreparedWordContext(current => current && contextMatches(current) ? current : null);
+    // The permit binds the entry, direction and revisions. A language change
+    // discards the associated text while the existing grade still owns it.
+    setReservedPresentation(current => {
+      if (current?.userId !== userId || current.sessionId !== trainingSessionId) return null;
+      return current.wordContext && !contextMatches(current.wordContext) ? { ...current, wordContext: undefined } : current;
+    });
+  }, [userId, trainingSessionId, contentLanguageCode, translationTargetLanguageCode]);
   const [recoverAfterSelection, setRecoverAfterSelection] = useState<{
     runId: string;
     previousKeys: string[];
     reload: boolean;
     transitionId?: string;
     accepted: boolean;
+    acceptedContextAction?: "start-learning" | "review-card";
   } | null>(null);
   const actionLoadingRef = useRef(false);
   const loadingInProgressRef = useRef(false);
@@ -242,9 +261,11 @@ export function useTrainingTurnController(input: Inputs) {
     currentWord?.mode ?? enabledModes[0] ?? "word-to-definition";
 
   const presentWord = useCallback(
-    (word: TrainingWord | null, transitionId?: string, reserved?: ReservedTrainingPresentation) => {
+    (word: TrainingWord | null, transitionId?: string, reserved?: ReservedTrainingPresentation,
+      context?: PreparedWordContextTrainingCard | null) => {
       clearAcceptedTransitionRecovery();
       setReservedPresentation(reserved ?? null);
+      setPreparedWordContext(context ?? null);
       if (word) {
         if (transitionId) claimTrainingEntryPresentation(word.id, transitionId);
         else markTrainingEntryPresentationStarted(word.id);
@@ -283,7 +304,9 @@ export function useTrainingTurnController(input: Inputs) {
   } = usePreparedNextTrainingTurn({
     cacheOwnerId: userId,
     reserveSessionId: enableOneAhead && currentDisplayAcknowledged ? trainingSessionId ?? undefined : undefined,
-    paused: Boolean(reservedPresentation && !reservedPresentation.acknowledged),
+    paused: Boolean(reservedPresentation && !reservedPresentation.acknowledged) ||
+      Boolean(wordInContext && enableOneAhead && !currentDisplayAcknowledged),
+    wordInContext,
     currentWord,
     currentMode,
     enabledModes,
@@ -314,6 +337,7 @@ export function useTrainingTurnController(input: Inputs) {
     resetGradePresentation();
     setRecoverAfterSelection(null);
     setReservedPresentation(null);
+    setPreparedWordContext(null);
     setQueuedGradeError(null);
     clearAcceptedTransitionRecovery();
   }, [clearAcceptedTransitionRecovery, operations, resetGradePresentation]);
@@ -364,9 +388,9 @@ export function useTrainingTurnController(input: Inputs) {
   );
 
   const presentPreparedCandidate = useCallback(
-    (word: TrainingWord, transitionId?: string) => {
+    (word: TrainingWord, transitionId?: string, context?: PreparedWordContextTrainingCard | null) => {
       setLoadingWord(false);
-      presentWord(word, transitionId);
+      presentWord(word, transitionId, undefined, context);
     },
     [presentWord],
   );
@@ -784,7 +808,7 @@ export function useTrainingTurnController(input: Inputs) {
       durationMs: 0,
       outcome: prefetched ? "accepted-hit" : "accepted-miss",
     });
-    if (prefetched && !prefetched.v2Ready) {
+    if (prefetched && !prefetched.v2Ready && !prefetched.wordContextReady) {
       presentPreparedCandidate(prefetched.word, transitionId);
     }
     return {
@@ -863,9 +887,10 @@ export function useTrainingTurnController(input: Inputs) {
       }
 
       let prefetched = transition.prefetched;
-      if (prefetched?.v2Ready) {
+      if (prefetched?.v2Ready || prefetched?.wordContextReady) {
         revalidatePreparedAfterCommit(prefetched, transition.word.id);
-        const warmResult = await prefetched.v2Ready.catch(() => false);
+        const context = await prefetched.wordContextReady;
+        const warmResult = await prefetched.v2Ready?.catch(() => false) ?? false;
         if (!transition.selectionOperation.isCurrent()) {
           // Scope changes/reset invalidate a detached prefetch just as they
           // invalidate an on-demand selection. The accepted mutation remains
@@ -874,14 +899,14 @@ export function useTrainingTurnController(input: Inputs) {
           finishTrainingUserTransition(transition.transitionId, "cancelled");
           return "accepted-next-unavailable";
         }
-        if (isTrainingWarmReady(warmResult)) {
+        if (context || isTrainingWarmReady(warmResult)) {
           acceptedTransitionRetryRef.current = null;
           setAcceptedTransitionLoadStalled(false);
-          presentPreparedCandidate(prefetched.word, transition.transitionId);
+          presentPreparedCandidate(prefetched.word, transition.transitionId, context);
           void backgroundRefresh;
           return "accepted-next-presented";
         } else {
-          await reportCardLoadFailure(
+          if (!prefetched.wordContextReady) await reportCardLoadFailure(
             prefetched.word,
             trainingWarmFailure(warmResult),
             transition.trainingSessionId,
@@ -960,7 +985,7 @@ export function useTrainingTurnController(input: Inputs) {
   );
 
   const acceptPlatformProgressAction = useCallback(
-    async (capability: PlatformV2TrainingActionCapability | { actionId: "exclude-pair" | "exclude-headword" | "set-known-directions" }, transitionId?: string) => {
+    async (capability: { actionId: PlatformV2TrainingActionCapability["actionId"] | "exclude-pair" | "exclude-headword" | "set-known-directions" }, transitionId?: string) => {
       if (!currentWord || actionLoadingRef.current) {
         return "accepted-next-unavailable" as const;
       }
@@ -992,6 +1017,17 @@ export function useTrainingTurnController(input: Inputs) {
     const previousKey = `${request.target.entryId}:${request.target.cardTypeId}`;
 
     if (result.kind === "accepted") {
+      // A context grade may already be durable while its successor is still
+      // being prepared. Keep the old presentation while that transition owns it.
+      if (wordInContext && !advance && currentWord &&
+          (request.actionId === "start-learning" || request.actionId === "review-card") &&
+          getTrainingCardKey(currentWord, currentMode) === previousKey) {
+        signalOnboarding("practice-accepted");
+        setRecoverAfterSelection({ runId: trainingSessionId, previousKeys: [previousKey],
+          reload: false, accepted: true, acceptedContextAction: request.actionId,
+          transitionId: result.grade.transitionId });
+        return;
+      }
       if (recordAcceptedCard(previousKey)) signalOnboarding("practice-accepted");
       void refreshAfterAccepted({ statsLabel: "AFTER queued training grade" }).catch(() => undefined);
       if (advance?.operation.isCurrent()) {
@@ -1030,6 +1066,11 @@ export function useTrainingTurnController(input: Inputs) {
     setRecoverAfterSelection(null);
     if (!recoverAfterSelection.reload &&
         !recoverAfterSelection.previousKeys.includes(getTrainingCardKey(currentWord, currentMode))) return;
+    if (recoverAfterSelection.acceptedContextAction) {
+      void acceptPlatformProgressAction({ actionId: recoverAfterSelection.acceptedContextAction },
+        recoverAfterSelection.transitionId);
+      return;
+    }
     const recovery = operations.capture("recovery");
     presentWord(null);
     if (recoverAfterSelection.accepted && sessionPlannedTotal !== null &&
@@ -1053,7 +1094,7 @@ export function useTrainingTurnController(input: Inputs) {
         acceptedTransitionRetryRef.current = stalled ? retry : null;
         setAcceptedTransitionLoadStalled(stalled);
       });
-  }, [currentMode, currentWord, loadNextWord, loadingWord, operations, presentWord, queueTurn,
+  }, [acceptPlatformProgressAction, currentMode, currentWord, loadNextWord, loadingWord, operations, presentWord, queueTurn,
     recoverAfterSelection, refreshAfterAccepted, sessionPlannedTotal, trainingSessionId]);
 
   const queueProgressAction = useCallback(async (
@@ -1081,6 +1122,7 @@ export function useTrainingTurnController(input: Inputs) {
     return queueGrade({
       cardKey,
       canQueueCurrent: Boolean(currentReservation),
+      queueWithoutSuccessor: wordInContext && currentDisplayAcknowledged,
       reservation,
       createGrade: () => ({
         request: buildPlatformV2TrainingActionRequest(capability, crypto.randomUUID(), trainingSessionId),
@@ -1090,7 +1132,7 @@ export function useTrainingTurnController(input: Inputs) {
         if (nextCardOverrideActiveKeyRef.current === cardKey ||
             sessionPlannedTotal !== null && completedActionCountRef.current + 1 >= sessionPlannedTotal) return null;
         const candidate = peekReservation(cardKey);
-        if (!candidate) return null;
+        if (!candidate || wordInContext && !candidate.reserved.wordContext) return null;
         const operation = operations.capture("recovery");
         return {
           advance: {
@@ -1098,7 +1140,8 @@ export function useTrainingTurnController(input: Inputs) {
             expiresAt: candidate.reserved.permit.expiresAt,
             queue: getNextQueueTransition({ cardFilter, queueTurn, reviewCounter, newReviewRatio }),
           },
-          isCurrent: () => componentMountedRef.current && operation.isCurrent(),
+          isCurrent: () => componentMountedRef.current && operation.isCurrent() &&
+            (!wordInContext || peekReservation(cardKey)?.reserved.permit.permitId === candidate.reserved.permit.permitId),
           present: () => {
             consumePreparedNextTurn(cardKey);
             setQueuedGradeError(null);
@@ -1107,9 +1150,9 @@ export function useTrainingTurnController(input: Inputs) {
         };
       },
     });
-  }, [cardFilter, consumePreparedNextTurn, currentMode, currentWord, enableOneAhead, newReviewRatio,
+  }, [cardFilter, consumePreparedNextTurn, currentDisplayAcknowledged, currentMode, currentWord, enableOneAhead, newReviewRatio,
     operations, peekReservation, presentWord, queueGrade, queueTurn, reservedPresentation, reviewCounter, retryDelivery,
-    sessionPlannedTotal, trainingSessionId]);
+    sessionPlannedTotal, trainingSessionId, wordInContext]);
 
   const markReservedPresentationAcknowledged = useCallback((permitId: string) => {
     setReservedPresentation(current => current?.permit.permitId === permitId && !current.acknowledged
@@ -1142,6 +1185,9 @@ export function useTrainingTurnController(input: Inputs) {
     }
   }, [loadNextWord]);
 
+  const queuedGradePending = Boolean(enableOneAhead && trainingSessionId && currentWord &&
+    hasPendingTrainingGrade(userId, trainingSessionId, currentWord.id, currentMode));
+
   return {
     currentMode,
     loadingWord,
@@ -1170,8 +1216,10 @@ export function useTrainingTurnController(input: Inputs) {
     reservedPresentation: reservedPresentation && reservedPresentation.sessionId === trainingSessionId &&
       reservedPresentation.lookup.entry.entryId === currentWord?.id &&
       reservedPresentation.cardTypeId === currentMode ? reservedPresentation : null,
+    preparedWordContext,
     queuedGradeError,
-    recoveringQueuedGrade: Boolean(enableOneAhead && trainingSessionId && currentWord &&
-      hasPendingTrainingGrade(userId, trainingSessionId, currentWord.id, currentMode)),
+    recoveringQueuedGrade: queuedGradePending || Boolean(wordInContext &&
+      (actionLoading || recoverAfterSelection?.acceptedContextAction)),
+    retryPendingContextGrade: wordInContext && queuedGradePending ? retryDelivery : undefined,
   };
 }

@@ -208,6 +208,19 @@ The session retains one loading deadline through successive keyed renders.
 Loading feedback fades in after half a second, and the arriving card fades in
 when ready. Reduced motion disables the fades. Review history, counts and completion still use server receipts.
 
+The Training → Translation choice (Word in Context) also uses this reservation.
+Its prepared snapshot includes the translated example bound to the session member
+by content-node ID and source fingerprint, plus a fresh `definition-to-word`
+training projection with its own progress actions. Preparation can only advance
+with this complete snapshot and a live reservation for the same run and account.
+
+When the successor is still preparing, the browser queues the current grade and
+leaves the answer visible for up to half a second before showing loading. After
+server confirmation, the next card still needs display authority. A missing or
+rejected preparation returns to authoritative selection or a fresh current-card
+read. A grade whose receipt is still pending exposes Retry, which resends the
+same stored event. A session, account or language change discards prepared text.
+
 ## One-card lookahead for idiom and sentence recall
 
 Idiom and sentence recall use the same durable grade transition and preserves the exact

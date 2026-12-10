@@ -6,6 +6,8 @@ import {useEntryNoteMaterial} from "../useEntryNoteMaterial";
 import {clearPlatformNoteMaterial} from "@/lib/platform/noteMaterialPresentation";
 import { useCurrentTrainingCard, usePresentedTrainingCard, type PresentedTrainingCard } from "./useCurrentTrainingCard";
 import { readCurrentTrainingCard, type CurrentTrainingCardContext } from "@/lib/platform/trainingCurrentCardClient";
+import type { PreparedWordContextTrainingCard } from "./usePreparedNextTrainingTurn";
+import { DEFAULT_PLATFORM_FETCH_TIMEOUT_MS, withPlatformRequestTimeout } from "@/lib/platform/platformFetchWithTimeout";
 import { useWordContextPrompt } from "./useWordContextPrompt";
 import { TrainingSessionState, useTrainingCardLoadingDelay } from "./TrainingSessionState";
 import { getUiMessages } from "@/lib/uiMessages";
@@ -90,7 +92,9 @@ type Props = {
   interactionDisabled?: boolean;
   authorityRefreshing?: boolean;
   queuedGradeWaiting?: boolean;
+  retryPendingContextGrade?: () => void;
   reservedPresentation?: ReservedTrainingPresentation | null;
+  preparedWordContext?: PreparedWordContextTrainingCard | null;
   onReservedCardUnavailable?: () => void;
   onReservedCardAcknowledged?: (permitId: string) => void;
   onQueueProgressAction?: (capability: PlatformV2TrainingActionCapability, transitionId: string) => Promise<false | true | "queued" | "occupied">;
@@ -163,7 +167,9 @@ export function TrainingSenseCardV2Session({
   interactionDisabled = false,
   authorityRefreshing = false,
   queuedGradeWaiting = false,
-  reservedPresentation,
+  retryPendingContextGrade,
+  reservedPresentation: reservation,
+  preparedWordContext,
   onReservedCardUnavailable,
   onReservedCardAcknowledged,
   onQueueProgressAction,
@@ -196,18 +202,27 @@ export function TrainingSenseCardV2Session({
     }),
     [cacheOwnerId, contentLanguageCode, mode, translationTargetLanguageCode, word.id],
   );
+  const reservedPresentation = reservation?.userId === cacheOwnerId && reservation.sessionId === trainingSessionId &&
+    reservation.lookup.entry.entryId === word.id && reservation.cardTypeId === mode ? reservation : undefined;
+  const prepared = reservedPresentation?.wordContext ?? preparedWordContext;
+  const [discardedPreparation, discardPreparation] = React.useState<PreparedWordContextTrainingCard | null>(null);
+  const contextCard = wordInContext && mode === "definition-to-word" && prepared && prepared !== discardedPreparation &&
+    prepared.userId === cacheOwnerId && prepared.sessionId === trainingSessionId &&
+    prepared.lookup.entry.entryId === word.id && prepared.contentLanguageCode === contentLanguageCode &&
+    prepared.translationTargetLanguageCode === translationTargetLanguageCode ? prepared : undefined;
   const [lookup, setLookup] = React.useState<PlatformV2TrainingLookupResult | null>(
     () =>
-      clearLookupNoteMaterial(reservedPresentation?.lookup ?? peekPrefetchedPlatformV2TrainingEntry(lookupInput)),
+      clearLookupNoteMaterial(contextCard?.lookup ?? reservedPresentation?.lookup ?? peekPrefetchedPlatformV2TrainingEntry(lookupInput)),
   );
   const currentReadRef = React.useRef<{ key: string; context: CurrentTrainingCardContext } | null>(null);
   const [contextRetry, setContextRetry] = React.useState(0);
-  const contextResult = useWordContextPrompt({ cacheOwnerId, trainingSessionId, entryId: word.id, contentLanguageCode, translationTargetLanguageCode, wordInContext, retry: contextRetry, getCurrentCard: () => currentReadRef.current?.key === JSON.stringify(lookupInput) && currentReadRef.current.context.sessionId === trainingSessionId ? currentReadRef.current.context : undefined });
-  const contextHintWriteRef = React.useRef<Promise<void> | null>(null);
+  const contextResult = useWordContextPrompt({ cacheOwnerId, trainingSessionId, entryId: word.id, contentLanguageCode, translationTargetLanguageCode, wordInContext, retry: contextRetry, prepared: contextCard?.context, getCurrentCard: () => currentReadRef.current?.key === JSON.stringify(lookupInput) && currentReadRef.current.context.sessionId === trainingSessionId ? currentReadRef.current.context : undefined });
+  const contextHintWriteRef = React.useRef<{ scope: string; write: Promise<void> } | null>(null);
   const preparedNextRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
-    if (!wordInContext || contextResult?.state !== "ready" || !trainingSessionId ||
+    if (process.env.NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED === "true" ||
+        !wordInContext || contextResult?.state !== "ready" || !trainingSessionId ||
         !translationTargetLanguageCode) return;
     const key = `${trainingSessionId}:${word.id}:${translationTargetLanguageCode}`;
     if (preparedNextRef.current === key) return;
@@ -254,8 +269,15 @@ export function TrainingSenseCardV2Session({
   const loadGenerationRef = React.useRef(0);
   const presentationHandledRef = React.useRef(false);
   const autoPlayedCardRef = React.useRef<string | null>(null);
-  const actionScopeKey = `${cardIdentity}:${trainingSessionId ?? "unscoped"}`;
+  const actionScopeKey = JSON.stringify([cacheOwnerId, cardIdentity, trainingSessionId]);
   const actionScopeRef = React.useRef({ key: actionScopeKey, generation: 0 });
+  const [delayedGradeScope, setDelayedGradeScope] = React.useState<string | null>(null);
+  const [gradeRetry, setGradeRetry] = React.useState(0);
+  React.useEffect(() => {
+    if (!retryPendingContextGrade) return;
+    const timer = setTimeout(() => setDelayedGradeScope(actionScopeKey), DEFAULT_PLATFORM_FETCH_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [actionScopeKey, gradeRetry, retryPendingContextGrade]);
   if (actionScopeRef.current.key !== actionScopeKey) {
     actionScopeRef.current = {
       key: actionScopeKey,
@@ -338,13 +360,14 @@ export function TrainingSenseCardV2Session({
     contextResult.prompt.sourceTextFingerprint,
   ]) : null;
   const [synchronizedContextScope, setSynchronizedContextScope] = React.useState<string | null>(null);
-  const contextSynchronized = contextScope !== null && synchronizedContextScope === contextScope;
+  const contextSynchronized = contextResult === contextCard?.context ||
+    contextScope !== null && synchronizedContextScope === contextScope;
 
   // Context preparation reads a Library projection and may finish a translation
   // after our initial lookup. Re-read this card's own direction/state rather
   // than copying the Library word-to-definition review capabilities.
   React.useEffect(() => {
-    if (!wordInContext || contextResult?.state !== "ready") return;
+    if (!wordInContext || contextResult?.state !== "ready" || contextResult === contextCard?.context) return;
     const controller = new AbortController();
     void load(controller.signal, { preserveCard: true, usePrefetch: false }).then(next => {
       if (controller.signal.aborted || !next) return;
@@ -357,10 +380,10 @@ export function TrainingSenseCardV2Session({
       setSynchronizedContextScope(contextScope);
     });
     return () => controller.abort();
-  }, [contextResult, contextScope, load, wordInContext]);
+  }, [contextCard, contextResult, contextScope, load, wordInContext]);
 
   React.useEffect(() => {
-    if (reservedPresentation) return;
+    if (reservedPresentation || contextCard) return;
     const controller = new AbortController();
     setError(null);
     void load(controller.signal).catch((cause) => {
@@ -372,7 +395,7 @@ export function TrainingSenseCardV2Session({
       controller.abort();
       loadGenerationRef.current += 1;
     };
-  }, [load, reservedPresentation]);
+  }, [contextCard, load, reservedPresentation]);
 
   React.useEffect(() => {
     if (lookup?.state !== "ready" || !lookup.group.header.audio) return;
@@ -431,11 +454,21 @@ export function TrainingSenseCardV2Session({
               !selectTrainingReversePrompt([...model.definitions, ...model.examples])
             ? "reverse-definition-missing"
             : "ready";
-  const currentCard = useCurrentTrainingCard({ userId: cacheOwnerId, active: presentationActive && contentState === "ready",
+  const reservationMatches = reservedPresentation && result &&
+    reservedPresentation.lookup.entry.sourceVersion === result.entry.sourceVersion &&
+    reservedPresentation.lookup.entry.card?.stateRevision === result.entry.card?.stateRevision;
+  const waitingForPreviousGrade = reservedPresentation?.waitingForPreviousGrade === true;
+  const currentCard = useCurrentTrainingCard({ userId: cacheOwnerId,
+    active: presentationActive && contentState === "ready" && (!waitingForPreviousGrade || Boolean(reservationMatches)),
     target: trainingSessionId && result ? { sessionId: trainingSessionId, entryId: result.entry.entryId,
       cardTypeId: mode, sourceVersion: result.entry.sourceVersion ?? 0,
       stateRevision: result.entry.card?.stateRevision ?? "untracked" } : null,
-    reserved: reservedPresentation ?? undefined });
+    reserved: reservationMatches ? reservedPresentation : undefined });
+  React.useEffect(() => {
+    if (!currentCard.failed || !contextCard || reservedPresentation) return;
+    discardPreparation(contextCard);
+    setSynchronizedContextScope(null);
+  }, [contextCard, currentCard.failed, reservedPresentation]);
   React.useEffect(() => {
     if (!reservedPresentation || reservedPresentation.waitingForPreviousGrade) return;
     if (currentCard.failed) onReservedCardUnavailable?.();
@@ -548,22 +581,22 @@ export function TrainingSenseCardV2Session({
           capability.actionId === "start-learning" ? "learn" : "review",
         );
       }
+      if (wordInContext && contextHintWriteRef.current?.scope === actionScopeKey &&
+          (capability.actionId === "start-learning" || capability.actionId === "review-card" || capability.actionId === "mark-known")) {
+        await contextHintWriteRef.current.write;
+        if (!actionIsCurrent()) return "rejected";
+      }
       if (progressTransitionId && progressCallbacks.current.onQueueProgressAction) {
         const queued = await progressCallbacks.current.onQueueProgressAction(capability, progressTransitionId);
         if (queued === "occupied") return "rejected";
         if (queued) {
           rememberPendingKnownUndo(null);
           progressCompletion = null;
-          return queued === true ? "accepted-next-presented" : "accepted";
+          return queued === true ? "accepted-next-presented" : wordInContext ? "queued" : "accepted";
         }
       }
       if (!actionIsCurrent() ||
           !currentCard.ready && (!await currentCard.waitForAuthority() || !actionIsCurrent())) return "rejected";
-      if (wordInContext && contextHintWriteRef.current &&
-          (capability.actionId === "start-learning" || capability.actionId === "review-card" || capability.actionId === "mark-known")) {
-        await contextHintWriteRef.current;
-        if (!actionIsCurrent()) return "rejected";
-      }
       if (
         capability.actionId === "start-learning" ||
         capability.actionId === "review-card"
@@ -810,6 +843,7 @@ export function TrainingSenseCardV2Session({
         }
       : undefined,
     onCommit: handleAction,
+    waitForPresentation: wordInContext,
   });
 
   const cardAnnouncementRegion = (
@@ -820,9 +854,10 @@ export function TrainingSenseCardV2Session({
   const quietAuthorityRead = authorityRefreshing && !busy && !exclusion.busy &&
     !exclusion.failed && !acceptedActionRecoveryPending;
   const presentationDisabled = interactionDisabled && !quietAuthorityRead;
+  const gradeDeliveryStalled = retryPendingContextGrade && delayedGradeScope === actionScopeKey;
   const renderLayout = (content: React.ReactNode) => (
     <TrainingSessionSurface
-      phase={showSlowTransition && sessionState === "ready"
+      phase={gradeDeliveryStalled ? "failure" : showSlowTransition && sessionState === "ready"
         ? "loading" : resolveTrainingSessionLayoutPhase(sessionState)}
       animateContentArrival
       chrome={sessionChrome}
@@ -837,7 +872,8 @@ export function TrainingSenseCardV2Session({
   );
 
   if (wordInContext && (!translationTargetLanguageCode ||
-    (contextResult && contextResult.state !== "ready"))) {
+    (contextResult && contextResult.state !== "ready" &&
+      (contextResult.state !== "translation-pending" || !focusOnPresentation || showSlowTransition)))) {
     const contextCopy = getUiMessages(interfaceLanguage).trainingSession.contextPreparation;
     const contextMessage = !translationTargetLanguageCode ? contextCopy.languageNeeded
       : contextResult?.state === "translation-pending" ? contextCopy.pending : contextCopy.unavailable;
@@ -848,6 +884,15 @@ export function TrainingSenseCardV2Session({
           : undefined} />
       </div>,
     );
+  }
+
+  if (gradeDeliveryStalled) {
+    return renderLayout(<TrainingSessionState failure title={temporaryFailureMessage(interfaceLanguage)}
+      action={{ label: platformV2Message(interfaceLanguage, "senseCard.training.retry"), onClick: () => {
+        setDelayedGradeScope(null);
+        setGradeRetry(value => value + 1);
+        retryPendingContextGrade();
+      } }} />);
   }
 
   if (showSlowTransition && sessionState === "ready") {
@@ -918,10 +963,11 @@ export function TrainingSenseCardV2Session({
           onRetryTranslation={translationPreparing.retry}
           contextPrompt={contextPrompt}
           onHintOpened={wordInContext && trainingSessionId ? () => {
-            if (contextHintWriteRef.current) return;
-            contextHintWriteRef.current = markWordContextHintOpened({
-              userId: cacheOwnerId, sessionId: trainingSessionId, entryId: word.id,
-            }).catch(() => { /* Display continues when optional evidence cannot be written. */ });
+            if (contextHintWriteRef.current?.scope === actionScopeKey) return;
+            const write = withPlatformRequestTimeout(signal => markWordContextHintOpened({
+              userId: cacheOwnerId, sessionId: trainingSessionId, entryId: word.id, signal,
+            })).catch(() => { /* Display continues when optional evidence cannot be written. */ });
+            contextHintWriteRef.current = { scope: actionScopeKey, write };
           } : undefined}
           mode={mode}
           interfaceLanguage={interfaceLanguage}

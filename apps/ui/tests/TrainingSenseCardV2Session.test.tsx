@@ -161,7 +161,7 @@ describe("TrainingSenseCardV2Session", () => {
         onProgressActionAccepted: promotion,
       };
       const reservation = {
-        sessionId: props.trainingSessionId, cardTypeId: props.mode, permit, retryDelivery: vi.fn(),
+        userId: "test-user", sessionId: props.trainingSessionId, cardTypeId: props.mode, permit, retryDelivery: vi.fn(),
         lookup: { state: "ready" as const, group: singleSenseGroup, entry },
       };
       const view = render(<TestTrainingSenseCardV2Session {...props}
@@ -182,6 +182,97 @@ describe("TrainingSenseCardV2Session", () => {
       await waitFor(() => expect(performAction).toHaveBeenCalledOnce());
       expect(promotion).toHaveBeenCalledOnce();
     } finally { vi.unstubAllEnvs(); }
+  });
+
+  test("shows the prepared Translation example immediately without starting a current-card read", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED", "true");
+    try {
+      const entry = { ...singleSenseEntry, sourceVersion: 1 };
+      const lookup = { state: "ready" as const, group: { ...singleSenseGroup, entries: [entry] }, entry };
+      const example = entry.contentNodes[1];
+      const context = {
+        state: "ready" as const,
+        prompt: { text: example.translations[0].text!, sourceText: example.text,
+          contentNodeId: example.contentNodeId, sourceTextFingerprint: example.sourceTextFingerprint },
+      };
+      loadContextPrompt.mockImplementation(() => new Promise(() => {}));
+      const permit = { permitId: "reserved-context", expiresAt: new Date(Date.now() + 60_000).toISOString(), runGeneration: 1 };
+      const reservation = {
+        userId: "test-user", sessionId: "context-ahead", cardTypeId: "definition-to-word" as const, lookup, permit,
+        wordContext: { userId: "test-user", sessionId: "context-ahead", contentLanguageCode: "nl", translationTargetLanguageCode: "en", lookup, context },
+        waitingForPreviousGrade: true, retryDelivery: vi.fn(),
+      };
+      render(<TestTrainingSenseCardV2Session word={word} mode="definition-to-word" wordInContext
+        trainingSessionId="context-ahead" contentLanguageCode="nl" translationTargetLanguageCode="en"
+        interfaceLanguage="en" onProgressActionAccepted={vi.fn()} reservedPresentation={reservation} />);
+      expect(screen.getByText(context.prompt.text)).toBeVisible();
+      expect(screen.queryByTestId("training-v2-loading")).toBeNull();
+      expect(loadContextPrompt).not.toHaveBeenCalled();
+      expect(acknowledgeCurrent).not.toHaveBeenCalled();
+      expect(promoteCurrent).not.toHaveBeenCalled();
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  test("discards an unreserved prepared Translation after acknowledgement rejects its revision", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED", "true");
+    try {
+      const entry = { ...singleSenseEntry, sourceVersion: 1 };
+      const lookup = { state: "ready" as const, group: { ...singleSenseGroup, entries: [entry] }, entry };
+      const example = entry.contentNodes[1];
+      const context = { state: "ready" as const, prompt: { text: example.translations[0].text!, sourceText: example.text,
+        contentNodeId: example.contentNodeId, sourceTextFingerprint: example.sourceTextFingerprint } };
+      const refreshed = { ...entry, sourceVersion: 2 };
+      fetchSingleSense.mockResolvedValue({ state: "ready", group: { ...singleSenseGroup, entries: [refreshed] }, entry: refreshed });
+      loadContextPrompt.mockResolvedValue(context);
+      acknowledgeCurrent.mockRejectedValueOnce(new Error("current_card_http_409"))
+        .mockResolvedValue({ permitId: "refreshed", expiresAt: new Date(Date.now() + 60_000).toISOString(), runGeneration: 1 });
+      render(<TestTrainingSenseCardV2Session word={word} mode="definition-to-word" wordInContext
+        trainingSessionId="prepared-stale" contentLanguageCode="nl" translationTargetLanguageCode="en"
+        interfaceLanguage="en" onProgressActionAccepted={vi.fn()} preparedWordContext={{ userId: "test-user",
+          sessionId: "prepared-stale", contentLanguageCode: "nl", translationTargetLanguageCode: "en", context, lookup }} />);
+      expect(await screen.findByText(context.prompt.text)).toBeVisible();
+      expect(acknowledgeCurrent.mock.calls.map(([, target]) => target.sourceVersion)).toEqual([1, 2]);
+      expect(loadContextPrompt).toHaveBeenCalled();
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  test("keeps the previous Translation answer visible for 500 ms while the next card is pending", async () => {
+    vi.useFakeTimers();
+    try {
+      const example = singleSenseEntry.contentNodes[1];
+      loadContextPrompt.mockResolvedValue({ state: "ready", prompt: { text: example.translations[0].text,
+        sourceText: example.text, contentNodeId: example.contentNodeId, sourceTextFingerprint: example.sourceTextFingerprint } });
+      const props = { word, mode: "definition-to-word" as const, wordInContext: true, trainingSessionId: "quiet-pending",
+        contentLanguageCode: "nl", translationTargetLanguageCode: "en", interfaceLanguage: "en" as const,
+        onProgressActionAccepted: vi.fn() };
+      const queue = vi.fn().mockResolvedValue("queued");
+      const view = render(<TestTrainingSenseCardV2Session {...props} onQueueProgressAction={queue} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
+      const wrapper = screen.getByTestId("training-card-swipe-wrapper");
+      Object.defineProperty(wrapper, "offsetWidth", { configurable: true, value: 1000 });
+      fireEvent.touchStart(wrapper, { touches: [{ clientX: 0, clientY: 0 }] });
+      fireEvent.touchMove(wrapper, { touches: [{ clientX: 500, clientY: 0 }] });
+      fireEvent.touchEnd(wrapper);
+      expect(wrapper.style.transform).toContain("translateX(0px)");
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(queue).toHaveBeenCalledOnce();
+      expect(performAction).not.toHaveBeenCalled();
+      const retryPendingContextGrade = vi.fn();
+      view.rerender(<TestTrainingSenseCardV2Session {...props} queuedGradeWaiting interactionDisabled
+        retryPendingContextGrade={retryPendingContextGrade} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(499); });
+      expect(screen.getByRole("button", { name: "Good" })).toBeVisible();
+      expect(screen.queryByTestId("training-session-state")).toBeNull();
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(screen.getByTestId("training-session-state")).toHaveAttribute("data-state", "loading");
+      expect(screen.queryByRole("button", { name: "Good" })).toBeNull();
+      await act(async () => { await vi.advanceTimersByTimeAsync(11_500); });
+      expect(screen.getByTestId("training-session-state")).toHaveAttribute("data-state", "terminal");
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(retryPendingContextGrade).toHaveBeenCalledOnce();
+      expect(screen.getByTestId("training-session-state")).toHaveAttribute("data-state", "loading");
+    } finally { vi.useRealTimers(); }
   });
 
   test("returning during a stalled context read exposes recovery and keeps the scheduled card", async () => {

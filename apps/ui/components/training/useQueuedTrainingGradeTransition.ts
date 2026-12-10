@@ -24,6 +24,7 @@ type Successor<Advance> = {
 type QueueGrade<Advance> = {
   cardKey: string;
   canQueueCurrent: boolean;
+  queueWithoutSuccessor?: boolean;
   reservation: PendingTrainingGrade["reservation"];
   prepareSuccessor: () => Successor<Advance> | null;
   createGrade: () => Omit<PendingTrainingGrade, "previousEventId" | "reservation">;
@@ -104,6 +105,7 @@ export function useQueuedTrainingGradeTransition<Advance>({
   const queue = useCallback(async ({
     cardKey,
     canQueueCurrent,
+    queueWithoutSuccessor,
     reservation,
     prepareSuccessor,
     createGrade,
@@ -124,7 +126,7 @@ export function useQueuedTrainingGradeTransition<Advance>({
       return "occupied";
     }
     const successor = previous ? null : prepareSuccessor();
-    if (!successor && !canQueueCurrent) return false;
+    if (!successor && !canQueueCurrent && !queueWithoutSuccessor) return false;
 
     const grade: PendingTrainingGrade = {
       ...createGrade(),
