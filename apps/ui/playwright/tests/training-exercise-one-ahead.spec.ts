@@ -248,6 +248,8 @@ for (const [family, scenario] of [
           }
         } finally {
           releaseFirst();
+          // The last grade can trigger another selection before the page closes.
+          await page.unrouteAll({ behavior: "wait" });
         }
       });
     } finally {
