@@ -353,6 +353,8 @@ describe("Platform V2 SenseCard projection", () => {
       entries: [
         {
           headwordGroupId: "group-1",
+          allowReportCapability: true,
+          reportContentRevision: "report-revision-1",
           entry: {
             id: "entry-1",
             dictionaryId: "dict-1",
@@ -510,7 +512,7 @@ describe("Platform V2 SenseCard projection", () => {
                 stateRevision: "state-revision-1",
               },
               contentRevision: "content-revision-1",
-              reportContentRevision: null,
+              reportContentRevision: "report-revision-1",
               summaryContentNodeId: "node-definition-1",
               contentNodes: [
                 {
@@ -756,6 +758,8 @@ function projectionInput(
     entries: [
       {
         headwordGroupId: "group-known",
+        allowReportCapability: true,
+        reportContentRevision: "report-known-1",
         entry: {
           id: "entry-known",
           dictionaryId: "dict-1",

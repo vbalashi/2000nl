@@ -44,9 +44,12 @@ export async function verifyCurrentDisplayedTranslations(
           : "word-to-definition",
       contentLanguageCode: null,
       translationTargetLanguageCode: [...languageCodes][0]!,
-      intent: "training-review",
+      intent: auth.principal.authKind === "first_party" ? "dictionary-lookup" : "training-review",
     },
   );
+  if (lookup.status === 403 || lookup.status === 404) {
+    return { ok: false, status: 403, error: "target_not_accessible" };
+  }
   if (lookup.status !== 200) {
     return { ok: false, status: 500, error: "translation_verification_failed" };
   }
@@ -74,6 +77,9 @@ export async function verifyCurrentDisplayedTranslations(
     "read_platform_v2_report_atom_attestation",
     { p_user_id: auth.principal.userId, p_entry_id: report.target.entryId! },
   );
+  if (sourceAttestation.error?.message?.includes("not_accessible")) {
+    return { ok: false, status: 403, error: "target_not_accessible" };
+  }
   if (sourceAttestation.error) {
     return { ok: false, status: 500, error: "translation_verification_failed" };
   }

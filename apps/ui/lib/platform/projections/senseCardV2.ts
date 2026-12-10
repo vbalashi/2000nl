@@ -74,6 +74,7 @@ export type PlatformLookupV2ProjectionEntry = {
   reportContentRevision?: string | null;
   entrySourceContentFingerprint?: string | null;
   allowMutationCapabilities?: boolean;
+  allowReportCapability?: boolean;
   entry: DictionaryLookupResult["entry"];
   dictionary: DictionarySummary;
   contentNodeBindings: PlatformContentNodeBindingV2Input[];
@@ -354,6 +355,7 @@ function projectSenseCard(
       allowWordDetails:
         item.allowWordDetailsCapability !== false,
       allowMutations: item.allowMutationCapabilities !== false,
+      allowReport: item.allowReportCapability === true && Boolean(item.reportContentRevision),
     }),
     ...(item.wordDetails ? { wordDetails: item.wordDetails } : {}),
   };
@@ -440,6 +442,7 @@ function capabilitiesFor(params: {
   hasWordDetails: boolean;
   allowWordDetails: boolean;
   allowMutations: boolean;
+  allowReport: boolean;
 }): PlatformSenseCardCapabilityV2[] {
   const capabilities: PlatformSenseCardCapabilityV2[] = [];
   const card = params.card;
@@ -520,6 +523,8 @@ function capabilitiesFor(params: {
         targetLanguageCode: params.translationTargetLanguageCode,
       });
     }
+  }
+  if (params.allowReport) {
     capabilities.push({
       actionId: "report-content",
       elementId: "sense-card.report",
