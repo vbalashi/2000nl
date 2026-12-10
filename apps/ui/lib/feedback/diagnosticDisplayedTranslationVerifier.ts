@@ -35,7 +35,7 @@ export async function verifyCurrentDisplayedTranslations(
     return { ok: false, status: 400, error: "card_content_mismatch" };
   }
   const lookup = await performPlatformV2Lookup(
-    { kind: "authenticated", auth, service },
+    { kind: "authenticated", auth, service, omitLearningState: true },
     {
       entryId: report.target.entryId!,
       cardTypeId:

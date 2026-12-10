@@ -64,6 +64,8 @@ type PlatformV2LookupContext = (
   | {
       kind: "authenticated";
       auth: AuthenticatedSupabase;
+      // Report verification needs readable content even after training access changes.
+      omitLearningState?: boolean;
       service: ServiceSupabase;
     }
   | {
@@ -314,11 +316,12 @@ export async function performPlatformV2Lookup(
           }),
         )
       : null;
-  const progressPromise = request.intent === "dictionary-lookup" && context.kind === "authenticated" && context.auth.principal.authKind === "first_party"
+  const includeLearningState = context.kind === "authenticated" && !context.omitLearningState;
+  const progressPromise = includeLearningState && request.intent === "dictionary-lookup" && context.auth.principal.authKind === "first_party"
     ? context.auth.supabase.rpc("get_meanings_learning_progress_v1", {p_entry_ids:entryIds})
     : Promise.resolve({data:[],error:null});
   const statePromise =
-    context.kind === "authenticated"
+    includeLearningState
       ? measure<RpcResult>(timings, "lookup.user-state", async () =>
           await context.auth.supabase.rpc(
             "get_platform_v2_card_states_for_entries",
@@ -556,7 +559,7 @@ export async function performPlatformV2Lookup(
                 context.auth.principal.scopes.has("platform:write") && dictionaryCanBeEditedByUser(entry,context.auth.user.id) &&
                 entry.dictionary?.schema_key==="user-entry-v1" && entry.dictionary?.schema_version===1,
               allowReportCapability: actionsEnabled,
-              allowMutationCapabilities: actionsEnabled && matchingCardType,
+              allowMutationCapabilities: includeLearningState && actionsEnabled && matchingCardType,
               allowWordDetailsCapability:
                 context.kind === "authenticated",
               entry: projectedEntry,
@@ -566,7 +569,7 @@ export async function performPlatformV2Lookup(
               crossReferenceQuery,
               crossReferenceTarget: crossReferenceTargets.get(entry.id),
               cardState:
-                context.kind === "authenticated"
+                includeLearningState
                   ? projectionCardState(
                       stateByEntryId.get(entry.id), progressByEntryId.get(entry.id),
                     )

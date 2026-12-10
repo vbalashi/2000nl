@@ -15,7 +15,8 @@ const exerciseCases = ["idiom:direct", "idiom:reverse", "translation:recall"].fl
 );
 
 describe("report authority in projected cards", () => {
- test.each([...articleCases, ...exerciseCases])(
+ const browseOnly = {reader: "verification", revisionState: "present", articleState: "ready", cardTypeId: "word-to-definition", browse: "allowed"};
+ test.each([...articleCases, ...exerciseCases, browseOnly])(
   "$reader / $cardTypeId / $revisionState / $articleState / browse $browse",
   async ({reader, revisionState, articleState, cardTypeId, browse}) => {
     vi.stubEnv("PLATFORM_V2_ACTIONS_ENABLED", "1");
@@ -112,6 +113,7 @@ describe("report authority in projected cards", () => {
       const result = await performPlatformV2Lookup(
         {
           kind: "authenticated",
+          omitLearningState: reader === "verification",
           auth: {
             user: { id: "owner" },
             principal: {
@@ -164,6 +166,11 @@ describe("report authority in projected cards", () => {
         expect(reports).toContainEqual(expect.objectContaining({
           target: { kind: "content-node", entryId, contentNodeId: "definition", sourceTextFingerprint: "fingerprint" },
         }));
+      }
+      if (reader === "verification") {
+        expect(rpc.mock.calls.map(([name]) => name)).not.toContain("get_meanings_learning_progress_v1");
+        expect(rpc.mock.calls.map(([name]) => name)).not.toContain("get_platform_v2_card_states_for_entries");
+        expect(payload.groups[0].entries[0].card).toBeNull();
       }
       if (cardTypeId.includes(":")) {
         expect(capabilities.map((cap: { actionId: string }) => cap.actionId)).not.toContain("start-learning");
