@@ -21,13 +21,18 @@ export function parseSupportCursor(value: string) {
 
 export async function supportRunStatus(db: Client, id: string) {
   const [active, latest] = await Promise.all([
-    db.from("support_request_runs").select("id", { count: "exact", head: true })
-      .eq("request_id", id).in("status", ["queued", "running"]),
+    db.from("support_request_runs").select("id", { count: "exact" })
+      .eq("request_id", id).in("status", ["queued", "running"]).order("id").limit(pageSize),
     db.from("support_request_runs").select("id").eq("request_id", id)
       .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1),
   ]);
   if (active.error || latest.error) throw active.error ?? latest.error;
-  return { activeRunCount: active.count ?? 0, latestRunId: latest.data?.[0]?.id ?? null };
+  const activeRunCount = active.count ?? active.data.length;
+  return {
+    activeRunCount,
+    activeRunIds: activeRunCount === active.data.length ? active.data.map(run => run.id) : null,
+    latestRunId: latest.data?.[0]?.id ?? null,
+  };
 }
 
 export async function supportHistory(db: Client, id: string, kind: HistoryKind, paged: boolean,

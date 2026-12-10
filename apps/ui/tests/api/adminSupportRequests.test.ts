@@ -205,19 +205,30 @@ it("creates an idempotent Support run from the verified owner identity, never fr
 
 it("polls active runs without reading the request history, attachments or messages", async () => {
   const request = query("support_requests", { id });
-  const active = query("support_request_runs", null, { count: 2 });
+  const otherId = "2b99dd2b-87d2-4e97-a65d-c56178b5c859";
+  const active = query("support_request_runs", [{ id }, { id: otherId }], { count: 2 });
   const latest = query("support_request_runs", [{ id }]);
   mocks.from.mockReturnValueOnce(request).mockReturnValueOnce(active).mockReturnValueOnce(latest);
   const response = await detail(new Request(`http://localhost/ticket?view=status`), { params: Promise.resolve({ id }) });
-  expect(await response.json()).toEqual({ activeRunCount: 2, latestRunId: id });
+  expect(await response.json()).toEqual({ activeRunCount: 2, activeRunIds: [id, otherId], latestRunId: id });
   expect(request.select).toHaveBeenCalledWith("id");
   expect(request.gt).toHaveBeenCalledWith("expires_at", expect.any(String));
-  expect(active.select).toHaveBeenCalledWith("id", { head: true, count: "exact" });
+  expect(active.select).toHaveBeenCalledWith("id", { count: "exact" });
   expect(active.in).toHaveBeenCalledWith("status", ["queued", "running"]);
   expect(active.eq).toHaveBeenCalledWith("request_id", id);
+  expect(active.order).toHaveBeenCalledWith("id");
+  expect(active.limit).toHaveBeenCalledWith(50);
   expect(latest.limit).toHaveBeenCalledWith(1);
   expect(mocks.from.mock.calls.flat()).toEqual(["support_requests", "support_request_runs", "support_request_runs"]);
   expect(mocks.auditReview).toHaveBeenCalledWith(operator, "support_request", id, "feedback.detail.read");
+});
+
+it("reports an incomplete active set without losing the total count", async () => {
+  mocks.from.mockReturnValueOnce(query("support_requests", { id }))
+    .mockReturnValueOnce(query("support_request_runs", [{ id }], { count: 51 }))
+    .mockReturnValueOnce(query("support_request_runs", [{ id }]));
+  const response = await detail(new Request("http://localhost/ticket?view=status"), { params: Promise.resolve({ id }) });
+  expect(await response.json()).toEqual({ activeRunCount: 51, activeRunIds: null, latestRunId: id });
 });
 
 it("keeps a run completion during the detail read visible to the next status poll", async () => {
@@ -226,7 +237,7 @@ it("keeps a run completion during the detail read visible to the next status pol
     id, status: "waiting_for_reply", waiting_for_actor: "owner", waiting_for_question: "What happened?",
     expires_at: new Date(Date.now() + 86400000).toISOString(),
   };
-  mocks.from.mockReturnValueOnce(query("support_request_runs", null, { count: 1 }))
+  mocks.from.mockReturnValueOnce(query("support_request_runs", [{ id }], { count: 1 }))
     .mockReturnValueOnce(query("support_request_runs", [{ id }]))
     .mockReturnValueOnce(query("support_requests", parent))
     .mockReturnValueOnce(query("support_request_attachments", []))
@@ -240,7 +251,7 @@ it("keeps a run completion during the detail read visible to the next status pol
 
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({ item: parent, runs: [completedRun], activeRunCount: 1,
-    latestRunId: id, waitingActorRole: "agent", before: { events: null, runs: null } });
+    activeRunIds: [id], latestRunId: id, waitingActorRole: "agent", before: { events: null, runs: null } });
   expect(mocks.from.mock.calls.slice(0, 3).flat()).toEqual(["support_request_runs", "support_request_runs", "support_requests"]);
 });
 
