@@ -29,9 +29,9 @@ vi.mock("@/lib/platform/platformV2Http", () => ({
   }),
 }));
 
-vi.mock("@/lib/platform/platformFetchWithTimeout", () => ({
-  DEFAULT_PLATFORM_FETCH_TIMEOUT_MS: 12_000,
-  platformFetchWithTimeout: (...args: unknown[]) => actionTransport(...args),
+vi.mock("@/lib/platform/platformFetchWithTimeout", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/platform/platformFetchWithTimeout")>(),
+  platformFetchWithDeadline: (...args: unknown[]) => actionTransport(...args),
 }));
 
 vi.mock("@/lib/feedback/diagnosticReportClient", () => ({

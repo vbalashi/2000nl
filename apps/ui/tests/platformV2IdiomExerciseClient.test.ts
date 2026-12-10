@@ -4,7 +4,7 @@ import {
   fetchNextPlatformV2IdiomTrainingSessionExercise,
   startPlatformV2IdiomTrainingSession,
 } from "@/lib/platform/platformV2IdiomExerciseClient";
-import { platformFetchWithTimeout } from "@/lib/platform/platformFetchWithTimeout";
+import { platformFetchWithDeadline } from "@/lib/platform/platformFetchWithTimeout";
 import { supabase } from "@/lib/supabaseClient";
 
 vi.mock("@/lib/supabaseClient", () => ({
@@ -18,7 +18,7 @@ vi.mock("@/lib/platform/platformV2Http", () => ({
 }));
 vi.mock("@/lib/platform/platformFetchWithTimeout", async importOriginal => ({
   ...await importOriginal<typeof import("@/lib/platform/platformFetchWithTimeout")>(),
-  platformFetchWithTimeout: vi.fn(),
+  platformFetchWithDeadline: vi.fn(),
 }));
 
 const candidate = {
@@ -35,7 +35,7 @@ describe("idiom action transport", () => {
 
   test("keeps the caller's action identity across a deliberate retry", async () => {
     const sent: string[] = [];
-    vi.mocked(platformFetchWithTimeout).mockImplementation(async (_url, init) => {
+    vi.mocked(platformFetchWithDeadline).mockImplementation(async (_url, init) => {
       const body = JSON.parse(String(init?.body));
       sent.push(body.clientEventId);
       return new Response(JSON.stringify({
