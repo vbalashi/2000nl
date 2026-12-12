@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   deliverPendingTrainingGrade,
+  unreadGradeRejection,
+  dismissGradeRejection,
   hasPendingTrainingGrade,
   persistTrainingGrade,
   readPendingTrainingGrade,
@@ -192,4 +194,23 @@ test("unblocks the active card when the successful receipt cannot be written", a
   await deliverPendingTrainingGrade("learner", result);
   expect(result).toHaveBeenCalledExactlyOnceWith({ kind: "accepted", grade });
   expect(readPendingTrainingGrade("learner")).toBeNull();
+});
+
+test("a rejection arriving after sign-out remains visible only to its owner until dismissed", async () => {
+  await persistTrainingGrade("learner", idiomGrade);
+  const notify = vi.fn();
+  let reject!: (reason: Error) => void;
+  submitIdiom.mockReturnValueOnce(new Promise((_, fail) => { reject = fail; }));
+  const stop = startTrainingGradeDelivery("learner", notify);
+  await vi.waitFor(() => expect(submitIdiom).toHaveBeenCalledOnce());
+  stop();
+  reject(new ActionError("training_session_superseded", 409));
+  const id = idiomGrade.request.clientEventId;
+  await vi.waitFor(() => expect(unreadGradeRejection("learner")).toBe(id));
+  expect(notify).not.toHaveBeenCalled();
+  expect(unreadGradeRejection("other")).toBeNull();
+  dismissGradeRejection("learner", "older");
+  expect(unreadGradeRejection("learner")).toBe(id);
+  dismissGradeRejection("learner", id);
+  expect(unreadGradeRejection("learner")).toBeNull();
 });

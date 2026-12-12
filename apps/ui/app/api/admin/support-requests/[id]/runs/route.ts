@@ -13,11 +13,13 @@ export async function POST(request: Request, context: Context) {
     if (!isAdminMutationOrigin(request)) return jsonNoStore({ error: "invalid_origin" }, 403);
     const operator = await requireFeedbackReviewer(request);
     const { id } = await context.params;
-    const parsed = await readBoundedJson(request, 8 * 1024);
+    // The editor permits 4,000 UTF-16 units. A JSON escape takes up to six
+    // bytes per unit, plus the small message envelope.
+    const parsed = await readBoundedJson(request, 24 * 1024);
     const input = "body" in parsed ? parsed.body as Record<string, unknown> | null : null;
     const key = request.headers.get("idempotency-key");
     if (!reviewId.test(id) || !input || Object.keys(input).some(name => name !== "message") ||
-        typeof input.message !== "string" || !input.message.trim() || input.message.length > 4000 ||
+        typeof input.message !== "string" || !input.message.trim() || input.message.includes("\0") || input.message.length > 4000 ||
         !key || !uuid.test(key)) {
       return jsonNoStore({ error: "invalid_run" }, 400);
     }

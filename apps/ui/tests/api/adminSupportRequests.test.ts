@@ -203,6 +203,25 @@ it("creates an idempotent Support run from the verified owner identity, never fr
   }));
 });
 
+it.each([
+  ["語".repeat(4000), 202],
+  ["\u0001".repeat(4000), 202],
+  ["a".repeat(4001), 400],
+  ["a\u0000b", 400],
+])("bounds serialized Support messages independently of the editor limit (case %#)", async (message, status) => {
+  mocks.rpc.mockResolvedValue({ data: { status: "queued" }, error: null });
+  const response = await startRun(new Request(`http://localhost/api/admin/support-requests/${id}/runs`, {
+    method: "POST",
+    headers: {
+      origin: "http://localhost", "content-type": "application/json",
+      "idempotency-key": "4b99dd2b-87d2-4e97-a65d-c56178b5c859",
+    },
+    body: JSON.stringify({ message }),
+  }), { params: Promise.resolve({ id }) });
+  expect(response.status).toBe(status);
+  expect(mocks.rpc).toHaveBeenCalledTimes(status === 202 ? 1 : 0);
+});
+
 it("returns a conflict without run data when a Support run key belongs to a different submission", async () => {
   mocks.rpc.mockResolvedValue({ data: { error: "idempotency_conflict" }, error: null });
   const response = await startRun(new Request(`http://localhost/api/admin/support-requests/${id}/runs`, {

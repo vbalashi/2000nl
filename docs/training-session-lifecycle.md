@@ -197,6 +197,20 @@ A shared card can finish with its original short reservation after access is
 revoked. A changed target returns to existing selection and replacement.
 The short-lived reservation and current permit never authorize Library reads.
 
+Delivery belongs to the signed-in account. Leaving the session keeps the
+queue active. A replacement Start checks all three queues under the same
+account lock and can proceed only after every pending rating has a result.
+An unresolved rating keeps the selected setup available for retry. A final
+rejection leaves a dismissible notice for the original account. If Known won
+the race, the client refreshes the exercise. If the rating arrived first,
+replaying its event ID returns the original receipt.
+
+While an idiom or sentence is visible under a reservation, the assistant keeps
+the typed question in the composer. The learner can send it after the visible
+target becomes current. The exercise answer is omitted on the front. Revealing
+the answer preserves the presentation identity. Changing the card, screen or
+panel lifetime leaves a late editor draft available for manual opening.
+
 The browser advances at most one card past a confirmed grade. It can record a
 grade on that visible successor while the preceding grade is in flight.
 Both event IDs survive reload, and the successor is delivered only after its

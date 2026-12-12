@@ -11,14 +11,14 @@ vi.mock("@/lib/audio/useAzureDictation", () => ({
 const context: GlobalAssistantContext = {
   entryId: "first-entry", word: "stoel", definition: "zitmeubel", languageCode: "nl",
   translation: null, ordinal: 1, query: "", scope: "", searchCategory: "headwords",
-  libraryScope: { dictionaryIds: null }, presentationIdentity: "first-card", cardSide: "front",
+  libraryScope: { dictionaryIds: null }, presentationIdentity: "first-card", cardSide: "front", exercise: { prompt: "stoel" },
 };
 const movedCard = { ...context, presentationIdentity: "second-card" };
 const draft = { word: "bank", definition: "zitmeubel", fields: [], partOfSpeech: "zn", article: "de", kind: "word" };
 
 it.each([
   { name: "same card", destination: "Library", active: true, card: context, auto: true },
-  { name: "revealed side of the same card", destination: "Library", active: true, card: { ...context, cardSide: "back" as const }, auto: true },
+  { name: "revealed side of the same card", destination: "Library", active: true, card: { ...context, cardSide: "back" as const, exercise: { prompt: "stoel", answer: "chair" } }, auto: true },
   { name: "another screen", destination: "Settings", active: true, card: context, auto: false },
   { name: "another card with the same entry", destination: "Library", active: true, card: movedCard, auto: false },
   { name: "closed panel", destination: "Library", active: false, card: context, auto: false },

@@ -299,7 +299,7 @@ function Conversation({
   const draftNavigation = useRef<object | null>(null);
   const draftDestination = JSON.stringify([
     globalChat?.destinationLabel, languageCode, screen?.entryId, screen?.ordinal, screen?.cardTypeId,
-    screen?.presentationIdentity, screen?.draftSense?.key, screen?.exercise?.prompt, screen?.exercise?.answer,
+    screen?.presentationIdentity ?? screen?.exercise, screen?.draftSense?.key,
   ]);
   const chatActive = globalChat?.active;
   useLayoutEffect(() => {
@@ -408,7 +408,7 @@ function Conversation({
               canOpenExclusion: Boolean(exclusionTarget),
               exercise: screen.exercise && {
                 prompt: screen.exercise.prompt.slice(0, 1500),
-                answer: screen.cardSide === "back" ? screen.exercise.answer.slice(0, 1500) : undefined,
+                answer: screen.exercise.answer?.slice(0, 1500),
               },
             } : undefined,
             libraryScope: screen?.libraryScope,

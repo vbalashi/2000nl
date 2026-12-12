@@ -2430,7 +2430,9 @@ function TrainingScreenContent({
         entryId: trainingEntry.entryId, word, languageCode, definition: definition?.text ?? "",
         examples: nodes.filter(node => node.kind === "example").map(node => node.text),
         translation: [translation?.text, ...(translation?.alternativeTexts ?? []), definition?.translation].filter(Boolean).join(" · ") || null,
-        ordinal: trainingEntry.meaningOrdinal, editable, exercise: presentedCard.exercise, cardSide: presentedCard.cardSide,
+        ordinal: trainingEntry.meaningOrdinal, editable, cardSide: presentedCard.cardSide,
+        exercise: specializedSessionId && presentedCard.cardSide === "front" && presentedCard.exercise
+          ? { prompt: presentedCard.exercise.prompt } : presentedCard.exercise,
         query: "", scope: "", searchCategory: "headwords" as const, libraryScope: {dictionaryIds:null},
         cardTypeId: presentedCard.cardTypeId,
         presentationIdentity: presentedCard.presentationIdentity ?? (presentedCard.onOpenExclusion
