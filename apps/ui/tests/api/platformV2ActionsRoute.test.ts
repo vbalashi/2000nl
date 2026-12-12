@@ -275,10 +275,10 @@ describe("/api/platform/v2/actions", () => {
     );
   });
 
-  test("routes idiom exercise reviews to the content-bound exercise RPC", async () => {
+  test.each(["accepted", "duplicate"])("returns an idiom grade receipt for RPC status %s", async status => {
     rpc.mockResolvedValueOnce({
       data: {
-        status: "accepted",
+        status,
         actionId: "review-exercise",
         clientEventId: "00000000-0000-4000-8000-000000000002",
         family: "idiom",
@@ -356,11 +356,11 @@ describe("/api/platform/v2/actions", () => {
     );
   });
 
-  test("routes translation exercise reviews to the translation action RPC", async () => {
+  test.each(["accepted", "duplicate"])("returns a translation grade receipt for RPC status %s", async status => {
     process.env.PLATFORM_V2_TRANSLATION_EXERCISES_ENABLED = "1";
     rpc.mockResolvedValueOnce({
       data: {
-        status: "accepted",
+        status,
         actionId: "review-exercise",
         clientEventId: "00000000-0000-4000-8000-000000000002",
         family: "translation",
@@ -430,6 +430,35 @@ describe("/api/platform/v2/actions", () => {
       }),
     );
   });
+
+  test.each(["idiom", "translation"] as const)(
+    "settles Known-first %s grades without treating infrastructure failures as conflicts",
+    async family => {
+      process.env.PLATFORM_V2_TRANSLATION_EXERCISES_ENABLED = "1";
+      rpc.mockResolvedValueOnce({ data: null, error: { message: "exercise_is_known" } })
+        .mockResolvedValueOnce({ data: null, error: { message: "database_unavailable" } });
+      const { POST } = await import("@/app/api/platform/v2/actions/route");
+      const body = {
+        actionId: "review-exercise",
+        clientEventId: "00000000-0000-4000-8000-000000000002",
+        trainingSessionId: "00000000-0000-4000-8000-000000000012",
+        target: {
+          kind: "training-exercise",
+          family,
+          direction: family === "idiom" ? "direct" : "recall",
+          targetId: "00000000-0000-4000-8000-000000000010",
+          stateRevision: "untracked",
+        },
+        reviewResult: "success",
+      };
+      const known = await POST(request(body));
+      expect(known.status).toBe(409);
+      await expect(known.json()).resolves.toEqual({ error: "training_exercise_not_available" });
+      const infrastructureFailure = await POST(request(body));
+      expect(infrastructureFailure.status).toBe(500);
+      await expect(infrastructureFailure.json()).resolves.toEqual({ error: "platform_v2_exercise_action_failed" });
+    },
+  );
 
   test("keeps idiom exercise actions dark with their own rollout flag", async () => {
     delete process.env.PLATFORM_V2_IDIOM_EXERCISES_ENABLED;

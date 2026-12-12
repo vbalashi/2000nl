@@ -13,9 +13,12 @@ import { submitIdiomExerciseAction, type IdiomExerciseActionRequest } from "@/li
 import { submitTranslationExerciseAction, type TranslationExerciseActionRequest } from "@/lib/platform/platformV2TranslationExerciseClient";
 
 export type TrainingGradeLane = "ordinary" | "idiom" | "translation";
+const gradeLanes: TrainingGradeLane[] = ["ordinary", "idiom", "translation"];
 type TrainingGradeRequest = PlatformOrdinaryActionRequest | IdiomExerciseActionRequest | TranslationExerciseActionRequest;
 const storageKey = (userId: string, lane: TrainingGradeLane) =>
   `2000nl.training.pending-grade:${userId}${lane === "ordinary" ? "" : `:${lane}`}`;
+const replacementLock = (userId: string) => `2000nl.training.replace-session:${userId}`;
+const settledEvent = (key: string) => `${key}:settled`;
 
 export function trainingGradeTargetKey(request: TrainingGradeRequest) {
   return request.actionId === "review-exercise"
@@ -85,8 +88,13 @@ export function subscribeToTrainingGradeStorage(userId: string, onChange: () => 
   const listener = (event: StorageEvent) => {
     if (event.key === storageKey(userId, lane) || event.key === null) onChange();
   };
+  const key = storageKey(userId, lane);
   window.addEventListener("storage", listener);
-  return () => window.removeEventListener("storage", listener);
+  window.addEventListener(settledEvent(key), onChange);
+  return () => {
+    window.removeEventListener("storage", listener);
+    window.removeEventListener(settledEvent(key), onChange);
+  };
 }
 
 export type TrainingGradePersistence = "saved" | "occupied" | "unavailable";
@@ -97,20 +105,23 @@ export async function persistTrainingGrade(userId: string, grade: PendingTrainin
   const key = storageKey(userId, lane);
   if (typeof navigator === "undefined" || !navigator.locks) return "unavailable";
   try {
-    return await navigator.locks.request(key, () => {
-      const current = readOutbox(userId, lane);
-      const previous = current.pending[0];
-      if (previous && (current.pending.length >= 2 ||
-          grade.previousEventId !== eventId(previous) ||
-          grade.request.trainingSessionId !== previous.request.trainingSessionId ||
-          trainingGradeTargetKey(grade.request) === trainingGradeTargetKey(previous.request))) return "occupied";
-      if (!previous && grade.previousEventId &&
-          !current.settled.some(result => eventId(result.grade) === grade.previousEventId && result.kind === "accepted")) {
-        return "occupied";
-      }
-      localStorage.setItem(key, JSON.stringify({ ...current, pending: [...current.pending, grade] }));
-      unsettledStorageWrites.delete(key);
-      return "saved";
+    return await navigator.locks.request(replacementLock(userId), { mode: "shared", ifAvailable: true }, lock => {
+      if (!lock) return "occupied";
+      return navigator.locks.request(key, () => {
+        const current = readOutbox(userId, lane);
+        const previous = current.pending[0];
+        if (previous && (current.pending.length >= 2 ||
+            grade.previousEventId !== eventId(previous) ||
+            grade.request.trainingSessionId !== previous.request.trainingSessionId ||
+            trainingGradeTargetKey(grade.request) === trainingGradeTargetKey(previous.request))) return "occupied";
+        if (!previous && grade.previousEventId &&
+            !current.settled.some(result => eventId(result.grade) === grade.previousEventId && result.kind === "accepted")) {
+          return "occupied";
+        }
+        localStorage.setItem(key, JSON.stringify({ ...current, pending: [...current.pending, grade] }));
+        unsettledStorageWrites.delete(key);
+        return "saved";
+      });
     });
   } catch {
     return "unavailable";
@@ -147,12 +158,17 @@ export async function deliverPendingTrainingGrade(
   userId: string,
   settle: (result: TrainingGradeDelivery) => void,
   lane: TrainingGradeLane = "ordinary",
+  { waitForDelivery = false, isCurrent = () => true }: {
+    waitForDelivery?: boolean;
+    isCurrent?: () => boolean;
+  } = {},
 ) {
   const key = storageKey(userId, lane);
   if (typeof navigator === "undefined" || !navigator.locks) return;
-  await navigator.locks.request(`${key}:delivery`, { ifAvailable: true }, async lock => {
+  await navigator.locks.request(`${key}:delivery`, { ifAvailable: !waitForDelivery }, async lock => {
     if (!lock) return;
     for (let delivered = 0; delivered < 2; delivered++) {
+      if (!isCurrent()) return;
       const grade = readPendingTrainingGrade(userId, lane);
       if (!grade) return;
       const result = await submit(userId, grade);
@@ -187,7 +203,72 @@ export async function deliverPendingTrainingGrade(
         }
         return settled;
       });
+      if (receipts.length && typeof window !== "undefined") {
+        window.dispatchEvent(new Event(settledEvent(key)));
+      }
       receipts.forEach(receipt => settle(receipt));
     }
+  });
+}
+
+/** Mount for the authenticated account, across route and training changes. */
+export function startTrainingGradeDelivery(
+  userId: string,
+  onRejected: (result: Extract<SettledGrade, { kind: "rejected" }>) => void,
+) {
+  let active = true;
+  const retry = (lane: TrainingGradeLane) => {
+    if (!active || !readPendingTrainingGrade(userId, lane)) return;
+    void deliverPendingTrainingGrade(userId, () => {}, lane, {
+      isCurrent: () => active,
+    }).catch(() => undefined);
+  };
+  const flush = () => gradeLanes.forEach(retry);
+  const unsubscribe = gradeLanes.map(lane => {
+    let seen = new Set(readSettledTrainingGrade(userId, lane).map(result => eventId(result.grade)));
+    return subscribeToTrainingGradeStorage(userId, () => {
+      if (!active) return;
+      const receipts = readSettledTrainingGrade(userId, lane);
+      const previous = seen;
+      seen = new Set(receipts.map(result => eventId(result.grade)));
+      for (const result of receipts) {
+        if (result.kind === "rejected" && !previous.has(eventId(result.grade))) onRejected(result);
+      }
+      retry(lane);
+    }, lane);
+  });
+  window.addEventListener("online", flush);
+  const timer = window.setInterval(flush, 3000);
+  flush();
+  return () => {
+    active = false;
+    window.removeEventListener("online", flush);
+    window.clearInterval(timer);
+    unsubscribe.forEach(stop => stop());
+  };
+}
+
+/** Drain all families before sending a replacement Start. Durable grades cannot
+ * enter the queues while the replacement request is in flight in this browser. */
+export async function withTrainingGradeStartBarrier<T>(
+  userId: string,
+  isCurrent: () => boolean,
+  start: () => Promise<T>,
+): Promise<{ kind: "started"; value: T } | { kind: "blocked" } | { kind: "cancelled" }> {
+  const hasPending = () => gradeLanes.some(lane => readPendingTrainingGrade(userId, lane));
+  const startIfCurrent = async () => {
+    if (!isCurrent()) return { kind: "cancelled" } as const;
+    if (hasPending()) return { kind: "blocked" } as const;
+    return { kind: "started", value: await start() } as const;
+  };
+  if (typeof navigator === "undefined" || !navigator.locks) return startIfCurrent();
+  return navigator.locks.request(replacementLock(userId), { ifAvailable: true }, async lock => {
+    if (!lock) return { kind: "blocked" };
+    if (!isCurrent()) return { kind: "cancelled" };
+    await Promise.all(gradeLanes.map(async lane => {
+      if (!readPendingTrainingGrade(userId, lane)) return;
+      await deliverPendingTrainingGrade(userId, () => {}, lane, { waitForDelivery: true, isCurrent });
+    }));
+    return startIfCurrent();
   });
 }
