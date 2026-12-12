@@ -17,6 +17,20 @@ const gradeLanes: TrainingGradeLane[] = ["ordinary", "idiom", "translation"];
 type TrainingGradeRequest = PlatformOrdinaryActionRequest | IdiomExerciseActionRequest | TranslationExerciseActionRequest;
 const storageKey = (userId: string, lane: TrainingGradeLane) =>
   `2000nl.training.pending-grade:${userId}${lane === "ordinary" ? "" : `:${lane}`}`;
+const rejectionKey = (userId: string) => `2000nl.training.rejected-grade:${userId}`;
+
+// A receipt may arrive after sign-out. Keep only its identity until the owner
+// dismisses the notice, independently of the short replay history in each lane.
+export function unreadGradeRejection(userId: string) {
+  try { return localStorage.getItem(rejectionKey(userId)); } catch { return null; }
+}
+
+export function dismissGradeRejection(userId: string, id: string) {
+  try {
+    if (unreadGradeRejection(userId) === id) localStorage.removeItem(rejectionKey(userId));
+  } catch { /* The in-memory notice can still be dismissed. */ }
+}
+
 const replacementLock = (userId: string) => `2000nl.training.replace-session:${userId}`;
 const settledEvent = (key: string) => `${key}:settled`;
 
@@ -187,6 +201,10 @@ export async function deliverPendingTrainingGrade(
           code: result.kind === "rejected" && result.code === "training_session_superseded"
             ? result.code : "training_session_member_not_available",
         }))];
+        if (result.kind === "rejected") {
+          try { localStorage.setItem(rejectionKey(userId), eventId(settled[settled.length - 1].grade)); }
+          catch { /* Active observers still receive the rejection below. */ }
+        }
         const outbox = {
           pending: pending.filter(item => !invalidated.includes(item)),
           settled: [...current.settled, ...settled].slice(-2),

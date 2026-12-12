@@ -1700,7 +1700,9 @@
       "calculate": "Calculer l’entraînement",
       "languageMaterialError": "Impossible de charger le contenu de cette langue.",
       "chooseDictionaryOrCollection": "Choisissez un dictionnaire ou une collection",
-      "cardLookupFailed": "Une carte a été sélectionnée, mais son contenu n’a pas pu être chargé."
+      "cardLookupFailed": "Une carte a été sélectionnée, mais son contenu n’a pas pu être chargé.",
+      "gradePending": "Votre évaluation précédente est en cours d’enregistrement. Réessayez de démarrer dans un instant.",
+      "gradeRejected": "Votre évaluation précédente n’a pas pu être enregistrée. Elle ne comptera pas dans votre progression."
     },
     "trainingCompletion": {
       "title": "Session terminée",

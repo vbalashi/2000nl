@@ -6,6 +6,7 @@ import { localizedField } from "@/lib/i18n/catalog";
 
 import { useTrainingOperationScope } from "./useTrainingOperationScope";
 import { recoverTrainingRun } from "@/lib/training/trainingRunRecovery";
+import { TrainingGradeDeliveryNotice } from "./TrainingGradeDeliveryNotice";
 import { startTrainingDiagnostics } from "@/lib/diagnostics/client";
 import { authenticatedJsonHeaders } from "@/lib/platform/platformV2Http";
 import { PremiumOffer } from "@/components/billing/PremiumOffer";
@@ -2490,6 +2491,7 @@ function TrainingScreenContent({
         }
       },
     }}>
+    <TrainingGradeDeliveryNotice key={user.id} userId={user.id} language={onboardingLang} />
     <AppFrame
       assistantOpen={assistantOpen}
       trainingAssistant={destination === "training" && Boolean(sessionChrome || specializedSessionId)}

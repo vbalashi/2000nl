@@ -2226,5 +2226,7 @@
   "features.hotkeyDialog.fixed": {"source":"Built-in shortcuts","translationHash":"bb8921378a3553e06b5cd6b246d62a71f6c65df94d90a9434b8a8f9ad728789a"},
   "features.hotkeyDialog.clear": {"source":"Delete or Backspace clears the binding.","translationHash":"2c060932ad9ae846359606cd038c14dad7820e1cacf7678e934947f784e3a050"},
   "features.hotkeyDialog.unassigned": {"source":"No key assigned","translationHash":"d23d0fce24e41fda202b001ec5e94f942605d28670e1cc850bb2a927c06225bb"},
-  "features.hotkeyDialog.error": {"source":"Could not sync your shortcuts. Try again.","translationHash":"4bab3a500fbde90467d52d7b81e7ae0fc7ff22fef002600c196afcf5a9a1b06e"}
+  "features.hotkeyDialog.error": {"source":"Could not sync your shortcuts. Try again.","translationHash":"4bab3a500fbde90467d52d7b81e7ae0fc7ff22fef002600c196afcf5a9a1b06e"},
+  "features.trainingSetup.gradePending": {"source":"Your previous rating is still being saved. Try starting again in a moment.","translationHash":"806e9b10489689faba78441ff390730835c98a5e2995f40f75cc8b5b20c11053"},
+  "features.trainingSetup.gradeRejected": {"source":"A previous rating could not be saved. It will not count towards your progress.","translationHash":"def0faa1075adffcc9c6d4be6c70e39c0984d350f6af20ac268bb1d6594978da"}
 }

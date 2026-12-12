@@ -454,7 +454,7 @@ export function TrainingTodaySetup({
     ? t.startTimeout
     : startError === "training_session_start_failed"
       ? t.startFailed
-      : null;
+      : startError === "training_grade_delivery_pending" ? t.gradePending : null;
 
   const cardFailure = startErrorCopy ?? (startError === "platform_v2_lookup_failed" ? t.cardLookupFailed
     : startError === "training_material_unavailable" ? t.materialUnavailable

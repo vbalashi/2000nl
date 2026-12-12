@@ -1700,7 +1700,9 @@
       "calculate": "ብዝሒ ካርድታት ልምምድ ሕሰብ",
       "languageMaterialError": "ናይዚ ቋንቋ ትሕዝቶ ክጽዓን ኣይከኣለን።",
       "chooseDictionaryOrCollection": "መዝገበ ቃላት ወይ እኩብ ምረጽ",
-      "cardLookupFailed": "ሓደ ካርድ ተመሪጹ፣ ትሕዝቶኡ ግን ክጽዓን ኣይከኣለን።"
+      "cardLookupFailed": "ሓደ ካርድ ተመሪጹ፣ ትሕዝቶኡ ግን ክጽዓን ኣይከኣለን።",
+      "gradePending": "ዝሓለፈ ገምጋምካ ይዕቀብ ኣሎ። ድሕሪ ቁሩብ እንደገና ክትጅምር ፈትን።",
+      "gradeRejected": "ዝሓለፈ ገምጋምካ ክዕቀብ ኣይከኣለን። ኣብ ምዕባለኻ ኣይቁጸርን።"
     },
     "trainingCompletion": {
       "title": "ክፍለ ልምምድ ተዛዚሙ",

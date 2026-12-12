@@ -1700,7 +1700,9 @@
       "saveChanges": "Save changes",
       "calculating": "Calculating…",
       "calculate": "Calculate training",
-      "languageMaterialError": "Could not load the material for this language."
+      "languageMaterialError": "Could not load the material for this language.",
+      "gradePending": "Your previous rating is still being saved. Try starting again in a moment.",
+      "gradeRejected": "A previous rating could not be saved. It will not count towards your progress."
     },
     "trainingCompletion": {
       "title": "Session complete",

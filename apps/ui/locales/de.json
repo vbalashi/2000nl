@@ -1700,7 +1700,9 @@
       "calculate": "Passende Karten berechnen",
       "languageMaterialError": "Das Lernmaterial für diese Sprache konnte nicht geladen werden.",
       "chooseDictionaryOrCollection": "Wähle ein Wörterbuch oder eine Sammlung",
-      "cardLookupFailed": "Eine Karte wurde ausgewählt, aber ihr Inhalt konnte nicht geladen werden."
+      "cardLookupFailed": "Eine Karte wurde ausgewählt, aber ihr Inhalt konnte nicht geladen werden.",
+      "gradePending": "Deine letzte Bewertung wird noch gespeichert. Versuche gleich noch einmal zu starten.",
+      "gradeRejected": "Deine letzte Bewertung konnte nicht gespeichert werden. Sie zählt nicht für deinen Fortschritt."
     },
     "trainingCompletion": {
       "title": "Lerneinheit abgeschlossen",

@@ -1700,7 +1700,9 @@
       "calculate": "Alıştırmayı hesapla",
       "languageMaterialError": "Bu dilin materyali yüklenemedi.",
       "chooseDictionaryOrCollection": "Bir sözlük veya koleksiyon seç",
-      "cardLookupFailed": "Bir kart seçildi ancak içeriği yüklenemedi."
+      "cardLookupFailed": "Bir kart seçildi ancak içeriği yüklenemedi.",
+      "gradePending": "Önceki değerlendirmen kaydediliyor. Biraz sonra tekrar başlatmayı dene.",
+      "gradeRejected": "Önceki değerlendirmen kaydedilemedi. İlerlemene dahil edilmeyecek."
     },
     "trainingCompletion": {
       "title": "Oturum tamamlandı",

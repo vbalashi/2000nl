@@ -1700,7 +1700,9 @@
       "calculate": "Calcular la práctica",
       "languageMaterialError": "No se pudo cargar el material de este idioma.",
       "chooseDictionaryOrCollection": "Elige un diccionario o una colección",
-      "cardLookupFailed": "Se seleccionó una tarjeta, pero no se pudo cargar su contenido."
+      "cardLookupFailed": "Se seleccionó una tarjeta, pero no se pudo cargar su contenido.",
+      "gradePending": "Aún se está guardando tu valoración anterior. Intenta empezar de nuevo en un momento.",
+      "gradeRejected": "No se pudo guardar tu valoración anterior. No contará para tu progreso."
     },
     "trainingCompletion": {
       "title": "Sesión completada",

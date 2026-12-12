@@ -1700,7 +1700,9 @@
       "calculate": "حساب التدريب",
       "languageMaterialError": "تعذّر تحميل محتوى هذه اللغة.",
       "chooseDictionaryOrCollection": "اختر قاموسًا أو مجموعة",
-      "cardLookupFailed": "اختيرت بطاقة، لكن تعذّر تحميل محتواها."
+      "cardLookupFailed": "اختيرت بطاقة، لكن تعذّر تحميل محتواها.",
+      "gradePending": "لا يزال تقييمك السابق قيد الحفظ. حاول بدء التدريب مجددًا بعد قليل.",
+      "gradeRejected": "تعذّر حفظ تقييمك السابق. لن يُحتسب ضمن تقدّمك."
     },
     "trainingCompletion": {
       "title": "اكتملت الجلسة",

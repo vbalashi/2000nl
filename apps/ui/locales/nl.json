@@ -1700,7 +1700,9 @@
       "saveChanges": "Wijzigingen opslaan",
       "calculating": "Berekenen…",
       "calculate": "Training berekenen",
-      "languageMaterialError": "Het materiaal voor deze taal kon niet worden geladen."
+      "languageMaterialError": "Het materiaal voor deze taal kon niet worden geladen.",
+      "gradePending": "Je vorige beoordeling wordt nog opgeslagen. Probeer zo meteen opnieuw te starten.",
+      "gradeRejected": "Je vorige beoordeling kon niet worden opgeslagen en telt niet mee voor je voortgang."
     },
     "trainingCompletion": {
       "title": "Sessie voltooid",
