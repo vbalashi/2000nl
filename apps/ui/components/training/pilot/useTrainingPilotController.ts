@@ -11,7 +11,7 @@ import {
   startTrainingSession,
   updateActiveTrainingScope,
 } from "@/lib/trainingService";
-import type { TrainingSession } from "@/lib/trainingService";
+import type { TrainingSession, TrainingSessionPlanScope } from "@/lib/trainingService";
 import type {
   CardFilter,
   DetailedStats,
@@ -223,6 +223,21 @@ export function useCommitTrainingPilotDraft({
       if(draft.family==="sentence"&&!startTranslationSession){reportError("training_sentences_unavailable");return false;}
       const replacement = await withTrainingGradeStartBarrier(userId, operation.isCurrent, async lockHeld => {
         onStarting?.();
+        const runRequest = async <T>(send: (signal?: AbortSignal) => Promise<T>, abortOnExit: boolean) => {
+          if (!lockHeld) return send();
+          // A dispatched Start may already have changed the active run. Keep
+          // the lock through its bounded attempt even if its view closes.
+          if (!abortOnExit) return withPlatformRequestTimeout(send);
+          const cancellation = new AbortController();
+          const detachStart = forwardAbortSignal(operation.signal, cancellation);
+          const detachParent = forwardAbortSignal(parentOperation?.signal, cancellation);
+          try {
+            return await withPlatformRequestTimeout(send, cancellation.signal);
+          } finally {
+            detachParent();
+            detachStart();
+          }
+        };
         const saveScope = (signal?: AbortSignal) => updateActiveTrainingScope({
           userId,
           languageCode,
@@ -236,18 +251,7 @@ export function useCommitTrainingPilotDraft({
           newReviewRatio: draft.newReviewRatio,
           ...(signal ? { signal } : {}),
         });
-        const commitScope = async () => {
-          if (!lockHeld) return saveScope();
-          const cancellation = new AbortController();
-          const detachStart = forwardAbortSignal(operation.signal, cancellation);
-          const detachParent = forwardAbortSignal(parentOperation?.signal, cancellation);
-          try {
-            return await withPlatformRequestTimeout(saveScope, cancellation.signal);
-          } finally {
-            detachParent();
-            detachStart();
-          }
-        };
+        const commitScope = () => runRequest(saveScope, true);
         let result: Awaited<ReturnType<typeof updateActiveTrainingScope>>;
         try {
           result = transitionId
@@ -273,6 +277,8 @@ export function useCommitTrainingPilotDraft({
         }
 
         const startKey = JSON.stringify({
+          userId,
+          languageCode,
           scope,
           family: draft.family ?? "meaning",
           modes: draft.modes,
@@ -287,24 +293,46 @@ export function useCommitTrainingPilotDraft({
             requestId: crypto.randomUUID(),
           };
         }
+        const { requestId } = startRequestRef.current;
         try{
-          const start=()=>draft.family==="idiom" ? startIdiomSession!({
-            userId,direction:draft.modes.includes("definition-to-word") ? draft.modes.includes("word-to-definition")?"mixed":"reverse":"direct",
-            sessionSize:typeof draft.sessionSize==="number"?draft.sessionSize:options?.reviewTiming==="early"&&draft.sessionSize==="all-due-today"?"all-due-today":10,
-            requestId:startRequestRef.current!.requestId,listId:scope.listId,listType:scope.listType??"curated",cardFilter:draft.cardFilter,trainingFilter:focusFilter,newReviewRatio:draft.newReviewRatio,
-          }) : draft.family==="sentence" ? startTranslationSession!({
-            userId,sessionSize:typeof draft.sessionSize==="number"?draft.sessionSize:10,requestId:startRequestRef.current!.requestId,
-            listId:scope.listId,listType:scope.listType??"curated",cardFilter:draft.cardFilter,trainingFilter:focusFilter,newReviewRatio:draft.newReviewRatio,
-          }) : startTrainingSession(userId,draft.family==="word-in-context"?["definition-to-word"]:draft.modes,{
-            listId:scope.listId,listType:scope.listType??undefined,cardFilter:draft.cardFilter,newReviewRatio:draft.newReviewRatio,
-            trainingFilter:draft.family==="word-in-context"?{...focusFilter,presentationMode:"word-in-context"}:focusFilter,sessionSize:draft.sessionSize,
-          },startRequestRef.current!.requestId);
+          const sendStart = (signal?: AbortSignal): Promise<TrainingPilotSession | null> => {
+            const exerciseScope: Omit<StartPlatformV2IdiomTrainingSessionInput, "direction" | "sessionSize"> = {
+              userId, requestId, listId: scope.listId, listType: scope.listType ?? "curated",
+              cardFilter: draft.cardFilter, trainingFilter: focusFilter, newReviewRatio: draft.newReviewRatio,
+              ...(signal ? { signal } : {}),
+            };
+            if (draft.family === "idiom") return startIdiomSession!({
+              ...exerciseScope,
+              direction: draft.modes.includes("definition-to-word") ? draft.modes.includes("word-to-definition") ? "mixed" : "reverse" : "direct",
+              sessionSize: typeof draft.sessionSize === "number" ? draft.sessionSize
+                : options?.reviewTiming === "early" && draft.sessionSize === "all-due-today" ? "all-due-today" : 10,
+            });
+            if (draft.family === "sentence") return startTranslationSession!({
+              ...exerciseScope,
+              sessionSize: typeof draft.sessionSize === "number" ? draft.sessionSize : 10,
+            });
+            const modes: TrainingMode[] = draft.family === "word-in-context" ? ["definition-to-word"] : draft.modes;
+            const selection: TrainingSessionPlanScope = {
+              listId: scope.listId, listType: scope.listType ?? undefined,
+              cardFilter: draft.cardFilter, newReviewRatio: draft.newReviewRatio,
+              trainingFilter: draft.family === "word-in-context" ? { ...focusFilter, presentationMode: "word-in-context" } : focusFilter,
+              sessionSize: draft.sessionSize,
+            };
+            return signal
+              ? startTrainingSession(userId, modes, selection, requestId, signal)
+              : startTrainingSession(userId, modes, selection, requestId);
+          };
+          const start = () => runRequest(sendStart, false);
           return transitionId ? await measureTrainingTransitionStage(transitionId,"training.session-start",start,
             started=>!started?"unavailable":started.runStatus==="superseded"?"superseded":started.plannedTotal===0?"empty":"ready") : await start();
         }catch(error){
           if(!operation.isCurrent())return undefined;
           finishStart("session-error");
           if(error instanceof Error&&error.message==="training_material_unavailable"){reportError(error.message);return undefined;}
+          if (error instanceof Error && error.message === "platform_request_timeout") {
+            reportError("training_session_start_timeout");
+            return undefined;
+          }
           if(!ordinary){reportError(draft.family==="idiom"?"training_idiom_start_failed":"training_sentences_start_failed");return undefined;}
           if(error instanceof Error&&(error.message==="training_session_start_timeout"||error.message==="training_session_start_failed")){reportError(error.message);return undefined;}
           throw error;

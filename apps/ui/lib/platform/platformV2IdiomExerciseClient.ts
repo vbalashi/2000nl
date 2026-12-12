@@ -60,6 +60,7 @@ export type StartPlatformV2IdiomTrainingSessionInput = {
   cardFilter: CardFilter;
   trainingFilter: TrainingFocusFilter;
   newReviewRatio: number;
+  signal?: AbortSignal;
 };
 
 export async function startPlatformV2IdiomTrainingSession(
@@ -68,8 +69,8 @@ export async function startPlatformV2IdiomTrainingSession(
   const { data, error } = await measureTrainingTransitionStage(
     input.requestId,
     "idiom.session-start",
-    async () =>
-      await supabase.rpc("start_platform_v2_idiom_training_session", {
+    async () => {
+      const request = supabase.rpc("start_platform_v2_idiom_training_session", {
         p_user_id: input.userId,
         p_direction: input.direction,
         p_session_size: String(input.sessionSize),
@@ -79,7 +80,9 @@ export async function startPlatformV2IdiomTrainingSession(
         p_card_filter: input.cardFilter,
         p_training_filter: input.trainingFilter,
         p_new_review_ratio: input.newReviewRatio,
-      }),
+      });
+      return await (input.signal ? request.abortSignal(input.signal) : request);
+    },
   );
   if (error) throw error;
   const session = parseSession(data);

@@ -6,6 +6,11 @@ import {
 } from "@/components/training/pilot/useTrainingPilotController";
 import { useTrainingExerciseSession } from "@/components/training/useTrainingExerciseSession";
 import { DEFAULT_PLATFORM_FETCH_TIMEOUT_MS } from "@/lib/platform/platformFetchWithTimeout";
+import { startPlatformV2IdiomTrainingSession } from "@/lib/platform/platformV2IdiomExerciseClient";
+import { startPlatformV2TranslationTrainingSession } from "@/lib/platform/platformV2TranslationExerciseClient";
+import { supabase } from "@/lib/supabaseClient";
+import { startTrainingSession } from "@/lib/training/selectionService";
+import * as setupAvailability from "@/lib/training/setups/availability";
 import {
   readPendingTrainingGrade,
   readSettledTrainingGrade,
@@ -120,6 +125,7 @@ function renderReplacement(reportError: (message: string | null) => void) {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   startMeaningSession.mockReset();
   updateScope.mockReset();
@@ -231,6 +237,79 @@ test.each(["offline", "stalled"] as const)(
     }
   },
 );
+
+test.each([
+  { family: "meaning", scenarioId: "understanding", rpc: "start_training_session" },
+  { family: "idiom", scenarioId: "idiom", rpc: "start_platform_v2_idiom_training_session" },
+  { family: "sentence", scenarioId: "sentences", rpc: "start_platform_v2_translation_training_session_scoped" },
+] as const)("$family Start retries a timed-out RPC under the same request ID", async ({ family, scenarioId, rpc }) => {
+  const held = installLocks();
+  if (family === "sentence") {
+    // Product rollout pauses new sentence runs. Exercise their transport
+    // here without changing the production availability decision.
+    vi.spyOn(setupAvailability, "isTrainingSetupPaused").mockReturnValue(false);
+  }
+  updateScope.mockResolvedValue({ error: null });
+  startMeaningSession.mockImplementation(startTrainingSession);
+  const isIdiom = family === "idiom";
+  const run = family === "meaning" ? meaningRun : {
+    ...meaningRun,
+    contractVersion: isIdiom ? "platform-idiom-exercise-session-v2" : "platform-translation-exercise-session-v1",
+    exerciseFamily: isIdiom ? "idiom" : "translation",
+    direction: isIdiom ? "direct" : "recall",
+    sessionSize: "10", requestedTotal: 10, runStatus: "active", runGeneration: 1,
+    completedActions: 0, completionReason: null, members: [],
+  };
+  type RpcResult = { data: typeof run; error: null };
+  let respondLate!: (response: RpcResult) => void;
+  const firstResponse = new Promise<RpcResult>(resolve => { respondLate = resolve; });
+  const attempts: Array<{ requestId: string; signal: AbortSignal }> = [];
+  const rpcMock = vi.spyOn(supabase, "rpc").mockImplementation((_, args) => ({
+    abortSignal: (signal: AbortSignal) => {
+      attempts.push({ requestId: args?.p_request_id, signal });
+      if (attempts.length === 1) return firstResponse;
+      return Promise.resolve({ data: run, error: null });
+    },
+  }) as unknown as ReturnType<typeof supabase.rpc>);
+
+  const reportError = vi.fn();
+  const onSessionReady = vi.fn();
+  const hook = renderHook(() => useCommitTrainingPilotDraft({
+    userId: learner, languageCode: "nl", resolveList: () => collection,
+    startIdiomSession: startPlatformV2IdiomTrainingSession,
+    startTranslationSession: startPlatformV2TranslationTrainingSession,
+    applyListLocally: vi.fn(), applyPreferences: vi.fn(), applyFocusFilter: vi.fn(),
+    resetQueue: vi.fn(), loadStats: vi.fn(), loadWord: async () => "loaded",
+    reportError, onSessionReady,
+  }));
+  const selected: TrainingSetupDraft = { ...draft, family, scenarioId };
+  vi.useFakeTimers();
+  let timedOutStart!: Promise<boolean>;
+  await act(async () => { timedOutStart = hook.result.current(selected); });
+  expect(rpcMock).toHaveBeenCalledExactlyOnceWith(rpc, expect.objectContaining({ p_request_id: expect.any(String) }));
+  expect(held.size).toBe(1);
+  await act(async () => { await vi.advanceTimersByTimeAsync(DEFAULT_PLATFORM_FETCH_TIMEOUT_MS - 1); });
+  expect(onSessionReady).not.toHaveBeenCalled();
+  expect(held.size).toBe(1);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(timedOutStart).resolves.toBe(false);
+  });
+  expect(attempts[0].signal.aborted).toBe(true);
+  expect(reportError).toHaveBeenLastCalledWith("training_session_start_timeout");
+  expect(held.size).toBe(0);
+
+  await act(async () => { await expect(hook.result.current(selected)).resolves.toBe(true); });
+  expect(rpcMock).toHaveBeenCalledTimes(2);
+  expect(attempts.map(({ requestId }) => requestId)).toEqual([attempts[0].requestId, attempts[0].requestId]);
+  expect(attempts[1].signal.aborted).toBe(false);
+  expect(reportError).toHaveBeenLastCalledWith(null);
+  expect(onSessionReady).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ sessionId: run.sessionId }), expect.anything());
+
+  await act(async () => { respondLate({ data: { ...run, sessionId: "stale-session" }, error: null }); });
+  expect(onSessionReady).toHaveBeenCalledTimes(1);
+  expect(held.size).toBe(0);
+});
 
 test.each(["timeout", "exit"] as const)(
   "releases the Start lock after scope persistence ends by %s",

@@ -399,9 +399,10 @@ export async function startTrainingSession(
   modes: TrainingMode[],
   input: TrainingSessionPlanScope,
   requestId: string,
+  signal?: AbortSignal,
 ): Promise<TrainingSession | null> {
   const scope = trainingSessionPlanScopePayload(userId, modes, input, true);
-  const { data, error } = await supabase.rpc("start_training_session", {
+  const request = supabase.rpc("start_training_session", {
     p_user_id: scope.p_user_id,
     p_card_type_ids: scope.p_card_type_ids,
     p_list_id: scope.p_list_id,
@@ -412,6 +413,7 @@ export async function startTrainingSession(
     p_session_size: String(scope.p_session_size),
     p_request_id: requestId,
   });
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
   if (error) {
     if (error.message?.includes("training_material_unavailable")) {
       throw new Error("training_material_unavailable");
