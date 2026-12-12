@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "contractId": "2000nl-db-435",
+  "contractId": "2000nl-db-438",
   "rollout": {
     "status": "hold",
-    "requiredMigrationId": 435
+    "requiredMigrationId": 438
   },
   "baseline": {
     "migrationId": 287,
@@ -706,11 +706,26 @@
       "migrationId": 435,
       "file": "db/migrations/435_support_agent_runs.sql",
       "sha256": "0bb45c1f13c0fe90fd580b796f367844600451a2c997480474fc372f983a3b05"
+    },
+    {
+      "migrationId": 436,
+      "file": "db/migrations/436_support_conversation_event_bytes.sql",
+      "sha256": "94898e02e31299a4101b4d0a8ee9b6b0c3eaada004b72a8f18e85789ba85b7c1"
+    },
+    {
+      "migrationId": 437,
+      "file": "db/migrations/437_support_rpc_contracts.sql",
+      "sha256": "005a06ec4084561c87ff313bcfbf2f8bd594b130c3418b5e3906f99b809b8f7d"
+    },
+    {
+      "migrationId": 438,
+      "file": "db/migrations/438_personal_dictionary_metadata_identity.sql",
+      "sha256": "d9528fb22449550f15830ce73a1a2691e6733bb7760a7bd5fb468872d5727bca"
     }
   ],
-  "postflightProbe": "db/deploy-contract/postflight-435.sql",
+  "postflightProbe": "db/deploy-contract/postflight-438.sql",
   "readOnlyPostflightProbe": {
-    "file": "db/deploy-contract/read-only-postflight-435.sql",
-    "sha256": "432d8a786fcbad6c0e30cc99f34d12916183475357abb350b643cae78a6d5fe1"
+    "file": "db/deploy-contract/read-only-postflight-438.sql",
+    "sha256": "93041dc42b49ada3c1b81858adda582559b09863bb50a095619dd0574198a6bb"
   }
 }

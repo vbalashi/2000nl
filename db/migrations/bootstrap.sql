@@ -140,3 +140,6 @@
 \i db/migrations/433_sentence_training_one_ahead.sql
 \i db/migrations/434_support_lifecycle.sql
 \i db/migrations/435_support_agent_runs.sql
+\i db/migrations/436_support_conversation_event_bytes.sql
+\i db/migrations/437_support_rpc_contracts.sql
+\i db/migrations/438_personal_dictionary_metadata_identity.sql
