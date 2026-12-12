@@ -46,6 +46,7 @@ import {
 } from "@/lib/training/trainingTransitionTiming";
 import { deriveTrainingPilotSetupStatus } from "@/lib/training/trainingReadiness";
 import { withTrainingGradeStartBarrier } from "@/lib/training/trainingGradeOutbox";
+import { forwardAbortSignal, withPlatformRequestTimeout } from "@/lib/platform/platformFetchWithTimeout";
 import {
   isTrainingLoadFailure,
   type LoadNextTrainingTurnResult,
@@ -220,9 +221,9 @@ export function useCommitTrainingPilotDraft({
       const ordinary=draft.family!=="idiom"&&draft.family!=="sentence";
       if(draft.family==="idiom"&&!startIdiomSession){reportError("training_idiom_unavailable");return false;}
       if(draft.family==="sentence"&&!startTranslationSession){reportError("training_sentences_unavailable");return false;}
-      const replacement = await withTrainingGradeStartBarrier(userId, operation.isCurrent, async () => {
+      const replacement = await withTrainingGradeStartBarrier(userId, operation.isCurrent, async lockHeld => {
         onStarting?.();
-        const commitScope = () => updateActiveTrainingScope({
+        const saveScope = (signal?: AbortSignal) => updateActiveTrainingScope({
           userId,
           languageCode,
           listId: scope.listId,
@@ -233,7 +234,20 @@ export function useCommitTrainingPilotDraft({
           cardFilter: draft.cardFilter,
           modesEnabled: draft.modes,
           newReviewRatio: draft.newReviewRatio,
+          ...(signal ? { signal } : {}),
         });
+        const commitScope = async () => {
+          if (!lockHeld) return saveScope();
+          const cancellation = new AbortController();
+          const detachStart = forwardAbortSignal(operation.signal, cancellation);
+          const detachParent = forwardAbortSignal(parentOperation?.signal, cancellation);
+          try {
+            return await withPlatformRequestTimeout(saveScope, cancellation.signal);
+          } finally {
+            detachParent();
+            detachStart();
+          }
+        };
         let result: Awaited<ReturnType<typeof updateActiveTrainingScope>>;
         try {
           result = transitionId
@@ -245,6 +259,10 @@ export function useCommitTrainingPilotDraft({
         } catch (error) {
           if(!operation.isCurrent())return undefined;
           finishStart("scope-error");
+          if (error instanceof Error && error.message === "platform_request_timeout") {
+            reportError("training_scope_update_failed");
+            return undefined;
+          }
           throw error;
         }
         if(!operation.isCurrent())return undefined;

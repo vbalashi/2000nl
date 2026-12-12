@@ -37,6 +37,10 @@ const draft: TrainingSetupDraft = {
   cardFilter: "both", listValue: collection.id, newReviewRatio: 50, dateWindow: "all",
   sourceValue: "all", sessionSize: 10,
 };
+const meaningRun: TrainingSession = {
+  sessionId: "meaning-run", plannedTotal: 1, plannedNew: 1, plannedReview: 0,
+  plannedPractice: 0, plannedAt: "2026-12-12T00:00:00.000Z",
+};
 
 function installLocks() {
   const held = new Map<string, Promise<void>>();
@@ -151,10 +155,7 @@ test.each(["offline", "stalled"] as const)(
     updateScope.mockResolvedValue({ error: null });
     startMeaningSession.mockImplementation(async () => {
       expect(serverGrades).toEqual([requests[0].eventId]);
-      return {
-        sessionId: "meaning-run", plannedTotal: 1, plannedNew: 1, plannedReview: 0,
-        plannedPractice: 0, plannedAt: new Date().toISOString(),
-      } satisfies TrainingSession;
+      return meaningRun;
     });
     const onRejected = vi.fn();
     const stopDelivery = startTrainingGradeDelivery(learner, onRejected);
@@ -228,5 +229,71 @@ test.each(["offline", "stalled"] as const)(
     } finally {
       stopDelivery();
     }
+  },
+);
+
+test.each(["timeout", "exit"] as const)(
+  "releases the Start lock after scope persistence ends by %s",
+  async stop => {
+    const held = installLocks();
+    let finishOldScope!: (result: { error: null }) => void;
+    updateScope.mockResolvedValue({ error: null }).mockImplementationOnce(() => (
+      new Promise(resolve => { finishOldScope = resolve; })
+    ));
+    let finishStart!: (session: TrainingSession) => void;
+    startMeaningSession.mockImplementation(() => new Promise(resolve => { finishStart = resolve; }));
+    const firstError = vi.fn();
+    const otherError = vi.fn();
+    const first = renderReplacement(firstError);
+    const other = renderReplacement(otherError);
+    await waitFor(() => {
+      expect(first.result.current.scenarioOptions).toHaveLength(1);
+      expect(other.result.current.scenarioOptions).toHaveLength(1);
+    });
+
+    vi.useFakeTimers();
+    let oldStart!: Promise<boolean>;
+    await act(async () => { oldStart = first.result.current.startSession(draft); });
+    expect(first.result.current.startPending).toBe(true);
+    expect(updateScope).toHaveBeenCalledOnce();
+    const oldSignal: AbortSignal = updateScope.mock.calls[0][0].signal;
+    expect(oldSignal.aborted).toBe(false);
+    await act(async () => { await expect(other.result.current.startSession(draft)).resolves.toBe(false); });
+    expect(otherError).toHaveBeenLastCalledWith("training_grade_delivery_pending");
+    expect(updateScope).toHaveBeenCalledOnce();
+    expect(startMeaningSession).not.toHaveBeenCalled();
+
+    if (stop === "timeout") {
+      await act(async () => { await vi.advanceTimersByTimeAsync(DEFAULT_PLATFORM_FETCH_TIMEOUT_MS - 1); });
+      expect(held.size).toBe(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(firstError).toHaveBeenLastCalledWith("training_scope_update_failed");
+    } else {
+      await act(async () => { first.result.current.returnToToday(); });
+      expect(firstError).not.toHaveBeenCalled();
+    }
+    await act(async () => { await expect(oldStart).resolves.toBe(false); });
+    expect(first.result.current.startPending).toBe(false);
+    expect(oldSignal.aborted).toBe(true);
+    expect(held.size).toBe(0);
+    expect(startMeaningSession).not.toHaveBeenCalled();
+
+    let retry!: Promise<boolean>;
+    await act(async () => { retry = other.result.current.startSession(draft); });
+    expect(startMeaningSession).toHaveBeenCalledOnce();
+    expect(held.size).toBe(1);
+    await act(async () => { await expect(first.result.current.startSession(draft)).resolves.toBe(false); });
+    expect(firstError).toHaveBeenLastCalledWith("training_grade_delivery_pending");
+    expect(updateScope).toHaveBeenCalledTimes(2);
+    expect(startMeaningSession).toHaveBeenCalledOnce();
+
+    await act(async () => {
+      finishOldScope({ error: null });
+      finishStart(meaningRun);
+      await expect(retry).resolves.toBe(true);
+    });
+    expect(held.size).toBe(0);
+    expect(startMeaningSession).toHaveBeenCalledOnce();
+    expect(other.result.current.surface).toBe("session");
   },
 );

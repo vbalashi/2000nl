@@ -271,15 +271,15 @@ export function startTrainingGradeDelivery(
 export async function withTrainingGradeStartBarrier<T>(
   userId: string,
   isCurrent: () => boolean,
-  start: () => Promise<T>,
+  start: (lockHeld: boolean) => Promise<T>,
 ): Promise<{ kind: "started"; value: T } | { kind: "blocked" } | { kind: "cancelled" }> {
   const hasPending = () => gradeLanes.some(lane => readPendingTrainingGrade(userId, lane));
-  const startIfCurrent = async () => {
+  const startIfCurrent = async (lockHeld: boolean) => {
     if (!isCurrent()) return { kind: "cancelled" } as const;
     if (hasPending()) return { kind: "blocked" } as const;
-    return { kind: "started", value: await start() } as const;
+    return { kind: "started", value: await start(lockHeld) } as const;
   };
-  if (typeof navigator === "undefined" || !navigator.locks) return startIfCurrent();
+  if (typeof navigator === "undefined" || !navigator.locks) return startIfCurrent(false);
   return navigator.locks.request(replacementLock(userId), { ifAvailable: true }, async lock => {
     if (!lock) return { kind: "blocked" };
     if (!isCurrent()) return { kind: "cancelled" };
@@ -287,6 +287,6 @@ export async function withTrainingGradeStartBarrier<T>(
       if (!readPendingTrainingGrade(userId, lane)) return;
       await deliverPendingTrainingGrade(userId, () => {}, lane, { waitForDelivery: true, isCurrent });
     }));
-    return startIfCurrent();
+    return startIfCurrent(true);
   });
 }
