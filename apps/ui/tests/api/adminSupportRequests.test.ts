@@ -203,6 +203,22 @@ it("creates an idempotent Support run from the verified owner identity, never fr
   }));
 });
 
+it("returns a conflict without run data when a Support run key belongs to a different submission", async () => {
+  mocks.rpc.mockResolvedValue({ data: { error: "idempotency_conflict" }, error: null });
+  const response = await startRun(new Request(`http://localhost/api/admin/support-requests/${id}/runs`, {
+    method: "POST",
+    headers: {
+      origin: "http://localhost",
+      "content-type": "application/json",
+      "idempotency-key": "4b99dd2b-87d2-4e97-a65d-c56178b5c859",
+    },
+    body: JSON.stringify({ message: "Different synthetic message" }),
+  }), { params: Promise.resolve({ id }) });
+
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({ error: "idempotency_conflict" });
+});
+
 it("polls active runs without reading the request history, attachments or messages", async () => {
   const request = query("support_requests", { id });
   const otherId = "2b99dd2b-87d2-4e97-a65d-c56178b5c859";

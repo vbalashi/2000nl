@@ -29,7 +29,9 @@ export async function POST(request: Request, context: Context) {
     });
     if (error) throw error;
     if (!data) return jsonNoStore({ error: "not_found" }, 404);
-    if (data.error === "request_not_active") return jsonNoStore({ error: data.error }, 409);
+    if (data.error === "request_not_active" || data.error === "idempotency_conflict") {
+      return jsonNoStore({ error: data.error }, 409);
+    }
     return jsonNoStore({ run: data }, 202);
   } catch (error) {
     return adminErrorResponse(error);
