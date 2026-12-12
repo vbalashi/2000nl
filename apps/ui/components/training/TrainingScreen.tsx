@@ -2421,18 +2421,20 @@ function TrainingScreenContent({
           query: "", scope: "", searchCategory: "headwords" as const, libraryScope: {dictionaryIds:null},
         };
       }
-      const word = presentedCard.group.header.text;
-      const nodes = projectPlatformV2SenseContent(trainingEntry).orderedNodes;
+      // A sentence answer can also be present as a dictionary example.
+      // Until reveal, project only the visible side of specialized exercises.
+      const promptOnly = specializedSessionId && presentedCard.cardSide === "front" && presentedCard.exercise;
+      const word = promptOnly ? promptOnly.prompt : presentedCard.group.header.text;
+      const nodes = promptOnly ? [] : projectPlatformV2SenseContent(trainingEntry).orderedNodes;
       const definition = nodes.find(node => node.contentNodeId === trainingEntry.summaryContentNodeId) ?? nodes.find(node => node.kind === "definition");
-      const translation = trainingEntry.translation?.status === "ready" && trainingEntry.translation.isFresh ? trainingEntry.translation : null;
+      const translation = !promptOnly && trainingEntry.translation?.status === "ready" && trainingEntry.translation.isFresh ? trainingEntry.translation : null;
       const editable = Boolean(presentedCard.group.dictionary.isOwnPersonal);
       return {
         entryId: trainingEntry.entryId, word, languageCode, definition: definition?.text ?? "",
         examples: nodes.filter(node => node.kind === "example").map(node => node.text),
         translation: [translation?.text, ...(translation?.alternativeTexts ?? []), definition?.translation].filter(Boolean).join(" · ") || null,
         ordinal: trainingEntry.meaningOrdinal, editable, cardSide: presentedCard.cardSide,
-        exercise: specializedSessionId && presentedCard.cardSide === "front" && presentedCard.exercise
-          ? { prompt: presentedCard.exercise.prompt } : presentedCard.exercise,
+        exercise: promptOnly ? { prompt: promptOnly.prompt } : presentedCard.exercise,
         query: "", scope: "", searchCategory: "headwords" as const, libraryScope: {dictionaryIds:null},
         cardTypeId: presentedCard.cardTypeId,
         presentationIdentity: presentedCard.presentationIdentity ?? (presentedCard.onOpenExclusion
@@ -2444,7 +2446,7 @@ function TrainingScreenContent({
         } : undefined,
         onEditPersonal: editable ? () => {
           if (navigationBlocked || navigationGuardBlocked) return;
-          setHistoryMeaningIntent({ownerId:user.id,key:crypto.randomUUID(),entryId:trainingEntry.entryId,headword:word,contentLanguageCode:languageCode,editPersonal:true});
+          setHistoryMeaningIntent({ownerId:user.id,key:crypto.randomUUID(),entryId:trainingEntry.entryId,headword:presentedCard.group.header.text,contentLanguageCode:languageCode,editPersonal:true});
           onRequestDestination("library");
         } : undefined,
       };

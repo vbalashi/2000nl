@@ -268,6 +268,8 @@ for (const [family, scenario] of [
               screenContext: { entryId: fixtures[1 - firstIndex].entryId, cardSide: "front" },
             });
             expect(assistantPosts[0]).not.toHaveProperty("screenContext.exercise.answer");
+            const hiddenAnswer = sentence ? sources[1 - firstIndex] : "Een verklaring";
+            expect(JSON.stringify(assistantPosts[0])).not.toContain(hiddenAnswer);
           }
           if (!pendingTranslation) await expect(page.getByText(nextPrompt, { exact: true }).first()).toBeVisible();
           await expect.poll(() => page.evaluate(key => {
