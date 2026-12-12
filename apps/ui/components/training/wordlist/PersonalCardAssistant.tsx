@@ -1,7 +1,7 @@
 "use client";
 import { assistantSubtitleQuestionLimit, looksLikeSubtitles } from "@/lib/platform/subtitleImportLimits";
 import { CollectionAddition, type CollectionAdditionSubmission } from "./CollectionAddition";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   FilePenLine,
@@ -295,6 +295,19 @@ function Conversation({
   const pastedText = useRef("");
   const activeGlobalChat = useRef(globalChat);
   activeGlobalChat.current = globalChat;
+  // A return to the same card or a reopened panel begins a new navigation lifetime.
+  const draftNavigation = useRef<object | null>(null);
+  const draftDestination = JSON.stringify([
+    globalChat?.destinationLabel, languageCode, screen?.entryId, screen?.ordinal, screen?.cardTypeId,
+    screen?.presentationIdentity, screen?.draftSense?.key, screen?.exercise?.prompt, screen?.exercise?.answer,
+  ]);
+  const chatActive = globalChat?.active;
+  useLayoutEffect(() => {
+    if (!chatActive) return;
+    draftNavigation.current = {};
+    return () => { draftNavigation.current = null; };
+  }, [chatActive, draftDestination]);
+
   const ask = async (value: string, intent?: string, retry = false) => {
     const question = value.trim();
     if (!question || screen?.pendingMeaning || request.current || mic.status !== "idle") return;
@@ -322,6 +335,7 @@ function Conversation({
     let failure: AssistantFailureReason = "client_request_failed";
     let requestHeaders: Headers | undefined;
     let responseUncertain = false;
+    const draftOrigin = draftNavigation.current;
     const controller = new AbortController();
     request.current = controller;
     follow.current = true;
@@ -457,8 +471,8 @@ function Conversation({
           currentChat.destinationLabel === globalChat?.destinationLabel && currentChat.context?.entryId === screen?.entryId) {
         currentChat.onOpenFeedback?.(reply.feedbackDraft ?? "");
       }
-      if (reply.editorDraft && activeGlobalChat.current?.active && !controller.signal.aborted) {
-        activeGlobalChat.current.onEditorDraft?.(reply.editorDraft,languageCode,attemptId);
+      if (reply.editorDraft && draftOrigin && draftNavigation.current === draftOrigin && !controller.signal.aborted) {
+        currentChat?.onEditorDraft?.(reply.editorDraft, languageCode, attemptId);
       }
     } catch {
       if (!controller.signal.aborted) {
