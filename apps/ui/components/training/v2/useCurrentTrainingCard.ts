@@ -179,6 +179,8 @@ export type PresentedTrainingCard = {
   entry: { entryId: string };
   currentCard?: CurrentTrainingCardContext;
   exercise?: {prompt:string; answer:string};
+  presentationIdentity?: string;
+  pendingMeaning?: boolean;
   cardSide: "front" | "back";
   cardTypeId?: string;
   onOpenExclusion?: () => void;

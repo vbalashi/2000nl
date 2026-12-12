@@ -406,7 +406,10 @@ function Conversation({
               ordinal: screen.ordinal, examples: screen.examples?.slice(0, 12).map(text => text.slice(0, 1500)),
               editable: screen.editable, cardSide: screen.cardSide, cardTypeId: screen.cardTypeId,
               canOpenExclusion: Boolean(exclusionTarget),
-              exercise: screen.exercise && {prompt:screen.exercise.prompt.slice(0,1500), answer:screen.exercise.answer.slice(0,1500)},
+              exercise: screen.exercise && {
+                prompt: screen.exercise.prompt.slice(0, 1500),
+                answer: screen.cardSide === "back" ? screen.exercise.answer.slice(0, 1500) : undefined,
+              },
             } : undefined,
             libraryScope: screen?.libraryScope,
           } : {}),
