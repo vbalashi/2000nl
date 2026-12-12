@@ -177,6 +177,15 @@ for (const [family, scenario] of [
               direction: result.direction, state: result.state },
           } });
         });
+        const assistantPosts: unknown[] = [];
+        if (scenario === "receipt") {
+          await page.route("**/api/library/card-assistant", async route => {
+            if (route.request().method() === "GET") return route.fulfill({ json: { userId, allowed: true } });
+            if (route.request().method() !== "POST") return route.fallback();
+            assistantPosts.push(route.request().postDataJSON());
+            return route.fulfill({ json: { mode: "provider", message: "Here is an explanation.", suggestions: [] } });
+          });
+        }
         const eventCount = async () => (await client.query(
           "select count(*)::int as count from public.user_training_exercise_action_events where user_id=$1", [userId],
         )).rows[0].count;
@@ -200,6 +209,19 @@ for (const [family, scenario] of [
           await expect.poll(() => attempts.length).toBe(1);
           expect(promoted).toBe(0);
           expect(await eventCount()).toBe(0);
+          const showAnswer = page.getByRole("button", { name: "Show answer", exact: true });
+          const panel = page.locator("#global-assistant-panel");
+          const composer = panel.getByRole("textbox", { name: "Message to the assistant" });
+          const send = panel.getByRole("button", { name: "Send", exact: true });
+          const question = "Explain this exercise";
+          if (scenario === "receipt") {
+            await expect(showAnswer).toBeDisabled();
+            await page.locator('[data-training-session-header] [data-tour="global-assistant"]:visible').click();
+            await composer.fill(question);
+            await composer.press("Enter");
+            await expect(composer).toHaveValue(question);
+            expect(assistantPosts).toHaveLength(0);
+          }
           const first = firstGrade!;
           firstReceipt = await submit(first);
           expect(firstReceipt).toMatchObject({ status: "accepted" });
@@ -230,7 +252,22 @@ for (const [family, scenario] of [
             releaseFirst();
             await expect.poll(() => promoted).toBe(1);
             expect(outcomes).toEqual(["accepted"]);
-            await expect(page.getByRole("button", { name: "Show answer", exact: true })).toBeEnabled();
+            await expect(showAnswer).toBeEnabled();
+          }
+          if (scenario === "receipt") {
+            await expect(panel).toBeVisible();
+            await expect(showAnswer).toBeVisible();
+            await expect(composer).toHaveValue(question);
+            await expect(send).toBeEnabled();
+            expect(assistantPosts).toHaveLength(0);
+            await composer.press("Enter");
+            await expect(panel.getByText("Here is an explanation.", { exact: true })).toBeVisible();
+            expect(assistantPosts).toHaveLength(1);
+            expect(assistantPosts[0]).toMatchObject({
+              question,
+              screenContext: { entryId: fixtures[1 - firstIndex].entryId, cardSide: "front" },
+            });
+            expect(assistantPosts[0]).not.toHaveProperty("screenContext.exercise.answer");
           }
           if (!pendingTranslation) await expect(page.getByText(nextPrompt, { exact: true }).first()).toBeVisible();
           await expect.poll(() => page.evaluate(key => {
