@@ -429,6 +429,7 @@ function idiomExerciseActionError(error: unknown): PlatformV2ActionOperationResu
   if (
     message.includes("training_exercise_session_") ||
     message.includes("training_exercise_target_unavailable") ||
+    message.includes("exercise_is_known") ||
     message.includes("training_pair_excluded") ||
     message.includes("training_exercise_source_not_eligible")
   ) {

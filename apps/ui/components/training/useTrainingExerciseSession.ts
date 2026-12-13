@@ -5,6 +5,7 @@ import { useQueuedTrainingGradeTransition } from "./useQueuedTrainingGradeTransi
 import { readPendingTrainingGrade, type PendingTrainingGrade, type TrainingGradeDelivery, type TrainingGradeLane } from "@/lib/training/trainingGradeOutbox";
 import type { TrainingCardReservation } from "./v2/useCurrentTrainingCard";
 import type { CurrentTrainingCardPermit } from "@/lib/platform/trainingCurrentCardClient";
+import { PlatformTrainingActionError } from "@/lib/platform/platformV2TrainingActionClient";
 import { useTrainingExerciseProgress } from "./useTrainingExerciseProgress";
 import type { TrainingSessionProgress } from "@/lib/training/sessionLifecycle";
 import type { PlatformTrainingExerciseReviewResultV2 } from "../../../../packages/shared/types/platformV2";
@@ -13,6 +14,12 @@ import { beginTrainingUserTransition, createTrainingTransitionId, finishTraining
 
 type Candidate = {targetId:string;targetKey:string;entryId:string};
 type Ready<C> = C & { status: "ready"; ordinal: number };
+type PresentedExercise = { targetId: string; preparationIdentity: string };
+type GradeAdvance = {
+  operation: TrainingOperation;
+  commit: () => number;
+  successor: PresentedExercise;
+};
 export type ExerciseLookahead<C, T> = {
   userId: string;
   lane: TrainingGradeLane;
@@ -67,6 +74,7 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
   const intent=useRef<{candidate:C;result:PlatformTrainingExerciseReviewResultV2;eventId:string;commit:()=>number}|null>(null);
   const [actionRetryRequired,setActionRetryRequired]=useState(false);
   const [reservation, setReservation] = useState<TrainingCardReservation>();
+  const displayedSuccessor = useRef<PresentedExercise | null>(null);
   const prepared = useRef<{
     predecessor: string;
     operation: TrainingOperation;
@@ -87,6 +95,7 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
   const replaceSession=useCallback(()=>{
     if(retired.current)return;
     retired.current=true;operations.reset();resetPresentation();setReservation(undefined);intent.current=null;activeLoad.current=null;trailingRead.current=false;
+    displayedSuccessor.current = null;
     endTransition("session-superseded");
     setSuperseded(true);setCandidate(null);setContent(null);setLoading(false);setSubmitting(false);setFailed(false);setPendingEntryId(null);setActionRetryRequired(false);
     callbacks.current.onSuperseded();
@@ -98,6 +107,7 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
     trailingRead.current=false;
     operations.cancel("lookahead");
     prepared.current = null;
+    displayedSuccessor.current = null;
     setReservation(undefined);
     const operation=operations.begin("selection");activeLoad.current=operation;
     const adapter=callbacks.current.adapter;
@@ -147,14 +157,21 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
   },[operations,endTransition,finish,replaceSession]);
   function settleGrade(
     receipt: Exclude<TrainingGradeDelivery, { kind: "pending" }>,
-    advance: { operation: TrainingOperation; commit: () => number } | null,
+    advance: GradeAdvance | null,
   ) {
     const { request } = receipt.grade;
     if (retired.current || request.actionId !== "review-exercise") return;
     if (receipt.kind === "accepted") {
       if (advance?.operation.isCurrent()) {
         advance.commit();
-        setReservation(current => current ? { ...current, waitingForPreviousGrade: false } : current);
+        // The same action can outlive a language change or a new selection.
+        // Only release the exact successor that still owns the reservation.
+        if (displayedSuccessor.current === advance.successor &&
+            callbacks.current.preparationIdentity === advance.successor.preparationIdentity) {
+          setReservation(current => current ? { ...current, waitingForPreviousGrade: false } : current);
+        } else {
+          void loadNext();
+        }
         return;
       }
       // A replay can arrive before selection, while the old card is visible,
@@ -188,7 +205,7 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
   useEffect(()=>{if(candidate&&content)endTransition("ready");},[candidate,content,endTransition]);
   useEffect(()=>{
     retired.current=false;busy.current=false;intent.current=null;externalAcceptance.current=null;trailingRead.current=false;
-    resetPresentation();setReservation(undefined);
+    resetPresentation();displayedSuccessor.current=null;setReservation(undefined);
     setSuperseded(false);setSubmitting(false);setActionRetryRequired(false);
     return ()=>{operations.reset();activeLoad.current=null;trailingRead.current=false;endTransition("cancelled");};
   },[input.identity,operations,endTransition,resetPresentation]);
@@ -220,6 +237,9 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
     }catch(cause){
       if(!operation.isCurrent())return;
       if(cause instanceof Error&&cause.message==="training_session_superseded"){replaceSession();return;}
+      if(cause instanceof PlatformTrainingActionError && cause.status===409 && cause.message==="training_exercise_not_available"){
+        intent.current=null;setActionRetryRequired(false);await loadNext();return;
+      }
       setFailed(true);setActionRetryRequired(true);
     }finally{if(operation.isCurrent()){busy.current=false;setSubmitting(false);}}
   },[operations,loadNext,replaceSession]);
@@ -242,12 +262,18 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
             const ready = prepared.current;
             if (ready?.predecessor !== candidate.targetId || !ready.operation.isCurrent() ||
                 Date.parse(ready.successor.permit.expiresAt) <= Date.now()) return null;
+            const successor = {
+              targetId: ready.successor.candidate.targetId,
+              preparationIdentity: callbacks.current.preparationIdentity,
+            };
             return {
-              advance: { operation, commit: request.commit },
-              isCurrent: () => operation.isCurrent() && ready.operation.isCurrent(),
+              advance: { operation, commit: request.commit, successor },
+              isCurrent: () => operation.isCurrent() && ready.operation.isCurrent() &&
+                callbacks.current.preparationIdentity === successor.preparationIdentity,
               present: () => {
                 const { candidate: next, content: nextContent, permit } = ready.successor;
                 prepared.current = null;
+                displayedSuccessor.current = successor;
                 endTransition("cancelled");
                 setFailed(false);
                 setRevealed(false);

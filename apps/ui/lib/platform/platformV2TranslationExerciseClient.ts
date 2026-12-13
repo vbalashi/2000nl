@@ -14,18 +14,21 @@ export async function startPlatformV2TranslationTrainingSession(input: {
   userId: string;
   sessionSize: number;
   requestId: string;
+  expectedRunGeneration: number;
   listId: string | null;
   listType: "curated" | "user";
   cardFilter: CardFilter;
   trainingFilter: TrainingFocusFilter;
   newReviewRatio: number;
+  signal?: AbortSignal;
 }): Promise<PlatformTranslationExerciseSessionV2> {
-  const { data, error } = await supabase.rpc(
+  const request = supabase.rpc(
     "start_platform_v2_translation_training_session_scoped",
     {
       p_user_id: input.userId,
       p_session_size: String(input.sessionSize),
       p_request_id: input.requestId,
+      p_expected_run_generation: input.expectedRunGeneration,
       p_list_id: input.listId,
       p_list_type: input.listType,
       p_card_filter: input.cardFilter,
@@ -33,6 +36,7 @@ export async function startPlatformV2TranslationTrainingSession(input: {
       p_new_review_ratio: input.newReviewRatio,
     },
   );
+  const { data, error } = await (input.signal ? request.abortSignal(input.signal) : request);
   if (error) throw error;
   const session = parseSession(data);
   if (!session) throw new Error("invalid_platform_v2_translation_session");

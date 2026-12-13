@@ -18,7 +18,11 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       p_request: principal.requestId, p_ip: principal.clientContext.clientIp, p_agent: principal.clientContext.userAgent,
     });
     if (error) throw new Error("Dictionary metadata update failed");
-    if (data?.error) return NextResponse.json(data, { status: data.error === "not_found" ? 404 : data.error === "forbidden" ? 403 : ["conflict", "duplicate", "identity_in_use", "owner_required"].includes(data.error) ? 409 : 400 });
+    if (data?.error) {
+      const conflicts = ["conflict", "duplicate", "identity_in_use", "owner_required", "personal_dictionary_identity"];
+      const status = data.error === "not_found" ? 404 : data.error === "forbidden" ? 403 : conflicts.includes(data.error) ? 409 : 400;
+      return NextResponse.json(data, { status });
+    }
     return NextResponse.json(data, { headers: { "Cache-Control": "private, no-store, max-age=0", Vary: "Cookie" } });
   } catch (error) { return adminErrorResponse(error); }
 }

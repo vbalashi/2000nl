@@ -616,6 +616,7 @@ vi.mock("@/lib/trainingService", () => ({
   fetchTrainingScenarios,
   fetchTrainingSessionPlan,
   startTrainingSession,
+  readTrainingStartGeneration: vi.fn().mockResolvedValue(0),
   isTrainingFocusFilterActive,
   fetchStats,
   fetchActiveTrainingScope,
@@ -1697,7 +1698,10 @@ test("a failed run claim leaves the foreign-owner tab on Today without an action
   expect(mockV2ProgressAction).not.toHaveBeenCalled();
 });
 
-test("a start timeout reaches Today with the chosen collection and retries idempotently", async () => {
+test.each([
+  { error: "training_session_start_timeout", reusesRequest: true },
+  { error: "training_session_superseded", reusesRequest: false },
+])("a Start failure ($error) reaches Today with the chosen collection and allows retry", async ({ error, reusesRequest }) => {
   window.localStorage.setItem(
     "2000nl:training-session:user-1",
     JSON.stringify({
@@ -1715,7 +1719,7 @@ test("a start timeout reaches Today with the chosen collection and retries idemp
       sessionSize: 10,
     }),
   );
-  startTrainingSession.mockRejectedValueOnce(new Error("training_session_start_timeout"));
+  startTrainingSession.mockRejectedValueOnce(new Error(error));
 
   render(<TrainingScreen user={user} trainingTodaySetupEnabled />);
   await screen.findByRole("heading", { name: /^(Training|Тренировка)$/ });
@@ -1732,7 +1736,7 @@ test("a start timeout reaches Today with the chosen collection and retries idemp
 
   await screen.findByTestId("mock-training-sense-card-v2");
   expect(startTrainingSession).toHaveBeenCalledTimes(2);
-  expect(startTrainingSession.mock.calls[1]?.[3]).toBe(failedRequestId);
+  expect(startTrainingSession.mock.calls[1]?.[3] === failedRequestId).toBe(reusesRequest);
 });
 
 test("first pilot selection starts only after Start and belongs to its run", async () => {
@@ -2929,6 +2933,8 @@ test("superseded resume restores every still-permitted setup setting before Star
       sessionSize: "all-due-today",
     }),
     expect.any(String),
+    0,
+    undefined,
   );
 }, 15_000);
 
@@ -3002,6 +3008,8 @@ test("pilot Setup preserves saved source and date filters until Start commits th
       trainingFilter: { dateWindow: "today", sourceId: "source-youtube-1", partOfSpeech: ["ww"] },
     }),
     expect.any(String),
+    0,
+    undefined,
   );
   await waitFor(() => expect(fetchNextTrainingWordByScenario.mock.calls.map(call => call[8])).toContainEqual(
     expect.objectContaining({ dateWindow: "today", sourceId: "source-youtube-1", partOfSpeech: ["ww"] }),

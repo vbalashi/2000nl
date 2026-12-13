@@ -1700,7 +1700,9 @@
       "calculate": "Calcular la práctica",
       "languageMaterialError": "No se pudo cargar el material de este idioma.",
       "chooseDictionaryOrCollection": "Elige un diccionario o una colección",
-      "cardLookupFailed": "Se seleccionó una tarjeta, pero no se pudo cargar su contenido."
+      "cardLookupFailed": "Se seleccionó una tarjeta, pero no se pudo cargar su contenido.",
+      "gradePending": "Aún se está guardando tu valoración anterior. Intenta empezar de nuevo en un momento.",
+      "gradeRejected": "No se pudo guardar tu valoración anterior. No contará para tu progreso."
     },
     "trainingCompletion": {
       "title": "Sesión completada",
@@ -1984,11 +1986,11 @@
     },
     "connect": {
       "brand": "2000NL Connect",
-      "title": "Conectar {name}",
+      "title": "¿Conectar {name}?",
       "request": "{name} solicita acceso a tu cuenta de 2000NL.",
       "loading": "Cargando…",
-      "cancel": "Cancelar",
-      "approve": "Conectar",
+      "cancel": "No conectar",
+      "approve": "Conectar {name}",
       "connecting": "Conectando…",
       "unknownScope": "Permiso adicional",
       "errors": {
@@ -2002,6 +2004,14 @@
         "platform:read": "Leer tu diccionario y tu progreso de aprendizaje en 2000NL",
         "platform:write": "Actualizar tu progreso de aprendizaje en 2000NL",
         "offline_access": "Mantener la conexión al cerrar el navegador"
+      },
+      "permissions": {
+        "dictionary": "Diccionario y progreso",
+        "dictionaryDetail": "Leer tu diccionario y tus datos de aprendizaje.",
+        "learning": "Actualizar el progreso",
+        "audioFilmsLearningDetail": "Añadir palabras a la práctica y registrar los resultados de los repasos.",
+        "persistent": "Acceso entre visitas",
+        "persistentDetail": "La conexión sigue activa después de cerrar el navegador."
       }
     },
     "overrideNotices": {

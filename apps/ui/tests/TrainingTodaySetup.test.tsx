@@ -217,7 +217,11 @@ test("a failed start returns to the overview with a retry for card preparation",
   expect(onRetryCard).toHaveBeenCalledOnce();
 });
 
-test("a failed selected setup shows the server error and retries the same draft", async () => {
+test.each([
+  ["training_session_start_timeout", "The selected training did not start because the server took too long."],
+  ["training_grade_delivery_pending", "Your previous rating is still being saved."],
+  ["training_scope_update_failed", "The selected training could not be started."],
+])("a failed selected setup shows %s and retries the same draft", async (startError, message) => {
   const selectedDraft: TrainingSetupDraft = { ...initialDraft, cardFilter: "review", newReviewRatio: 4 };
   const onStart = vi.fn().mockResolvedValue(false);
   const props = { ...baseProps, userId: "retry-selected-start", trainingLanguageCode: "nl", hasOwnedSession: false,
@@ -225,9 +229,9 @@ test("a failed selected setup shows the server error and retries the same draft"
   const view = render(<TrainingTodaySetup {...props} />);
   await calculateAndStart();
   await screen.findByRole("button", { name: "Create training" });
-  view.rerender(<TrainingTodaySetup {...props} startError="training_session_start_timeout" />);
+  view.rerender(<TrainingTodaySetup {...props} startError={startError} />);
 
-  expect(screen.getByRole("alert")).toHaveTextContent("The selected training did not start because the server took too long.");
+  expect(screen.getByRole("alert")).toHaveTextContent(message);
   expect(screen.getByRole("alert")).toHaveTextContent("NT2 2000");
   fireEvent.click(screen.getByRole("button", { name: "Retry starting this training" }));
   await waitFor(() => expect(onStart).toHaveBeenCalledTimes(2));

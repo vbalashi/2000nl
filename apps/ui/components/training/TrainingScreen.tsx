@@ -6,6 +6,7 @@ import { localizedField } from "@/lib/i18n/catalog";
 
 import { useTrainingOperationScope } from "./useTrainingOperationScope";
 import { recoverTrainingRun } from "@/lib/training/trainingRunRecovery";
+import { TrainingGradeDeliveryNotice } from "./TrainingGradeDeliveryNotice";
 import { startTrainingDiagnostics } from "@/lib/diagnostics/client";
 import { authenticatedJsonHeaders } from "@/lib/platform/platformV2Http";
 import { PremiumOffer } from "@/components/billing/PremiumOffer";
@@ -1354,8 +1355,9 @@ function TrainingScreenContent({
   const presentedTrainingCardRef = React.useRef<import("./v2/useCurrentTrainingCard").PresentedTrainingCard | null>(null);
   const lastPresentedEntry = useRef<{ userId: string; sessionId: string; entryId: string } | null>(null);
   const handleCurrentCardContextChange = useCallback((value: import("./v2/useCurrentTrainingCard").PresentedTrainingCard | null) => {
-    presentedTrainingCardRef.current = value;
-    if (value?.sessionId) lastPresentedEntry.current = {userId:value.userId, sessionId:value.sessionId, entryId:value.entry.entryId};
+    // A reserved successor is visible but cannot grant details or action access.
+    presentedTrainingCardRef.current = value?.pendingMeaning ? null : value;
+    if (value?.sessionId && !value.pendingMeaning) lastPresentedEntry.current = {userId:value.userId, sessionId:value.sessionId, entryId:value.entry.entryId};
     setPresentedCard(value);
   }, []);
 
@@ -2412,20 +2414,31 @@ function TrainingScreenContent({
     presentedCard && (presentedCard.sessionId ?? null) === (specializedSessionId ?? trainingSessionId ?? null) &&
     (specializedSessionId || presentedCard.entry.entryId === currentWord?.id) && trainingEntry?.kind === "sense-card" ? (() => {
       const languageCode = presentedCard.group.dictionary.sourceLanguageCode ?? currentTrainingLanguage;
-      const word = presentedCard.group.header.text;
-      const nodes = projectPlatformV2SenseContent(trainingEntry).orderedNodes;
+      if (presentedCard.pendingMeaning) {
+        return {
+          pendingMeaning: true, presentationIdentity: presentedCard.presentationIdentity,
+          entryId: null, word: "", languageCode, definition: "", translation: null, ordinal: null,
+          query: "", scope: "", searchCategory: "headwords" as const, libraryScope: {dictionaryIds:null},
+        };
+      }
+      // A sentence answer can also be present as a dictionary example.
+      // Until reveal, project only the visible side of specialized exercises.
+      const promptOnly = specializedSessionId && presentedCard.cardSide === "front" && presentedCard.exercise;
+      const word = promptOnly ? promptOnly.prompt : presentedCard.group.header.text;
+      const nodes = promptOnly ? [] : projectPlatformV2SenseContent(trainingEntry).orderedNodes;
       const definition = nodes.find(node => node.contentNodeId === trainingEntry.summaryContentNodeId) ?? nodes.find(node => node.kind === "definition");
-      const translation = trainingEntry.translation?.status === "ready" && trainingEntry.translation.isFresh ? trainingEntry.translation : null;
+      const translation = !promptOnly && trainingEntry.translation?.status === "ready" && trainingEntry.translation.isFresh ? trainingEntry.translation : null;
       const editable = Boolean(presentedCard.group.dictionary.isOwnPersonal);
       return {
         entryId: trainingEntry.entryId, word, languageCode, definition: definition?.text ?? "",
         examples: nodes.filter(node => node.kind === "example").map(node => node.text),
         translation: [translation?.text, ...(translation?.alternativeTexts ?? []), definition?.translation].filter(Boolean).join(" · ") || null,
-        ordinal: trainingEntry.meaningOrdinal, editable, exercise: presentedCard.exercise, cardSide: presentedCard.cardSide,
+        ordinal: trainingEntry.meaningOrdinal, editable, cardSide: presentedCard.cardSide,
+        exercise: promptOnly ? { prompt: promptOnly.prompt } : presentedCard.exercise,
         query: "", scope: "", searchCategory: "headwords" as const, libraryScope: {dictionaryIds:null},
         cardTypeId: presentedCard.cardTypeId,
-        presentationIdentity: presentedCard.onOpenExclusion
-          ? JSON.stringify([presentedCard.sessionId, currentPresentationIdentity]) : undefined,
+        presentationIdentity: presentedCard.presentationIdentity ?? (presentedCard.onOpenExclusion
+          ? JSON.stringify([presentedCard.sessionId, currentPresentationIdentity]) : undefined),
         onOpenExclusion: presentedCard.onOpenExclusion ? () => {
           if (presentedTrainingCardRef.current === presentedCard && !navigationBlocked && !navigationGuardBlocked) {
             presentedCard.onOpenExclusion?.();
@@ -2433,7 +2446,7 @@ function TrainingScreenContent({
         } : undefined,
         onEditPersonal: editable ? () => {
           if (navigationBlocked || navigationGuardBlocked) return;
-          setHistoryMeaningIntent({ownerId:user.id,key:crypto.randomUUID(),entryId:trainingEntry.entryId,headword:word,contentLanguageCode:languageCode,editPersonal:true});
+          setHistoryMeaningIntent({ownerId:user.id,key:crypto.randomUUID(),entryId:trainingEntry.entryId,headword:presentedCard.group.header.text,contentLanguageCode:languageCode,editPersonal:true});
           onRequestDestination("library");
         } : undefined,
       };
@@ -2490,6 +2503,7 @@ function TrainingScreenContent({
         }
       },
     }}>
+    <TrainingGradeDeliveryNotice key={user.id} userId={user.id} language={onboardingLang} />
     <AppFrame
       assistantOpen={assistantOpen}
       trainingAssistant={destination === "training" && Boolean(sessionChrome || specializedSessionId)}

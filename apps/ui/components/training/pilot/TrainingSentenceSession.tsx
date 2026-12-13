@@ -109,7 +109,14 @@ export function TrainingSentenceSession(props: Props) {
   const sessionPresentation = { kind: "planned" as const, position: Math.min(completed, session.requestedTotal), total: session.requestedTotal, fraction: session.requestedTotal ? Math.min(completed / session.requestedTotal, 1) : 0 };
   const noteMaterial=useEntryNoteMaterial({userId,entryId:content?.entry.entryId,scope:JSON.stringify([session.sessionId,session.runGeneration,candidate?.targetId]),active:props.presentationActive!==false&&content?.entry.noteMaterial!==undefined,busy:loading||submitting});
   const presentation = content ? buildSentenceCardPresentation({ content:{...content,entry:{...content.entry,noteMaterial}}, interfaceLanguage, translationTargetLanguageCode, repeatCount: candidate?.state?.seenCount ?? 0 }) : null;
-  usePresentedTrainingCard(props.presentationActive !== false && !loading && !terminal && candidate && currentCard.ready && content && presentation ? { userId, group: content.group, entry: content.entry, sessionId: session.sessionId, exercise:{prompt:presentation.prompt.text,answer:content.sentence.text}, cardSide: revealed ? "back" : "front", currentCard: currentCard.context } : null, props.onCurrentCardContextChange);
+  usePresentedTrainingCard(props.presentationActive !== false && !runtime.superseded && !loading && !terminal &&
+    candidate && currentCard.displayReady && content && presentation ? {
+    userId, group: content.group, entry: content.entry, sessionId: session.sessionId,
+    presentationIdentity: JSON.stringify([session.sessionId, session.runGeneration, candidate.targetId, candidate.direction]),
+    pendingMeaning: !currentCard.ready,
+    exercise: { prompt: presentation.prompt.text, answer: content.sentence.text },
+    cardSide: revealed ? "back" : "front", currentCard: currentCard.context,
+  } : null, props.onCurrentCardContextChange);
   const playAudio = useTrainingAudioPlayback({
     identity: JSON.stringify([userId, session.sessionId, session.runGeneration, candidate?.targetId, currentCard.context?.permitId]),
     active: props.presentationActive !== false && !runtime.superseded,

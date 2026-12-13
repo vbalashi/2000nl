@@ -37,11 +37,14 @@ test("a recovery error is localized again when the interface changes, without sh
 
 test.each(interfaceLanguages.map(({code}) => code))("connection permissions and errors use the %s interface catalog, not server English labels",async language=>{
  setOnboardingLanguage(language);const copy=getInterfaceCatalog(language).features.connect;
- window.history.replaceState({},"","/connect/authorize?response_type=code&client_id=demo&redirect_uri=https%3A%2F%2Fexample.invalid%2Fcallback&scope=platform%3Aread&code_challenge=synthetic");
+ window.history.replaceState({},"","/connect/authorize?response_type=code&client_id=demo&redirect_uri=https%3A%2F%2Fexample.invalid%2Fcallback&scope=platform%3Aread&code_challenge=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG");
  const fetch=vi.fn().mockResolvedValueOnce({ok:true,json:async()=>({clientId:"demo",displayName:"Demo app",clientType:"browser",redirectUri:"https://example.invalid/callback",scopes:[{id:"platform:read",label:"RAW_SERVER_ENGLISH"}],requiresPkce:true})}).mockResolvedValueOnce({ok:false,json:async()=>({error:"synthetic-failure"})});
  vi.stubGlobal("fetch",fetch);render(<ConnectAuthorizePage/>);
  expect(await screen.findByRole("heading",{name:copy.title.replace("{name}","Demo app")})).toBeInTheDocument();
- expect(screen.getByText(copy.scopes["platform:read"])).toBeInTheDocument();expect(screen.queryByText("RAW_SERVER_ENGLISH")).not.toBeInTheDocument();
- fireEvent.click(screen.getByRole("button",{name:copy.approve}));expect(await screen.findByText(copy.errors.failed)).toBeInTheDocument();
+ expect(screen.getByText(copy.permissions.dictionary)).toBeInTheDocument();
+ expect(screen.getByText(copy.permissions.dictionaryDetail)).toBeInTheDocument();
+ expect(screen.queryByText("platform:read")).not.toBeInTheDocument();
+ expect(screen.queryByText("RAW_SERVER_ENGLISH")).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:copy.approve.replace("{name}","Demo app")}));expect(await screen.findByText(copy.errors.failed)).toBeInTheDocument();
  await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(2));
 });

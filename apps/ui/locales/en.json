@@ -1700,7 +1700,9 @@
       "saveChanges": "Save changes",
       "calculating": "Calculating…",
       "calculate": "Calculate training",
-      "languageMaterialError": "Could not load the material for this language."
+      "languageMaterialError": "Could not load the material for this language.",
+      "gradePending": "Your previous rating is still being saved. Try starting again in a moment.",
+      "gradeRejected": "A previous rating could not be saved. It will not count towards your progress."
     },
     "trainingCompletion": {
       "title": "Session complete",
@@ -1984,11 +1986,11 @@
     },
     "connect": {
       "brand": "2000NL Connect",
-      "title": "Connect {name}",
+      "title": "Connect {name}?",
       "request": "{name} wants access to your 2000NL account.",
       "loading": "Loading…",
-      "cancel": "Cancel",
-      "approve": "Connect",
+      "cancel": "Don’t connect",
+      "approve": "Connect {name}",
       "connecting": "Connecting…",
       "unknownScope": "Additional permission",
       "errors": {
@@ -2002,6 +2004,14 @@
         "platform:read": "Read your 2000NL dictionary and learning state",
         "platform:write": "Update your 2000NL learning progress",
         "offline_access": "Stay connected after closing the browser"
+      },
+      "permissions": {
+        "dictionary": "Dictionary and progress",
+        "dictionaryDetail": "Read your dictionary and learning data.",
+        "learning": "Learning updates",
+        "audioFilmsLearningDetail": "Add words to practice and record review results.",
+        "persistent": "Access between visits",
+        "persistentDetail": "The connection stays active after you close the browser."
       }
     },
     "overrideNotices": {

@@ -61,6 +61,19 @@ issue_url, test_evidence}`; decision events use
 `evidence_added` uses `{label, result, url?}`; and `link_added` uses
 `{label, url}`.
 
+## Conversation retries
+
+`POST /api/admin/support-requests/:id/runs` binds the idempotency key to the
+request, verified owner and space-trimmed message. An exact retry returns the
+original run with HTTP 202. Changing the owner or message returns HTTP 409
+with `idempotency_conflict` and creates no conversation or audit row.
+
+The editor allows 4,000 UTF-16 code units. The endpoint accepts up to 24 KiB
+of serialized JSON to accommodate escapes. The database allows 4,000 characters
+for owner messages and 12,000 for agent replies. Only conversation events
+with exactly `run_id` and `text` can exceed 16,000 bytes. Their byte budgets
+include the UUID, JSON framing and up to six bytes per escaped character.
+
 ## Mutations
 
 `PATCH /api/admin/support-requests/:id` remains same-origin and owner-authorized.

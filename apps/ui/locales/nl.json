@@ -1700,7 +1700,9 @@
       "saveChanges": "Wijzigingen opslaan",
       "calculating": "Berekenen…",
       "calculate": "Training berekenen",
-      "languageMaterialError": "Het materiaal voor deze taal kon niet worden geladen."
+      "languageMaterialError": "Het materiaal voor deze taal kon niet worden geladen.",
+      "gradePending": "Je vorige beoordeling wordt nog opgeslagen. Probeer zo meteen opnieuw te starten.",
+      "gradeRejected": "Je vorige beoordeling kon niet worden opgeslagen en telt niet mee voor je voortgang."
     },
     "trainingCompletion": {
       "title": "Sessie voltooid",
@@ -1984,11 +1986,11 @@
     },
     "connect": {
       "brand": "2000NL Connect",
-      "title": "{name} verbinden",
+      "title": "{name} koppelen?",
       "request": "{name} vraagt toegang tot je 2000NL-account.",
       "loading": "Laden…",
-      "cancel": "Annuleren",
-      "approve": "Verbinden",
+      "cancel": "Niet koppelen",
+      "approve": "{name} koppelen",
       "connecting": "Verbinden…",
       "unknownScope": "Aanvullende toestemming",
       "errors": {
@@ -2002,6 +2004,14 @@
         "platform:read": "Je 2000NL-woordenboek en leergegevens lezen",
         "platform:write": "Je leervoortgang in 2000NL bijwerken",
         "offline_access": "Verbonden blijven nadat je de browser sluit"
+      },
+      "permissions": {
+        "dictionary": "Woordenboek en voortgang",
+        "dictionaryDetail": "Je woordenboek en leergegevens lezen.",
+        "learning": "Leervoortgang bijwerken",
+        "audioFilmsLearningDetail": "Woorden toevoegen om te oefenen en resultaten van herhalingen vastleggen.",
+        "persistent": "Toegang tussen bezoeken",
+        "persistentDetail": "De koppeling blijft actief nadat je de browser sluit."
       }
     },
     "overrideNotices": {

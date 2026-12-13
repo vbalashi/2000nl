@@ -47,6 +47,7 @@ test("ordinary Start correlates scope, session and first visible card without an
   expect(events.filter((event) => event.stage === "transition.total")).toHaveLength(1);
   expect(events.some((event) => event.stage.startsWith("review."))).toBe(false);
   expect(fixture.requests.sessionStarts).toHaveLength(1);
+  expect(fixture.requests.sessionStarts[0]).toMatchObject({ p_expected_run_generation: 0 });
 });
 
 test("leaving Training during Start cancels visibility timing without cancelling the session", async ({ page }) => {

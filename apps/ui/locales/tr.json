@@ -1700,7 +1700,9 @@
       "calculate": "Alıştırmayı hesapla",
       "languageMaterialError": "Bu dilin materyali yüklenemedi.",
       "chooseDictionaryOrCollection": "Bir sözlük veya koleksiyon seç",
-      "cardLookupFailed": "Bir kart seçildi ancak içeriği yüklenemedi."
+      "cardLookupFailed": "Bir kart seçildi ancak içeriği yüklenemedi.",
+      "gradePending": "Önceki değerlendirmen kaydediliyor. Biraz sonra tekrar başlatmayı dene.",
+      "gradeRejected": "Önceki değerlendirmen kaydedilemedi. İlerlemene dahil edilmeyecek."
     },
     "trainingCompletion": {
       "title": "Oturum tamamlandı",
@@ -1984,11 +1986,11 @@
     },
     "connect": {
       "brand": "2000NL Connect",
-      "title": "{name} uygulamasını bağla",
+      "title": "{name} bağlansın mı?",
       "request": "{name}, 2000NL hesabınıza erişmek istiyor.",
       "loading": "Yükleniyor…",
-      "cancel": "İptal",
-      "approve": "Bağla",
+      "cancel": "Bağlama",
+      "approve": "{name} uygulamasını bağla",
       "connecting": "Bağlanıyor…",
       "unknownScope": "Ek izin",
       "errors": {
@@ -2002,6 +2004,14 @@
         "platform:read": "2000NL sözlüğünüzü ve öğrenme durumunuzu okuma",
         "platform:write": "2000NL öğrenme ilerlemenizi güncelleme",
         "offline_access": "Tarayıcı kapandıktan sonra da bağlı kalma"
+      },
+      "permissions": {
+        "dictionary": "Sözlük ve ilerleme",
+        "dictionaryDetail": "Sözlüğünü ve öğrenme verilerini okuma.",
+        "learning": "Öğrenme ilerlemesini güncelleme",
+        "audioFilmsLearningDetail": "Çalışma listene kelime ekleme ve tekrar sonuçlarını kaydetme.",
+        "persistent": "Ziyaretler arasında erişim",
+        "persistentDetail": "Tarayıcıyı kapattıktan sonra bağlantı devam eder."
       }
     },
     "overrideNotices": {

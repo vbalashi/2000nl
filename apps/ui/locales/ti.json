@@ -1700,7 +1700,9 @@
       "calculate": "ብዝሒ ካርድታት ልምምድ ሕሰብ",
       "languageMaterialError": "ናይዚ ቋንቋ ትሕዝቶ ክጽዓን ኣይከኣለን።",
       "chooseDictionaryOrCollection": "መዝገበ ቃላት ወይ እኩብ ምረጽ",
-      "cardLookupFailed": "ሓደ ካርድ ተመሪጹ፣ ትሕዝቶኡ ግን ክጽዓን ኣይከኣለን።"
+      "cardLookupFailed": "ሓደ ካርድ ተመሪጹ፣ ትሕዝቶኡ ግን ክጽዓን ኣይከኣለን።",
+      "gradePending": "ዝሓለፈ ገምጋምካ ይዕቀብ ኣሎ። ድሕሪ ቁሩብ እንደገና ክትጅምር ፈትን።",
+      "gradeRejected": "ዝሓለፈ ገምጋምካ ክዕቀብ ኣይከኣለን። ኣብ ምዕባለኻ ኣይቁጸርን።"
     },
     "trainingCompletion": {
       "title": "ክፍለ ልምምድ ተዛዚሙ",
@@ -1984,11 +1986,11 @@
     },
     "connect": {
       "brand": "2000NL Connect",
-      "title": "{name} ኣራኽብ",
+      "title": "{name} ክተራኽብ ትደሊ ዲኻ፧",
       "request": "{name} ናብ ናትካ ሕሳብ 2000NL ኪኣቱ ፍቓድ ይሓትት ኣሎ።",
       "loading": "ይጽዓን ኣሎ…",
-      "cancel": "ሰርዝ",
-      "approve": "ኣራኽብ",
+      "cancel": "ኣይተራኽብ",
+      "approve": "{name} ኣራኽብ",
       "connecting": "ይራኸብ ኣሎ…",
       "unknownScope": "ተወሳኺ ፍቓድ",
       "errors": {
@@ -2002,6 +2004,14 @@
         "platform:read": "መዝገበ ቃላት 2000NLን ኩነታት ትምህርትኻን ኣንብብ",
         "platform:write": "ምዕባለ ትምህርትኻ ኣብ 2000NL ኣሐድስ",
         "offline_access": "መርበብ መርኣዪ ድሕሪ ምዕጻው እውን ተራኺብካ ጽናሕ"
+      },
+      "permissions": {
+        "dictionary": "መዝገበ ቃላትን ምዕባለን",
+        "dictionaryDetail": "መዝገበ ቃላትካን ሓበሬታ ትምህርትኻን ምንባብ።",
+        "learning": "ምዕባለ ትምህርቲ ምሕዳስ",
+        "audioFilmsLearningDetail": "ቃላት ንልምምድ ምውሳኽን ውጽኢት ድግግሞሽ ምምዝጋብን።",
+        "persistent": "ኣብ መንጎ ምብጻሓት ምብጻሕ",
+        "persistentDetail": "መርበብ መርኣዪ ድሕሪ ምዕጻው እውን እቲ ምትእስሳር ይቕጽል።"
       }
     },
     "overrideNotices": {

@@ -1,15 +1,21 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   deliverPendingTrainingGrade,
+  unreadGradeRejection,
+  dismissGradeRejection,
   hasPendingTrainingGrade,
   persistTrainingGrade,
   readPendingTrainingGrade,
   readSettledTrainingGrade,
+  startTrainingGradeDelivery,
+  withTrainingGradeStartBarrier,
   type PendingTrainingGrade,
 } from "@/lib/training/trainingGradeOutbox";
 
-const { submit, promote, ActionError } = vi.hoisted(() => ({
+const { submit, submitIdiom, submitTranslation, promote, ActionError } = vi.hoisted(() => ({
   submit: vi.fn(),
+  submitIdiom: vi.fn(),
+  submitTranslation: vi.fn(),
   promote: vi.fn(),
   ActionError: class extends Error {
     constructor(message: string, readonly status: number) { super(message); }
@@ -20,6 +26,8 @@ vi.mock("@/lib/platform/platformV2TrainingActionClient", () => ({
   submitQueuedPlatformV2TrainingAction: submit,
 }));
 vi.mock("@/lib/platform/trainingCurrentCardClient", () => ({ promoteNextTrainingCard: promote }));
+vi.mock("@/lib/platform/platformV2IdiomExerciseClient", () => ({ submitIdiomExerciseAction: submitIdiom }));
+vi.mock("@/lib/platform/platformV2TranslationExerciseClient", () => ({ submitTranslationExerciseAction: submitTranslation }));
 
 const grade = {
   transitionId: "transition-1",
@@ -41,14 +49,26 @@ const second: PendingTrainingGrade = {
   request: { ...grade.request, clientEventId: "event-2", target: { ...grade.request.target, entryId: "entry-2" } },
 };
 
+const idiomGrade = {
+  transitionId: "idiom-rating",
+  request: {
+    actionId: "review-exercise", trainingSessionId: "idiom-run", clientEventId: "idiom-event",
+    target: { kind: "training-exercise", family: "idiom", direction: "direct", targetId: "idiom", stateRevision: "untracked" },
+    reviewResult: "success",
+  },
+} satisfies PendingTrainingGrade;
+
 beforeEach(() => {
-  const held = new Set<string>();
+  const held = new Map<string, Promise<void>>();
   vi.stubGlobal("navigator", {
     locks: { request: async (key: string, ...args: unknown[]) => {
       const callback = args.at(-1) as (lock: object | null) => Promise<unknown>;
-      if (held.has(key)) return callback(null);
-      held.add(key);
-      try { return await callback({}); } finally { held.delete(key); }
+      const options = args.length === 2 ? args[0] as LockOptions : {};
+      if (options.ifAvailable && held.has(key)) return callback(null);
+      while (held.has(key)) await held.get(key);
+      let release!: () => void;
+      held.set(key, new Promise(resolve => { release = resolve; }));
+      try { return await callback({}); } finally { held.delete(key); release(); }
     } },
   });
   promote.mockResolvedValue({});
@@ -57,9 +77,57 @@ beforeEach(() => {
 afterEach(() => {
   window.localStorage.clear();
   submit.mockReset();
+  submitIdiom.mockReset();
+  submitTranslation.mockReset();
   promote.mockReset();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+test("the account reports a terminal rejection from a background reconnect", async () => {
+  const notify = vi.fn();
+  const stop = startTrainingGradeDelivery("learner", notify);
+  try {
+    submitIdiom.mockRejectedValueOnce(new TypeError("disconnected"))
+      .mockRejectedValueOnce(new ActionError("training_session_superseded", 409));
+    await persistTrainingGrade("learner", idiomGrade);
+    await deliverPendingTrainingGrade("learner", vi.fn(), "idiom");
+    expect(readPendingTrainingGrade("learner", "idiom")).toEqual(idiomGrade);
+
+    window.dispatchEvent(new Event("online"));
+    await vi.waitFor(() => expect(notify).toHaveBeenCalledExactlyOnceWith({
+      kind: "rejected", grade: idiomGrade, code: "training_session_superseded",
+    }));
+    expect(submitIdiom.mock.calls).toEqual([[idiomGrade.request, "learner"], [idiomGrade.request, "learner"]]);
+    expect(readPendingTrainingGrade("learner", "idiom")).toBeNull();
+  } finally {
+    stop();
+  }
+});
+
+test("replacement in another family waits for the former run's grade and blocks while offline", async () => {
+  const startTranslation = vi.fn().mockResolvedValue("translation-run");
+  await persistTrainingGrade("learner", idiomGrade);
+  submitIdiom.mockRejectedValueOnce(new TypeError("offline"));
+  const replace = () => withTrainingGradeStartBarrier("learner", () => true, startTranslation);
+  await expect(replace()).resolves.toEqual({ kind: "blocked" });
+  expect(startTranslation).not.toHaveBeenCalled();
+  expect(readPendingTrainingGrade("learner", "idiom")).toEqual(idiomGrade);
+
+  let accept!: () => void;
+  submitIdiom.mockReturnValueOnce(new Promise<void>(resolve => { accept = resolve; }));
+  const delivery = deliverPendingTrainingGrade("learner", vi.fn(), "idiom");
+  await vi.waitFor(() => expect(submitIdiom).toHaveBeenCalledTimes(2));
+  const replacing = replace();
+  await expect(persistTrainingGrade("learner", grade)).resolves.toBe("occupied");
+  expect(startTranslation).not.toHaveBeenCalled();
+
+  accept();
+  await delivery;
+  await expect(replacing).resolves.toEqual({ kind: "started", value: "translation-run" });
+  expect(startTranslation).toHaveBeenCalledOnce();
+  expect(readPendingTrainingGrade("learner", "idiom")).toBeNull();
+  expect(submitIdiom.mock.calls).toEqual([[idiomGrade.request, "learner"], [idiomGrade.request, "learner"]]);
 });
 
 test("persists one answer before delivery and sends the identical request after a disconnect", async () => {
@@ -126,4 +194,23 @@ test("unblocks the active card when the successful receipt cannot be written", a
   await deliverPendingTrainingGrade("learner", result);
   expect(result).toHaveBeenCalledExactlyOnceWith({ kind: "accepted", grade });
   expect(readPendingTrainingGrade("learner")).toBeNull();
+});
+
+test("a rejection arriving after sign-out remains visible only to its owner until dismissed", async () => {
+  await persistTrainingGrade("learner", idiomGrade);
+  const notify = vi.fn();
+  let reject!: (reason: Error) => void;
+  submitIdiom.mockReturnValueOnce(new Promise((_, fail) => { reject = fail; }));
+  const stop = startTrainingGradeDelivery("learner", notify);
+  await vi.waitFor(() => expect(submitIdiom).toHaveBeenCalledOnce());
+  stop();
+  reject(new ActionError("training_session_superseded", 409));
+  const id = idiomGrade.request.clientEventId;
+  await vi.waitFor(() => expect(unreadGradeRejection("learner")).toBe(id));
+  expect(notify).not.toHaveBeenCalled();
+  expect(unreadGradeRejection("other")).toBeNull();
+  dismissGradeRejection("learner", "older");
+  expect(unreadGradeRejection("learner")).toBe(id);
+  dismissGradeRejection("learner", id);
+  expect(unreadGradeRejection("learner")).toBeNull();
 });

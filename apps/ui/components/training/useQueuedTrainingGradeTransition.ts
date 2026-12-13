@@ -77,29 +77,24 @@ export function useQueuedTrainingGradeTransition<Advance>({
   }, [onReceipt, sessionId]);
 
   const flush = useCallback(() => {
-    if (account.current === userId) readSettledTrainingGrade(userId, lane).forEach(settle.current);
+    if (!userId || account.current !== userId) return;
+    readSettledTrainingGrade(userId, lane).forEach(settle.current);
     if (!readPendingTrainingGrade(userId, lane)) return;
     void deliverPendingTrainingGrade(userId, result => {
       if (account.current !== userId) return;
       settle.current(result);
       if (result.kind !== "pending") refreshOutbox(value => value + 1);
-    }, lane).catch(() => undefined);
+    }, lane, { isCurrent: () => account.current === userId }).catch(() => undefined);
   }, [lane, userId]);
 
   useEffect(() => {
-    if (!enabled && !readPendingTrainingGrade(userId, lane)) return;
+    if (!userId || !enabled && !readPendingTrainingGrade(userId, lane)) return;
     flush();
-    const timer = window.setInterval(flush, 3000);
-    const unsubscribe = subscribeToTrainingGradeStorage(userId, () => {
+    return subscribeToTrainingGradeStorage(userId, () => {
+      if (account.current !== userId) return;
+      readSettledTrainingGrade(userId, lane).forEach(settle.current);
       refreshOutbox(value => value + 1);
-      flush();
     }, lane);
-    window.addEventListener("online", flush);
-    return () => {
-      window.clearInterval(timer);
-      unsubscribe();
-      window.removeEventListener("online", flush);
-    };
   }, [enabled, flush, lane, sessionId, userId]);
 
   const queue = useCallback(async ({
@@ -147,7 +142,15 @@ export function useQueuedTrainingGradeTransition<Advance>({
       } else if (isActive) {
         refreshOutbox(value => value + 1);
       }
-      flush();
+      if (isActive) {
+        flush();
+      } else if (account.current === null) {
+        // Persistence can finish after the view unmounts. Submit the saved
+        // request with its original account, without updating the old view.
+        void deliverPendingTrainingGrade(userId, () => {}, lane, {
+          isCurrent: () => account.current === null,
+        }).catch(() => undefined);
+      }
       return mayAdvance ? true : "queued";
     } finally {
       saving.current = false;

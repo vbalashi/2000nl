@@ -1700,7 +1700,9 @@
       "calculate": "Passende Karten berechnen",
       "languageMaterialError": "Das Lernmaterial für diese Sprache konnte nicht geladen werden.",
       "chooseDictionaryOrCollection": "Wähle ein Wörterbuch oder eine Sammlung",
-      "cardLookupFailed": "Eine Karte wurde ausgewählt, aber ihr Inhalt konnte nicht geladen werden."
+      "cardLookupFailed": "Eine Karte wurde ausgewählt, aber ihr Inhalt konnte nicht geladen werden.",
+      "gradePending": "Deine letzte Bewertung wird noch gespeichert. Versuche gleich noch einmal zu starten.",
+      "gradeRejected": "Deine letzte Bewertung konnte nicht gespeichert werden. Sie zählt nicht für deinen Fortschritt."
     },
     "trainingCompletion": {
       "title": "Lerneinheit abgeschlossen",
@@ -1984,11 +1986,11 @@
     },
     "connect": {
       "brand": "2000NL Connect",
-      "title": "{name} verbinden",
+      "title": "{name} verbinden?",
       "request": "{name} möchte auf dein 2000NL-Konto zugreifen.",
       "loading": "Wird geladen …",
-      "cancel": "Abbrechen",
-      "approve": "Verbinden",
+      "cancel": "Nicht verbinden",
+      "approve": "{name} verbinden",
       "connecting": "Wird verbunden …",
       "unknownScope": "Zusätzliche Berechtigung",
       "errors": {
@@ -2002,6 +2004,14 @@
         "platform:read": "Dein 2000NL-Wörterbuch und deinen Lernstand lesen",
         "platform:write": "Deinen Lernfortschritt in 2000NL aktualisieren",
         "offline_access": "Nach dem Schließen des Browsers verbunden bleiben"
+      },
+      "permissions": {
+        "dictionary": "Wörterbuch und Fortschritt",
+        "dictionaryDetail": "Dein Wörterbuch und deine Lerndaten lesen.",
+        "learning": "Lernfortschritt aktualisieren",
+        "audioFilmsLearningDetail": "Wörter zum Üben hinzufügen und Wiederholungsergebnisse speichern.",
+        "persistent": "Zugriff zwischen Besuchen",
+        "persistentDetail": "Die Verbindung bleibt bestehen, nachdem du den Browser geschlossen hast."
       }
     },
     "overrideNotices": {

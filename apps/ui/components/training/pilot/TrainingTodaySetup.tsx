@@ -452,9 +452,10 @@ export function TrainingTodaySetup({
   },[queuedLanguageStart,userId,actualTrainingLanguage,trainingLanguageLoading,startBlocked,material.status,material.currentLanguageAllowed,dictionariesLoading,lists,dictionaries,t.materialUnavailable,requestStart]);
   const startErrorCopy = startError === "training_session_start_timeout"
     ? t.startTimeout
-    : startError === "training_session_start_failed"
+    : startError === "training_session_start_failed" || startError === "training_scope_update_failed"
+      || startError === "training_session_superseded"
       ? t.startFailed
-      : null;
+      : startError === "training_grade_delivery_pending" ? t.gradePending : null;
 
   const cardFailure = startErrorCopy ?? (startError === "platform_v2_lookup_failed" ? t.cardLookupFailed
     : startError === "training_material_unavailable" ? t.materialUnavailable

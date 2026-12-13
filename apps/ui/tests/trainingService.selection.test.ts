@@ -209,7 +209,7 @@ describe("trainingService next-word selection", () => {
         dateWindow: "all",
         dictionaryScope: { mode: "selected", languageCode: "nl", dictionaryIds: ["dict-b", "dict-a"] },
       },
-    }, "b7b1a7b8-4a5e-4b9f-88a3-8b5a8c7ed001");
+    }, "b7b1a7b8-4a5e-4b9f-88a3-8b5a8c7ed001", 6);
     expect(rpc).toHaveBeenCalledWith("start_training_session", expect.objectContaining({
       p_list_id: null,
       p_training_filter: expect.objectContaining({
@@ -225,7 +225,7 @@ describe("trainingService next-word selection", () => {
       listId: null,
       cardFilter: "new",
       trainingFilter: { dateWindow: "all", dictionaryScope: { mode: "all", languageCode: "nl" } },
-    }, "b7b1a7b8-4a5e-4b9f-88a3-8b5a8c7ed001"))
+    }, "b7b1a7b8-4a5e-4b9f-88a3-8b5a8c7ed001", 6))
       .rejects.toThrow("training_material_unavailable");
   });
 
@@ -241,7 +241,7 @@ describe("trainingService next-word selection", () => {
       listId: null,
       cardFilter: "new",
       trainingFilter: { dateWindow: "all" },
-    }, "b7b1a7b8-4a5e-4b9f-88a3-8b5a8c7ed001"))
+    }, "b7b1a7b8-4a5e-4b9f-88a3-8b5a8c7ed001", 6))
       .rejects.toThrow("training_session_start_timeout");
   });
 
@@ -255,7 +255,7 @@ describe("trainingService next-word selection", () => {
       listId: null,
       cardFilter: "new",
       trainingFilter: { dateWindow: "all" },
-    }, "b7b1a7b8-4a5e-4b9f-88a3-8b5a8c7ed001"))
+    }, "b7b1a7b8-4a5e-4b9f-88a3-8b5a8c7ed001", 6))
       .rejects.toThrow("training_session_start_failed");
   });
 
@@ -287,7 +287,7 @@ describe("trainingService next-word selection", () => {
           partOfSpeech: ["ww"],
           nounArticles: ["de"],
         },
-      }, "b7b1a7b8-4a5e-4b9f-88a3-8b5a8c7ed001"),
+      }, "b7b1a7b8-4a5e-4b9f-88a3-8b5a8c7ed001", 6),
     ).resolves.toEqual({
       sessionId: "b7b1a7b8-4a5e-4b9f-88a3-8b5a8c7ed88d",
       runStatus: "active",
@@ -313,6 +313,7 @@ describe("trainingService next-word selection", () => {
       },
       p_session_size: "5",
       p_request_id: "b7b1a7b8-4a5e-4b9f-88a3-8b5a8c7ed001",
+      p_expected_run_generation: 6,
     });
   });
 

@@ -126,7 +126,12 @@ includes an in-flight grade cannot make its later receipt increment progress twi
 - `useTrainingPilotController` owns Start/Continue intents. Its operation flows
   through `useCommitTrainingPilotDraft`, which dispatches the family request and
   then uses one binding/plan/selection path. Closing or superseding an intent
-  prevents a late result opening a run. Failed-start retries retain request IDs.
+  prevents a late result opening a run. A new Start reads the account's active
+  run generation before dispatch. A retry of an uncertain Start keeps the
+  request ID and expected generation. Under the account lock, the database
+  resolves an existing receipt first and checks the expected generation for
+  a new request. A mismatch leaves the active run unchanged and allows the
+  learner to issue a fresh Start.
 - `recoverTrainingRun` reads and classifies every family's saved run with one
   verdict. Root preflight validates available language/material; the root applies
   the normalized run to selection/UI state rather than maintaining three resume
@@ -196,6 +201,20 @@ the card is now first, the run is still owned, and the bound revisions match.
 A shared card can finish with its original short reservation after access is
 revoked. A changed target returns to existing selection and replacement.
 The short-lived reservation and current permit never authorize Library reads.
+
+Delivery belongs to the signed-in account. Leaving the session keeps the
+queue active. A replacement Start checks all three queues under the same
+account lock and can proceed only after every pending rating has a result.
+An unresolved rating keeps the selected setup available for retry. A final
+rejection leaves a dismissible notice for the original account. If Known won
+the race, the client refreshes the exercise. If the rating arrived first,
+replaying its event ID returns the original receipt.
+
+While an idiom or sentence is visible under a reservation, the assistant keeps
+the typed question in the composer. The learner can send it after the visible
+target becomes current. The exercise answer is omitted on the front. Revealing
+the answer preserves the presentation identity. Changing the card, screen or
+panel lifetime leaves a late editor draft available for manual opening.
 
 The browser advances at most one card past a confirmed grade. It can record a
 grade on that visible successor while the preceding grade is in flight.

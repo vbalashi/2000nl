@@ -104,7 +104,11 @@ export function TrainingIdiomSession({
   useTrainingExerciseLookahead(runtime, currentCard);
   useCardLoadDiagnostics(JSON.stringify([userId, session.sessionId, candidate?.targetId]),
     superseded || !presentationActive || terminal ? "inactive" : currentCard.failed || (error && !candidate) ? "failed" : loading || (candidate && !currentCard.ready) ? "loading" : "ready");
-  usePresentedTrainingCard(presentationActive && !superseded && !loading && !terminal && candidate && currentCard.ready && content ? { userId, group: content.group, entry: content.entry, sessionId: session.sessionId,
+  usePresentedTrainingCard(presentationActive && !superseded && !loading && !terminal &&
+    candidate && currentCard.displayReady && content ? {
+    userId, group: content.group, entry: content.entry, sessionId: session.sessionId,
+    presentationIdentity: JSON.stringify([session.sessionId, session.runGeneration, candidate.targetId, candidate.direction]),
+    pendingMeaning: !currentCard.ready,
     exercise: candidate.direction === "direct" ? {prompt:content.expression.text,answer:content.explanation.text}
       : {prompt:content.explanation.text,answer:content.expression.text}, cardSide: revealed ? "back" : "front", currentCard: currentCard.context } : null, onCurrentCardContextChange);
   React.useLayoutEffect(()=>{currentReadRef.current = currentCard.context && candidate ? {targetId:candidate.targetId,context:currentCard.context} : null;},[candidate,currentCard.context]);

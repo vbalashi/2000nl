@@ -116,6 +116,11 @@ const restHandler = async (route: any) => {
     return;
   }
 
+  if (pathname.endsWith("/rpc/read_training_start_generation")) {
+    await route.fulfill({ json: 0 });
+    return;
+  }
+
   if (pathname.endsWith("/rpc/start_training_session")) {
     await route.fulfill({
       status: 200,

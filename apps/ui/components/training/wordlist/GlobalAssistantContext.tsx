@@ -14,7 +14,7 @@ export type AssistantMeaning = {
   ordinal: number | null;
   editable?: boolean;
   examples?: string[];
-  exercise?: {prompt:string; answer:string};
+  exercise?: {prompt:string; answer?:string};
   cardSide?: "front" | "back";
   cardTypeId?: string | null;
   presentationIdentity?: string;

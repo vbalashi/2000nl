@@ -8,10 +8,11 @@ import { isTrainingSetupPaused } from "@/lib/training/setups/availability";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   fetchTrainingScenarios,
+  readTrainingStartGeneration,
   startTrainingSession,
   updateActiveTrainingScope,
 } from "@/lib/trainingService";
-import type { TrainingSession } from "@/lib/trainingService";
+import type { TrainingSession, TrainingSessionPlanScope } from "@/lib/trainingService";
 import type {
   CardFilter,
   DetailedStats,
@@ -45,6 +46,8 @@ import {
   measureTrainingTransitionStage,
 } from "@/lib/training/trainingTransitionTiming";
 import { deriveTrainingPilotSetupStatus } from "@/lib/training/trainingReadiness";
+import { withTrainingGradeStartBarrier } from "@/lib/training/trainingGradeOutbox";
+import { forwardAbortSignal, withPlatformRequestTimeout } from "@/lib/platform/platformFetchWithTimeout";
 import {
   isTrainingLoadFailure,
   type LoadNextTrainingTurnResult,
@@ -148,7 +151,11 @@ export function useCommitTrainingPilotDraft({
   onStarting,
 }: CommitPilotDraftParams) {
   const operations=useTrainingOperationScope(JSON.stringify([userId,languageCode]));
-  const startRequestRef = useRef<{ key: string; requestId: string } | null>(
+  const startRequestRef = useRef<{
+    key: string;
+    requestId: string;
+    expectedRunGeneration: number;
+  } | null>(
     null,
   );
   return useCallback(
@@ -216,81 +223,146 @@ export function useCommitTrainingPilotDraft({
         ...(dictionaryScope ? { dictionaryScope } : {}),
       };
 
-      onStarting?.();
-      const commitScope = () => updateActiveTrainingScope({
-        userId,
-        languageCode,
-        listId: scope.listId,
-        listType: scope.listType,
-        // Idiom exercises own a separate server queue. Keep the persisted
-        // ordinary scope valid while the draft carries the family boundary.
-        activeScenario: draft.family === "meaning" ? draft.scenarioId : "understanding",
-        cardFilter: draft.cardFilter,
-        modesEnabled: draft.modes,
-        newReviewRatio: draft.newReviewRatio,
-      });
-      let result: Awaited<ReturnType<typeof updateActiveTrainingScope>>;
-      try {
-        result = transitionId
-          ? await measureTrainingTransitionStage(
-              transitionId, "training.scope-commit", commitScope,
-              (response) => response.error ? "error" : "ready",
-            )
-          : await commitScope();
-      } catch (error) {
-        if(!operation.isCurrent())return false;
-        finishStart("scope-error");
-        throw error;
-      }
-      if(!operation.isCurrent())return false;
-      if (result.error) {
-        reportError("training_scope_update_failed");
-        finishStart("scope-error");
-        return false;
-      }
-
-      const startKey = JSON.stringify({
-        scope,
-        family: draft.family ?? "meaning",
-        modes: draft.modes,
-        cardFilter: draft.cardFilter,
-        newReviewRatio: draft.newReviewRatio,
-        focusFilter,
-        sessionSize: draft.sessionSize,
-      });
-      if (startRequestRef.current?.key !== startKey) {
-        startRequestRef.current = {
-          key: startKey,
-          requestId: crypto.randomUUID(),
-        };
-      }
       const ordinary=draft.family!=="idiom"&&draft.family!=="sentence";
       if(draft.family==="idiom"&&!startIdiomSession){reportError("training_idiom_unavailable");return false;}
       if(draft.family==="sentence"&&!startTranslationSession){reportError("training_sentences_unavailable");return false;}
-      let session:TrainingPilotSession|null;
-      try{
-        const start=()=>draft.family==="idiom" ? startIdiomSession!({
-          userId,direction:draft.modes.includes("definition-to-word") ? draft.modes.includes("word-to-definition")?"mixed":"reverse":"direct",
-          sessionSize:typeof draft.sessionSize==="number"?draft.sessionSize:options?.reviewTiming==="early"&&draft.sessionSize==="all-due-today"?"all-due-today":10,
-          requestId:startRequestRef.current!.requestId,listId:scope.listId,listType:scope.listType??"curated",cardFilter:draft.cardFilter,trainingFilter:focusFilter,newReviewRatio:draft.newReviewRatio,
-        }) : draft.family==="sentence" ? startTranslationSession!({
-          userId,sessionSize:typeof draft.sessionSize==="number"?draft.sessionSize:10,requestId:startRequestRef.current!.requestId,
-          listId:scope.listId,listType:scope.listType??"curated",cardFilter:draft.cardFilter,trainingFilter:focusFilter,newReviewRatio:draft.newReviewRatio,
-        }) : startTrainingSession(userId,draft.family==="word-in-context"?["definition-to-word"]:draft.modes,{
-          listId:scope.listId,listType:scope.listType??undefined,cardFilter:draft.cardFilter,newReviewRatio:draft.newReviewRatio,
-          trainingFilter:draft.family==="word-in-context"?{...focusFilter,presentationMode:"word-in-context"}:focusFilter,sessionSize:draft.sessionSize,
-        },startRequestRef.current!.requestId);
-        session=transitionId ? await measureTrainingTransitionStage(transitionId,"training.session-start",start,
-          started=>!started?"unavailable":started.runStatus==="superseded"?"superseded":started.plannedTotal===0?"empty":"ready") : await start();
-      }catch(error){
-        if(!operation.isCurrent())return false;
-        finishStart("session-error");
-        if(error instanceof Error&&error.message==="training_material_unavailable"){reportError(error.message);return false;}
-        if(!ordinary){reportError(draft.family==="idiom"?"training_idiom_start_failed":"training_sentences_start_failed");return false;}
-        if(error instanceof Error&&(error.message==="training_session_start_timeout"||error.message==="training_session_start_failed")){reportError(error.message);return false;}
-        throw error;
+      const replacement = await withTrainingGradeStartBarrier(userId, operation.isCurrent, async lockHeld => {
+        onStarting?.();
+        const runRequest = async <T>(send: (signal?: AbortSignal) => Promise<T>, abortOnExit: boolean) => {
+          if (!lockHeld) return send();
+          // A dispatched Start may already have changed the active run. Keep
+          // the lock through its bounded attempt even if its view closes.
+          if (!abortOnExit) return withPlatformRequestTimeout(send);
+          const cancellation = new AbortController();
+          const detachStart = forwardAbortSignal(operation.signal, cancellation);
+          const detachParent = forwardAbortSignal(parentOperation?.signal, cancellation);
+          try {
+            return await withPlatformRequestTimeout(send, cancellation.signal);
+          } finally {
+            detachParent();
+            detachStart();
+          }
+        };
+        const saveScope = (signal?: AbortSignal) => updateActiveTrainingScope({
+          userId,
+          languageCode,
+          listId: scope.listId,
+          listType: scope.listType,
+          // Idiom exercises own a separate server queue. Keep the persisted
+          // ordinary scope valid while the draft carries the family boundary.
+          activeScenario: draft.family === "meaning" ? draft.scenarioId : "understanding",
+          cardFilter: draft.cardFilter,
+          modesEnabled: draft.modes,
+          newReviewRatio: draft.newReviewRatio,
+          ...(signal ? { signal } : {}),
+        });
+        const commitScope = () => runRequest(saveScope, true);
+        let result: Awaited<ReturnType<typeof updateActiveTrainingScope>>;
+        try {
+          result = transitionId
+            ? await measureTrainingTransitionStage(
+                transitionId, "training.scope-commit", commitScope,
+                (response) => response.error ? "error" : "ready",
+              )
+            : await commitScope();
+        } catch (error) {
+          if(!operation.isCurrent())return undefined;
+          finishStart("scope-error");
+          if (error instanceof Error && error.message === "platform_request_timeout") {
+            reportError("training_scope_update_failed");
+            return undefined;
+          }
+          throw error;
+        }
+        if(!operation.isCurrent())return undefined;
+        if (result.error) {
+          reportError("training_scope_update_failed");
+          finishStart("scope-error");
+          return undefined;
+        }
+
+        const startKey = JSON.stringify({
+          userId,
+          languageCode,
+          scope,
+          family: draft.family ?? "meaning",
+          modes: draft.modes,
+          cardFilter: draft.cardFilter,
+          newReviewRatio: draft.newReviewRatio,
+          focusFilter,
+          sessionSize: draft.sessionSize,
+        });
+        try {
+          if (startRequestRef.current?.key !== startKey) {
+            const expectedRunGeneration = await runRequest(
+              signal => readTrainingStartGeneration(userId, signal), true,
+            );
+            if (!operation.isCurrent()) return undefined;
+            startRequestRef.current = {
+              key: startKey,
+              requestId: crypto.randomUUID(),
+              expectedRunGeneration,
+            };
+          }
+          const { requestId, expectedRunGeneration } = startRequestRef.current;
+          const sendStart = (signal?: AbortSignal): Promise<TrainingPilotSession | null> => {
+            const exerciseScope: Omit<StartPlatformV2IdiomTrainingSessionInput, "direction" | "sessionSize"> = {
+              userId, requestId, expectedRunGeneration, listId: scope.listId, listType: scope.listType ?? "curated",
+              cardFilter: draft.cardFilter, trainingFilter: focusFilter, newReviewRatio: draft.newReviewRatio,
+              ...(signal ? { signal } : {}),
+            };
+            if (draft.family === "idiom") return startIdiomSession!({
+              ...exerciseScope,
+              direction: draft.modes.includes("definition-to-word") ? draft.modes.includes("word-to-definition") ? "mixed" : "reverse" : "direct",
+              sessionSize: typeof draft.sessionSize === "number" ? draft.sessionSize
+                : options?.reviewTiming === "early" && draft.sessionSize === "all-due-today" ? "all-due-today" : 10,
+            });
+            if (draft.family === "sentence") return startTranslationSession!({
+              ...exerciseScope,
+              sessionSize: typeof draft.sessionSize === "number" ? draft.sessionSize : 10,
+            });
+            const modes: TrainingMode[] = draft.family === "word-in-context" ? ["definition-to-word"] : draft.modes;
+            const selection: TrainingSessionPlanScope = {
+              listId: scope.listId, listType: scope.listType ?? undefined,
+              cardFilter: draft.cardFilter, newReviewRatio: draft.newReviewRatio,
+              trainingFilter: draft.family === "word-in-context" ? { ...focusFilter, presentationMode: "word-in-context" } : focusFilter,
+              sessionSize: draft.sessionSize,
+            };
+            return startTrainingSession(
+              userId, modes, selection, requestId, expectedRunGeneration, signal,
+            );
+          };
+          const start = () => runRequest(sendStart, false);
+          return transitionId ? await measureTrainingTransitionStage(transitionId,"training.session-start",start,
+            started=>!started?"unavailable":started.runStatus==="superseded"?"superseded":started.plannedTotal===0?"empty":"ready") : await start();
+        }catch(error){
+          if(!operation.isCurrent())return undefined;
+          if (typeof error === "object" && error !== null && "message" in error &&
+              error.message === "training_session_superseded") {
+            startRequestRef.current = null;
+            reportError("training_session_superseded");
+            finishStart("session-superseded");
+            return undefined;
+          }
+          finishStart("session-error");
+          if(error instanceof Error&&error.message==="training_material_unavailable"){reportError(error.message);return undefined;}
+          if (error instanceof Error && error.message === "platform_request_timeout") {
+            reportError("training_session_start_timeout");
+            return undefined;
+          }
+          if(!ordinary){reportError(draft.family==="idiom"?"training_idiom_start_failed":"training_sentences_start_failed");return undefined;}
+          if(error instanceof Error&&(error.message==="training_session_start_timeout"||error.message==="training_session_start_failed")){reportError(error.message);return undefined;}
+          throw error;
+        }
+      });
+      if (!operation.isCurrent() || replacement.kind === "cancelled") return false;
+      if (replacement.kind === "blocked") {
+        finishStart("grade-delivery-pending");
+        reportError("training_grade_delivery_pending");
+        return false;
       }
-      if(!operation.isCurrent())return false;
+      const session = replacement.value;
+      if (session === undefined) return false;
       if (!session) {
         reportError("training_plan_unavailable");
         finishStart("session-unavailable");

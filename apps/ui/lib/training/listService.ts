@@ -347,8 +347,9 @@ export async function updateActiveTrainingScope(params: {
   cardFilter?: CardFilter | null;
   modesEnabled?: string[] | null;
   newReviewRatio?: number | null;
+  signal?: AbortSignal;
 }): Promise<{ scope: ActiveTrainingScope | null; error: any }> {
-  const { data, error } = await supabase.rpc("update_active_training_scope", {
+  const request = supabase.rpc("update_active_training_scope", {
     p_user_id: params.userId,
     p_language_code: params.languageCode,
     p_list_id: params.listId,
@@ -358,6 +359,7 @@ export async function updateActiveTrainingScope(params: {
     p_modes_enabled: params.modesEnabled ?? null,
     p_new_review_ratio: params.newReviewRatio ?? null,
   });
+  const { data, error } = await (params.signal ? request.abortSignal(params.signal) : request);
 
   if (error) {
     console.error("Error updating active training scope", error);

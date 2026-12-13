@@ -4,19 +4,24 @@ import { useCommitTrainingPilotDraft, useTrainingPilotController } from "@/compo
 import type { TrainingSetupDraft } from "@/components/training/pilot/TrainingTodaySetup";
 import { beginTrainingUserTransition, claimTrainingEntryPresentation, recordTrainingEntryRendered } from "@/lib/training/trainingTransitionTiming";
 
-const { startTrainingSession, startIdiomSession, startTranslationSession, updateActiveTrainingScope } = vi.hoisted(() => ({
+const { startTrainingSession, startIdiomSession, startTranslationSession, updateActiveTrainingScope, readTrainingStartGeneration } = vi.hoisted(() => ({
   startTrainingSession: vi.fn(),
   startIdiomSession: vi.fn(),
   startTranslationSession: vi.fn(),
   updateActiveTrainingScope: vi.fn(),
+  readTrainingStartGeneration: vi.fn().mockResolvedValue(0),
 }));
 
 vi.mock("@/lib/trainingService", () => ({
   startTrainingSession,
+  readTrainingStartGeneration,
   updateActiveTrainingScope,
 }));
 
-afterEach(() => { vi.restoreAllMocks(); });
+afterEach(() => {
+  vi.restoreAllMocks();
+  readTrainingStartGeneration.mockReset().mockResolvedValue(0);
+});
 
 function transitionEvents(dispatch: { mock: { calls: [Event][] } }) {
   return dispatch.mock.calls.flatMap(([event]) =>
@@ -160,6 +165,34 @@ test("a statement timeout stays actionable and retry keeps the server idempotenc
   await act(async () => { expect(await result.current(selectedDraft)).toBe(false); });
   expect(startTrainingSession).toHaveBeenCalledTimes(2);
   expect(startTrainingSession.mock.calls[1]?.[3]).toBe(requestId);
+  expect(startTrainingSession.mock.calls[0]?.[4]).toBe(0);
+  expect(startTrainingSession.mock.calls[1]?.[4]).toBe(0);
+  expect(readTrainingStartGeneration).toHaveBeenCalledOnce();
+});
+
+test("a superseded Start takes a new generation and request ID on the next explicit Start", async () => {
+  updateActiveTrainingScope.mockReset().mockResolvedValue({ error: null });
+  readTrainingStartGeneration.mockResolvedValueOnce(4).mockResolvedValueOnce(5);
+  startTrainingSession.mockReset()
+    .mockRejectedValueOnce(new Error("training_session_superseded"))
+    .mockResolvedValueOnce({ sessionId: "replacement", runStatus: "active", plannedTotal: 1 });
+  const reportError = vi.fn();
+  const onSessionReady = vi.fn();
+  const { result } = renderHook(() => useCommitTrainingPilotDraft({
+    userId: "user-1", languageCode: "nl", resolveList: () => null,
+    applyListLocally: vi.fn(), applyPreferences: vi.fn(), applyFocusFilter: vi.fn(),
+    resetQueue: vi.fn(), loadStats: vi.fn(), loadWord: async () => "loaded",
+    reportError, onSessionReady,
+  }));
+  const selectedDraft = { ...draft, materialMode: "all-dictionaries" as const };
+  await act(async () => { expect(await result.current(selectedDraft)).toBe(false); });
+  expect(reportError).toHaveBeenLastCalledWith("training_session_superseded");
+  expect(onSessionReady).not.toHaveBeenCalled();
+
+  await act(async () => { expect(await result.current(selectedDraft)).toBe(true); });
+  expect(startTrainingSession.mock.calls[0]?.[3]).not.toBe(startTrainingSession.mock.calls[1]?.[3]);
+  expect(startTrainingSession.mock.calls.map(call => call[4])).toEqual([4, 5]);
+  expect(onSessionReady).toHaveBeenCalledOnce();
 });
 
 test("Start blocks a duplicate and unmount retires the pending commit and diagnostic", async () => {
@@ -391,6 +424,8 @@ test("dictionary subset starts with no list and sends its exact IDs to the sessi
       }),
     }),
     expect.any(String),
+    0,
+    undefined,
   );
   expect(onSessionReady).toHaveBeenCalledWith(
     expect.objectContaining({ sessionId: "session-1" }),
@@ -450,7 +485,7 @@ test("word in context starts only the ordinary reverse queue with a presentation
   expect(startTrainingSession).toHaveBeenCalledWith("user-1", ["definition-to-word"],
     expect.objectContaining({ trainingFilter: expect.objectContaining({
       presentationMode: "word-in-context", partOfSpeech: ["ww"],
-    }) }), expect.any(String));
+    }) }), expect.any(String), 0, undefined);
   expect(applyFocusFilter).toHaveBeenCalledWith(expect.not.objectContaining({
     presentationMode: "word-in-context",
   }));
@@ -595,7 +630,7 @@ test('early review passes explicit timing through the planner without changing s
  const {result}=renderHook(()=>useCommitTrainingPilotDraft({userId:'u',languageCode:'nl',resolveList:()=>null,applyListLocally:vi.fn(),applyPreferences:vi.fn(),applyFocusFilter:vi.fn(),resetQueue:vi.fn(),loadStats:vi.fn(),loadWord:vi.fn().mockResolvedValue('loaded'),reportError:vi.fn()}));
  const selected={...draft,materialMode:'all-dictionaries' as const,cardFilter:'review' as const};
  await act(async()=>{await result.current(selected,'Words',{reviewTiming:'early'});});
- expect(startTrainingSession).toHaveBeenLastCalledWith('u',selected.modes,expect.objectContaining({cardFilter:'review',trainingFilter:expect.objectContaining({reviewTiming:'early'})}),expect.any(String));
+ expect(startTrainingSession).toHaveBeenLastCalledWith('u',selected.modes,expect.objectContaining({cardFilter:'review',trainingFilter:expect.objectContaining({reviewTiming:'early'})}),expect.any(String), 0, undefined);
  expect(selected).not.toHaveProperty('reviewTiming');
 });
 
