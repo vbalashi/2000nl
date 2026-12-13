@@ -616,6 +616,11 @@ export async function setupAuthenticatedTrainingAttributionPage(
     const pathname = url.pathname;
     const body = request.postDataJSON?.() ?? {};
 
+    if (pathname.endsWith("/rpc/read_training_start_generation")) {
+      await fulfillJson(route, sessionStartRequests.length, "start-generation");
+      return;
+    }
+
     if (pathname.endsWith("/rpc/start_training_session")) {
       sessionStartRequests.push({ ...body });
       consumedSessionEntryIds.clear();
