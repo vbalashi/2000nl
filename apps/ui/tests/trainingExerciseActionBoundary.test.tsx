@@ -55,13 +55,31 @@ test.each(families)("%s: route rejection retires the controller without retrying
   expect(hook.result.current.actionRetryRequired).toBe(false); expect(hook.progress).not.toHaveBeenCalled();
   await act(async () => { await hook.result.current.retry(); }); expect(requests).toHaveLength(1); expect(rpc).toHaveBeenCalledOnce();
 });
-test.each(families.flatMap(family => ["training_exercise_state_conflict", "training_exercise_target_unavailable"].map(error => ({ family, error }))))("$family: $error retains the intent without falsely retiring", async ({ family, error }) => {
-  rpc.mockResolvedValue({ data: null, error: { message: error } });
+test.each(families)("%s: a state conflict retains the original intent for retry", async (family) => {
+  rpc.mockResolvedValue({ data: null, error: { message: "training_exercise_state_conflict" } });
   const hook = setup(family); await waitFor(() => expect(hook.result.current.candidate).not.toBeNull());
   await act(async () => { await hook.result.current.grade("success"); });
   expect(hook.superseded).not.toHaveBeenCalled(); expect(hook.result.current.actionRetryRequired).toBe(true);
   await act(async () => { await hook.result.current.retry(); });
   expect(requests).toHaveLength(2); expect(requests[1].body).toEqual(requests[0].body); expect(hook.progress).not.toHaveBeenCalled();
+});
+test.each(families)("%s: an unavailable target reloads the next card without retrying its grade", async (family) => {
+  rpc.mockResolvedValue({ data: null, error: { message: "training_exercise_target_unavailable" } });
+  const hook = setup(family);
+  await waitFor(() => expect(hook.result.current.content).not.toBeNull());
+  const current = hook.result.current.candidate;
+  if (!current) throw new Error("Missing initial exercise candidate");
+  const successor = { ...current, targetId: "00000000-0000-4000-8000-000000000004", targetKey: "successor", ordinal: 2 };
+  hook.next.mockResolvedValue(successor);
+
+  await act(async () => { await hook.result.current.grade("success"); });
+  expect(hook.result.current.candidate).toEqual(successor);
+  expect(hook.result.current.actionRetryRequired).toBe(false);
+  await act(async () => { await hook.result.current.retry(); });
+  expect(requests).toHaveLength(1);
+  expect(rpc).toHaveBeenCalledOnce();
+  expect(hook.superseded).not.toHaveBeenCalled();
+  expect(hook.progress).not.toHaveBeenCalled();
 });
 test.each(families)("%s: ambiguous transport reconciles and Retry preserves the original event", async (family) => {
   disconnect = true; rpc.mockResolvedValue({ data: null, error: null });
