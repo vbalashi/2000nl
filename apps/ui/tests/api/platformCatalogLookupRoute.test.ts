@@ -200,7 +200,11 @@ describe("/api/platform/v1/catalog/lookup", () => {
             language_code: "nl",
             headword: "lopen",
             meaning_id: 1,
-            raw: { meanings: [{ definition: "te voet gaan" }] },
+            raw: {
+              meanings: [{ definition: "te voet gaan" }],
+              verb_forms: "liep, heeft gelopen",
+              conjugation_table: { present: { ik: "loop" } },
+            },
             search_match_group: "lemma-or-inflection",
             search_matched_text: "loopt",
             dictionary: {
@@ -233,6 +237,11 @@ describe("/api/platform/v1/catalog/lookup", () => {
     expect(response.status).toBe(200);
     const payload = await response.json();
     expect(payload.items[0].entry.headword).toBe("lopen");
+    expect(payload.items[0].entry.wordForms).toMatchObject([
+      { kind: { sourceValue: "verbForms" }, text: "liep, heeft gelopen" },
+      { kind: { sourceValue: "conjugation" }, text: "loop",
+        features: [{ sourceValue: "present" }, { sourceValue: "ik" }] },
+    ]);
     expect(payload.items[0].match).toEqual({
       queriedForm: "loopt",
       matchedForm: "loopt",

@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GET, POST as ask } from "../app/api/library/card-assistant/route";
 import { POST as dictate } from "../app/api/audio/dictation/route";
-import { withAssistantAllowance } from "@/lib/platform/assistantAccess";
+import { withSelectionAllowance, withAssistantAllowance } from "@/lib/platform/assistantAccess";
 
 const { authenticate, rpc } = vi.hoisted(() => ({ authenticate: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/lib/platform/serverSupabase", () => ({
@@ -137,4 +137,21 @@ it.each([
   expect(rpc.mock.calls.filter(([name]) => name === "settle_assistant_allowance_v1")).toEqual([
     ["settle_assistant_allowance_v1", { p_user: user.id, p_feature: "ai_reply", p_operation: operationId, p_success: settled }],
   ]);
+});
+
+it("limits selection analysis to the AudioFilms grant and does not open the first-party chat", async () => {
+  const grant = (client: string, scopes: string[]) => ({ ...identity("connected_client"),
+    principal: { authKind: "connected_client", connectedClientId: client, scopes: new Set(scopes), userId: user.id } });
+  const work = vi.fn(async () => Response.json({message:"Een vorm van het woord."}));
+  const scopes = ["platform:read", "platform:write"];
+  authenticate.mockResolvedValue(grant("other", scopes));
+  expect((await withSelectionAllowance(request(), work)).status).toBe(403);
+  authenticate.mockResolvedValue(grant("audiofilms_web", ["platform:read"]));
+  expect((await withSelectionAllowance(request(), work)).status).toBe(403);
+  authenticate.mockResolvedValue(grant("audiofilms_web", scopes));
+  expect((await withAssistantAllowance(request(), "ai_reply", work)).status).toBe(403);
+  expect(rpc).not.toHaveBeenCalled();
+  expect((await withSelectionAllowance(request(), work)).status).toBe(200);
+  expect(work).toHaveBeenCalledTimes(1);
+  expect(rpc).toHaveBeenCalledWith("settle_assistant_allowance_v1", expect.objectContaining({p_success:true,p_feature:"ai_reply"}));
 });

@@ -1,3 +1,4 @@
+import { isAudioFilmsWebClient } from "@/lib/connect/audioFilmsClient";
 import { randomUUID } from "node:crypto";
 import { getAuthenticatedSupabase, getPlatformServiceSupabase, jsonNoStore } from "./serverSupabase";
 import { sandboxFulfillmentEnabled } from "@/lib/billing/paddleSandboxWebhook";
@@ -8,10 +9,14 @@ import {
   type AssistantAllowanceKind,
 } from "./assistantAllowanceContract";
 
-async function authenticateAssistant(request: Request) {
+async function authenticateAssistant(request: Request, selection = false) {
   const auth = await getAuthenticatedSupabase(request);
   if (auth instanceof Response) return auth;
-  if (auth.principal.authKind !== "first_party") return jsonNoStore({ error: "first_party_required" }, 403);
+  if (selection) {
+    const {authKind, connectedClientId, scopes} = auth.principal;
+    if (authKind !== "connected_client" || !isAudioFilmsWebClient(connectedClientId) ||
+      !scopes.has("platform:read") || !scopes.has("platform:write")) return jsonNoStore({error:"insufficient_scope"},403);
+  } else if (auth.principal.authKind !== "first_party") return jsonNoStore({ error: "first_party_required" }, 403);
   const service = getPlatformServiceSupabase();
   if (service instanceof Response) return service;
   return {
@@ -40,7 +45,16 @@ export async function withAssistantAllowance(
   kind: AssistantAllowanceKind,
   work: (auth: Exclude<Awaited<ReturnType<typeof getAuthenticatedSupabase>>, Response>) => Promise<Response>,
 ) {
-  const caller = await authenticateAssistant(request);
+  return runWithAllowance(request, kind, work, false);
+}
+
+export function withSelectionAllowance(request: Request, work: Parameters<typeof withAssistantAllowance>[2]) {
+  return runWithAllowance(request, "ai_reply", work, true);
+}
+
+async function runWithAllowance(request: Request, kind: AssistantAllowanceKind,
+  work: Parameters<typeof withAssistantAllowance>[2], selection: boolean) {
+  const caller = await authenticateAssistant(request, selection);
   if (caller instanceof Response) return caller;
   const operationId = request.headers.get(allowanceOperationHeader) ?? randomUUID();
   if (!operationIdPattern.test(operationId)) return jsonNoStore({ error: "invalid_operation_id" }, 400);

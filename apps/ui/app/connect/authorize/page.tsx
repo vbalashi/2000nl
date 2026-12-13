@@ -1,4 +1,5 @@
 "use client";
+import { isAudioFilmsWebClient } from "@/lib/connect/audioFilmsClient";
 import { TermsGate } from "@/components/legal/ManagedTerms";
 import { InterfaceCatalogBoundary } from "@/components/system/InterfaceCatalogBoundary";
 
@@ -24,7 +25,7 @@ function permissionDetails(id: string, clientId: string, copy: ConnectCopy) {
       return {
         Icon: ListChecks,
         title: copy.permissions.learning,
-        description: clientId === "audiofilms_web" ? copy.permissions.audioFilmsLearningDetail : copy.scopes[id],
+        description: isAudioFilmsWebClient(clientId) ? copy.permissions.audioFilmsLearningDetail : copy.scopes[id],
       };
     case "offline_access":
       return { Icon: Clock3, title: copy.permissions.persistent, description: copy.permissions.persistentDetail };

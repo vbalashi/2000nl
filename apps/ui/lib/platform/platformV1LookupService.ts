@@ -1,3 +1,6 @@
+import { isAudioFilmsWebClient } from "@/lib/connect/audioFilmsClient";
+import { preparedAudioAvailability } from "../audio/preparedDictionaryAudio";
+import { projectForms } from "./platformV2RichContent";
 import type { AuthenticatedSupabase, ServiceSupabase } from "./serverSupabase";
 import {
   contentFingerprint,
@@ -75,7 +78,9 @@ export async function performPlatformLookup(
         p_query: query,
         p_language_code: languageCode,
         p_dictionary_ids: null,
-        p_limit: 10,
+        // The player can open any sense returned by grouped search, whose
+        // order differs from exact lookup. Include the full bounded RPC page.
+        p_limit: intent === "external-click" && isAudioFilmsWebClient(auth.principal?.connectedClientId) ? 50 : 10,
       },
       "authenticated",
     ),
@@ -169,6 +174,9 @@ export async function performPlatformLookup(
     }
   }
 
+  const hasRecording = auth.principal?.authKind === "connected_client" &&
+    isAudioFilmsWebClient(auth.principal.connectedClientId)
+    ? await preparedAudioAvailability() : null;
   const items = await measurePlatformTiming(timings, "lookup.projection", async () => Promise.all(entries.map(async (entry) => {
     const availableActions: PlatformAction[] = [
       "record-view",
@@ -205,6 +213,8 @@ export async function performPlatformLookup(
         partOfSpeech: entry.part_of_speech ?? null,
         gender: entry.gender ?? null,
         content,
+        ...(hasRecording?.(entry) && { preparedAudio: true }),
+        wordForms: projectForms(entry.id, asRecord(entry.raw)),
         contentFingerprint: contentFingerprint(content),
         raw: entry.raw,
         isNt22000: entry.is_nt2_2000 ?? null,
@@ -355,6 +365,7 @@ export async function performPlatformCatalogLookup(
             partOfSpeech: entry.part_of_speech ?? null,
             gender: entry.gender ?? null,
             content,
+            wordForms: projectForms(entry.id, asRecord(entry.raw)),
             contentFingerprint: contentFingerprint(content),
             raw: entry.raw,
             isNt22000: entry.is_nt2_2000 ?? null,

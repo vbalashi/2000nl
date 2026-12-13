@@ -1,3 +1,4 @@
+import { createMaterialPreferencesRepository } from "@/lib/training/material/repository";
 import { readAvailableDictionaryCatalog } from "./availableDictionaryCatalog";
 import { NextRequest } from "next/server";
 import { getAuthenticatedSupabase, jsonNoStore, platformCorsPreflight, requirePlatformScope, withPlatformCors } from "./serverSupabase";
@@ -16,7 +17,7 @@ const bounded = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).byte
 export const catalogReadPreflight = platformCorsPreflight;
 const publicContent = (row: DictionaryLookupPayload) => { const { sourceMeta: _sourceMeta, ...content } = normalizeDictionaryContent(row); return content; };
 
-/** Read-only companion surface. All database reads use caller-bound RPCs. */
+/** Read-only companion surface. All reads use the caller-bound client. */
 export async function handlePlatformCatalogRead(request: NextRequest, kind: Kind, collectionId?: string) {
   const reply = (data: unknown, status = 200) => withPlatformCors(request, jsonNoStore(data, status));
   const auth = await getAuthenticatedSupabase(request);
@@ -32,8 +33,19 @@ export async function handlePlatformCatalogRead(request: NextRequest, kind: Kind
   if (!text(query, 100)) return reply({ error: "invalid_query" }, 400);
   try {
     if (kind === "dictionaries") {
-      const result = await readAvailableDictionaryCatalog(auth, languageCode);
-      return result.error ? reply(result, result.error.endsWith("invalid") ? 502 : 503) : reply(result);
+      const [result, { document }] = await Promise.all([
+        readAvailableDictionaryCatalog(auth, languageCode),
+        createMaterialPreferencesRepository(auth.supabase).load(auth.user.id),
+      ]);
+      if (result.error) return reply(result, result.error.endsWith("invalid") ? 502 : 503);
+      // Search preferences narrow the readable inventory without changing exact-entry access.
+      const active = !document.learningLanguages.length ||
+        document.learningLanguages.some(item => item.code === languageCode && !item.paused);
+      const disabled = new Set(document.disabledDictionaryIds);
+      const searchDictionaryIds = result.dictionaries
+        .filter(item => active && item.languageCode === languageCode && (item.kind === "user" || !disabled.has(item.id)))
+        .map(item => item.id);
+      return reply({ dictionaries: result.dictionaries, searchDictionaryIds });
     }
     if (kind === "entry") {
       if (!copyUuid(collectionId)) return reply({ error: "invalid_entry_id" }, 400);

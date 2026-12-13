@@ -333,6 +333,9 @@ export class OpenAITranslator implements ITranslator {
         if (this.model !== profile.model) throw safeTranslationProviderError("provider_response_error", null);
         delete body.temperature;
         Object.assign(body, profile.requestSettings);
+      } else if (/^gpt-6/i.test(this.model)) {
+        delete body.temperature;
+        body.reasoning_effort = "none";
       } else if (this.model.startsWith("gpt-5")) body.reasoning_effort = "none";
 
       const response = await providerFetch(this.apiUrl, {

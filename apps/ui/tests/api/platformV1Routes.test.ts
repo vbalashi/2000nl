@@ -243,6 +243,7 @@ describe("/api/platform/v1 contract", () => {
                   },
                 ],
               },
+              "wordForms": [],
             },
             "listMemberships": [
               {
@@ -493,6 +494,28 @@ describe("/api/platform/v1 contract", () => {
     await expect(response.json()).resolves.toEqual({
       error: "missing_bearer_token",
     });
+  });
+
+  test.each([
+    ["audiofilms_server", "external-click", 50],
+    ["audiofilms_web", "external-click", 50],
+    ["audiofilms_web", "dictionary-lookup", 10],
+    ["other_client", "external-click", 10],
+  ] as const)("lookup page for %s / %s is %i", async (connectedClientId, intent, limit) => {
+    const { performPlatformLookup } = await import("@/lib/platform/platformV1LookupService");
+    rpc.mockResolvedValueOnce({ data: [], error: null });
+    const auth = {
+      supabase: { rpc },
+      principal: { authKind: "connected_client", connectedClientId },
+      user: { id: "user-1" },
+    } as unknown as Parameters<typeof performPlatformLookup>[0];
+    const result = await performPlatformLookup(auth, {
+      query: "huis", intent, includeUserState: false,
+    });
+    expect(result.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith(
+      "lookup_dictionary_entries_v3", expect.objectContaining({ p_limit: limit }),
+    );
   });
 
   test("analyze-selection response shape is snapshotted and read-only", async () => {
