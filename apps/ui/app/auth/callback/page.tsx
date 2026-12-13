@@ -4,6 +4,7 @@ import {InterfaceCatalogBoundary} from "@/components/system/InterfaceCatalogBoun
 import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
+import { takeConnectLoginResume } from "@/lib/connect/connectLoginResume";
 
 import { useInterfaceLanguage } from "@/lib/i18n/useInterfaceLanguage";
 import { localizedSection } from "@/lib/i18n/catalog";
@@ -16,8 +17,8 @@ function AuthCallbackPageContent() {
     let active = true;
     const handleCallback = async () => {
       let destination = "/?error=auth_failed";
+      const params = new URLSearchParams(window.location.search);
       try {
-        const params = new URLSearchParams(window.location.search);
         const fragment = new URLSearchParams(window.location.hash.slice(1));
         if (!params.has("error") && !fragment.has("error")) {
           // detectSessionInUrl owns the one-time PKCE exchange. Wait for that
@@ -31,7 +32,10 @@ function AuthCallbackPageContent() {
       } catch {
         // Keep provider details and credentials out of URLs and console logs.
       }
-      if (active) router.replace(destination);
+      if (active) {
+        const resume = takeConnectLoginResume();
+        router.replace(destination === "/" && params.get("code") && resume ? resume : destination);
+      }
     };
     void handleCallback();
     return () => { active = false; };

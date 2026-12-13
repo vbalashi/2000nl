@@ -6,6 +6,7 @@ import { LegalLinks } from "@/components/legal/LegalLinks";
 import React, { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { saveConnectLoginResume } from "@/lib/connect/connectLoginResume";
 import { BrandLogo } from "@/components/BrandLogo";
 
 type AuthMode = "signin";
@@ -30,7 +31,7 @@ const OTP_PLACEHOLDER = Array.from({ length: OTP_LENGTH }, (_, i) =>
 
 const translations = localizedSection("auth");
 
-export function AuthScreen({footer}: {footer?: ReactNode} = {}) {
+export function AuthScreen({ footer, connectRequest }: { footer?: ReactNode; connectRequest?: string } = {}) {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [mode, setMode] = useState<AuthMode>("signin");
   const [email, setEmail] = useState("");
@@ -62,6 +63,7 @@ export function AuthScreen({footer}: {footer?: ReactNode} = {}) {
 
     // OTP-only authentication (passwordless)
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
+    saveConnectLoginResume(connectRequest);
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: {
@@ -70,6 +72,7 @@ export function AuthScreen({footer}: {footer?: ReactNode} = {}) {
     });
 
     if (error) {
+      saveConnectLoginResume();
       setMessageType("error");
       setMessage("sendError");
     } else {
@@ -101,6 +104,7 @@ export function AuthScreen({footer}: {footer?: ReactNode} = {}) {
       setMessageType("error");
       setMessage("verifyError");
     } else {
+      saveConnectLoginResume();
       setMessageType("success");
       setMessage("loginSuccess");
       try {
@@ -120,6 +124,7 @@ export function AuthScreen({footer}: {footer?: ReactNode} = {}) {
     setLoading(true);
 
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
+    saveConnectLoginResume(connectRequest);
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: {
@@ -128,6 +133,7 @@ export function AuthScreen({footer}: {footer?: ReactNode} = {}) {
     });
 
     if (error) {
+      saveConnectLoginResume();
       setMessageType("error");
       setMessage("sendError");
     } else {
@@ -148,6 +154,7 @@ export function AuthScreen({footer}: {footer?: ReactNode} = {}) {
     }
 
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
+    saveConnectLoginResume();
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
@@ -168,6 +175,7 @@ export function AuthScreen({footer}: {footer?: ReactNode} = {}) {
     }
 
     if (data?.url) {
+      saveConnectLoginResume(connectRequest);
       window.location.assign(data.url);
       return;
     }

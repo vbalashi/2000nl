@@ -6,10 +6,12 @@ const auth = vi.hoisted(() => ({ initialize: vi.fn(), getSession: vi.fn(), excha
 const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock("@/lib/supabaseClient", () => ({ supabase: { auth } }));
 vi.mock("next/navigation", () => ({ useRouter: () => navigation }));
+import { saveConnectLoginResume, takeConnectLoginResume } from "@/lib/connect/connectLoginResume";
 import AuthCallbackPage from "@/app/auth/callback/page";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  sessionStorage.clear();
   vi.stubGlobal("React", React);
   window.history.replaceState({}, "", "/auth/callback?code=synthetic-used-code");
   auth.initialize.mockResolvedValue({ error: null });
@@ -60,4 +62,52 @@ test("StrictMode callback replay still navigates only once", async () => {
   await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/"));
   expect(navigation.replace).toHaveBeenCalledTimes(1);
   expect(auth.exchangeCodeForSession).not.toHaveBeenCalled();
+});
+
+const connectRequest = "/connect/authorize?" + new URLSearchParams({
+  response_type: "code", client_id: "audiofilms_web", scope: "platform:read platform:write offline_access",
+  redirect_uri: "http://127.1:4198/api/watch/auth/callback", state: "opaque%state+fixture",
+  code_challenge_method: "S256", code_challenge: "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG",
+});
+
+test("successful callback resumes the same Connect request once", async () => {
+  saveConnectLoginResume(connectRequest);
+  render(<React.StrictMode><AuthCallbackPage /></React.StrictMode>);
+  await waitFor(() => expect(navigation.replace).toHaveBeenCalledTimes(1));
+  const destination = new URL(navigation.replace.mock.calls[0][0], window.location.origin);
+  const expected = new URL(connectRequest, window.location.origin);
+  expect(destination.pathname).toBe(expected.pathname);
+  expect(Object.fromEntries(destination.searchParams)).toEqual(Object.fromEntries(expected.searchParams));
+  expect(takeConnectLoginResume()).toBeUndefined();
+});
+
+test.each([
+  ["provider error", "/auth/callback?error=access_denied", "/?error=auth_failed"],
+  ["missing callback code", "/auth/callback", "/"],
+])("does not resume pending Connect after %s", async (_scenario, callback, destination) => {
+  saveConnectLoginResume(connectRequest);
+  window.history.replaceState({}, "", callback);
+  render(<AuthCallbackPage />);
+  await waitFor(() => expect(navigation.replace).toHaveBeenCalledExactlyOnceWith(destination));
+  expect(takeConnectLoginResume()).toBeUndefined();
+});
+
+test.each([
+  "https://external.invalid/connect/authorize",
+  "//external.invalid/connect/authorize",
+  "/connect/authorize?next=//external.invalid",
+  connectRequest + "&state=duplicate",
+])("rejects an invalid saved Connect continuation: %s", async (destination) => {
+  saveConnectLoginResume(destination);
+  render(<AuthCallbackPage />);
+  await waitFor(() => expect(navigation.replace).toHaveBeenCalledExactlyOnceWith("/"));
+});
+
+test("drops an expired Connect continuation", async () => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
+  saveConnectLoginResume(connectRequest);
+  now.mockReturnValue(601_001);
+  render(<AuthCallbackPage />);
+  await waitFor(() => expect(navigation.replace).toHaveBeenCalledExactlyOnceWith("/"));
+  now.mockRestore();
 });

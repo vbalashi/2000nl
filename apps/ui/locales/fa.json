@@ -1986,11 +1986,11 @@
     },
     "connect": {
       "brand": "2000NL Connect",
-      "title": "اتصال «{name}»",
+      "title": "{name} متصل شود؟",
       "request": "«{name}» برای دسترسی به حساب 2000NL شما درخواست داده است.",
       "loading": "در حال بارگیری…",
-      "cancel": "لغو",
-      "approve": "اتصال",
+      "cancel": "متصل نشود",
+      "approve": "اتصال {name}",
       "connecting": "در حال اتصال…",
       "unknownScope": "مجوز اضافی",
       "errors": {
@@ -2004,6 +2004,14 @@
         "platform:read": "خواندن واژه‌نامه و وضعیت یادگیری شما در 2000NL",
         "platform:write": "به‌روزرسانی پیشرفت یادگیری شما در 2000NL",
         "offline_access": "حفظ اتصال پس از بستن مرورگر"
+      },
+      "permissions": {
+        "dictionary": "واژه‌نامه و پیشرفت",
+        "dictionaryDetail": "خواندن واژه‌نامه و داده‌های یادگیری شما.",
+        "learning": "به‌روزرسانی پیشرفت یادگیری",
+        "audioFilmsLearningDetail": "افزودن واژه‌ها برای تمرین و ثبت نتیجه‌های مرور.",
+        "persistent": "دسترسی میان بازدیدها",
+        "persistentDetail": "اتصال پس از بستن مرورگر برقرار می‌ماند."
       }
     },
     "overrideNotices": {

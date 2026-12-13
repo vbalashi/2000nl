@@ -1390,11 +1390,11 @@
   "features.authPages.updated": {"source":"Password updated successfully. Redirecting…","translationHash":"dfd05dcbf23682376e235e6b6a36d4c2fb2f25c5335c76aa57b87fca2a49a4cf"},
   "features.authPages.updateError": {"source":"Could not update your password. Please try again.","translationHash":"d767554c8ef63cea9b59d4fb2e6010912f2eea4802fcd3884ac2decaa65675ef"},
   "features.connect.brand": {"source":"2000NL Connect","translationHash":"863a97aa5b6df5efd0385d684d67fe84f81f855f184ffce53ef8139bb7cb4943"},
-  "features.connect.title": {"source":"Connect {name}","translationHash":"364952792ec4ac177cc097f8bbc379878258357907b0f5865a44b1e74d867a5e"},
+  "features.connect.title": {"source":"Connect {name}?","translationHash":"7a67d2096631bad0a1dbd6682d6e6bc5489778fd8f0bbe22e2e83101acce31bb"},
   "features.connect.request": {"source":"{name} wants access to your 2000NL account.","translationHash":"ce11b6bb33621f2a03caee1fb041ea5555129434e7c5cb51b7baa91cca875f3e"},
   "features.connect.loading": {"source":"Loading…","translationHash":"86fdfed189633ba1516513d2c5b119fe36b4933f190ec85f02b4555851728358"},
-  "features.connect.cancel": {"source":"Cancel","translationHash":"816689e7ff0ac654ef2f63bb22cda0f1c31e4f8ae5c7bb7fcb89cb58df8e68dd"},
-  "features.connect.approve": {"source":"Connect","translationHash":"bf75c108fe788b7609a407eaf7c1f8b515d39b9523473653149d1f72ee8b01cf"},
+  "features.connect.cancel": {"source":"Don’t connect","translationHash":"6c5f03b298c4a9c5aa2617af71b3b9ac878eaa3ae299b0a8d0e83344646898f4"},
+  "features.connect.approve": {"source":"Connect {name}","translationHash":"364952792ec4ac177cc097f8bbc379878258357907b0f5865a44b1e74d867a5e"},
   "features.connect.connecting": {"source":"Connecting…","translationHash":"65ec048c25e34f903feb5264ca23719d598ff2ab51ae852b6f267d5881745c7c"},
   "features.connect.unknownScope": {"source":"Additional permission","translationHash":"debf5ad448e13ef50129cb001ea1a39b4e5dd8b0e3c418eb3ba60b110908fbda"},
   "features.connect.errors.responseType": {"source":"Unsupported response type.","translationHash":"47de984c832528ecf50196523b0c59f03fe30fb9d557ff58acf32d16292d1f6c"},
@@ -2228,5 +2228,11 @@
   "features.hotkeyDialog.unassigned": {"source":"No key assigned","translationHash":"d23d0fce24e41fda202b001ec5e94f942605d28670e1cc850bb2a927c06225bb"},
   "features.hotkeyDialog.error": {"source":"Could not sync your shortcuts. Try again.","translationHash":"4bab3a500fbde90467d52d7b81e7ae0fc7ff22fef002600c196afcf5a9a1b06e"},
   "features.trainingSetup.gradePending": {"source":"Your previous rating is still being saved. Try starting again in a moment.","translationHash":"806e9b10489689faba78441ff390730835c98a5e2995f40f75cc8b5b20c11053"},
-  "features.trainingSetup.gradeRejected": {"source":"A previous rating could not be saved. It will not count towards your progress.","translationHash":"def0faa1075adffcc9c6d4be6c70e39c0984d350f6af20ac268bb1d6594978da"}
+  "features.trainingSetup.gradeRejected": {"source":"A previous rating could not be saved. It will not count towards your progress.","translationHash":"def0faa1075adffcc9c6d4be6c70e39c0984d350f6af20ac268bb1d6594978da"},
+  "features.connect.permissions.dictionary": {"source":"Dictionary and progress","translationHash":"3b7be33ae0b98dd0226ad129466ac0c02487f3faae06a40e183022823f10ecf9"},
+  "features.connect.permissions.dictionaryDetail": {"source":"Read your dictionary and learning data.","translationHash":"a365d7c9f2ee6bf857adf1be4fafc1d5105430b7ce6575b7925194427681d4f2"},
+  "features.connect.permissions.learning": {"source":"Learning updates","translationHash":"dba581e8be79c43c2fd620795cd966d6302f6e5bb3c331cd842018432a9fceb2"},
+  "features.connect.permissions.audioFilmsLearningDetail": {"source":"Add words to practice and record review results.","translationHash":"350a4c4b04c55cc17cfaa1644557cd78e02c8149129ba55b7bfb39817b62c0d9"},
+  "features.connect.permissions.persistent": {"source":"Access between visits","translationHash":"4bf7e4d5e1769a6609df86d1ac4da20012c424b48b4405506866bd7782c623cf"},
+  "features.connect.permissions.persistentDetail": {"source":"The connection stays active after you close the browser.","translationHash":"e382b1021fcb8208b2bb548b85159a16a6f1ab3cbe0a7c33077cae56f0b65a14"}
 }

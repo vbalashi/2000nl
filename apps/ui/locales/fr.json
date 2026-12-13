@@ -1986,11 +1986,11 @@
     },
     "connect": {
       "brand": "2000NL Connect",
-      "title": "Connecter {name}",
+      "title": "Connecter {name} ?",
       "request": "{name} souhaite accéder à votre compte 2000NL.",
       "loading": "Chargement…",
-      "cancel": "Annuler",
-      "approve": "Connecter",
+      "cancel": "Ne pas connecter",
+      "approve": "Connecter {name}",
       "connecting": "Connexion en cours…",
       "unknownScope": "Autorisation supplémentaire",
       "errors": {
@@ -2004,6 +2004,14 @@
         "platform:read": "Consulter votre dictionnaire 2000NL et votre progression",
         "platform:write": "Mettre à jour votre progression dans 2000NL",
         "offline_access": "Rester connecté après la fermeture du navigateur"
+      },
+      "permissions": {
+        "dictionary": "Dictionnaire et progression",
+        "dictionaryDetail": "Lire votre dictionnaire et vos données d’apprentissage.",
+        "learning": "Mise à jour de la progression",
+        "audioFilmsLearningDetail": "Ajouter des mots à réviser et enregistrer les résultats des révisions.",
+        "persistent": "Accès entre les visites",
+        "persistentDetail": "La connexion reste active après la fermeture du navigateur."
       }
     },
     "overrideNotices": {
