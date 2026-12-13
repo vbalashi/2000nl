@@ -1971,6 +1971,7 @@
       "selected": "seçildi"
     },
     "authPages": {
+      "sessionUnavailable": "Oturumunuzun kontrol edilmesi uzadı. 2000NL başka bir sekmede açıksa kısa bir süre o sekmeye geçip buraya dönün.",
       "signingIn": "Oturum açılıyor…",
       "title": "Parolayı sıfırla",
       "description": "Yeni parolanızı girin.",

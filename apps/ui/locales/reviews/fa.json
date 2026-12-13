@@ -2232,5 +2232,6 @@
   "features.connect.permissions.learning": {"source":"Learning updates","translationHash":"1e2ff5ddc5e878c3b73070a3c5b6c662611188313136dd7868627ad8ef8848dc"},
   "features.connect.permissions.audioFilmsLearningDetail": {"source":"Add words to practice and record review results.","translationHash":"b39237e99c15818685de367ab3a5c89bb5b35892e6900bfcd790ffe3f80ab8ef"},
   "features.connect.permissions.persistent": {"source":"Access between visits","translationHash":"db6d693ae137134d6506a981ddb245669a2b2a9b2980e89103851032102f9500"},
-  "features.connect.permissions.persistentDetail": {"source":"The connection stays active after you close the browser.","translationHash":"1022092ade5856df7f78cfe495e44f5eb2f4f27b40c01fce06640ed5a1e91cbb"}
+  "features.connect.permissions.persistentDetail": {"source":"The connection stays active after you close the browser.","translationHash":"1022092ade5856df7f78cfe495e44f5eb2f4f27b40c01fce06640ed5a1e91cbb"},
+  "features.authPages.sessionUnavailable": {"source":"Your session is taking longer to check. If another 2000NL tab is open, switch to it briefly, then return here.","translationHash":"e7917f50706d7eba994420e746fb140300763ab4db8bf7f15b4a2acbfee9b36c"}
 }

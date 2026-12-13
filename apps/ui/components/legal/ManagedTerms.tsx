@@ -5,13 +5,16 @@ import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabaseClient";
 import { authenticatedJsonHeaders } from "@/lib/platform/platformV2Http";
 import { hasAcceptedTerms, serviceTermsVersion } from "@/lib/legal/serviceTerms";
+import { AuthSessionRecovery } from "@/components/auth/AuthSessionRecovery";
+import { useBrowserSession } from "@/lib/auth/useBrowserSession";
 import { AuthScreen } from "@/components/auth/AuthScreen";
 
 import { LegalLinks, Managed, useTermsCopy } from "./LegalLinks";
 
 function AccountTerms({ children }: { children: ReactNode }) {
   const copy = useTermsCopy();
-  const [user, setUser] = useState<User | null>();
+  const { state: authState, retry: retrySession } = useBrowserSession();
+  const user = authState.status === "resolved" ? authState.session?.user : undefined;
   const [accepted, setAccepted] = useState<string | null>(null);
   const [checkedAccount, setCheckedAccount] = useState<string | null>(null);
   const [refreshCheck, setRefreshCheck] = useState(0);
@@ -19,12 +22,11 @@ function AccountTerms({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-      if (!session) { setAccepted(null); setCheckedAccount(null); }
-    });
-    return () => data.subscription.unsubscribe();
-  }, []);
+    if (authState.status === "resolved" && !user) {
+      setAccepted(null);
+      setCheckedAccount(null);
+    }
+  }, [authState.status, user]);
   const accountId = user?.id;
   const acceptedHere = Boolean(accountId && (hasAcceptedTerms(user?.app_metadata) || accepted === accountId));
   // An existing tab can still hold the session from before acceptance on another device.
@@ -50,7 +52,9 @@ function AccountTerms({ children }: { children: ReactNode }) {
       window.removeEventListener("focus", verify);
     };
   }, [accountId, acceptedHere, refreshCheck]);
-  if (user === undefined) return <main aria-busy="true" aria-label={copy.loading} />;
+  if (authState.status === "delayed") return <AuthSessionRecovery />;
+  if (authState.status === "unavailable") return <AuthSessionRecovery onRetry={retrySession} />;
+  if (authState.status === "loading") return <main aria-busy="true" aria-label={copy.loading} />;
   if (!user) return <AuthScreen />;
   if (acceptedHere) return children;
   if (checkedAccount !== user.id) {

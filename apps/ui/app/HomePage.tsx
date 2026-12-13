@@ -8,7 +8,9 @@ import { PendingAdmission } from "@/components/admission/PendingAdmission";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
+import { browserSessionWaitMs, readBrowserSession } from "@/lib/auth/browserSession";
 import { supabase } from "@/lib/supabaseClient";
+import { AuthSessionRecovery } from "@/components/auth/AuthSessionRecovery";
 import { AuthScreen } from "@/components/auth/AuthScreen";
 import { TrainingLibraryShell } from "@/components/navigation/TrainingLibraryShell";
 import { TrainingBootstrapShell } from "@/components/training/pilot/TrainingBootstrapShell";
@@ -40,7 +42,7 @@ export default function HomePage({invitationCode, publicLinks}: {invitationCode?
   useEffect(()=>{if(!user||process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED!=='true'){setRecoveredInvitation(null);return;}const pending=readAcceptJournal(tabAcceptStore(),user.id);let code=pending?.command.action==='accept'?pending.command.code:null;try{if(invitationCode===null)forgetAccountSharePreview(window.sessionStorage,user.id);if(!pendingInvitation&&invitationCode!==null)code??=readAccountSharePreview(window.sessionStorage,user.id);}catch{}setRecoveredInvitation(code?{userId:user.id,code}:null);},[user,pendingInvitation,invitationCode]);
   useEffect(()=>{if(user&&pendingInvitation&&!intakeOwner){setIntakeOwner(user.id);try{rememberAccountSharePreview(window.sessionStorage,user.id,pendingInvitation);forgetShareInvitation(window.sessionStorage);}catch{}}},[user,pendingInvitation,intakeOwner]);
   const [bootstrapStatus, setBootstrapStatus] = useState<
-    "loading" | "long-running" | "error" | "ready"
+    "loading" | "long-running" | "auth-delayed" | "error" | "ready"
   >("loading");
   const [activeTransitionId, setActiveTransitionId] = useState(
     createTrainingTransitionId,
@@ -64,13 +66,18 @@ export default function HomePage({invitationCode, publicLinks}: {invitationCode?
     setActiveTransitionId(transitionId);
     setBootstrapStatus("loading");
     setAdmission(null);
+    const authDeadline = setTimeout(() => {
+      if (bootstrapRequestRef.current === requestId) setBootstrapStatus("auth-delayed");
+    }, browserSessionWaitMs);
     void measureTrainingTransitionStage(
       transitionId,
       "auth.session",
-      () => supabase.auth.getSession(),
+      readBrowserSession,
       ({ data }) => (data?.session?.user ? "authenticated" : "anonymous"),
     )
-      .then(async ({ data }) => {
+      .finally(() => clearTimeout(authDeadline))
+      .then(async ({ data, error }) => {
+        if (error) throw error;
         if (bootstrapRequestRef.current !== requestId) return;
         const authenticatedUser = data?.session?.user ?? null;
         requestedUserIdRef.current = authenticatedUser?.id ?? null;
@@ -178,6 +185,8 @@ export default function HomePage({invitationCode, publicLinks}: {invitationCode?
       subscription?.subscription.unsubscribe();
     };
   }, [browserLanguageResolved, loadSession]);
+
+  if (bootstrapStatus === "auth-delayed") return <AuthSessionRecovery />;
 
   if (bootstrapStatus !== "ready") {
     return (<>

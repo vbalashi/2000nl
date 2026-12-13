@@ -1971,6 +1971,7 @@
       "selected": "ausgewählt"
     },
     "authPages": {
+      "sessionUnavailable": "Die Prüfung deiner Sitzung dauert länger. Wenn 2000NL in einem anderen Tab geöffnet ist, wechsle kurz dorthin und kehre dann hierher zurück.",
       "signingIn": "Anmeldung läuft …",
       "title": "Passwort zurücksetzen",
       "description": "Gib dein neues Passwort ein.",

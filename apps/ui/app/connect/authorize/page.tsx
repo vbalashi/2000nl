@@ -3,13 +3,14 @@ import { isAudioFilmsWebClient } from "@/lib/connect/audioFilmsClient";
 import { TermsGate } from "@/components/legal/ManagedTerms";
 import { InterfaceCatalogBoundary } from "@/components/system/InterfaceCatalogBoundary";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Clock3, Info, ListChecks } from "lucide-react";
-import type { User } from "@supabase/supabase-js";
 import { AuthScreen } from "@/components/auth/AuthScreen";
+import { AuthSessionRecovery } from "@/components/auth/AuthSessionRecovery";
 import { BrandLogo } from "@/components/BrandLogo";
 import theme from "@/components/practice/ui/practiceTheme.module.css";
-import { supabase } from "@/lib/supabaseClient";
+import { readBrowserSessionBeforeDeadline } from "@/lib/auth/browserSession";
+import { useBrowserSession } from "@/lib/auth/useBrowserSession";
 import { connectAuthorizePath } from "@/lib/connect/connectLoginResume";
 
 import { useInterfaceLanguage } from "@/lib/i18n/useInterfaceLanguage";
@@ -43,10 +44,9 @@ type ClientMetadata = {
   requiresPkce: boolean;
 };
 
-type PageState =
+type MetadataState =
   | { status: "loading" }
-  | { status: "login_required" }
-  | { status: "ready"; user: User; metadata: ClientMetadata }
+  | { status: "ready"; metadata: ClientMetadata }
   | { status: "error"; errorKey: ConnectErrorKey };
 
 function queryValue(params: URLSearchParams, key: string) {
@@ -64,9 +64,10 @@ function declineRedirect(redirectUri: string, state: string) {
 function ConnectAuthorizePageContent() {
   const language = useInterfaceLanguage();
   const copy = localizedSection("connect")[language];
-  const [pageState, setPageState] = useState<PageState>({ status: "loading" });
+  const [metadataState, setMetadataState] = useState<MetadataState>({ status: "loading" });
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(false);
+  const approvalInFlight = useRef(false);
 
   const params = useMemo(() => {
     if (typeof window === "undefined") return new URLSearchParams();
@@ -82,18 +83,23 @@ function ConnectAuthorizePageContent() {
   const codeChallenge = queryValue(params, "code_challenge");
   const codeChallengeMethod = queryValue(params, "code_challenge_method") || "S256";
 
+  const { state: authState, retry: retrySession } = useBrowserSession(Boolean(connectRequest) && responseType === "code");
+  const user = authState.status === "resolved" ? authState.session?.user : undefined;
+
   useEffect(() => {
-    let cancelled = false;
-    let receivedAuthEvent = false;
-    let applySession: ((user: User | null) => void) | undefined;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort();
+      setMetadataState({ status: "error", errorKey: "unavailable" });
+    }, 10_000);
 
     async function load() {
       if (responseType !== "code") {
-        setPageState({ status: "error", errorKey: "responseType" });
+        setMetadataState({ status: "error", errorKey: "responseType" });
         return;
       }
       if (!connectRequest) {
-        setPageState({ status: "error", errorKey: "incomplete" });
+        setMetadataState({ status: "error", errorKey: "incomplete" });
         return;
       }
 
@@ -102,11 +108,11 @@ function ConnectAuthorizePageContent() {
         metadataUrl.searchParams.set("redirect_uri", redirectUri);
         metadataUrl.searchParams.set("scope", scope);
 
-        const response = await fetch(metadataUrl, { cache: "no-store" });
+        const response = await fetch(metadataUrl, { cache: "no-store", signal: controller.signal });
         const payload = await response.json().catch(() => null);
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         if (!response.ok || !payload) {
-          setPageState({
+          setMetadataState({
             status: "error",
             errorKey: payload?.error === "redirect_uri_not_allowed" ? "redirect" : "unavailable",
           });
@@ -115,51 +121,41 @@ function ConnectAuthorizePageContent() {
 
         const metadata: ClientMetadata = payload;
         if (metadata.requiresPkce && (codeChallengeMethod !== "S256" || !/^[a-zA-Z0-9_-]{43}$/.test(codeChallenge))) {
-          setPageState({ status: "error", errorKey: "incomplete" });
+          setMetadataState({ status: "error", errorKey: "incomplete" });
           return;
         }
 
-        applySession = (user) => {
-          if (!cancelled) setPageState(user ? { status: "ready", user, metadata } : { status: "login_required" });
-        };
-        const { data } = await supabase.auth.getSession();
-        if (!receivedAuthEvent) applySession(data.session?.user ?? null);
+        setMetadataState({ status: "ready", metadata });
       } catch {
-        if (!cancelled) setPageState({ status: "error", errorKey: "unavailable" });
+        if (!controller.signal.aborted) setMetadataState({ status: "error", errorKey: "unavailable" });
       }
     }
 
-    load();
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!applySession) return;
-      receivedAuthEvent = true;
-      applySession(session?.user ?? null);
-    });
-
+    void load().finally(() => clearTimeout(timer));
     return () => {
-      cancelled = true;
-      authListener.subscription.unsubscribe();
+      clearTimeout(timer);
+      controller.abort();
     };
   }, [clientId, codeChallenge, codeChallengeMethod, connectRequest, redirectUri, responseType, scope]);
 
   async function approve() {
-    if (pageState.status !== "ready") return;
+    if (!user || approvalInFlight.current) return;
+    approvalInFlight.current = true;
     setSubmitting(true);
     setSubmitError(false);
 
     try {
-      const { data } = await supabase.auth.getSession();
-      const accessToken = data.session?.access_token;
-      if (!accessToken) {
-        setPageState({ status: "login_required" });
-        setSubmitting(false);
-        return;
+      const { data: { session }, error } = await readBrowserSessionBeforeDeadline();
+      if (error) throw error;
+      if (session?.user.id !== user.id) {
+        retrySession();
+        throw new Error("The consent account changed");
       }
 
       const response = await fetch("/api/connect/authorize/approve", {
         method: "POST",
         headers: {
-          authorization: `Bearer ${accessToken}`,
+          authorization: `Bearer ${session.access_token}`,
           "content-type": "application/json",
         },
         body: JSON.stringify({
@@ -180,35 +176,37 @@ function ConnectAuthorizePageContent() {
       // Keep authentication and network details out of the consent screen.
     }
 
+    approvalInFlight.current = false;
     setSubmitError(true);
     setSubmitting(false);
   }
 
-  if (pageState.status === "login_required") {
-    return <AuthScreen connectRequest={connectRequest} />;
-  }
-
-  if (pageState.status === "loading") {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-background-light px-4 text-slate-900 dark:bg-background-dark dark:text-white">
-        <p className="text-sm font-semibold text-slate-500 dark:text-slate-300">{copy.loading}</p>
-      </main>
-    );
-  }
-
-  if (pageState.status === "error") {
+  if (metadataState.status === "error") {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background-light px-4 text-slate-900 dark:bg-background-dark dark:text-white">
         <div className="w-full max-w-md rounded-lg border border-red-200 bg-white p-6 text-center shadow-sm dark:border-red-900/60 dark:bg-slate-950">
-          <p className="text-sm font-semibold text-red-700 dark:text-red-300">
-            {copy.errors[pageState.errorKey]}
+          <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">
+            {copy.errors[metadataState.errorKey]}
           </p>
         </div>
       </main>
     );
   }
 
-  const { metadata, user } = pageState;
+  if (authState.status === "delayed") return <AuthSessionRecovery />;
+  if (authState.status === "unavailable") return <AuthSessionRecovery onRetry={retrySession} />;
+
+  if (metadataState.status === "loading" || authState.status === "loading") {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background-light px-4 text-slate-900 dark:bg-background-dark dark:text-white">
+        <p role="status" className="text-sm font-semibold text-slate-500 dark:text-slate-300">{copy.loading}</p>
+      </main>
+    );
+  }
+
+  if (!user) return <AuthScreen connectRequest={connectRequest} />;
+
+  const { metadata } = metadataState;
 
   return (
     <TermsGate>
