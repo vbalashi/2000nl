@@ -1,8 +1,10 @@
 "use client";
 import {InterfaceCatalogBoundary} from "@/components/system/InterfaceCatalogBoundary";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AuthSessionRecovery } from "@/components/auth/AuthSessionRecovery";
+import { browserSessionWaitMs, readBrowserSession } from "@/lib/auth/browserSession";
 import { supabase } from "@/lib/supabaseClient";
 import { takeConnectLoginResume } from "@/lib/connect/connectLoginResume";
 
@@ -12,9 +14,11 @@ import { localizedSection } from "@/lib/i18n/catalog";
 function AuthCallbackPageContent() {
   const language = useInterfaceLanguage();
   const router = useRouter();
+  const [delayed, setDelayed] = useState(false);
 
   useEffect(() => {
     let active = true;
+    const timer = setTimeout(() => setDelayed(true), browserSessionWaitMs);
     const handleCallback = async () => {
       let destination = "/?error=auth_failed";
       const params = new URLSearchParams(window.location.search);
@@ -25,7 +29,7 @@ function AuthCallbackPageContent() {
           // same initialization instead of consuming the code/verifier twice.
           const initialized = await supabase.auth.initialize();
           if (!initialized.error) {
-            const { data, error } = await supabase.auth.getSession();
+            const { data, error } = await readBrowserSession();
             if (!error && data.session) destination = "/";
           }
         }
@@ -37,9 +41,14 @@ function AuthCallbackPageContent() {
         router.replace(destination === "/" && params.get("code") && resume ? resume : destination);
       }
     };
-    void handleCallback();
-    return () => { active = false; };
+    void handleCallback().finally(() => clearTimeout(timer));
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [router]);
+
+  if (delayed) return <AuthSessionRecovery />;
 
   return (
     <div className="flex min-h-screen items-center justify-center">

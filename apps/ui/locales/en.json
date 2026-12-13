@@ -1971,6 +1971,7 @@
       "selected": "selected"
     },
     "authPages": {
+      "sessionUnavailable": "Your session is taking longer to check. If another 2000NL tab is open, switch to it briefly, then return here.",
       "signingIn": "Signing in…",
       "title": "Reset password",
       "description": "Enter your new password.",

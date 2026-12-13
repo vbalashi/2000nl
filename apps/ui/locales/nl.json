@@ -1971,6 +1971,7 @@
       "selected": "gekozen"
     },
     "authPages": {
+      "sessionUnavailable": "Het controleren van je sessie duurt langer. Als 2000NL in een ander tabblad openstaat, ga dan even naar dat tabblad en keer hier terug.",
       "signingIn": "Inloggen…",
       "title": "Wachtwoord herstellen",
       "description": "Voer je nieuwe wachtwoord in.",

@@ -1,9 +1,9 @@
 import React from "react";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import userEvent from "@testing-library/user-event";
 import type { User } from "@supabase/supabase-js";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 // Next injects the JSX runtime for app routes; Vitest compiles this route with
 // the classic runtime in isolation.
@@ -122,6 +122,30 @@ beforeEach(() => {
     translationLang: "ru",
     preferences: { onboardingLanguage: "nl" },
   });
+});
+
+afterEach(async () => {
+  cleanup();
+  await act(async () => {
+    resolveSession?.({ data: { session: null } });
+  });
+});
+
+test("a remount reuses the pending session read and only the active page loads the account", async () => {
+  const first = render(<HomePage />);
+  expect(getSession).toHaveBeenCalledTimes(1);
+  first.unmount();
+
+  render(<HomePage />);
+  expect(getSession).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    resolveSession({
+      data: { session: { user: { id: "user-1", email: "test@2000nl.test" } as User } },
+    });
+  });
+
+  expect(fetchUserPreferences).toHaveBeenCalledTimes(1);
+  expect(screen.getByTestId("authenticated-training-shell")).toHaveAttribute("data-user-id", "user-1");
 });
 
 test("server bootstrap does not invent an English language before browser state is read", () => {

@@ -1971,6 +1971,7 @@
       "selected": "sélection"
     },
     "authPages": {
+      "sessionUnavailable": "La vérification de votre session prend plus de temps. Si 2000NL est ouvert dans un autre onglet, passez-y un instant, puis revenez ici.",
       "signingIn": "Connexion en cours…",
       "title": "Réinitialiser le mot de passe",
       "description": "Saisissez votre nouveau mot de passe.",

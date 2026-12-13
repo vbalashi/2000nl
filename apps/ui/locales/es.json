@@ -1971,6 +1971,7 @@
       "selected": "selección"
     },
     "authPages": {
+      "sessionUnavailable": "La comprobación de tu sesión está tardando más. Si tienes 2000NL abierto en otra pestaña, cambia a ella un momento y vuelve aquí.",
       "signingIn": "Iniciando sesión…",
       "title": "Restablecer contraseña",
       "description": "Introduce tu nueva contraseña.",
