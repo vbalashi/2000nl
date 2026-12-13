@@ -394,11 +394,26 @@ export async function fetchTrainingSessionPlan(
   return mapTrainingSessionPlan(data);
 }
 
+export async function readTrainingStartGeneration(
+  userId: string,
+  signal?: AbortSignal,
+): Promise<number> {
+  const request = supabase.rpc("read_training_start_generation", {
+    p_user_id: userId,
+  });
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
+  if (error || typeof data !== "number" || !Number.isSafeInteger(data) || data < 0) {
+    throw new Error("training_session_start_failed");
+  }
+  return data;
+}
+
 export async function startTrainingSession(
   userId: string,
   modes: TrainingMode[],
   input: TrainingSessionPlanScope,
   requestId: string,
+  expectedRunGeneration: number,
   signal?: AbortSignal,
 ): Promise<TrainingSession | null> {
   const scope = trainingSessionPlanScopePayload(userId, modes, input, true);
@@ -412,9 +427,13 @@ export async function startTrainingSession(
     p_training_filter: scope.p_training_filter,
     p_session_size: String(scope.p_session_size),
     p_request_id: requestId,
+    p_expected_run_generation: expectedRunGeneration,
   });
   const { data, error } = await (signal ? request.abortSignal(signal) : request);
   if (error) {
+    if (error.code === "PT409" && error.message === "training_session_superseded") {
+      throw new Error(error.message);
+    }
     if (error.message?.includes("training_material_unavailable")) {
       throw new Error("training_material_unavailable");
     }

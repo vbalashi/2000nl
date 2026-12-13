@@ -55,6 +55,7 @@ export type StartPlatformV2IdiomTrainingSessionInput = {
   direction: PlatformIdiomExerciseSessionV2["direction"];
   sessionSize: number | "all-due-today";
   requestId: string;
+  expectedRunGeneration: number;
   listId: string | null;
   listType: "curated" | "user";
   cardFilter: CardFilter;
@@ -75,6 +76,7 @@ export async function startPlatformV2IdiomTrainingSession(
         p_direction: input.direction,
         p_session_size: String(input.sessionSize),
         p_request_id: input.requestId,
+        p_expected_run_generation: input.expectedRunGeneration,
         p_list_id: input.listId,
         p_list_type: input.listType,
         p_card_filter: input.cardFilter,

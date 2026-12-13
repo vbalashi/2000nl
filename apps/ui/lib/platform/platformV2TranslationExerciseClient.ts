@@ -14,6 +14,7 @@ export async function startPlatformV2TranslationTrainingSession(input: {
   userId: string;
   sessionSize: number;
   requestId: string;
+  expectedRunGeneration: number;
   listId: string | null;
   listType: "curated" | "user";
   cardFilter: CardFilter;
@@ -27,6 +28,7 @@ export async function startPlatformV2TranslationTrainingSession(input: {
       p_user_id: input.userId,
       p_session_size: String(input.sessionSize),
       p_request_id: input.requestId,
+      p_expected_run_generation: input.expectedRunGeneration,
       p_list_id: input.listId,
       p_list_type: input.listType,
       p_card_filter: input.cardFilter,

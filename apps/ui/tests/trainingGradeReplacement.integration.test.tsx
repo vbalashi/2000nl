@@ -26,6 +26,7 @@ const { startMeaningSession, updateScope } = vi.hoisted(() => ({
 vi.mock("@/lib/trainingService", async importOriginal => ({
   ...await importOriginal<typeof import("@/lib/trainingService")>(),
   startTrainingSession: startMeaningSession,
+  readTrainingStartGeneration: vi.fn().mockResolvedValue(4),
   updateActiveTrainingScope: updateScope,
 }));
 vi.mock("@/lib/platform/platformV2Http", () => ({
@@ -263,10 +264,10 @@ test.each([
   type RpcResult = { data: typeof run; error: null };
   let respondLate!: (response: RpcResult) => void;
   const firstResponse = new Promise<RpcResult>(resolve => { respondLate = resolve; });
-  const attempts: Array<{ requestId: string; signal: AbortSignal }> = [];
+  const attempts: Array<{ requestId: string; expectedRunGeneration: number; signal: AbortSignal }> = [];
   const rpcMock = vi.spyOn(supabase, "rpc").mockImplementation((_, args) => ({
     abortSignal: (signal: AbortSignal) => {
-      attempts.push({ requestId: args?.p_request_id, signal });
+      attempts.push({ requestId: args?.p_request_id, expectedRunGeneration: args?.p_expected_run_generation, signal });
       if (attempts.length === 1) return firstResponse;
       return Promise.resolve({ data: run, error: null });
     },
@@ -302,6 +303,7 @@ test.each([
   await act(async () => { await expect(hook.result.current(selected)).resolves.toBe(true); });
   expect(rpcMock).toHaveBeenCalledTimes(2);
   expect(attempts.map(({ requestId }) => requestId)).toEqual([attempts[0].requestId, attempts[0].requestId]);
+  expect(attempts.map(({ expectedRunGeneration }) => expectedRunGeneration)).toEqual([4, 4]);
   expect(attempts[1].signal.aborted).toBe(false);
   expect(reportError).toHaveBeenLastCalledWith(null);
   expect(onSessionReady).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ sessionId: run.sessionId }), expect.anything());

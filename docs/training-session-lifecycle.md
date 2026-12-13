@@ -126,7 +126,12 @@ includes an in-flight grade cannot make its later receipt increment progress twi
 - `useTrainingPilotController` owns Start/Continue intents. Its operation flows
   through `useCommitTrainingPilotDraft`, which dispatches the family request and
   then uses one binding/plan/selection path. Closing or superseding an intent
-  prevents a late result opening a run. Failed-start retries retain request IDs.
+  prevents a late result opening a run. A new Start reads the account's active
+  run generation before dispatch. A retry of an uncertain Start keeps the
+  request ID and expected generation. Under the account lock, the database
+  resolves an existing receipt first and checks the expected generation for
+  a new request. A mismatch leaves the active run unchanged and allows the
+  learner to issue a fresh Start.
 - `recoverTrainingRun` reads and classifies every family's saved run with one
   verdict. Root preflight validates available language/material; the root applies
   the normalized run to selection/UI state rather than maintaining three resume

@@ -55,6 +55,7 @@ export {
   fetchTrainingSessionPlan,
   markTrainingSessionMemberUnavailable,
   startTrainingSession,
+  readTrainingStartGeneration,
   isTrainingFocusFilterActive,
   type TrainingScenarioCatalog,
   type TrainingSessionPlanScope,

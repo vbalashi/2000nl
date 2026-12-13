@@ -8,6 +8,7 @@ import { isTrainingSetupPaused } from "@/lib/training/setups/availability";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   fetchTrainingScenarios,
+  readTrainingStartGeneration,
   startTrainingSession,
   updateActiveTrainingScope,
 } from "@/lib/trainingService";
@@ -150,7 +151,11 @@ export function useCommitTrainingPilotDraft({
   onStarting,
 }: CommitPilotDraftParams) {
   const operations=useTrainingOperationScope(JSON.stringify([userId,languageCode]));
-  const startRequestRef = useRef<{ key: string; requestId: string } | null>(
+  const startRequestRef = useRef<{
+    key: string;
+    requestId: string;
+    expectedRunGeneration: number;
+  } | null>(
     null,
   );
   return useCallback(
@@ -287,17 +292,22 @@ export function useCommitTrainingPilotDraft({
           focusFilter,
           sessionSize: draft.sessionSize,
         });
-        if (startRequestRef.current?.key !== startKey) {
-          startRequestRef.current = {
-            key: startKey,
-            requestId: crypto.randomUUID(),
-          };
-        }
-        const { requestId } = startRequestRef.current;
-        try{
+        try {
+          if (startRequestRef.current?.key !== startKey) {
+            const expectedRunGeneration = await runRequest(
+              signal => readTrainingStartGeneration(userId, signal), true,
+            );
+            if (!operation.isCurrent()) return undefined;
+            startRequestRef.current = {
+              key: startKey,
+              requestId: crypto.randomUUID(),
+              expectedRunGeneration,
+            };
+          }
+          const { requestId, expectedRunGeneration } = startRequestRef.current;
           const sendStart = (signal?: AbortSignal): Promise<TrainingPilotSession | null> => {
             const exerciseScope: Omit<StartPlatformV2IdiomTrainingSessionInput, "direction" | "sessionSize"> = {
-              userId, requestId, listId: scope.listId, listType: scope.listType ?? "curated",
+              userId, requestId, expectedRunGeneration, listId: scope.listId, listType: scope.listType ?? "curated",
               cardFilter: draft.cardFilter, trainingFilter: focusFilter, newReviewRatio: draft.newReviewRatio,
               ...(signal ? { signal } : {}),
             };
@@ -318,15 +328,22 @@ export function useCommitTrainingPilotDraft({
               trainingFilter: draft.family === "word-in-context" ? { ...focusFilter, presentationMode: "word-in-context" } : focusFilter,
               sessionSize: draft.sessionSize,
             };
-            return signal
-              ? startTrainingSession(userId, modes, selection, requestId, signal)
-              : startTrainingSession(userId, modes, selection, requestId);
+            return startTrainingSession(
+              userId, modes, selection, requestId, expectedRunGeneration, signal,
+            );
           };
           const start = () => runRequest(sendStart, false);
           return transitionId ? await measureTrainingTransitionStage(transitionId,"training.session-start",start,
             started=>!started?"unavailable":started.runStatus==="superseded"?"superseded":started.plannedTotal===0?"empty":"ready") : await start();
         }catch(error){
           if(!operation.isCurrent())return undefined;
+          if (typeof error === "object" && error !== null && "message" in error &&
+              error.message === "training_session_superseded") {
+            startRequestRef.current = null;
+            reportError("training_session_superseded");
+            finishStart("session-superseded");
+            return undefined;
+          }
           finishStart("session-error");
           if(error instanceof Error&&error.message==="training_material_unavailable"){reportError(error.message);return undefined;}
           if (error instanceof Error && error.message === "platform_request_timeout") {

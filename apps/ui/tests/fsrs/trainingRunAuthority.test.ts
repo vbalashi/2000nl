@@ -227,6 +227,61 @@ describeDb("active Training run authority", () => {
     ]);
   });
 
+  test("checks the expected generation after waiting for the account lock", async () => {
+    const { userId, entryIds } = await createRunFixture(pool);
+    const start = async (client: PoolClient, requestId: string, generation: number) => {
+      await client.query("set local role authenticated");
+      const { rows } = await client.query(
+        `select public.start_training_session(
+           $1::uuid, array['word-to-definition'], null, 'curated', 'new',
+           '{}'::jsonb, '2', $2::uuid, 2, $3::bigint
+         ) as session`,
+        [userId, requestId, generation],
+      );
+      return rows[0].session;
+    };
+    const firstId = randomUUID();
+    const competingId = randomUUID();
+    const staleId = randomUUID();
+    const winner = await beginAs(pool, userId, "authenticated");
+    const stale = await beginAs(pool, userId, "authenticated");
+    try {
+      const first = await committed(pool, userId, client => start(client, firstId, 0));
+      expect(first.runGeneration).toBe(1);
+
+      const replacement = await start(winner.client, competingId, 1);
+      expect(replacement.runGeneration).toBe(2);
+
+      const pending = start(stale.client, staleId, 1).then(
+        session => ({ session }), error => ({ error }),
+      );
+      await waitUntilBlocked(pool, stale.pid);
+      await winner.client.query("commit");
+      await expect(pending).resolves.toEqual({
+        error: expect.objectContaining({ code: "PT409", message: "training_session_superseded" }),
+      });
+      await stale.client.query("rollback");
+
+      const repeatedFirst = await committed(pool, userId, client => start(client, firstId, 0));
+      const repeatedWinner = await committed(pool, userId, client => start(client, competingId, 1));
+      expect(repeatedFirst).toMatchObject({ sessionId: first.sessionId, runStatus: "superseded" });
+      expect(repeatedWinner).toMatchObject({
+        sessionId: replacement.sessionId, runStatus: "active", runGeneration: 2,
+      });
+      const { rows } = await pool.query(
+        `select request_id from public.training_run_start_receipts where user_id = $1`,
+        [userId],
+      );
+      expect(rows.map(row => row.request_id).sort()).toEqual([firstId, competingId].sort());
+    } finally {
+      await winner.client.query("rollback");
+      winner.client.release();
+      await stale.client.query("rollback");
+      stale.client.release();
+      await cleanupRunFixture(pool, userId, entryIds);
+    }
+  });
+
   test("keeps the old first-party wire path during rollback while explicit Training remains fenced", async () => {
     const { userId, entryIds } = await createRunFixture(pool, 4);
     try {
