@@ -54,7 +54,7 @@ export default function HomePage({invitationCode, publicLinks}: {invitationCode?
   const [startupSnapshot, setStartupSnapshot] =
     useState<TrainingStartupSnapshot | null>(null);
   const initialTransitionIdRef = useRef(activeTransitionId);
-  const initialAuthRequestStartedRef = useRef(false);
+  const authDeadlineRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const currentUserIdRef = useRef<string | null>(null);
   const requestedUserIdRef = useRef<string | null | undefined>(undefined);
   const bootstrapRequestRef = useRef(0);
@@ -66,9 +66,11 @@ export default function HomePage({invitationCode, publicLinks}: {invitationCode?
     setActiveTransitionId(transitionId);
     setBootstrapStatus("loading");
     setAdmission(null);
+    clearTimeout(authDeadlineRef.current);
     const authDeadline = setTimeout(() => {
       if (bootstrapRequestRef.current === requestId) setBootstrapStatus("auth-delayed");
     }, browserSessionWaitMs);
+    authDeadlineRef.current = authDeadline;
     void measureTrainingTransitionStage(
       transitionId,
       "auth.session",
@@ -160,10 +162,7 @@ export default function HomePage({invitationCode, publicLinks}: {invitationCode?
 
   useEffect(() => {
     if (!browserLanguageResolved) return;
-    if (!initialAuthRequestStartedRef.current) {
-      initialAuthRequestStartedRef.current = true;
-      loadSession(initialTransitionIdRef.current);
-    }
+    loadSession(initialTransitionIdRef.current);
 
     const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
       // getSession() above owns the initial read. Supabase also emits the same
@@ -183,6 +182,8 @@ export default function HomePage({invitationCode, publicLinks}: {invitationCode?
 
     return () => {
       subscription?.subscription.unsubscribe();
+      bootstrapRequestRef.current += 1;
+      clearTimeout(authDeadlineRef.current);
     };
   }, [browserLanguageResolved, loadSession]);
 
