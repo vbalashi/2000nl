@@ -1,3 +1,4 @@
+import { assistantLibrarySearch, librarySearchTool } from "@/lib/platform/assistantLibrarySearch";
 import { dictionarySearchTool, searchDictionaries, titleRequest } from "./dictionarySearch";
 import { assistantSubtitleQuestionLimit, assistantSubtitleTextLimit, looksLikeSubtitles } from "@/lib/platform/subtitleImportLimits";
 import { subtitleImport } from "./subtitleImport";
@@ -309,62 +310,7 @@ async function replyToAssistant(request: NextRequest, auth: AuthenticatedSupabas
     } satisfies AssistantReply);
   }
   const { dictionaryIds, filters, material } = libraryScope;
-  async function lookupPage(
-    query: string,
-    group: "definitions" | "headwords" | "examples" | "alphabetical",
-    exact: boolean,
-    batchSignal?: AbortSignal,
-  ): Promise<{ hits: SourceHit[]; hasMore: boolean } | Response> {
-    const service = getPlatformServiceSupabase();
-    if (service instanceof Response) return service;
-    const { data, error } = await service.supabase
-      .rpc("search_library_category_v1", {
-        p_user_id: accountId,
-        p_query: query,
-        p_language_code: language,
-        p_dictionary_ids: batchSignal ? null : dictionaryIds,
-        p_filters: batchSignal ? EMPTY_LIBRARY_ENTRY_FILTERS : filters ?? EMPTY_LIBRARY_ENTRY_FILTERS,
-        p_material: batchSignal ? null : material ?? null,
-        p_group: group,
-        p_limit: batchSignal ? 30 : 6,
-        p_cursor: null,
-      })
-      .abortSignal(batchSignal ?? request.signal);
-    const items = data?.groups?.[0]?.items;
-    if (error || data?.error || !Array.isArray(items))
-      return jsonNoStore({ error: "search_failed" }, 502);
-    const matches: SourceHit[] = [];
-    for (const hit of items) {
-      const candidate = bounded(
-        hit.entry?.summaryDefinition ?? hit.field?.text,
-        8000,
-      );
-      const entryId = hit.entry?.id,
-        dictionaryId = hit.dictionary?.id,
-        dictionary = bounded(hit.dictionary?.name, 300),
-        headword = bounded(hit.entry?.headword, 300);
-      if (
-        candidate &&
-        headword &&
-        dictionary &&
-        typeof dictionaryId === "string" &&
-        typeof entryId === "string" &&
-        (!exact ||
-          headword.normalize("NFC").toLowerCase() === query.normalize("NFC").toLowerCase()) &&
-        !matches.some((r) => r.entryId === entryId)
-      ) {
-        matches.push({
-          entryId,
-          dictionaryId,
-          dictionary,
-          word: headword,
-          definition: batchSignal ? candidate.slice(0,400) : candidate,
-          ...(group === "examples" && hit.field?.text ? {example:String(hit.field.text).slice(0,1500)} : {}),
-        });
-      }
-    }
-    return {hits:matches, hasMore:data?.groups?.[0]?.page?.hasMore === true};
-  }
+  const lookupPage = assistantLibrarySearch(accountId, language, libraryScope, request.signal);
   async function lookup(...args: Parameters<typeof lookupPage>) {
     const page = await lookupPage(...args);
     return page instanceof Response ? page : page.hits;
@@ -589,26 +535,7 @@ Use the request language (learning language) in the card fields. Write the conve
                     parameters: { type: "object", properties: {}, additionalProperties: false },
                   },
                 }] : []),
-                {
-                  type: "function",
-                  function: {
-                    name: "search_library",
-                    description:
-                      "Search accessible dictionary articles in the learning language. Use headwords to find the meanings or dictionary entries of a named word. Use definitions to find words by the text or concept in their definitions. Use examples to search usage in example sentences.",
-                    parameters: {
-                      type: "object",
-                      properties: {
-                        query: { type: "string" },
-                        group: {
-                          type: "string",
-                          enum: discovery ? ["definitions","headwords","examples"] : ["definitions", "headwords"],
-                        },
-                      },
-                      required: ["query"],
-                      additionalProperties: false,
-                    },
-                  },
-                },
+                librarySearchTool(discovery),
               ],
               parallel_tool_calls: false,
             }

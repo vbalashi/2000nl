@@ -9,6 +9,8 @@ vi.mock("@/lib/platform/serverSupabase", () => ({
   platformCorsPreflight: () => new Response(null, { status: 204 }),
 }));
 vi.mock("@/lib/platform/dictionaryEntryReadAuthority", () => ({ dictionaryEntrySourceStillReadable: stillReadable }));
+const load = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/training/material/repository", () => ({ createMaterialPreferencesRepository: () => ({ load }) }));
 import { handlePlatformCatalogRead } from "@/lib/platform/platformCatalogReadService";
 const id = "11111111-1111-4111-8111-111111111111", dict = "22222222-2222-4222-8222-222222222222";
 const details = { id, name: "Example collection", description: null, source: null, revision: "1", isOwner: true };
@@ -25,11 +27,30 @@ describe("connected-client read-only catalogs", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
   test("dictionary sources use the server principal and return a bounded public projection", async () => {
+    load.mockResolvedValueOnce({ document: { learningLanguages: [], disabledDictionaryIds: [dict] } });
     rpc.mockReturnValueOnce(result([{ id: dict, language_code: "nl", name: "Example", kind: "user", visibility: "private", entry_count: 3, owner_user_id: "private-owner-field" }]));
     const response = await handlePlatformCatalogRead(new NextRequest("http://localhost/api/platform/v1/dictionaries?languageCode=nl"), "dictionaries");
     expect(response.status).toBe(200); expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(rpc).toHaveBeenCalledWith("get_available_dictionary_sources", { p_user_id: "authenticated-user", p_language_code: "nl" });
-    expect(await response.json()).toEqual({ dictionaries: [{ id: dict, languageCode: "nl", name: "Example", kind: "user", visibility: "private", entryCount: 3 }] });
+    expect(await response.json()).toEqual({ searchDictionaryIds: [dict], dictionaries: [{ id: dict, languageCode: "nl", name: "Example", kind: "user", visibility: "private", entryCount: 3 }] });
+  });
+  test.each([false, true])("limits selectable IDs to enabled account material, paused=%s", async paused => {
+    const row = { language_code: "nl", kind: "system", entry_count: 2 };
+    rpc.mockReturnValueOnce(result([{ ...row, id, name: "One" }, { ...row, id: dict, name: "Two" }]));
+    load.mockResolvedValueOnce({ document: { learningLanguages: [{ code: "nl", paused }], disabledDictionaryIds: [dict] } });
+    const response = await handlePlatformCatalogRead(request("?languageCode=nl"), "dictionaries");
+    expect(load).toHaveBeenCalledWith("authenticated-user");
+    const body = await response.json();
+    expect(body.searchDictionaryIds).toEqual(paused ? [] : [id]);
+    expect(body.dictionaries).toHaveLength(2);
+    expect(body).not.toHaveProperty("disabledDictionaryIds");
+  });
+  test("a preference read failure never widens the search scope", async () => {
+    rpc.mockReturnValueOnce(result([]));
+    load.mockRejectedValueOnce(new Error("private diagnostic"));
+    const response = await handlePlatformCatalogRead(request(), "dictionaries");
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("private diagnostic");
   });
   test.each(["?ownerUserId=other", "?limit=500", "?cursor=not-json", "?query=a&query=b", "?languageCode=x"])("rejects invalid query %s before any RPC", async suffix => {
     expect((await handlePlatformCatalogRead(request(suffix), "collections")).status).toBe(400); expect(rpc).not.toHaveBeenCalled();

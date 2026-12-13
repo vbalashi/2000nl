@@ -1,5 +1,11 @@
 [
   {
+    "file": "lib/platform/assistantLibrarySearch.ts",
+    "rule": "property",
+    "text": "Search accessible dictionary articles in the learning language. Use headwords to find the meanings or dictionary entries of a named word. Use definitions to find words by the text or concept in their definitions. Use examples to search usage in example sentences.",
+    "reason": "Server-only search_library tool description for the model. Never rendered in the learner interface."
+  },
+  {
     "file": "components/practice/article/ArticleWordDetails.tsx",
     "rule": "property",
     "text": "Past",

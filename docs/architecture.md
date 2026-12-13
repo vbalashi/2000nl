@@ -242,3 +242,33 @@ The public SQL migrations describe fresh installations. They are not a managed
 upgrade procedure. A managed release needs separately reviewed operational
 forward migrations and release authorization; publishing this code does not
 change a managed database or application traffic.
+
+### Caption selection in connected clients
+
+AudioFilms invokes `POST /api/platform/v1/clarify-selection` on an explicit
+learner request. The `audiofilms_server` (HTTPS) and `audiofilms_web` (local) grants need platform read and
+write scopes. The request uses the existing AI reply allowance and provider
+configuration. It cannot invoke editor, training or collection tools. The
+first-party assistant routes retain their first-party requirement.
+
+Send `selection`, `contextText`, `languageCode` and optional `dictionaryIds`.
+Omission means all eligible dictionaries. An empty selection of sources or
+revoked scope never expands to all dictionaries. The shared Library search tool
+reads a maximum of three pages of twelve hits per call, with at most three tool
+calls. Only verified IDs from those responses may be returned. Equally relevant
+matches follow catalog order. An incomplete search cannot authorize a draft.
+
+The response contains the effective dictionary IDs and one to three choices
+with a normalized headword, a surface span from the caption, and a short
+explanation. A match carries entry and dictionary IDs and the source name.
+A miss carries reviewed entry IDs for duplicate detection. Analysis does not
+write dictionary entries or change study progress. Draft, translation and save
+are separate requests. Test this boundary without credentials with
+`npx vitest run tests/api/platformClarify*.test.ts tests/personalAssistantAccess.test.ts tests/api/personalAssistantDiscovery.test.ts`
+in apps/ui.
+
+When a caption selection cuts across a phrase boundary, the response explains
+the role of the omitted words. A follow-up may supply missing explanation
+text only. It cannot change the verified sense. For authenticated AudioFilms
+external clicks the v1 lookup reads up to 50 entries (the RPC maximum) because
+the order of senses can differ from grouped search.

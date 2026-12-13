@@ -108,3 +108,36 @@ test("library audio reads the versioned library source used by its presentation"
   expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes);
   expect(rpc).not.toHaveBeenCalled();
 });
+
+test("AudioFilms reads only prepared headwords, with authorization checked again before streaming", async()=>{
+  const {mkdtemp,writeFile,rm}=await import("node:fs/promises");
+  const {tmpdir}=await import("node:os");
+  const {createHash}=await import("node:crypto");
+  const root=await mkdtemp(tmpdir()+"/entry-audio-");
+  const sha=(text:string|Buffer)=>createHash("sha256").update(text).digest("hex");
+  const item={...entry,dictionary_slug:"synthetic",raw:{_source:{source_entry_key:"native"}}};
+  auth.mockResolvedValue({user:{id:"viewer"},principal:{authKind:"connected_client",connectedClientId:"audiofilms_server"},supabase:{rpc}});
+  serviceRpc.mockResolvedValue({data:{items:[item]},error:null});
+  try {
+    vi.stubEnv("PREPARED_DICTIONARY_AUDIO_ROOT",root);
+    expect((await POST(request())).status).toBe(404);
+    expect(scope).toHaveBeenCalledWith(expect.anything(),"platform:read");
+    await writeFile(root+"/asset.mp3",bytes);
+    await writeFile(root+"/manifest.json",JSON.stringify({schema:"prepared-dictionary-audio-v1",dictionarySlug:"synthetic",bindings:{native:{assetPath:"asset.mp3",sha256:sha(bytes),textSha256:sha("huis")}}}));
+    const {preparedAudioAvailability}=await import("@/lib/audio/preparedDictionaryAudio");
+    const available=await preparedAudioAvailability();
+    expect(available(item)).toBe(true);
+    expect(available({...item,headword:"huizen"})).toBe(false);
+    const response=await POST(request());
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes);
+    for(const extra of [{node:{}},{currentCard},{prepareOnly:true},{text:"other"}])
+      expect((await POST(request({entryId:id,...extra}))).status).toBe(400);
+    serviceRpc.mockResolvedValueOnce({data:{items:[item]}}).mockResolvedValueOnce({data:{items:[]}});
+    expect((await POST(request())).status).toBe(404);
+    await writeFile(root+"/asset.mp3","broken");
+    expect((await POST(request())).status).toBe(404);
+    expect(resolve).not.toHaveBeenCalled();
+  } finally { await rm(root,{recursive:true,force:true}); }
+});

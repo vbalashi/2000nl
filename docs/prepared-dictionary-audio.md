@@ -26,3 +26,14 @@ complete against the old bundle, so retain it through the request grace period.
 Native source metadata must survive import; otherwise add a trusted server
 projection before enabling this feature. Client audioId is a presentation/cache
 identity; it is not a file path and is not accepted as arbitrary server input.
+
+## AudioFilms Connect
+
+Only authenticated AudioFilms web clients with platform read access can request
+a prepared headword via POST /api/platform/v2/audio with exactly `{entryId}`.
+The authenticated V1 lookup reports `entry.preparedAudio` when the selected
+dictionary, native source key and headword hash match. This hint grants no
+access. The audio route checks the current Library entry before and after the
+read, including the native source key. A missing, changed or invalid asset
+returns no recording. The connected path cannot synthesize speech, select a node,
+provide text or use training permits. The first-party path is unchanged.

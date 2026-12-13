@@ -238,7 +238,7 @@ function relationItems(
   }));
 }
 
-function projectForms(
+export function projectForms(
   entryId: string,
   raw: Record<string, unknown>,
 ): PlatformWordDetailsV2["forms"] {

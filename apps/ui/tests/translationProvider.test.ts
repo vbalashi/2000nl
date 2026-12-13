@@ -249,6 +249,20 @@ describe("OpenAITranslator", () => {
     expect(init.headers.Authorization).toBe("Bearer key");
   });
 
+  it("uses the Luna text request settings for draft and phrase translation", async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true, status: 200,
+      json: async () => ({ choices: [{ message: {
+        content: JSON.stringify({ translations: ["Hallo"], note: null }),
+      } }] }),
+    });
+    const translator = new OpenAITranslator({ apiKey: "key", model: "gpt-6-luna" });
+    await translator.translate("hello", "nl");
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
+    expect(body.reasoning_effort).toBe("none");
+    expect(body.temperature).toBeUndefined();
+  });
+
   it("uses Azure api-key header when calling an Azure OpenAI endpoint", async () => {
     fetchMock.mockResolvedValueOnce({
       ok: true,

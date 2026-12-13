@@ -1,3 +1,5 @@
+import { isAudioFilmsWebClient } from "@/lib/connect/audioFilmsClient";
+import {readBoundedJson} from "@/lib/http/readBoundedJson";
 import { recordProviderEvent } from "@/lib/providers/providerDiagnostics";
 import { ProviderWorkError } from "@/lib/providers/providerSafety";
 import {consumeAudioRateLimit} from "@/lib/audio/audioRateLimit";
@@ -18,12 +20,16 @@ export async function POST(request:NextRequest) {
   const auth=await getAuthenticatedSupabase(request);
   if(auth instanceof Response)return auth;
   const denied=jsonNoStore({error:"entry_audio_not_available"},404);
-  if(auth.principal.authKind!=="first_party")return jsonNoStore({error:"entry_audio_forbidden"},403);
-  const scopeError=requirePlatformScope(auth,"platform:write");
+  const connected=auth.principal.authKind==="connected_client"&&isAudioFilmsWebClient(auth.principal.connectedClientId);
+  if(!connected&&auth.principal.authKind!=="first_party")return jsonNoStore({error:"entry_audio_forbidden"},403);
+  const scopeError=requirePlatformScope(auth,connected?"platform:read":"platform:write");
   if(scopeError)return scopeError;
   const rate=consumeAudioRateLimit(`entry-read:${auth.user.id}`,120);
   if(!rate.allowed)return jsonNoStore({error:"rate_limited",retryAfterMs:rate.retryAfterMs},429);
-  const body=await request.json().catch(()=>null);
+  const parsed=connected?await readBoundedJson(request,1024):null;
+  const body=parsed?("body" in parsed?parsed.body:null):await request.json().catch(()=>null);
+  if(connected&&(!body||Object.keys(body).some(key=>key!=="entryId")))
+    return jsonNoStore({error:"invalid_entry_audio_request"},400);
   if(!body||Array.isArray(body)||typeof body!=="object"||!uuid(body.entryId)
     ||Object.keys(body).some(key=>!["entryId","currentCard","prepareOnly","node","sourceVersion"].includes(key))
     ||(body.sourceVersion!==undefined&&(!Number.isSafeInteger(body.sourceVersion)||body.sourceVersion<1))
@@ -43,6 +49,7 @@ export async function POST(request:NextRequest) {
   const entry=source.entry;
   try {
     const prepared=body.node?null:await resolvePreparedDictionaryAudio(entry,source.text);
+    if(connected&&!prepared)return denied;
     const result=prepared??await resolvePrivateEntryTtsAudio(source.text,auth.user.id,entry.language_code);
     const latest=await read();
     const stillReadable=Boolean(latest&&latest.text===source.text
@@ -50,6 +57,10 @@ export async function POST(request:NextRequest) {
       &&latest.entry.dictionary_id===entry.dictionary_id&&latest.entry.language_code===entry.language_code
       &&contentFingerprint(normalizeDictionaryContent(latest.entry))===contentFingerprint(normalizeDictionaryContent(entry)));
     if(!stillReadable)return denied;
+    if(connected&&latest){
+      const key=(value:typeof entry)=> (value.raw as {_source?:{source_entry_key?:string}})?._source?.source_entry_key;
+      if(!key(entry)||key(latest.entry)!==key(entry))return denied;
+    }
     recordProviderEvent({ kind: "audio_resolution", source: prepared ? "prepared" : result.cached ? "cache" : "generated", purpose: body.prepareOnly ? "prepare" : "resolve" });
     if(body.prepareOnly){
       const response=jsonNoStore({status:"ready"});
@@ -58,6 +69,7 @@ export async function POST(request:NextRequest) {
     }
     return new Response(new Uint8Array(result.audio),{headers:{"Content-Type":"audio/mpeg","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","X-Platform-Cache":result.cached?"hit":"miss"}});
   } catch(error) {
+    if(connected)return denied;
     if(error instanceof ProviderWorkError)return jsonNoStore({error:error.code,retryAfterMs:error.retryAfterMs},error.httpStatus);
     return jsonNoStore({error:"entry_audio_unavailable"},502);
   }

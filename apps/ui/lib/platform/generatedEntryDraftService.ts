@@ -322,7 +322,7 @@ async function callOpenAiGeneratedEntry(params: {
     },
     body: JSON.stringify({
       ...(includeModel ? { model: params.model } : {}),
-      temperature: 0.2,
+      ...(/^gpt-6/i.test(params.model) ? { reasoning_effort: "none" } : { temperature: 0.2 }),
       response_format: { type: "json_object" },
       messages: [
         {
