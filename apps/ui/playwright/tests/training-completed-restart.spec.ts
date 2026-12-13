@@ -103,9 +103,16 @@ for (const action of ["restart", "edit"] as const) test(`@pilot finite completio
   await expect.poll(() => fixture.requests.sessionStarts.length).toBe(2);
   await expect(page.getByTestId("training-sense-card-v2")).toBeVisible();
   expect(fixture.requests.sessionStarts[1].p_session_size).toBe("5");
-  const {p_session_size: firstSize,p_request_id:firstId,...firstRecipe}=fixture.requests.sessionStarts[0];
-  const {p_session_size: nextSize,p_request_id:nextId,...nextRecipe}=fixture.requests.sessionStarts[1];
-  expect(nextRecipe).toEqual(firstRecipe); expect(nextId).not.toBe(firstId);
+  const {
+    p_session_size: firstSize, p_request_id: firstId, p_expected_run_generation: firstGeneration, ...firstRecipe
+  } = fixture.requests.sessionStarts[0];
+  const {
+    p_session_size: nextSize, p_request_id: nextId, p_expected_run_generation: nextGeneration, ...nextRecipe
+  } = fixture.requests.sessionStarts[1];
+  expect(nextRecipe).toEqual(firstRecipe);
+  expect(nextSize).toBe(firstSize);
+  expect(nextId).not.toBe(firstId);
+  expect([firstGeneration, nextGeneration]).toEqual([0, 1]);
 });
 
 
