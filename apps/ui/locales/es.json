@@ -2487,6 +2487,33 @@
       "error": "No se pudo guardar tu aceptación. Vuelve a intentarlo.",
       "accept": "Acepto las condiciones del servicio",
       "signOut": "Cerrar sesión"
+    },
+    "editorialCatalog": {
+      "tab": "Selecciones",
+      "title": "Colecciones de Dilum",
+      "topics": "Temas",
+      "levels": "Niveles",
+      "knm": "KNM",
+      "estimate": "Los niveles son orientativos.",
+      "search": "Buscar temas y colecciones",
+      "empty": "No se encontraron colecciones",
+      "clear": "Borrar búsqueda",
+      "open": "Abrir colección",
+      "available": "Disponibles",
+      "collections": "Colecciones",
+      "meanings": "Significados",
+      "shopping": "Compras",
+      "health": "Salud",
+      "work": "Trabajo",
+      "home": "Vivienda y hogar",
+      "publicServices": "Administración pública y sociedad",
+      "transport": "Transporte",
+      "food": "Comida y cocina",
+      "family": "Familia y relaciones",
+      "money": "Dinero",
+      "education": "Educación",
+      "conversation": "Comunicación y planes",
+      "leisure": "Ocio y naturaleza"
     }
   },
   "tour": {

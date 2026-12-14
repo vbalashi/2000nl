@@ -2487,6 +2487,33 @@
       "error": "Deine Zustimmung konnte nicht gespeichert werden. Versuche es erneut.",
       "accept": "Ich akzeptiere die Nutzungsbedingungen",
       "signOut": "Abmelden"
+    },
+    "editorialCatalog": {
+      "tab": "Auswahl",
+      "title": "Sammlungen von Dilum",
+      "topics": "Themen",
+      "levels": "Niveaus",
+      "knm": "KNM",
+      "estimate": "Die Niveaus dienen zur Orientierung.",
+      "search": "Themen und Sammlungen suchen",
+      "empty": "Keine Sammlungen gefunden",
+      "clear": "Suche löschen",
+      "open": "Sammlung öffnen",
+      "available": "Verfügbar",
+      "collections": "Sammlungen",
+      "meanings": "Bedeutungen",
+      "shopping": "Einkaufen",
+      "health": "Gesundheit",
+      "work": "Arbeit",
+      "home": "Wohnen und Haushalt",
+      "publicServices": "Behörden und Gesellschaft",
+      "transport": "Verkehr",
+      "food": "Essen und Kochen",
+      "family": "Familie und Beziehungen",
+      "money": "Geld",
+      "education": "Bildung",
+      "conversation": "Gespräche und Pläne",
+      "leisure": "Freizeit und Natur"
     }
   },
   "tour": {

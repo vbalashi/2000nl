@@ -2487,6 +2487,33 @@
       "error": "Your acceptance could not be saved. Please try again.",
       "accept": "I accept the terms of service",
       "signOut": "Sign out"
+    },
+    "editorialCatalog": {
+      "tab": "Picks",
+      "title": "Dilum collections",
+      "topics": "Topics",
+      "levels": "Levels",
+      "knm": "KNM",
+      "estimate": "Levels are approximate.",
+      "search": "Search topics and collections",
+      "empty": "No matching collections",
+      "clear": "Clear search",
+      "open": "Open collection",
+      "available": "Available",
+      "collections": "Collections",
+      "meanings": "Meanings",
+      "shopping": "Shopping",
+      "health": "Health",
+      "work": "Work",
+      "home": "Home and daily life",
+      "publicServices": "Government and society",
+      "transport": "Transport",
+      "food": "Food and cooking",
+      "family": "Family and relationships",
+      "money": "Money",
+      "education": "Education",
+      "conversation": "Conversation and plans",
+      "leisure": "Leisure and nature"
     }
   },
   "tour": {

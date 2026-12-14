@@ -1219,6 +1219,148 @@ test('whole-filter selection can exclude a row without a checkbox',async()=>{
  fireEvent.click(row);expect(row).toHaveAttribute('aria-pressed','false');
  expect(screen.getByRole('button',{name:'All − 1'})).toBeInTheDocument();
 });
+test("Library catalog opens the selected curated scope in Words and only hands it off on request", async () => {
+  const { AccountMaterialProvider } = await import("@/components/practice/material/AccountMaterialProvider");
+  const { LibraryDestination } = await import("@/components/navigation/LibraryDestination");
+  const { catalogCopy } = await import("@/components/library/catalog/copy");
+  vi.stubEnv("NEXT_PUBLIC_COLLECTION_ORGANIZATION_ENABLED", "false");
+  vi.stubEnv("NEXT_PUBLIC_COLLECTION_SHARING_ENABLED", "false");
+  readableSources.mockReset().mockResolvedValue([source(scopeB, "Enabled B")]);
+  fetchGroupPage.mockReset().mockResolvedValue({
+    groups: [firstGroup], selectedTierComplete: true, nextGroupCursor: null,
+    librarySearch: {totalGroups: 1, totalMeanings: 2, matchingEntryIds: ["entry-goed-bn"]},
+  });
+  const repository = materialRepository();
+  const onTrainSelection = vi.fn();
+  const onReloadLists = vi.fn(async () => {});
+  const demo = {id: "00000000-0000-5000-8000-000000000001", name: "Demo 01", type: "curated" as const, language_code: "nl", description: "A1 · Demo", available_item_count: 2};
+  const starter = {...demo, id: "starter", name: "Starter", is_starter: true};
+  const library = (visible: boolean) => <AccountMaterialProvider userId="user-1" repository={repository}>
+    <LibraryDestination open userId="user-1" language="nl" interfaceLanguage="en" translationLang="en"
+      activeList={starter} lists={visible ? [starter, demo] : [starter]}
+      onReloadLists={onReloadLists} onTrainSelection={onTrainSelection}/>
+  </AccountMaterialProvider>;
+  const view = render(library(true));
+  const catalogTab = () => screen.getByRole("button", {name: catalogCopy("en").tab});
+  fireEvent.click(catalogTab());
+  fireEvent.change(screen.getByRole("searchbox"), {target: {value: "Demo 01"}});
+  const opener = screen.getByRole("button", {name: /Demo 01/});
+  expect(opener).toBeVisible();
+  fireEvent.click(opener);
+  expect(opener).toBeInTheDocument();
+  expect(opener).not.toBeVisible();
+  await screen.findByTestId("library-headword-group-group-goed-main");
+  expect(fetchGroupPage.mock.calls.at(-1)?.[0]).toMatchObject({
+    query: "", contentLanguageCode: "nl", cursor: null,
+    libraryScope: {material: {kind: "collection", id: demo.id, collectionType: "curated"}},
+  });
+  expect(onTrainSelection).not.toHaveBeenCalled();
+  expect(onReloadLists).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole("button", {name: "1 article"}));
+  fireEvent.click(screen.getByRole("menuitem", {name: "Set up training with these words"}));
+  expect(onTrainSelection).toHaveBeenCalledOnce();
+  expect(onTrainSelection).toHaveBeenCalledWith(expect.objectContaining({
+    languageCode: "nl",
+    material: expect.objectContaining({materialMode: "collection", listValue: `curated:${demo.id}`}),
+  }));
+  fireEvent.click(catalogTab());
+  expect(opener).toBeVisible();
+  expect(opener).toHaveFocus();
+  expect(screen.getByRole("searchbox")).toHaveValue("Demo 01");
+  fireEvent.click(screen.getByRole("button", {name: "Words"}));
+  fireEvent.click(await screen.findByTestId("library-headword-group-group-goed-main"));
+  expect(screen.getByTestId("library-detail-desktop")).toBeInTheDocument();
+  expect(screen.getByTestId("library-detail-mobile")).toBeInTheDocument();
+  const reads = fetchGroupPage.mock.calls.length;
+  view.rerender(library(false));
+  expect(screen.queryByRole("button", {name: catalogCopy("en").tab})).not.toBeInTheDocument();
+  expect(screen.getByText("This collection is no longer available.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", {name: "1 article"})).not.toBeInTheDocument();
+  expect(screen.queryByTestId("library-headword-group-group-goed-main")).not.toBeInTheDocument();
+  expect(screen.queryByTestId("library-detail-desktop")).not.toBeInTheDocument();
+  expect(screen.queryByTestId("library-detail-mobile")).not.toBeInTheDocument();
+  expect(fetchGroupPage).toHaveBeenCalledTimes(reads);
+  view.rerender(library(true));
+  await screen.findByTestId("library-headword-group-group-goed-main");
+  expect(fetchGroupPage).toHaveBeenCalledTimes(reads + 1);
+  expect(screen.queryByTestId("library-detail-mobile")).not.toBeInTheDocument();
+});
+
+test("legacy history and filter edits preserve a curated source without user ownership", async () => {
+  const { AccountMaterialProvider } = await import("@/components/practice/material/AccountMaterialProvider");
+  const { LibraryPresentationContext } = await import("@/components/practice/library/LibraryPresentationContext");
+  const { LibraryDestination } = await import("@/components/navigation/LibraryDestination");
+  const { getUiMessages } = await import("@/lib/uiMessages");
+  const keys = await import("@/lib/collections/useLanguageSourceKeys");
+  const demo = {id: "00000000-0000-5000-8000-000000000002", name: "Demo history", type: "curated" as const, language_code: "nl", description: "A1 · Demo"};
+  const key = "2000nl:library-recent:history-reader";
+  const sources = vi.spyOn(keys, "useLanguageSourceKeys").mockReturnValue({keys: new Set(["collection:" + demo.id]), retry: vi.fn()});
+  vi.stubEnv("NEXT_PUBLIC_COLLECTION_ORGANIZATION_ENABLED", "false");
+  vi.stubEnv("NEXT_PUBLIC_COLLECTION_SHARING_ENABLED", "false");
+  readableSources.mockReset().mockResolvedValue([source(scopeB, "Enabled B")]);
+  fetchGroupPage.mockReset().mockResolvedValue({
+    groups: [firstGroup], selectedTierComplete: true, nextGroupCursor: null,
+    librarySearch: {totalGroups: 1, totalMeanings: 2, matchingEntryIds: ["entry-goed-bn"]},
+  });
+  localStorage.setItem(key, JSON.stringify([{
+    languageCode: "nl", query: "", dictionaryId: null, collectionId: demo.id,
+    collectionOwnership: "owned", sourceName: demo.name, category: "headwords",
+    labelId: null, labelName: null, filters: {parts: [], article: null},
+  }]));
+  try {
+    const copy = getUiMessages("en");
+    render(<LibraryPresentationContext.Provider value={{
+      renderColumns: ({controller, defaultColumns, filters}) => <>
+        <output data-testid="list-ownership">{String(controller.state.collectionOwnership)}</output>
+        {defaultColumns}{filters}
+      </>,
+    }}>
+      <AccountMaterialProvider userId="history-reader" repository={materialRepository()}>
+        <LibraryDestination open userId="history-reader" language="nl" interfaceLanguage="en"
+          translationLang="en" lists={[demo]} activeList={null} onReloadLists={vi.fn()}/>
+      </AccountMaterialProvider>
+    </LibraryPresentationContext.Provider>);
+    await screen.findByTestId("library-headword-group-group-goed-main");
+    fireEvent.click(screen.getByTitle(copy.library.filters));
+    fireEvent.click(screen.getByRole("menuitem", {name: /Demo history/}));
+    expect(screen.getByTestId("list-ownership")).toHaveTextContent("null");
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(key)!)[0]).toMatchObject({
+      collectionOwnership: null, collectionId: demo.id,
+    }));
+    openScopeFilters(copy.library.filters);
+    const panel = within(screen.getByRole("dialog"));
+    fireEvent.click(panel.getByRole("button", {name: /^Part of speech/}));
+    fireEvent.click(panel.getByRole("button", {name: "Nouns"}));
+    const apply = panel.getByRole("button", {name: copy.library.showResults});
+    await waitFor(() => expect(apply).toBeEnabled());
+    fireEvent.click(apply);
+    expect(screen.getByTestId("list-ownership")).toHaveTextContent("null");
+    await waitFor(() => expect(fetchGroupPage.mock.calls.at(-1)?.[0]).toMatchObject({
+      libraryScope: {material: {collectionType: "curated", id: demo.id}, filters: {parts: ["noun"]}},
+    }));
+  } finally {
+    sources.mockRestore();
+    localStorage.removeItem(key);
+  }
+});
+
+test("an explicit list filter with no matching metadata never offers training on all dictionaries", async () => {
+  const { AccountMaterialProvider } = await import("@/components/practice/material/AccountMaterialProvider");
+  readableSources.mockReset().mockResolvedValue([source(scopeB, "Enabled B")]);
+  fetchGroupPage.mockReset().mockResolvedValue({
+    groups: [firstGroup], selectedTierComplete: true, nextGroupCursor: null,
+    librarySearch: {totalGroups: 1, totalMeanings: 2, matchingEntryIds: ["entry-goed-bn"]},
+  });
+  render(<AccountMaterialProvider userId="user-1" repository={materialRepository()}>
+    <Harness locale="en" collection onTrainSelection={vi.fn()} initial={{
+      query: "", applyListFilter: true, collectionId: "missing", collectionOwnership: "owned",
+    }}/>
+  </AccountMaterialProvider>);
+  fireEvent.click(await screen.findByRole("button", {name: "1 article"}));
+  expect(screen.getByRole("menuitem", {name: "Select articles"})).toBeInTheDocument();
+  expect(screen.queryByRole("menuitem", {name: "Set up training with these words"})).not.toBeInTheDocument();
+});
+
 test('an unavailable material source never renders retained article rows',async()=>{
  await act(async()=>{render(<Harness locale="en" collection sourceRead={{collectionId:'owned-list',type:'user',status:'error',onRetry:vi.fn()}} initial={{query:'',applyListFilter:true,groupResults:buildLibraryHeadwordGroupResults([firstGroup]),groupTotal:1}}/>);});
  expect(document.querySelector('[data-group-id="group-goed-main"]')).not.toBeInTheDocument();

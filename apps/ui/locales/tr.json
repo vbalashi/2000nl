@@ -2487,6 +2487,33 @@
       "error": "Onayınız kaydedilemedi. Lütfen yeniden deneyin.",
       "accept": "Hizmet koşullarını kabul ediyorum",
       "signOut": "Oturumu kapat"
+    },
+    "editorialCatalog": {
+      "tab": "Seçkiler",
+      "title": "Dilum koleksiyonları",
+      "topics": "Konular",
+      "levels": "Seviyeler",
+      "knm": "KNM",
+      "estimate": "Seviyeler yaklaşık olarak belirtilmiştir.",
+      "search": "Konu ve koleksiyon ara",
+      "empty": "Koleksiyon bulunamadı",
+      "clear": "Aramayı temizle",
+      "open": "Koleksiyonu aç",
+      "available": "Kullanılabilir",
+      "collections": "Koleksiyonlar",
+      "meanings": "Anlamlar",
+      "shopping": "Alışveriş",
+      "health": "Sağlık",
+      "work": "İş",
+      "home": "Konut ve ev işleri",
+      "publicServices": "Kamu hizmetleri ve toplum",
+      "transport": "Ulaşım",
+      "food": "Yemek ve mutfak",
+      "family": "Aile ve ilişkiler",
+      "money": "Para",
+      "education": "Eğitim",
+      "conversation": "İletişim ve planlar",
+      "leisure": "Boş zaman ve doğa"
     }
   },
   "tour": {
