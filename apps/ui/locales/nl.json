@@ -2487,6 +2487,33 @@
       "error": "Je akkoord kon niet worden opgeslagen. Probeer het opnieuw.",
       "accept": "Ik ga akkoord met de gebruiksvoorwaarden",
       "signOut": "Uitloggen"
+    },
+    "editorialCatalog": {
+      "tab": "Selecties",
+      "title": "Collecties van Dilum",
+      "topics": "Thema’s",
+      "levels": "Niveaus",
+      "knm": "KNM",
+      "estimate": "De niveaus zijn een indicatie.",
+      "search": "Zoek thema’s en collecties",
+      "empty": "Geen collecties gevonden",
+      "clear": "Zoekopdracht wissen",
+      "open": "Collectie openen",
+      "available": "Beschikbaar",
+      "collections": "Collecties",
+      "meanings": "Betekenissen",
+      "shopping": "Winkelen",
+      "health": "Gezondheid",
+      "work": "Werk",
+      "home": "Wonen en huishouden",
+      "publicServices": "Overheid en samenleving",
+      "transport": "Vervoer",
+      "food": "Eten en koken",
+      "family": "Familie en relaties",
+      "money": "Geld",
+      "education": "Onderwijs",
+      "conversation": "Contact en afspraken",
+      "leisure": "Vrije tijd en natuur"
     }
   },
   "tour": {

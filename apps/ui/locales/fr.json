@@ -2487,6 +2487,33 @@
       "error": "Impossible d’enregistrer votre acceptation. Réessayez.",
       "accept": "J’accepte les conditions d’utilisation",
       "signOut": "Se déconnecter"
+    },
+    "editorialCatalog": {
+      "tab": "Sélections",
+      "title": "Collections de Dilum",
+      "topics": "Thèmes",
+      "levels": "Niveaux",
+      "knm": "KNM",
+      "estimate": "Les niveaux sont indicatifs.",
+      "search": "Rechercher des thèmes et des collections",
+      "empty": "Aucune collection trouvée",
+      "clear": "Effacer la recherche",
+      "open": "Ouvrir la collection",
+      "available": "Disponibles",
+      "collections": "Collections",
+      "meanings": "Sens",
+      "shopping": "Achats",
+      "health": "Santé",
+      "work": "Travail",
+      "home": "Logement et vie quotidienne",
+      "publicServices": "Services publics et société",
+      "transport": "Transports",
+      "food": "Alimentation et cuisine",
+      "family": "Famille et relations",
+      "money": "Argent",
+      "education": "Éducation",
+      "conversation": "Communication et projets",
+      "leisure": "Loisirs et nature"
     }
   },
   "tour": {

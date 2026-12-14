@@ -6,6 +6,8 @@ import {
   type TrainingSetupDraft,
 } from "@/components/training/pilot/TrainingTodaySetup";
 import type { TrainingSetupsDocument, TrainingSetupsSnapshot } from "@/lib/training/setups/model";
+import { EMPTY_LIBRARY_ENTRY_FILTERS } from "@/lib/platform/librarySearchScope";
+import { librarySelectionToTraining } from "@/lib/vocabulary/libraryTrainingHandoff";
 const { enabledCuratedIds } = vi.hoisted(() => ({ enabledCuratedIds: vi.fn(async () => ["nt2", "mixed"]) }));
 vi.mock("@/lib/training/material/curatedTraining", () => ({fetchEnabledCuratedTrainingListIds: enabledCuratedIds}));
 const { availabilityRequests, availabilityCounts } = vi.hoisted(() => ({ availabilityRequests: vi.fn(), availabilityCounts: {dueToday:8,totalReviews:120,newCards:20,freeMaterialLimited:false,collectionMeaningsOutsideFree:0,totalMeanings:undefined as number|undefined} }));
@@ -654,6 +656,44 @@ test("disabled dictionary hides its curated collection in a new training but kee
   if (source.getAttribute("aria-expanded") !== "true") fireEvent.click(source);
   expect(screen.queryByRole("button",{name:"Disabled source collection"})).not.toBeInTheDocument();
   expect(await screen.findByRole("button",{name:"Mixed collection"})).toBeInTheDocument();
+});
+
+test.each([
+  { tier: "Free", allowed: ["nt2"] },
+  { tier: "Premium", allowed: ["nt2", "demo"] },
+])("editorial Library handoff on $tier follows the enabled curated IDs, without starting or substituting a starter", async ({ allowed }) => {
+  const { AccountMaterialProvider } = await import("@/components/practice/material/AccountMaterialProvider");
+  enabledCuratedIds.mockResolvedValueOnce(allowed);
+  const repository = {
+    load: async () => ({revision: 1, document: {schemaVersion: 1 as const, learningLanguages: [], disabledDictionaryIds: []}}),
+    save: vi.fn(),
+    languages: async () => [{code: "nl", label: "Dutch", dictionaryCount: 1, curatedListCount: 2, userListCount: 0, hasTrainingEligibleLists: true}],
+  };
+  const onStart = vi.fn();
+  const selection = librarySelectionToTraining({
+    languageCode: "nl", collection: {type: "curated", id: "demo"}, query: "", filters: EMPTY_LIBRARY_ENTRY_FILTERS,
+  });
+  render(<AccountMaterialProvider userId="catalog-reader" repository={repository}>
+    <TrainingTodaySetup {...baseProps} userId="catalog-reader" trainingLanguageCode="nl"
+      lists={[...baseProps.lists, {value: "curated:demo", label: "Demo 01"}]} onStart={onStart}
+      materialIntent={{key: 1, userId: "catalog-reader", ...selection}}/>
+  </AccountMaterialProvider>);
+  await waitFor(() => expect(availabilityRequests.mock.calls.at(-1)?.[0]).toMatchObject({
+    enabled: allowed.includes("demo"),
+    recipe: {draft: {materialMode: "collection", listValue: "curated:demo"}},
+  }));
+  const launch = await screen.findByRole("button", {name: "Start training"});
+  expect(onStart).not.toHaveBeenCalled();
+  expect(repository.save).not.toHaveBeenCalled();
+  if (!allowed.includes("demo")) {
+    expect(launch).toBeDisabled();
+    expect(screen.queryByRole("button", {name: "Demo 01"})).not.toBeInTheDocument();
+    return;
+  }
+  expect(launch).toBeEnabled();
+  fireEvent.click(launch);
+  await waitFor(() => expect(onStart).toHaveBeenCalledOnce());
+  expect(onStart.mock.calls[0][0]).toMatchObject(selection.material);
 });
 
 test("material preference load failure blocks fresh launches but leaves resume available", async () => {

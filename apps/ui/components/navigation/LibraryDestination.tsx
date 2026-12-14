@@ -7,7 +7,10 @@ import {CollectionSelectionContext} from "@/components/library/sharing/Collectio
 
 import type { AssistantAllowanceKind } from "@/lib/platform/assistantAllowanceContract";
 import React, { useEffect, useMemo, useState } from "react";
-import { Folders, List, Share2 } from "lucide-react";
+import { BookOpen, Folders, List, Share2 } from "lucide-react";
+import { EditorialCatalog, hasEditorialCollections } from "@/components/library/catalog/EditorialCatalog";
+import { catalogCopy } from "@/components/library/catalog/copy";
+import type { CollectionSourceRead } from "@/components/library/sharing/SelectedCollectionSourceStatus";
 import {SharedCollectionsWorkspace} from '@/components/library/sharing/SharedCollectionsWorkspace';
 import {useReceivedSource} from '@/components/library/sharing/useReceivedSource';
 import {InvitationInput} from '@/components/library/sharing/InvitationInput';
@@ -18,6 +21,7 @@ import {forgetShareInvitation} from '@/lib/collections/sharing/shareInvitationIn
 import {ONBOARDING_SKIP_INVITATION} from '@/lib/onboarding/signals';
 import { PersonalCollections, type CollectionCatalogScopeRequest } from "@/components/library/organization/PersonalCollections";
 import { organizationCopy } from "@/components/library/organization/copy";
+import navigation from "./LibraryDestination.module.css";
 import organization from "@/components/library/organization/organization.module.css";
 import { getUiMessages } from "@/lib/uiMessages";
 import theme from "@/components/practice/ui/practiceTheme.module.css";
@@ -37,6 +41,8 @@ import type {
 export type LibraryMeaningIntent = {ownerId:string;key:string;entryId:string;headword:string;contentLanguageCode:string;editPersonal?:boolean;preserveSearch?:boolean};
 
 export type LibraryNavigationIntent = LibraryMeaningIntent | {ownerId:string;key:string;dictionaryId:string;contentLanguageCode:string} | {ownerId:string; key:string; editorDrafts:KeyedEditorDraft[]; query:string; contentLanguageCode:string} | { ownerId:string; key:string; collection:{id:string;name:string;ownership?:'owned'|'received'}; contentLanguageCode:string };
+
+type LibraryTab = "words" | "editorial" | "collections" | "shared";
 
 type Props = {
   activeTrainingEntryId?: string | null;
@@ -92,7 +98,9 @@ function LibraryDestinationSession({
   const sharingEnabled=process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED==='true';
   const [pendingCode,setPendingCode]=useState(sharingEnabled?invitationCode??null:null);
   const [catalogLabel,setCatalogLabel]=useState<CollectionCatalogScopeRequest>();
-  const [destination, setDestination] = useState<"words" | "collections" | "shared">(pendingCode?'shared':'words');
+  const editorialEnabled = hasEditorialCollections(lists, language);
+  const [requestedTab, setDestination] = useState<LibraryTab>(pendingCode ? "shared" : "words");
+  const destination = requestedTab === "editorial" && !editorialEnabled ? "words" : requestedTab;
   const lastInvitation=React.useRef<string|null>(pendingCode);
   useEffect(()=>{if(sharingEnabled&&invitationCode&&lastInvitation.current!==invitationCode){lastInvitation.current=invitationCode;setPendingCode(invitationCode);setDestination('shared');}},[sharingEnabled,invitationCode]);
   const groupSharingEnabled=process.env.NEXT_PUBLIC_LABEL_SHARING_ENABLED==='true';
@@ -115,7 +123,6 @@ function LibraryDestinationSession({
   const receivedRead=useReceivedSource(userId,selectedReceivedId,sharingEnabled&&open&&destination==='words');
   const receivedSource:WordListSummary|null=receivedRead.source?{id:receivedRead.source.id,name:receivedRead.source.name,type:'user',ownership:'received',created_at:receivedRead.source.createdAt}:null;
   const closeInvitation=()=>{onInvitationConsumed?.();try{forgetShareInvitation(window.sessionStorage);}catch{}setPendingCode(null);setInputOpen(false);setSharedView('received');setDestination('shared');};
-  const copy = organizationCopy(interfaceLanguage);
   const refreshOwnChoice=React.useCallback((choice:NonNullable<typeof pickedOwn>)=>{
     const waiting={...choice,pending:true,error:false};setPickedOwn(waiting);
     void Promise.resolve().then(()=>onReloadLists()).then(()=>setPickedOwn(current=>current===waiting?{...waiting,pending:false,fresh:false}:current)).catch(()=>setPickedOwn(current=>current===waiting?{...waiting,pending:false,fresh:false,error:true}:current));
@@ -178,6 +185,55 @@ function LibraryDestinationSession({
   const editorialStarter = lists.find(list =>
     list.type === "curated" && list.language_code === language && list.is_starter,
   );
+  const [catalogVisited, setCatalogVisited] = useState(false);
+  const catalogOpener = React.useRef<HTMLButtonElement | null>(null);
+  React.useLayoutEffect(() => {
+    if (!open || destination !== "editorial") return;
+    const opener = catalogOpener.current;
+    catalogOpener.current = null;
+    if (opener?.isConnected && !opener.closest("[hidden]")) opener.focus({preventScroll: true});
+  }, [open, destination]);
+  const openEditorial = React.useCallback((collection: WordListSummary, opener: HTMLButtonElement) => {
+    catalogOpener.current = opener;
+    setReceivedSourceId(null);
+    setPickedOwn(null);
+    setSearchState({
+      ...createDictionarySearchTabState(),
+      languageCode: language,
+      applyListFilter: true,
+      collectionId: collection.id,
+      collectionOwnership: null,
+    });
+    setDestination("words");
+  }, [language]);
+  // Keep the search, expanded topics and scroll position across trips to Words.
+  const catalog = useMemo(() => catalogVisited && editorialEnabled && (
+    <EditorialCatalog lists={lists} language={language} locale={interfaceLanguage} onOpen={openEditorial}/>
+  ), [catalogVisited, editorialEnabled, lists, language, interfaceLanguage, openEditorial]);
+  // Keep a revoked source scoped. A missing row must never turn a handoff into "all dictionaries".
+  let sourceRead: CollectionSourceRead | undefined;
+  if (selectedReceivedId) {
+    sourceRead = {
+      collectionId: selectedReceivedId, type: "user",
+      status: receivedRead.status === "ready" ? (receivedSource ? "ready" : "unavailable")
+        : receivedRead.status === "error" ? "error" : "loading",
+      onRetry: () => void receivedRead.refresh(),
+    };
+  } else if (ownChoice && !lists.some(row => row.id === ownChoice.row.id)) {
+    sourceRead = {
+      collectionId: ownChoice.row.id, type: "user",
+      status: ownChoice.pending ? "loading" : ownChoice.error ? "error" : "unavailable",
+      onRetry: () => refreshOwnChoice(ownChoice),
+    };
+  } else if (searchState.applyListFilter && searchState.collectionId
+    && !lists.some(row => row.id === searchState.collectionId)) {
+    sourceRead = {
+      collectionId: searchState.collectionId,
+      type: searchState.collectionOwnership === "owned" ? "user" : "curated",
+      status: "unavailable",
+      onRetry: () => void onReloadLists(),
+    };
+  }
   const userLists = useMemo(
     () => lists.filter((list) => list.type === "user" && list.ownership!=="received"),
     [lists],
@@ -196,7 +252,14 @@ function LibraryDestinationSession({
         <h1 className="sr-only">
           {getUiMessages(interfaceLanguage).library.title}
         </h1>
-        <LibraryDestinationTabs language={interfaceLanguage} destination={destination} organizationEnabled={organizationEnabled} sharingEnabled={sharingEnabled} onChange={setDestination}/>
+        <LibraryDestinationTabs language={interfaceLanguage} destination={destination} editorialEnabled={editorialEnabled}
+          organizationEnabled={organizationEnabled} sharingEnabled={sharingEnabled} onChange={tab => {
+            if (tab === "editorial") setCatalogVisited(true);
+            setDestination(tab);
+          }}/>
+        {catalog && (
+          <div hidden={destination !== "editorial"} className="min-h-0 flex-1 overflow-hidden">{catalog}</div>
+        )}
         {pendingCode&&<div className={destination==='shared'?'min-h-0 flex-1 flex flex-col':'hidden'}>{groupSharingEnabled?<SharedResourceInvitation onConfirmed={onInvitationConsumed} userId={userId} code={pendingCode} locale={interfaceLanguage} onClose={closeInvitation} onOpen={id=>{closeInvitation();setReceivedSourceId(id);setSearchState({...createDictionarySearchTabState(),applyListFilter:true,collectionId:id,collectionOwnership:'received'});setDestination('words');}} onOpenLabel={(id,name)=>{closeInvitation();if(organizationEnabled)openCatalogLabel(id,name,'received');else setSharedLabelSelection({id,name});}}/>:<InvitationPreview onConfirmed={onInvitationConsumed} userId={userId} code={pendingCode} locale={interfaceLanguage} onClose={closeInvitation} onOpen={(id)=>{closeInvitation();setReceivedSourceId(id);setSearchState({...createDictionarySearchTabState(),applyListFilter:true,collectionId:id,collectionOwnership:'received'});setDestination('words');}}/>}</div>}
         {sharingEnabled&&!pendingCode&&<div className={destination==='shared'?'min-h-0 flex-1 flex flex-col':'hidden'}>{inputOpen?<InvitationInput locale={interfaceLanguage} onCancel={()=>setInputOpen(false)} onSubmit={code=>{setPendingCode(code);setInputOpen(false);}}/>:<SharedCollectionsWorkspace onOpenLabel={organizationEnabled?openCatalogLabel:undefined} userId={userId} ownCollections={userLists} active={open&&destination==='shared'} locale={interfaceLanguage} view={sharedView} onViewChange={setSharedView} onReference={code=>{setPendingCode(code);setInputOpen(false);}} onAdd={()=>setInputOpen(true)} onOpenGroupCollection={(id,ownership)=>{setReceivedSourceId(ownership==='received'?id:null);setSearchState({...createDictionarySearchTabState(),applyListFilter:true,collectionId:id,collectionOwnership:ownership});setDestination('words');}} onOpenOwned={row=>{setReceivedSourceId(null);setSearchState({...createDictionarySearchTabState(),applyListFilter:true,collectionId:row.id,collectionOwnership:'owned'});setDestination('words');}} onOpenReceived={row=>{setReceivedSourceId(row.id);setSearchState({...createDictionarySearchTabState(),applyListFilter:true,collectionId:row.id,collectionOwnership:'received'});setDestination('words');}}/>}</div>}
         {groupSharingEnabled&&sharedLabelSelection&&destination==='shared'&&<SharedLabelContents userId={userId} labelId={sharedLabelSelection.id} name={sharedLabelSelection.name} locale={interfaceLanguage} onClose={()=>setSharedLabelSelection(null)} onReference={code=>{setSharedLabelSelection(null);setPendingCode(code);}} onOpen={id=>{setSharedLabelSelection(null);setReceivedSourceId(id);setSearchState({...createDictionarySearchTabState(),applyListFilter:true,collectionId:id,collectionOwnership:'received'});setDestination('words');}}/>}
@@ -232,7 +295,7 @@ function LibraryDestinationSession({
               onExplorePersonalMeanings={onExplorePersonalMeanings}
               userLists={userLists}
               collections={receivedSource?[...sourceLists.filter(list=>list.id!==receivedSource.id),receivedSource]:selectedReceivedId?sourceLists.filter(list=>list.id!==selectedReceivedId):sourceLists}
-              collectionSourceRead={selectedReceivedId?{collectionId:selectedReceivedId,type:'user',status:receivedRead.status==='ready'?(receivedSource?'ready':'unavailable'):receivedRead.status==='error'?'error':'loading',onRetry:()=>void receivedRead.refresh()}:ownChoice&&!lists.some(row=>row.id===ownChoice.row.id)?{collectionId:ownChoice.row.id,type:'user',status:ownChoice.pending?'loading':ownChoice.error?'error':'unavailable',onRetry:()=>refreshOwnChoice(ownChoice)}:undefined}
+              collectionSourceRead={sourceRead}
               viewedListId={viewedList?.id ?? null}
               viewedList={viewedList}
               viewedListName={viewedList?.name ?? dictionarySourceProfile().coreListName}
@@ -253,11 +316,19 @@ function LibraryDestinationSession({
   );
 }
 
-export function LibraryDestinationTabs({language,destination,organizationEnabled,sharingEnabled,onChange}:{language:OnboardingLanguage;destination:"words"|"collections"|"shared";organizationEnabled:boolean;sharingEnabled:boolean;onChange:(destination:"words"|"collections"|"shared")=>void}) {
+export function LibraryDestinationTabs({language,destination,editorialEnabled,organizationEnabled,sharingEnabled,onChange}:{
+  language: OnboardingLanguage;
+  destination: LibraryTab;
+  editorialEnabled?: boolean;
+  organizationEnabled: boolean;
+  sharingEnabled: boolean;
+  onChange: (destination: LibraryTab) => void;
+}) {
  const copy=organizationCopy(language);
- if(!organizationEnabled&&!sharingEnabled)return null;
- return <nav className={organization.tabs} aria-label={getUiMessages(language).library.title}>
+ if(!editorialEnabled&&!organizationEnabled&&!sharingEnabled)return null;
+ return <nav className={editorialEnabled ? `${organization.tabs} ${navigation.withCatalog}` : organization.tabs} aria-label={getUiMessages(language).library.title}>
   <button type="button" aria-current={destination==="words"?"page":undefined} onClick={()=>onChange("words")}><List size={14}/>{copy.words}</button>
+  {editorialEnabled && <button type="button" aria-current={destination === "editorial" ? "page" : undefined} onClick={() => onChange("editorial")}><BookOpen size={14} aria-hidden="true"/>{catalogCopy(language).tab}</button>}
   {organizationEnabled&&<button type="button" data-onboarding="library-collections" aria-current={destination==="collections"?"page":undefined} onClick={()=>onChange("collections")}><Folders size={14}/>{copy.collections}</button>}
   {sharingEnabled&&<button type="button" data-onboarding="library-shared" aria-current={destination==="shared"?"page":undefined} onClick={()=>onChange("shared")}><Share2 size={14}/>{localizedField("libraryNavigation", "shared")[language]}</button>}
  </nav>;

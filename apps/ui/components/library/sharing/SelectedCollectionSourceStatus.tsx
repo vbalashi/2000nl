@@ -2,7 +2,7 @@ import { localizedSection } from "@/lib/i18n/catalog";
 import React from 'react';
 import type {OnboardingLanguage} from '@/lib/onboardingI18n';
 
-export type CollectionSourceRead={collectionId:string;type:'user';status:'loading'|'ready'|'error'|'unavailable';onRetry:()=>void};
+export type CollectionSourceRead={collectionId:string;type:'user'|'curated';status:'loading'|'ready'|'error'|'unavailable';onRetry:()=>void};
 const copy=localizedSection("collectionSourceStatus");
 export const collectionSourceMessage=(locale:OnboardingLanguage,status:CollectionSourceRead['status'])=>copy[locale][status];
 export function SelectedCollectionSourceStatus({read,locale}:{read:CollectionSourceRead;locale:OnboardingLanguage}){

@@ -164,6 +164,11 @@ const dictionaryLabel = (entry: DictionaryEntry) => {
 const searchMatchLabel = (entry: DictionaryEntry, fallback: string) =>
   entry.search_match_label ?? fallback;
 
+function collectionOwnership(list: WordListSummary | undefined, fallback: RecentLibraryScope["collectionOwnership"]) {
+  if (!list) return fallback;
+  return list.type === "curated" ? null : list.ownership ?? "owned";
+}
+
 export function DictionarySearchTab({
   open,
   preload = false,
@@ -217,13 +222,19 @@ export function DictionarySearchTab({
     page,
     languageCode,
     dictionaryId,
-    detailSelection,
+    detailSelection: selectedDetail,
     mobileDetailOpen,
   } = searchState;
   const filterCollections = collections ?? [...userLists,...(defaultViewedList ? [defaultViewedList] : [])].filter((item,index,items)=>items.findIndex(other=>other.id===item.id)===index);
   const viewedList = searchState.collectionId ? filterCollections.find(item=>item.id===searchState.collectionId) ?? null : defaultViewedList;
   const viewedListId = searchState.collectionId ?? defaultViewedListId;
   const selectedSourceRead=collectionSourceRead?.collectionId===viewedListId?collectionSourceRead:undefined;
+  const useViewedListFilter = applyListFilter && Boolean(viewedListId);
+  const unresolvedSource = useViewedListFilter && selectedSourceRead && selectedSourceRead.status !== "ready";
+  const sourceUnavailable = useViewedListFilter && selectedSourceRead?.status === "unavailable";
+  // An editor receipt is independent of the current list. Its article preview is not.
+  const detailSelection = unresolvedSource && !selectedDetail?.addition && !selectedDetail?.importedCollection
+    ? null : selectedDetail;
   const viewedListName = viewedList?.name ?? (searchState.collectionId ? '' : defaultViewedListName);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [countAnchor, setCountAnchor] = useState<HTMLButtonElement | null>(null);
@@ -312,13 +323,14 @@ export function DictionarySearchTab({
     (source) => source.id === dictionaryId,
   );
   const sourceLabel = selectedDictionary?.name ?? (keepDictionaryScope ? copy.dictionarySource : copy.allSources);
-  const useViewedListFilter = applyListFilter && Boolean(viewedListId);
+  const trainSelection = searchMaterialReady && (!applyListFilter || (viewedList && viewedList.id === viewedListId))
+    ? onTrainSelection : undefined;
   const selectedGroupResult = useMemo(
-    () =>
+    () => unresolvedSource ? null :
       groupResults.find(
         (result) => result.headwordGroupId === selectedHeadwordGroupId,
       ) ?? null,
-    [groupResults, selectedHeadwordGroupId],
+    [groupResults, selectedHeadwordGroupId, unresolvedSource],
   );
   const hasPersonalChanges = !!personalDraft && hasDraftChanges(personalDraft);
   const personalEditing = personalDraft !== null && !detailSelection && !draftClosed;
@@ -401,8 +413,8 @@ export function DictionarySearchTab({
     setState: onSearchStateChange,
     open,
     readiness: {
-      active: searchEnabled && !categorySearchActive,
-      ready: searchMaterialReady,
+      active: searchEnabled && !categorySearchActive && !sourceUnavailable,
+      ready: searchMaterialReady && !sourceUnavailable,
       materialEnabled,
       defaultFilters: materialEnabled ? EMPTY_LIBRARY_ENTRY_FILTERS : undefined,
     },
@@ -641,10 +653,12 @@ export function DictionarySearchTab({
     setCountAnchor(null);
     resetBulkSelection();
   }, [onSearchStateChange, resetBulkSelection]);
-  const categorySourceUnavailable = categorySearchActive && useViewedListFilter && selectedSourceRead?.status === "unavailable";
   React.useLayoutEffect(() => {
-    if (categorySourceUnavailable) resetCategoryAccess();
-  }, [categorySourceUnavailable, resetCategoryAccess]);
+    if (sourceUnavailable) {
+      invalidateFreshness();
+      resetCategoryAccess();
+    }
+  }, [sourceUnavailable, invalidateFreshness, resetCategoryAccess]);
   React.useEffect(()=>{if(!bulkNotice)return;const timer=window.setTimeout(()=>setBulkNotice(null),4000);return()=>window.clearTimeout(timer);},[bulkNotice]);
   const bulkRequest=useMemo(()=>({groups:[...currentBulk.articleIds].sort(),all:bulkAll,category:categorySearchActive ? "headwords" as const : "browse" as const,query,language:searchLanguage,
     dictionaryIds:categoryMaterial ? null : dictionaryId ? [dictionaryId] : null,
@@ -660,11 +674,12 @@ export function DictionarySearchTab({
   const {items:recentItems,ready:recentReady,remember:rememberScope}=useRecentLibraryScopes(userId);
   const historyScope=useMemo<RecentLibraryScope>(()=>({query:'',languageCode:searchLanguage,
     dictionaryId:categoryMaterial ? null : dictionaryId,collectionId:categoryMaterial?.kind==='collection'?categoryMaterial.id:null,
-    collectionOwnership:categoryMaterial?.kind==='collection' ? (viewedList?.ownership==='received' || searchState.collectionOwnership==='received' ? 'received' : 'owned') : null,
+    collectionOwnership:categoryMaterial?.kind==='collection' && categoryMaterial.collectionType === 'user'
+      ? (viewedList?.ownership==='received' || searchState.collectionOwnership==='received' ? 'received' : 'owned') : null,
     labelId:categoryMaterial?.kind==='label'?categoryMaterial.id:null,labelName:categoryMaterial?.kind==='label'?searchState.labelName ?? null:null,
     sourceName:resultScopeLabel,filters:searchState.entryFilters ?? EMPTY_LIBRARY_ENTRY_FILTERS,category:'headwords'}),
     [searchLanguage,categoryMaterial,dictionaryId,viewedList?.ownership,searchState.collectionOwnership,searchState.labelName,resultScopeLabel,searchState.entryFilters]);
-  const rememberHistory=useCallback(()=>{if(open && recentReady)rememberScope(historyScope);},[open,recentReady,rememberScope,historyScope]);
+  const rememberHistory=useCallback(()=>{if(open && recentReady && !unresolvedSource)rememberScope(historyScope);},[open,recentReady,unresolvedSource,rememberScope,historyScope]);
   React.useEffect(()=>{if(!categorySearchActive && hasCurrentResults && !searchLoading && !searchError && searchMaterialReady)rememberHistory();},[categorySearchActive,hasCurrentResults,searchLoading,searchError,searchMaterialReady,rememberHistory]);
   const completeCategorySearch = useCallback(() => {
     setCategoryAwaitingAuthorization(false);
@@ -688,7 +703,8 @@ export function DictionarySearchTab({
   const restoreHistory=(item:RecentLibraryScope)=>{
     setScopeAnchor(null);
     onSearchStateChange({...createDictionarySearchTabState(),query,languageCode:item.languageCode,dictionaryId:item.dictionaryId,
-      applyListFilter:Boolean(item.collectionId),collectionId:item.collectionId,collectionOwnership:item.collectionOwnership,
+      applyListFilter:Boolean(item.collectionId),collectionId:item.collectionId,
+      collectionOwnership:collectionOwnership(filterCollections.find(list => list.id === item.collectionId), item.collectionOwnership),
       labelId:item.labelId,labelName:item.labelName,entryFilters:item.filters,searchCategory:searchState.searchCategory});
     refreshSearch();
   };
@@ -705,7 +721,6 @@ export function DictionarySearchTab({
           source: resultScopeLabel,
         })
       : null;
-  const unresolvedSource=useViewedListFilter&&selectedSourceRead&&selectedSourceRead.status!=='ready';
   const emptyHeading = unresolvedSource ? collectionSourceMessage(interfaceLanguage,selectedSourceRead.status) : useViewedListFilter
     ? copy.emptyCollection
     : query.trim() || (materialEnabled)
@@ -866,7 +881,9 @@ export function DictionarySearchTab({
     filtersOpen && <AccountLibraryFilters category={categorySearchActive ? searchState.searchCategory ?? "headwords" : undefined} locale={interfaceLanguage} query={query} collection={viewedList} collections={filterCollections}
           value={{languageCode:searchLanguage,dictionaryId,applyListFilter,labelId:searchState.labelId,labelName:searchState.labelName,collectionId:applyListFilter ? viewedListId : null,...(searchState.entryFilters ?? EMPTY_LIBRARY_ENTRY_FILTERS)}}
           onClose={()=>setFiltersOpen(false)} onApply={draft=>{
-            updateSearchState({labelId:draft.labelId ?? null,labelName:draft.labelName ?? null,languageCode:draft.languageCode,dictionaryId:draft.dictionaryId,applyListFilter:Boolean(draft.applyListFilter),collectionId:draft.collectionId ?? null,collectionOwnership:draft.applyListFilter && draft.collectionId ? (filterCollections.find(list=>list.id===draft.collectionId)?.ownership === "received" ? "received" : "owned") : null,
+            updateSearchState({labelId:draft.labelId ?? null,labelName:draft.labelName ?? null,languageCode:draft.languageCode,dictionaryId:draft.dictionaryId,applyListFilter:Boolean(draft.applyListFilter),collectionId:draft.collectionId ?? null,
+              collectionOwnership:draft.applyListFilter && draft.collectionId
+                ? collectionOwnership(filterCollections.find(list => list.id === draft.collectionId), "owned") : null,
               entryFilters:{parts:[...draft.parts].sort(),article:draft.article,vocabulary:draft.vocabulary,sort:draft.sort},page:1,groupPageCursors:[null],groupHasMore:false,
               groupTotal:null,meaningTotal:null,groupResults:[],wordTotal:0,selectedHeadwordGroupId:null,detailSelection:null,mobileDetailOpen:false});
             refreshSearch();
@@ -953,11 +970,11 @@ export function DictionarySearchTab({
             ...historyChoices.map((item,index)=>({id:`recent-${index}`,label:item.query || historySource(item),description:historyDescription(item),icon:<History size={14}/>,onSelect:()=>restoreHistory(item)})),
             ...((assistantAvailable || assistantOfferAvailable) ? [{id:"ai-chat",label:recovery.chat,icon:<Sparkles size={14}/>,onSelect:()=>openDiscovery(false,scopeAnchor)}] : []),
           ]}/>}
-          {!unresolvedSource && categorySearchActive && (!categoryAwaitingAuthorization && ((onTrainSelection && searchMaterialReady) || canBulk) ? <button type="button" className={`${workspace.scope} ${workspace.countTrigger}`} aria-label={bulkCountLabel || categoryCountText || copy.entries} aria-haspopup="menu" aria-expanded={Boolean(countAnchor)} onClick={event=>{setBulkNotice(null);setCountAnchor(countAnchor ? null : event.currentTarget);}}><span ref={setCategoryCountHost} className={`${workspace.categoryCountContent} ${bulkCountLabel ? 'sr-only' : ''}`}/>{bulkCountLabel}</button> : <span ref={setCategoryCountHost} className={workspace.scope}/>)}
+          {!unresolvedSource && categorySearchActive && (!categoryAwaitingAuthorization && (trainSelection || canBulk) ? <button type="button" className={`${workspace.scope} ${workspace.countTrigger}`} aria-label={bulkCountLabel || categoryCountText || copy.entries} aria-haspopup="menu" aria-expanded={Boolean(countAnchor)} onClick={event=>{setBulkNotice(null);setCountAnchor(countAnchor ? null : event.currentTarget);}}><span ref={setCategoryCountHost} className={`${workspace.categoryCountContent} ${bulkCountLabel ? 'sr-only' : ''}`}/>{bulkCountLabel}</button> : <span ref={setCategoryCountHost} className={workspace.scope}/>)}
 
           {!unresolvedSource && !categorySearchActive && hasCurrentResults && (!groupedSearchActive || groupTotal != null) && <button type="button" className={`${workspace.scope} ${workspace.countTrigger}`} aria-haspopup="menu" aria-expanded={Boolean(countAnchor)} onClick={event => {setBulkNotice(null);setCountAnchor(countAnchor ? null : event.currentTarget);}}>{bulkCountLabel ?? formatUiCount(interfaceLanguage, !groupedSearchActive ? wordTotal : (groupTotal ?? groupResults.length), getUiMessages(interfaceLanguage).librarySearch, "articleCount")}</button>}
           {!unresolvedSource && countAnchor && <ActionMenu anchor={countAnchor} title={categorySearchActive ? categoryCountText : formatLibraryCounts(interfaceLanguage,!groupedSearchActive ? wordTotal : (groupTotal ?? groupResults.length),groupedSearchActive ? meaningTotal : undefined)} language={interfaceLanguage} notice={categorySearchActive ? categoryCountText : formatLibraryCounts(interfaceLanguage,!groupedSearchActive ? wordTotal : (groupTotal ?? groupResults.length),groupedSearchActive ? meaningTotal : undefined)} onClose={closeCount} items={[
-            ...(onTrainSelection && searchMaterialReady ? [{id:"train",label:localizedField("libraryWordSelection", "setup")[interfaceLanguage],icon:<Play size={14}/>,onSelect:()=>{closeCount();onTrainSelection(librarySelectionToTraining({languageCode:searchLanguage,filters:searchState.entryFilters ?? EMPTY_LIBRARY_ENTRY_FILTERS,dictionaryId,labelId:searchState.labelId,labelName:searchState.labelName,collection:useViewedListFilter && viewedList ? {id:viewedList.id,type:viewedList.type} : undefined,query,category:categorySearchActive ? searchState.searchCategory ?? "headwords" : undefined}));}}] : []),
+            ...(trainSelection ? [{id:"train",label:localizedField("libraryWordSelection", "setup")[interfaceLanguage],icon:<Play size={14}/>,onSelect:()=>{closeCount();trainSelection(librarySelectionToTraining({languageCode:searchLanguage,filters:searchState.entryFilters ?? EMPTY_LIBRARY_ENTRY_FILTERS,dictionaryId,labelId:searchState.labelId,labelName:searchState.labelName,collection:useViewedListFilter && viewedList ? {id:viewedList.id,type:viewedList.type} : undefined,query,category:categorySearchActive ? searchState.searchCategory ?? "headwords" : undefined}));}}] : []),
             ...(canBulk && !bulkMode ? [{id:"select",label:bulkCopy.select,icon:<Check size={15}/>,onSelect:()=>{closeCount();setBulkMode(true);}}] : []),
             ...(canBulk && !bulkMode ? [{id:"all",label:formatUiMessage(bulkCopy.selectAll,{count:number(bulkTotal ?? 0)}),description:(bulkTotal ?? 0)>2500?bulkCopy.limit:undefined,icon:<Layers size={15}/>,disabled:!bulkTotal || bulkTotal>2500,onSelect:()=>{closeCount();setBulkMode(true);setBulkAll(true);setBulkSelection(emptyBulkArticleSelection(userId,bulkScopeKey));}}] : []),
             ...(canBulk && bulkMode ? [
