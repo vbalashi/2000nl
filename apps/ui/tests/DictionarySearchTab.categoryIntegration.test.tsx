@@ -3,12 +3,18 @@ import {beforeEach,expect,test,vi} from "vitest";
 import {act,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {DictionarySearchTab,createDictionarySearchTabState,type DictionarySearchTabState} from "@/components/training/wordlist/DictionarySearchTab";
 import { financeEntry, furnitureEntry, multiSenseBankGroup } from "./platformV2LibraryFixture";
-const {capture,detail,legacy} = vi.hoisted(()=>({capture:vi.fn(),detail:vi.fn(),legacy:vi.fn()}));
+const {capture,detail,detailMounted,legacy} = vi.hoisted(()=>({capture:vi.fn(),detail:vi.fn(),detailMounted:vi.fn(),legacy:vi.fn()}));
 vi.mock("@/components/practice/material/useLibraryMaterialSelection",()=>({useLibraryMaterialSelection:()=>({revision:7,status:'ready',currentLanguageAllowed:true,languages:[{code:'nl',label:'Dutch'}],dictionaries:[{id:'source',name:'Source'}],reload:()=>{}})}));
 vi.mock("@/components/training/wordlist/LibraryCategoryResults",()=>({LibraryCategoryResults:(props:any)=>{capture(props);return <button onClick={()=>props.onCategoryChange('examples')}>Pick examples</button>;}}));
 vi.mock("@/lib/platform/platformV2LibraryClient",()=>({fetchPlatformV2LibraryGroupPage:legacy}));
 vi.mock("@/lib/trainingService",()=>({fetchAvailableLearningLanguages:vi.fn().mockResolvedValue([]),fetchAvailableDictionarySources:vi.fn().mockResolvedValue([]),fetchDictionaryEntryById:vi.fn()}));
-vi.mock("@/components/training/library-v2/LibraryWordDetail",()=>({LibraryWordDetail:(props: unknown)=>{detail(props);return null;}}));
+vi.mock("@/components/training/library-v2/LibraryWordDetail",()=>({
+  LibraryWordDetail: (props: unknown) => {
+    detail(props);
+    React.useEffect(() => { detailMounted(); }, []);
+    return null;
+  },
+}));
 vi.mock("@/components/training/wordlist/WordDetailDrawer",()=>({WordDetailDrawer:()=>null}));
 function Harness({initial={}}:{initial?:Partial<DictionarySearchTabState>}) {
  const [state,setState]=useState(()=>({...createDictionarySearchTabState(),query:'ontmut',languageCode:'nl',...initial}));
@@ -59,11 +65,21 @@ test("a new form query opens its matching sense in the same article without chan
   expect(detail.mock.lastCall?.[0]).toMatchObject({ entryId: furnitureEntry.entryId });
 
   // A refresh may reorder matching senses while the query and opened card stay the same.
+  const mountsBeforeRefresh = detailMounted.mock.calls.length;
   act(() => capture.mock.lastCall?.[0].onWordResults([{ ...banken, matchedForm: "bankje" }]));
   expect(detail.mock.lastCall?.[0]).toMatchObject({ entryId: furnitureEntry.entryId });
+  expect(detailMounted).toHaveBeenCalledTimes(mountsBeforeRefresh);
 
   fireEvent.change(searchInput, { target: { value: "banken" } });
   expect(capture.mock.lastCall?.[0]).toMatchObject({ query: "banken" });
   act(() => capture.mock.lastCall?.[0].onWordResults([banken]));
   expect(detail.mock.lastCall?.[0]).toMatchObject({ entryId: financeEntry.entryId, initialGroup: multiSenseBankGroup });
+
+  // The reader can expand a different sibling locally. Reset the article's
+  // expanded sense for a new query even when the representative ID stays fixed.
+  const mountsBeforeNextForm = detailMounted.mock.calls.length;
+  fireEvent.change(searchInput, { target: { value: "bankiers" } });
+  act(() => capture.mock.lastCall?.[0].onWordResults([{ ...banken, matchedForm: "bankiers" }]));
+  expect(detail.mock.lastCall?.[0]).toMatchObject({ entryId: financeEntry.entryId });
+  expect(detailMounted).toHaveBeenCalledTimes(mountsBeforeNextForm + 1);
 });

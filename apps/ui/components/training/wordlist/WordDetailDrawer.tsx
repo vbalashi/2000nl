@@ -22,6 +22,7 @@ type Props = {
   selection: {
     entryId: string;
     headword: string;
+    searchQuery?: string;
     contentLanguageCode?: string;
   } | null;
   draft?: ReactNode;
