@@ -8,6 +8,10 @@
 !packages/
 !packages/shared/
 !packages/shared/**
+!packages/ingestion/
+!packages/ingestion/src/
+!packages/ingestion/src/importer/
+!packages/ingestion/src/importer/*.py
 
 # Local state, credentials, and build outputs must never re-enter through an
 # allowed source directory.

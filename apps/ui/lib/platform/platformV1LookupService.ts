@@ -1,6 +1,7 @@
 import { isAudioFilmsWebClient } from "@/lib/connect/audioFilmsClient";
 import { preparedAudioAvailability } from "../audio/preparedDictionaryAudio";
 import { projectForms } from "./platformV2RichContent";
+import { isReferenceOnlyLexicalEntry, legacyLookupRaw } from "./platformV2LexicalDetails";
 import type { AuthenticatedSupabase, ServiceSupabase } from "./serverSupabase";
 import {
   contentFingerprint,
@@ -178,7 +179,13 @@ export async function performPlatformLookup(
     isAudioFilmsWebClient(auth.principal.connectedClientId)
     ? await preparedAudioAvailability() : null;
   const items = await measurePlatformTiming(timings, "lookup.projection", async () => Promise.all(entries.map(async (entry) => {
-    const availableActions: PlatformAction[] = [
+    const referenceOnly = isReferenceOnlyLexicalEntry(entry);
+    const availableActions: PlatformAction[] = referenceOnly ? [
+      "add-to-list",
+      "remove-from-list",
+      "copy-to-user-dictionary",
+      "create-user-entry",
+    ] : [
       "record-view",
       "start-learning",
       "mark-known",
@@ -216,20 +223,20 @@ export async function performPlatformLookup(
         ...(hasRecording?.(entry) && { preparedAudio: true }),
         wordForms: projectForms(entry.id, asRecord(entry.raw)),
         contentFingerprint: contentFingerprint(content),
-        raw: entry.raw,
+        raw: legacyLookupRaw(entry.raw),
         isNt22000: entry.is_nt2_2000 ?? null,
         meaningsCount: entry.meanings_count ?? null,
       },
       dictionary: dictionarySummaryFromLookupPayload(entry),
       ...(includeUserState
         ? {
-            userStateByCardType: statesByCardType,
-            progressSummary: buildProgressSummary(statesByCardType),
-            cardCapabilitiesByType: {
-              "word-to-definition": buildCardCapability(
-                statesByCardType["word-to-definition"],
-              ),
-            },
+            ...(!referenceOnly ? {
+              userStateByCardType: statesByCardType,
+              progressSummary: buildProgressSummary(statesByCardType),
+              cardCapabilitiesByType: {
+                "word-to-definition": buildCardCapability(statesByCardType["word-to-definition"]),
+              },
+            } : {}),
             listMemberships: listMembershipsByEntryId.get(entry.id) ?? [],
           }
         : {}),
@@ -367,7 +374,7 @@ export async function performPlatformCatalogLookup(
             content,
             wordForms: projectForms(entry.id, asRecord(entry.raw)),
             contentFingerprint: contentFingerprint(content),
-            raw: entry.raw,
+            raw: legacyLookupRaw(entry.raw),
             isNt22000: entry.is_nt2_2000 ?? null,
             meaningsCount: entry.meanings_count ?? null,
           },

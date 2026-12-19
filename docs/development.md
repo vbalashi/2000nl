@@ -33,6 +33,37 @@ Keep those values aligned with the database; changing a code license does not
 change dictionary identities. Dictionary content
 and access permissions are managed separately.
 
+### Refresh a bound source dictionary
+
+Use the full target source manifest and pass its reviewed plan to
+`packages/ingestion/scripts/import_words_db.py --source-refresh-plan`.
+Use the dictionary and list slugs from the previous import. Apply the source
+retirement migration before running the refresh.
+
+The JSON plan has `format_version` set to `source-refresh-plan-v1`. Its
+`language_code`, `dictionary_slug`, and `identity_scheme_version` identify the
+bound dictionary. Set `previous_manifest_sha256` to the current completed
+manifest and `manifest_sha256` to the incoming manifest. Each array item in
+`decisions` has a `source_entry_key`, an `action`, and a review `reason`.
+
+| Action | Required decision |
+| --- | --- |
+| `insert-new` | Add a key that has never been bound in this dictionary and identity scheme. |
+| `retire` | Withdraw an active key that is absent from the incoming manifest. |
+| `move` | Change the source group or sense ordinal of a continuing key. |
+
+A continuing key keeps its entry UUID through a change in spelling, text, or
+group. If an artifact supplies `_source.identity_evidence.content_node_keys`,
+the locator-to-key map must cover its content nodes exactly. A stable node key
+keeps that node's identity within its meaning when text or order changes.
+Retired entries keep their historical identifiers and learner records.
+
+The refresh updates the dictionary, membership, content, and search projections
+within one database transaction. A sense with `lexical_v1.search_forms` uses
+the supplied forms and its headword for form lookup. A completed plan can be
+replayed using the same plan bytes and manifest. The importer checks current
+state before returning a no-op.
+
 ## Optional connections
 
 **Translation** needs your own compatible AI service credentials and prompt

@@ -33,6 +33,7 @@ import {
   trainingStageClassName,
 } from "./TrainingCardTemplates";
 import type { PlatformSenseCardCapabilityV2 } from "../../../../../packages/shared/types/platformV2";
+import type { ExactLexicalRelationTarget } from "@/components/practice/article/ArticleLexicalDetails";
 import type { TrainingSenseCardModel } from "./trainingSenseCardModel";
 import type { WordContextPrompt } from "@/lib/training/wordContextPrompt";
 
@@ -54,6 +55,7 @@ type Props = {
   restoringChoice?: boolean;
   onPlayAudio?: TrainingAudioAction;
   onOpenDetails?: () => void;
+  onFollowLexicalRelation?: (target: ExactLexicalRelationTarget) => void;
   reportAction?: React.ReactNode;
   exclusionAction?: React.ReactNode;
   side: "face" | "answer";
@@ -79,6 +81,7 @@ export function TrainingSenseCardStage({
   restoringChoice = false,
   onPlayAudio,
   onOpenDetails,
+  onFollowLexicalRelation,
   reportAction,
   exclusionAction,
   side,
@@ -267,6 +270,7 @@ export function TrainingSenseCardStage({
               translationFailed={translationState === "failed"}
               onRetryTranslation={onRetryTranslation}
               interfaceLanguage={interfaceLanguage}
+              onFollowLexicalRelation={onFollowLexicalRelation}
               onReachEnd={() => primaryAnswerActionRef.current?.focus()}
             />
           </>

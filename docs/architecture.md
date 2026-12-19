@@ -186,6 +186,10 @@ server-owned dictionary/material selection. Alphabetical navigation shares its
 word presentation. The [Library search contract](ui/library-search.md) records
 filter, count, cursor and presentation behavior.
 
+The [Platform V2 lexical details contract](platform-lexical-details.md) describes
+forms and exercise exclusions by sense and construction, exact relation links,
+and per-entry search evidence.
+
 
 ## Release information
 

@@ -14,6 +14,7 @@ import { getUiMessages } from "@/lib/uiMessages";
 import { TrainingKnownChoice } from "./TrainingKnownChoice";
 import { useTrainingExclusion } from "./useTrainingExclusion";
 import { TrainingExcludeAction, trainingExclusionCopy } from "./TrainingExcludeAction";
+import type { LibraryReferenceTarget } from "../library-v2/LibrarySenseCardV2Session";
 
 import React from "react";
 import { useTrainingAnswerTranslationPreparation } from "@/components/training/v2/TrainingAnswerTranslation";
@@ -102,7 +103,10 @@ type Props = {
   onPlayResolvedAudio?: (url: string, label: string) => void | Promise<boolean>;
   onCurrentCardContextChange?: (value: PresentedTrainingCard | null) => void;
   onOpenDetails?: (
-    details: Pick<PlatformV2TrainingEntryResult, "group" | "entry"> & { currentCard?: CurrentTrainingCardContext },
+    details: Pick<PlatformV2TrainingEntryResult, "group" | "entry"> & {
+      currentCard?: CurrentTrainingCardContext;
+      referenceTarget?: LibraryReferenceTarget;
+    },
   ) => void;
   onExit?: () => void;
   onLoadFailure?: (
@@ -986,6 +990,16 @@ export function TrainingSenseCardV2Session({
               ? () => onOpenDetails({ group: result.group, entry: result.entry, ...(currentCard.context ? { currentCard: currentCard.context } : {}) })
               : undefined
           }
+          onFollowLexicalRelation={onOpenDetails ? target => onOpenDetails({
+            group: result.group,
+            entry: result.entry,
+            referenceTarget: {
+              query: target.text,
+              sourceDictionaryId: result.group.dictionary.dictionaryId,
+              targetEntryId: target.targetEntryId,
+              targetHeadwordGroupId: target.targetHeadwordGroupId,
+            },
+          }) : undefined}
           exclusionAction={exclusion.available ? (
             <TrainingExcludeAction language={interfaceLanguage}
               buttonRef={knownActionRef}

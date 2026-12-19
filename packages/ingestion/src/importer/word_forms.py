@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from typing import Any, Iterable, Set
+import unicodedata
 
 
 _AUXILIARIES = {
@@ -138,4 +139,27 @@ def extract_word_forms(entry: dict) -> Set[str]:
                 add(value)
 
     return forms
+
+
+def explicit_search_forms(entry: dict) -> set[str] | None:
+    lexical = entry.get("lexical_v1")
+    if not isinstance(lexical, dict) or "search_forms" not in lexical:
+        return None
+
+    values = lexical["search_forms"]
+    if not isinstance(values, list) or any(
+        not isinstance(value, str) or not value.strip() for value in values
+    ):
+        raise ValueError("lexical_v1.search_forms must be an array of nonempty strings")
+    return {
+        unicodedata.normalize("NFC", value.strip())
+        for value in [entry["headword"], *values]
+    }
+
+
+def source_search_forms(entry: dict) -> set[str]:
+    explicit = explicit_search_forms(entry)
+    if explicit is not None:
+        return explicit
+    return extract_word_forms(entry)
 

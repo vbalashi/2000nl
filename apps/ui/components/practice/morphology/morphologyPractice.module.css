@@ -1,0 +1,115 @@
+.practice {
+  margin-block: 4px 12px;
+  color: var(--practice-text);
+}
+
+.panel {
+  padding: clamp(12px, 3vw, 18px);
+  border: 1px solid var(--practice-border);
+  border-radius: var(--practice-radius-panel);
+  background: var(--practice-surface);
+  font-family: var(--practice-font-ui);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.question {
+  display: grid;
+  gap: 8px;
+}
+
+.header,
+.actions,
+.completion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.header {
+  justify-content: space-between;
+}
+
+.slot,
+.completion p {
+  font-size: var(--practice-text-body);
+  font-weight: 500;
+}
+
+.position,
+.label {
+  font-size: var(--practice-text-caption);
+  color: var(--practice-text-muted);
+}
+
+.panel p {
+  margin: 0;
+}
+
+.context {
+  display: grid;
+  gap: 4px;
+  color: var(--practice-text-secondary);
+  font-family: var(--practice-font-reading);
+  font-size: var(--practice-reading-body);
+  line-height: 1.4;
+}
+
+.context .lemma {
+  color: var(--practice-text);
+  font-size: var(--practice-reading-forms);
+  font-weight: 500;
+}
+
+.context .condition {
+  color: var(--practice-text-muted);
+  font-size: var(--practice-reading-small);
+}
+
+.label {
+  margin-block-start: 4px;
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--practice-border);
+  border-radius: var(--practice-radius-control);
+  background: var(--practice-canvas);
+  color: var(--practice-text);
+  font-family: var(--practice-font-reading);
+  font-size: var(--practice-reading-forms);
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--practice-focus);
+  outline-offset: 2px;
+}
+
+.input[aria-invalid=true] {
+  border-color: var(--practice-danger);
+}
+
+.feedback {
+  display: grid;
+  gap: 3px;
+  font-size: var(--practice-text-small);
+  color: var(--practice-text-muted);
+}
+
+.feedback[data-result=correct] {
+  color: var(--practice-success);
+}
+
+.feedback[data-result=incorrect] {
+  color: var(--practice-danger);
+}
+
+.feedback .answers {
+  color: var(--practice-text);
+  font-family: var(--practice-font-reading);
+  font-size: var(--practice-reading-body);
+}

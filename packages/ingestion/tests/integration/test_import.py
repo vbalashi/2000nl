@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+from copy import deepcopy
 import json
 import os
 from pathlib import Path
@@ -170,6 +171,10 @@ def _write_manifest(
                         "examples": ["hij zit op de bank"]}],
             "note": "een gebruiksnotitie",
         })
+    _write_manifest_artifacts(root, artifacts)
+
+
+def _write_manifest_artifacts(root: Path, artifacts: list[dict]) -> str:
     records = []
     for artifact in artifacts:
         path = root / artifact["filename"]
@@ -202,6 +207,7 @@ def _write_manifest(
         ),
         encoding="utf-8",
     )
+    checksum = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
     (root / "_manifest.summary.json").write_text(
         json.dumps(
             {
@@ -209,14 +215,13 @@ def _write_manifest(
                 "artifact_format_version": "example-structured-v2",
                 "identity_scheme_version": "test-provider-v1",
                 "input_sha256": "a" * 64,
-                "manifest_sha256": hashlib.sha256(
-                    manifest_path.read_bytes()
-                ).hexdigest(),
+                "manifest_sha256": checksum,
                 "source_record_count": len(records),
             }
         ),
         encoding="utf-8",
     )
+    return checksum
 
 
 def _write_scale_manifest(
@@ -1052,6 +1057,205 @@ def test_versioned_source_import_is_stable_and_fails_closed_on_drift(
             nt2_slug=list_slug,
             nt2_name="Pytest source list",
         )
+
+
+def test_approved_refresh_keeps_identity_progress_and_exact_forms(tmp_path: Path) -> None:
+    database_url = _require_local_test_database()
+    slug = f"refresh-{uuid4().hex}"
+    params = {
+        "data_dir": tmp_path,
+        "database_url": database_url,
+        "dictionary_slug": slug,
+        "nt2_slug": slug,
+        "refresh_search_documents": True,
+        "include_all_in_list": True,
+    }
+    _write_manifest(tmp_path)
+    artifacts = [
+        {"filename": path.name, "payload": json.loads(path.read_text())[0]}
+        for path in sorted(tmp_path.glob("000*.json"))
+    ]
+    first, removed, _, _ = artifacts
+    first["payload"]["meanings"][0]["examples"] = ["De oude bank kraakt."]
+    first["payload"]["_source"]["identity_evidence"]["content_node_keys"] = {
+        "meaning:0:definition": "sense-definition",
+        "meaning:0:example:0": "stable-example",
+    }
+    first["payload"]["lexical_v1"] = {
+        "reference_only": False, "search_forms": ["banken"], "variants": [], "relations": [],
+    }
+    baseline = _write_manifest_artifacts(tmp_path, artifacts)
+    import_entries(**params)
+    moved_key = first["payload"]["_source"]["source_entry_key"]
+    retired_key = removed["payload"]["_source"]["source_entry_key"]
+    inserted_key = "test:article:a4:1"
+    learner = str(uuid4())
+
+    def bindings(cursor):
+        cursor.execute(
+            """
+            select binding.source_entry_key, binding.word_entry_id::text, binding.binding_state
+            from private.source_entry_bindings binding
+            join public.dictionaries dictionary on dictionary.id = binding.dictionary_id
+            where dictionary.slug = %s
+            """,
+            (slug,),
+        )
+        return {key: (entry_id, state) for key, entry_id, state in cursor.fetchall()}
+
+    with psycopg2.connect(database_url) as connection, connection.cursor() as cursor:
+        original = bindings(cursor)
+        moved_id, _ = original[moved_key]
+        retired_id, _ = original[retired_key]
+        cursor.execute(
+            "select id::text from private.platform_v2_content_nodes "
+            "where entry_id = %s and source_native_key = 'stable-example'",
+            (moved_id,),
+        )
+        example_id = cursor.fetchone()[0]
+        cursor.execute("insert into auth.users (id, email) values (%s, %s)",
+                       (learner, learner + "@refresh.invalid"))
+        cursor.execute("update public.dictionaries set publication_state = 'general' where slug = %s",
+                       (slug,))
+        cursor.execute(
+            "insert into public.user_word_lists (user_id, language_code, name) "
+            "values (%s, 'nl', 'Test collection') returning id",
+            (learner,),
+        )
+        list_id = cursor.fetchone()[0]
+        for entry_id in (moved_id, retired_id):
+            cursor.execute(
+                "insert into public.user_word_list_items (list_id, word_id) values (%s, %s)",
+                (list_id, entry_id),
+            )
+            cursor.execute(
+                "insert into public.user_card_status (user_id, entry_id, card_type_id, fsrs_reps) "
+                "values (%s, %s, 'word-to-definition', 7)",
+                (learner, entry_id),
+            )
+            cursor.execute(
+                "insert into public.user_word_notes (user_id, word_entry_id, notes) values (%s, %s, 'Note')",
+                (learner, entry_id),
+            )
+        cursor.execute(
+            "insert into public.user_review_log (user_id, word_id, mode, grade, review_type) "
+            "values (%s, %s, 'word-to-definition', 3, 'review')",
+            (learner, retired_id),
+        )
+
+    first["payload"]["headword"] = "zitbank"
+    first["payload"]["_source"]["source_group_key"] = "test:article:a1:renamed-group"
+    first["payload"]["meanings"][0]["examples"] = ["De nieuwe zitbank kraakt."]
+    first["payload"]["lexical_v1"]["search_forms"] = ["zitbanken", "op de zitbank"]
+    first["payload"]["alternate_headwords"] = ["niet opgenomen"]
+    first["payload"]["plural"] = "niet opgenomen meervoud"
+    added = deepcopy(removed)
+    added["filename"] = "000005_a4_tafel_zn_1.json"
+    added["payload"]["headword"] = "tafel"
+    added["payload"]["meanings"][0]["definition"] = "meubel met een blad"
+    added["payload"]["_source"]["source_entry_key"] = inserted_key
+    added["payload"]["_source"]["source_group_key"] = "test:article:a4"
+    incoming = _write_manifest_artifacts(tmp_path, [first, *artifacts[2:], added])
+    plan_path = tmp_path / "source-refresh-plan.json"
+    plan = {
+        "format_version": "source-refresh-plan-v1",
+        "language_code": "nl",
+        "dictionary_slug": slug,
+        "identity_scheme_version": "test-provider-v1",
+        "previous_manifest_sha256": baseline,
+        "manifest_sha256": incoming,
+        "decisions": [
+            {"source_entry_key": key, "action": action, "reason": "Synthetic approved change"}
+            for key, action in [(moved_key, "move"), (retired_key, "retire"), (inserted_key, "insert-new")]
+        ],
+    }
+    with pytest.raises(RuntimeError, match="changes source membership"):
+        import_entries(**params)
+    plan_path.write_text(json.dumps({**plan, "decisions": plan["decisions"][:-1]}))
+    with pytest.raises(RuntimeError, match="does not match detected changes"):
+        import_entries(**params, source_refresh_plan=plan_path)
+    plan_path.write_text(json.dumps({**plan, "previous_manifest_sha256": "0" * 64}))
+    with pytest.raises(RuntimeError, match="previous manifest is not current"):
+        import_entries(**params, source_refresh_plan=plan_path)
+    plan_path.write_text(json.dumps(plan))
+
+    def check_transaction(cursor, dictionary_id, source_ids):
+        assert source_ids[moved_key] == moved_id and retired_key not in source_ids
+        assert bindings(cursor)[retired_key] == (retired_id, "retired")
+        cursor.execute(
+            "select raw -> '_source' from public.word_entries where id = %s",
+            (moved_id,),
+        )
+        stored_source = cursor.fetchone()[0]
+        assert stored_source["source_entry_key"] == moved_key
+        assert "identity_evidence" not in stored_source and "pos_evidence" not in stored_source
+        cursor.execute(
+            "select form from public.word_forms where word_id = %s order by form", (moved_id,),
+        )
+        assert cursor.fetchall() == [("op de zitbank",), ("zitbank",), ("zitbanken",)]
+        cursor.execute(
+            """
+            select display_text from public.dictionary_search_fields
+            where entry_id = %s and field_group in ('form', 'alternate-headword')
+            order by display_text
+            """,
+            (moved_id,),
+        )
+        assert cursor.fetchall() == [("op de zitbank",), ("zitbank",), ("zitbanken",)]
+        cursor.execute(
+            "select id::text, canonical_source_text from private.platform_v2_content_nodes "
+            "where entry_id = %s and source_native_key = 'stable-example'",
+            (moved_id,),
+        )
+        assert cursor.fetchone() == (example_id, "De nieuwe zitbank kraakt.")
+        cursor.execute(
+            "select id from private.active_word_entries where id = %s", (retired_id,),
+        )
+        assert cursor.fetchone() is None
+        cursor.execute(
+            "select public.refresh_dictionary_search_document(%s)", (retired_id,),
+        )
+        cursor.execute(
+            "select entry_id from public.dictionary_search_documents where entry_id = %s",
+            (retired_id,),
+        )
+        assert cursor.fetchone() is None
+        cursor.execute("select set_config('request.jwt.claim.sub', %s, true)", (learner,))
+        cursor.execute(
+            "select headword, meaning_text from public.get_recent_training_activity_v2(5) "
+            "where entry_id = %s",
+            (retired_id,),
+        )
+        assert cursor.fetchall() == [("bank", None)]
+        for table, field in (
+            ("public.user_word_list_items", "word_id"),
+            ("public.user_card_status", "entry_id"),
+            ("public.user_word_notes", "word_entry_id"),
+        ):
+            cursor.execute(f"select count(*) from {table} where {field} = any(%s::uuid[])",
+                           ([moved_id, retired_id],))
+            assert cursor.fetchone()[0] == 2
+        cursor.execute(
+            "select fsrs_reps from public.user_card_status where user_id = %s", (learner,),
+        )
+        assert cursor.fetchall() == [(7,), (7,)]
+
+    def reject_transaction(*args):
+        check_transaction(*args)
+        raise RuntimeError("Pre-commit verification rejected the candidate")
+
+    with pytest.raises(RuntimeError, match="Pre-commit verification rejected"):
+        import_entries(**params, source_refresh_plan=plan_path, pre_commit=reject_transaction)
+    with psycopg2.connect(database_url) as connection, connection.cursor() as cursor:
+        assert bindings(cursor) == original
+    result = import_entries(**params, source_refresh_plan=plan_path, pre_commit=check_transaction)
+    assert (result.matched, result.inserted, result.changed, result.retired) == (3, 1, 1, 1)
+    replay = import_entries(**params, source_refresh_plan=plan_path)
+    assert replay.no_op and replay.matched == 4
+    plan["decisions"][0]["reason"] = "Different approval"
+    plan_path.write_text(json.dumps(plan))
+    with pytest.raises(RuntimeError, match="approval checksum differs"):
+        import_entries(**params, source_refresh_plan=plan_path)
 
 
 def test_source_import_keeps_report_atoms_verifiable_across_reimport(

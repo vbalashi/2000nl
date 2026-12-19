@@ -6,7 +6,7 @@ function fixture(count:number){
  const entries=Array.from({length:count},(_,i)=>({id:`entry-${i}`,dictionary_id:'dictionary',language_code:'nl',headword:`fiets${i}`,meaning_id:1,part_of_speech:'zn',gender:'de',
   raw:{meanings:[{definition:'Een fiets.'}]},dictionary:{id:'dictionary',language_code:'nl',slug:'fixture',name:'Fixture',kind:'curated',visibility:'system',schema_key:'nl-example-v2',schema_version:1},
   platform_v2_identity:{entryId:`entry-${i}`,headwordGroupId:`group-${i}`,meaningOrdinal:1,reportContentRevision:null,contentNodeBindings:[{contentNodeId:`node-${i}`,sourcePath:'raw.meanings[0].definition',kind:'definition',parentContentNodeId:null,sourceTextFingerprint:`fingerprint-${i}`}]} }));
- const serviceRpc=vi.fn((name:string)=>Promise.resolve({data:name==='read_platform_v2_library_groups'?{items:entries,page:{selectedTierComplete:true,nextGroupCursor:null}}:null,error:null}));
+ const serviceRpc=vi.fn<(name:string)=>Promise<{data:unknown;error:unknown}>>((name:string)=>Promise.resolve({data:name==='read_platform_v2_library_groups'?{items:entries,page:{selectedTierComplete:true,nextGroupCursor:null}}:null,error:null}));
  const userRpc=vi.fn(()=>Promise.resolve({data:[],error:null}));
  const context:any={kind:'authenticated',libraryArticleEntryIds:entries.map(e=>e.id),auth:{user:{id:'reader'},principal:{userId:'reader',authKind:'first_party',scopes:new Set(['platform:read'])},supabase:{rpc:userRpc}},service:{supabase:{rpc:serviceRpc}}};
  return {context,serviceRpc,userRpc,entries};
@@ -38,4 +38,31 @@ test('reference-only list articles keep exact source identities across dictionar
  expect(rows.map(row=>[row.headwordGroupId,row.selectedEntryId])).toEqual([['group-0','entry-0'],['group-1','entry-1'],['group-2','entry-2']]);
  expect(rows.every(row=>row.group.entries[0].kind==='cross-reference')).toBe(true);
  expect(serviceRpc).toHaveBeenCalledTimes(1);
+});
+
+test('filtered searches preserve direct match evidence when siblings satisfy the grammar filter', async () => {
+  const { context, serviceRpc, entries } = fixture(2);
+  delete context.libraryArticleEntryIds;
+  entries[1].platform_v2_identity.headwordGroupId = entries[0].platform_v2_identity.headwordGroupId;
+  serviceRpc.mockResolvedValueOnce({
+    data: {
+      items: [
+        { ...entries[0], search_match_group: "lemma-or-inflection", search_matched_text: "fietsen" },
+        entries[1],
+      ],
+      page: { selectedTierComplete: true, nextGroupCursor: null, totalGroups: 1, matchingEntryIds: [entries[0].id] },
+    },
+    error: null,
+  });
+
+  const result = await performPlatformV2Lookup(context, { ...request, query: "fietsen" }, {
+    dictionaryIds: null,
+    filters: { parts: [], article: "de" },
+  });
+
+  expect(result.status).toBe(200);
+  const payload = result.payload as { groups: [{ entries: unknown[] }]; librarySearch: { matchingEntryIds: string[] } };
+  expect(payload.librarySearch.matchingEntryIds).toEqual([entries[0].id]);
+  expect(payload.groups[0].entries[0]).toHaveProperty("matchEvidence", { kind: "lemma-or-inflection", text: "fietsen" });
+  expect(payload.groups[0].entries[1]).not.toHaveProperty("matchEvidence");
 });

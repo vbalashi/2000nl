@@ -124,6 +124,11 @@ def main() -> None:
             "already contains source rows."
         ),
     )
+    parser.add_argument(
+        "--source-refresh-plan",
+        type=Path,
+        help="Approved add, retire and group/order moves for an already bound dictionary.",
+    )
     args = parser.parse_args()
 
     if not args.database_url:
@@ -157,6 +162,7 @@ def main() -> None:
         include_all_in_list=args.include_all_in_list,
         refresh_search_documents=args.refresh_search_documents,
         reconciliation_plan=args.reconciliation_plan,
+        source_refresh_plan=args.source_refresh_plan,
     )
 
     if getattr(stats, "stage_metrics", None):

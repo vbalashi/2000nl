@@ -6,6 +6,7 @@ import {
   getPartOfSpeechLabel,
   getUiMessages,
 } from "@/lib/uiMessages";
+import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
 import { WordIdentity } from "../ui/WordIdentity";
 import s from "./libraryResults.module.css";
 
@@ -61,6 +62,7 @@ export function LibraryResultRow({
   meaningCount,
   referenceCount,
   homographNumber,
+  matchedForm,
   contentLanguage,
   language,
   selected,
@@ -80,6 +82,7 @@ export function LibraryResultRow({
   meaningCount: number;
   referenceCount?: number;
   homographNumber?: number;
+  matchedForm?: string;
   contentLanguage: string;
   language: OnboardingLanguage;
   selected: boolean;
@@ -122,6 +125,9 @@ export function LibraryResultRow({
         <span className={s.source}>· {source}</span>
         <span className={s.count}>{count}</span>
       </span>
+      {matchedForm && <span className={s.metadata}>
+        {platformV2Message(language, "features.dictionaryMorphology.matchedForm", { form: matchedForm })}
+      </span>}
       {preview && (
         <span className={s.preview} lang={contentLanguage} dir="auto">
           {preview}

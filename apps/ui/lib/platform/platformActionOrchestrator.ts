@@ -14,10 +14,12 @@ import {
   updateUserDictionaryEntry,
 } from "./userDictionaryService";
 import {
+  asRecord,
   asString,
   type PlatformActionBody,
   type PlatformOperationResult,
 } from "./platformApiContracts";
+import { legacyLookupRaw } from "./platformV2LexicalDetails";
 import type { ReviewResult, TrainingMode } from "@/lib/types";
 
 const TRAINING_MODES = new Set<TrainingMode>([
@@ -112,12 +114,14 @@ export async function performPlatformAction(
       return { payload: { error: "entry_not_accessible" }, status: 404 };
     }
 
+    const entry = asRecord(data);
+    const raw = legacyLookupRaw(entry.raw);
     return {
       payload: {
         ok: true,
         action,
         entryId,
-        entry: data,
+        entry: raw === entry.raw ? data : { ...entry, raw },
       },
       status: 200,
     };

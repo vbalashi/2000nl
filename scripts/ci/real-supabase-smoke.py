@@ -134,6 +134,8 @@ try:
     for f in [
         'db/migrations/bootstrap.sql',
         'db/test-fixtures/search_multisource.sql',
+        'db/test-fixtures/lexical_search_targets.sql',
+        'db/test-fixtures/reference_only_training_441.sql',
         'db/test-fixtures/training_smoke.sql',
         'db/test-fixtures/paddle_live_checkout_reservations.test.sql',
         'db/test-fixtures/assistant_collection_terms.sql',

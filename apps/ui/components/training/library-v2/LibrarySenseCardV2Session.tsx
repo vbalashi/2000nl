@@ -58,6 +58,7 @@ type Props = {
   revealActiveMeaning?: boolean;
   entryId: string;
   initialGroup?: PlatformHeadwordGroupV2;
+  initialReferenceTarget?: LibraryReferenceTarget;
   headword: string;
   cardTypeId?: CardTypeId;
   contentLanguageCode: string;
@@ -76,6 +77,30 @@ type Props = {
 };
 
 type DetailsContext = "library" | "training-more";
+export type LibraryReferenceTarget = {
+  query: string;
+  sourceDictionaryId: string;
+  targetHeadwordGroupId: string | null;
+  targetEntryId: string | null;
+};
+
+function presentationEntryId(entry: PlatformHeadwordGroupV2["entries"][number]) {
+  return entry.kind === "sense-card" ? entry.entryId : entry.crossReferenceId;
+}
+
+function keepSearchMatchEvidence(
+  entries: PlatformHeadwordGroupV2["entries"],
+  seed: PlatformHeadwordGroupV2,
+): PlatformHeadwordGroupV2["entries"] {
+  const evidence = new Map(seed.entries.flatMap(entry =>
+    entry.matchEvidence ? [[presentationEntryId(entry), entry.matchEvidence] as const] : [],
+  ));
+  if (!evidence.size) return entries;
+  return entries.map(entry => {
+    const matchEvidence = evidence.get(presentationEntryId(entry));
+    return matchEvidence && !entry.matchEvidence ? { ...entry, matchEvidence } : entry;
+  });
+}
 
 export function LibrarySenseCardV2Session(props: Props) {
   return <SenseCardV2Session {...props} cardTypeId="word-to-definition" context="library" />;
@@ -92,6 +117,7 @@ function SenseCardV2Session({
   context,
   entryId,
   initialGroup,
+  initialReferenceTarget,
   headword,
   cardTypeId = "word-to-definition",
   contentLanguageCode,
@@ -124,14 +150,9 @@ function SenseCardV2Session({
     return clearPlatformNoteMaterial(initialGroup);
   }, [entryId, initialGroup, cardTypeId]);
   const [group, setGroup] = React.useState<PlatformHeadwordGroupV2 | null>(
-    compatibleInitialGroup,
+    initialReferenceTarget ? null : compatibleInitialGroup,
   );
-  const [activeReferenceTarget, setActiveReferenceTarget] = React.useState<{
-    query: string;
-    sourceDictionaryId: string;
-    targetHeadwordGroupId: string | null;
-    targetEntryId: string | null;
-  } | null>(null);
+  const [activeReferenceTarget, setActiveReferenceTarget] = React.useState<LibraryReferenceTarget | null>(initialReferenceTarget ?? null);
   const [busyIdentity, setBusyIdentity] = React.useState<string | null>(null);
   const copyReviewGeneration = React.useRef(0);
   const [copyReviewRequired,setCopyReviewRequired] = React.useState(false);
@@ -150,7 +171,7 @@ function SenseCardV2Session({
   const [acceptedRefreshFailed, setAcceptedRefreshFailed] = React.useState(false);
   const unverifiedActionIdentity = React.useRef<string | null>(null);
   const [lookupRetry, setLookupRetry] = React.useState(0);
-  const [loading, setLoading] = React.useState(!compatibleInitialGroup);
+  const [loading, setLoading] = React.useState(!compatibleInitialGroup || Boolean(initialReferenceTarget));
   const [membershipsByEntryId, setMembershipsByEntryId] = React.useState<
     Record<string, EntryLearningListMembership[]>
   >({});
@@ -176,7 +197,7 @@ function SenseCardV2Session({
   const [collectionStatus, setCollectionStatus] = React.useState<string | null>(
     null,
   );
-  const [activeMeaningId, setActiveMeaningId] = React.useState<string>(entryId);
+  const [activeMeaningId, setActiveMeaningId] = React.useState<string>(initialReferenceTarget?.targetEntryId ?? entryId);
   const visibleMeaningRef=React.useRef({activeMeaningId,revealActiveMeaning,translationLanguage});
   visibleMeaningRef.current={activeMeaningId,revealActiveMeaning,translationLanguage};
   const translationPollTimers = React.useRef<Record<string, number>>({});
@@ -241,8 +262,8 @@ function SenseCardV2Session({
   }, [detailIdentity]);
 
   React.useEffect(() => {
-    setActiveReferenceTarget(null);
-  }, [entryId]);
+    setActiveReferenceTarget(initialReferenceTarget ?? null);
+  }, [entryId, initialReferenceTarget]);
 
   const load = React.useCallback(
     async (
@@ -343,7 +364,7 @@ function SenseCardV2Session({
 
   React.useEffect(() => {
     const controller = new AbortController();
-    setGroup(compatibleInitialGroup);
+    setGroup(activeReferenceTarget ? null : compatibleInitialGroup);
     setError(null);
     setLookupError(null);
     // initialGroup is a display seed, not evidence of the current server policy.
@@ -390,7 +411,7 @@ function SenseCardV2Session({
       ? compatibleGroup
       : clearPlatformNoteMaterial(compatibleGroup, authorized ? userId : undefined);
     const recent = ownNoteReceipts?.scope === detailIdentity ? ownNoteReceipts.notes : undefined;
-    const entries = recent && userId ? readableGroup.entries.map(entry => {
+    const entriesWithNotes = recent && userId ? readableGroup.entries.map(entry => {
       if (entry.kind !== "sense-card") return entry;
       const receipt = recent.get(entry.entryId);
       if (!receipt) return entry;
@@ -402,12 +423,19 @@ function SenseCardV2Session({
         noteId: own?.noteId ?? receipt.entryId, ownerUserId: userId, text: receipt.notes, revision: receipt.revision, isOwn: true,
       }] : otherNotes };
     }) : readableGroup.entries;
+    // A direct article refresh omits the search query. Keep only match cues
+    // from the same authorized article; the refreshed entries still own all content and actions.
+    const sameDictionaryGroup = compatibleInitialGroup?.headwordGroupId === readableGroup.headwordGroupId &&
+      compatibleInitialGroup.dictionary.dictionaryId === readableGroup.dictionary.dictionaryId;
+    const entries = !activeReferenceTarget && sameDictionaryGroup
+      ? keepSearchMatchEvidence(entriesWithNotes, compatibleInitialGroup)
+      : entriesWithNotes;
     return buildLibrarySenseCardGroupModel({ ...readableGroup, entries }, interfaceLanguage, cardTypeId);
-  }, [activeReferenceTarget, cardTypeId, entryId, group, interfaceLanguage,userId,detailIdentity,noteAuthority,ownNoteReceipts]);
+  }, [activeReferenceTarget, cardTypeId, compatibleInitialGroup, entryId, group, interfaceLanguage,userId,detailIdentity,noteAuthority,ownNoteReceipts]);
 
   React.useEffect(() => {
-    setActiveMeaningId(entryId);
-  }, [entryId]);
+    setActiveMeaningId(initialReferenceTarget?.targetEntryId ?? entryId);
+  }, [entryId, initialReferenceTarget]);
 
   React.useEffect(() => {
     if (!group) return;
@@ -420,11 +448,7 @@ function SenseCardV2Session({
 
     const targetEntryId = activeReferenceTarget?.targetEntryId;
     if (targetEntryId) {
-      const matchingTargetEntry = group.entries.find(
-        (candidate) =>
-          candidate.kind === "sense-card" &&
-          candidate.entryId === targetEntryId,
-      );
+      const matchingTargetEntry = group.entries.find(candidate => presentationEntryId(candidate) === targetEntryId);
       if (matchingTargetEntry) {
         setActiveMeaningId(targetEntryId);
       }
@@ -1141,6 +1165,7 @@ function SenseCardV2Session({
           }
           onFollowCrossReference={(target) => {
             if (target.targetEntryId) setActiveMeaningId(target.targetEntryId);
+            setGroup(null);
             setActiveReferenceTarget(target);
           }}
           onProgressChanged={async()=>{await load();}}

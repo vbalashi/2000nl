@@ -4,7 +4,7 @@ import { projectPlatformV2SenseContent } from "../platform/projections/platformV
 
 export type TrainingCardRenderability =
   | { renderable: true }
-  | { renderable: false; reason: "direct-example-missing" };
+  | { renderable: false; reason: "direct-example-missing" | "projection-missing" };
 
 /**
  * Mirrors the server's content eligibility rule at the prepared-card boundary.
@@ -12,9 +12,12 @@ export type TrainingCardRenderability =
  * nested idiom example belongs to that idiom and is never borrowed as context.
  */
 export function evaluateTrainingCardRenderability(
-  entry: Pick<PlatformSenseCardEntryV2, "meaningOrdinal" | "contentNodes" | "capabilities">,
+  entry: Pick<PlatformSenseCardEntryV2, "meaningOrdinal" | "contentNodes" | "capabilities" | "referenceOnly" | "wordDetails">,
   mode: TrainingMode,
 ): TrainingCardRenderability {
+  if (entry.referenceOnly || entry.wordDetails?.lexical?.referenceOnly) {
+    return { renderable: false, reason: "projection-missing" };
+  }
   if (mode !== "word-to-definition" || (entry.meaningOrdinal ?? 1) <= 1) {
     return { renderable: true };
   }

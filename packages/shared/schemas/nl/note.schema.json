@@ -242,6 +242,60 @@
       },
       "additionalProperties": true
     },
+    "lexical_v1": {
+      "type": "object",
+      "description": "Reviewed learner-facing details for this sense only. A source may supply several constructions.",
+      "required": ["reference_only", "search_forms", "variants", "relations"],
+      "additionalProperties": false,
+      "properties": {
+        "reference_only": {"type": "boolean"},
+        "search_forms": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "components": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "variants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["condition", "label", "forms", "excluded_exercises"],
+            "additionalProperties": false,
+            "properties": {
+              "condition": {"type": "string", "minLength": 1},
+              "label": {"type": "string"},
+              "note": {"type": "string"},
+              "forms": {
+                "type": "object",
+                "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$"},
+                "additionalProperties": {
+                  "type": "array", "minItems": 1,
+                  "items": {"type": "string", "minLength": 1}
+                }
+              },
+              "excluded_exercises": {
+                "type": "array",
+                "items": {"type": "string", "minLength": 1}
+              }
+            }
+          }
+        },
+        "relations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["kind", "text"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {"type": "string", "minLength": 1},
+              "text": {"type": "string", "minLength": 1},
+              "target_key": {"type": "string", "minLength": 1, "maxLength": 400},
+              "note": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
     "meaning_id": {"type": ["integer", "null"]}
   },
   "additionalProperties": true

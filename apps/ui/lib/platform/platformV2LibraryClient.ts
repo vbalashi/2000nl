@@ -294,20 +294,12 @@ export function selectPlatformV2CrossReferenceTarget(
   targetHeadwordGroupId?: string | null,
   targetEntryId?: string | null,
 ): PlatformHeadwordGroupV2 | null {
-  if (targetHeadwordGroupId) {
-    return (
-      payload.groups.find(
-        (group) => group.headwordGroupId === targetHeadwordGroupId,
-      ) ?? null
-    );
-  }
-  if (targetEntryId) {
+  if (targetHeadwordGroupId || targetEntryId) {
     return (
       payload.groups.find((group) =>
-        group.entries.some(
-          (entry) =>
-            entry.kind === "sense-card" && entry.entryId === targetEntryId,
-        ),
+        (!targetHeadwordGroupId || group.headwordGroupId === targetHeadwordGroupId) &&
+        (!targetEntryId || group.entries.some((entry) =>
+          (entry.kind === "sense-card" ? entry.entryId : entry.crossReferenceId) === targetEntryId)),
       ) ?? null
     );
   }

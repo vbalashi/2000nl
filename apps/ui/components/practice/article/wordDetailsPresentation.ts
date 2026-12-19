@@ -10,7 +10,7 @@ const formLabels: Record<string,string> = {
 
 /** Adapt public semantic forms only; dictionary raw parsing stays server-side. */
 export function wordFormDetail(details:PlatformWordDetailsV2|undefined, pos:string):WordFormDetail|null {
- if(!details?.forms.length)return null;
+ if(!details?.forms.length || details.lexical)return null;
  const forms:WordFormDetail['forms']=[];
  const conjugation:WordFormDetail['conjugation']={};
  for(const form of details.forms){

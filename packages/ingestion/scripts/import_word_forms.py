@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from importer.source_profile import source_profile_value
 from importer.db import refresh_dictionary_search_documents
 from importer.source_manifest import load_source_manifest
-from importer.word_forms import extract_word_forms
+from importer.word_forms import source_search_forms
 
 
 DEFAULT_DATABASE_URL = "postgresql://postgres:postgres@localhost:5432/dictionary"
@@ -42,7 +42,7 @@ def collect_source_forms(
             )
         output[artifact.source_entry_key] = (
             headword,
-            sorted(extract_word_forms(artifact.payload)),
+            sorted(source_search_forms(artifact.payload)),
         )
     return (
         manifest.identity_scheme_version,
@@ -199,6 +199,7 @@ def main() -> None:
                 select id::text
                 from dictionaries
                 where language_code = %s and slug = %s
+                for update
                 """,
                 (args.language, args.dictionary_slug),
             )

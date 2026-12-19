@@ -25,6 +25,7 @@ import translationFeedback from "@/components/practice/article/translationFeedba
 import {TranslationPlaceholder, TranslationFailure} from "@/components/practice/article/TranslationFeedback";
 import {ArticleTranslation,ArticleContentNode,ArticleMeaningDetails} from "@/components/practice/article/ArticleContent";
 import {ArticleSenseRelations} from "@/components/practice/article/ArticleWordDetails";
+import { ArticleLexicalDetails, type ExactLexicalRelationTarget } from "@/components/practice/article/ArticleLexicalDetails";
 import {lexicalRelationDetail} from "@/components/practice/article/wordDetailsPresentation";
 import {ProductionArticleReading} from "@/components/practice/article/ProductionArticleReading";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
@@ -405,6 +406,7 @@ export function TrainingCardAnswerBody({
   interfaceLanguage,
   contentLanguage,
   translationLanguage,
+  onFollowLexicalRelation,
   onReachEnd,
 }: {
   model: TrainingCardAnswer;
@@ -415,6 +417,7 @@ export function TrainingCardAnswerBody({
   interfaceLanguage: OnboardingLanguage;
   contentLanguage?: string;
   translationLanguage?: string;
+  onFollowLexicalRelation?: (target: ExactLexicalRelationTarget) => void;
   onReachEnd: () => void;
 }) {
   const compact = React.useContext(CompactAnswerContext);
@@ -484,6 +487,9 @@ export function TrainingCardAnswerBody({
           {definitions.map(node=><ArticleContentNode key={node.contentNodeId} node={node} lead interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage} translationVisible={translationVisible} translationPending={translationPending} translationFailed={translationFailed} onRetryTranslation={onRetryTranslation}/>)}
           <ArticleSenseRelations relation={lexicalRelationDetail(model.wordDetails,translationLanguage)} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage} translationVisible={translationVisible} translationPending={translationPending} translationFailed={translationFailed} onRetryTranslation={onRetryTranslation}/>
           <ArticleMeaningDetails definition={null} details={[...usagePatterns,...examples,...idioms,...notes]} noteMaterial={model.noteMaterial} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage} translationVisible={translationVisible} translationPending={translationPending} translationFailed={translationFailed} onRetryTranslation={onRetryTranslation}/>
+          <ArticleLexicalDetails wordDetails={model.wordDetails} headword={model.plainHeadword ?? model.headword}
+            meaning={definitions[0]?.text} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage}
+            onFollowRelation={onFollowLexicalRelation}/>
         </ProductionArticleReading>
 
       </div>

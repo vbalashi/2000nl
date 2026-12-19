@@ -2,6 +2,7 @@ import { asRecord } from "./platformApiContracts";
 import crypto from "node:crypto";
 import type {
   PlatformContentNodeKindV2,
+  PlatformLexicalDetailsV2,
   PlatformSemanticTermV2,
   PlatformWordDetailsV2,
 } from "../../../../packages/shared/types/platformV2";
@@ -124,6 +125,7 @@ export function platformV2CrossReferenceQuery(
 export function projectPlatformV2WordDetails(
   entry: DictionaryLookupPayload,
   bindings: PlatformContentNodeBindingV2Input[],
+  lexical?: PlatformLexicalDetailsV2,
 ): PlatformWordDetailsV2 | null {
   const raw = asRecord(entry.raw);
   const meanings = Array.isArray(raw.meanings) ? raw.meanings : [];
@@ -187,13 +189,15 @@ export function projectPlatformV2WordDetails(
     usageNotes.length === 0 &&
     pronunciationNotes.length === 0 &&
     forms.length === 0 &&
-    references.length === 0
+    references.length === 0 &&
+    !lexical
   ) {
     return null;
   }
 
   return {
     entryId: entry.id,
+    ...(lexical ? { lexical } : {}),
     lexicalRelations,
     labels,
     grammarNotes,
@@ -217,7 +221,19 @@ export function platformV2ContentRevision(
       stableJson({
         entryId,
         contentSections,
-        wordDetails: wordDetails ? {...wordDetails,lexicalRelations:wordDetails.lexicalRelations.map(({translations:_translations,...source})=>source)} : null,
+        wordDetails: wordDetails ? {
+          ...wordDetails,
+          lexicalRelations: wordDetails.lexicalRelations.map(({ translations: _translations, ...source }) => source),
+          ...(wordDetails.lexical ? {
+            lexical: {
+              ...wordDetails.lexical,
+              // Resolved access can change without altering the source content.
+              relations: wordDetails.lexical.relations.map(
+                ({ targetEntryId: _entryId, targetHeadwordGroupId: _groupId, ...source }) => source,
+              ),
+            },
+          } : {}),
+        } : null,
         crossReferenceQuery,
         headerEvidence: headerEvidence ?? null,
       }),

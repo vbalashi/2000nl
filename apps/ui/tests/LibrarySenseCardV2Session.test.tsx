@@ -1581,6 +1581,77 @@ describe("LibrarySenseCardV2Session", () => {
     ]);
   });
 
+  test("retains scoped form matches after exact article refresh and follows only resolved relations", async () => {
+    const referenceEntry = {
+      ...financeEntry,
+      referenceOnly: true as const,
+      wordDetails: {
+        entryId: financeEntry.entryId,
+        lexicalRelations: [], labels: [], grammarNotes: [], usageNotes: [],
+        pronunciationNotes: [], forms: [], references: [],
+        lexical: {
+          referenceOnly: true,
+          unitHeadword: "bank",
+          variants: [{
+            condition: "institution", label: "financiële instelling",
+            forms: { plural: ["banken"] }, excludedExercises: ["perfectum"],
+          }],
+          components: ["bank", "rekening"],
+          relations: [
+            { kind: "related", text: "spaarbank", targetEntryId: "exact-target", targetHeadwordGroupId: "exact-group" },
+            { kind: "related", text: "spaarfonds", note: "Zie de toelichting." },
+          ],
+        },
+      },
+    };
+    const authoritative = { ...multiSenseBankGroup, entries: [furnitureEntry, referenceEntry] };
+    const seed: PlatformHeadwordGroupV2 = { ...authoritative, entries: [furnitureEntry, {
+      ...referenceEntry, matchEvidence: { kind: "lemma-or-inflection", text: "banken" },
+    }] };
+    fetchGroup.mockResolvedValue(authoritative);
+    fetchCrossReferenceTarget.mockResolvedValue(singleSenseGroup("exact-group", "exact-target", "spaarbank", "geld sparen"));
+    render(<LibrarySenseCardV2Session entryId={financeEntry.entryId} initialGroup={seed} headword="bank"
+      userId="user-1" contentLanguageCode="nl" translationTargetLanguageCode={null} interfaceLanguage="en" />);
+    await waitFor(() => expect(fetchGroup).toHaveBeenCalledWith(expect.objectContaining({ entryId: financeEntry.entryId })));
+    const matching = within(await screen.findByTestId(`library-sense-card-${financeEntry.entryId}`));
+    const sibling = within(screen.getByTestId(`library-sense-card-${furnitureEntry.entryId}`));
+    expect(matching.getByText("Matched form “banken”")).toBeVisible();
+    expect(sibling.queryByText("Matched form “banken”")).not.toBeInTheDocument();
+    expect(sibling.queryByText("Forms and variants")).not.toBeInTheDocument();
+    expect(matching.getByText("For reference")).toBeVisible();
+    expect(matching.queryByTestId("meaning-learning-progress-trigger")).not.toBeInTheDocument();
+    expect(matching.queryByRole("button", { name: "Learn" })).not.toBeInTheDocument();
+    expect(matching.queryByRole("button", { name: "Practice forms" })).not.toBeInTheDocument();
+    expect(matching.getByRole("button", { name: "Collections" })).toBeVisible();
+    fireEvent.click(matching.getByText("Forms and variants"));
+    expect(matching.getByText("banken")).toBeVisible();
+    expect(matching.getByText("financiële instelling")).toBeVisible();
+    expect(matching.getByText("Unavailable exercises — Perfect tense")).toBeVisible();
+    expect(matching.getByText("bank · rekening")).toBeVisible();
+    expect(matching.getByText("spaarfonds")).toBeVisible();
+    expect(matching.queryByRole("button", { name: "spaarfonds" })).not.toBeInTheDocument();
+    fireEvent.click(matching.getByRole("button", { name: "spaarbank" }));
+    await screen.findByTestId("library-sense-card-exact-target");
+    expect(fetchCrossReferenceTarget).toHaveBeenCalledWith(expect.objectContaining({
+      targetEntryId: "exact-target",
+      targetHeadwordGroupId: "exact-group",
+    }));
+    expect(performAction).not.toHaveBeenCalled();
+  });
+
+  test("training details can open the exact relation immediately without resolving the displayed card as the target", async () => {
+    fetchCrossReferenceTarget.mockResolvedValue(singleSenseGroup("exact-group", "exact-target", "spaarbank", "geld sparen"));
+    render(<TrainingMoreSenseCardV2Session entryId={financeEntry.entryId} initialGroup={multiSenseBankGroup}
+      initialReferenceTarget={{ query: "spaarbank", sourceDictionaryId: "example", targetEntryId: "exact-target", targetHeadwordGroupId: "exact-group" }}
+      headword="bank" contentLanguageCode="nl" translationTargetLanguageCode={null} interfaceLanguage="en" />);
+    await screen.findByTestId("library-sense-card-exact-target");
+    expect(fetchGroup).not.toHaveBeenCalled();
+    expect(fetchCrossReferenceTarget).toHaveBeenCalledWith(expect.objectContaining({
+      targetEntryId: "exact-target",
+      targetHeadwordGroupId: "exact-group",
+    }));
+  });
+
   test("a batch list seed refreshes its exact reference article before following the resolved target", async () => {
     const pointer = {kind:"cross-reference" as const,crossReferenceId:"batch-pointer",meaningOrdinal:1,label:null,text:"bank",target:{query:"bank"},capabilities:[{actionId:"follow-cross-reference" as const,elementId:"cross-reference.follow",messageKey:"crossReference.follow"}]};
     const seed:PlatformHeadwordGroupV2={...multiSenseBankGroup,headwordGroupId:"source-homograph",senseCount:0,entryCount:1,entries:[pointer]};

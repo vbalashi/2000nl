@@ -1,0 +1,65 @@
+.toggle {
+  cursor: pointer;
+  color: var(--practice-text);
+  font-size: var(--practice-reading-small);
+  font-weight: 600;
+}
+
+.variants {
+  margin-block-start: var(--practice-space-content);
+}
+
+.variants > li {
+  display: grid;
+  gap: var(--practice-space-article-pair);
+  border-inline-start: 2px solid var(--practice-border);
+  padding-inline-start: var(--practice-content-inset);
+}
+
+.variants > li + li,
+.relations > li + li {
+  margin-block-start: var(--practice-space-content);
+}
+
+.condition {
+  color: var(--practice-text);
+  font-size: var(--practice-reading-small);
+  font-weight: 500;
+}
+
+.forms {
+  display: grid;
+  gap: 4px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  margin-block: 0;
+}
+
+.forms dt,
+.relationKind {
+  color: var(--practice-text-muted);
+  font-size: var(--practice-text-label);
+}
+
+.forms dd {
+  margin: 0;
+  color: var(--practice-text);
+  font-size: var(--practice-reading-body);
+  overflow-wrap: anywhere;
+}
+
+.relationKind {
+  margin-inline-end: 6px;
+}
+
+.relationLink {
+  color: var(--practice-text);
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.relationLink:focus-visible,
+.toggle:focus-visible {
+  outline: 2px solid var(--practice-focus);
+  outline-offset: 2px;
+}

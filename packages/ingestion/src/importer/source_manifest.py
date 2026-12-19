@@ -9,6 +9,7 @@ from typing import Any
 import unicodedata
 
 from jsonschema import Draft202012Validator
+from importer.dictionary_entry_parser import dictionary_storage_payload
 from importer.source_profile import source_profile_value
 
 
@@ -51,6 +52,10 @@ def stored_raw_fingerprint(payload: dict[str, Any]) -> str:
     stored = deepcopy(payload)
     stored.pop("_raw_html", None)
     return hashlib.sha256(_canonical_json(stored)).hexdigest()
+
+
+def artifact_raw_fingerprint(payload: dict[str, Any]) -> str:
+    return stored_raw_fingerprint(dictionary_storage_payload(payload))
 
 
 def platform_v2_content_node_inputs(
@@ -172,6 +177,20 @@ def platform_v2_content_node_inputs(
             text=meaning.get("note"),
         )
 
+    source = payload.get("_source") or {}
+    evidence = source.get("identity_evidence") or {}
+    if "content_node_keys" in evidence:
+        keys = evidence["content_node_keys"]
+        if not isinstance(keys, dict) or set(keys) != {node["inputKey"] for node in nodes}:
+            raise ValueError("Source-native content keys must cover every node exactly")
+        if any(not isinstance(key, str) or not key or key != key.strip()
+               for key in keys.values()):
+            raise ValueError("Source-native content keys must be nonempty trimmed strings")
+        if len(set(keys.values())) != len(keys):
+            raise ValueError("Duplicate source-native content key")
+        for node in nodes:
+            node["sourceNativeKey"] = keys[node["inputKey"]]
+
     return nodes
 
 
@@ -213,8 +232,8 @@ def _safe_artifact_path(root: Path, artifact_path: str) -> Path:
     return resolved
 
 
-def _load_payload(path: Path) -> dict[str, Any]:
-    content = json.loads(path.read_text(encoding="utf-8"))
+def _load_payload(path: Path, data: bytes) -> dict[str, Any]:
+    content = json.loads(data)
     if not isinstance(content, list) or len(content) != 1:
         raise ValueError(f"{path} must contain exactly one entry")
     payload = content[0]
@@ -256,13 +275,14 @@ def load_source_manifest(data_dir: Path | str) -> SourceManifest:
         raise ValueError(f"{root} is missing the required source manifest")
 
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
-    actual_manifest_sha256 = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    manifest_bytes = manifest_path.read_bytes()
+    actual_manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
     if summary.get("manifest_sha256") != actual_manifest_sha256:
         raise ValueError("manifest checksum mismatch")
 
     records = [
         json.loads(line)
-        for line in manifest_path.read_text(encoding="utf-8").splitlines()
+        for line in manifest_bytes.decode("utf-8").splitlines()
         if line.strip()
     ]
     if summary.get("artifact_count") != len(records):
@@ -284,11 +304,12 @@ def load_source_manifest(data_dir: Path | str) -> SourceManifest:
         path = _safe_artifact_path(root, artifact_path)
         if not path.is_file():
             raise ValueError(f"missing artifact: {artifact_path}")
-        actual_checksum = hashlib.sha256(path.read_bytes()).hexdigest()
+        artifact_bytes = path.read_bytes()
+        actual_checksum = hashlib.sha256(artifact_bytes).hexdigest()
         if actual_checksum != record.get("content_sha256"):
             raise ValueError(f"artifact checksum mismatch: {artifact_path}")
 
-        payload = _load_payload(path)
+        payload = _load_payload(path, artifact_bytes)
         _validate_payload(schema_validator, payload, artifact_path)
         source = payload.get("_source")
         if not isinstance(source, dict):
