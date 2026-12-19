@@ -381,15 +381,24 @@ export function DictionarySearchTab({
           : group.headwordGroupId === current.selectedHeadwordGroupId,
       );
       const selected = selectedStillVisible ?? nextGroups[0] ?? null;
+      const currentDetail = current.detailSelection;
+      const searchQuery = current.query.trim().normalize("NFC");
+      // Form matches belong to the current query. Keep a card selected from
+      // this query through refreshes, and follow a new query within its article.
+      const followNewFormMatch = selectedStillVisible?.matchedForm && currentDetail &&
+        currentDetail.searchQuery !== searchQuery &&
+        (!current.mobileDetailOpen || currentDetail.searchQuery !== undefined) &&
+        !currentDetail.openingFromNavigation;
       return {
         selectedHeadwordGroupId:
           current.detailSelection && !selectedStillVisible
             ? current.selectedHeadwordGroupId
             : (selected?.headwordGroupId ?? null),
         detailSelection:
-          current.detailSelection ??
+          (followNewFormMatch ? null : currentDetail) ??
           (selected
             ? {
+                searchQuery,
                 entryId: selected.selectedEntryId,
                 headword: selected.headword,
                 contentLanguageCode:
@@ -460,6 +469,7 @@ export function DictionarySearchTab({
       updateSearchState({
         selectedHeadwordGroupId: result.headwordGroupId,
         detailSelection: {
+          searchQuery: query.trim().normalize("NFC"),
           entryId: result.selectedEntryId,
           headword: result.headword,
           contentLanguageCode: result.group.dictionary.sourceLanguageCode,
@@ -468,7 +478,7 @@ export function DictionarySearchTab({
       });
       if (presentation?.filterPlacement === "panel") setFiltersOpen(false);
     },
-    [updateSearchState, presentation?.filterPlacement],
+    [query, updateSearchState, presentation?.filterPlacement],
   );
   const openEntryDetail = useCallback(
     async (entry: DictionaryEntry) => {
@@ -1354,6 +1364,7 @@ export function DictionarySearchTab({
               <div className="flex min-h-0 flex-1 flex-col">
                 <WordDetailsCloseProvider onClose={() => updateSearchState({detailSelection:null,selectedHeadwordGroupId:null,mobileDetailOpen:false})} interfaceLanguage={interfaceLanguage}>
                 <LibraryWordDetail
+                  key={detailSelection.searchQuery}
                   entryId={detailSelection.entryId}
                   initialGroup={selectedGroupResult?.group}
                   headword={detailSelection.headword}

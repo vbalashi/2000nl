@@ -3,6 +3,7 @@ import { authenticatedJsonHeaders } from "./platformV2Http";
 import { platformFetchWithTimeout } from "./platformFetchWithTimeout";
 import { fetchPlatformV2LibraryGroups } from "./platformV2LibraryClient";
 import { buildLibraryHeadwordGroupResults } from "@/components/training/wordlist/libraryHeadwordGroupResults";
+import type { PlatformSenseMatchEvidenceV2 } from "../../../../packages/shared/types/platformV2";
 
 export type DictionarySearchCategory = "headwords" | "examples" | "definitions" | "alphabetical";
 export const DICTIONARY_SEARCH_CATEGORIES: DictionarySearchCategory[] = ["headwords", "examples", "definitions", "alphabetical"];
@@ -87,6 +88,17 @@ export async function readMoreDictionaryContext(scope: DictionaryCategoryScope, 
   return {...next, items};
 }
 
+function wordMatchEvidence(hit: DictionaryCategoryHit, query: string): PlatformSenseMatchEvidenceV2 | undefined {
+  const text = hit.match?.matchedText;
+  if (typeof text !== "string" || !text.trim()) return undefined;
+  if (hit.match?.relation === "inflection") return { kind: "lemma-or-inflection", text };
+  // The category RPC also reports folded headwords as "exact". Only literal
+  // matches should take precedence over a scoped inflection within an article.
+  if (hit.match?.relation === "exact" && text.normalize("NFC") === query) {
+    return { kind: "exact-headword", text };
+  }
+}
+
 /** Reuse this scope's articles by canonical identity, retaining matching senses
  * across cursor boundaries that split siblings. No spelling-based merging.
  */
@@ -94,6 +106,8 @@ export async function hydrateDictionaryWordResults(scope: DictionaryCategoryScop
   previous: readonly ReturnType<typeof buildLibraryHeadwordGroupResults>[number][] = []) {
   const groups = new Map(previous.map(row => [row.headwordGroupId, row.group]));
   const representatives = new Map<string, string>();
+  const evidenceByGroup = new Map<string, Map<string, PlatformSenseMatchEvidenceV2>>();
+  const query = scope.query.trim().normalize("NFC");
   for (const hit of hits) {
     if (!hit.headwordGroupId) throw new Error("dictionary_search_identity_missing");
     const cached = groups.get(hit.headwordGroupId);
@@ -102,6 +116,12 @@ export async function hydrateDictionaryWordResults(scope: DictionaryCategoryScop
       throw new Error("invalid_cursor");
     if (!groups.has(hit.headwordGroupId) && !representatives.has(hit.headwordGroupId))
       representatives.set(hit.headwordGroupId, hit.entry.id);
+    const evidence = wordMatchEvidence(hit, query);
+    if (evidence) {
+      const byEntry = evidenceByGroup.get(hit.headwordGroupId) ?? new Map();
+      if (!byEntry.has(hit.entry.id)) byEntry.set(hit.entry.id, evidence);
+      evidenceByGroup.set(hit.headwordGroupId, byEntry);
+    }
   }
   const pending = [...representatives];
   for (let offset = 0; offset < pending.length; offset += WORD_SEARCH_PAGE_SIZE) {
@@ -117,7 +137,22 @@ export async function hydrateDictionaryWordResults(scope: DictionaryCategoryScop
     for (const group of loaded) groups.set(group.headwordGroupId, group);
   }
   const ids = [...new Set(hits.map(hit => hit.headwordGroupId!))];
-  return buildLibraryHeadwordGroupResults(ids.map(id => groups.get(id)!), hits.map(hit => hit.entry.id));
+  // Article batch reads have no query. Reattach the category's match evidence
+  // only at the exact group and entry that the server returned for that query.
+  const matchedGroups = ids.map(id => {
+    const group = groups.get(id)!;
+    const byEntry = evidenceByGroup.get(id);
+    let changed = false;
+    const entries = group.entries.map(entry => {
+      const matchEvidence = byEntry?.get(entry.kind === "sense-card" ? entry.entryId : entry.crossReferenceId);
+      if (!matchEvidence && !entry.matchEvidence) return entry;
+      changed = true;
+      const { matchEvidence: _previous, ...content } = entry;
+      return matchEvidence ? { ...content, matchEvidence } : content;
+    });
+    return changed ? { ...group, entries } : group;
+  });
+  return buildLibraryHeadwordGroupResults(matchedGroups, hits.map(hit => hit.entry.id));
 }
 
 /** Exact article totals are computed with existing server identities, without article hydration. */
