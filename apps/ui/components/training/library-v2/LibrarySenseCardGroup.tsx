@@ -17,6 +17,7 @@ import { LibraryMeaningActions, type LibraryReviewReceipt } from "./LibraryMeani
 import {ArticleTranslation,ArticleMeaningDetails} from "@/components/practice/article/ArticleContent";
 import {ProductionArticleReading} from "@/components/practice/article/ProductionArticleReading";
 import {ArticleWordForms,ArticleSenseRelations} from "@/components/practice/article/ArticleWordDetails";
+import { ArticleLexicalDetails, type ExactLexicalRelationTarget } from "@/components/practice/article/ArticleLexicalDetails";
 import {commonWordForms,wordFormDetail,lexicalRelationDetail} from "@/components/practice/article/wordDetailsPresentation";
 import reading from "@/components/practice/article/articleContent.module.css";
 import surfaces from "@/components/practice/article/articleSurfaces.module.css";
@@ -44,6 +45,7 @@ import type {
   LibrarySenseCardViewState,
   LibraryMutationCapability,
 } from "./librarySenseCardModel";
+import type { LibraryReferenceTarget } from "./LibrarySenseCardV2Session";
 import {
   reconcileLibrarySenseCardViewState,
   librarySenseCardIdentity,
@@ -98,12 +100,7 @@ type Props = {
   onOwnNoteSaved?: (receipt: OwnNote) => void;
   exclusionDisabled?: boolean;
   reportableEntryIds?: ReadonlySet<string>;
-  onFollowCrossReference?: (target: {
-    query: string;
-    sourceDictionaryId: string;
-    targetHeadwordGroupId: string | null;
-    targetEntryId: string | null;
-  }) => void;
+  onFollowCrossReference?: (target: LibraryReferenceTarget) => void;
   onAction: (capability: LibraryMutationCapability) => void;
   /** Reserve reading space when a caller overlays a global action. */
   bottomOverlayReserve?: boolean;
@@ -324,6 +321,7 @@ export function LibrarySenseCardGroup({
         <SenseCardHeadwordLockup
           article={model.article}
           headword={model.headword}
+          plainHeadword={model.plainHeadword}
           variant={"article"}
           partOfSpeech={model.partOfSpeech}
           coreVocabularyLabel={model.coreVocabularyLabel}
@@ -389,6 +387,8 @@ export function LibrarySenseCardGroup({
                   <article
                     key={reference.crossReferenceId}
                     data-testid={`library-cross-reference-${reference.crossReferenceId}`}
+                    data-entry-id={reference.crossReferenceId}
+                    data-lexical-match={reference.matchEvidence?.kind}
                     className={`relative px-5 py-5 ${surfaces.card}`}
                   >
                     {reference.displayOrdinal != null ? (
@@ -402,6 +402,7 @@ export function LibrarySenseCardGroup({
                     <p className="mt-1 font-sense-serif text-2xl text-slate-900 dark:text-slate-100">
                       {reference.text}
                     </p>
+                    <MatchedForm interfaceLanguage={interfaceLanguage} evidence={reference.matchEvidence} />
                     <button
                       type="button"
                       aria-label={reference.followLabel}
@@ -439,7 +440,7 @@ export function LibrarySenseCardGroup({
                   headwordTrainingBlocked={headwordTrainingBlocked}
                   showSenseForms={!commonForms}
                   formPartOfSpeech={model.formPartOfSpeech}
-                  headword={model.headword}
+                  headword={model.plainHeadword ?? model.headword}
                   contentLanguage={contentLanguage}
                   translationLanguage={translationLanguage}
                   groupPartOfSpeech={model.partOfSpeech}
@@ -463,6 +464,12 @@ export function LibrarySenseCardGroup({
                   }
                   onFollowPersonalReference={onFollowCrossReference ? (query,targetEntryId) =>
                     onFollowCrossReference({query,targetEntryId,targetHeadwordGroupId:null,sourceDictionaryId:model.dictionaryId ?? ""}) : undefined}
+                  onFollowLexicalRelation={onFollowCrossReference ? target => onFollowCrossReference({
+                    query: target.text,
+                    sourceDictionaryId: model.dictionaryId ?? "",
+                    targetEntryId: target.targetEntryId,
+                    targetHeadwordGroupId: target.targetHeadwordGroupId,
+                  }) : undefined}
                   onActiveMeaningChange={onActiveMeaningChange}
                   onRetryTranslation={() =>
                     onRequestTranslation?.(meaning.entryId, meaning.cardTypeId)
@@ -478,7 +485,7 @@ export function LibrarySenseCardGroup({
                   exclusionDisabled={exclusionDisabled}
                   reportableEntryIds={reportableEntryIds}
                   onAction={(capability) => {
-                    if(capability.target.entryId === activeTrainingEntryId)return;
+                    if (meaning.referenceOnly || capability.target.entryId === activeTrainingEntryId) return;
                     onActiveMeaningChange?.(capability.target.entryId);
                     onAction(capability);
                   }}
@@ -520,6 +527,7 @@ function MeaningCardBody({
   onToggleCurrentCollection,
   onToggleExpanded,
   onFollowPersonalReference,
+  onFollowLexicalRelation,
   onActiveMeaningChange,
   onRetryTranslation,
   recentCollections, recentMemberships, recentMembershipReady, onToggleRecentCollection,
@@ -558,6 +566,7 @@ function MeaningCardBody({
   onToggleCurrentCollection?: (meaning: LibrarySenseCardModel, included: boolean) => void;
   onToggleExpanded: () => void;
   onFollowPersonalReference?: (text:string, entryId:string)=>void;
+  onFollowLexicalRelation?: (target: ExactLexicalRelationTarget) => void;
   onActiveMeaningChange?: (entryId: string) => void;
   onRetryTranslation: () => void;
   recentCollections?: WordListSummary[];
@@ -606,7 +615,14 @@ function MeaningCardBody({
       target?.focus({preventScroll:true});
     });
   };
-  const actions=useMeaningLearningActions(meaning.entryId,userId,meaning.meaningProgress,onProgressChanged,{active:activeTraining,headword:headwordTrainingBlocked});
+  const canLearn = !meaning.referenceOnly;
+  const unitHeadword = meaning.wordDetails?.lexical?.unitHeadword;
+  const actions=useMeaningLearningActions(meaning.entryId,canLearn ? userId : undefined,meaning.meaningProgress,onProgressChanged,{active:activeTraining,headword:headwordTrainingBlocked});
+  const exclude = canLearn && (onExclude || userId) ? () => {
+    if (activeTraining || headwordTrainingBlocked) return;
+    if (onExclude) onExclude(meaning.entryId);
+    else void actions.exclude();
+  } : undefined;
   const statusLabel=meaning.meaningProgress ? getUiMessages(interfaceLanguage).learningProgress[meaningLearningStatus(meaning.meaningProgress)] : null;
   const fallbackStatusLabel = meaning.undoKnown
     ? t("senseCard.known.marked")
@@ -634,6 +650,8 @@ function MeaningCardBody({
       ref={cardRef}
       data-testid={`library-sense-card-${meaning.entryId}`}
       data-entry-id={meaning.entryId}
+      data-reference-only={meaning.referenceOnly || undefined}
+      data-lexical-match={meaning.matchEvidence?.kind}
       data-expanded={state.expanded ? "true" : "false"}
       data-current-collection={currentCollection ? included === null ? "unknown" : included ? "included" : "excluded" : undefined}
       onClick={activateCard}
@@ -645,8 +663,11 @@ function MeaningCardBody({
         title={t("senseCard.collections.currentContext", { name: currentCollection.name })}>
         <collectionMarker.Icon size={13} aria-hidden="true"/>{collectionMarker.label}
       </span> : null}
-      <span className={surfaces.frameExposure}><button type="button" data-testid="meaning-learning-progress-trigger" className={surfaces.statusAction} aria-haspopup="dialog" onClick={event=>{event.stopPropagation();setProgressOpen(true);}}>{exposure}</button></span>
-      {progressOpen&&<MeaningLearningProgress learningActionsBlocked={activeTraining} headwordActionsBlocked={headwordTrainingBlocked} entryId={meaning.entryId} language={interfaceLanguage} onClose={()=>setProgressOpen(false)} onChanged={onProgressChanged}/>}
+      <span className={surfaces.frameExposure}>{canLearn
+        ? <button type="button" data-testid="meaning-learning-progress-trigger" className={surfaces.statusAction} aria-haspopup="dialog" onClick={event=>{event.stopPropagation();setProgressOpen(true);}}>{exposure}</button>
+        : <LearningStateBadge label={t("features.dictionaryMorphology.referenceOnly")} tone="light" />}
+      </span>
+      {canLearn && progressOpen && <MeaningLearningProgress learningActionsBlocked={activeTraining} headwordActionsBlocked={headwordTrainingBlocked} entryId={meaning.entryId} language={interfaceLanguage} onClose={()=>setProgressOpen(false)} onChanged={onProgressChanged}/>}
       {meaning.displayOrdinal != null ? (
         <span className={`absolute -left-px -top-px flex h-5 w-5 -translate-x-[18%] -translate-y-[18%] items-center justify-center ${surfaces.ordinal}`}>
           {meaning.displayOrdinal}
@@ -685,8 +706,12 @@ function MeaningCardBody({
           </div>
           <div className="min-w-0">
             {<ProductionArticleReading>
+              {unitHeadword && unitHeadword !== headword && <p className={reading.usagePattern} lang={contentLanguage} dir="auto">
+                {unitHeadword}
+              </p>}
               <ArticleTranslation translationKey="entry" text={[meaning.entryTranslation,...meaning.entryTranslationAlternatives].filter(Boolean).join(" · ")} visible={state.translationVisible} pending={translationState === "pending"} failed={translationState === "failed"} onRetry={onRetryTranslation} interfaceLanguage={interfaceLanguage} emphasis language={translationLanguage}/>
               <p className={reading.definitionText} lang={contentLanguage}>{meaning.definition?.text??"—"}</p>
+              <MatchedForm interfaceLanguage={interfaceLanguage} evidence={meaning.matchEvidence} />
               <ArticleTranslation translationKey={meaning.definition?.contentNodeId} sourceTextFingerprint={meaning.definition?.sourceTextFingerprint} text={meaning.definition?.translation} pending={Boolean(meaning.definition) && translationState === "pending"} failed={Boolean(meaning.definition) && translationState === "failed"} onRetry={onRetryTranslation} interfaceLanguage={interfaceLanguage} multiline visible={state.translationVisible} language={translationLanguage}/>
             </ProductionArticleReading>}
 
@@ -711,7 +736,16 @@ function MeaningCardBody({
               <button type="button" className={surfaces.statusAction} key={reference.targetEntryId+":"+i} onClick={()=>onFollowPersonalReference(reference.text, reference.targetEntryId)}>
                 <BookOpen size={14} aria-hidden="true"/> {reference.text}
               </button>)}
-            {<ProductionArticleReading><ArticleSenseRelations relation={lexicalRelationDetail(meaning.wordDetails,translationLanguage)} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage} translationVisible={state.translationVisible} translationPending={translationState === "pending"} translationFailed={translationState === "failed"} onRetryTranslation={onRetryTranslation}/>{showSenseForms&&senseForms&&<><ArticleWordForms detail={senseForms} headword={headword} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} part="summary" open={formsOpen} onToggle={()=>setFormsOpen(v=>!v)} id={formsId}/><ArticleWordForms detail={senseForms} headword={headword} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} part="body" open={formsOpen} onToggle={()=>setFormsOpen(v=>!v)} id={formsId}/></>}<ArticleMeaningDetails definition={meaning.definition} details={meaning.details} onEditOwnNote={editOwnNote} noteMaterial={noteOpen ? meaning.noteMaterial?.filter(note=>!note.isOwn) : meaning.noteMaterial} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage} translationVisible={state.translationVisible} translationPending={translationState === "pending"} translationFailed={translationState === "failed"} onRetryTranslation={onRetryTranslation}/>{noteOpen&&userId&&<OwnNoteEditor key={`${userId}:${meaning.entryId}`} userId={userId} entryId={meaning.entryId} locale={interfaceLanguage} onClose={closeOwnNote} onSaved={receipt=>{closeOwnNote();if(onOwnNoteSaved)onOwnNoteSaved(receipt);else void onProgressChanged?.();}}/>}</ProductionArticleReading>}
+            <ProductionArticleReading>
+              <ArticleSenseRelations relation={lexicalRelationDetail(meaning.wordDetails,translationLanguage)} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage} translationVisible={state.translationVisible} translationPending={translationState === "pending"} translationFailed={translationState === "failed"} onRetryTranslation={onRetryTranslation}/>
+              {showSenseForms && senseForms && <>
+                <ArticleWordForms detail={senseForms} headword={headword} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} part="summary" open={formsOpen} onToggle={()=>setFormsOpen(v=>!v)} id={formsId}/>
+                <ArticleWordForms detail={senseForms} headword={headword} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} part="body" open={formsOpen} onToggle={()=>setFormsOpen(v=>!v)} id={formsId}/>
+              </>}
+              <ArticleLexicalDetails wordDetails={meaning.wordDetails} headword={headword} meaning={meaning.definition?.text} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} onFollowRelation={onFollowLexicalRelation} />
+              <ArticleMeaningDetails definition={meaning.definition} details={meaning.details} onEditOwnNote={editOwnNote} noteMaterial={noteOpen ? meaning.noteMaterial?.filter(note=>!note.isOwn) : meaning.noteMaterial} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage} translationVisible={state.translationVisible} translationPending={translationState === "pending"} translationFailed={translationState === "failed"} onRetryTranslation={onRetryTranslation}/>
+              {noteOpen && userId && <OwnNoteEditor key={`${userId}:${meaning.entryId}`} userId={userId} entryId={meaning.entryId} locale={interfaceLanguage} onClose={closeOwnNote} onSaved={receipt=>{closeOwnNote();if(onOwnNoteSaved)onOwnNoteSaved(receipt);else void onProgressChanged?.();}}/>}
+            </ProductionArticleReading>
 
 
             {(
@@ -721,9 +755,9 @@ function MeaningCardBody({
                 onEditPersonal={meaning.canEditPersonal ? onEditPersonal : undefined}
                 onArchive={onArchive ? () => onArchive(meaning) : undefined}
                 onAction={onAction}
-                onProgress={()=>setProgressOpen(true)}
-                onResume={userId ? ()=>void actions.resume() : undefined}
-                onExclude={onExclude ? ()=>{if(!activeTraining && !headwordTrainingBlocked)onExclude(meaning.entryId);} : userId ? ()=>void actions.exclude() : undefined} exclusionDisabled={exclusionDisabled||Boolean(meaning.meaningProgress?.exclusionId)}
+                onProgress={canLearn ? () => setProgressOpen(true) : undefined}
+                onResume={canLearn && userId ? ()=>void actions.resume() : undefined}
+                onExclude={exclude} exclusionDisabled={exclusionDisabled||Boolean(meaning.meaningProgress?.exclusionId)}
                 currentCollection={currentCollection?.editable && onToggleCurrentCollection ? {
                   name: currentCollection.name,
                   included,
@@ -732,7 +766,7 @@ function MeaningCardBody({
                 } : undefined}
                 recentCollections={recentCollections?.map(list => ({id:list.id,name:list.name,included:(recentMemberships?.[meaning.entryId] ?? []).some(item => item.listId === list.id && item.listType === "user"),disabled:!recentMembershipReady,onToggle:(included:boolean)=>onToggleRecentCollection?.(meaning,list,included)}))}
                 onCollections={onOpenCollections ? () => { onActiveMeaningChange?.(meaning.entryId); onOpenCollections(meaning); } : undefined}
-                onTrainNext={onTrainNext ? () => { onActiveMeaningChange?.(meaning.entryId); onTrainNext(meaning); } : undefined}
+                onTrainNext={canLearn && onTrainNext ? () => { onActiveMeaningChange?.(meaning.entryId); onTrainNext(meaning); } : undefined}
               onReport={onReport && reportableEntryIds?.has(meaning.entryId) ? () => onReport(meaning) : undefined}
               />
             )}
@@ -743,6 +777,16 @@ function MeaningCardBody({
       </div>
     </article>
   );
+}
+
+function MatchedForm({ evidence, interfaceLanguage }: {
+  evidence: LibrarySenseCardModel["matchEvidence"];
+  interfaceLanguage: OnboardingLanguage;
+}) {
+  if (evidence?.kind !== "lemma-or-inflection") return null;
+  return <p className={reading.explanation}>
+    {platformV2Message(interfaceLanguage, "features.dictionaryMorphology.matchedForm", { form: evidence.text })}
+  </p>;
 }
 
 function NestedContent({

@@ -94,6 +94,7 @@ export function buildTrainingSenseCardModel({
     entry.translation.text
       ? entry.translation.text
       : undefined;
+  const unitHeadword = entry.wordDetails?.lexical?.unitHeadword ?? group.header.text;
 
   return {
     entryId: entry.entryId,
@@ -102,8 +103,8 @@ export function buildTrainingSenseCardModel({
       ? {meaning:{ordinal:entry.meaningOrdinal,total:entry.meaningCount}} : {}),
     ...(entry.noteMaterial !== undefined ? {noteMaterial:entry.noteMaterial} : {}),
     ...(entry.wordDetails?{wordDetails:entry.wordDetails}:{}),
-    headword: group.header.displayPronunciation ?? group.header.text,
-    plainHeadword: group.header.text,
+    headword: unitHeadword === group.header.text ? group.header.displayPronunciation ?? unitHeadword : unitHeadword,
+    plainHeadword: unitHeadword,
     ...(group.header.article ? { article: group.header.article } : {}),
     ...(partOfSpeech ? { partOfSpeech } : {}),
     ...(has2k ? { coreVocabularyLabel: "2K" as const } : {}),

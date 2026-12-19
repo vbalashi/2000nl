@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { readDictionaryCategory, readMoreDictionaryContext, hydrateDictionaryWordResults, countDictionaryCategory } from "@/lib/platform/dictionaryCategorySearch";
 
 import { fetchPlatformV2LibraryGroups } from "@/lib/platform/platformV2LibraryClient";
-import { multiSenseBankGroup } from "./platformV2LibraryFixture";
+import { financeEntry, furnitureEntry, multiSenseBankGroup } from "./platformV2LibraryFixture";
 vi.mock("@/lib/platform/platformV2Http", () => ({ authenticatedJsonHeaders: vi.fn().mockResolvedValue({"content-type":"application/json"}) }));
 vi.mock("@/lib/platform/platformFetchWithTimeout", () => ({ platformFetchWithTimeout: (...args: unknown[]) => fetch(...args as Parameters<typeof fetch>) }));
 vi.mock("@/lib/platform/platformV2LibraryClient", () => ({ fetchPlatformV2LibraryGroups: vi.fn() }));
@@ -56,6 +56,28 @@ test("builds the existing Library article rows, collapsing sibling senses withou
   expect(results[0]).toMatchObject({headwordGroupId:multiSenseBankGroup.headwordGroupId,meaningCount:2,headword:'bank'});
   expect(results[0].group).toBe(multiSenseBankGroup);
   expect(fetchPlatformV2LibraryGroups).toHaveBeenCalledWith(expect.objectContaining({expectedUserId:'reader',entryIds:[ids[0]]}));
+});
+
+test("the Words category keeps a matched form on its own sense after hydrating earlier fuzzy siblings", async () => {
+  const entries = [furnitureEntry, { ...furnitureEntry, entryId: "bank-fuzzy-two" },
+    { ...furnitureEntry, entryId: "bank-fuzzy-three" }, financeEntry];
+  const article = { ...multiSenseBankGroup, entries, senseCount: 4, entryCount: 4 };
+  vi.mocked(fetchPlatformV2LibraryGroups).mockResolvedValue([article]);
+  const categoryHits = [
+    { ...hit(financeEntry.entryId), match: { relation: "inflection", matchedText: "banken" } },
+    ...entries.slice(0, 3).map(entry => ({
+      ...hit(entry.entryId), match: { relation: "fuzzy", matchedText: "bank" },
+    })),
+  ];
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(page(categoryHits, null, "headwords")));
+  const search = { ...scope(), query: "banken" };
+  const category = await readDictionaryCategory(search, "headwords", vi.fn());
+  const [result] = await hydrateDictionaryWordResults(search, category.items);
+  expect(result).toMatchObject({ selectedEntryId: financeEntry.entryId, matchedForm: "banken", meaningCount: 4 });
+  expect(result.group.entries.map(entry => entry.matchEvidence)).toEqual([
+    undefined, undefined, undefined, { kind: "lemma-or-inflection", text: "banken" },
+  ]);
+  expect(article.entries.every(entry => !entry.matchEvidence)).toBe(true);
 });
 
 test.each(["headwords","alphabetical"] as const)("%s count uses one server count without draining or hydrating articles",async(category)=>{

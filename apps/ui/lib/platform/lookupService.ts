@@ -13,6 +13,7 @@ export type DictionaryLookupPayload = {
   note_material?: unknown;
   id: string;
   content_version?: number | string;
+  management_kind?: string;
   dictionary_id?: string | null;
   language_code?: string | null;
   headword: string;

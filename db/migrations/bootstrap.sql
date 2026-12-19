@@ -144,3 +144,6 @@
 \i db/migrations/437_support_rpc_contracts.sql
 \i db/migrations/438_personal_dictionary_metadata_identity.sql
 \i db/migrations/439_training_start_generation.sql
+\i db/migrations/440_lexical_search_targets.sql
+\i db/migrations/441_reference_only_dictionary_training.sql
+\i db/migrations/442_source_entry_retirement.sql

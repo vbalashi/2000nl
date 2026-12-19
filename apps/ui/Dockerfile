@@ -44,6 +44,18 @@ RUN npm run build && npm run build:translation-worker && npm run build:product-a
 # Production image: Next standalone output
 FROM node:22-bookworm-slim AS runner
 WORKDIR /app
+
+# The same immutable image can run a one-shot, offline dictionary refresh.
+# Keep the loader outside the web root. No data or credentials are bundled.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 python3-psycopg2 python3-jsonschema \
+    && rm -rf /var/lib/apt/lists/*
+COPY packages/ingestion/src/importer/*.py /dictionary-ingestion/packages/ingestion/src/importer/
+COPY packages/shared/dictionary-source/defaults.json /dictionary-ingestion/packages/shared/dictionary-source/
+COPY packages/shared/schemas/nl/note.schema.json /dictionary-ingestion/packages/shared/schemas/nl/
+RUN PYTHONPATH=/dictionary-ingestion/packages/ingestion/src python3 -B -c \
+    "from importer.source_import import import_source_manifest; from importer.source_manifest import _load_schema_validator; _load_schema_validator()"
+
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 

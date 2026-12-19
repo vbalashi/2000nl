@@ -110,10 +110,30 @@ def parse_dictionary_file(path: Path) -> ParsedEntry:
     if not isinstance(payload, dict):
         raise ValueError(f"{path} first item must be an object")
 
-    # Do not ship raw HTML to the database.
+    return parse_dictionary_payload(payload, path)
+
+
+def dictionary_storage_payload(payload: dict[str, Any]) -> dict[str, Any]:
     sanitized = dict(payload)
     sanitized.pop("_raw_html", None)
+    if isinstance(payload.get("lexical_v1"), dict):
+        # Identity evidence stays in the private binding and content-node tables.
+        sanitized.pop("_metadata", None)
+        source = payload.get("_source")
+        if isinstance(source, dict):
+            sanitized["_source"] = {
+                key: source[key]
+                for key in (
+                    "identity_scheme_version", "provider_article_id", "source_entry_key",
+                    "source_group_key", "source_index", "sense_ordinal",
+                    "normalized_pos_status", "homograph_number",
+                )
+                if key in source
+            }
+    return sanitized
 
+
+def parse_dictionary_payload(payload: dict[str, Any], path: Path) -> ParsedEntry:
     headword = payload.get("headword")
     if not isinstance(headword, str) or not headword.strip():
         raise ValueError(f"{path} missing headword")
@@ -134,7 +154,7 @@ def parse_dictionary_file(path: Path) -> ParsedEntry:
         gender=gender,
         is_nt2_2000=_to_bool(payload.get("is_nt2_2000")),
         source_rank=_extract_source_rank(payload.get("_metadata")),
-        raw=sanitized,
+        raw=dictionary_storage_payload(payload),
         identity_scheme_version=source.get("identity_scheme_version"),
         source_entry_key=source.get("source_entry_key"),
         source_group_key=source.get("source_group_key"),

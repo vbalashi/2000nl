@@ -88,6 +88,20 @@ describe("selectPlatformV2LibraryGroup", () => {
     });
   });
 
+  test("requires both target identities and can open a reference-only article by its exact entry", () => {
+    const referenceGroup = {
+      ...multiSenseBankGroup,
+      headwordGroupId: "bank-reference",
+      entries: [{
+        kind: "cross-reference" as const, crossReferenceId: "bank-pointer", meaningOrdinal: 1,
+        label: null, text: "bank", target: { query: "bank" }, capabilities: [],
+      }],
+    };
+    const response = { ...payload, groups: [multiSenseBankGroup, referenceGroup] };
+    expect(selectPlatformV2CrossReferenceTarget(response, "bank", "example", "bank-reference", "bank-pointer")).toBe(referenceGroup);
+    expect(selectPlatformV2CrossReferenceTarget(response, "bank", "example", "bank-reference", financeEntry.entryId)).toBeNull();
+  });
+
   test("does not retry an inaccessible exact entry as a headword search", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 404 }));
     vi.stubGlobal("fetch", fetchMock);

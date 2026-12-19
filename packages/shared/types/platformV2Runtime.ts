@@ -8,7 +8,7 @@ import type {
   PlatformSenseCardCapabilityV2,
   PlatformWordDetailsV2,
 } from "./platformV2";
-import { PLATFORM_V2_CARD_TYPE_IDS } from "./platformV2";
+import { isPlatformLexicalFormSlot, PLATFORM_V2_CARD_TYPE_IDS } from "./platformV2";
 import { isDisplayedTranslationArtifactIdentityV1 } from "../platform-v2/displayedTranslationArtifactIdentityV1";
 
 export function platformNoteMaterialWithinBudgetV2(materials:readonly (readonly PlatformEntryNoteMaterialV2[])[]):boolean{
@@ -49,6 +49,7 @@ const REVIEW_RESULTS = new Set(["fail", "hard", "success", "easy"]);
 const record = (value: unknown): value is Record<string, unknown> =>
   Boolean(value && typeof value === "object" && !Array.isArray(value));
 const string = (value: unknown): value is string => typeof value === "string";
+const text = (value: unknown): value is string => string(value) && value.trim().length > 0;
 const optionalString = (value: unknown) => value === undefined || string(value);
 const nullableString = (value: unknown) => value === null || string(value);
 const finiteNumber = (value: unknown) => typeof value === "number" && Number.isFinite(value);
@@ -117,8 +118,36 @@ function detailText(value: unknown) {
   return record(value) && string(value.detailId) && string(value.text) && optionalString(value.contentNodeId);
 }
 
+function lexicalVariant(value: unknown) {
+  return record(value) && text(value.condition) && string(value.label) && record(value.forms) &&
+    Object.entries(value.forms).every(([slot, alternatives]) =>
+      isPlatformLexicalFormSlot(slot) && arrayOf(alternatives, text) && alternatives.length > 0) &&
+    arrayOf(value.excludedExercises, text) && (value.note === undefined || text(value.note));
+}
+
+function lexicalRelation(value: unknown) {
+  return record(value) && text(value.kind) && text(value.text) &&
+    (value.note === undefined || text(value.note)) &&
+    ((value.targetEntryId === undefined && value.targetHeadwordGroupId === undefined) ||
+      (text(value.targetEntryId) && text(value.targetHeadwordGroupId)));
+}
+
+function lexicalDetails(value: unknown) {
+  return record(value) && typeof value.referenceOnly === "boolean" &&
+    (value.unitHeadword === undefined || text(value.unitHeadword)) &&
+    (value.components === undefined || arrayOf(value.components, text)) &&
+    Array.isArray(value.variants) && value.variants.every(lexicalVariant) &&
+    Array.isArray(value.relations) && value.relations.every(lexicalRelation);
+}
+
+function matchEvidence(value: unknown) {
+  return record(value) && text(value.text) &&
+    (value.kind === "exact-headword" || value.kind === "lemma-or-inflection");
+}
+
 function wordDetails(value: unknown, entryId: string): value is PlatformWordDetailsV2 {
   return record(value) && value.entryId === entryId &&
+    (value.lexical === undefined || lexicalDetails(value.lexical)) &&
     arrayOf(value.lexicalRelations, (item): item is never => record(item) &&
       string(item.relationId) && (item.kind === "synonym" || item.kind === "antonym") &&
       string(item.text) && optionalString(item.targetEntryId)) &&
@@ -147,6 +176,7 @@ function card(value: unknown) {
 
 function entry(value: unknown): value is PlatformEntryPresentationV2 {
   if (!record(value)) return false;
+  if (value.matchEvidence !== undefined && !matchEvidence(value.matchEvidence)) return false;
   if (value.kind === "cross-reference") {
     return string(value.crossReferenceId) && (value.meaningOrdinal === null || finiteNumber(value.meaningOrdinal)) &&
       (value.label === null || semanticTerm(value.label)) && string(value.text) && record(value.target) &&
@@ -160,6 +190,7 @@ function entry(value: unknown): value is PlatformEntryPresentationV2 {
   if (value.authorActions !== undefined && (!record(value.authorActions) || typeof value.authorActions.canArchive!=="boolean" || (value.authorActions.canEditPersonal !== undefined && typeof value.authorActions.canEditPersonal !== "boolean"))) return false;
   if (value.noteMaterial !== undefined && !isPlatformEntryNoteMaterialV2(value.noteMaterial)) return false;
   if (value.sourceVersion !== undefined && (!Number.isSafeInteger(value.sourceVersion) || Number(value.sourceVersion)<1)) return false;
+  if (value.referenceOnly !== undefined && (value.referenceOnly !== true || value.card !== null)) return false;
   return (value.meaningOrdinal === null || finiteNumber(value.meaningOrdinal)) &&
       (value.meaningCount === undefined || (Number.isInteger(value.meaningCount) && Number(value.meaningCount) > 0)) &&
     (value.partOfSpeech === undefined || semanticTerm(value.partOfSpeech)) &&

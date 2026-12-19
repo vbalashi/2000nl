@@ -71,6 +71,7 @@ export function LibraryHeadwordGroupResultsList({
                 core={result.group.header.personalKind === "expression" ? getUiMessages(interfaceLanguage).article.expression : coreVocabularyLabel(result, interfaceLanguage)}
                 meaningCount={result.meaningCount}
                 referenceCount={result.referenceCount}
+                matchedForm={result.matchedForm}
                 homographNumber={result.homographNumber}
                 contentLanguage={result.group.dictionary.sourceLanguageCode}
                 language={interfaceLanguage}

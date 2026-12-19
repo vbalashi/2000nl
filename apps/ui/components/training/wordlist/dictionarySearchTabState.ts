@@ -48,6 +48,7 @@ export type DictionarySearchTabState = {
   dictionaryId: string | null;
   assistantDictionaryId?: string;
   detailSelection: {
+    searchQuery?: string;
     searchResultKey?: string;
     openingFromNavigation?: boolean;
     editPersonal?: boolean;

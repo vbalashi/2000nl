@@ -42,6 +42,12 @@ import {
 } from "./platformV2RichContent";
 import { platformV2ActionsEnabled } from "./platformV2Rollout";
 import { resolvePlatformV2CrossReferenceTargets } from "./platformV2CrossReferenceResolver";
+import {
+  isReferenceOnlyLexicalEntry,
+  platformSenseMatchEvidence,
+  projectPlatformLexicalDetails,
+  resolvePlatformLexicalTargets,
+} from "./platformV2LexicalDetails";
 
 const LOOKUP_GROUP_PAGE_SIZE = 10;
 const LOOKUP_GROUP_ENTRY_SAFETY_BOUND = 50;
@@ -223,17 +229,20 @@ export async function performPlatformV2Lookup(
     return { payload: { error: "library_search_contract_invalid" }, status: 409 };
   if (rawPage.totalMeanings !== undefined && (!Number.isSafeInteger(rawPage.totalMeanings) || Number(rawPage.totalMeanings) < Number(rawPage.totalGroups) || (Number(rawPage.totalGroups) === 0 && Number(rawPage.totalMeanings) !== 0)))
     return { payload: { error: "library_search_contract_invalid" }, status: 409 };
-  const materialMatches = rawPage.matchingEntryIds;
+  const matchingEntryIds = rawPage.matchingEntryIds;
   if (libraryScope?.material && (!Number.isSafeInteger(rawPage.unavailableEntryCount) || Number(rawPage.unavailableEntryCount) < 0))
     return { payload: { error: "library_search_contract_invalid" }, status: 409 };
-  if (libraryScope?.material && (!Array.isArray(materialMatches) || materialMatches.some(
-    id => typeof id !== "string" || !entries.some(entry => entry.id === id),
-  ))) return { payload: { error: "library_search_contract_invalid" }, status: 409 };
+  if ((libraryScope?.material || (libraryScope?.filters && matchingEntryIds !== undefined)) &&
+      (!Array.isArray(matchingEntryIds) || matchingEntryIds.some(
+        id => typeof id !== "string" || !entries.some(entry => entry.id === id),
+      ) || new Set(matchingEntryIds).size !== matchingEntryIds.length)) {
+    return { payload: { error: "library_search_contract_invalid" }, status: 409 };
+  }
   const librarySearch = libraryScope?.filters || libraryScope?.material ? {
     totalGroups: Number(rawPage.totalGroups),
     ...(rawPage.totalMeanings !== undefined ? { totalMeanings: Number(rawPage.totalMeanings) } : {}),
     ...(libraryScope.material ? { unavailableEntryCount: Number(rawPage.unavailableEntryCount) } : {}),
-    matchingEntryIds: libraryScope.material ? materialMatches as string[] : entries.filter(entry => libraryEntryMatchesFilters(
+    matchingEntryIds: Array.isArray(matchingEntryIds) ? matchingEntryIds as string[] : entries.filter(entry => libraryEntryMatchesFilters(
       entry.part_of_speech, entry.gender, libraryScope.filters!,
     )).map(entry => entry.id),
   } : undefined;
@@ -317,17 +326,18 @@ export async function performPlatformV2Lookup(
         )
       : null;
   const includeLearningState = context.kind === "authenticated" && !context.omitLearningState;
-  const progressPromise = includeLearningState && request.intent === "dictionary-lookup" && context.auth.principal.authKind === "first_party"
-    ? context.auth.supabase.rpc("get_meanings_learning_progress_v1", {p_entry_ids:entryIds})
+  const learnableEntryIds = entries.filter(entry => !isReferenceOnlyLexicalEntry(entry)).map(entry => entry.id);
+  const progressPromise = includeLearningState && learnableEntryIds.length > 0 && request.intent === "dictionary-lookup" && context.auth.principal.authKind === "first_party"
+    ? context.auth.supabase.rpc("get_meanings_learning_progress_v1", {p_entry_ids:learnableEntryIds})
     : Promise.resolve({data:[],error:null});
   const statePromise =
-    includeLearningState
+    includeLearningState && learnableEntryIds.length > 0
       ? measure<RpcResult>(timings, "lookup.user-state", async () =>
           await context.auth.supabase.rpc(
             "get_platform_v2_card_states_for_entries",
             {
               p_user_id: context.auth.user.id,
-              p_entry_ids: entryIds,
+              p_entry_ids: learnableEntryIds,
               p_card_type_ids: [request.cardTypeId],
             },
           ),
@@ -357,6 +367,14 @@ export async function performPlatformV2Lookup(
       }),
   );
   crossReferencePromise.catch(() => undefined);
+  const lexicalTargetsPromise = measure(timings, "lookup.lexical-targets", () =>
+    resolvePlatformLexicalTargets(context.service, {
+      entries: batch ? [] : entries,
+      userId: context.kind === "authenticated" ? context.auth.user.id : null,
+      catalog: context.kind === "catalog",
+      signal: context.signal,
+    }),
+  );
   const [identityResult, stateResult, eagerTranslationResult, progressResult] = await Promise.all([
     identityPromise,
     statePromise,
@@ -439,7 +457,10 @@ export async function performPlatformV2Lookup(
       serverTiming: serverTiming(),
     };
   }
-  const crossReferenceTargets = await crossReferencePromise;
+  const [crossReferenceTargets, lexicalTargets] = await Promise.all([
+    crossReferencePromise,
+    lexicalTargetsPromise,
+  ]);
 
   const actionsEnabled = context.kind === "authenticated" &&
     context.auth.principal.scopes.has("platform:write") && platformV2ActionsEnabled();
@@ -488,13 +509,16 @@ export async function performPlatformV2Lookup(
             const headerEvidence = platformV2HeaderEvidence(entry);
             const crossReferenceQuery =
               platformV2CrossReferenceQuery(entry);
+            const lexical = projectPlatformLexicalDetails(entry, lexicalTargets);
+            const referenceOnly = isReferenceOnlyLexicalEntry(entry);
+            const matchEvidence = query ? platformSenseMatchEvidence(entry) : undefined;
             const projectedWordDetails = !crossReferenceQuery
-              ? projectPlatformV2WordDetails(entry, contentNodeBindings)
+              ? projectPlatformV2WordDetails(entry, contentNodeBindings, lexical)
               : null;
             const wordDetails =
               context.kind === "authenticated"
                 ? withLexicalRelationTranslations(projectedWordDetails, translationResult.byEntryId.get(entry.id)?.relationTranslationsById)
-                : null;
+                : projectedWordDetails?.lexical ? projectedWordDetails : null;
             const entryContentRevision = platformV2ContentRevision(
               entry.id,
               contentSections,
@@ -568,8 +592,10 @@ export async function performPlatformV2Lookup(
               contentSections,
               crossReferenceQuery,
               crossReferenceTarget: crossReferenceTargets.get(entry.id),
+              referenceOnly,
+              matchEvidence,
               cardState:
-                includeLearningState
+                includeLearningState && !referenceOnly
                   ? projectionCardState(
                       stateByEntryId.get(entry.id), progressByEntryId.get(entry.id),
                     )
@@ -645,7 +671,7 @@ async function resolveExactReadableGroup(
       // Both readers are read-only and create no enrollment.
       currentCard ? await context.auth.supabase.rpc("read_current_training_entry_v1", {
         p_user_id: context.auth.user.id, p_session_id: currentCard.sessionId, p_permit_id: currentCard.permitId,
-      }) : await context.service.supabase.rpc(request.intent === "dictionary-lookup" && context.auth.principal.authKind === "first_party"
+      }) : await context.service.supabase.rpc(request.intent === "dictionary-lookup"
         ? "read_platform_v2_library_group" : "read_platform_v2_training_group", {
         p_user_id: context.auth.user.id,
         p_entry_id: request.entryId,

@@ -404,8 +404,66 @@ export type PlatformDetailTextV2 = {
   contentNodeId?: string;
 };
 
+export const PLATFORM_LEXICAL_FORM_SLOTS = [
+  "present_ik",
+  "present_jij",
+  "present_hij",
+  "present_wij",
+  "past_singular",
+  "past_plural",
+  "past_participle",
+  "auxiliary",
+  "replacement_infinitive",
+  "present_plural_other",
+  "plural",
+  "diminutive",
+  "inflected_form",
+  "comparative",
+  "superlative",
+  "forms",
+] as const;
+
+export type PlatformLexicalFormSlotV2 = (typeof PLATFORM_LEXICAL_FORM_SLOTS)[number];
+
+export function isPlatformLexicalFormSlot(value: string) {
+  return /^[a-z][a-z0-9_]*$/.test(value) && value !== "constructor" && value !== "prototype";
+}
+
+export type PlatformLexicalVariantV2 = {
+  /** Condition code within this sense, never a cross-sense identifier. */
+  condition: string;
+  label: string;
+  forms: Partial<Record<string, string[]>>;
+  excludedExercises: string[];
+  note?: string;
+};
+
+export type PlatformLexicalRelationV2 = {
+  kind: string;
+  text: string;
+  note?: string;
+  /** Both identifiers are present only when the exact target is readable. */
+  targetEntryId?: string;
+  targetHeadwordGroupId?: string;
+};
+
+export type PlatformLexicalDetailsV2 = {
+  referenceOnly: boolean;
+  /** Original spelling for this sense's lexical unit. */
+  unitHeadword?: string;
+  variants: PlatformLexicalVariantV2[];
+  relations: PlatformLexicalRelationV2[];
+  components?: string[];
+};
+
+export type PlatformSenseMatchEvidenceV2 = {
+  kind: "exact-headword" | "lemma-or-inflection";
+  text: string;
+};
+
 export type PlatformWordDetailsV2 = {
   entryId: string;
+  lexical?: PlatformLexicalDetailsV2;
   lexicalRelations: Array<{
     relationId: string;
     kind: "synonym" | "antonym";
@@ -450,6 +508,10 @@ export type PlatformSenseCardEntryV2 = {
   sourceVersion?: number;
   kind: "sense-card";
   entryId: string;
+  /** A readable sense with no learning capabilities. */
+  referenceOnly?: true;
+  /** Evidence for this result row, omitted on siblings added by group expansion. */
+  matchEvidence?: PlatformSenseMatchEvidenceV2;
   meaningOrdinal: number | null;
   /** Server-owned total, including meanings omitted from an exact-entry response. */
   meaningCount?: number;
@@ -467,6 +529,7 @@ export type PlatformSenseCardEntryV2 = {
 export type PlatformCrossReferenceEntryV2 = {
   kind: "cross-reference";
   crossReferenceId: string;
+  matchEvidence?: PlatformSenseMatchEvidenceV2;
   meaningOrdinal: number | null;
   label: PlatformSemanticTermV2 | null;
   text: string;

@@ -120,7 +120,7 @@ import { useTrainingSessionAuthority, useTrainingSessionAuthorityEvents } from "
 import { useTrainingTurnController } from "./useTrainingTurnController";
 import { getTrainingCardKey } from "@/lib/training/trainingQueue";
 import { TrainingDetailsDrawer } from "./TrainingDetailsDrawer";
-import { TrainingMoreSenseCardV2Session } from "./library-v2/LibrarySenseCardV2Session";
+import { TrainingMoreSenseCardV2Session, type LibraryReferenceTarget } from "./library-v2/LibrarySenseCardV2Session";
 import type { FooterStatsProps } from "./FooterStats";
 import { HotkeyDialog } from "./HotkeyDialog";
 import { badgesKey, ignoreTrainingKey, overviewKey, readTrainingKey, trainingNativeActivationSelector, trainingShortcutCardSelector, usesNativeSpaceActivation } from "./trainingHotkeys";
@@ -549,6 +549,7 @@ function TrainingScreenContent({
     contentLanguageCode?: string;
     trainingGuard?: import("./library-v2/trainingArticleGuard").TrainingArticleGuard;
     currentCard?: import("@/lib/platform/trainingCurrentCardClient").CurrentTrainingCardContext;
+    referenceTarget?: LibraryReferenceTarget;
   } | null>(null);
   const libraryAssistantContext = useGlobalAssistantContext();
 
@@ -1367,6 +1368,7 @@ function TrainingScreenContent({
       group: PlatformHeadwordGroupV2;
       entry: { entryId: string };
       currentCard?: import("@/lib/platform/trainingCurrentCardClient").CurrentTrainingCardContext;
+      referenceTarget?: LibraryReferenceTarget;
     }) => {
       const presented = presentedTrainingCardRef.current;
       const activeSessionId = activeExerciseFamily === "idiom" ? idiomSession?.sessionId : activeExerciseFamily === "sentence" ? sentenceSession?.sessionId : trainingSessionId;
@@ -1381,6 +1383,7 @@ function TrainingScreenContent({
         entryId,
         headword,
         ...(details?.currentCard ? { currentCard: details.currentCard } : {}),
+        ...(details?.referenceTarget ? { referenceTarget: details.referenceTarget } : {}),
         trainingGuard: {entryId, headwordGroupId: details?.group?.headwordGroupId ?? null},
         contentLanguageCode:
           details?.group?.dictionary.sourceLanguageCode ??
@@ -2828,6 +2831,7 @@ function TrainingScreenContent({
                   revealActiveMeaning={entered}
                   entryId={detailSelection.entryId}
                   initialGroup={detailInitialGroup ?? undefined}
+                  initialReferenceTarget={detailSelection.referenceTarget}
                   headword={detailSelection.headword}
                   contentLanguageCode={
                     detailSelection.contentLanguageCode ??

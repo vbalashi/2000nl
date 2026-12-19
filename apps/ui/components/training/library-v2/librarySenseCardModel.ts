@@ -9,6 +9,7 @@ import {
 } from "@/lib/platform/projections/platformV2SenseContent";
 import type {
   PlatformAudioCapabilityV2,
+  PlatformCrossReferenceEntryV2,
   PlatformEntryNoteMaterialV2,
   PlatformHeadwordGroupV2,
   PlatformSenseCardCapabilityV2,
@@ -53,6 +54,8 @@ export type LibrarySenseCardModel = {
   canEditPersonal?: boolean;
   canArchive?: boolean;
   wordDetails?: PlatformWordDetailsV2;
+  referenceOnly?: true;
+  matchEvidence?: PlatformSenseCardEntryV2["matchEvidence"];
   cardTypeId: CardTypeId;
   displayOrdinal: number | null;
   partOfSpeech: string | null;
@@ -86,6 +89,7 @@ export type LibraryCrossReferenceModel = {
   targetEntryId: string | null;
   sourceDictionaryId: string;
   followLabel: string;
+  matchEvidence?: PlatformCrossReferenceEntryV2["matchEvidence"];
 };
 
 export type LibraryGroupPresentation =
@@ -99,6 +103,7 @@ export type LibrarySenseCardGroupModel = {
   dictionaryId?: string;
   formPartOfSpeech?: string;
   headword: string;
+  plainHeadword?: string;
   audioCapability: PlatformAudioCapabilityV2 | null;
   partOfSpeech: string | null;
   coreVocabularyLabel: string | null;
@@ -168,6 +173,7 @@ export function buildLibrarySenseCardGroupModel(
       targetHeadwordGroupId: entry.target.headwordGroupId ?? null,
       targetEntryId: entry.target.entryId ?? null,
       sourceDictionaryId: group.dictionary.dictionaryId,
+      ...(entry.matchEvidence ? { matchEvidence: entry.matchEvidence } : {}),
       followLabel: platformV2Message(
         interfaceLanguage,
         entry.capabilities.find(
@@ -197,6 +203,7 @@ export function buildLibrarySenseCardGroupModel(
     dictionaryId: group.dictionary.dictionaryId,
     formPartOfSpeech: group.header.partOfSpeech?.sourceValue,
     headword: group.header.displayPronunciation ?? group.header.text,
+    plainHeadword: group.header.text,
     audioCapability: group.header.audio ?? null,
     partOfSpeech: group.header.personalKind === "expression" ? getUiMessages(interfaceLanguage).article.expression
       : localizePlatformSemanticTerm(partOfSpeech,interfaceLanguage),
@@ -240,6 +247,7 @@ function buildMeaning(
     content.find((node) => node.kind === "definition") ??
     content[0] ??
     null;
+  const referenceOnly = entry.referenceOnly || entry.wordDetails?.lexical?.referenceOnly;
 
   return {
     entryId: entry.entryId,
@@ -248,6 +256,8 @@ function buildMeaning(
     canEditPersonal: entry.authorActions?.canEditPersonal === true,
     canArchive: entry.authorActions?.canArchive === true,
     ...(entry.wordDetails ? {wordDetails:entry.wordDetails} : {}),
+    ...(referenceOnly ? { referenceOnly: true as const } : {}),
+    ...(entry.matchEvidence ? { matchEvidence: entry.matchEvidence } : {}),
     cardTypeId: entry.card?.cardTypeId ?? requestedCardTypeId,
     displayOrdinal: entryCount > 1 ? entry.meaningOrdinal : null,
     partOfSpeech: localizePlatformSemanticTerm(
@@ -274,9 +284,9 @@ function buildMeaning(
     nextDueAt: entry.card?.scheduler.phase === "learning"
       ? entry.card.scheduler.learningDueAt ?? entry.card.scheduler.nextReviewAt ?? null
       : entry.card?.scheduler.nextReviewAt ?? null,
-    meaningProgress: entry.card?.meaningProgress,
-    schedulerPhase: entry.card?.scheduler.phase ?? null,
-    reviewCapabilities: entry.card?.cardTypeId === "word-to-definition" &&
+    meaningProgress: referenceOnly ? undefined : entry.card?.meaningProgress,
+    schedulerPhase: referenceOnly ? null : entry.card?.scheduler.phase ?? null,
+    reviewCapabilities: !referenceOnly && entry.card?.cardTypeId === "word-to-definition" &&
       ["learning", "reviewing"].includes(entry.card.scheduler.phase)
       ? (["fail", "hard", "success", "easy"] as const).flatMap((reviewResult) => {
         const match = entry.capabilities.find((candidate): candidate is LibraryReviewCapability =>
@@ -285,9 +295,9 @@ function buildMeaning(
           candidate.target.stateRevision === entry.card?.stateRevision);
         return match ? [match] : [];
       }) : [],
-    startLearning: capability(entry, "start-learning"),
-    markKnown: capability(entry, "mark-known"),
-    undoKnown: capability(entry, "undo-known"),
+    startLearning: referenceOnly ? null : capability(entry, "start-learning"),
+    markKnown: referenceOnly ? null : capability(entry, "mark-known"),
+    undoKnown: referenceOnly ? null : capability(entry, "undo-known"),
     reportCapability:
       entry.capabilities.find(
         (candidate): candidate is LibraryReportCapability =>

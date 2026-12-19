@@ -5,6 +5,8 @@ import {
   normalizeDictionaryContent,
 } from "@/lib/platform/projections/dictionaryContent";
 import { ordinaryTranslationPolicyVersion } from "@/lib/translation/translationPolicy";
+import { isPlatformLookupV2Response } from "../../../../packages/shared/types/platformV2Runtime";
+import { connectedSessionFixture, fixtureConnectToken } from "../fixtures/sessionAuthority";
 
 const rpc = vi.fn();
 const from = vi.fn();
@@ -32,11 +34,11 @@ const chain = (result: { data?: unknown; error?: unknown }) => {
   return query;
 };
 
-const authenticatedRequest = (body: unknown) =>
+const authenticatedRequest = (body: unknown, token = "user-token") =>
   new NextRequest("http://localhost/api/platform/v2/lookup", {
     method: "POST",
     headers: {
-      authorization: "Bearer user-token",
+      authorization: `Bearer ${token}`,
       "content-type": "application/json",
       origin: "chrome-extension://abc",
     },
@@ -96,6 +98,231 @@ describe("/api/platform/v2/lookup", () => {
       error: "platform_v2_lookup_not_enabled",
     });
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  test("projects scoped lexical details and exact links only for the matching sense", async () => {
+    const { POST } = await import("@/app/api/platform/v2/lookup/route");
+    const dictionary = { id: "dict-1", kind: "curated", language_code: "nl", name: "Example" };
+    const sourceId = "8dba3494-3621-4536-9558-53e64a566f71";
+    const siblingId = "8dba3494-3621-4536-9558-53e64a566f72";
+    const targetId = "8dba3494-3621-4536-9558-53e64a566f73";
+    const targetGroupId = "8dba3494-3621-4536-9558-53e64a566f75";
+    const identity = (entryId: string, meaningOrdinal: number) => ({
+      entryId,
+      meaningOrdinal,
+      headwordGroupId: "group-1",
+      reportContentRevision: null,
+      contentNodeBindings: [{
+        contentNodeId: `definition-${meaningOrdinal}`,
+        sourcePath: "raw.meanings[0].definition",
+        kind: "definition",
+        sourceTextFingerprint: "fingerprint",
+      }],
+    });
+    const sample = {
+      dictionary,
+      dictionary_id: dictionary.id,
+      headword: "linden",
+      language_code: "nl",
+      management_kind: "source",
+    };
+    const items = [{
+      ...sample,
+      id: sourceId,
+      headword: "Linden",
+      search_match_group: "lemma-or-inflection",
+      search_matched_text: "lindende",
+      platform_v2_identity: identity(sourceId, 1),
+      raw: {
+        meanings: [{ definition: "Een oudere benaming." }],
+        _source: { identity_evidence: { core_sha256: "private-metadata" } },
+        lexical_v1: {
+          reference_only: true,
+          search_forms: ["lookup-alias-is-internal"],
+          variants: [
+            {
+              condition: "unit",
+              label: "Ouder gebruik",
+              forms: { inflected_form: ["lindende", "lindend"], accent_variant: ["lìndende"], _internal: ["private-metadata"] },
+              excluded_exercises: ["perfectum"],
+              evidence: ["private-metadata"],
+            },
+            {
+              condition: "limited",
+              label: "In vaste verbindingen",
+              forms: { inflected_form: ["lindend"] },
+              excluded_exercises: [],
+              note: "Beperkt gebruik.",
+            },
+          ],
+          relations: [
+            { kind: "reference", text: "lindehout", target_key: "source-key-exact" },
+            { kind: "synonym", text: "lindehout", target_key: "source-key-unavailable" },
+          ],
+          components: ["linde", "hout"],
+        },
+      },
+    }, {
+      ...sample,
+      id: siblingId,
+      platform_v2_identity: identity(siblingId, 2),
+      raw: { meanings: [{ definition: "Een andere betekenis." }] },
+    }];
+    getUser.mockResolvedValueOnce({ data: { user: { id: "user-1" } }, error: null });
+    rpc.mockImplementation(async (name: string) => {
+      if (name === "lookup_platform_v2_entries") return {
+        data: { items, page: { selectedTierComplete: true, nextGroupCursor: null } },
+        error: null,
+      };
+      if (name === "resolve_platform_v2_lexical_targets") return {
+        data: { targets: [
+          { sourceEntryId: sourceId, targetSourceEntryKey: "source-key-exact", entryId: targetId, headwordGroupId: targetGroupId },
+          { sourceEntryId: siblingId, targetSourceEntryKey: "source-key-unavailable", entryId: targetId, headwordGroupId: targetGroupId },
+        ] },
+        error: null,
+      };
+      return { data: [], error: null };
+    });
+
+    const response = await POST(authenticatedRequest({
+      query: "lindende",
+      contentLanguageCode: "nl",
+      cardTypeId: "word-to-definition",
+      intent: "external-click",
+    }));
+
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(isPlatformLookupV2Response(payload)).toBe(true);
+    expect(rpc).toHaveBeenCalledWith("resolve_platform_v2_lexical_targets", {
+      p_user_id: "user-1",
+      p_catalog: false,
+      p_targets: [
+        { sourceEntryId: sourceId, targetSourceEntryKey: "source-key-exact" },
+        { sourceEntryId: sourceId, targetSourceEntryKey: "source-key-unavailable" },
+      ],
+    });
+    expect(rpc).toHaveBeenCalledWith("get_platform_v2_card_states_for_entries", {
+      p_user_id: "user-1",
+      p_entry_ids: [siblingId],
+      p_card_type_ids: ["word-to-definition"],
+    });
+    const [source, sibling] = payload.groups[0].entries;
+    expect(source).toMatchObject({
+      entryId: sourceId,
+      referenceOnly: true,
+      card: null,
+      matchEvidence: { kind: "lemma-or-inflection", text: "lindende" },
+    });
+    expect(source.capabilities.map((capability: { actionId: string }) => capability.actionId))
+      .toEqual(["open-word-details"]);
+    expect(source.wordDetails.lexical).toEqual({
+      referenceOnly: true,
+      unitHeadword: "Linden",
+      variants: [
+        { condition: "unit", label: "Ouder gebruik", forms: { inflected_form: ["lindende", "lindend"], accent_variant: ["lìndende"] }, excludedExercises: ["perfectum"] },
+        { condition: "limited", label: "In vaste verbindingen", forms: { inflected_form: ["lindend"] }, excludedExercises: [], note: "Beperkt gebruik." },
+      ],
+      relations: [
+        { kind: "reference", text: "lindehout", targetEntryId: targetId, targetHeadwordGroupId: targetGroupId },
+        { kind: "synonym", text: "lindehout" },
+      ],
+      components: ["linde", "hout"],
+    });
+    expect(sibling).not.toHaveProperty("matchEvidence");
+    expect(sibling).not.toHaveProperty("referenceOnly");
+    expect(sibling.card).not.toBeNull();
+    expect(JSON.stringify(payload)).not.toMatch(/source-key|lookup-alias-is-internal|private-metadata/);
+  });
+
+  test.each([
+    { scope: "platform:write", status: 403 },
+    { scope: "platform:read", status: 404 },
+    { scope: "platform:read", status: 404, intent: "training-review" },
+    { scope: "platform:read", status: 200 },
+  ])("authorizes a connected exact lexical target with $scope, intent $intent and response $status", async ({ scope, status, intent }) => {
+    const { POST } = await import("@/app/api/platform/v2/lookup/route");
+    const entryId = "e77a4176-ff39-428d-b024-af795c9137b1";
+    from.mockImplementation((table: string) => {
+      if (table === "connected_client_sessions") return chain({
+        data: {
+          ...connectedSessionFixture(),
+          id: "session-1",
+          client_id: "client-1",
+          user_id: "user-1",
+          scopes: [scope],
+          revoked_at: null,
+          access_token_expires_at: "2099-01-01T00:00:00.000Z",
+        },
+        error: null,
+      });
+      if (table === "connected_clients") return chain({
+        data: { allowed_scopes: ["platform:read", "platform:write"], status: "active" },
+        error: null,
+      });
+      if (table === "connected_client_grants") return chain({
+        data: { authority_revision: "fixture-grant", scopes: [scope], revoked_at: null },
+        error: null,
+      });
+      return chain({ data: [], error: null });
+    });
+    getUser.mockResolvedValueOnce({ data: { user: { id: "user-1" } }, error: null });
+    rpc.mockImplementation(async (name: string) => {
+      if (name === "read_platform_v2_training_group" || name === "read_platform_v2_library_group") {
+        if (status !== 200 || name === "read_platform_v2_training_group") return {
+          data: { error: "entry_not_accessible" },
+          error: null,
+        };
+        return {
+          data: {
+            items: [{
+              id: entryId,
+              dictionary: { id: "dict-1", kind: "curated", language_code: "nl", name: "Example" },
+              headword: "linden",
+              language_code: "nl",
+              raw: { lexical_v1: { reference_only: true, variants: [], relations: [] } },
+              platform_v2_identity: {
+                entryId, headwordGroupId: "group-1", meaningOrdinal: 1,
+                reportContentRevision: null, contentNodeBindings: [],
+              },
+            }],
+          },
+          error: null,
+        };
+      }
+      return { data: [], error: null };
+    });
+
+    const response = await POST(authenticatedRequest({
+      entryId,
+      cardTypeId: "word-to-definition",
+      ...(intent ? { intent } : {}),
+    }, fixtureConnectToken));
+
+    expect(response.status).toBe(status);
+    if (status === 403) {
+      expect(rpc).not.toHaveBeenCalled();
+      await expect(response.json()).resolves.toMatchObject({
+        error: "insufficient_scope", requiredScope: "platform:read",
+      });
+      return;
+    }
+    expect(rpc).toHaveBeenCalledWith(
+      intent === "training-review" ? "read_platform_v2_training_group" : "read_platform_v2_library_group",
+      { p_user_id: "user-1", p_entry_id: entryId, p_group_entry_bound: 50 },
+    );
+    if (status === 404) {
+      await expect(response.json()).resolves.toEqual({ error: "entry_not_accessible" });
+      return;
+    }
+    const payload = await response.json();
+    expect(payload.request.intent).toBe("dictionary-lookup");
+    expect(payload.groups[0].entries[0]).toMatchObject({
+      entryId,
+      referenceOnly: true,
+      card: null,
+    });
+    expect(rpc).not.toHaveBeenCalledWith("get_platform_v2_card_states_for_entries", expect.anything());
   });
 
   test("returns one semantic SenseCard group without raw or positional identity", async () => {

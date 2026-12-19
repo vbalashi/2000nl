@@ -3,6 +3,16 @@ import { evaluateTrainingCardRenderability } from "@/lib/training/trainingCardRe
 import { singleSenseEntry } from "./platformV2TrainingFixture";
 
 describe("training card renderability", () => {
+  test("rejects reference-only entries even when their content otherwise supports either direction", () => {
+    const reference = { ...singleSenseEntry, referenceOnly: true as const };
+    expect(evaluateTrainingCardRenderability(reference, "word-to-definition")).toEqual({
+      renderable: false, reason: "projection-missing",
+    });
+    expect(evaluateTrainingCardRenderability(reference, "definition-to-word")).toEqual({
+      renderable: false, reason: "projection-missing",
+    });
+  });
+
   test("requires an owned root example for direct recall of a later ordinary meaning", () => {
     const sparseLaterMeaning = {
       ...singleSenseEntry,

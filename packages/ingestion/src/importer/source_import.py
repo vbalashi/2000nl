@@ -3,6 +3,7 @@ from __future__ import annotations
 from importer.source_profile import source_profile_value
 
 from dataclasses import dataclass, field
+from collections.abc import Callable
 import hashlib
 import json
 from pathlib import Path
@@ -20,16 +21,19 @@ from importer.db import (
     ensure_word_list,
     refresh_dictionary_search_documents,
 )
-from importer.dictionary_entry_parser import parse_dictionary_file
+from importer.dictionary_entry_parser import parse_dictionary_payload
 from importer.reconciliation import load_reconciliation_plan
+from importer.source_refresh import SourceRefreshPlan, load_source_refresh_plan
 from importer.staged_import import apply_staged_content
 from importer.source_manifest import (
     SourceArtifact,
+    artifact_raw_fingerprint,
     load_source_manifest,
     platform_v2_content_node_inputs,
     semantic_content_fingerprint,
     stored_raw_fingerprint,
 )
+from importer.word_forms import explicit_search_forms, source_search_forms
 
 
 @dataclass
@@ -168,11 +172,168 @@ def _load_source_rows(cursor, dictionary_id: str):
     return {row[0]: row[1] for row in cursor.fetchall()}
 
 
+def _latest_completed_manifest(cursor, dictionary_id: str, scheme: str) -> str | None:
+    cursor.execute(
+        """
+        select manifest_checksum
+        from private.dictionary_import_runs
+        where dictionary_id = %s
+          and identity_scheme_version = %s
+          and status = 'completed'
+        order by finished_at desc nulls last, id desc
+        limit 1
+        """,
+        (dictionary_id, scheme),
+    )
+    run = cursor.fetchone()
+    return run[0] if run else None
+
+
+def _verify_refresh_baseline(
+    cursor,
+    *,
+    refresh_plan: SourceRefreshPlan,
+    previous_manifest: str | None,
+    dictionary_id: str,
+    scheme: str,
+    bindings: dict,
+    source_rows: dict,
+    artifacts_by_key: dict,
+) -> None:
+    if previous_manifest != refresh_plan.previous_manifest_sha256:
+        raise RuntimeError("Source refresh plan previous manifest is not current")
+
+    for key, binding in bindings.items():
+        raw = source_rows[binding["word_entry_id"]]
+        source = raw.get("_source") or {}
+        if (
+            binding["manifest_checksum"] != previous_manifest
+            or binding["content_fingerprint"] != semantic_content_fingerprint(raw)
+            or source.get("identity_scheme_version") != scheme
+            or source.get("source_entry_key") != key
+            or source.get("source_group_key") != binding["source_group_key"]
+            or source.get("sense_ordinal") != binding["sense_ordinal"]
+        ):
+            raise RuntimeError(f"Source refresh baseline binding or content drift: {key}")
+
+    added = artifacts_by_key.keys() - bindings.keys()
+    retired = bindings.keys() - artifacts_by_key.keys()
+    moved = {
+        key for key in artifacts_by_key.keys() & bindings.keys()
+        if (artifacts_by_key[key].source_group_key, artifacts_by_key[key].sense_ordinal)
+        != (bindings[key]["source_group_key"], bindings[key]["sense_ordinal"])
+    }
+    refresh_plan.verify_changes(
+        dict.fromkeys(added, "insert-new")
+        | dict.fromkeys(retired, "retire")
+        | dict.fromkeys(moved, "move")
+    )
+    if added:
+        cursor.execute(
+            """
+            select source_entry_key
+            from private.source_entry_bindings
+            where dictionary_id = %s and identity_scheme_version = %s
+              and source_entry_key = any(%s::text[])
+            limit 1
+            """,
+            (dictionary_id, scheme, sorted(added)),
+        )
+        if cursor.fetchone():
+            raise RuntimeError("Source refresh cannot reuse a historical source entry key")
+
+
+def _verify_replayed_source_refresh(
+    cursor, *, dictionary_id: str, scheme: str, manifest_sha256: str,
+    refresh_plan: SourceRefreshPlan,
+) -> None:
+    cursor.execute(
+        """
+        select counts ->> 'approval_sha256'
+        from private.dictionary_import_runs
+        where dictionary_id = %s and identity_scheme_version = %s
+          and manifest_checksum = %s and status = 'completed'
+        order by finished_at desc nulls last, id desc
+        limit 1
+        """,
+        (dictionary_id, scheme, manifest_sha256),
+    )
+    run = cursor.fetchone()
+    if not run or run[0] != refresh_plan.approval_sha256:
+        raise RuntimeError("Completed source refresh approval checksum differs")
+
+    expected_keys = {
+        key for key, decision in refresh_plan.decisions.items() if decision.action == "retire"
+    }
+    cursor.execute(
+        """
+        select binding.source_entry_key
+        from private.source_entry_bindings binding
+        join public.word_entries entry on entry.id = binding.word_entry_id
+        where binding.dictionary_id = %s and binding.identity_scheme_version = %s
+          and binding.manifest_checksum = %s and binding.binding_state = 'retired'
+          and entry.source_lifecycle = 'retired'
+        """,
+        (dictionary_id, scheme, manifest_sha256),
+    )
+    if {row[0] for row in cursor.fetchall()} != expected_keys:
+        raise RuntimeError("Completed source refresh retirement coverage differs")
+
+
+def _apply_retirements(cursor, *, dictionary_id, scheme, run_id, manifest_sha256, refresh_plan):
+    retired = {
+        key: decision.reason
+        for key, decision in refresh_plan.decisions.items()
+        if decision.action == "retire"
+    }
+    if not retired:
+        return 0
+    cursor.execute(
+        "select private.retire_bound_source_entries_v1(%s, %s, %s, %s, %s)",
+        (dictionary_id, scheme, run_id, manifest_sha256, psycopg2.extras.Json(retired)),
+    )
+    return cursor.fetchone()[0]
+
+
+def _write_search_forms(
+    cursor, *, dictionary_id, language_code, resolved, previous_rows, rebuild_all,
+):
+    records = []
+    entry_ids = set()
+    for _, row, _ in resolved:
+        if (
+            not rebuild_all
+            and explicit_search_forms(row["raw"]) is None
+            and explicit_search_forms(previous_rows.get(row["id"], {})) is None
+        ):
+            continue
+        entry_ids.add(row["id"])
+        records.extend(
+            (language_code, dictionary_id, form, row["id"], row["headword"])
+            for form in sorted(source_search_forms(row["raw"]))
+        )
+    if entry_ids:
+        cursor.execute(
+            "delete from public.word_forms where dictionary_id = %s "
+            "and language_code = %s and word_id = any(%s::uuid[])",
+            (dictionary_id, language_code, sorted(entry_ids)),
+        )
+        psycopg2.extras.execute_values(
+            cursor,
+            "insert into public.word_forms (language_code, dictionary_id, form, word_id, headword) values %s",
+            records,
+            page_size=1000,
+        )
+    return entry_ids
+
+
 def _completed_manifest_is_noop(
     cursor,
     *,
     dictionary_id: str,
     manifest,
+    language_code: str,
+    verify_all_forms: bool,
 ) -> bool:
     cursor.execute(
         """
@@ -255,10 +416,34 @@ def _completed_manifest_is_noop(
             active_rows[binding["word_entry_id"]]
         )
         artifact = artifacts_by_key[source_entry_key]
-        if actual_fingerprint != stored_raw_fingerprint(artifact.payload):
+        if actual_fingerprint != artifact_raw_fingerprint(artifact.payload):
             raise RuntimeError(
                 "Completed manifest exists but stored source content drifted"
             )
+
+    expected_forms = {}
+    for key, artifact in artifacts_by_key.items():
+        forms = (
+            source_search_forms(artifact.payload) if verify_all_forms
+            else explicit_search_forms(artifact.payload)
+        )
+        if forms is not None:
+            expected_forms[bindings[key]["word_entry_id"]] = forms
+    if expected_forms:
+        cursor.execute(
+            """
+            select word_id::text, array_agg(form order by form)
+            from public.word_forms
+            where dictionary_id = %s and language_code = %s and word_id = any(%s::uuid[])
+            group by word_id
+            """,
+            (dictionary_id, language_code, list(expected_forms)),
+        )
+        actual_forms = dict(cursor.fetchall())
+        if any(set(actual_forms.get(key, ())) != forms
+               or len(actual_forms.get(key, ())) != len(forms)
+               for key, forms in expected_forms.items()):
+            return False
 
     cursor.execute(
         """
@@ -312,7 +497,7 @@ def _artifact_row(
     dictionary_id: str,
     language_code: str,
 ):
-    entry = parse_dictionary_file(artifact.path)
+    entry = parse_dictionary_payload(artifact.payload, artifact.path)
     if entry.source_entry_key != artifact.source_entry_key:
         raise ValueError(
             f"{artifact.artifact_path} parsed source identity mismatch"
@@ -420,6 +605,7 @@ def import_source_manifest(
     data_dir: Path | str,
     database_url: str,
     reconciliation_plan: Path | str | None = None,
+    source_refresh_plan: Path | str | None = None,
     language_code: str = "nl",
     language_name: str = "Dutch",
     dictionary_slug: str = source_profile_value("catalogKey"),
@@ -437,9 +623,32 @@ def import_source_manifest(
     actor: str = source_profile_value("importActor"),
     reason: str = "Approved versioned source manifest import",
     refresh_search_documents: bool = False,
+    pre_commit: Callable[[object, str, dict[str, str]], None] | None = None,
 ) -> SourceImportStats:
     started = time.monotonic()
+    if reconciliation_plan is not None and source_refresh_plan is not None:
+        raise ValueError("First-binding reconciliation and source refresh plans are mutually exclusive")
     manifest = load_source_manifest(data_dir)
+    artifacts_by_key = {
+        artifact.source_entry_key: artifact for artifact in manifest.artifacts
+    }
+    content_nodes = {
+        key: platform_v2_content_node_inputs(artifact.payload)
+        for key, artifact in artifacts_by_key.items()
+    }
+    has_explicit_forms = any([
+        explicit_search_forms(artifact.payload) is not None
+        for artifact in manifest.artifacts
+    ])
+    refresh_plan = None
+    if source_refresh_plan is not None:
+        refresh_plan = load_source_refresh_plan(
+            source_refresh_plan,
+            language_code=language_code,
+            dictionary_slug=dictionary_slug,
+            identity_scheme_version=manifest.identity_scheme_version,
+            manifest_sha256=manifest.manifest_sha256,
+        )
     stats = SourceImportStats(total_files=len(manifest.artifacts))
     stats.stage_metrics["manifest_seconds"] = time.monotonic() - started
     connection = psycopg2.connect(database_url)
@@ -447,6 +656,12 @@ def import_source_manifest(
     with connection as conn:
         with conn.cursor() as cursor:
             _verify_source_schema(cursor)
+            if refresh_plan is not None or has_explicit_forms:
+                cursor.execute(
+                    "select to_regprocedure('private.retire_bound_source_entries_v1(uuid,text,uuid,text,jsonb)')"
+                )
+                if cursor.fetchone()[0] is None:
+                    raise RuntimeError("The source retirement and exact form migration must be applied")
             cursor.execute(
                 """
                 select id::text
@@ -458,15 +673,30 @@ def import_source_manifest(
                 (language_code, dictionary_slug),
             )
             existing_dictionary = cursor.fetchone()
-            if existing_dictionary is not None and _completed_manifest_is_noop(
-                cursor,
-                dictionary_id=existing_dictionary[0],
-                manifest=manifest,
-            ):
-                stats.matched = len(manifest.artifacts)
-                stats.processed = len(manifest.artifacts)
-                stats.no_op = True
-                return stats
+            previous_manifest = None
+            if refresh_plan is not None and existing_dictionary is None:
+                raise RuntimeError("Source refresh requires an existing bound dictionary")
+            if existing_dictionary is not None:
+                previous_manifest = _latest_completed_manifest(
+                    cursor, existing_dictionary[0], manifest.identity_scheme_version,
+                )
+                if _completed_manifest_is_noop(
+                    cursor, dictionary_id=existing_dictionary[0], manifest=manifest,
+                    language_code=language_code,
+                    verify_all_forms=refresh_plan is not None,
+                ):
+                    if refresh_plan is not None:
+                        if previous_manifest != manifest.manifest_sha256:
+                            raise RuntimeError("Source refresh cannot replay a superseded manifest")
+                        _verify_replayed_source_refresh(
+                            cursor, dictionary_id=existing_dictionary[0],
+                            scheme=manifest.identity_scheme_version,
+                            manifest_sha256=manifest.manifest_sha256, refresh_plan=refresh_plan,
+                        )
+                    stats.matched = len(manifest.artifacts)
+                    stats.processed = len(manifest.artifacts)
+                    stats.no_op = True
+                    return stats
 
             ensure_language(cursor, language_code, language_name)
             ensure_dictionary_schema(
@@ -504,13 +734,17 @@ def import_source_manifest(
                 manifest.identity_scheme_version,
             )
             source_rows = _load_source_rows(cursor, dictionary_id)
-            artifacts_by_key = {
-                artifact.source_entry_key: artifact
-                for artifact in manifest.artifacts
-            }
-
             plan = None
-            if not active_bindings and source_rows:
+            if refresh_plan is not None:
+                if set(source_rows) != {binding["word_entry_id"] for binding in active_bindings.values()}:
+                    raise RuntimeError("Active source rows and bindings do not have exact coverage")
+                _verify_refresh_baseline(
+                    cursor, refresh_plan=refresh_plan, previous_manifest=previous_manifest,
+                    dictionary_id=dictionary_id, scheme=manifest.identity_scheme_version,
+                    bindings=active_bindings, source_rows=source_rows,
+                    artifacts_by_key=artifacts_by_key,
+                )
+            elif not active_bindings and source_rows:
                 if reconciliation_plan is None:
                     raise RuntimeError(
                         "Existing source rows require an approved "
@@ -636,6 +870,15 @@ def import_source_manifest(
                 raise RuntimeError(
                     "Reconciliation plan supplied for an empty dictionary"
                 )
+            elif existing_dictionary is not None:
+                cursor.execute(
+                    "select 1 from private.source_entry_bindings where dictionary_id = %s limit 1",
+                    (dictionary_id,),
+                )
+                if cursor.fetchone() or previous_manifest is not None:
+                    raise RuntimeError(
+                        "A previously bound dictionary requires an approved source refresh plan"
+                    )
 
             cursor.execute(
                 """
@@ -669,6 +912,12 @@ def import_source_manifest(
             run_id = cursor.fetchone()[0]
             stats.run_id = run_id
 
+            if refresh_plan is not None:
+                stats.retired = _apply_retirements(
+                    cursor, dictionary_id=dictionary_id, scheme=manifest.identity_scheme_version,
+                    run_id=run_id, manifest_sha256=manifest.manifest_sha256,
+                    refresh_plan=refresh_plan,
+                )
             updates = []
             inserts = []
             resolved = []
@@ -682,7 +931,7 @@ def import_source_manifest(
                             stored_raw_fingerprint(
                                 source_rows[word_entry_id]
                             )
-                            != stored_raw_fingerprint(artifact.payload)
+                            != artifact_raw_fingerprint(artifact.payload)
                         ):
                             stats.changed += 1
                         target = updates
@@ -695,13 +944,13 @@ def import_source_manifest(
                         "method": decision.method,
                         "reason": decision.reason,
                     }
-                elif active_bindings:
+                elif artifact.source_entry_key in active_bindings:
                     binding = active_bindings[artifact.source_entry_key]
                     word_entry_id = binding["word_entry_id"]
                     stats.matched += 1
                     if (
                         stored_raw_fingerprint(source_rows[word_entry_id])
-                        != stored_raw_fingerprint(artifact.payload)
+                        != artifact_raw_fingerprint(artifact.payload)
                     ):
                         stats.changed += 1
                     target = updates
@@ -710,6 +959,11 @@ def import_source_manifest(
                         "method": "existing-source-binding",
                         "reason": "Resolved through active versioned binding.",
                     }
+                elif refresh_plan is not None:
+                    word_entry_id = str(uuid4())
+                    stats.inserted += 1
+                    target = inserts
+                    decision_payload = {}
                 else:
                     word_entry_id = str(uuid4())
                     stats.inserted += 1
@@ -720,13 +974,22 @@ def import_source_manifest(
                         "reason": "Target dictionary contained no source rows.",
                     }
 
+                if refresh_plan is not None:
+                    decision = refresh_plan.decisions.get(artifact.source_entry_key)
+                    if decision is not None:
+                        decision_payload = {
+                            "action": decision.action,
+                            "method": "approved-source-refresh",
+                            "reason": decision.reason,
+                        }
+
                 row = _artifact_row(
                     artifact,
                     word_entry_id=word_entry_id,
                     dictionary_id=dictionary_id,
                     language_code=language_code,
                 )
-                if not active_bindings or source_rows[word_entry_id] != row["raw"]:
+                if plan is not None or source_rows.get(word_entry_id) != row["raw"]:
                     target.append(row)
                 resolved.append(
                     (artifact, row, decision_payload)
@@ -762,7 +1025,7 @@ def import_source_manifest(
                         ),
                     },
                     "reconciliation_decision": decision_payload,
-                    "nodes": platform_v2_content_node_inputs(artifact.payload),
+                    "nodes": content_nodes[artifact.source_entry_key],
                 }
                 for artifact, row, decision_payload in resolved
             ]
@@ -819,13 +1082,29 @@ def import_source_manifest(
                     page_size=500,
                 )
 
-            if refresh_search_documents:
+            search_entry_ids = _write_search_forms(
+                cursor, dictionary_id=dictionary_id, language_code=language_code,
+                resolved=resolved, previous_rows=source_rows, rebuild_all=refresh_plan is not None,
+            )
+            if refresh_search_documents or refresh_plan is not None:
+                search_entry_ids.update(row["id"] for _, row, _ in resolved)
+            if search_entry_ids:
                 refresh_dictionary_search_documents(
-                    cursor,
-                    [row["id"] for _, row, _ in resolved],
+                    cursor, search_entry_ids,
                 )
 
             stats.processed = len(manifest.artifacts)
+            counts = {
+                "matched": stats.matched,
+                "new": stats.inserted,
+                "changed": stats.changed,
+                "retired": stats.retired,
+                "ambiguous": stats.ambiguous,
+                "rejected": stats.rejected,
+            }
+            if refresh_plan is not None:
+                counts["approval_sha256"] = refresh_plan.approval_sha256
+
             cursor.execute(
                 """
                 update private.dictionary_import_runs
@@ -835,19 +1114,15 @@ def import_source_manifest(
                 where id = %s
                 """,
                 (
-                    psycopg2.extras.Json(
-                        {
-                            "matched": stats.matched,
-                            "new": stats.inserted,
-                            "changed": stats.changed,
-                            "retired": stats.retired,
-                            "ambiguous": stats.ambiguous,
-                            "rejected": stats.rejected,
-                        }
-                    ),
+                    psycopg2.extras.Json(counts),
                     run_id,
                 ),
             )
+
+            if pre_commit is not None:
+                pre_commit(cursor, dictionary_id, {
+                    artifact.source_entry_key: row["id"] for artifact, row, _ in resolved
+                })
 
         commit_started = time.monotonic()
         conn.commit()

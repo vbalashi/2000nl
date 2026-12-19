@@ -9,6 +9,7 @@ export type LibraryHeadwordGroupResult = {
   meaningCount: number;
   referenceCount?: number;
   selectedEntryId: string;
+  matchedForm?: string;
   group: PlatformHeadwordGroupV2;
 };
 
@@ -17,6 +18,7 @@ export function buildLibraryHeadwordGroupResults(
   matchingEntryIds?: readonly string[],
 ): LibraryHeadwordGroupResult[] {
   const results = new Map<string, LibraryHeadwordGroupResult>();
+  const matchingIds = matchingEntryIds ? new Set(matchingEntryIds) : null;
 
   for (const group of groups) {
     if (results.has(group.headwordGroupId)) continue;
@@ -30,16 +32,17 @@ export function buildLibraryHeadwordGroupResults(
         ),
       ),
     );
-    const senseEntries = group.entries.filter(
-      (entry) => entry.kind === "sense-card",
-    );
-    const representative = matchingEntryIds
-      ? senseEntries.find(entry => matchingEntryIds.includes(entry.entryId))
-      : senseEntries[0];
+    const matches = group.entries.filter((entry) => !matchingIds || matchingIds.has(
+      entry.kind === "sense-card" ? entry.entryId : entry.crossReferenceId,
+    ));
+    const preferred = (kind?: "exact-headword" | "lemma-or-inflection") => {
+      const candidates = kind ? matches.filter(entry => entry.matchEvidence?.kind === kind) : matches;
+      return candidates.find(entry => entry.kind === "sense-card") ?? candidates[0];
+    };
+    const representative = preferred("exact-headword") ?? preferred("lemma-or-inflection") ?? preferred();
     const references = group.entries.filter(entry => entry.kind === "cross-reference");
-    const reference = references.find(entry => !matchingEntryIds || matchingEntryIds.includes(entry.crossReferenceId));
-    const selectedEntryId = representative?.entryId ?? reference?.crossReferenceId;
-    if (!selectedEntryId) continue;
+    if (!representative) continue;
+    const selectedEntryId = representative.kind === "sense-card" ? representative.entryId : representative.crossReferenceId;
 
     results.set(group.headwordGroupId, {
       headwordGroupId: group.headwordGroupId,
@@ -51,6 +54,9 @@ export function buildLibraryHeadwordGroupResults(
       partOfSpeechLabels,
       meaningCount: group.senseCount,
       selectedEntryId,
+      ...(representative.matchEvidence?.kind === "lemma-or-inflection"
+        ? { matchedForm: representative.matchEvidence.text }
+        : {}),
       ...(group.senseCount === 0 ? { referenceCount: references.length } : {}),
       group,
     });

@@ -112,6 +112,23 @@ test("filtered result chooses the matching sense and preserves the complete arti
  expect(results[0].group).toBe(article);expect(buildLibraryHeadwordGroupResults([article],[])).toEqual([]);
 });
 
+test("a form match opens its own sense even when a sibling is listed first", () => {
+  const article = group("mixed", "dictionary", "Dictionary", undefined, [
+    sense("first-sense", "bn"),
+    sense("matched-sense", "zn"),
+  ]);
+  article.entries[1].matchEvidence = { kind: "lemma-or-inflection", text: "goeden" };
+  expect(buildLibraryHeadwordGroupResults([article])[0]).toMatchObject({
+    selectedEntryId: "matched-sense",
+    matchedForm: "goeden",
+    meaningCount: 2,
+  });
+  article.entries[0].matchEvidence = { kind: "exact-headword", text: "goed" };
+  expect(buildLibraryHeadwordGroupResults([article])[0]).toMatchObject({
+    selectedEntryId: "first-sense",
+  });
+});
+
 test("cross-reference-only articles remain visible and open their exact identity",()=>{
  const article=group("pointer-group","dictionary","Dictionary",undefined,[]);
  article.entryCount=1;article.entries=[{kind:"cross-reference",crossReferenceId:"pointer",meaningOrdinal:1,label:null,text:"ander woord",target:{query:"ander woord"},capabilities:[]}];

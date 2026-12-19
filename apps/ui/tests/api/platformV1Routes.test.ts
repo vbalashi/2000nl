@@ -62,6 +62,51 @@ describe("/api/platform/v1 contract", () => {
     from.mockReset();
   });
 
+  test("reference-only content is readable and saveable without legacy card actions", async () => {
+    const { POST } = await import("@/app/api/platform/v1/lookup/route");
+    mockAuthenticatedUser();
+    rpc.mockImplementation(async (name: string) => {
+      if (name === "lookup_dictionary_entries_v3") return {
+        data: { items: [{
+          id: "entry-1",
+          dictionary_id: "dict-1",
+          dictionary_kind: "curated",
+          language_code: "nl",
+          headword: "linden",
+          raw: {
+            meanings: [{ definition: "Een oudere benaming." }],
+            _source: { homograph_number: 2, identity_evidence: { core_sha256: "private-checksum" } },
+            lexical_v1: {
+              reference_only: true,
+              relations: [{ kind: "reference", text: "lindehout", target_key: "source-key" }],
+            },
+          },
+        }] },
+        error: null,
+      };
+      return { data: [], error: null };
+    });
+
+    const response = await POST(request("/api/platform/v1/lookup", {
+      query: "linden",
+      includeUserState: true,
+    }));
+
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    const [item] = payload.items;
+    expect(item.entry.raw).toEqual({
+      meanings: [{ definition: "Een oudere benaming." }],
+      _source: { homograph_number: 2 },
+    });
+    expect(item.availableActions).toEqual([
+      "add-to-list", "remove-from-list", "copy-to-user-dictionary", "create-user-entry",
+    ]);
+    expect(item).not.toHaveProperty("cardCapabilitiesByType");
+    expect(item.listMemberships).toEqual([]);
+    expect(JSON.stringify(payload)).not.toMatch(/source-key|private-checksum/);
+  });
+
   test("lookup response shape is snapshotted", async () => {
     const { POST } = await import("@/app/api/platform/v1/lookup/route");
     mockAuthenticatedUser();

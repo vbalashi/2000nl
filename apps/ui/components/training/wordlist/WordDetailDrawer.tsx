@@ -22,6 +22,7 @@ type Props = {
   selection: {
     entryId: string;
     headword: string;
+    searchQuery?: string;
     contentLanguageCode?: string;
   } | null;
   draft?: ReactNode;
@@ -129,6 +130,7 @@ export function WordDetailDrawer({
   if (!open || (!selection && !draft)) return null;
 
   const detail = (revealActiveMeaning: boolean) => selection ? <LibraryWordDetail
+    key={selection.searchQuery}
     revealActiveMeaning={revealActiveMeaning}
     entryId={selection.entryId}
     initialGroup={initialGroup}

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Optional
 
@@ -33,6 +34,8 @@ def import_entries(
     include_all_in_list: bool = False,
     refresh_search_documents: bool = False,
     reconciliation_plan: Path | str | None = None,
+    source_refresh_plan: Path | str | None = None,
+    pre_commit: Callable[[object, str, dict[str, str]], None] | None = None,
 ) -> SourceImportStats:
     path = Path(data_dir)
     if not path.exists():
@@ -47,6 +50,7 @@ def import_entries(
         data_dir=path,
         database_url=database_url,
         reconciliation_plan=reconciliation_plan,
+        source_refresh_plan=source_refresh_plan,
         language_code=language_code,
         language_name=language_name,
         nt2_slug=nt2_slug,
@@ -62,4 +66,5 @@ def import_entries(
         list_is_primary=list_is_primary,
         include_all_in_list=include_all_in_list,
         refresh_search_documents=refresh_search_documents,
+        pre_commit=pre_commit,
     )

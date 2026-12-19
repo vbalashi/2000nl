@@ -14,6 +14,7 @@ import type {
   PlatformSemanticTermV2,
   PlatformSenseCardCapabilityV2,
   PlatformSenseCardStateV2,
+  PlatformSenseMatchEvidenceV2,
   PlatformWordDetailsV2,
 } from "../../../../../packages/shared/types/platformV2";
 import {
@@ -81,6 +82,8 @@ export type PlatformLookupV2ProjectionEntry = {
   contentSections?: PlatformV2ContentSectionInput[];
   crossReferenceQuery?: string | null;
   crossReferenceTarget?: ResolvedPlatformV2CrossReferenceTarget | null;
+  referenceOnly?: boolean;
+  matchEvidence?: PlatformSenseMatchEvidenceV2;
   cardState?: ProjectionCardState | null;
   entryTranslation?: PlatformEntryTranslationStateV2 | null;
   /** Server coverage of the bounded request, including relations; not just the headword. */
@@ -190,7 +193,7 @@ function projectHeadwordGroup(
       );
     }),
   );
-  const learnableEntries = entries.filter(
+  const senses = entries.filter(
     (item) => !item.crossReferenceQuery,
   );
   const groupAudio = uniformAudio(entries);
@@ -219,11 +222,11 @@ function projectHeadwordGroup(
         : {}),
       ...(groupAudio ? { audio: groupAudio } : {}),
     },
-    senseCount: learnableEntries.length,
+    senseCount: senses.length,
     entryCount: entries.length,
     indicators:
-      learnableEntries.length > 0 &&
-      learnableEntries.every((item) => item.entry.isNt22000 === true)
+      senses.length > 0 &&
+      senses.every((item) => item.entry.isNt22000 === true)
       ? [
           {
             indicatorId: "core-vocabulary",
@@ -299,7 +302,7 @@ function projectSenseCard(
       },
     ];
   });
-  const card = item.cardState
+  const card = item.cardState && !item.referenceOnly
     ? projectCardState(item.cardState, item.entry.id, request.cardTypeId)
     : null;
   const entryTarget = {
@@ -322,6 +325,8 @@ function projectSenseCard(
     ...(item.allowArchiveAuthorEntry || item.allowEditPersonalEntry ? { authorActions: { canArchive: Boolean(item.allowArchiveAuthorEntry), ...(item.allowEditPersonalEntry ? {canEditPersonal:true}: {}) } } : {}),
     ...(item.entry.sourceVersion ? { sourceVersion: item.entry.sourceVersion } : {}),
     entryId: item.entry.id,
+    ...(item.referenceOnly ? { referenceOnly: true as const } : {}),
+    ...(item.matchEvidence ? { matchEvidence: item.matchEvidence } : {}),
     meaningOrdinal: item.meaningOrdinal ?? item.entry.meaningId ?? null,
     ...(typeof item.entry.meaningsCount === "number" && Number.isInteger(item.entry.meaningsCount) && item.entry.meaningsCount > 0 ? {meaningCount:item.entry.meaningsCount} : {}),
     ...(item.entry.partOfSpeech
@@ -354,7 +359,7 @@ function projectSenseCard(
       hasWordDetails: Boolean(item.wordDetails),
       allowWordDetails:
         item.allowWordDetailsCapability !== false,
-      allowMutations: item.allowMutationCapabilities !== false,
+      allowMutations: !item.referenceOnly && item.allowMutationCapabilities !== false,
       allowReport: item.allowReportCapability === true && Boolean(item.reportContentRevision),
     }),
     ...(item.wordDetails ? { wordDetails: item.wordDetails } : {}),
@@ -368,6 +373,7 @@ function projectCrossReference(
   return {
     kind: "cross-reference",
     crossReferenceId: item.entry.id,
+    ...(item.matchEvidence ? { matchEvidence: item.matchEvidence } : {}),
     meaningOrdinal: item.meaningOrdinal ?? null,
     label: {
       termId: "cross-reference.see",

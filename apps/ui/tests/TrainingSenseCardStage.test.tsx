@@ -41,6 +41,40 @@ function TrainingSenseCardStage(
 }
 
 describe("TrainingSenseCardStage", () => {
+  test("presents form practice and exact relation targets on the revealed answer", () => {
+    const model = buildTrainingSenseCardModel({
+      group: singleSenseGroup,
+      entry: {
+        ...singleSenseEntry,
+        wordDetails: {
+          entryId: singleSenseEntry.entryId,
+          lexicalRelations: [], labels: [], grammarNotes: [], usageNotes: [],
+          pronunciationNotes: [], forms: [], references: [],
+          lexical: {
+            unitHeadword: "bank",
+            referenceOnly: false,
+            variants: [{ condition: "unit", label: "", forms: { plural: ["banken"] }, excludedExercises: [] }],
+            relations: [{ kind: "related", text: "spaarbank", targetEntryId: "exact", targetHeadwordGroupId: "group-exact" }],
+          },
+        },
+      },
+      interfaceLanguage: "en",
+    });
+    const onFollowLexicalRelation = vi.fn();
+    const onAction = vi.fn();
+    render(<TrainingSenseCardStage model={model} mode="word-to-definition" contentLanguage="nl"
+      interfaceLanguage="en" onAction={onAction} onFollowLexicalRelation={onFollowLexicalRelation} />);
+    expect(screen.queryByText("Forms and variants")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
+    expect(screen.getByText("Forms and variants")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Practice forms" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "spaarbank" }));
+    expect(onFollowLexicalRelation).toHaveBeenCalledWith({
+      text: "spaarbank", targetEntryId: "exact", targetHeadwordGroupId: "group-exact",
+    });
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
   test("accepts the first rating during reveal animation and blocks it while saving", () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({left:0,top:0,width:300,height:400} as DOMRect);
     const previous = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "animate");
