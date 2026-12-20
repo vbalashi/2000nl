@@ -1526,7 +1526,7 @@ test("Statistics and Settings destinations preserve the current Training turn", 
 
   fireEvent.click(
     within(getPrimaryNavigation()).getByRole("button", {
-      name: /Statistieken|Statistics/,
+      name: /Voortgang|Progress/,
     }),
   );
   expect(

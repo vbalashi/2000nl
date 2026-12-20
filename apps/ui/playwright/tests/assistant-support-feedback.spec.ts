@@ -41,8 +41,8 @@ for (const width of [390, 1240]) {
       settingsOverrides: { preferences: { onboardingCompleted: true, onboardingLanguage: "en" } },
     });
 
-    await page.getByRole("button", { name: "Statistics", exact: true }).click();
-    const statistics = page.getByRole("region", { name: "Statistics", exact: true });
+    await page.getByRole("button", { name: "Progress", exact: true }).click();
+    const statistics = page.getByRole("region", { name: "Progress", exact: true });
     const form = page.getByRole("tabpanel", { name: "Send feedback", exact: true });
     const description = form.getByRole("textbox");
     const openFromChat = async () => {

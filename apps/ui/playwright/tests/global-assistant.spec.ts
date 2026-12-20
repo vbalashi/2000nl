@@ -133,7 +133,7 @@ for (const width of [1240, 390]) {
         entry: { id: hit.entryId, headword: hit.word, languageCode: "nl" } })),
       page: { hasMore: false, nextCursor: null },
     }] } }));
-    await page.getByRole("button", { name: "Statistics", exact: true }).click();
+    await page.getByRole("button", { name: "Progress", exact: true }).click();
     const trigger = page.locator('[data-tour="global-assistant"]');
     const panel = page.locator("#global-assistant-panel");
     await trigger.click();
@@ -292,7 +292,7 @@ for (const width of [1240, 390]) {
       await expect(panel.locator("[data-global-note]")).toHaveCount(0);
     }
     await trigger.click();
-    await page.getByRole("button", { name: "Statistics", exact: true }).click();
+    await page.getByRole("button", { name: "Progress", exact: true }).click();
     await trigger.click();
     await expect(panel.locator("[data-global-note]")).toHaveCount(0);
     await expect(addReply).toHaveCount(0);
@@ -425,7 +425,7 @@ for (const width of [1240, 390]) {
     await page.route("**/api/library/category-search", route => route.fulfill({ json: { groups: [] } }));
 
     await expect(page.locator('[data-training-today-setup="enabled"]')).toBeAttached();
-    await page.getByRole("button", { name: "Statistics", exact: true }).click();
+    await page.getByRole("button", { name: "Progress", exact: true }).click();
     const trigger = page.locator('[data-tour="global-assistant"]');
     const panel = page.locator("#global-assistant-panel");
     const composer = panel.getByRole("textbox", { name: "Message to the assistant" });
@@ -513,7 +513,7 @@ for (const width of [1240, 390]) {
     });
     await page.reload();
     await expect(page.getByRole("region", {name:"Saved Trainings"})).toBeVisible();
-    await page.getByRole("button", {name:"Statistics", exact:true}).click();
+    await page.getByRole("button", {name:"Progress", exact:true}).click();
     const trigger = page.locator('[data-tour="global-assistant"]');
     const panel = page.locator("#global-assistant-panel");
     await trigger.click();
