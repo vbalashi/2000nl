@@ -299,7 +299,7 @@ test("account shortcuts persist on reload and update the overview and badges", a
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(reading).toBeFocused();
-  await expect(reading).toHaveCSS("outline-style", "none");
+  await expect(reading).toHaveCSS("outline-style", "solid");
   const translation = card.getByRole("button", { name: "Translate", exact: true });
   await expect(translation.locator("kbd")).toHaveCount(0);
   await page.setViewportSize({ width: 755, height: 989 });

@@ -40,6 +40,46 @@ function TrainingSenseCardStage(
 }
 
 describe("TrainingSenseCardStage", () => {
+  test("uses the first same-sense example across nested and root content, excluding idiom examples", () => {
+    const [definition, example] = singleSenseEntry.contentNodes;
+    const model = buildTrainingSenseCardModel({
+      group: singleSenseGroup,
+      entry: {
+        ...singleSenseEntry,
+        contentNodes: [
+          definition,
+          { ...definition, contentNodeId: "usage", kind: "usage-pattern", parentContentNodeId: definition.contentNodeId, order: 1 },
+          { ...definition, contentNodeId: "idiom", kind: "idiom", order: 2 },
+          { ...example, contentNodeId: "idiom-example", parentContentNodeId: "idiom", order: 3 },
+          { ...example, contentNodeId: "nested-example", parentContentNodeId: "usage", order: 4, text: "Nested sense example" },
+          { ...example, order: 5 },
+        ],
+      },
+      interfaceLanguage: "en",
+    });
+    expect(model.meaningExamples?.map(node => node.contentNodeId)).toEqual(["nested-example", example.contentNodeId]);
+    render(<TrainingSenseCardStage model={model} mode="word-to-definition" interfaceLanguage="en"
+      onAction={vi.fn()} onOpenDetails={vi.fn()} />);
+    expect(screen.getByText("Nested sense example")).toBeVisible();
+    expect(screen.queryByText(example.text)).not.toBeInTheDocument();
+  });
+
+  test("reveals usage content when no definition or ordinary example is available", () => {
+    const model = buildTrainingSenseCardModel({
+      group: singleSenseGroup,
+      entry: {
+        ...singleSenseEntry,
+        contentNodes: [{ ...singleSenseEntry.contentNodes[0], kind: "usage-pattern", text: "can only be used here" }],
+      },
+      interfaceLanguage: "en",
+    });
+    render(<TrainingSenseCardStage model={model} mode="word-to-definition" interfaceLanguage="en"
+      onAction={vi.fn()} onOpenDetails={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
+    expect(screen.getByText("can only be used here")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Word details" })).toBeVisible();
+  });
+
   test("presents form practice and exact relation targets on the revealed answer", () => {
     const model = buildTrainingSenseCardModel({
       group: singleSenseGroup,

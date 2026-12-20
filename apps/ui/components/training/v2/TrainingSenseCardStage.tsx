@@ -112,8 +112,10 @@ export function TrainingSenseCardStage({
     ...model.examples,
   ]);
   const meaningCard = !wordInContext && (mode === "definition-to-word" || mode === "word-to-definition");
-  const example = model.examples.find(node => node.kind === "example")
-    ?? reversePrompt?.children.find(node => node.kind === "example");
+  const example = model.meaningExamples
+    ? model.meaningExamples[0]
+    : model.examples.find(node => node.kind === "example")
+      ?? reversePrompt?.children.find(node => node.kind === "example");
   const reverseFace = Boolean(meaningCard && mode === "definition-to-word" && !answerVisible);
   // A prepared translation may arrive after reveal. A manual choice takes
   // precedence for the remaining lifetime of this card, including refreshes.

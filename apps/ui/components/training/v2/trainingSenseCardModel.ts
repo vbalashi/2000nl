@@ -34,6 +34,7 @@ export type TrainingSenseCardModel = {
   >;
   definitions: TrainingSenseCardContent[];
   examples: TrainingSenseCardContent[];
+  meaningExamples?: TrainingSenseCardContent[];
   repeatCount: number;
   isKnown: boolean;
   audioCapability?: PlatformAudioCapabilityV2;
@@ -73,7 +74,15 @@ export function buildTrainingSenseCardModel({
   entry: PlatformSenseCardEntryV2;
   interfaceLanguage: OnboardingLanguage;
 }): TrainingSenseCardModel {
-  const { rootNodes: rootContent } = projectPlatformV2SenseContent(entry);
+  const { rootNodes: rootContent, orderedNodes } = projectPlatformV2SenseContent(entry);
+  const meaningExampleIds = new Set<string>();
+  const collectMeaningExamples = (node: TrainingSenseCardContent) => {
+    if (node.kind === "idiom" || node.kind === "idiom-explanation") return;
+    if (node.kind === "example" && node.text.trim()) meaningExampleIds.add(node.contentNodeId);
+    node.children.forEach(collectMeaningExamples);
+  };
+  rootContent.forEach(collectMeaningExamples);
+  const meaningExamples = orderedNodes.filter(node => meaningExampleIds.has(node.contentNodeId));
   const capability = <T extends PlatformSenseCardCapabilityV2["actionId"]>(
     actionId: T,
   ) =>
@@ -120,6 +129,7 @@ export function buildTrainingSenseCardModel({
       : {}),
     definitions: rootContent.filter((item) => definitionKinds.has(item.kind)),
     examples: rootContent.filter((item) => exampleKinds.has(item.kind)),
+    meaningExamples,
     repeatCount: entry.card?.scheduler.repeatCount ?? 0,
     isKnown: Boolean(entry.card?.knownMark),
     ...(group.header.audio ? { audioCapability: group.header.audio } : {}),

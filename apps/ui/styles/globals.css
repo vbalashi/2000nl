@@ -9,7 +9,7 @@
   font-weight:400;
   font-display:swap;
   size-adjust:98%;
-  unicode-range:U+0400-04FF;
+  unicode-range:U+0301,U+0400-04FF;
 }
 @font-face {
   font-family: "Spectral";

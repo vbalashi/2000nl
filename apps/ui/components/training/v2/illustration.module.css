@@ -12,6 +12,7 @@
   line-height: 1.4;
 }
 .reading:focus { outline:none; }
+.reading:focus-visible { outline:2px solid var(--practice-focus); outline-offset:-2px; }
 /* Keep the question, translation and answers on a common baseline. */
 .heading { min-height:calc(52px + var(--practice-text-display,44px) + var(--practice-text-page,28px)); margin-bottom:12px; }
 .mask { display:flex; align-items:baseline; gap:9px; padding:8px 4px; filter:blur(5px); opacity:.27; }
@@ -25,38 +26,8 @@
 }
 .scene figcaption { margin-top:6px; font-size:var(--practice-text-caption); }
 .scene a { text-decoration:underline; }
-.lang {
-  display:grid;
-  grid-template-columns:repeat(2, 1fr);
-  position:relative;
-  margin-inline-start:5px;
-  color:var(--practice-text-muted);
-}
-.lang::before {
-  content:"";
-  position:absolute;
-  inset-block:2px;
-  inset-inline-start:0;
-  width:50%;
-  border-radius:8px;
-  background:var(--practice-canvas);
-  pointer-events:none;
-}
-.lang[data-local=true]::before { transform:translateX(100%); }
-.lang[data-local=true]:dir(rtl)::before { transform:translateX(-100%); }
-.lang button {
-  position:relative;
-  min-width:36px;
-  min-height:32px;
-  padding-inline:5px;
-  border-radius:8px;
-  text-transform:uppercase;
-  font:500 var(--practice-text-caption) var(--practice-font-ui);
-}
-.lang [aria-pressed=true] {
-  color:var(--practice-selected-text);
-  font-weight:700;
-}
+.lang { margin-inline-start:5px; text-transform:uppercase; }
+.lang button { text-transform:inherit; }
 .content[aria-hidden=true] { user-select:none; pointer-events:none; }
 .content[aria-hidden=true] [data-kind=definition] { filter:blur(6px); opacity:.42; }
 .content .scene { overflow:clip; border-radius:var(--practice-radius-control); }
@@ -88,12 +59,6 @@
 }
 .scene figcaption { color:var(--practice-text-muted); }
 @media (prefers-reduced-motion:no-preference) {
-  .reading[data-motion=enabled] .lang::before {
-    transition:transform 300ms cubic-bezier(.25,.1,.25,1);
-  }
-  .reading[data-motion=enabled] .lang button {
-    transition:color 240ms ease, font-weight 240ms ease;
-  }
   .reading[data-motion=enabled] .content [data-kind=definition],
   .reading[data-motion=enabled] .scene img {
     transition:filter 460ms cubic-bezier(.35,0,.25,1), opacity 380ms ease-in-out;
@@ -114,7 +79,7 @@
   .heading { margin-bottom:6px; }
 }
 
-.content [data-kind=definition] p:lang(ru) {
+.content [data-kind=definition] p:is(:lang(ru), :lang(uk)) {
   font-family:var(--practice-font-definition-ru);
 }
 

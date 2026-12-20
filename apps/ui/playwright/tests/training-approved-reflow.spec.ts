@@ -225,7 +225,7 @@ test('a long reverse question and answer remain reachable in a short viewport', 
   await expect(stage.getByTestId('training-sense-card-dock')).toBeInViewport({ratio:1});
 });
 
-test('a tall viewport scrolls the header together with the answer and anchors the rating dock', async ({page}) => {
+test('a tall viewport pins the word and rating dock while the answer scrolls', async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/dev/sense-card-gate?prototype=reading&fixture=long&clean=1');
@@ -234,13 +234,15 @@ test('a tall viewport scrolls the header together with the answer and anchors th
   await stage.getByRole('button',{name:'Antwoord tonen',exact:true}).click();
   const reading=page.getByTestId('training-answer-scroll');
   const header=stage.getByTestId('sense-card-headword-lockup');
-  await expectTrainingScrollCues(reading);
-  const headerBefore=await header.boundingBox();
   const dock=stage.getByTestId("training-sense-card-dock");
   const dockBefore=await dock.boundingBox();
+  await page.addStyleTag({ content: '[data-testid="training-answer-scroll"] [data-kind="example"]:first-of-type { min-height: 850px }' });
+  await reading.evaluate(element => { element.scrollTop = 150; });
+  const pinned=await header.boundingBox();
+  await expect(reading.locator('[data-scroll-affordance="top"]')).toBeVisible();
   await reading.press('End');
   await expect.poll(()=>reading.evaluate(element=>element.scrollHeight-element.clientHeight-element.scrollTop)).toBeLessThanOrEqual(1);
-  expect((await header.boundingBox())!.y).toBeLessThan(headerBefore!.y);
+  expect((await header.boundingBox())!.y).toBeCloseTo(pinned!.y, 1);
   expect(await dock.boundingBox()).toEqual(dockBefore);
 });
 
@@ -253,6 +255,7 @@ test('reading focus follows the answer region across viewport changes without st
   await stage.getByRole('button',{name:'Antwoord tonen',exact:true}).click();
   const reading=page.getByTestId('training-answer-scroll');
   await expect(reading).toBeInViewport();
+  await page.addStyleTag({ content: '[data-testid="training-answer-scroll"] [data-kind="example"]:first-of-type { min-height: 850px }' });
   await reading.focus();
   await expect(reading).toBeFocused();
   await page.setViewportSize({width:390,height:844});

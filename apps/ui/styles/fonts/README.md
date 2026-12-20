@@ -8,6 +8,6 @@ uses the upstream variable weights from 100 to 900 and has its license here.
 
 ## Illustrated definitions
 
-Russian definitions use Spectral Regular v15, Latin and Cyrillic WOFF2 subsets
+Russian and Ukrainian definitions use Spectral Regular v15, Latin and Cyrillic WOFF2 subsets
 from [Fontsource Spectral 5.3.1](https://www.npmjs.com/package/@fontsource/spectral/v/5.3.1).
 The files are unmodified. See [SIL Open Font License](spectral-OFL.txt).

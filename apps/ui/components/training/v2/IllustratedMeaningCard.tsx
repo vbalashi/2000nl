@@ -4,6 +4,7 @@ import { Lightbulb } from "lucide-react";
 import article from "@/components/practice/article/articleContent.module.css";
 import { ArticleContentNode, ArticleMeaningDetails } from "@/components/practice/article/ArticleContent";
 import { ProductionArticleReading } from "@/components/practice/article/ProductionArticleReading";
+import { SegmentedControl } from "@/components/practice/ui/SegmentedControl";
 import { useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
 import type { IllustrationScene } from "../../../../../packages/shared/types/platformV2";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
@@ -70,15 +71,19 @@ export function IllustratedMeaningCard({
   const showMeaning = answerVisible || reverse;
   const inlineDetails = answerVisible && !onOpenDetails;
   const translation = { translationLanguage, translationVisible, translationPending, translationFailed, onRetryTranslation };
-  const examples = [...model.examples, ...(prompt?.children ?? [])].filter(node => node.kind === "example");
+  const examples = model.meaningExamples
+    ?? [...model.examples, ...(prompt?.children ?? [])].filter(node => node.kind === "example");
+  const needsFallback = answerVisible && !prompt && examples.length === 0;
   const languageControl = canSwitch ? (
-    <div role="group" aria-label={t("senseCard.sections.definition")} className={styles.lang} data-local={useLocal}>
-      {[contentLanguage, translationLanguage].map((language, index) => (
-        <button type="button" key={language} disabled={busy}
-          aria-label={t("senseCard.sections.definition") + " · " + language}
-          aria-pressed={useLocal === (index === 1)}
-          onClick={() => setTranslated(index === 1)}>{language}</button>
-      ))}
+    <div className={styles.lang}>
+      <SegmentedControl standard label={t("senseCard.sections.definition")}>
+        {[contentLanguage, translationLanguage].map((language, index) => (
+          <button type="button" key={language} disabled={busy}
+            aria-label={t("senseCard.sections.definition") + " · " + language}
+            aria-pressed={useLocal === (index === 1)}
+            onClick={() => setTranslated(index === 1)}>{language}</button>
+        ))}
+      </SegmentedControl>
     </div>
   ) : null;
   return (
@@ -142,7 +147,7 @@ export function IllustratedMeaningCard({
             </section>}
           </FittingExamples>
         )}
-        {inlineDetails && <>
+        {(inlineDetails || needsFallback) && <>
           <ArticleMeaningDetails definition={prompt?.kind === "definition" ? {...prompt, children: prompt.children.filter(node => node !== example)} : null}
             details={[...model.definitions, ...model.examples].filter(node => node !== prompt && (reverse || node !== example))}
             noteMaterial={model.noteMaterial} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} {...translation}/>

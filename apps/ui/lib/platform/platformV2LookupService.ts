@@ -620,14 +620,12 @@ export async function performPlatformV2Lookup(
       ? await readTrainingScenes()
       : null;
     if (scenes) {
-      const byId = new Map(entries.map(entry => [entry.id, entry]));
-      for (const group of projection.groups) {
-        for (const item of group.entries) {
-          if (item.kind !== "sense-card" || item.referenceOnly) continue;
-          const source = byId.get(item.entryId);
-          if (!source) continue;
-          const scene = sceneBinding(source, scenes);
-          if (scene) item.illustration = scene;
+      const source = entries.find(entry => entry.id === request.entryId);
+      const scene = source && sceneBinding(source, scenes);
+      if (scene) {
+        for (const group of projection.groups) {
+          const item = group.entries.find(entry => entry.entryId === request.entryId);
+          if (item?.kind === "sense-card" && !item.referenceOnly) item.illustration = scene;
         }
       }
     }
