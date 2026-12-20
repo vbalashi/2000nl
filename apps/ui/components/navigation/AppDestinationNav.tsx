@@ -1,4 +1,5 @@
 "use client";
+import { getWordMapCopy } from "@/components/words/copy";
 
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { ChartNoAxesColumn, Library, Play } from "lucide-react";
@@ -15,6 +16,8 @@ export function appDestinationLabel(
   destination: AppDestination,
 ) {
   const messages = getUiMessages(interfaceLanguage);
+  if (destination === "statistics") return getWordMapCopy(interfaceLanguage).progress;
+
   return destination === "billing" ? messages.settings.billing : messages.navigation[destination];
 }
 

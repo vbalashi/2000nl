@@ -30,12 +30,42 @@ export const parseAppDestination = (value: string | null): AppDestination => {
 export const appDestinationUrl = (
   currentUrl: string,
   destination: AppDestination,
+  progress?: ProgressLocation,
 ) => {
   const url = new URL(currentUrl);
+  if (url.searchParams.get("destination") === "statistics" || progress) {
+    for (const key of ["view", "goal", "topic", "entry"]) url.searchParams.delete(key);
+  }
   if (destination === "training") {
     url.searchParams.delete("destination");
   } else {
     url.searchParams.set("destination", destination);
   }
+  if (destination === "statistics" && progress?.view === "words") {
+    url.searchParams.set("view", "words");
+    for (const key of ["goal", "topic", "entry"] as const) {
+      if (progress[key]) url.searchParams.set(key, progress[key]);
+    }
+  }
   return `${url.pathname}${url.search}${url.hash}`;
 };
+
+export type ProgressLocation = {
+  view: "words" | "statistics";
+  goal?: string;
+  topic?: string;
+  entry?: string;
+};
+
+export function progressLocation(url: string): ProgressLocation {
+  const params = new URL(url).searchParams;
+  if (params.get("destination") !== "statistics" || params.get("view") !== "words") {
+    return { view: "statistics" };
+  }
+  return {
+    view: "words",
+    goal: params.get("goal") || undefined,
+    topic: params.get("topic") || undefined,
+    entry: params.get("entry") || undefined,
+  };
+}

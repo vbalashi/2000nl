@@ -148,7 +148,7 @@ test("approved bottom tabs are always present and immersive sessions mark the fr
     const tabs = container.querySelector('[data-app-mobile-navigation="tabs"]') as HTMLElement;
     expect(tabs).toBeInTheDocument();
     expect(within(tabs).getByRole("button", { name: "Library" })).toHaveAttribute("aria-current", "page");
-    fireEvent.click(within(tabs).getByRole("button", { name: "Statistics" }));
+    fireEvent.click(within(tabs).getByRole("button", { name: "Progress" }));
     expect(onNavigate).toHaveBeenCalledWith("statistics");
     expect(container.querySelector("[data-app-frame]")).not.toHaveAttribute("data-immersive");
     rerender(

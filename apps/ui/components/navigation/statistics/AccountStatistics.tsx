@@ -64,7 +64,7 @@ export function AccountStatistics({ userId, languageCode, open, interfaceLanguag
       : <>
         <StatisticsMaterialPicker interfaceLanguage={interfaceLanguage} languageLabel={languageLabel} value={materialKey(selected)} onChange={setChosenMaterial} compact
           options={[...materials].sort((a,b)=>Number(a.personal)-Number(b.personal)).map(item => ({ group: item.personal ? copy.materialOwnCollection : undefined, id: materialKey(item), label: name(item), short: item.kind === "all" ? copy.all : item.name ?? undefined,
-            description: `${item.kind === "all" ? copy.allEnabledDescription : item.kind === "dictionary" ? copy.materialDictionary : item.personal ? copy.materialOwnCollection : copy.materialCollection} · ${formatUiCount(interfaceLanguage, item.total, copy, "card")}` }))} />
+            description: `${item.kind === "all" ? copy.allEnabledDescription : item.kind === "dictionary" ? copy.materialDictionary : item.personal ? copy.materialOwnCollection : copy.materialCollection} · ${formatUiCount(interfaceLanguage, item.total, ui.library, "meaning")}` }))} />
         <StatisticsQueue interfaceLanguage={interfaceLanguage} due={selected.due}
           description={selected.kind === "all" ? formatUiMessage(copy.allMaterial, { language: languageLabel }) : `${languageLabel} · ${name(selected)}`}
           practiseLabel={selected.kind === "all" ? copy.practiseAll : formatUiMessage(copy.practise, { material: name(selected) })}
