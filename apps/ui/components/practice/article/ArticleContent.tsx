@@ -87,10 +87,10 @@ export function ArticleTranslation({text,literalText,visible,pending=false,faile
  </>;
 }
 
-export function ArticleContentNode({node,interfaceLanguage,contentLanguage,translationLanguage,translationVisible=false,translationPending=false,translationFailed=false,onRetryTranslation,classes=s,lead=false}:Presentation&{node:PlatformV2SenseContentNode;lead?:boolean}){
+export function ArticleContentNode({node,interfaceLanguage,contentLanguage,translationLanguage,translationVisible=false,translationPending=false,translationFailed=false,onRetryTranslation,classes=s,lead=false,sourceOnly=false}:Presentation&{node:PlatformV2SenseContentNode;lead?:boolean;sourceOnly?:boolean}){
  const copy=getUiMessages(interfaceLanguage).article;
  const literary=node.kind==="example"||node.kind==="idiom";
- const translation=<ArticleTranslation translationKey={node.contentNodeId} sourceTextFingerprint={node.sourceTextFingerprint} text={node.translation} literalText={node.kind === "idiom" ? node.literalTranslation ?? null : undefined} pending={translationPending} failed={translationFailed} onRetry={onRetryTranslation} interfaceLanguage={interfaceLanguage} multiline={node.kind === "definition"} visible={translationVisible} language={translationLanguage} classes={classes}/>;
+ const translation=!sourceOnly&&<ArticleTranslation translationKey={node.contentNodeId} sourceTextFingerprint={node.sourceTextFingerprint} text={node.translation} literalText={node.kind === "idiom" ? node.literalTranslation ?? null : undefined} pending={translationPending} failed={translationFailed} onRetry={onRetryTranslation} interfaceLanguage={interfaceLanguage} multiline={node.kind === "definition"} visible={translationVisible} language={translationLanguage} classes={classes}/>;
  const children=node.children.length>0&&<div className={classes.children}>{node.children.map(child=><ArticleContentNode key={child.contentNodeId} node={child} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage} translationVisible={translationVisible} translationPending={translationPending} translationFailed={translationFailed} onRetryTranslation={onRetryTranslation} classes={classes}/>)}</div>;
  if(node.kind==="usage-note" && node.noteParagraphs?.length) {
   return <div className={classes.contentSection} data-content-node-id={node.contentNodeId}>

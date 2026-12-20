@@ -499,7 +499,18 @@ export type PlatformEntryNoteMaterialV2 = {
   isOwn: boolean;
 };
 
+export type IllustrationScene = {
+  src: string;
+  provider: "owned" | "word-atlas";
+  status: "accept" | "context";
+  credit?: string;
+  source?: string;
+  license?: string;
+  changes?: string;
+};
+
 export type PlatformSenseCardEntryV2 = {
+  illustration?: IllustrationScene;
   personalReferences?: {text:string; targetEntryId:string}[];
   noteMaterial?: PlatformEntryNoteMaterialV2[];
   /** First-party owner commands, separate from learning capabilities. */

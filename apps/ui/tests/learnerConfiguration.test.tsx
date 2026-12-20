@@ -43,27 +43,23 @@ test("the first deliberate selection goes first and choices survive a failed sav
   expect(confirm).toHaveBeenLastCalledWith(["en", "nl"], []);
 });
 
-test("visible sessions refresh the feature and never reopen a confirmed language prompt", async () => {
+test("visible sessions refresh language choices and never reopen a confirmed language prompt", async () => {
   vi.useFakeTimers();
-  let enabled = true;
   rpc.mockImplementation((name: string) => response(name === "choose_initial_learning_languages_v1"
     ? "saved"
-    : { trainingQuestionReminder: enabled, learningLanguageChoices: options }));
+    : { trainingQuestionReminder: true, learningLanguageChoices: options }));
   const { result } = renderHook(() => useLearnerConfiguration("account"));
   await act(async () => {});
-  expect(result.current.trainingQuestionReminder).toBe(true);
   expect(result.current.learningLanguageChoices).toEqual(options);
   await act(async () => { await result.current.confirmLanguages(["nl"]); });
   expect(result.current.learningLanguageChoices).toBeNull();
-  enabled = false;
   await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
-  expect(result.current.trainingQuestionReminder).toBe(false);
   expect(result.current.learningLanguageChoices).toBeNull();
 });
 
 test("an empty starter offer keeps the welcome open and retries until a dictionary is available", async () => {
   let available: typeof options = [];
-  rpc.mockImplementation(() => response({ trainingQuestionReminder: false, learningLanguageChoices: available }));
+  rpc.mockImplementation(() => response({ learningLanguageChoices: available }));
   function Welcome() {
     const config = useLearnerConfiguration("new-account");
     return config.learningLanguageChoices && <LearningLanguageWelcome language="en" options={config.learningLanguageChoices}
@@ -121,7 +117,7 @@ test("limits the starter offer to five tiles and changes the start in the compac
 test("periodic refresh recovers an empty offer without treating it as a completed choice", async () => {
   vi.useFakeTimers();
   let available: typeof options | null = [];
-  rpc.mockImplementation(() => response({ trainingQuestionReminder: false, learningLanguageChoices: available }));
+  rpc.mockImplementation(() => response({ learningLanguageChoices: available }));
   const { result } = renderHook(() => useLearnerConfiguration("pending-account"));
   await act(async () => {});
   expect(result.current.learningLanguageChoices).toEqual([]);

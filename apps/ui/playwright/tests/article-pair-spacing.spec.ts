@@ -65,7 +65,9 @@ async function openTrainingCard(page: Page) {
   await page.getByRole("button", { name: "Start training", exact: true }).click();
   const card = page.getByTestId("training-sense-card-stage");
   await card.getByRole("button", { name: "Show answer", exact: true }).click();
-  await card.getByRole("button", { name: "Translate", exact: true }).click();
+  const toggle = card.getByRole("button", { name: "Translate", exact: true });
+  await expect(toggle).toBeVisible();
+  if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
   return card;
 }
 
@@ -292,7 +294,13 @@ test("dictionary usage notes separate source and translation in Library and Trai
 
   await tab(page, "Training").press("Enter");
   const training = await openTrainingCard(page);
-  await expectUsageNotes(training);
+  await expect(training.getByText(usageNote.source, { exact: true })).toHaveCount(0);
+  await training.getByRole("button", { name: "Word details", exact: true }).click();
+  const details = page.getByRole("dialog", { name: "Word details" });
+  const toggle = details.getByRole("button", { name: "Translate", exact: true });
+  await expect(toggle).toBeVisible();
+  if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
+  await expectUsageNotes(details);
 });
 
 test("live publication changes new documents and keeps the open Training answer stable", async ({ page, context }) => {

@@ -1,5 +1,11 @@
 [
   {
+    "file": "components/training/v2/MeaningScene.tsx",
+    "rule": "jsx",
+    "text": "CC BY 4.0",
+    "reason": "Standard license identifier in the source attribution, identical in all locales."
+  },
+  {
     "file": "lib/platform/assistantLibrarySearch.ts",
     "rule": "property",
     "text": "Search accessible dictionary articles in the learning language. Use headwords to find the meanings or dictionary entries of a named word. Use definitions to find words by the text or concept in their definitions. Use examples to search usage in example sentences.",

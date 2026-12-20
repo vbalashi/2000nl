@@ -3,7 +3,6 @@
 import { SenseCardReportAction } from "@/components/feedback/SenseCardReportSheet";
 import { freezeSenseCardDiagnosticSnapshot } from "@/lib/feedback/diagnosticReportClient";
 import { Tooltip } from "@/components/Tooltip";
-import { useTrainingQuestionFeature } from "@/lib/preferences/learnerConfiguration";
 import React from "react";
 import {useAdditionalCardTranslation} from "@/components/practice/article/AdditionalCardTranslation";
 import { useTrainingFaceFit } from "../useTrainingFaceFit";
@@ -76,28 +75,26 @@ function useCompactAnswerReading(onLayoutWillChange: () => void) {
 }
 
 export function TrainingCardShell({
+  illustrated = false,
   answerVisible,
-  question,
   contentLabel,
   scrollMoreLabel,
   onReachEnd,
   children,
 }: {
+  illustrated?: boolean;
   answerVisible: boolean;
-  question?: {title: string; text: string};
   contentLabel: string;
   scrollMoreLabel: string;
   onReachEnd?: () => void;
   children: React.ReactNode;
 }) {
-  const {preferences} = useTrainingInteractions();
-  const showQuestionFeature = useTrainingQuestionFeature();
   const shell = React.useRef<HTMLElement>(null);
   const previousReading = React.useRef<HTMLElement | null>(null);
   const compact = useCompactAnswerReading(() => {
     const reading = shell.current?.querySelector<HTMLElement>('[data-testid="training-answer-scroll"]');
     previousReading.current = reading && document.activeElement === reading ? reading : null;
-  }) && answerVisible;
+  }) && answerVisible && !illustrated;
   React.useLayoutEffect(() => {
     const previous = previousReading.current;
     previousReading.current = null;
@@ -105,15 +102,14 @@ export function TrainingCardShell({
     const next = shell.current?.querySelector<HTMLElement>('[data-testid="training-answer-scroll"]');
     if (next !== previous) next?.focus({preventScroll:true});
   }, [compact]);
-  const reminder = showQuestionFeature && answerVisible && question && preferences.showQuestionOnAnswer ? <TrainingQuestionReminder {...question} /> : null;
   return (
     <article
       ref={shell}
       data-testid="training-sense-card-shell"
-      className={`relative flex min-h-0 max-h-none flex-1 flex-col overflow-hidden ${approved.shell} ${answerVisible ? "gap-[6px] p-[18px]" : ""}`}
+      className={`relative flex min-h-0 max-h-none flex-1 flex-col overflow-hidden ${approved.shell} ${answerVisible && !illustrated ? "gap-[6px] p-[18px]" : ""}`}
     >
       <CompactAnswerContext.Provider value={compact}>
-        <CompactAnswerReading compact={compact} label={contentLabel} scrollMoreLabel={scrollMoreLabel} onReachEnd={onReachEnd}>{reminder}{children}</CompactAnswerReading>
+        <CompactAnswerReading compact={compact} label={contentLabel} scrollMoreLabel={scrollMoreLabel} onReachEnd={onReachEnd}>{children}</CompactAnswerReading>
       </CompactAnswerContext.Provider>
     </article>
   );
@@ -161,10 +157,6 @@ function CompactAnswerReading({compact,label,scrollMoreLabel,onReachEnd,children
   </div>;
 }
 
-export function TrainingQuestionReminder({title,text}: {title:string; text:string}) {
- return <section className={approved.questionReminder} data-testid="training-question-reminder"><h3>{title}</h3><p dir="auto">{text}</p></section>;
-}
-
 const reviewTone = {
   fail: "text-rose-600 before:bg-rose-400 dark:text-rose-300 dark:before:bg-rose-300",
   hard: "text-lime-700 before:bg-lime-500 dark:text-lime-300 dark:before:bg-lime-300",
@@ -175,6 +167,8 @@ const reviewTone = {
 
 export function TrainingCardAnswerHeader({
   model,
+  face,
+  languageControl,
   translationVisible,
   translationAvailable,
   translationLanguage,
@@ -191,6 +185,8 @@ export function TrainingCardAnswerHeader({
   onOpenDetails,
 }: {
   model: TrainingCardAnswer;
+  face?: "word" | "description";
+  languageControl?: React.ReactNode;
   translationVisible: boolean;
   translationAvailable: boolean;
   translationLanguage?: string;
@@ -212,7 +208,7 @@ export function TrainingCardAnswerHeader({
       <div className={approved.headerRow}>
         <div className={chrome.metadata}>
           {model.partOfSpeech ? (
-            <span className={chrome.pos}>
+            <span className={chrome.pos} data-testid={face ? "training-face-part-of-speech" : undefined}>
               <span className={chrome.dot} />
               <span title={model.partOfSpeech}>
                 {trainingPartOfSpeechLabel(model.partOfSpeech)}
@@ -224,20 +220,21 @@ export function TrainingCardAnswerHeader({
               {model.coreVocabularyLabel}
             </span>
           ) : null}
+          {languageControl}
         </div>
         <div
-          data-testid="training-answer-header-actions"
+          data-testid={face === "word" ? "training-card-audio-corner" : "training-answer-header-actions"}
           className="flex shrink-0 items-center gap-[7px]"
         >
-          <TrainingCardIconButton
+          {face !== "description" && <TrainingCardIconButton
             tour="audio" label={audioLabel} shortcut="audio"
-            pin="answerAudio"
+            pin={face ? "faceAudio" : "answerAudio"}
             disabled={busy || !onPlayAudio}
             onClick={() => onPlayAudio?.()}
           >
             <Volume2 aria-hidden="true" className="h-5 w-5" />
-          </TrainingCardIconButton>
-          {(
+          </TrainingCardIconButton>}
+          {!face && (
             <TrainingCardIconButton
               label={translationLabel} shortcut="translation"
               pin="translation"
@@ -249,7 +246,7 @@ export function TrainingCardAnswerHeader({
               <Languages aria-hidden="true" className="h-5 w-5" />
             </TrainingCardIconButton>
           )}
-          {onOpenDetails ? (
+          {!face && onOpenDetails ? (
             <TrainingCardIconButton
               tour="details" label={moreLabel} shortcut="details"
               disabled={busy}
@@ -260,7 +257,7 @@ export function TrainingCardAnswerHeader({
           ) : null}
         </div>
       </div>
-      <SenseCardHeadwordLockup
+      {face !== "description" && <SenseCardHeadwordLockup
         meaning={model.meaning}
         interfaceLanguage={interfaceLanguage}
         article={model.article}
@@ -269,8 +266,9 @@ export function TrainingCardAnswerHeader({
         tone="light"
         showMetadata={false}
         variant="training-answer"
-      />
-      <ArticleTranslation testId="entry-translation" classes={{translationEmphasis:"mt-0 text-[length:var(--reading-translation-emphasis-size,15px)] font-bold text-amber-700 dark:text-[#E9C46A]"}} markContentTranslation={false} translationKey="entry" text={[model.entryTranslation,...(model.entryTranslationAlternatives??[])].filter(Boolean).join(" · ")} visible={translationVisible} pending={translationPending} failed={translationFailed} onRetry={onRetryTranslation} interfaceLanguage={interfaceLanguage} emphasis language={translationLanguage}/>
+        meaningSide={face ? "front" : "back"}
+      />}
+      {!face && <ArticleTranslation testId="entry-translation" classes={{translationEmphasis:"mt-0 text-[length:var(--reading-translation-emphasis-size,15px)] font-bold text-amber-700 dark:text-[#E9C46A]"}} markContentTranslation={false} translationKey="entry" text={[model.entryTranslation,...(model.entryTranslationAlternatives??[])].filter(Boolean).join(" · ")} visible={translationVisible} pending={translationPending} failed={translationFailed} onRetry={onRetryTranslation} interfaceLanguage={interfaceLanguage} emphasis language={translationLanguage}/>}
     </header>
   );
 }
@@ -421,12 +419,8 @@ export function TrainingCardAnswerBody({
   onReachEnd: () => void;
 }) {
   const compact = React.useContext(CompactAnswerContext);
-  const scrollRef = React.useRef<HTMLDivElement>(null);
+  const {scrollRef, scrollState, updateScrollState} = useTrainingReadingScroll();
   const continuationFocusPendingRef = React.useRef(false);
-  const [scrollState, setScrollState] = React.useState({
-    top: false,
-    bottom: false,
-  });
   const t = (key: string) => platformV2Message(interfaceLanguage, key);
   const definitions = model.definitions.filter(
     (item) => item.kind === "definition",
@@ -439,26 +433,6 @@ export function TrainingCardAnswerBody({
   const idioms = model.examples.filter(
     (item) => item.kind === "idiom" || item.kind === "idiom-explanation",
   );
-  const updateScrollState = React.useCallback(() => {
-    const node = scrollRef.current;
-    if (!node) return;
-    const maxScroll = Math.max(0, node.scrollHeight - node.clientHeight);
-    setScrollState({
-      top: node.scrollTop > 2,
-      bottom: maxScroll - node.scrollTop > 2,
-    });
-  }, []);
-
-  React.useLayoutEffect(() => {
-    updateScrollState();
-    const node = scrollRef.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(updateScrollState);
-    observer.observe(node);
-    if (node.firstElementChild) observer.observe(node.firstElementChild);
-    return () => observer.disconnect();
-  }, [model, translationVisible, updateScrollState]);
-
   React.useEffect(() => {
     if (scrollState.bottom || !continuationFocusPendingRef.current) return;
     continuationFocusPendingRef.current = false;
@@ -587,7 +561,36 @@ export function TrainingCardReviewButton({
 }
 export const trainingReviewGridClassName =
   "grid h-[90px] grid-cols-2 grid-rows-2 gap-[6px] sm:h-[42px] sm:grid-cols-4 sm:grid-rows-1";
-function TrainingScrollCues({
+export function useTrainingReadingScroll() {
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+  const [scrollState, setScrollState] = React.useState({
+    top: false,
+    bottom: false,
+  });
+  const updateScrollState = React.useCallback(() => {
+    const node = scrollRef.current;
+    if (!node) return;
+    const maxScroll = Math.max(0, node.scrollHeight - node.clientHeight);
+    setScrollState({
+      top: node.scrollTop > 2,
+      bottom: maxScroll - node.scrollTop > 2,
+    });
+  }, []);
+
+  React.useLayoutEffect(() => {
+    updateScrollState();
+    const node = scrollRef.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateScrollState);
+    observer.observe(node);
+    for (const child of Array.from(node.children)) observer.observe(child);
+    return () => observer.disconnect();
+  }, [updateScrollState]);
+
+  return {scrollRef, scrollState, updateScrollState};
+}
+
+export function TrainingScrollCues({
   scroll,
   label,
   onMore,

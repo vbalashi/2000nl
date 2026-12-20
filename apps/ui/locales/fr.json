@@ -1606,16 +1606,7 @@
       "preview": "Aperçu",
       "cards": "cartes",
       "progressHelp": "Affiche votre progression pendant une session. « Fil » suit une ligne droite et « Vague », une courbe. Jusqu’à 30 cartes, chaque point représente une carte. Au-delà, les deux modes utilisent une ligne continue et un repère mobile. En mode désactivé, seul le nombre de cartes s’affiche.",
-      "countHelp": "Ajoute le nombre de cartes terminées à côté de l’animation dans une session limitée. Ce nombre reste toujours visible dans les sessions sans limite ou si l’animation est désactivée.",
-      "showQuestionOnAnswer": "Afficher la question avec la réponse",
-      "questionHelp": "Affiche la question avec la réponse pour vous rappeler ce qui était demandé.",
-      "questionWordMeaning": "Question : mot → sens",
-      "questionMeaningWord": "Question : sens → mot",
-      "questionIdiomMeaning": "Question : expression → sens",
-      "questionMeaningIdiom": "Question : sens → expression",
-      "questionTranslation": "Question de traduction",
-      "questionPreviewWord": "de fiets",
-      "questionPreviewDefinition": "Een voertuig met twee wielen."
+      "countHelp": "Ajoute le nombre de cartes terminées à côté de l’animation dans une session limitée. Ce nombre reste toujours visible dans les sessions sans limite ou si l’animation est désactivée."
     },
     "readingSettings": {
       "title": "Texte de lecture",

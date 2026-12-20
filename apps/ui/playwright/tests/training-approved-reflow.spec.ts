@@ -15,7 +15,7 @@ async function expectTrainingScrollCues(reading: Locator) {
   const edges = reading.locator("..");
   const up = edges.locator('[data-scroll-affordance="top"]');
   const down = edges.locator('[data-scroll-affordance="bottom"]').getByRole("button");
-  await expect(reading).toHaveCSS("scrollbar-width", "none");
+
   await expect(up).toHaveCount(0);
   await expect(down).toHaveCSS("border-top-width", "0px");
   await down.click();
@@ -92,14 +92,13 @@ for (const locale of ["en", "nl", "ru"]) {
   }
 }
 
-test("a reverse Face hint remains reachable in its scroll region", async ({ page }) => {
+test("a long reverse definition remains reachable without exposing an example", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/dev/sense-card-gate?prototype=reading&mode=reverse&fixture=long&clean=1");
   await assertTestFontsReady(page);
   const stage = page.getByTestId("training-sense-card-stage");
   const region = page.getByRole("region", { name: "Kaartinhoud", exact: true });
-  const hint = region.locator("aside");
   const prompt = stage.getByTestId("reverse-prompt");
   await expect(stage).toHaveAttribute("data-side", "face");
   await expect(prompt).toBeVisible();
@@ -109,20 +108,8 @@ test("a reverse Face hint remains reachable in its scroll region", async ({ page
     const regionBox = await region.boundingBox();
     return promptBox!.y + promptBox!.height <= regionBox!.y + regionBox!.height;
   }).toBe(true);
-  await region.press("Home");
-  await stage.getByRole("button", { name: "Hint tonen", exact: true }).click();
-  await expect(hint).toBeVisible();
-  const [promptBox, hintBox] = await Promise.all([prompt.boundingBox(), hint.boundingBox()]);
-  expect(hintBox!.y).toBeGreaterThanOrEqual(promptBox!.y + promptBox!.height);
-  const dock = stage.getByTestId("training-sense-card-dock");
-  const dockBeforeScroll = await dock.boundingBox();
-  await region.press("End");
-  await expect.poll(async () => {
-    const hintBox = await hint.boundingBox();
-    const regionBox = await region.boundingBox();
-    return hintBox!.y + hintBox!.height <= regionBox!.y + regionBox!.height;
-  }).toBe(true);
-  expect(await dock.boundingBox()).toEqual(dockBeforeScroll);
+  await expect(stage.getByRole("button", { name: "Hint tonen", exact: true })).toHaveCount(0);
+  await expect(region.locator('[data-section="examples"]')).toHaveCount(0);
   await expect(stage).toHaveAttribute("data-side", "face");
   await expect(stage.getByRole("button", { name: "Antwoord tonen", exact: true })).toBeInViewport();
 });
@@ -134,14 +121,15 @@ test("the selected translation at the end of a long Answer remains reachable", a
   await assertTestFontsReady(page);
   const stage = page.getByTestId("training-sense-card-stage");
   await stage.getByRole("button", { name: "Antwoord tonen", exact: true }).click();
-  await stage.getByRole("button", { name: "Vertalen", exact: true }).click();
+  const toggle = stage.getByRole("button", { name: "Vertalen", exact: true });
+  if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
   const scroll = page.getByTestId("training-answer-scroll");
   const headword = stage.getByTestId("sense-card-headword-lockup");
   const dock = stage.getByTestId("training-sense-card-dock");
   const [headwordBefore, dockBefore] = await Promise.all([headword.boundingBox(), dock.boundingBox()]);
-  await expect(scroll.getByTestId("training-question-reminder")).toBeVisible();
+  await expect(headword).toBeVisible();
   await expectTrainingScrollCues(scroll);
-  const lastTranslation = scroll.locator('[data-content-translation="true"]').last();
+  const lastTranslation = scroll.locator('[data-content-translation="true"]:not([inert] *)').last();
   await expect.poll(() => scroll.evaluate(element => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0);
   await scroll.press("End");
   await expect.poll(() => scroll.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(1);
@@ -179,28 +167,29 @@ test("the selected translation at the end of a long Answer remains reachable", a
   expect(await dock.boundingBox()).toEqual(dockBefore);
   await scroll.press("Home");
   await expect.poll(() => scroll.evaluate(node => node.scrollTop)).toBe(0);
-  await expect(scroll.getByTestId("training-question-reminder")).toBeInViewport();
+  await expect(headword).toBeInViewport();
 });
 
-test("front prompt stays centred when the hint opens", async ({ page }) => {
+test("reverse definition stays in place on reveal", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dev/sense-card-gate?prototype=reading&mode=reverse&clean=1");
   await assertTestFontsReady(page);
   const stage = page.getByTestId("training-sense-card-stage");
   const prompt = stage.getByTestId("reverse-prompt");
   const region = stage.getByTestId("training-face-scroll");
-  await expect(region).toHaveCSS("scrollbar-width", "none");
-  await expect(region.locator("..").locator("[data-scroll-affordance]")).toHaveCount(0);
+  await expect(prompt).toBeInViewport();
   const before = await prompt.boundingBox();
-  const area = await region.boundingBox();
-  expect(Math.abs(before!.y + before!.height / 2 - area!.y - area!.height / 2)).toBeLessThan(2);
-  await stage.getByRole("button", { name: "Hint tonen", exact: true }).click();
-  await expect(region.locator("aside")).toBeVisible();
-  const after = await prompt.boundingBox();
-  expect(Math.abs(after!.y - before!.y)).toBeLessThan(1);
+  const text = await prompt.innerText();
+  await expect(region.locator("aside")).toHaveCount(0);
+  await stage.getByRole("button", { name: "Antwoord tonen", exact: true }).click();
+  const definition = stage.locator('[data-kind="definition"]').first();
+  await expect(definition).toHaveText(text);
+  await expect(stage.getByTestId("training-sense-card-dock")).toBeInViewport();
+  const after = await definition.boundingBox();
+  expect(Math.abs(after!.y - before!.y)).toBeLessThan(2);
 });
 
-test('short answer remains readable when the question reminder is disabled', async ({page}) => {
+test('short answer remains readable with legacy preferences', async ({page}) => {
   await page.setViewportSize({width:640,height:400});
   await page.emulateMedia({reducedMotion:'reduce'});
   await setupAuthenticatedTrainingAttributionPage(page, 0, {
@@ -227,18 +216,16 @@ test('a long reverse question and answer remain reachable in a short viewport', 
   const prompt=await stage.getByTestId('reverse-prompt').innerText();
   await stage.getByRole('button',{name:'Antwoord tonen',exact:true}).click();
   const reading=page.getByTestId('training-answer-scroll');
-  const reminder=reading.getByTestId('training-question-reminder');
-  await expect(reminder).toContainText(prompt);
-  expect(await reminder.evaluate(element=>element.scrollHeight)).toBeGreaterThan(80);
+  await expect(reading).toContainText(prompt);
   await reading.press('End');
   await expect.poll(()=>reading.evaluate(element=>element.scrollHeight-element.clientHeight-element.scrollTop)).toBeLessThanOrEqual(1);
   await reading.press('Home');
   await expect.poll(()=>reading.evaluate(element=>element.scrollTop)).toBe(0);
-  await expect(reminder).toBeInViewport();
+  await expect(stage.getByTestId('sense-card-headword-lockup')).toBeInViewport();
   await expect(stage.getByTestId('training-sense-card-dock')).toBeInViewport({ratio:1});
 });
 
-test('a tall viewport keeps the answer header fixed while its content scrolls', async ({page}) => {
+test('a tall viewport pins the word and rating dock while the answer scrolls', async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/dev/sense-card-gate?prototype=reading&fixture=long&clean=1');
@@ -247,13 +234,20 @@ test('a tall viewport keeps the answer header fixed while its content scrolls', 
   await stage.getByRole('button',{name:'Antwoord tonen',exact:true}).click();
   const reading=page.getByTestId('training-answer-scroll');
   const header=stage.getByTestId('sense-card-headword-lockup');
-  const reminder=stage.getByTestId('training-question-reminder');
-  await expectTrainingScrollCues(reading);
-  const [headerBefore,reminderBefore]=await Promise.all([header.boundingBox(),reminder.boundingBox()]);
+  const dock=stage.getByTestId("training-sense-card-dock");
+  const dockBefore=await dock.boundingBox();
+  await page.addStyleTag({ content: '[data-testid="training-answer-scroll"] [data-kind="example"]:first-of-type { min-height: 850px }' });
+  // The fitted examples update the reading height through ResizeObserver.
+  await expect.poll(() => reading.evaluate(element => element.scrollHeight - element.clientHeight))
+    .toBeGreaterThanOrEqual(150);
+  await reading.evaluate(element => { element.scrollTop = 150; });
+  await expect.poll(() => reading.evaluate(element => element.scrollTop)).toBe(150);
+  const pinned=await header.boundingBox();
+  await expect(reading.locator('[data-scroll-affordance="top"]')).toBeVisible();
   await reading.press('End');
   await expect.poll(()=>reading.evaluate(element=>element.scrollHeight-element.clientHeight-element.scrollTop)).toBeLessThanOrEqual(1);
-  expect(await header.boundingBox()).toEqual(headerBefore);
-  expect(await reminder.boundingBox()).toEqual(reminderBefore);
+  expect((await header.boundingBox())!.y).toBeCloseTo(pinned!.y, 1);
+  expect(await dock.boundingBox()).toEqual(dockBefore);
 });
 
 test('reading focus follows the answer region across viewport changes without stealing button focus', async ({page}) => {
@@ -264,22 +258,23 @@ test('reading focus follows the answer region across viewport changes without st
   const stage=page.getByTestId('training-sense-card-stage');
   await stage.getByRole('button',{name:'Antwoord tonen',exact:true}).click();
   const reading=page.getByTestId('training-answer-scroll');
-  await expect(reading).toHaveAttribute('data-reading-layout','compact');
+  await expect(reading).toBeInViewport();
+  await page.addStyleTag({ content: '[data-testid="training-answer-scroll"] [data-kind="example"]:first-of-type { min-height: 850px }' });
   await reading.focus();
   await expect(reading).toBeFocused();
   await page.setViewportSize({width:390,height:844});
-  await expect(reading).toHaveAttribute('data-reading-layout','regular');
+  await expect(reading).toBeInViewport();
   await expect(reading).toBeFocused();
   await reading.press('End');
   await expect.poll(()=>reading.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
   await page.setViewportSize({width:390,height:568});
-  await expect(reading).toHaveAttribute('data-reading-layout','compact');
+  await expect(reading).toBeInViewport();
   await expect(reading).toBeFocused();
   await reading.press('End');
   await expect.poll(()=>reading.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
   const action=stage.getByRole('button',{name:'Opnieuw',exact:true});
   await action.focus();
   await page.setViewportSize({width:390,height:844});
-  await expect(reading).toHaveAttribute('data-reading-layout','regular');
+  await expect(reading).toBeInViewport();
   await expect(action).toBeFocused();
 });

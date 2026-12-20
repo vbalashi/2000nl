@@ -2,6 +2,24 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Match the lowercase height of Newsreader while keeping the reading scale. */
+@font-face {
+  font-family: "Spectral";
+  src: url("./fonts/spectral-cyrillic-400-normal.woff2") format("woff2");
+  font-weight:400;
+  font-display:swap;
+  size-adjust:98%;
+  unicode-range:U+0301,U+0400-04FF;
+}
+@font-face {
+  font-family: "Spectral";
+  src: url("./fonts/spectral-latin-400-normal.woff2") format("woff2");
+  font-weight:400;
+  font-display:swap;
+  size-adjust:98%;
+  unicode-range:U+0000-00FF,U+2000-206F;
+}
+
 @font-face {
   font-family: "Noto Sans Arabic";
   src: url("./fonts/noto-sans-arabic.woff2") format("woff2");

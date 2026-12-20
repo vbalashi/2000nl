@@ -1,3 +1,4 @@
+import { readTrainingScenes, sceneBinding } from "./trainingScenes";
 import { asRecord } from "./platformApiContracts";
 import { getEntryAudioLanguage } from "../audio/entryAudioLanguage";
 import {completeTrainingMeaningCount} from "./trainingMeaningCount";
@@ -613,9 +614,24 @@ export async function performPlatformV2Lookup(
         ),
     );
 
+    const projection = projectPlatformLookupV2({ query: responseQuery, request: responseRequest, entries: projectionEntries, page });
+    const scenes = context.kind === "authenticated" && context.auth.principal.authKind === "first_party" &&
+      request.intent === "training-review" && request.entryId
+      ? await readTrainingScenes()
+      : null;
+    if (scenes) {
+      const source = entries.find(entry => entry.id === request.entryId);
+      const scene = source && sceneBinding(source, scenes);
+      if (scene) {
+        for (const group of projection.groups) {
+          const item = group.entries.find(entry => entry.kind === "sense-card" && entry.entryId === request.entryId);
+          if (item?.kind === "sense-card" && !item.referenceOnly) item.illustration = scene;
+        }
+      }
+    }
     return {
       payload: {
-        ...projectPlatformLookupV2({ query: responseQuery, request: responseRequest, entries: projectionEntries, page }),
+        ...projection,
         ...(librarySearch ? { librarySearch } : {}),
       },
       status: 200,

@@ -1,0 +1,61 @@
+import { open } from "node:fs/promises";
+import type { IllustrationScene } from "../../../../packages/shared/types/platformV2";
+import type { DictionaryLookupPayload } from "./lookupService";
+
+type Manifest = { dictionarySlug: string; bindings: Record<string, unknown> };
+
+export const TRAINING_SCENE_ASSET = /^[a-f0-9]{64}\.(webp|jpg|png)$/;
+const SCENE_PATH_PREFIX = "/card-scenes/";
+
+let cache: { path: string; version: string; data: Promise<Manifest | null> } | undefined;
+
+export function sceneBinding(entry: DictionaryLookupPayload, manifest: Manifest): IllustrationScene | undefined {
+  const slug = entry.dictionary?.slug ?? entry.dictionary_slug;
+  if (!slug || manifest.dictionarySlug !== slug ||
+      (entry.dictionary && entry.dictionary.id !== entry.dictionary_id) ||
+      (entry.dictionary_slug && entry.dictionary_slug !== slug)) return;
+  const raw = entry.raw as { _source?: { source_entry_key?: unknown } } | undefined;
+  const key = raw?._source?.source_entry_key;
+  if (typeof key !== "string" || !key || !manifest.bindings || !Object.hasOwn(manifest.bindings, key)) return;
+  const record = manifest.bindings[key] as Partial<IllustrationScene> | null;
+  if (!record || typeof record.src !== "string" || !record.src.startsWith(SCENE_PATH_PREFIX) ||
+      !TRAINING_SCENE_ASSET.test(record.src.slice(SCENE_PATH_PREFIX.length))) return;
+  const { src, provider, status, credit, source, license, changes } = record;
+  if (status !== "accept" && status !== "context") return;
+  if (provider === "owned") return { src, provider, status };
+  if (provider !== "word-atlas" || credit !== "Word Atlas contributors" ||
+      typeof source !== "string" || !/^https:\/\/[^\s]+$/.test(source) ||
+      license !== "https://creativecommons.org/licenses/by/4.0/" ||
+      typeof changes !== "string" || !changes.trim()) return;
+  return { src, provider, status, credit, source, license, changes };
+}
+
+export async function readTrainingScenes(): Promise<Manifest | null> {
+  const path = process.env.TRAINING_SCENES_MANIFEST;
+  if (!path) return null;
+  try {
+    // Open first so the stat and read refer to the same snapshot during a rename.
+    const file = await open(path, "r");
+    try {
+      const stat = await file.stat({ bigint: true });
+      if (!stat.isFile()) return null;
+      const version = [stat.dev, stat.ino, stat.mtimeNs, stat.ctimeNs, stat.size].join(":");
+      if (cache?.path !== path || cache.version !== version) {
+        const data = file.readFile("utf8").then(text => {
+          const value = JSON.parse(text);
+          if (!value || typeof value.dictionarySlug !== "string" ||
+              !value.bindings || typeof value.bindings !== "object" || Array.isArray(value.bindings)) {
+            return null;
+          }
+          return value as Manifest;
+        }).catch(() => null);
+        cache = { path, version, data };
+      }
+      return await cache.data;
+    } finally {
+      await file.close();
+    }
+  } catch {
+    return null;
+  }
+}

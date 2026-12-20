@@ -21,6 +21,7 @@ export function senseCardQuietAction() {
 export function SenseCardHeadwordLockup({
   article,
   meaning,
+  meaningSide,
   interfaceLanguage = "en",
   headword,
   plainHeadword,
@@ -37,6 +38,7 @@ export function SenseCardHeadwordLockup({
   variant = "default",
 }: {
   meaning?: MeaningPosition;
+  meaningSide?: "front" | "back";
   interfaceLanguage?: OnboardingLanguage;
   article?: string | null;
   headword: string;
@@ -159,7 +161,7 @@ export function SenseCardHeadwordLockup({
                 }`}
               >
                 {headwordContent ?? <HeadwordWithPronunciationBreaks text={headword} plainText={plainHeadword} />}
-                {meaning ? <MeaningIndicator meaning={meaning} language={interfaceLanguage} side={variant === "training-face" ? "front" : "back"}/> : null}
+                {meaning ? <MeaningIndicator meaning={meaning} language={interfaceLanguage} side={meaningSide ?? (variant === "training-face" ? "front" : "back")}/> : null}
               </h2>
             </div>
           </div>

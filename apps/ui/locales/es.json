@@ -1606,16 +1606,7 @@
       "preview": "Vista previa",
       "cards": "tarjetas",
       "progressHelp": "Muestra tu progreso en una sesión de práctica. «Hilo» sigue una línea recta y «Onda» una curva. En sesiones de hasta 30 tarjetas, cada punto representa una tarjeta. A partir de 31, ambas opciones usan una línea continua con un marcador móvil. Si desactivas la animación, verás el número de tarjetas.",
-      "countHelp": "Muestra cuántas tarjetas has completado junto a la animación en las sesiones con límite. El recuento siempre se ve en sesiones sin límite o con la animación desactivada.",
-      "showQuestionOnAnswer": "Mostrar la pregunta con la respuesta",
-      "questionHelp": "Muestra la pregunta original al ver la respuesta para que recuerdes qué tenías que adivinar.",
-      "questionWordMeaning": "Pregunta de palabra → significado",
-      "questionMeaningWord": "Pregunta de significado → palabra",
-      "questionIdiomMeaning": "Pregunta de expresión → significado",
-      "questionMeaningIdiom": "Pregunta de significado → expresión",
-      "questionTranslation": "Pregunta de traducción",
-      "questionPreviewWord": "de fiets",
-      "questionPreviewDefinition": "Een voertuig met twee wielen."
+      "countHelp": "Muestra cuántas tarjetas has completado junto a la animación en las sesiones con límite. El recuento siempre se ve en sesiones sin límite o con la animación desactivada."
     },
     "readingSettings": {
       "title": "Texto de lectura",

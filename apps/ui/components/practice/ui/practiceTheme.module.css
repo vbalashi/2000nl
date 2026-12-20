@@ -28,6 +28,8 @@
  --practice-overview-caption-size: 10px;
  --practice-overview-description-size: 12px;
  --practice-font-definition: var(--practice-font-reading);
+ --practice-font-definition-ru: "Spectral", var(--practice-font-definition);
+ --practice-text-only-definition-size: calc(var(--practice-definition-size) * 1.15);
  --practice-definition-size: var(--account-practice-definition-size, var(--practice-text-title-sm));
  --practice-definition-leading: 1.4;
  --practice-literary-size: var(--account-practice-literary-size, var(--practice-text-body-lg));

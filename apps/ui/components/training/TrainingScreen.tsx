@@ -25,6 +25,7 @@ import {canonicalDraft as canonicalEmptyTrainingDraft} from "@/lib/training/setu
 import { useTrainingRunSelection, type TrainingRunSelection } from "@/lib/training/useTrainingRunSelection";
 import { useUserEventHints } from "@/lib/events/userEventHints";
 import { publishPlatformV2CardStateChanged } from "@/lib/platform/platformV2CardStateChanges";
+import { DefinitionLanguage } from "./v2/DefinitionLanguage";
 import {CardTranslationLanguagesProvider} from "@/components/practice/article/AdditionalCardTranslation";
 import { useTrainingSessionLifecycle } from "./useTrainingSessionLifecycle";
 import type { TrainingSessionProgress } from "@/lib/training/sessionLifecycle";
@@ -34,7 +35,7 @@ import {TrainingStartupGate} from "./pilot/TrainingStartupGate";
 import practiceTheme from "@/components/practice/ui/practiceTheme.module.css";
 import { LearningLanguageWelcome } from "@/components/onboarding/LearningLanguageWelcome";
 import { FirstRunWelcome, firstRunMaterialState } from "@/components/onboarding/FirstRunWelcome";
-import { TrainingQuestionFeatureProvider, useLearnerConfiguration } from "@/lib/preferences/learnerConfiguration";
+import { useLearnerConfiguration } from "@/lib/preferences/learnerConfiguration";
 import { AccountMaterialProvider, useAccountMaterial } from "@/components/practice/material/AccountMaterialProvider";
 import { AccountPresentationReady } from "@/components/practice/ui/AccountPresentationReady";
 import { AccountCardSpacingProvider } from "@/components/practice/ui/AccountCardSpacingProvider";
@@ -2536,7 +2537,6 @@ function TrainingScreenContent({
     hasResumableSession, languageChoices, learningLanguages, navigationBlocked, openTrainingEditor,
     runSelection, sessionResumeResolved, setupTrainingLanguage, trainingPilot.surface]);
   return (
-    <TrainingQuestionFeatureProvider value={learnerConfiguration.trainingQuestionReminder}>
     <OnboardingProvider key={user.id} userId={user.id} language={onboardingLang}
       autoStart={learnerConfiguration.ready && !languageChoices && !firstRunConfirmation && firstRunAvailable &&
         trainingStartupVisible && firstRunMaterialState(accountMaterial, currentTrainingLanguage) === "available"}
@@ -2788,6 +2788,7 @@ function TrainingScreenContent({
         ) : (
           <TrainingSessionFrame chrome={trainingSessionChrome}>
           {v2SessionOwned && currentWord && v2SessionMode ? (
+          <DefinitionLanguage key={JSON.stringify([user.id, trainingSessionId])}>
           <TrainingSenseCardV2Session
             presentationActive={visibleDestination === "training"}
             studyTimeEnabled={studyTimeEnabled}
@@ -2841,6 +2842,7 @@ function TrainingScreenContent({
             }}
             onExit={trainingPilot.returnToToday}
           />
+          </DefinitionLanguage>
         ) : (
           <TrainingSessionSurface
             phase={
@@ -3079,6 +3081,5 @@ function TrainingScreenContent({
     </CardTranslationLanguagesProvider>
     </CollectionSelectionContext.Provider>
     </OnboardingProvider>
-    </TrainingQuestionFeatureProvider>
   );
 }

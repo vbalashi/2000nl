@@ -1,4 +1,3 @@
-import { TrainingQuestionFeatureProvider } from "@/lib/preferences/learnerConfiguration";
 import React from "react";
 import {TrainingInteractionPreferencesProvider,defaultTrainingInteractions} from "@/components/practice/ui/TrainingInteractionPreferences";
 import {TrainingCardAnswerHeader} from "@/components/training/v2/TrainingCardTemplates";
@@ -41,6 +40,46 @@ function TrainingSenseCardStage(
 }
 
 describe("TrainingSenseCardStage", () => {
+  test("uses the first same-sense example across nested and root content, excluding idiom examples", () => {
+    const [definition, example] = singleSenseEntry.contentNodes;
+    const model = buildTrainingSenseCardModel({
+      group: singleSenseGroup,
+      entry: {
+        ...singleSenseEntry,
+        contentNodes: [
+          definition,
+          { ...definition, contentNodeId: "usage", kind: "usage-pattern", parentContentNodeId: definition.contentNodeId, order: 1 },
+          { ...definition, contentNodeId: "idiom", kind: "idiom", order: 2 },
+          { ...example, contentNodeId: "idiom-example", parentContentNodeId: "idiom", order: 3 },
+          { ...example, contentNodeId: "nested-example", parentContentNodeId: "usage", order: 4, text: "Nested sense example" },
+          { ...example, order: 5 },
+        ],
+      },
+      interfaceLanguage: "en",
+    });
+    expect(model.meaningExamples?.map(node => node.contentNodeId)).toEqual(["nested-example", example.contentNodeId]);
+    render(<TrainingSenseCardStage model={model} mode="word-to-definition" interfaceLanguage="en"
+      onAction={vi.fn()} onOpenDetails={vi.fn()} />);
+    expect(screen.getByText("Nested sense example")).toBeVisible();
+    expect(screen.queryByText(example.text)).not.toBeInTheDocument();
+  });
+
+  test("reveals usage content when no definition or ordinary example is available", () => {
+    const model = buildTrainingSenseCardModel({
+      group: singleSenseGroup,
+      entry: {
+        ...singleSenseEntry,
+        contentNodes: [{ ...singleSenseEntry.contentNodes[0], kind: "usage-pattern", text: "can only be used here" }],
+      },
+      interfaceLanguage: "en",
+    });
+    render(<TrainingSenseCardStage model={model} mode="word-to-definition" interfaceLanguage="en"
+      onAction={vi.fn()} onOpenDetails={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
+    expect(screen.getByText("can only be used here")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Word details" })).toBeVisible();
+  });
+
   test("presents form practice and exact relation targets on the revealed answer", () => {
     const model = buildTrainingSenseCardModel({
       group: singleSenseGroup,
@@ -87,7 +126,7 @@ describe("TrainingSenseCardStage", () => {
         return <TrainingInteractionPreferencesProvider userId="animation-test" initial={{...defaultTrainingInteractions, animation:true}}><TrainingSenseCardStage model={model} mode="word-to-definition" interfaceLanguage="en" busy={busy} onAction={(action)=>{onAction(action);setBusy(true);}} /></TrainingInteractionPreferencesProvider>;
       }
       render(<Card />); fireEvent.click(screen.getByRole("button", {name:"Show answer"}));
-      expect(screen.getByTestId("training-sense-card-stage")).toHaveAttribute("data-reveal-moving", "true");
+      expect(screen.getByTestId("training-answer-scroll")).toHaveAttribute("data-motion", "enabled");
       const good=screen.getByRole("button", {name:"Good"}); expect(good).toBeEnabled(); fireEvent.click(good);
       expect(onAction).toHaveBeenCalledOnce(); expect(good).toBeDisabled(); fireEvent.click(good); expect(onAction).toHaveBeenCalledOnce();
     } finally {
@@ -290,8 +329,7 @@ describe("TrainingSenseCardStage", () => {
 
     const corner = screen.getByTestId("training-card-audio-corner");
     expect(corner).toContainElement(screen.getByRole("button", { name: "Play audio" }));
-    expect(corner).toHaveClass("right-[18px]", "top-[18px]");
-    expect(corner).not.toHaveClass("left-5", "sm:left-7");
+    expect(corner.closest("header")).not.toBeNull();
     expect(screen.getByTestId("sense-card-headword-lockup")).not.toContainElement(
       screen.getByRole("button", { name: "Play audio" }),
     );
@@ -390,7 +428,7 @@ describe("TrainingSenseCardStage", () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
-  test("keeps one exact sense hidden on Face, supports a hint, then reveals Answer actions", () => {
+  test("keeps one exact sense hidden on Face, shows source context, then reveals Answer actions", () => {
     const onPlayAudio = vi.fn();
     const onAction = vi.fn();
     const baseModel = buildTrainingSenseCardModel({
@@ -453,9 +491,7 @@ describe("TrainingSenseCardStage", () => {
     expect(dock.className).toContain("shrink-0");
     expect(dock.className).toContain("h-[76px]");
     expect(screen.getByRole("button", { name: "Antwoord tonen" })).toBeInTheDocument();
-    expect(
-      screen.queryByText(model.definitions[0].text),
-    ).not.toBeInTheDocument();
+    expect(screen.getByText(model.definitions[0].text).closest('[aria-hidden=true]')).not.toBeNull();
     expect(
       screen.queryByRole("button", { name: "Goed" }),
     ).not.toBeInTheDocument();
@@ -463,13 +499,11 @@ describe("TrainingSenseCardStage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Afspelen" }));
     expect(onPlayAudio).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Hint tonen" }));
-    const hint = screen.getByText(model.examples[0].text).closest("aside");
+    expect(screen.queryByRole("button", {name:"Hint tonen"})).toBeNull();
+    const hint = screen.getByText(model.examples[0].text).closest("section");
     expect(hint).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Kaartinhoud" })).toContainElement(hint);
-    expect(
-      screen.queryByText(model.definitions[0].text),
-    ).not.toBeInTheDocument();
+    expect(screen.getByText(model.definitions[0].text).closest('[aria-hidden=true]')).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Antwoord tonen" }));
     expect(screen.getByTestId("training-sense-card-shell")).toBe(faceShell);
@@ -489,7 +523,7 @@ describe("TrainingSenseCardStage", () => {
     expect(screen.queryByText("Betekenis")).not.toBeInTheDocument();
     expect(
       container.querySelector(
-        '[data-section="examples"] h3 svg',
+        '[data-section="examples"] svg',
       ),
     ).toBeInTheDocument();
     const usageSection = container.querySelector('[data-section="usage"]');
@@ -517,15 +551,13 @@ describe("TrainingSenseCardStage", () => {
     ).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Vertalen" }));
-    expect(
-      screen.getByText(model.definitions[0].translation!),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(model.definitions[0].translation!)).toBeNull();
     expect(
       screen.getByText(model.examples[0].translation!),
     ).toBeInTheDocument();
     expect(
       container.querySelectorAll('[data-content-translation="true"]'),
-    ).toHaveLength(4);
+    ).toHaveLength(3);
 
     fireEvent.click(screen.getByRole("button", { name: "Goed" }));
     expect(onAction).toHaveBeenCalledWith(model.reviewCapabilities[2]);
@@ -780,7 +812,7 @@ describe("TrainingSenseCardStage", () => {
     );
 
     const stage = screen.getByTestId("training-sense-card-stage");
-    expect(fireEvent.keyDown(screen.getByRole("button", { name: "Show hint" }), { key: " " })).toBe(false);
+    expect(fireEvent.keyDown(stage, { key: " " })).toBe(false);
     expect(stage).toHaveAttribute("data-side", "answer");
     for (const name of [
       "Play audio",
@@ -956,42 +988,124 @@ test('upward audio gesture uses the word player on Face and Answer',()=>{
  fireEvent.click(screen.getByRole('button',{name:'Show answer'}));swipe();expect(onPlayAudio).toHaveBeenCalledTimes(2);
 });
 
-test('translation prompt and answer reminder preserve only the current meaning translations',()=>{
+test('translation prompt preserves only the current meaning translations',()=>{
  const model={...buildTrainingSenseCardModel({group:singleSenseGroup,entry:singleSenseEntry,interfaceLanguage:'en'}),entryTranslation:'путешествовать',entryTranslationAlternatives:['ездить','путешествовать']};
  render(<TrainingSenseCardStage model={model} mode="definition-to-word" interfaceLanguage="en" onAction={vi.fn()} contextPrompt={{recallTarget:'путешествовать',text:'Она ездит на поезде.',sourceText:'Zij reist met de trein.',contentNodeId:'selected',sourceTextFingerprint:'fingerprint'}}/>);
  expect(screen.getByTestId('training-face-recall-target')).toHaveTextContent('путешествовать · ездить');
- expect(screen.queryByTestId('training-question-reminder')).toBeNull();
- fireEvent.click(screen.getByRole('button',{name:'Show answer'}));
- expect(screen.getByTestId('training-question-reminder')).toHaveTextContent('Translation question');
- expect(screen.getByTestId('training-question-reminder')).toHaveTextContent('путешествовать · ездить');
- expect(screen.getByTestId('training-question-reminder')).not.toHaveTextContent('Она ездит на поезде.');
-});
-
-test('disabling question reminder preserves the answer card',()=>{
- const model=buildTrainingSenseCardModel({group:singleSenseGroup,entry:singleSenseEntry,interfaceLanguage:'en'});
- render(<TrainingInteractionPreferencesProvider userId="test" initial={{...defaultTrainingInteractions,showQuestionOnAnswer:false}}><TrainingSenseCardStage model={model} mode="word-to-definition" interfaceLanguage="en" onAction={vi.fn()}/></TrainingInteractionPreferencesProvider>);
  fireEvent.click(screen.getByRole('button',{name:'Show answer'}));
  expect(screen.queryByTestId('training-question-reminder')).toBeNull();
- expect(screen.getByTestId('training-answer-scroll')).toBeInTheDocument();
 });
 
-test('live rollout removes a visible question reminder without resetting the card',()=>{
- const model=buildTrainingSenseCardModel({group:singleSenseGroup,entry:singleSenseEntry,interfaceLanguage:'en'});
- const renderCard=(enabled:boolean)=><TrainingQuestionFeatureProvider value={enabled}><TrainingSenseCardStage model={model} mode="word-to-definition" interfaceLanguage="en" onAction={vi.fn()}/></TrainingQuestionFeatureProvider>;
- const view=render(renderCard(true));
- fireEvent.click(screen.getByRole('button',{name:'Show answer'}));
- expect(screen.getByTestId('training-question-reminder')).toBeInTheDocument();
- view.rerender(renderCard(false));
- expect(screen.queryByTestId('training-question-reminder')).toBeNull();
- expect(screen.getByTestId('training-answer-scroll')).toBeInTheDocument();
-});
-
-
-test("joins an elided French article on the training face and answer reminder", () => {
+test("joins an elided French article on the training face and answer", () => {
   const model = {...buildTrainingSenseCardModel({group:singleSenseGroup,entry:singleSenseEntry,interfaceLanguage:"en"}),
     article:"l’",headword:"œuf",plainHeadword:"œuf"};
   render(<TrainingSenseCardStage model={model} mode="word-to-definition" contentLanguage="fr" interfaceLanguage="en" onAction={vi.fn()} />);
   expect(screen.getByRole("heading",{name:"œuf"}).parentElement).toHaveClass("gap-0");
   fireEvent.click(screen.getByRole("button",{name:"Show answer"}));
-  expect(screen.getByTestId("training-question-reminder")).toHaveTextContent("l’œuf");
+  expect(screen.getByRole("heading",{name:"œuf"}).parentElement).toHaveClass("gap-0");
+});
+
+test.each([undefined, {src:"/card-scenes/sample.webp",provider:"owned",status:"accept"}] as const)(
+  "recognition gives context and conceals the definition with scene %j", (illustration) => {
+  const model = buildTrainingSenseCardModel({
+    group: singleSenseGroup,
+    entry: {...singleSenseEntry, illustration},
+    interfaceLanguage:"en",
+  });
+  const onAction = vi.fn();
+  const onHintOpened = vi.fn();
+  const props = { model, onAction, onHintOpened, interfaceLanguage:"en" as const, onPlayAudio:vi.fn() };
+  const {container, rerender} = render(<TrainingSenseCardStage {...props} mode="word-to-definition"/>);
+  const scene = () => container.querySelector('[src="/card-scenes/sample.webp"]');
+  expect(Boolean(scene())).toBe(Boolean(illustration));
+  expect(screen.getByText(model.definitions[0].text).closest('[aria-hidden=true]')).not.toBeNull();
+  expect(screen.queryByRole("button", {name:"Show hint"})).toBeNull();
+  expect(onHintOpened).not.toHaveBeenCalled();
+  expect(screen.getByText(model.examples[0].text)).toBeVisible();
+  for (let i=0; i<3; i++) {
+    rerender(<TrainingSenseCardStage {...props} mode="definition-to-word"/>);
+    expect(Boolean(scene())).toBe(Boolean(illustration));
+    expect(screen.queryByRole("button", {name:"Show hint"})).toBeNull();
+    expect(screen.queryByText(model.examples[0].text)).toBeNull();
+    expect(screen.queryByText(model.headword)).toBeNull();
+    rerender(<TrainingSenseCardStage {...props} mode="word-to-definition"/>);
+    expect(screen.getByText(model.examples[0].text)).toBeVisible();
+    expect(Boolean(scene())).toBe(Boolean(illustration));
+  }
+  fireEvent.click(screen.getByRole("button", {name:"Show answer"}));
+  expect(Boolean(scene())).toBe(Boolean(illustration));
+  expect(screen.getByText(model.definitions[0].text).closest('[aria-hidden=true]')).toBeNull();
+  expect(screen.queryByTestId("training-question-reminder")).toBeNull();
+  expect(onAction).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", {name:"Good"}));
+  expect(onAction).toHaveBeenCalledOnce();
+});
+
+test("a translated cue replaces the definition, preserves the answer and survives an unavailable image", () => {
+  const model = buildTrainingSenseCardModel({
+    group: singleSenseGroup,
+    entry: {...singleSenseEntry, illustration:{src:"/card-scenes/sample.webp",provider:"owned",status:"context"}},
+    interfaceLanguage:"en",
+  });
+  const onAction = vi.fn();
+  model.definitions[0].translation = "Translated definition";
+  model.entryTranslation = "Short meaning";
+  model.examples[0].translation = "Translated example";
+  const {container} = render(<TrainingSenseCardStage model={model} mode="definition-to-word"
+    contentLanguage="nl" translationLanguage="en" interfaceLanguage="en" onAction={onAction}/>);
+  fireEvent.click(screen.getByRole("button", {name:/· en$/}));
+  expect(screen.queryByText(model.definitions[0].text)).toBeNull();
+  expect(screen.queryByText("Short meaning")).toBeNull();
+  fireEvent.error(container.querySelector("img")!);
+  expect(container.querySelector("img")).toBeNull();
+  expect(screen.getByText("Translated definition")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", {name:"Show answer"}));
+  expect(screen.getByText("Short meaning")).toBeVisible();
+  expect(screen.getByText("Translated definition")).toBeVisible();
+  expect(screen.getByText("Translated example")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", {name:"Translate"}));
+  expect(screen.getByText("Short meaning").closest('[aria-hidden="true"]')).not.toBeNull();
+  expect(screen.getByText("Translated example").closest('[aria-hidden="true"]')).not.toBeNull();
+  expect(screen.getByText("Translated definition")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", {name:"Translate"}));
+  expect(screen.getByText("Short meaning")).toBeVisible();
+  expect(screen.getByText("Translated example")).toBeVisible();
+  expect(onAction).not.toHaveBeenCalled();
+});
+
+test("illustrated recall requests missing translations only on the answer and respects hiding while loading", () => {
+  const model = buildTrainingSenseCardModel({
+    group: singleSenseGroup,
+    entry: {...singleSenseEntry, illustration:{src:"/card-scenes/sample.webp",provider:"owned",status:"accept"}},
+    interfaceLanguage:"en",
+  });
+  const request = {
+    actionId: "request-translation" as const,
+    elementId: "sense-card.translation.request",
+    messageKey: "senseCard.translation.request",
+    target: {kind:"entry" as const, entryId:model.entryId, contentRevision:"revision-1"},
+    targetLanguageCode: "en",
+  };
+  const pending = {
+    ...model, entryTranslation:undefined, requestTranslationCapability:request,
+    examples:model.examples.map(node => ({...node,translation:undefined})),
+  };
+  const onAction = vi.fn();
+  const props = {mode:"definition-to-word" as const, interfaceLanguage:"en" as const, onAction};
+  const {rerender} = render(<TrainingSenseCardStage {...props} model={pending}/>);
+  expect(screen.queryByRole("button", {name:"Translate"})).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name:"Show answer"}));
+  expect(onAction).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", {name:"Translate"}));
+  expect(onAction).toHaveBeenCalledWith(request);
+  const retry = vi.fn();
+  rerender(<TrainingSenseCardStage {...props} model={pending} translationState="failed" onRetryTranslation={retry}/>);
+  fireEvent.click(screen.getAllByRole("alert")[0].querySelector("button")!);
+  expect(retry).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", {name:"Translate"}));
+  rerender(<TrainingSenseCardStage {...props} model={{...model,entryTranslation:"Ready meaning"}}/>);
+  expect(screen.getByText("Ready meaning").closest('[aria-hidden="true"]')).not.toBeNull();
+  fireEvent.click(screen.getByRole("button", {name:"Translate"}));
+  expect(screen.getByText("Ready meaning")).toBeVisible();
+  expect(onAction).toHaveBeenCalledOnce();
 });

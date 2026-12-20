@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { assertTestFontsReady } from "../utils/assertTestFontsReady";
 
 // Current account-scale Training roles are shared by Face and Answer (#407).
-// Keep M2's 8px gap and check literary copy against its current semantic role.
+// Keep the headword in place on reveal and check the literary typography roles.
 // The existing dev gate renders the real card with deterministic data: no login or DB writes.
 for (const colorScheme of ["light", "dark"] as const) {
   test(`Training preserves the display-role reading hierarchy (${colorScheme})`, async ({ page }, testInfo) => {
@@ -19,17 +19,14 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(lockup.getByRole("heading")).toHaveCSS("font-size", displaySize);
     await expect(lockup.getByText("de", { exact: true })).toHaveCSS("font-size", `${Number.parseFloat(displaySize) / 2}px`);
 
+    const faceWord = (await lockup.boundingBox())!;
     await stage.getByRole("button", { name: "Antwoord tonen" }).click();
     await expect(stage).toHaveAttribute("data-side", "answer");
     await expect(lockup.getByRole("heading")).toHaveCSS("font-size", displaySize);
     await expect(lockup.getByText("de", { exact: true })).toHaveCSS("font-size", `${Number.parseFloat(displaySize) / 2}px`);
-    const headerActions = stage.getByTestId("training-answer-header-actions");
-    const gap = await headerActions.evaluate((actions) => {
-      const metadata = actions.parentElement!;
-      const word = metadata.nextElementSibling!;
-      return word.getBoundingClientRect().top - metadata.getBoundingClientRect().bottom;
-    });
-    expect(gap).toBeCloseTo(8, 1);
+    const answerWord = (await lockup.boundingBox())!;
+    expect(answerWord.x).toBeCloseTo(faceWord.x, 1);
+    expect(answerWord.y).toBeCloseTo(faceWord.y, 1);
     const examples = stage.locator('[data-section="examples"]');
     const literarySamples = [
       examples.locator('[data-content-kind="example"] > div > p:not([data-content-translation])').first(),

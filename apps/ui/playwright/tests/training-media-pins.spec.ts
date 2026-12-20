@@ -51,13 +51,13 @@ test("training pins keep face audio, answer audio and translation independent ac
 
   await page.keyboard.press("Space");
   await expect(answerAudio).toHaveAttribute("data-training-media-pinned", "false");
-  await expect(translation).toHaveAttribute("aria-pressed", "false");
+  await expect(translation).toHaveAttribute("aria-pressed", "true");
   await answerAudio.click({ modifiers: ["Shift"] });
   await translation.click({ modifiers: ["Shift"] });
   await expect(answerAudio).toHaveAttribute("data-training-media-pinned", "true");
   await expect(translation).toHaveAttribute("data-training-media-pinned", "true");
   await expect(translation).toHaveAttribute("aria-pressed", "true");
-  await expect(card.getByText("a piece of furniture that seats several people", { exact: true })).toBeVisible();
+  await expect(card.getByText("bench · sofa", { exact: true })).toBeVisible();
   await expect.poll(playCount).toBe(initialPlays + 2);
 
   await page.keyboard.press("k");
@@ -65,7 +65,7 @@ test("training pins keep face audio, answer audio and translation independent ac
   await expect.poll(playCount).toBe(initialPlays + 3);
   await page.keyboard.press("Space");
   await expect(translation).toHaveAttribute("aria-pressed", "true");
-  await expect(card.getByText("a piece of furniture that seats several people", { exact: true })).toBeVisible();
+  await expect(card.getByText("bench · sofa", { exact: true })).toBeVisible();
   await expect.poll(playCount).toBe(initialPlays + 4);
 
   await translation.click();
@@ -87,7 +87,7 @@ test("training pins keep face audio, answer audio and translation independent ac
   await faceAudio.click({ modifiers: ["Shift"] });
   await expect(faceAudio).toHaveAttribute("data-training-media-pinned", "false");
   await page.keyboard.press("Space");
-  await expect(translation).toHaveAttribute("aria-pressed", "false");
+  await expect(translation).toHaveAttribute("aria-pressed", "true");
   expect(await playCount()).toBe(initialPlays + 5);
 
   await page.keyboard.press("k");

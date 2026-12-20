@@ -1,6 +1,5 @@
 "use client";
-import { headwordWithArticle } from "@/lib/languages/nounArticle";
-import { localizedField, localizedSection } from "@/lib/i18n/catalog";
+import { localizedField } from "@/lib/i18n/catalog";
 
 import type { CurrentTrainingCardContext } from "@/lib/platform/trainingCurrentCardClient";
 import { TrainingAnswerTranslationProvider } from "./TrainingAnswerTranslation";
@@ -10,6 +9,7 @@ import { selectTrainingReversePrompt } from "@/lib/training/trainingReversePromp
 import {useAdditionalTranslationLanguage} from "@/components/practice/article/AdditionalCardTranslation";
 import React from "react";
 import {type TranslationPreparationState} from "@/components/practice/article/TranslationFeedback";
+import { IllustratedMeaningCard } from "./IllustratedMeaningCard";
 import { Check, Volume2 } from "lucide-react";
 import { ratingHotkeys } from "../trainingHotkeys";
 import { TrainingShortcutLabel, useTrainingCardShortcuts, useTrainingShortcut } from "../TrainingShortcutContext";
@@ -96,7 +96,7 @@ export function TrainingSenseCardStage({
     setHintVisible(!hintVisible);
   }, [hintVisible, onHintOpened]);
   const wordInContext = Boolean(contextPrompt);
-  const [translationVisible, setTranslationVisible] = React.useState(wordInContext);
+
   const stageRef = React.useRef<HTMLElement>(null);
   const primaryAnswerActionRef = React.useRef<HTMLButtonElement>(null);
   const showAnswerRef = React.useRef<HTMLButtonElement>(null);
@@ -111,7 +111,17 @@ export function TrainingSenseCardStage({
     ...model.definitions,
     ...model.examples,
   ]);
-  const hint = contextPrompt
+  const meaningCard = !wordInContext && (mode === "definition-to-word" || mode === "word-to-definition");
+  const example = model.meaningExamples
+    ? model.meaningExamples[0]
+    : model.examples.find(node => node.kind === "example")
+      ?? reversePrompt?.children.find(node => node.kind === "example");
+  const reverseFace = Boolean(meaningCard && mode === "definition-to-word" && !answerVisible);
+  // A prepared translation may arrive after reveal. A manual choice takes
+  // precedence for the remaining lifetime of this card, including refreshes.
+  const [translationChoice, setTranslationChoice] = React.useState<boolean>();
+  const translationVisible = translationChoice ?? (wordInContext || Boolean(meaningCard && model.entryTranslation));
+  const hint = meaningCard ? undefined : contextPrompt
     ? reversePrompt?.kind === "definition" ? reversePrompt : undefined
     : model.examples[0];
   const selectedExample = contextPrompt
@@ -138,28 +148,31 @@ export function TrainingSenseCardStage({
   );
   const contextTarget = contextPrompt ? (contextPrompt.recallTarget?.trim() || model.entryTranslation?.trim()) : undefined;
   const contextTargets = contextTarget ? [contextTarget, ...(model.entryTranslationAlternatives ?? [])].map(value => value.trim()).filter((value,index,all) => value && all.indexOf(value) === index) : [];
-  const questionCopy = localizedSection("interactionSettings")[interfaceLanguage];
-  const question = contextPrompt ? (contextTargets.length ? {title:questionCopy.questionTranslation,text:contextTargets.join(" · ")} : undefined) : mode === "word-to-definition" ? {title:questionCopy.questionWordMeaning,text:headwordWithArticle(model.article,model.plainHeadword ?? model.headword)} : mode === "definition-to-word" && reversePrompt?.text ? {title:questionCopy.questionMeaningWord,text:reversePrompt.text} : undefined;
   const listeningMode = mode === "listen-recognize";
   const { capture, moving } = useTrainingPromptReveal({ root: stageRef, revealed: answerVisible,
-    enabled: !listeningMode, identity: model.entryId });
+    enabled: !listeningMode && !meaningCard, identity: model.entryId });
   const revealAnswer = React.useCallback(() => { capture(); onSideChange("answer"); }, [capture, onSideChange]);
   function revealWithShortcut() {
     shortcutRevealEntry.current = model.entryId;
     stageRef.current?.focus({ preventScroll: true });
     revealAnswer();
   }
+  const missingTranslation = !model.entryTranslation || Boolean(example && !example.translation);
   const showTranslation = React.useCallback(() => {
-    setTranslationVisible(true);
-    if (model.requestTranslationCapability) onAction(model.requestTranslationCapability);
-  }, [model.requestTranslationCapability, onAction]);
+    setTranslationChoice(true);
+    if (model.requestTranslationCapability && (!meaningCard || missingTranslation)) {
+      onAction(model.requestTranslationCapability);
+    }
+  }, [model.requestTranslationCapability, missingTranslation, onAction, meaningCard]);
   const toggleTranslation = React.useCallback(() => {
     if (busy || moving) return;
-    if (translationVisible) setTranslationVisible(false);
+    if (translationVisible) setTranslationChoice(false);
     else showTranslation();
   }, [busy, moving, showTranslation, translationVisible]);
-  const translationAvailable = hasDisplayTranslation || translationActionAvailable || Boolean(additionalLanguage);
-  useCardVerticalSwipe({ root: stageRef, audioEnabled: !busy && !moving && Boolean(model.audioCapability && onPlayAudio), onPlayAudio, enabled: answerVisible && !busy && !moving && translationAvailable, onToggle: toggleTranslation });
+  const translationAvailable = meaningCard && onOpenDetails
+    ? Boolean(model.entryTranslation || example?.translation || translationActionAvailable || additionalLanguage)
+    : hasDisplayTranslation || translationActionAvailable || Boolean(additionalLanguage);
+  useCardVerticalSwipe({ root: stageRef, audioEnabled: !reverseFace && !busy && !moving && Boolean(model.audioCapability && onPlayAudio), onPlayAudio, enabled: answerVisible && !busy && !moving && translationAvailable, onToggle: toggleTranslation });
 
   React.useEffect(() => {
     if (!focusOnMount || restoringChoice) return;
@@ -168,8 +181,10 @@ export function TrainingSenseCardStage({
 
   React.useEffect(() => {
     setHintVisible(false);
-    setTranslationVisible(wordInContext);
-  }, [model.entryId, wordInContext]);
+  }, [model.entryId, mode, wordInContext]);
+  React.useEffect(() => {
+    setTranslationChoice(undefined);
+  }, [model.entryId, mode, wordInContext, translationLanguage]);
   useTrainingMediaOnPresentation({
     identity: mediaIdentity,
     side,
@@ -208,7 +223,7 @@ export function TrainingSenseCardStage({
       answer: !answerVisible ? revealWithShortcut : undefined,
       learn: answerVisible && learnCapability ? () => onAction(learnCapability) : undefined,
       hint: !answerVisible && !listeningMode && hint ? toggleHint : undefined,
-      audio: model.audioCapability ? onPlayAudio : undefined,
+      audio: !reverseFace && model.audioCapability ? onPlayAudio : undefined,
       translation: answerVisible && translationAvailable
         ? toggleTranslation : undefined,
     }),
@@ -230,19 +245,39 @@ export function TrainingSenseCardStage({
         {announcement}
       </span>
       <TrainingAnswerTranslationProvider currentCard={currentCard} entryId={model.entryId} contentLanguage={contentLanguage}>
-      <TrainingCardShell answerVisible={answerVisible} question={question} contentLabel={t("senseCard.training.content")} scrollMoreLabel={t("senseCard.scroll.more")} onReachEnd={() => primaryAnswerActionRef.current?.focus()}>
-        {!answerVisible && mode === "word-to-definition" ? (
-          <div data-testid="training-card-audio-corner" className="absolute right-[18px] top-[18px] z-20">
-            <IconButton
-              label={t("senseCard.audio.play")} shortcut="audio" pin="faceAudio"
-              disabled={busy || moving || !model.audioCapability || !onPlayAudio}
-              onClick={() => onPlayAudio?.()}
-            >
+      <TrainingCardShell illustrated={meaningCard} answerVisible={answerVisible} contentLabel={t("senseCard.training.content")} scrollMoreLabel={t("senseCard.scroll.more")} onReachEnd={() => primaryAnswerActionRef.current?.focus()}>
+        {wordInContext && !answerVisible && mode === "word-to-definition" && (
+          <div className="absolute right-[18px] top-[18px] z-20">
+            <IconButton label={t("senseCard.audio.play")} shortcut="audio" pin="faceAudio"
+              disabled={busy || moving || !model.audioCapability || !onPlayAudio} onClick={() => onPlayAudio?.()}>
               <Volume2 aria-hidden="true" className="h-5 w-5" />
             </IconButton>
           </div>
-        ) : null}
-        {answerVisible ? (
+        )}
+        {meaningCard ? (
+          <IllustratedMeaningCard
+            key={JSON.stringify([model.entryId, mode])}
+            model={model}
+            reverse={mode === "definition-to-word"}
+            answerVisible={answerVisible}
+            interfaceLanguage={interfaceLanguage}
+            prompt={reversePrompt?.kind === "definition" || mode === "definition-to-word" ? reversePrompt : undefined}
+            example={example}
+            onReachEnd={() => primaryAnswerActionRef.current?.focus()}
+            onFollowLexicalRelation={onFollowLexicalRelation}
+            contentLanguage={contentLanguage}
+            scene={reversePrompt?.kind === "definition" ? model.illustration : undefined}
+            translationLanguage={translationLanguage}
+            translationVisible={translationVisible}
+            translationPending={translationState === "pending"}
+            translationFailed={translationState === "failed"}
+            onRetryTranslation={onRetryTranslation}
+            onToggleTranslation={answerVisible && translationAvailable ? toggleTranslation : undefined}
+            onPlayAudio={!reverseFace && model.audioCapability ? onPlayAudio : undefined}
+            onOpenDetails={answerVisible ? onOpenDetails : undefined}
+            busy={busy}
+          />
+        ) : answerVisible ? (
           <>
             <EntityHeader
               interfaceLanguage={interfaceLanguage}
@@ -299,7 +334,7 @@ export function TrainingSenseCardStage({
             }
             hint={hint}
             hintVisible={hintVisible}
-            label={contextPrompt ? (contextTarget ? localizedField("sensePrompt", "wordFor") : localizedField("sensePrompt", "wordInSentence"))[interfaceLanguage] : mode === "definition-to-word" ? localizedField("sensePrompt", "wordFromMeaning")[interfaceLanguage] : undefined}
+            label={contextPrompt ? (contextTarget ? localizedField("sensePrompt", "wordFor") : localizedField("sensePrompt", "wordInSentence"))[interfaceLanguage] : undefined}
             partOfSpeech={mode === "definition-to-word" || mode === "word-to-definition" ? model.partOfSpeech : undefined}
             recallTarget={contextTargets.length ? contextTargets.join(" · ") : undefined}
             contextLabel={contextPrompt ? localizedField("sensePrompt", "context")[interfaceLanguage] : undefined}
@@ -339,7 +374,7 @@ export function TrainingSenseCardStage({
             model={model}
             busy={busy}
             interfaceLanguage={interfaceLanguage}
-            hintAvailable={!listeningMode && Boolean(hint)}
+            hintAvailable={!meaningCard && !listeningMode && Boolean(hint)}
             hintVisible={hintVisible}
             showHintLabel={t("senseCard.hint.show")}
             hideHintLabel={t("senseCard.hint.hide")}
