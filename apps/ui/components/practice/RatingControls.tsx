@@ -47,6 +47,7 @@ function RatingButton({item, buttonRef, disabled, onRate, trainingShortcuts}: {
   const shortcut = useTrainingShortcut(trainingShortcuts ? ratingHotkeys[item.rating] : undefined);
   return (
     <button type="button" ref={buttonRef} disabled={disabled} className={s.ratingTarget} data-rating={item.rating}
+      data-training-press={trainingShortcuts ? ratingHotkeys[item.rating] : undefined}
       aria-keyshortcuts={shortcut.aria} onClick={() => onRate(item.rating)}>
       <span className={s.ratingFace}>
         {shortcut.badge ? <TrainingShortcutLabel label={item.label} badge={shortcut.badge} /> : item.label}

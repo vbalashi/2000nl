@@ -121,7 +121,7 @@ export function TrainingExerciseCard({
   }, [revealed, moving]);
 
   const toggleHint = () => setHintVisible(visible => !visible);
-  useTrainingCardShortcuts(stageRef, busy ? {} : {
+  const pressFeedback = useTrainingCardShortcuts(stageRef, busy ? {} : {
     ...(!moving && {
       answer: revealed ? undefined : reveal,
       audio: onPlayAudio,
@@ -139,6 +139,7 @@ export function TrainingExerciseCard({
   return (
     <section
       ref={stageRef}
+      {...pressFeedback}
       data-training-shortcut-card
       tabIndex={-1}
       aria-label={t("senseCard.training.cardChanged")}

@@ -369,3 +369,32 @@
 
 /* On short screens the question, header and answer share one reading region. */
 .compactAnswerScroll { height:100%; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+
+/* Move the visible grade surface only, keeping its full touch target stationary. */
+.stage[data-training-motion=true] button[data-rating]:enabled:active > span {
+  background: color-mix(in srgb, currentColor 16%, var(--practice-surface));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage[data-training-motion=true] button[data-training-press]:not([data-rating]),
+  .stage[data-training-motion=true] button[data-rating] > span {
+    transition: scale 150ms ease-out, translate 150ms ease-out;
+  }
+  .stage[data-training-motion=true] button[data-training-press]:not([data-rating]):enabled:active {
+    scale: .98;
+    transition-duration: 55ms;
+  }
+  .stage[data-training-motion=true] button[data-training-press=audio]:enabled:active {
+    scale: .94;
+  }
+  .stage[data-training-motion=true] button[data-rating]:enabled:active > span {
+    scale: .97;
+    translate: 0 1px;
+    transition-duration: 55ms;
+  }
+  .stage[data-training-motion=true][data-side=face] .shell {
+    animation: nextQuestion 165ms cubic-bezier(.22,1,.36,1);
+  }
+}
+@keyframes nextQuestion {
+  from { opacity: .7; }
+}

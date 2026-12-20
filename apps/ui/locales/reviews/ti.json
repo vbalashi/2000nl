@@ -1357,7 +1357,7 @@
   "features.interactionSettings.syllableDoubleTap": {"source":"Double-tap for syllables","translationHash":"e31f70b235345a5338cb9aea087795398b7b751afc111c5905a96ab0e1c17236"},
   "features.interactionSettings.error": {"source":"Could not save. Your previous settings are still active.","translationHash":"b8b352982047a38f1d98acadbe2b3712f5dea3ed3362697d42f85621b96bbf31"},
   "features.interactionSettings.help.audioSwipe": {"source":"Swipe up in a non-scrolling area of either side of the card to hear the word.","translationHash":"8eebc8d9679ba63dc724783221c930d82c6da570e912cbe665379ded6a04a294"},
-  "features.interactionSettings.help.animation": {"source":"A short shift when revealing the answer. Turn off for an instant change.","translationHash":"db0733f1448a0ad53a2ab705ba6a66664245f6156e2f6065087dd79ef2662482"},
+  "features.interactionSettings.help.animation": {"source":"Animates button presses, revealing the answer and moving to the next card.","translationHash":"5fd0eb110be16df8a4af723239692a14863c42ceef2752024f4f7565207b956d"},
   "features.interactionSettings.help.gradeSwipe": {"source":"Swipe left or right to rate the answer.","translationHash":"b71f3f9e69f743ad5995e67a0af296f0f95750df8b8dd1162e70e745bb8e93fd"},
   "features.interactionSettings.help.translationSwipe": {"source":"Swipe down in a non-scrolling area of the revealed card to show or hide translation.","translationHash":"d0cd0656f61deaa1f66f582b580eaffbc2cb38a1c0ba0fe724ad2ad47335f41a"},
   "features.interactionSettings.help.syllableDoubleTap": {"source":"Double-tap or double-click the headword to show or hide syllable breaks.","translationHash":"352adfe91fcde23928c010bf257f5497b381ddd2a849a7c4d4db10c70f5ab3aa"},

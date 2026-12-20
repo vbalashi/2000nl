@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import { useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
+import { confirmTrainingPress } from "./trainingPress";
 import {
   defaultTrainingBindings,
   ignoreTrainingKey,
@@ -28,6 +30,8 @@ export function useTrainingCardShortcuts(
   root: React.RefObject<HTMLElement>,
   handlers: Handlers,
 ) {
+  const { preferences, loadStatus } = useTrainingInteractions();
+  const motion = loadStatus === "ready" && preferences.animation;
   const { bindings, enabled } = React.useContext(TrainingShortcutContext);
   React.useEffect(() => {
     if (!enabled) return;
@@ -60,11 +64,27 @@ export function useTrainingCardShortcuts(
       }
       if (nativeSpace && !focusedCard) return;
       event.preventDefault();
-      if (!event.repeat) handler();
+      if (event.repeat) return;
+      if (motion) {
+        const button = card.querySelector<HTMLButtonElement>(`button[data-training-press="${action}"]:not(:disabled)`);
+        confirmTrainingPress(button, "keyboard");
+      }
+      handler();
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [root, bindings, enabled, handlers]);
+  }, [root, bindings, enabled, handlers, motion]);
+
+  return {
+    "data-training-motion": motion,
+    onClickCapture(event: React.MouseEvent<HTMLElement>) {
+      if (!motion) return;
+      const button = event.target instanceof Element
+        ? event.target.closest<HTMLButtonElement>("button[data-training-press]")
+        : null;
+      if (button && event.currentTarget.contains(button)) confirmTrainingPress(button, "click");
+    },
+  };
 }
 
 export function useTrainingShortcut(action?: TrainingHotkeyId) {

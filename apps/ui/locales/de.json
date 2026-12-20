@@ -1597,7 +1597,7 @@
       "error": "Speichern fehlgeschlagen. Deine bisherigen Einstellungen bleiben aktiv.",
       "help": {
         "audioSwipe": "Wische auf einer nicht scrollbaren Stelle der Kartenvorder- oder -rückseite nach oben, um das Wort zu hören.",
-        "animation": "Beim Aufdecken verschiebt sich die Karte kurz. Schalte die Animation aus, um die Antwort sofort anzuzeigen.",
+        "animation": "Die Tasten bewegen sich beim Drücken. Die Antwort und die nächste Karte werden sanft eingeblendet.",
         "gradeSwipe": "Wische nach links oder rechts, um die Antwort zu bewerten.",
         "translationSwipe": "Wische auf einer nicht scrollbaren Stelle der aufgedeckten Karte nach unten, um die Übersetzung ein- oder auszublenden.",
         "syllableDoubleTap": "Tippe oder klicke doppelt auf das Stichwort, um die Silbentrennung ein- oder auszublenden."
