@@ -1,4 +1,9 @@
 "use client";
+import {canContinueTrainingSession} from "@/lib/training/sessionLifecycle";
+import {previewArtUrl} from "@/lib/preview";
+import {hasUnsavedTrainingChanges} from "@/lib/training/setups/unsavedChanges";
+import {useCollectionStats} from "./useCollectionStats";
+import {useCollectionPreviews} from "@/lib/collectionPreview";
 import { isStarterPendingForLanguage } from "@/lib/training/setups/model";
 import React, {useEffect,useState} from "react";
 import {localizedField} from "@/lib/i18n/catalog";
@@ -17,6 +22,9 @@ import s from "./accountTrainingOverview.module.css";
 
 export type OwnedTrainingOverviewSession={trainingId?:string;id:string; completed:number; total:number|null;draft?:TrainingSetupDraft;reviewTiming?:"early"};
 type Props={
+ wordProgress?:React.ReactNode;
+ pauseOverviewReads?:boolean;
+ onBrowseEditorial?:()=>void;
  selectedTrainingId?:string|null; availability?:TrainingOverviewAvailability; onAvailabilityRetry?:()=>void; ownerId?:string; interfaceLanguage:OnboardingLanguage; languageCode:string;
  emptyTraining?:{trainingId:string;message:string;canReviewAhead?:boolean;draftKey?:string}; onEarlyReview?:(training:SavedTraining)=>void;
  languageOptions:TrainingSetupOption[]; lists:TrainingSetupOption[]; dictionaries:TrainingSetupOption[]; scenarios:TrainingSetupOption[];
@@ -34,6 +42,7 @@ type Props={
 /** Displays accepted account configuration. Availability still belongs to the current
  * language's catalog and is checked again by the existing start controller. */
 export function AccountTrainingOverview(p:Props){
+ const previews=useCollectionPreviews();
  const copy=getUiMessages(p.interfaceLanguage).trainingOverview;
  const accountCopy=getUiMessages(p.interfaceLanguage).accountTrainingSetups;
  const trainings=p.snapshot.document.trainings;
@@ -42,7 +51,27 @@ export function AccountTrainingOverview(p:Props){
  useEffect(()=>{setSelected({ownerId:p.ownerId,id:readLastSelectedTraining(p.ownerId)});},[p.ownerId]);
  const selectedId=p.selectedTrainingId!==undefined ? p.selectedTrainingId
    : resolveHighlightedTraining(trainings,selected.ownerId===p.ownerId?selected.id:null,p.snapshot.document.mainTrainingId);
- const material=(draft:TrainingSetupDraft)=>draft.materialMode==="all-dictionaries"?copy.allDictionaries:draft.materialMode==="selected-dictionaries"?(draft.dictionaryIds??[]).map(id=>p.dictionaries.find(item=>item.value===id)?.label).filter(Boolean).join(", "):p.lists.find(item=>item.value===draft.listValue)?.label;
+ const previewFor = (draft:TrainingSetupDraft, code:string) =>
+   (draft.materialMode ?? "collection") === "collection"
+     ? previews.find(entry => entry.language === code && draft.listValue === "curated:" + entry.listId)
+     : undefined;
+ const material=(draft:TrainingSetupDraft)=>{
+  if(draft.librarySelection?.labelName) return draft.librarySelection.labelName;
+  if(draft.materialMode==="all-dictionaries") return copy.allDictionaries;
+  if(draft.materialMode==="selected-dictionaries") return (draft.dictionaryIds??[])
+   .map(id=>p.dictionaries.find(item=>item.value===id)?.label).filter(Boolean).join(", ");
+  return p.lists.find(item=>item.value===draft.listValue)?.label;
+ };
+ const defaultTraining:SavedTraining={id:"current-setup",name:material(p.initialDraft)||copy.mainTraining,languageCode:p.languageCode,draft:p.initialDraft};
+ const savedSessionTraining=trainings.find(training=>training.id===p.ownedSession?.trainingId);
+ const sessionDraft=p.ownedSession?.draft??savedSessionTraining?.draft??p.initialDraft;
+ const sessionTraining:SavedTraining={...defaultTraining,id:"owned-session",name:p.activeSessionLabel||savedSessionTraining?.name||material(sessionDraft)||copy.currentTraining,draft:sessionDraft};
+ const activeTraining = p.ownedSession && canContinueTrainingSession({
+   completedActions:p.ownedSession.completed, plannedTotal:p.ownedSession.total,
+ }) ? sessionTraining : trainings.find(t => t.id === selectedId) ?? defaultTraining;
+ const active = previewFor(activeTraining.draft, activeTraining.languageCode);
+ const stats = useCollectionStats(p.ownerId, active?.language ?? p.languageCode,
+   p.pauseOverviewReads || p.launchPending ? undefined : active?.listId, active?.count ?? 0);
  const item=(training:SavedTraining):TrainingOverviewItem=>{
   const local=training.languageCode===p.languageCode;
   const languageAvailable=p.languageOptions.some(option=>option.value===training.languageCode);
@@ -53,17 +82,34 @@ export function AccountTrainingOverview(p:Props){
   const translationAvailable=training.draft.family!=="word-in-context"||p.translationLanguage!==null;
   const size=training.draft.sessionSize??10;
   const sourceKind=training.draft.materialMode==='all-dictionaries'||training.draft.materialMode==='selected-dictionaries'?'dictionary':p.lists.find(option=>option.value===training.draft.listValue)?.ownership==='received'?'shared':'collection';
-  const sourceLabel=localizedField('sourcePicker',sourceKind==='shared'?'sharedSingular':sourceKind==='dictionary'?'dictionarySingular':'collectionSingular')[p.interfaceLanguage];
+  const sourceLabel=training.draft.librarySelection?.labelName
+   ? getUiMessages(p.interfaceLanguage).builder.source
+   : sourceKind==="dictionary"&&(training.draft.dictionaryIds?.length??0)>1
+    ? getUiMessages(p.interfaceLanguage).builderScope.dictionaries
+    : localizedField('sourcePicker',sourceKind==='shared'?'sharedSingular':sourceKind==='dictionary'?'dictionarySingular':'collectionSingular')[p.interfaceLanguage];
   const metadata=trainingMetadata(training.draft,p.interfaceLanguage,language(training.languageCode));
-  return {sourceKind,sourceLabel,draftKey:JSON.stringify([training.languageCode,canonicalDraft(training.draft)]),id:training.id,name:training.name,language:language(training.languageCode),...metadata,accessibleSummary:[language(training.languageCode),sourceLabel,metadata.accessibleDescription].join(' · '),
+  const preview = p.sourcesSettled && (!languageAvailable || !materialAvailable) ? undefined : previewFor(training.draft, training.languageCode);
+  const collection = preview
+    ? {level:preview.level, count:preview.count, artUrl:p.pauseOverviewReads ? undefined : previewArtUrl(preview), ...(active === preview ? stats : {})}
+    : undefined;
+  // A personal recipe can use the same material. Only a matching recipe gets
+  // the editorial treatment, never a title match or an inferred list ID.
+  const editorial = Boolean(preview && !hasUnsavedTrainingChanges(training, {
+    name:preview.title, languageCode:preview.language,
+    draft:{family:"meaning", scenarioId:"understanding", modes:["word-to-definition","definition-to-word"],
+      materialMode:"collection", listValue:`curated:${preview.listId}`, sessionSize:5, cardFilter:"both",
+      newReviewRatio:2, dateWindow:"all", sourceValue:"all"},
+  }));
+  const materialTitle = preview?.title ?? (local && materialAvailable ? material(training.draft) : undefined);
+  const vocabulary=training.draft.vocabulary;
+  const frequencyRange=vocabulary?.mode==="frequency"
+    ? [vocabulary.from,vocabulary.to].map(value=>value.toLocaleString(p.interfaceLanguage)).join("–") : undefined;
+  return {collection,editorial,materialTitle,frequencyRange,languageCode:training.languageCode,family:training.draft.family,sourceKind,sourceLabel,draftKey:JSON.stringify([training.languageCode,canonicalDraft(training.draft)]),id:training.id,name:training.name,language:language(training.languageCode),...metadata,accessibleSummary:[language(training.languageCode),sourceLabel,metadata.accessibleDescription].join(' · '),
    cardFilter:training.draft.cardFilter,completedToday:null,meaningCount:null,notice:partial?p.partialMaterialNotice:undefined,sessionSize:size==="all-due-today"?copy.allDue:size,
    canLaunch:!sentencePaused&&p.ready&&!p.pending&&languageAvailable&&materialAvailable&&supported&&translationAvailable,
    needsMaterial:p.sourcesSettled&&(!languageAvailable||!materialAvailable),
    unavailableReason:sentencePaused?copy.sentencePaused:!languageAvailable?p.materialUnavailable:!materialAvailable?p.materialUnavailable:!supported?p.setupUnavailable:!translationAvailable?p.translationUnavailable:undefined};
  };
- const defaultTraining:SavedTraining={id:"current-setup",name:material(p.initialDraft)||copy.mainTraining,languageCode:p.languageCode,draft:p.initialDraft};
- const savedSessionTraining=trainings.find(training=>training.id===p.ownedSession?.trainingId);
- const sessionTraining:SavedTraining={...defaultTraining,id:"owned-session",name:p.activeSessionLabel||material(p.ownedSession?.draft??p.initialDraft)||copy.currentTraining,draft:p.ownedSession?.draft??p.initialDraft};
  const items=trainings.map(item);
  // Session identity is independent of a preset: matching by name or equal drafts would
  // wrongly attribute a resumed run after edits or deletion on another device.
@@ -76,7 +122,10 @@ export function AccountTrainingOverview(p:Props){
   else if(action==="edit-session"&&p.onEditCurrentSession)p.onEditCurrentSession();else if(action==="edit"||action==="edit-session")p.onCreate();else if(!isStarterPendingForLanguage(p.snapshot, p.languageCode))p.onDefaultLaunch();
  };
  return <div className={s.viewport}><div className={s.reading}><ProductionArticleReading>
-  <TrainingOverview launchPending={p.launchPending} interfaceLanguage={p.interfaceLanguage}
+  <TrainingOverview key={p.ownerId}
+   trainingLanguages={p.languageOptions.filter(option=>!option.disabled).map(option=>({id:option.value,label:language(option.value)}))}
+   compactRows={Boolean(previews.length)} onBrowseEditorial={p.onBrowseEditorial} wordProgress={p.wordProgress}
+   launchPending={p.launchPending} interfaceLanguage={p.interfaceLanguage}
    onManageLanguages={p.onManageLanguages} onOpenLibrary={p.onOpenLibrary} recoveryOptions={p.recoveryOptions}
    state={p.accountStatus==="error"?{status:"error",message:accountCopy.loadFailed}:p.accountStatus!=="ready"?{status:"loading"}:{status:"ready",trainings:items,availability:p.availability,mainId:selectedId??defaultTraining.id,emptyTraining:p.emptyTraining,
     resume:p.ownedSession?{sessionId:p.ownedSession.id,trainingId:savedSessionTraining?.id??sessionTraining.id,completed:p.ownedSession.completed,total:p.ownedSession.total,training:{...item(sessionTraining),id:savedSessionTraining?.id??sessionTraining.id,canLaunch:!p.continueDisabled}}:undefined}}

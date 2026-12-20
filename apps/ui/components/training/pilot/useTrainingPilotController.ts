@@ -53,7 +53,11 @@ import {
   type LoadNextTrainingTurnResult,
 } from "@/lib/training/trainingSelectionOutcome";
 
-export type TrainingStartOptions = {trainingId?:string;reviewTiming?:"early"};
+export type TrainingStartOptions = {
+  trainingId?: string;
+  reviewTiming?: "early";
+  resumeTopicFromSessionId?: string;
+};
 
 type TrainingScope = {
   listId: string | null;
@@ -61,6 +65,7 @@ type TrainingScope = {
 };
 
 export type TrainingSessionStartContext = {
+  resumeTopicFromSessionId?: string;
   trainingId?: string;
   sessionName?: string;
   languageCode: string;
@@ -377,6 +382,7 @@ export function useCommitTrainingPilotDraft({
       startRequestRef.current = null;
       if(session.plannedTotal===0){reportError(null);finishStart("empty-plan");onEmptyPlan?.(draft,options);return false;}
       onSessionReady?.(session, {
+        resumeTopicFromSessionId: options?.resumeTopicFromSessionId,
         trainingId: options?.trainingId,
         sessionName,
         languageCode,

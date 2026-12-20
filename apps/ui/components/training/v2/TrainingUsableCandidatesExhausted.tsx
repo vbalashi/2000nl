@@ -10,6 +10,8 @@ import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
 
 type Props = {
+  wordProgressEnabled?: boolean;
+  wordResult?: React.ReactNode;
   interfaceLanguage: OnboardingLanguage;
   ownerId?: string; sessionId?: string | null;
   onExit: () => void;
@@ -23,7 +25,7 @@ type Props = {
 };
 
 export function TrainingUsableCandidatesExhausted({
-  interfaceLanguage, ownerId, sessionId,
+  interfaceLanguage, ownerId, sessionId, wordProgressEnabled, wordResult,
   onExit,
   completedCount = 0,
   plannedTotal = 0, sessionSize,
@@ -33,7 +35,9 @@ export function TrainingUsableCandidatesExhausted({
 }: Props) {
   const completed = Boolean(plannedTotal && completedCount >= plannedTotal);
   const copy = localizedSection("trainingExhausted")[interfaceLanguage];
-  if (completed) return <div className="h-full min-h-0" data-testid="training-usable-candidates-exhausted" data-training-v2-state="completed"><TrainingCompletion sessionSize={sessionSize} ownerId={ownerId} sessionId={sessionId} interfaceLanguage={interfaceLanguage} completedCount={completedCount} onExit={onExit} onRestart={onRestart} onEdit={onEdit} pending={pending} startFailed={startFailed} /></div>;
+  // Marking the reverse direction as known may exhaust a short plan early.
+  // The outcome must not depend on the asynchronous progress request.
+  if (completed || (wordProgressEnabled && completedCount > 0)) return <div className="h-full min-h-0" data-testid="training-usable-candidates-exhausted" data-training-v2-state={completed ? "completed" : "exhausted"}><TrainingCompletion wordResult={wordResult} sessionSize={sessionSize} ownerId={ownerId} sessionId={sessionId} interfaceLanguage={interfaceLanguage} completedCount={completedCount} onExit={onExit} onRestart={completed ? onRestart : undefined} onEdit={onEdit} pending={pending} startFailed={startFailed} /></div>;
   return (
     <div className="h-full min-h-0" data-testid="training-usable-candidates-exhausted" data-training-renderer="v2" data-training-v2-state={completed ? "completed" : "exhausted"}>
       <TrainingSessionState

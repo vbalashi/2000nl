@@ -1,5 +1,6 @@
+import {previewArtUrl} from "@/lib/preview";
 import React from 'react';
-import {fireEvent,render,screen,cleanup} from '@testing-library/react';
+import {fireEvent,render,screen,cleanup,within} from '@testing-library/react';
 import {afterEach,expect,test,vi} from 'vitest';
 import userEvent from '@testing-library/user-event';
 import {TrainingOverview,type TrainingOverviewItem,type TrainingOverviewState} from '@/components/practice/TrainingOverview';
@@ -213,4 +214,246 @@ test.each([['dictionary','Dictionary','book-open'],['collection','Collection','l
  expect(screen.getByRole('img',{name:sourceLabel}).querySelector(`svg.lucide-${icon}`)).not.toBeNull();
  expect(document.querySelectorAll(`svg.lucide-${icon}`)).toHaveLength(2);
  expect(screen.getByLabelText(`Dutch · ${sourceLabel} · Words`)).toBeInTheDocument();
+});
+
+function editorialRecipe(source: {language: string; title: string; listId: string}): Omit<import("@/lib/training/setups/model").SavedTraining,"id"> {
+ return {
+   languageCode:source.language, name:source.title,
+   draft:{ family:"meaning", scenarioId:"understanding",
+     modes:["word-to-definition","definition-to-word"], materialMode:"collection",
+     listValue:`curated:${source.listId}`, sessionSize:5, cardFilter:"both",
+     newReviewRatio:2, dateWindow:"all", sourceValue:"all" },
+ };
+}
+
+test('the collection overview lists only alternative plans with one selector and an independent edit action',()=>{
+ const onSelect=vi.fn(),onEdit=vi.fn(),onBrowseEditorial=vi.fn(),onCreate=vi.fn();
+ const featured={...items[1],collection:{level:"A2",count:21,artUrl:"/sample.svg"}};
+ const personal={...items[0],id:"personal",name:"Custom"};
+ render(<TrainingOverview interfaceLanguage="ru" compactRows
+  state={{status:"ready",mainId:"a",trainings:[items[0],featured,personal]}}
+  onSelect={onSelect} onEdit={onEdit} onBrowseEditorial={onBrowseEditorial} onCreate={onCreate}
+  onLaunch={vi.fn()} onResume={vi.fn()} onRetry={vi.fn()}/>);
+ expect(screen.getAllByText("Words")).toHaveLength(1);
+ expect(screen.queryByRole("button",{name:"Words"})).toBeNull();
+ const featuredButton=screen.getByRole("button",{name:"Idioms"});
+ expect(featuredButton).toHaveAccessibleDescription("Редакционная подборка · A2");
+ expect(document.querySelector('img[src$="/sample.svg"]')).not.toBeNull();
+ expect(screen.getByRole("button",{name:"Custom"})).toHaveAccessibleDescription("Личная тренировка · Dutch");
+ fireEvent.click(featuredButton);
+ expect(onSelect).toHaveBeenCalledWith("b");
+ fireEvent.click(screen.getByRole("button",{name:"Изменить «Custom»"}));
+ expect(onEdit).toHaveBeenCalledWith("personal");
+ expect(onSelect).toHaveBeenCalledTimes(1);
+ fireEvent.click(screen.getByRole("button",{name:"Подборки"}));
+ fireEvent.click(screen.getByRole("button",{name:"Создать тренировку"}));
+ expect(onBrowseEditorial).toHaveBeenCalledOnce();
+ expect(onCreate).toHaveBeenCalledOnce();
+});
+
+test.each([0,1])("the collection overview keeps both discovery actions with %i plans",(count)=>{
+ const saved=items.slice(0,count);
+ render(<TrainingOverview interfaceLanguage="ru" compactRows
+  state={{status:"ready",mainId:saved[0]?.id??null,trainings:saved}}
+  onBrowseEditorial={vi.fn()} onCreate={vi.fn()} onEdit={vi.fn()} onLaunch={vi.fn()} onResume={vi.fn()} onRetry={vi.fn()}/>);
+ expect(screen.getByRole("button",{name:"Подборки"})).toBeEnabled();
+ expect(screen.getByRole("button",{name:"Создать тренировку"})).toBeEnabled();
+ expect(screen.queryByText("Другие тренировки")).toBeNull();
+});
+
+test('a renamed or customised plan on the same collection stays personal in the alternatives',async()=>{
+ const {AccountTrainingOverview}=await import('@/components/training/pilot/AccountTrainingOverview');
+ const {CollectionPreviewProvider}=await import('@/lib/collectionPreview');
+ const {emptyTrainingSetups}=await import('@/lib/training/setups/model');
+ const preview={title:'Op school',listId:'school',language:'nl' as const,level:'A2',count:12,slug:'school',version:'a'};
+ const active={...preview,title:'In de stad',listId:'city',slug:'city',version:'b',count:14};
+ const recipe=editorialRecipe(preview);
+ const trainings=[
+   {...editorialRecipe(active),id:'active'},
+   {...recipe,id:'original'},
+   {...recipe,id:'renamed',name:'Study plan'},
+   {...recipe,id:'custom',draft:{...recipe.draft,sessionSize:10 as const}},
+ ];
+ const snapshot=emptyTrainingSetups();
+ snapshot.document={...snapshot.document,trainings,mainTrainingId:'active'};
+ render(<CollectionPreviewProvider value={[preview,active]}><AccountTrainingOverview selectedTrainingId="active" interfaceLanguage="ru" languageCode="nl"
+   languageOptions={[{value:'nl',label:'Dutch'}]} lists={[{value:'curated:school',label:'Op school'},{value:'curated:city',label:'In de stad'}]} dictionaries={[]}
+   scenarios={[{value:'understanding',label:'Words',modes:['word-to-definition','definition-to-word']}]}
+   snapshot={snapshot} accountStatus="ready" initialDraft={recipe.draft} pending={false} ready continueDisabled={false}
+   materialUnavailable="Unavailable" partialMaterialNotice="Partial" setupUnavailable="Unavailable" translationUnavailable="Unavailable"
+   translationLanguage="en" onSelect={vi.fn()} onCreate={vi.fn()} onDefaultLaunch={vi.fn()} onContinue={vi.fn()} onRetry={vi.fn()}/>
+ </CollectionPreviewProvider>);
+ expect(screen.getByRole('button',{name:'Study plan'})).toHaveAccessibleDescription(/Личная тренировка · Op school/);
+ expect(screen.getByRole('button',{name:'Op school',description:/Личная тренировка/})).toBeEnabled();
+ expect(screen.getByRole('button',{name:'Op school',description:/Редакционная подборка/})).toBeEnabled();
+ expect(document.querySelector(`[data-recipe="selected"] img[src$="${previewArtUrl(active)}"]`)).not.toBeNull();
+ expect(document.querySelector(`img[src$="${previewArtUrl(preview)}"]`)).not.toBeNull();
+ expect(document.querySelectorAll('img')).toHaveLength(2);
+});
+
+test('compact personal overview puts the word score after Start and leaves material recovery first',()=>{
+ const onLaunch=vi.fn(),open=vi.fn();
+ const plan:TrainingOverviewItem={...items[0],name:"Мои глаголы",sourceKind:"collection",sourceLabel:"Коллекция",
+   materialTitle:"На работе",directionModes:["word-to-definition"],directionLabel:"Прямой"};
+ const props={interfaceLanguage:"ru" as const,compactRows:true,wordProgress:<button onClick={open}>Мои слова</button>,
+   onManageLanguages:vi.fn(),onOpenLibrary:vi.fn(),onBrowseEditorial:vi.fn(),onLaunch,onCreate:vi.fn(),onEdit:vi.fn(),onResume:vi.fn(),onRetry:vi.fn()};
+ const state={status:"ready" as const,mainId:"a",trainings:[plan]};
+ const view=render(<TrainingOverview {...props} state={state}/>);
+ const start=screen.getByRole("button",{name:"Начать тренировку"});
+ const words=screen.getByRole("button",{name:"Мои слова"});
+ expect(start.compareDocumentPosition(words)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ expect(words.compareDocumentPosition(screen.getByRole("button",{name:"Подборки"}))&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ expect(screen.getByText("Коллекция · На работе")).toBeVisible();
+ expect(screen.getByText(/Слово → значение · До 20 карточек/)).toBeVisible();
+ expect(document.querySelector('svg.lucide-layers, svg.lucide-arrow-right')).toBeNull();
+ fireEvent.click(words);expect(open).toHaveBeenCalledOnce();expect(onLaunch).not.toHaveBeenCalled();
+ fireEvent.click(start);expect(onLaunch).toHaveBeenCalledWith("a");
+ view.rerender(<TrainingOverview {...props} state={{...state,trainings:[{...plan,canLaunch:false,needsMaterial:true,unavailableReason:"Нет доступа"}]}}/>);
+ expect(screen.queryByRole("button",{name:"Мои слова"})).toBeNull();
+ expect(screen.getByText("Нет доступа")).toBeVisible();
+});
+
+test('personal variants retain their source and colour on the cover while small editorial images stay monochrome',()=>{
+ const original={...items[0],name:"Nederlands",editorial:true,collection:{level:"A1",count:12,artUrl:"/sample.svg",started:3}};
+ const personal={...original,id:"copy",name:"По утрам",editorial:false,materialTitle:original.name};
+ const other={...items[1],name:"Новая тема",materialTitle:"Материалы курса"};
+ render(<TrainingOverview interfaceLanguage="ru" compactRows
+  state={{status:"ready",mainId:personal.id,trainings:[original,personal,other]}}
+  onLaunch={vi.fn()} onResume={vi.fn()} onEdit={vi.fn()} onCreate={vi.fn()} onRetry={vi.fn()}/>);
+ const cover=screen.getByRole("region",{name:"Основная тренировка"});
+ expect(within(cover).getByText("Личная тренировка · Nederlands")).toBeVisible();
+ const tiny=screen.getByRole("region",{name:"Другие тренировки"}).querySelector('img');
+ expect(tiny).not.toBeNull();
+ expect(cover.querySelector("img")?.className).not.toBe(tiny?.className);
+ expect(screen.getByRole("button",{name:"Новая тема"})).toHaveAccessibleDescription("Личная тренировка · Материалы курса");
+ expect(screen.getByText("НТ")).toHaveAttribute("aria-hidden","true");
+});
+
+test('choosing a different saved training while paused leaves the current queue intact until an explicit start',()=>{
+ vi.spyOn(HTMLDialogElement.prototype,"showModal").mockImplementation(function(this:HTMLDialogElement){this.open=true;});
+ vi.spyOn(HTMLDialogElement.prototype,"close").mockImplementation(function(this:HTMLDialogElement){this.open=false;});
+ try{
+  const onSelect=vi.fn(),onLaunch=vi.fn(),onResume=vi.fn();
+  render(<TrainingOverview interfaceLanguage="ru" compactRows
+    state={{status:"ready",mainId:"a",trainings:items,resume:{sessionId:"session-a",trainingId:"a",completed:3,total:10}}}
+    onSelect={onSelect} onLaunch={onLaunch} onResume={onResume} onEdit={vi.fn()} onCreate={vi.fn()} onRetry={vi.fn()}/>);
+  const other=screen.getByRole("button",{name:"Idioms"});
+  fireEvent.click(other);
+  const prompt=screen.getByRole("dialog",{name:"На паузе «Words»"});
+  expect(prompt).toHaveTextContent("Пройдено 3 карточки из 10");
+  fireEvent.click(within(prompt).getByRole("button",{name:"Отмена"}));
+  expect(onSelect).not.toHaveBeenCalled();expect(onLaunch).not.toHaveBeenCalled();expect(onResume).not.toHaveBeenCalled();
+  fireEvent.click(other);
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:"Продолжить тренировку"}));
+  expect(onResume).toHaveBeenCalledWith("session-a");expect(onLaunch).not.toHaveBeenCalled();
+  fireEvent.click(other);
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:"Начать «Idioms»"}));
+  expect(onSelect).not.toHaveBeenCalled();expect(onLaunch).toHaveBeenCalledWith("b");
+ }finally{cleanup();vi.restoreAllMocks();}
+});
+
+test('a personal plan with no matching cards offers the library and editor without inferring an empty collection',()=>{
+ const onLaunch=vi.fn(),onEdit=vi.fn(),onOpenLibrary=vi.fn();
+ render(<TrainingOverview interfaceLanguage="ru" compactRows
+  state={{status:"ready",mainId:"a",trainings:[{...items[0],sourceKind:"collection",cardFilter:"both"}],
+   availability:{trainingId:"a",status:"ready",dueToday:0,totalReviews:0,stillNew:0}}}
+  onLaunch={onLaunch} onEdit={onEdit} onOpenLibrary={onOpenLibrary} onResume={vi.fn()} onCreate={vi.fn()} onRetry={vi.fn()}/>);
+ expect(screen.getByRole("status")).toHaveTextContent("Нет подходящих карточек");
+ fireEvent.click(screen.getByRole("button",{name:"Библиотека"}));expect(onOpenLibrary).toHaveBeenCalledOnce();
+ fireEvent.click(screen.getByRole("button",{name:"Изменить тренировку"}));expect(onEdit).toHaveBeenCalledWith("a");
+ expect(onLaunch).not.toHaveBeenCalled();
+});
+
+test('the account overview resolves real list and dictionary labels and ignores a disabled source',async()=>{
+ const {AccountTrainingOverview}=await import('@/components/training/pilot/AccountTrainingOverview');
+ const {CollectionPreviewProvider}=await import('@/lib/collectionPreview');
+ const {emptyTrainingSetups}=await import('@/lib/training/setups/model');
+ const preview={title:'Example',listId:'sample',language:'nl' as const,level:'A1',count:8,slug:'example',version:'a'};
+ const recipe=editorialRecipe(preview);
+ const active={...recipe,id:'active',name:'Практика',draft:{...recipe.draft,listValue:'user:own'}};
+ const shared={...recipe,id:'shared',name:'Повторение',draft:{...recipe.draft,listValue:'user:received'}};
+ const dictionaries={...recipe,id:'multi',name:'Словари курса',draft:{...recipe.draft,materialMode:'selected-dictionaries' as const,dictionaryIds:['one','two'],listValue:''}};
+ const snapshot=emptyTrainingSetups();
+ snapshot.document={...snapshot.document,trainings:[active,shared,dictionaries,{...recipe,id:'unavailable'}],mainTrainingId:'active'};
+ render(<CollectionPreviewProvider value={[preview]}><AccountTrainingOverview selectedTrainingId="active" interfaceLanguage="ru" languageCode="nl"
+   languageOptions={[{value:'nl',label:'Dutch'}]} lists={[{value:'user:own',label:'Уроки'},{value:'user:received',label:'Из класса',ownership:'received'},{value:'curated:sample',label:'Example',disabled:true}]}
+   dictionaries={[{value:'one',label:'One'},{value:'two',label:'Two'}]} scenarios={[{value:'understanding',label:'Words',modes:['word-to-definition','definition-to-word']}]}
+   snapshot={snapshot} accountStatus="ready" initialDraft={recipe.draft} pending={false} ready continueDisabled={false} sourcesSettled
+   materialUnavailable="Нет доступа" partialMaterialNotice="Partial" setupUnavailable="Unavailable" translationUnavailable="Unavailable"
+   translationLanguage="en" onSelect={vi.fn()} onCreate={vi.fn()} onDefaultLaunch={vi.fn()} onContinue={vi.fn()} onRetry={vi.fn()}/>
+ </CollectionPreviewProvider>);
+ expect(screen.getByText('Коллекция · Уроки')).toBeVisible();
+ expect(screen.getByRole('button',{name:'Повторение'})).toHaveAccessibleDescription('Общая коллекция · Из класса');
+ expect(screen.getByRole('button',{name:'Словари курса'})).toHaveAccessibleDescription('Личная тренировка · One, Two');
+ expect(screen.getByRole('button',{name:'Example'})).toHaveAccessibleDescription(/Нет доступа/);
+ expect(document.querySelector('img')).toBeNull();
+});
+
+test.each([undefined, "1–300"])("the compact empty cover announces the outcome once, filter range %s", frequencyRange => {
+ const onEdit=vi.fn();
+ const plan={...items[0],name:"My practice",editorial:false,collection:{level:"B1",count:20},frequencyRange,cardFilter:"both" as const};
+ render(<TrainingOverview interfaceLanguage="ru" compactRows
+  state={{status:"ready",mainId:"a",trainings:[plan],
+   availability:{trainingId:"a",status:"ready",dueToday:0,totalReviews:0,stillNew:0}}}
+  onLaunch={vi.fn()} onEdit={onEdit} onResume={vi.fn()} onCreate={vi.fn()} onRetry={vi.fn()}/>);
+ const action=screen.getByRole("button",{name:"Нет подходящих карточек"});
+ expect(action).toBeDisabled();
+ expect(action).toHaveAccessibleDescription(frequencyRange ? /Все слова.*1–300/ : /источник, упражнения или фильтры/);
+ expect(screen.getAllByText(/Нет подходящих карточек/)).toHaveLength(1);
+ expect(action.parentElement).toContainElement(screen.getByRole("status"));
+ fireEvent.click(screen.getByRole("button",{name:"Изменить «My practice»"}));
+ expect(onEdit).toHaveBeenCalledWith("a");
+});
+
+test("saved search only filters rows, handles accents, current and no matches, and restores keyboard focus", async()=>{
+ const user=userEvent.setup(), onSelect=vi.fn();
+ const trainings=[{...items[0],name:"Main plan"},{...items[1],name:"In het café"},
+  {...items[1],id:"copy",name:"Favourite",materialTitle:"Op school"},{...items[1],id:"fake",name:"Fake",saved:false}];
+ render(<TrainingOverview interfaceLanguage="ru" compactRows
+   state={{status:"ready",mainId:"a",trainings}} wordProgress={<button>Мои слова</button>}
+   onSelect={onSelect} onLaunch={vi.fn()} onEdit={vi.fn()} onResume={vi.fn()} onCreate={vi.fn()} onRetry={vi.fn()}/>);
+ expect(screen.queryByRole("heading",{name:"Другие тренировки"})).toBeNull();
+ expect(screen.queryByRole("button",{name:/Язык тренировок/})).toBeNull();
+ const toggle=screen.getByRole("button",{name:"Поиск по тренировкам"});
+ expect(screen.queryByRole("searchbox")).toBeNull();
+ await user.click(toggle);
+ const search=screen.getByRole("searchbox");
+ expect(search).toHaveFocus();
+ await user.type(search,"CAFE");
+ expect(screen.getByRole("button",{name:"In het café"})).toBeVisible();
+ expect(screen.queryByRole("button",{name:"Favourite"})).toBeNull();
+ await user.click(screen.getByRole("button",{name:"Очистить поиск"}));
+ expect(search).toHaveFocus();
+ await user.type(search,"school");
+ expect(screen.getByRole("button",{name:"Favourite"})).toHaveAccessibleDescription(/Op school/);
+ fireEvent.change(search,{target:{value:"fake"}});
+ expect(screen.getByRole("status")).toHaveTextContent("Тренировки не найдены");
+ fireEvent.change(search,{target:{value:"main"}});
+ expect(screen.getByRole("status")).toHaveTextContent("Эта тренировка уже открыта");
+ expect(screen.getByRole("button",{name:"Мои слова"})).toBeVisible();
+ await user.keyboard("{Escape}");
+ expect(toggle).toHaveFocus();
+ expect(toggle).toHaveAttribute("aria-expanded","false");
+ expect(screen.getByRole("button",{name:"In het café"})).toBeVisible();
+ expect(onSelect).not.toHaveBeenCalled();
+});
+
+test("filtering saved trainings by language cannot interrupt a paused session", async()=>{
+ const user=userEvent.setup(), onResume=vi.fn(), onSelect=vi.fn(), onLaunch=vi.fn();
+ const languages=[{id:"nl",label:"Нидерландский"},{id:"en",label:"Английский"}];
+ const trainings=[{...items[0],languageCode:"nl"},{...items[1],languageCode:"nl"},
+   {...items[1],id:"english",languageCode:"en",name:"Shopping",language:"English"}];
+ render(<TrainingOverview interfaceLanguage="ru" compactRows trainingLanguages={languages}
+   state={{status:"ready",mainId:"a",trainings,resume:{sessionId:"keep",trainingId:"a",completed:2,total:5}}}
+   onResume={onResume} onSelect={onSelect} onLaunch={onLaunch} onEdit={vi.fn()} onCreate={vi.fn()} onRetry={vi.fn()}/>);
+ const filter=screen.getByRole("button",{name:/Язык тренировок.*Все языки/});
+ await user.click(filter);
+ await user.click(screen.getByRole("menuitemradio",{name:"Английский"}));
+ expect(filter).toHaveFocus();
+ expect(screen.getByRole("button",{name:"Shopping"})).toBeVisible();
+ expect(screen.queryByRole("button",{name:"Idioms"})).toBeNull();
+ expect(onSelect).not.toHaveBeenCalled();
+ expect(onLaunch).not.toHaveBeenCalled();
+ await user.click(screen.getByRole("button",{name:"Продолжить тренировку"}));
+ expect(onResume).toHaveBeenCalledWith("keep");
 });

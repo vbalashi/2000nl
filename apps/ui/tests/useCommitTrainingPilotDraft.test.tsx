@@ -701,3 +701,31 @@ test("Start waits for catalog recovery and cannot overwrite a selection changed 
   expect(updateActiveTrainingScope).not.toHaveBeenCalled();
   expect(startTrainingSession).not.toHaveBeenCalled();
 });
+
+test("the completed topic session ID is local to the explicit restart", async () => {
+  updateActiveTrainingScope.mockReset().mockResolvedValue({ error: null });
+  startTrainingSession.mockReset()
+    .mockResolvedValueOnce({ sessionId: "restart", runStatus: "active", plannedTotal: 1 })
+    .mockResolvedValueOnce({ sessionId: "regular", runStatus: "active", plannedTotal: 1 });
+  const onSessionReady = vi.fn();
+  const { result } = renderHook(() => useCommitTrainingPilotDraft({
+    userId: "user-1", languageCode: "nl",
+    resolveList: () => ({ id: "topic", type: "curated", name: "Topic" }),
+    applyListLocally: vi.fn(), applyPreferences: vi.fn(), applyFocusFilter: vi.fn(),
+    resetQueue: vi.fn(), loadStats: vi.fn(), loadWord: async () => "loaded",
+    reportError: vi.fn(), onSessionReady,
+  }));
+  const topicDraft = { ...draft, materialMode: "collection" as const, listValue: "curated:topic" };
+
+  await act(async () => {
+    expect(await result.current(topicDraft, "Topic", { resumeTopicFromSessionId: "completed" })).toBe(true);
+    expect(await result.current(topicDraft, "Topic")).toBe(true);
+  });
+
+  expect(onSessionReady.mock.calls.map(([session, context]) => [
+    session.sessionId, context.resumeTopicFromSessionId,
+  ])).toEqual([
+    ["restart", "completed"],
+    ["regular", undefined],
+  ]);
+});

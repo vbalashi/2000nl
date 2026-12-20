@@ -1016,3 +1016,19 @@ test.each([0, 2])("Free explains skipped collection material before Start (%i av
     expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ listValue: mixed.value }));
   }
 });
+
+test("the builder preserves the paused queue until replacement is confirmed", async () => {
+  const onStart = vi.fn();
+  render(<TrainingTodaySetup {...baseProps} userId="paused-builder-replacement" trainingLanguageCode="nl"
+    hasOwnedSession ownedSession={{id:"paused-session",completed:3,total:10}}
+    activeSessionLabel="Paused recipe" onStart={onStart}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Create training"}));
+  await calculateAndStart();
+  const dialog = screen.getByRole("dialog",{name:"“Paused recipe” is paused"});
+  expect(onStart).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole("button",{name:"Cancel"}));
+  expect(onStart).not.toHaveBeenCalled();
+  await calculateAndStart();
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:/^Start /}));
+  await waitFor(() => expect(onStart).toHaveBeenCalledOnce());
+});

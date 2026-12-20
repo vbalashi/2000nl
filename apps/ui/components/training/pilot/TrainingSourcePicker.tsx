@@ -1,21 +1,38 @@
 
+import { useCollectionPreviews } from "@/lib/collectionPreview";
+import { getUiMessages } from "@/lib/uiMessages";
 import {useLanguageSourceKeys} from "@/lib/collections/useLanguageSourceKeys";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
-import { localizedField } from "@/lib/i18n/catalog";
+import { getInterfaceCatalog, localizedField } from "@/lib/i18n/catalog";
 import {usePersonalLabels} from '@/components/library/organization/usePersonalLabels';
 import {useLabelSharingCatalog} from '@/components/library/sharing/useLabelSharingCatalog';
 import {organizationCopy} from '@/components/library/organization/copy';
 import {labelRows} from '@/lib/collections/labels/catalog';
 import {useTrainingSourcePage} from '@/components/library/sharing/useTrainingSourcePage';
-import React, { useState, useRef, useLayoutEffect, useEffect, useId } from "react";
+import React, { useState, useRef, useLayoutEffect, useEffect, useId, useCallback } from "react";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import type { TrainingSetupOption } from "@/lib/training/setups/availability";
 import type { TrainingSetupDraft } from "@/lib/training/setups/types";
 import type { TrainingSessionSize } from "@/lib/types";
 import s from "./trainingSourcePicker.module.css";
 import {SourceTypeControl,sourceTypeMatches,type SourceKind} from "@/components/practice/ui/SourceTypeControl";
+import { BuilderChoice } from "@/components/practice/builder/BuilderChoice";
 import { IconAction } from "@/components/practice/ui/IconAction";
-import { Search, BookOpen, Folder, Layers, Share2, Check, ChevronUp, ChevronDown } from "lucide-react";
+import { SegmentedControl } from "@/components/practice/ui/SegmentedControl";
+import { Search, BookOpen, Folder, Layers, Share2, Check, ChevronUp, ChevronDown, LayoutGrid, Tag } from "lucide-react";
+
+const editorialKinds = ["all", "collection", "editorial", "dictionary", "shared", "label"] as const;
+type CollectionSourceKind = typeof editorialKinds[number];
+
+const sourceIcons = {
+  all: LayoutGrid,
+  collection: Folder,
+  editorial: Layers,
+  dictionary: BookOpen,
+  shared: Share2,
+  label: Tag,
+};
+
 export function TrainingSourcePicker({
   languageCode,
   locale,
@@ -50,9 +67,17 @@ export function TrainingSourcePicker({
     summary: React.ReactNode;
   }) => React.ReactNode;
 }) {
+  const previews = useCollectionPreviews();
+  const editorial = new Set(previews
+    .filter(item => item.language === languageCode)
+    .map(item => `curated:${item.listId}`));
+  const hasEditorial = editorial.size > 0;
   const [search, setSearch] = useState(false),
     [query, setQuery] = useState(""),
-    [kind, setKind] = useState<SourceKind>("all");
+    [selectedKind, setSelectedKind] = useState<CollectionSourceKind>("all");
+  const kind: SourceKind = selectedKind === "editorial" ? "all" : selectedKind;
+  const showEditorial = hasEditorial && selectedKind === "editorial";
+  const showPersonal = hasEditorial && kind === "collection";
   const searchId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLButtonElement>(null);
@@ -70,15 +95,18 @@ export function TrainingSourcePicker({
     setQuery("");
     searchRef.current?.focus();
   };
-  const showCollections=kind!=='dictionary'&&kind!=='label';
+  const showCollections=!showEditorial&&kind!=='dictionary'&&kind!=='label';
   const remote=useTrainingSourcePage(query,kind==='shared'?'received':kind==='collection'?'owned':'all',showCollections,languageCode);
   const {userId}=remote.scope??{userId:""};
   const scoped = Boolean(userId && languageCode);
   const eligibility = useLanguageSourceKeys(userId, languageCode, expanded, "training");
   const ownLabelsEnabled=Boolean(userId)&&process.env.NEXT_PUBLIC_COLLECTION_ORGANIZATION_ENABLED==='true';
   const sharedLabelsEnabled=Boolean(userId)&&process.env.NEXT_PUBLIC_LABEL_SHARING_ENABLED==='true';
-  const ownLabels=usePersonalLabels(expanded&&kind!=='dictionary'&&ownLabelsEnabled,userId);
-  const sharedLabels=useLabelSharingCatalog(userId,expanded&&(kind==='all'||kind==='label'||kind==='shared')&&sharedLabelsEnabled);
+  const showLabels = ownLabelsEnabled || sharedLabelsEnabled;
+  const showOwnLabels = ownLabelsEnabled && !showPersonal && !showEditorial && kind !== "dictionary" && kind !== "shared";
+  const showSharedLabels = sharedLabelsEnabled && !showEditorial && (kind === "all" || kind === "label" || kind === "shared");
+  const ownLabels=usePersonalLabels(expanded && showOwnLabels,userId);
+  const sharedLabels=useLabelSharingCatalog(userId,expanded && showSharedLabels);
   const labels=localizedField("sourcePicker", "labels")[locale];
   const labelCopy=organizationCopy(locale);
   const entries: Array<TrainingSetupOption & {kind:"dictionary"|"collection"|"label";server?:boolean}> = [
@@ -91,17 +119,30 @@ export function TrainingSourcePicker({
   const listRef=useRef<HTMLDivElement>(null);
   const settledListHeight = useRef(0);
   const [edges,setEdges]=useState({top:false,bottom:false});
-  const updateEdges=()=>{const el=listRef.current;if(el)setEdges({top:el.scrollTop>1,bottom:el.scrollTop+el.clientHeight<el.scrollHeight-1});};
+  const updateEdges = useCallback(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const top = list.scrollTop > 1;
+    const bottom = list.scrollTop + list.clientHeight < list.scrollHeight - 1;
+    setEdges(previous => previous.top === top && previous.bottom === bottom ? previous : { top, bottom });
+  }, []);
   const visible = entries.filter(x =>
     (!scoped || eligibility.keys?.has(x.kind === "collection" ? x.value : x.kind + ":" + x.value)) &&
-    sourceTypeMatches(kind,x.kind,x.ownership==='received') &&
+    (showEditorial ? x.kind === "collection" && editorial.has(x.value) :
+      showPersonal ? x.kind === "collection" && x.value.startsWith("user:") && x.ownership !== "received" :
+      sourceTypeMatches(kind,x.kind,x.ownership==='received')) &&
     (!search||x.server||x.label.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale))),
   );
-  const labelLoading=kind!=='dictionary'&&((kind!=='shared'&&ownLabelsEnabled&&ownLabels.loading)||sharedLabels.status==='loading');
+  if (hasEditorial) {
+    // Surface the learner's own collections before a long editorial catalog.
+    const rank = (value:string) => value.startsWith("user:") ? 0 : editorial.has(value) ? 2 : 1;
+    visible.sort((a,b) => rank(a.value) - rank(b.value));
+  }
+  const labelLoading = (showOwnLabels && ownLabels.loading) || (showSharedLabels && sharedLabels.status === "loading");
   const loading = materialLoading || labelLoading ||
     (scoped && eligibility.keys === undefined) ||
     (showCollections && remote.active && remote.status === "loading");
-  const viewKey = JSON.stringify([userId, locale, kind, query, search]);
+  const viewKey = JSON.stringify([userId, locale, kind, showEditorial, query, search]);
   const settledView = useRef<{
     key: string;
     language: string | undefined;
@@ -119,11 +160,13 @@ export function TrainingSourcePicker({
   const displayedRows = loading ? retained?.rows ?? [] : visible;
   const displayedDraft = retained?.draft ?? draft;
   const controlsDisabled = disabled || retained !== null;
+  const editorialLabel = hasEditorial ? getUiMessages(locale).builderScope.collection : undefined;
   const loadingMessage = localizedField("sourcePicker", "loading")[locale];
   const summary = retained?.summary ?? (materialLoading
     ? expanded ? null : <DelayedReadNotice>{loadingMessage}</DelayedReadNotice>
     : sourceSummary);
-  const ownLabelError=kind!=='dictionary'&&kind!=='shared'&&ownLabelsEnabled&&ownLabels.error;
+  const ownLabelError = showOwnLabels && ownLabels.error;
+  const sharedLabelError = showSharedLabels && sharedLabels.status === "error";
   const entryKey=entries.map(x=>`${x.value}:${x.label}`).join("|");
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -136,7 +179,7 @@ export function TrainingSourcePicker({
     observer.observe(list);
     measure();
     return () => observer.disconnect();
-  }, [query, kind, search, entryKey, eligibility.keys, expanded, loading]);
+  }, [query, kind, showEditorial, search, entryKey, eligibility.keys, expanded, loading, updateEdges]);
   const scrollLabel=localizedField("sourcePicker", "scroll")[locale];
   const searchAction = (
     <IconAction
@@ -156,7 +199,36 @@ export function TrainingSourcePicker({
       <Search size={16} aria-hidden="true" />
     </IconAction>
   );
-  const filters = <SourceTypeControl locale={locale} value={kind} onChange={setKind} disabled={controlsDisabled} showLabels={ownLabelsEnabled||sharedLabelsEnabled}/>;
+  const copy = getInterfaceCatalog(locale).features;
+  const editorialLabels = {
+    all: labels[0],
+    collection: copy.wordProgress.goals.personal,
+    editorial: copy.trainingCollections.catalog.title,
+    dictionary: labels[1],
+    shared: localizedField("sourcePicker", "shared")[locale],
+    label: labelCopy.labels,
+  };
+  const filters = hasEditorial ? (
+    <div className={s.collectionFilters}>
+      <SegmentedControl standard label={localizedField("sourcePicker", "type")[locale]}>
+        {editorialKinds.filter(value => value !== "label" || showLabels).map(value => {
+          const Icon = sourceIcons[value];
+          const label = editorialLabels[value];
+          return (
+            <BuilderChoice key={value} active={selectedKind === value} disabled={controlsDisabled}
+              className={s.collectionChoice} aria-label={label} title={label} onClick={() => {
+                if (selectedKind === value) return;
+                setSelectedKind(value);
+                if (listRef.current) listRef.current.scrollTop = 0;
+              }}>
+              <Icon size={15} aria-hidden="true" />
+              <span className={s.collectionChoiceLabel}>{label}</span>
+            </BuilderChoice>
+          );
+        })}
+      </SegmentedControl>
+    </div>
+  ) : <SourceTypeControl locale={locale} value={kind} onChange={setSelectedKind} disabled={controlsDisabled} showLabels={showLabels}/>;
   const content = (
     <div data-onboarding="source-picker" className={s.source}>
       <div
@@ -192,8 +264,11 @@ export function TrainingSourcePicker({
         {!loading&&showCollections&&remote.active&&remote.status==='error'&&<button type="button" onClick={()=>void remote.retry()}>{localizedField("sourcePicker", "retry")[locale]}</button>}
         {!loading && scoped && eligibility.keys === null && <button type="button" onClick={eligibility.retry}>{labelCopy.retry}</button>}
         {!loading&&ownLabelError&&<button type="button" onClick={()=>void ownLabels.refresh()}>{labelCopy.retry}</button>}
-        {!loading&&sharedLabels.status==='error'&&<button type="button" onClick={()=>void sharedLabels.refresh()}>{labelCopy.retry}</button>}
+        {!loading&&sharedLabelError&&<button type="button" onClick={()=>void sharedLabels.refresh()}>{labelCopy.retry}</button>}
         {displayedRows.map((x) => {
+          const typeLabel = x.kind === "label" ? labelCopy.labels
+            : editorial.has(x.value) ? editorialLabel
+            : localizedField("sourcePicker", x.kind === "dictionary" ? "dictionarySingular" : x.ownership === "received" ? "sharedSingular" : "collectionSingular")[locale];
           const active = x.kind==='label' ? displayedDraft.librarySelection?.labelId===x.value :
             !displayedDraft.librarySelection?.labelId && (x.kind==='dictionary'
               ? displayedDraft.materialMode==="all-dictionaries" ||
@@ -205,7 +280,7 @@ export function TrainingSourcePicker({
               type="button"
               data-onboarding="source-option" data-source-value={x.value}
               key={x.kind + ":" + x.value}
-              aria-label={x.label}
+              aria-label={hasEditorial ? `${x.label}, ${typeLabel}` : x.label}
               aria-pressed={Boolean(active)}
               onClick={() => {
                 if(remote.active&&'server'in x&&x.server){const row=remote.page.collections.find(row=>'user:'+row.id===x.value);if(row)remote.scope?.onTrainingResolved?.([row.id],[row]);}
@@ -226,21 +301,21 @@ export function TrainingSourcePicker({
                 });
               }}
             >
-              {x.kind==="dictionary"?<BookOpen size={14}/>:x.kind==="label"?<Folder size={14}/>:x.ownership==="received"?<Share2 size={14}/>:<Layers size={14}/>}
-              <span>{x.label}</span>
-              <span className={s.sourceMeta}><Check size={14} className={active ? s.checkVisible : s.checkHidden} aria-hidden="true"/><small>{x.kind==="label"?labelCopy.labels:localizedField("sourcePicker", x.kind === "dictionary" ? "dictionarySingular" : x.ownership === "received" ? "sharedSingular" : "collectionSingular")[locale]}</small></span>
+              {!hasEditorial && (x.kind==="dictionary"?<BookOpen size={14}/>:x.kind==="label"?<Folder size={14}/>:x.ownership==="received"?<Share2 size={14}/>:<Layers size={14}/>)}
+              <span className={hasEditorial ? s.collectionName : undefined}>{x.label}</span>
+              <span className={s.sourceMeta}><Check size={14} className={active ? s.checkVisible : s.checkHidden} aria-hidden="true"/><small>{typeLabel}</small></span>
             </button>
           );
         })}
         {!loading&&showCollections&&remote.active&&remote.page.nextCursor&&<button type="button" disabled={remote.more} onClick={()=>void remote.loadMore()}>{localizedField("sourcePicker", "more")[locale]}</button>}
-        {!loading && (!scoped || eligibility.keys) && !visible.length && !labelLoading && !ownLabelError && sharedLabels.status!=='error' && !(showCollections&&remote.active&&(remote.status==='loading'||remote.status==='error'||remote.page.nextCursor)) && <p className={s.empty}>{labels[4]}</p>}
+        {!loading && (!scoped || eligibility.keys) && !visible.length && !labelLoading && !ownLabelError && !sharedLabelError && !(showCollections&&remote.active&&(remote.status==='loading'||remote.status==='error'||remote.page.nextCursor)) && <p className={s.empty}>{labels[4]}</p>}
       </div>
       {retained && retained.rows.length > 0 && <DelayedReadNotice><p role="status" className={s.loadingNotice}>{loadingMessage}</p></DelayedReadNotice>}
       {edges.bottom&&<button type="button" className={`${s.edge} ${s.edgeBottom}`} aria-label={scrollLabel[1]} onClick={()=>listRef.current?.scrollBy({top:180,behavior:"smooth"})}><ChevronDown size={14}/></button>}
       </div>
     </div>
   );
-  const toolbar=<div className={s.source_toolbar}>{searchAction}{filters}</div>;
+  const toolbar=<div className={`${s.source_toolbar} ${hasEditorial ? s.collectionToolbar : ""}`}>{searchAction}{filters}</div>;
   return renderSection ? renderSection({ toolbar, content, summary }) : (
     <>
       {toolbar}

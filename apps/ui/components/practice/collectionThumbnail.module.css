@@ -1,0 +1,4 @@
+.monochrome {
+  filter: grayscale(1) sepia(.34) hue-rotate(218deg) saturate(1.6);
+  opacity: .88;
+}
