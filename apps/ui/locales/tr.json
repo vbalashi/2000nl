@@ -1597,7 +1597,7 @@
       "error": "Kaydedilemedi. Önceki ayarlarınız geçerli.",
       "help": {
         "audioSwipe": "Kelimeyi duymak için kartın herhangi bir yüzünde, kaydırılamayan bir alanda yukarı doğru kaydırın.",
-        "animation": "Cevap açılırken kart kısa bir hareket yapar. Cevabın anında görünmesi için bunu kapatın.",
+        "animation": "Düğmeler basıldığında hareket eder. Cevap ve sonraki kart yumuşak bir geçişle görünür.",
         "gradeSwipe": "Cevabı değerlendirmek için sola veya sağa kaydırın.",
         "translationSwipe": "Çeviriyi göstermek veya gizlemek için cevabı açık kartta, kaydırılamayan bir alanda aşağı doğru kaydırın.",
         "syllableDoubleTap": "Hece ayrımlarını göstermek veya gizlemek için madde başına çift dokunun veya çift tıklayın."

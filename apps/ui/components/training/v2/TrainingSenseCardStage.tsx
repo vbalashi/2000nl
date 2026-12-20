@@ -217,7 +217,7 @@ export function TrainingSenseCardStage({
   const reviewShortcuts = Object.fromEntries(reviewCapabilities.map(capability => [
     ratingHotkeys[reviewRating[capability.reviewResult]], () => onAction(capability),
   ]));
-  useTrainingCardShortcuts(stageRef, busy ? {} : {
+  const pressFeedback = useTrainingCardShortcuts(stageRef, busy ? {} : {
     ...(answerVisible && !learnCapability && !(model.isKnown && model.undoKnownCapability) ? reviewShortcuts : {}),
     ...(!moving && {
       answer: !answerVisible ? revealWithShortcut : undefined,
@@ -232,6 +232,7 @@ export function TrainingSenseCardStage({
   return (
     <section
       ref={stageRef}
+      {...pressFeedback}
       data-training-shortcut-card
       tabIndex={-1}
       aria-label={t("senseCard.training.cardChanged")}
@@ -570,6 +571,7 @@ function AnswerDock({
         <button
           data-onboarding="learn" ref={primaryActionRef} data-training-answer-action data-training-learn-action
           type="button"
+          data-training-press="learn"
           aria-keyshortcuts={learnShortcut.aria}
           disabled={busy}
           onClick={() => onAction(model.learnCapability!)}

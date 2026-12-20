@@ -1597,7 +1597,7 @@
       "error": "No se pudo guardar. Se mantienen los ajustes anteriores.",
       "help": {
         "audioSwipe": "Desliza hacia arriba en una zona sin desplazamiento, en cualquiera de las caras de la tarjeta, para oír la palabra.",
-        "animation": "Un pequeño desplazamiento al mostrar la respuesta. Desactívalo para que el cambio sea instantáneo.",
+        "animation": "Los botones se animan al pulsarlos. La respuesta y la siguiente tarjeta aparecen suavemente.",
         "gradeSwipe": "Desliza a la izquierda o a la derecha para valorar la respuesta.",
         "translationSwipe": "En la tarjeta con la respuesta, desliza hacia abajo en una zona sin desplazamiento para mostrar u ocultar la traducción.",
         "syllableDoubleTap": "Toca dos veces o haz doble clic en la palabra para mostrar u ocultar la separación en sílabas."

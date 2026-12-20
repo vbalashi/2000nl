@@ -1597,7 +1597,7 @@
       "error": "Could not save. Your previous settings are still active.",
       "help": {
         "audioSwipe": "Swipe up in a non-scrolling area of either side of the card to hear the word.",
-        "animation": "A short shift when revealing the answer. Turn off for an instant change.",
+        "animation": "Animates button presses, revealing the answer and moving to the next card.",
         "gradeSwipe": "Swipe left or right to rate the answer.",
         "translationSwipe": "Swipe down in a non-scrolling area of the revealed card to show or hide translation.",
         "syllableDoubleTap": "Double-tap or double-click the headword to show or hide syllable breaks."

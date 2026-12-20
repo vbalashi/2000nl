@@ -1597,7 +1597,7 @@
       "error": "Impossible d’enregistrer. Vos réglages précédents sont toujours actifs.",
       "help": {
         "audioSwipe": "Balayez vers le haut dans une zone fixe de la carte pour écouter le mot, au recto comme au verso.",
-        "animation": "Bref déplacement à l’affichage de la réponse. Désactivez-le pour afficher la réponse immédiatement.",
+        "animation": "Les boutons s’animent quand vous appuyez dessus. La réponse et la carte suivante apparaissent en douceur.",
         "gradeSwipe": "Balayez vers la gauche ou la droite pour évaluer la réponse.",
         "translationSwipe": "Balayez vers le bas dans une zone fixe de la carte retournée pour afficher ou masquer la traduction.",
         "syllableDoubleTap": "Touchez ou cliquez deux fois sur le mot vedette pour afficher ou masquer les séparations entre les syllabes."

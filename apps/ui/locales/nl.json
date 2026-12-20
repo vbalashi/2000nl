@@ -1597,7 +1597,7 @@
       "error": "Opslaan is niet gelukt. Je vorige instellingen blijven actief.",
       "help": {
         "audioSwipe": "Veeg kort omhoog op een niet-scrollbaar deel van beide kaartzijden om het woord te horen.",
-        "animation": "Een korte verschuiving bij het tonen van het antwoord. Uitgeschakeld verschijnt het antwoord meteen.",
+        "animation": "Knoppen bewegen als je erop drukt. Het antwoord en de volgende kaart verschijnen geleidelijk.",
         "gradeSwipe": "Veeg naar links of rechts om het antwoord te beoordelen.",
         "translationSwipe": "Veeg omlaag op een niet-scrollbaar deel van de geopende kaart om de vertaling te tonen of te verbergen.",
         "syllableDoubleTap": "Dubbeltik of dubbelklik op het trefwoord om de lettergreepverdeling te tonen of te verbergen."

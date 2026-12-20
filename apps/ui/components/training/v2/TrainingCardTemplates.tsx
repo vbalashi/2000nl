@@ -511,6 +511,7 @@ export function TrainingCardFaceControls({
           <button
             type="button"
             aria-label={hintLabel}
+            data-training-press="hint"
             aria-keyshortcuts={hint.aria}
             disabled={busy}
             onClick={onToggleHint}
@@ -524,6 +525,7 @@ export function TrainingCardFaceControls({
         data-onboarding="reveal" ref={showAnswerRef}
         type="button"
         aria-label={showAnswerLabel}
+        data-training-press="answer"
         aria-keyshortcuts={answer.aria}
         disabled={busy}
         onClick={onShowAnswer}
@@ -637,6 +639,7 @@ export function TrainingCardIconButton({
     <button data-onboarding={tour}
       type="button"
       aria-label={label}
+      data-training-press={shortcut}
       aria-keyshortcuts={!disabled ? key.aria : undefined}
       aria-pressed={active}
       aria-busy={pending || undefined}
