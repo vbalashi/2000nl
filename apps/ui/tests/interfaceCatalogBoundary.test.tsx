@@ -7,8 +7,8 @@ const initialization=vi.hoisted(()=>({initialize:vi.fn()}));
 vi.mock('@/lib/i18n/clientSnapshot',()=>({initializeInterfaceSnapshot:initialization.initialize}));
 import {InterfaceCatalogBoundary} from '@/components/system/InterfaceCatalogBoundary';
 import Page from '@/app/page';
-test('SSR retains the existing startup shell while runtime language data is unresolved',()=>{
- const html=renderToString(<Page/>);expect(html).toContain('training-bootstrap-shell');expect(html).toContain('aria-label="Preparing training"');
+test('SSR retains the existing startup shell while runtime language data is unresolved',async()=>{
+ const html=renderToString(await Page());expect(html).toContain('training-bootstrap-shell');expect(html).toContain('aria-label="Preparing training"');
 });
 test('preference readers mount only after the snapshot is ready and stay mounted across parent renders',async()=>{
  initialization.initialize.mockReturnValue(new Promise<void>(resolve=>{ready=resolve;}));
