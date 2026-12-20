@@ -1,0 +1,200 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { beforeEach, expect, it, vi } from "vitest";
+import type { AppDestination, ProgressLocation } from "@/components/navigation/appDestination";
+import { ProgressMap, type MapControl } from "@/components/words/ProgressMap";
+import type { WordPage } from "@/components/words/types";
+import { useWordProgress } from "@/components/words/useWordProgress";
+import { useRetainedAccountRead, type AccountReadState } from "@/lib/training/activity/useRetainedAccountRead";
+import { useTrainingAvailability } from "@/lib/training/availability/useTrainingAvailability";
+
+vi.mock("@/lib/i18n/useInterfaceLanguage", () => ({ useInterfaceLanguage: () => "ru" }));
+
+vi.mock("@/lib/training/activity/useRetainedAccountRead", () => ({ useRetainedAccountRead: vi.fn() }));
+vi.mock("@/lib/training/availability/useTrainingAvailability", () => ({ useTrainingAvailability: vi.fn() }));
+
+const goal = { key: "all", section: "По программе", label: "Все подборки", known: 0, total: 2 };
+const topics = ["Werk", "Thuis"].map(title => ({ title, id:title, personal:false, known:0, total:1 }));
+const page: WordPage = { goal, goals:[goal], topics, points:[], version:"v1", topic:topics[0] };
+const control = (): MapControl => ({
+  location: { view:"words", goal:goal.key, topic:topics[0].id },
+  confirmGoal:vi.fn(), saveGoal:vi.fn(), navigate:vi.fn(), onLaunch:vi.fn(), blocked:false,
+});
+const map = (props: MapControl) => <ProgressMap control={props} language="nl" owner="owner" tabs={null} />;
+const button = (name: string) => screen.getByRole("button", { name });
+const ready = (value: WordPage) => vi.mocked(useRetainedAccountRead).mockReturnValue({
+  status:"ready", value, refreshing:false, refreshFailed:false,
+});
+
+beforeEach(() => {
+  ready(page);
+  vi.mocked(useTrainingAvailability).mockReturnValue({status:"loading", reload:vi.fn()});
+});
+
+it("keeps the previous map inert while a new topic loads", () => {
+  const props = control();
+  ready({...page, topic:undefined});
+  const view = render(map({...props, location:{view:"words", goal:goal.key}}));
+  const row = screen.getByRole("button", {name:/Werk/});
+  vi.mocked(useRetainedAccountRead).mockReturnValue({status:"loading"});
+  view.rerender(map(props));
+  expect(row.closest<HTMLElement>("[data-detail]")?.inert).toBe(true);
+  expect(screen.getByText("Загружаем карту…")).toBeInTheDocument();
+  ready(page);
+  view.rerender(map(props));
+  expect(screen.getByRole("heading", {name:"Werk"})).toHaveFocus();
+});
+
+it("allows authoritative start while counts load and keeps a late failure out of the next topic", async () => {
+  const props = control();
+  let resolve!: (value:"failed") => void;
+  props.onLaunch = vi.fn(() => new Promise<"failed">(done => { resolve = done; }));
+  const view = render(map(props));
+  fireEvent.click(button("Тренироваться по теме"));
+  expect(button("Запускаем…")).toBeDisabled();
+  expect(props.onLaunch).toHaveBeenCalledOnce();
+  ready({...page, topic:topics[1]});
+  view.rerender(map({...props, location:{...props.location, topic:topics[1].id}}));
+  await act(async () => { resolve("failed"); });
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(button("Тренироваться по теме")).toBeEnabled();
+});
+
+it("retries card preparation on the paused run without starting a replacement", async () => {
+  const props = control();
+  const retryCard = vi.fn();
+  const paused = { name:"Werk", completed:0, total:5 };
+  const view = render(map({...props, paused:{...paused, retryCard}}));
+  await act(async () => { fireEvent.click(button("Повторить подготовку карточки")); });
+  expect(retryCard).toHaveBeenCalledOnce();
+  expect(props.onLaunch).not.toHaveBeenCalled();
+  view.rerender(map({...props, paused}));
+  expect(button("Продолжить тренировку")).toBeEnabled();
+});
+
+it("keeps an explicit retry after a transient failure and removes start on an empty plan", async () => {
+  const props = control();
+  vi.mocked(props.onLaunch).mockResolvedValueOnce("failed").mockResolvedValueOnce("empty");
+  render(map(props));
+  await act(async () => { fireEvent.click(button("Тренироваться по теме")); });
+  expect(screen.getByRole("alert")).toBeVisible();
+  await act(async () => { fireEvent.click(button("Тренироваться по теме")); });
+  expect(screen.getByText("Сейчас нет доступных карточек.")).toBeVisible();
+  expect(screen.queryByRole("button", {name:"Тренироваться по теме"})).toBeNull();
+});
+
+it("can return to the last successful goal after an error without displaying stale counts", () => {
+  const props = control();
+  ready({...page, topic:undefined});
+  const view = render(map({...props, location:{view:"words", goal:goal.key}}));
+  vi.mocked(useRetainedAccountRead).mockReturnValue({status:"error"});
+  view.rerender(map({...props, location:{view:"words", goal:"knm"}}));
+  expect(screen.queryByText("Werk")).toBeNull();
+  fireEvent.click(button("К предыдущей цели"));
+  expect(props.navigate).toHaveBeenCalledWith({view:"words", goal:goal.key}, "replace");
+  expect(props.saveGoal).not.toHaveBeenCalled();
+});
+
+it("offers the linked goal as an explicit choice without asking for a new history entry", () => {
+  const props = control();
+  ready({...page, topic:undefined});
+  render(map({...props, goal:"knm", location:{view:"words", goal:goal.key}}));
+  fireEvent.click(button("Цель: Все подборки"));
+  fireEvent.click(screen.getByRole("menuitemradio", {name:/Все подборки/, checked:true}));
+  expect(props.saveGoal).toHaveBeenCalledExactlyOnceWith(goal.key);
+  expect(props.navigate).not.toHaveBeenCalled();
+});
+
+const knm = { ...goal, key: "knm", label: "Лексика KNM", total: 391 };
+const c1 = { ...goal, key: "uC1", label: "До C1", total: 594 };
+const preferenceKey = "2000nl:words:owner:nl:goal";
+
+function mapRead(selected: typeof goal): AccountReadState<WordPage> {
+  return {
+    status:"ready", value:{...page, goal:selected, goals:[knm, c1], topic:undefined}, refreshing:false, refreshFailed:false,
+  };
+}
+
+function GoalFlow({ initial = knm.key }: { initial?: string }) {
+  const [destination, setDestination] = useState<AppDestination>("statistics");
+  const [progress, setProgress] = useState<ProgressLocation>({view:"words", goal:initial});
+  const words = useWordProgress({
+    enabled:true, owner:"owner", language:"nl", destination, progress, lists:[],
+    onNavigate(next, location) {
+      if (location) setProgress(location);
+      setDestination(next);
+    },
+    inSession:false, finished:false, paused:undefined, blocked:false, launch:async () => "failed", exit() {},
+  });
+  return <>
+    <button onClick={() => words.navigate("training")}>Тренировка</button>
+    {destination === "statistics" ? map(words.map!) : words.glimpse}
+  </>;
+}
+
+function selectC1(current: string) {
+  fireEvent.click(button(`Цель: ${current}`));
+  fireEvent.click(screen.getByRole("menuitemradio", {name:/До C1/}));
+}
+
+it("keeps KNM on the training screen when switching to C1 fails and the learner returns", () => {
+  window.localStorage.setItem(preferenceKey, knm.key);
+  vi.mocked(useRetainedAccountRead).mockImplementation(path =>
+    path.includes("goal=uC1") ? {status:"error"} : mapRead(knm));
+  render(<GoalFlow />);
+
+  selectC1(knm.label);
+  expect(screen.getByText("Не удалось обновить прогресс.")).toBeVisible();
+  expect(window.localStorage.getItem(preferenceKey)).toBe(knm.key);
+  fireEvent.click(button("К предыдущей цели"));
+  expect(button("Цель: Лексика KNM")).toBeVisible();
+  fireEvent.click(button("Тренировка"));
+  expect(screen.getByText("Цель · Лексика KNM")).toBeVisible();
+});
+
+it("saves a new explicit choice after its successful map read", () => {
+  window.localStorage.setItem(preferenceKey, knm.key);
+  let c1Response: AccountReadState<WordPage> = {status:"loading"};
+  vi.mocked(useRetainedAccountRead).mockImplementation(path =>
+    path.includes("goal=uC1") ? c1Response : mapRead(knm));
+  const view = render(<GoalFlow />);
+
+  selectC1(knm.label);
+  expect(window.localStorage.getItem(preferenceKey)).toBe(knm.key);
+  c1Response = mapRead(c1);
+  view.rerender(<GoalFlow />);
+  expect(button("Цель: До C1")).toBeVisible();
+  expect(window.localStorage.getItem(preferenceKey)).toBe(c1.key);
+  fireEvent.click(button("Тренировка"));
+  expect(screen.getByText("Цель · До C1")).toBeVisible();
+});
+
+it("does not save the goal from a direct link after a successful retry", () => {
+  window.localStorage.setItem(preferenceKey, knm.key);
+  let c1Response: AccountReadState<WordPage> = {status:"error"};
+  vi.mocked(useRetainedAccountRead).mockImplementation(path =>
+    path.includes("goal=uC1") ? c1Response : mapRead(knm));
+  render(<GoalFlow initial={c1.key} />);
+
+  expect(screen.getByText("Не удалось обновить прогресс.")).toBeVisible();
+  expect(window.localStorage.getItem(preferenceKey)).toBe(knm.key);
+  c1Response = mapRead(c1);
+  fireEvent.click(button("Повторить"));
+  expect(button("Цель: До C1")).toBeVisible();
+  expect(window.localStorage.getItem(preferenceKey)).toBe(knm.key);
+});
+
+it("never keeps the previous topic during an account or language switch", () => {
+  const props = control();
+  const view = render(map(props));
+  expect(screen.getByRole("heading", { name: "Werk" })).toBeVisible();
+  vi.mocked(useRetainedAccountRead).mockReturnValue({status:"loading"});
+  view.rerender(<ProgressMap control={props} language="nl" owner="other" tabs={null} />);
+  expect(screen.queryByText("Werk")).toBeNull();
+  expect(screen.getByText("Загружаем карту…")).toHaveClass("sr-only");
+  ready(page);
+  view.rerender(map(props));
+  vi.mocked(useRetainedAccountRead).mockReturnValue({status:"loading"});
+  view.rerender(<ProgressMap control={props} language="de" owner="owner" tabs={null} />);
+  expect(screen.queryByText("Werk")).toBeNull();
+});

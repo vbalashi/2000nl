@@ -1,0 +1,58 @@
+export type DirectionState = 0 | 1 | 2 | 3;
+export type WordPoint = { id: string; direct: DirectionState; reverse: DirectionState };
+export type WordEntry = WordPoint & {
+  word: string;
+  definition: string;
+  topics: Pick<WordTopic, "id" | "title" | "thumbnail">[];
+  collections?: string[];
+  hasIllustration?: boolean;
+  illustration?: string;
+};
+type RecallDirection = "direct" | "reverse";
+export type WordHistoryEvent =
+  | { at: string; direction?: undefined; grade?: undefined }
+  | { at: string; direction: RecallDirection; grade?: 1 | 2 | 3 | 4 };
+export type WordHistory = {
+  id: string;
+  events: WordHistoryEvent[];
+  more: boolean;
+  next: Partial<Record<RecallDirection, string>>;
+};
+export type WordGoal = { key: string; label: string; section: string; known: number; total: number };
+export type WordLevel = { key: string; label: string; known: number; total: number; topicIds: string[] };
+export type WordTopic = { id: string; title: string; subtitle?: string; thumbnail?: string; personal: boolean; known: number; total: number };
+export type WordSummary = { goal: WordGoal; version: string };
+export type WordPage = WordSummary & {
+  goals: WordGoal[];
+  topics: WordTopic[];
+  points: WordPoint[];
+  levels?: WordLevel[];
+  topic?: WordTopic;
+  entries?: WordEntry[];
+  contour?: number[][];
+};
+export type WordMapProps = {
+  language: string;
+  tabs?: React.ReactNode;
+  selectedEntry?: string;
+  onEntry?: (id: string | null) => void;
+  page: WordPage;
+  savedGoalKey?: string;
+  onGoal: (key: string) => void;
+  onTopic: (id: string | null) => void;
+  onLaunch: () => void;
+  onFindWords?: () => void;
+  paused?: { name: string; completed: number; total: number | null; retryCard?: () => Promise<unknown> | void };
+  loading?: boolean;
+  launching?: boolean;
+  launchError?: string;
+  disabled?: boolean;
+  notice?: string;
+  loadHistory: (id: string, signal: AbortSignal) => Promise<WordHistory>;
+  loadEntry: (id: string, signal?: AbortSignal) => Promise<WordEntry>;
+};
+export type WordGlimpseProps = { goal: WordGoal; onOpen: () => void };
+
+export function isKnownMeaning(point: WordPoint) {
+  return point.direct >= 2 && point.reverse >= 2;
+}
