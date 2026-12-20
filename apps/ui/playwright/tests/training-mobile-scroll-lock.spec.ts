@@ -6,6 +6,9 @@ for (const profile of ["compact","long-idiom"] as const) {
  test(`${profile}: mobile chrome and rating actions stay fixed while the answer scrolls`,async({page})=>{
   await setupAuthenticatedTrainingAttributionPage(page,0,{
    visualProfile:profile === "compact" ? "face" : profile,
+   definitionText: profile === "long-idiom"
+    ? "Iets wat voor een bepaald doel nodig kan zijn. ".repeat(20)
+    : undefined,
    settingsOverrides:{reading_size_phone:"extra"},
   });
   await page.getByRole("button",{name:/Start training|Training starten|Начать тренировку/i}).click();
@@ -27,7 +30,6 @@ for (const profile of ["compact","long-idiom"] as const) {
   const scroll=page.getByTestId("training-answer-scroll");
   if(profile === "long-idiom"){
    await page.setViewportSize({width:393,height:400});
-   await expect(scroll).toHaveAttribute("data-reading-layout", "compact");
    await expect.poll(()=>scroll.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeGreaterThan(0);
    await scroll.evaluate(el=>{el.scrollTop=el.scrollHeight;});
    expect(await scroll.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);

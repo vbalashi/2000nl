@@ -61,7 +61,7 @@ test("captures the approved Training face and answer at the authoritative viewpo
     })
     .click();
   await page
-    .getByRole("button", { name: /Vertalen|Перевести|Translate/i })
+    .getByRole("button", { name: /^(?:Definitie|Определение|Definition) · en$/i })
     .click();
   await expect(
     page.getByText("a piece of furniture that seats several people"),
@@ -151,7 +151,7 @@ for (const profile of [
           await page.getByRole("button", { name: /Antwoord tonen|Показать ответ|Show answer/i }).click();
         }
         if (state === "answer") {
-          await page.getByRole("button", { name: /Vertalen|Перевести|Translate/i }).click();
+          await page.getByRole("button", { name: /^(?:Definitie|Определение|Definition) · en$/i }).click();
         }
         const cardBox = await page.getByTestId("training-sense-card-shell").boundingBox();
         expect(cardBox).not.toBeNull();
@@ -190,10 +190,13 @@ test("captures the approved long-idiom answer", async ({ browser }) => {
       name: /Antwoord tonen|Показать ответ|Show answer/i,
     })
     .click();
-  await expect(page.getByTestId("training-answer-scroll").getByText("iets nodig hebben")).toBeVisible();
+  await expect(page.getByTestId("training-answer-scroll").getByText("vereist of gewenst voor een bepaald doel")).toBeVisible();
   await page.screenshot({
     path: resolve(artifactDirectory, "training-long-idiom-402x874.png"),
   });
+  const details = /Word details|Woorddetails|Сведения о слове/i;
+  await page.getByTestId("training-sense-card-stage").getByRole("button", { name: details }).click();
+  await expect(page.getByRole("dialog", { name: details }).getByText("iets nodig hebben")).toBeVisible();
   await page.close();
 });
 

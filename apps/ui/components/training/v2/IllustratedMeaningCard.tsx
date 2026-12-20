@@ -4,6 +4,8 @@ import { Lightbulb } from "lucide-react";
 import article from "@/components/practice/article/articleContent.module.css";
 import { ArticleContentNode, ArticleMeaningDetails } from "@/components/practice/article/ArticleContent";
 import { ProductionArticleReading } from "@/components/practice/article/ProductionArticleReading";
+import { ArticleSenseRelations } from "@/components/practice/article/ArticleWordDetails";
+import { lexicalRelationDetail } from "@/components/practice/article/wordDetailsPresentation";
 import { SegmentedControl } from "@/components/practice/ui/SegmentedControl";
 import { useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
 import type { IllustrationScene } from "../../../../../packages/shared/types/platformV2";
@@ -95,7 +97,7 @@ export function IllustratedMeaningCard({
       data-motion={preferences.animation ? "enabled" : undefined}
       data-answer={answerVisible}
       data-direction={reverse ? "reverse" : "direct"}
-      onKeyDown={event => { if (event.key === " ") event.stopPropagation(); }}>
+      onKeyDown={event => { if (event.key === " " && event.target === event.currentTarget) event.stopPropagation(); }}>
       <div ref={headingRef} className={styles.heading}>
         <TrainingCardAnswerHeader
           model={model}
@@ -151,6 +153,8 @@ export function IllustratedMeaningCard({
           <ArticleMeaningDetails definition={prompt?.kind === "definition" ? {...prompt, children: prompt.children.filter(node => node !== example)} : null}
             details={[...model.definitions, ...model.examples].filter(node => node !== prompt && (reverse || node !== example))}
             noteMaterial={model.noteMaterial} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} {...translation}/>
+          <ArticleSenseRelations relation={lexicalRelationDetail(model.wordDetails, translationLanguage)}
+            interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} {...translation}/>
           <ArticleLexicalDetails wordDetails={model.wordDetails} headword={model.plainHeadword ?? model.headword}
             meaning={prompt?.text} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage}
             onFollowRelation={onFollowLexicalRelation}/>

@@ -169,7 +169,7 @@ export function TrainingSenseCardStage({
     if (translationVisible) setTranslationChoice(false);
     else showTranslation();
   }, [busy, moving, showTranslation, translationVisible]);
-  const translationAvailable = meaningCard
+  const translationAvailable = meaningCard && onOpenDetails
     ? Boolean(model.entryTranslation || example?.translation || translationActionAvailable || additionalLanguage)
     : hasDisplayTranslation || translationActionAvailable || Boolean(additionalLanguage);
   useCardVerticalSwipe({ root: stageRef, audioEnabled: !reverseFace && !busy && !moving && Boolean(model.audioCapability && onPlayAudio), onPlayAudio, enabled: answerVisible && !busy && !moving && translationAvailable, onToggle: toggleTranslation });

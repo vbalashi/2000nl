@@ -113,11 +113,10 @@ for (const viewport of [
   await page.setViewportSize({width:viewport.width,height:viewport.height});
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await startFixture(page, "long-idiom", "dots",
-    "Vereist of gewenst voor een bepaald doel. Iets is nodig als je het moet gebruiken om verder te kunnen. " +
-    "Hoeveel tijd, materiaal of hulp nodig is, hangt af van de taak en de omstandigheden.");
+    ("Vereist of gewenst voor een bepaald doel. Iets is nodig als je het moet gebruiken om verder te kunnen. " +
+    "Hoeveel tijd, materiaal of hulp nodig is, hangt af van de taak en de omstandigheden. ").repeat(8));
   const stage = page.getByTestId("training-sense-card-stage");
   await stage.getByRole("button", { name: "Antwoord tonen" }).click();
-  await stage.getByRole("button", { name: "Vertalen", exact: true }).click();
   const word = stage.getByTestId("sense-card-headword-lockup");
   const dock = stage.getByTestId("training-sense-card-dock");
   const scroll = stage.getByTestId("training-answer-scroll");
@@ -128,8 +127,13 @@ for (const viewport of [
   await scrollMore.click();
   await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBeGreaterThan(10);
   const wordAfter = await word.boundingBox();
-  if (viewport.wordPinned) expect(wordAfter).toEqual(wordBefore);
-  else expect(wordAfter!.y).toBeLessThan(wordBefore!.y);
+  if (viewport.wordPinned) {
+    await expect(word).toBeInViewport({ ratio: 1 });
+    const firstScroll = await scroll.evaluate(el => el.scrollTop);
+    await scrollMore.click();
+    await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBeGreaterThan(firstScroll + 10);
+    expect(await word.boundingBox()).toEqual(wordAfter);
+  } else expect(wordAfter!.y).toBeLessThan(wordBefore!.y);
   expect(await dock.boundingBox()).toEqual(dockBefore);
   await expect(dock).toBeInViewport({ratio:1});
   await expect(scroll).toHaveAttribute("data-scroll-top", "faded");
