@@ -1728,7 +1728,7 @@ function TrainingScreenContent({
       ? "error"
       : "pending";
   const trainingPilot = useTrainingPilotController({
-    enabled: true,
+    enabled: trainingTodaySetupEnabled,
     presentationActive: visibleDestination === "training",
     translationTargetLanguageCode: translationLang === "off" ? null : translationLang,
     interfaceLanguage: onboardingLang,
