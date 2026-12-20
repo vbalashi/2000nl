@@ -160,6 +160,23 @@ test("returns to the original topic when the completed session's score cannot be
   expect(props.onNavigate).toHaveBeenLastCalledWith("statistics", props.progress);
 });
 
+test("retains the original topic only when a restart supplies its session ID", async () => {
+  const props = options();
+  const active = renderHook(() => useWordProgress(props));
+  props.launch.mockImplementationOnce(async () => { active.result.current.onStart("session"); return "started"; });
+  await act(async () => { await active.result.current.map!.onLaunch(page); });
+  active.unmount();
+
+  const { result, rerender } = renderHook((sessionId: string) =>
+    useWordProgress({...props,destination:"training",inSession:true,finished:true,sessionId}), {initialProps:"session"});
+  result.current.onStart("retry", "session");
+  rerender("retry");
+  expect(result.current.fromTopic).toBe(true);
+  result.current.onStart("new-session", "session");
+  rerender("new-session");
+  expect(result.current.fromTopic).toBe(false);
+});
+
 test("late launch does not replace newer navigation", async () => {
   const props = options();
   const {result,rerender} = renderHook((destination: "statistics"|"library") =>

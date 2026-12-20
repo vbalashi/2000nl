@@ -72,14 +72,17 @@ export function useWordProgress(options: Options) {
   const current = useRef({scope, destination, progress});
   current.current = {scope, destination, progress};
   const requested = useRef<{scope:string; summary:WordSummary; topic:string}>();
-  function onStart(id: string) {
+  function onStart(id: string, resumeTopicFromSessionId?: string) {
     if (!enabled) return;
     const source = requested.current?.scope === scope ? requested.current : undefined;
-    const start = source?.summary ?? summary;
+    const target = source ? { goal: source.summary.goal.key, topic: source.topic }
+      : readRun(runKey, resumeTopicFromSessionId)?.target;
+    const latest = target?.goal && summary?.goal.key !== target.goal ? null : summary;
+    const start = source?.summary ?? latest;
     writeRun(runKey, {
       id,
       before: start ? {key:start.goal.key, known:start.goal.known, version:start.version} : undefined,
-      target: source && {goal:source.summary.goal.key, topic:source.topic},
+      target,
     });
   }
   const resultSummary = data.status === "ready" && !data.refreshing ? summary : null;
