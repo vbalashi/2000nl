@@ -7,6 +7,7 @@ export type WordEntry = WordPoint & {
   collections?: string[];
   hasIllustration?: boolean;
   illustration?: string;
+  illustrationCredit?: { sourceUrl: string };
 };
 type RecallDirection = "direct" | "reverse";
 export type WordHistoryEvent =

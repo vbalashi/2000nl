@@ -78,13 +78,24 @@ function MeaningSources({ topics, collections = [] }: WordEntry) {
   );
 }
 
-function Illustration({ src }: { src?: string }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) return null;
-  return <div className={s.illustration}>
-    {src ? <Image alt="" width={192} height={192} src={src} unoptimized onError={() => setFailed(true)} />
-      : <WaitingStars />}
-  </div>;
+function Illustration({ src, credit, changeNotice }: {
+  src?: string;
+  credit?: WordEntry["illustrationCredit"];
+  changeNotice: string;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string>();
+  if (src && src === failedSrc) return null;
+  return <figure className={s.illustration}>
+    <div className={s.illustrationFrame}>
+      {src ? <Image alt="" width={192} height={192} src={src} unoptimized onError={() => setFailedSrc(src)} />
+        : <WaitingStars />}
+    </div>
+    {src && credit && <figcaption className={s.illustrationCredit}>
+      <a href={credit.sourceUrl}>Word Atlas contributors（词光）</a>
+      {" · "}<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+      {" · "}{changeNotice}
+    </figcaption>}
+  </figure>;
 }
 
 function EntryDialog({ id, cached, loadEntry, loadHistory, close, closing, language }: {
@@ -137,7 +148,8 @@ function EntryDialog({ id, cached, loadEntry, loadHistory, close, closing, langu
       {entry && <>
         {entry.definition && <p lang={language}>{entry.definition}</p>}
         {(result?.illustration || (cached?.hasIllustration && result === undefined)) &&
-          <Illustration src={result?.illustration} />}
+          <Illustration src={result?.illustration} credit={result?.illustrationCredit}
+            changeNotice={copy.illustrationChanges} />}
         <dl>
           <div><dt>{copy.direct}</dt><dd>{copy.states[entry.direct]}</dd></div>
           <div><dt>{copy.reverse}</dt><dd>{copy.states[entry.reverse]}</dd></div>

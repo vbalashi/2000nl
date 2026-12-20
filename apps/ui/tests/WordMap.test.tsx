@@ -245,6 +245,23 @@ it("keeps a topic's text and progress when the optional illustration request fai
   expect(within(dialog).getByText("Закреплено")).toBeVisible();
 });
 
+it("shows the illustration's source, license and modifications while the image is available", async () => {
+  const illustration = "/api/training/word-progress/art?entry=one";
+  const sourceUrl = "https://example.com/word-atlas/one";
+  const loadEntry = vi.fn().mockResolvedValue({
+    ...entries[0], illustration, illustrationCredit: { sourceUrl },
+  });
+  render(<WordMap {...props()} page={page} selectedEntry={entries[0].id} onEntry={vi.fn()} loadEntry={loadEntry} />);
+  const dialog = within(await screen.findByRole("dialog", { name: entries[0].word }));
+  expect(dialog.getByRole("link", { name: "Word Atlas contributors（词光）" })).toHaveAttribute("href", sourceUrl);
+  expect(dialog.getByRole("link", { name: "CC BY 4.0" })).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/");
+  expect(dialog.getByText("Размер изменён, изображение перекодировано", { exact: false })).toBeVisible();
+
+  fireEvent.error(screen.getByAltText(""));
+  expect(dialog.queryByRole("link", { name: "CC BY 4.0" })).toBeNull();
+  expect(dialog.getByText(entries[0].definition)).toBeVisible();
+});
+
 it("uses the supplied contour, sharing corners and keeping only real meanings clickable", () => {
   const contour = [[8, 40, 50, 90, 92, 40, 8, 40], [50, 90, 50, 10]];
   const points = Array.from({ length: 32 }, (_, i) => ({ ...entries[0], id: String(i) }));
