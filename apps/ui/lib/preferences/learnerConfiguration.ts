@@ -1,19 +1,13 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { parseLearningLanguageChoices } from "@/lib/training/material/model";
 import { withPreferenceDeadline } from "./requestDeadline";
 
 export type LearningLanguageChoice = { code: string; paused: boolean };
-const QUESTION_REFRESH_MS = 30_000;
-const QUESTION_LEASE_MS = 60_000;
-
-const TrainingQuestionFeature = createContext(true);
-export const TrainingQuestionFeatureProvider = TrainingQuestionFeature.Provider;
-export const useTrainingQuestionFeature = () => useContext(TrainingQuestionFeature);
+const CONFIGURATION_REFRESH_MS = 30_000;
 
 type Snapshot = {
   userId: string;
-  trainingQuestionReminder: boolean;
   learningLanguageChoices: LearningLanguageChoice[] | null;
 };
 
@@ -24,7 +18,6 @@ export function useLearnerConfiguration(userId: string) {
   useEffect(() => {
     let active = true;
     let pending = false;
-    let lease: ReturnType<typeof setTimeout> | undefined;
 
     const refresh = async () => {
       if (pending) return;
@@ -32,31 +25,18 @@ export function useLearnerConfiguration(userId: string) {
       try {
         const { data, error } = await withPreferenceDeadline(signal =>
           supabase.rpc("read_learner_configuration_v1").abortSignal(signal));
-        if (error || typeof data?.trainingQuestionReminder !== "boolean") throw new Error("configuration_unavailable");
+        if (error || !data) throw new Error("configuration_unavailable");
         if (!active) return;
         const options = parseLearningLanguageChoices(data.learningLanguageChoices);
         if (data.learningLanguageChoices !== null && !options) throw new Error("invalid_learning_language_offer");
-        const trainingQuestionReminder = data.trainingQuestionReminder;
         setSnapshot(current => {
           const learningLanguageChoices = completedChoice.current === userId ? null : options;
-          if (current?.userId === userId && current.trainingQuestionReminder === trainingQuestionReminder &&
+          if (current?.userId === userId &&
               JSON.stringify(current.learningLanguageChoices) === JSON.stringify(learningLanguageChoices)) return current;
-          return { userId, trainingQuestionReminder, learningLanguageChoices };
+          return { userId, learningLanguageChoices };
         });
-        clearTimeout(lease);
-        if (trainingQuestionReminder) {
-          lease = setTimeout(() => {
-            setSnapshot(current => current?.userId === userId && current.trainingQuestionReminder
-              ? { ...current, trainingQuestionReminder: false } : current);
-          }, QUESTION_LEASE_MS);
-        }
       } catch {
-        if (active) setSnapshot(current => {
-          if (current?.userId === userId) {
-            return current.trainingQuestionReminder ? { ...current, trainingQuestionReminder: false } : current;
-          }
-          return null;
-        });
+        if (active) setSnapshot(current => current?.userId === userId ? current : null);
       } finally {
         pending = false;
       }
@@ -67,7 +47,7 @@ export function useLearnerConfiguration(userId: string) {
     };
     refreshChoice.current = refresh;
     void refresh();
-    const interval = setInterval(refreshVisible, QUESTION_REFRESH_MS);
+    const interval = setInterval(refreshVisible, CONFIGURATION_REFRESH_MS);
     window.addEventListener("focus", refreshVisible);
     window.addEventListener("online", refreshVisible);
     document.addEventListener("visibilitychange", refreshVisible);
@@ -75,7 +55,6 @@ export function useLearnerConfiguration(userId: string) {
       active = false;
       refreshChoice.current = undefined;
       clearInterval(interval);
-      clearTimeout(lease);
       window.removeEventListener("focus", refreshVisible);
       window.removeEventListener("online", refreshVisible);
       document.removeEventListener("visibilitychange", refreshVisible);
@@ -97,7 +76,6 @@ export function useLearnerConfiguration(userId: string) {
   const current = snapshot?.userId === userId ? snapshot : null;
   return {
     ready: current !== null,
-    trainingQuestionReminder: current?.trainingQuestionReminder ?? false,
     learningLanguageChoices: current?.learningLanguageChoices ?? null,
     retry: () => { void refreshChoice.current?.(); },
     confirmLanguages,

@@ -107,7 +107,7 @@ test("word training accepts Space and letters with a card button focused and sup
   await page.keyboard.press("ArrowUp");
   await expect.poll(() => audioPlays.evaluate(calls => calls.length)).toBe(initialPlays + 1);
 
-  await card.getByRole("button", { name: "Show hint", exact: true }).focus();
+  await card.getByRole("button", { name: "Show answer", exact: true }).focus();
   await page.keyboard.down("Space");
   await expect(card).toHaveAttribute("data-side", "answer");
   await expect(card).toBeFocused();
@@ -122,9 +122,9 @@ test("word training accepts Space and letters with a card button focused and sup
 
   const translation = card.getByTestId("training-answer-header-actions").getByRole("button", { name: "Translate", exact: true });
   await expect(translation).toBeEnabled();
-  await expect(translation).toHaveAttribute("aria-pressed", "false");
+  const wasTranslated = await translation.getAttribute("aria-pressed");
   await page.keyboard.press("ArrowDown");
-  await expect(translation).toHaveAttribute("aria-pressed", "true");
+  await expect(translation).toHaveAttribute("aria-pressed", wasTranslated === "true" ? "false" : "true");
   await page.keyboard.press("k");
   await expect.poll(() => actions).toEqual(["success"]);
   await expect(card).toHaveAttribute("data-side", "face");
@@ -283,12 +283,10 @@ test("account shortcuts persist on reload and update the overview and badges", a
 
   await page.keyboard.press("Shift+h");
   await expect(reveal.locator("kbd")).toHaveText(["Space", "→"]);
-  const hint = card.getByRole("button", { name: "Show hint", exact: true });
-  await expect(hint.locator("kbd")).toHaveCount(0);
-  await hint.hover();
-  await expect(card.getByRole("tooltip", { name: /Show hint\s+I/ })).toHaveCSS("opacity", "1");
+  await expect(card.getByRole("button", { name: "Show hint", exact: true })).toHaveCount(0);
   await page.keyboard.press("i");
-  await expect(card.getByRole("button", { name: "Hide hint", exact: true })).toBeVisible();
+  await expect(card).toHaveAttribute("data-side", "face");
+  await expect(card.getByRole("button", { name: "Hide hint", exact: true })).toHaveCount(0);
   await page.keyboard.press("ArrowRight");
   const good = card.getByRole("button", { name: "Good", exact: true });
   const goodFace = good.locator(":scope > span");

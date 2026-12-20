@@ -1606,16 +1606,7 @@
       "preview": "ቅድመ ትርኢት",
       "cards": "ካርድታት",
       "progressHelp": "ኣብ ልምምድ ዘለካ ምዕባለ የርኢ። «ፈትሊ» ቀጥታ፣ «ማዕበል» ከኣ ጥውይ ዝበለ መስመር ይኽተል። ክሳብ 30 ካርድታት ነፍሲ ወከፍ ነጥቢ ንሓደ ካርድ ይውክል። ካብ 30 ንላዕሊ፣ ክልቲኦም ቀጻሊ መስመርን ተንቀሳቓሲ መርኣያን ይጥቀሙ። እንተ ኣጥፊእካዮ ብዝሒ ካርድታት ጥራይ ይረአ።",
-      "countHelp": "ብዝሒ ዝተወድኡ ካርድታት ኣብ ጎድኒ መርኣያ ምዕባለ ይውስኽ። ብዝሒ ካርድታት ደረት እንተ ዘይብሉ ወይ መርኣያ ምዕባለ እንተ ጠፊኡ፣ እቲ ብዝሒ ኩሉ ግዜ ይረአ።",
-      "showQuestionOnAnswer": "ሕቶ ምስ መልሲ ኣርኢ",
-      "questionHelp": "መልሲ ምስ ኣርኣኻ፣ እንታይ ክትዝክር ተሓቲትካ ምንባርካ ንኽትፈልጥ ነቲ ናይ መጀመርታ ሕቶ የርኢ።",
-      "questionWordMeaning": "ሕቶ፣ ቃል → ትርጉም",
-      "questionMeaningWord": "ሕቶ፣ ትርጉም → ቃል",
-      "questionIdiomMeaning": "ሕቶ፣ ፍሉይ ኣበሃህላ → ትርጉም",
-      "questionMeaningIdiom": "ሕቶ፣ ትርጉም → ፍሉይ ኣበሃህላ",
-      "questionTranslation": "ሕቶ ትርጉም",
-      "questionPreviewWord": "de fiets",
-      "questionPreviewDefinition": "Een voertuig met twee wielen."
+      "countHelp": "ብዝሒ ዝተወድኡ ካርድታት ኣብ ጎድኒ መርኣያ ምዕባለ ይውስኽ። ብዝሒ ካርድታት ደረት እንተ ዘይብሉ ወይ መርኣያ ምዕባለ እንተ ጠፊኡ፣ እቲ ብዝሒ ኩሉ ግዜ ይረአ።"
     },
     "readingSettings": {
       "title": "ንባብ",

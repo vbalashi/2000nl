@@ -52,20 +52,11 @@ for (const fixture of ["short", "long-word", "long"]) {
     await page.goto(`/dev/sense-card-gate?prototype=reading&mode=${fixture === "long" ? "reverse" : "direct"}&fixture=${fixture}&clean=1`);
     await assertTestFontsReady(page);
     const region = page.getByTestId("training-face-scroll");
-    const prompt = region.getByTestId("training-main-prompt");
-    const before = await prompt.boundingBox();
-    const area = await region.boundingBox();
-    if (await region.evaluate(node => node.scrollHeight <= node.clientHeight + 1)) {
-      expect(Math.abs(before!.y + before!.height/2 - area!.y - area!.height/2)).toBeLessThan(2);
-    }
-    await page.getByRole("button", {name:"Hint tonen",exact:true}).click();
-    const hint = region.locator("aside");
-    await expect(hint).toBeVisible();
-    // Opening a hint must not resize or scroll the prompt, even when text overflows.
-    const after = await prompt.boundingBox();
-    expect(Math.abs(after!.y - before!.y)).toBeLessThan(1);
-    const hintBox = await hint.boundingBox();
-    expect(hintBox!.y).toBeGreaterThanOrEqual(after!.y + after!.height);
+    const prompt = region.getByTestId(fixture === "long" ? "reverse-prompt" : "sense-card-headword-lockup");
+    await expect(prompt).toBeVisible();
+    await expect(page.getByRole("button", {name:"Hint tonen",exact:true})).toHaveCount(0);
+    if (fixture !== "long") await expect(region.locator('[data-kind="definition"]').first().locator("xpath=ancestor::*[@aria-hidden][1]")).toHaveAttribute("aria-hidden", "true");
+    expect(await prompt.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
     await region.press("End");
     await expect.poll(() => region.evaluate(node => node.scrollHeight-node.clientHeight-node.scrollTop)).toBeLessThanOrEqual(1);
     expect(await page.locator("html").evaluate(node => node.scrollWidth)).toBe(320);

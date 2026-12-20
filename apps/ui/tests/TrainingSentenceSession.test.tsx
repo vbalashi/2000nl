@@ -113,8 +113,7 @@ test("sentence session reveals the selected translation, grades the same identit
   fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
   expect(screen.getByText(content.sentence.text)).toBeVisible();
   expect(presented).toHaveBeenLastCalledWith(expect.objectContaining({cardSide:"back", exercise:{prompt:"Переведённый пример.", answer:content.sentence.text}}));
-  expect(screen.getByTestId("training-question-reminder")).toHaveTextContent("Переведённый пример.");
-  const answerTranslation = screen.getAllByText("Переведённый пример.").find(element => element.dataset.contentTranslation === "true");
+  const answerTranslation = screen.getByText("Переведённый пример.");
   expect(answerTranslation).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Good" }));
   await waitFor(() => expect(performPlatformV2TranslationExerciseAction).toHaveBeenCalledWith(expect.objectContaining({ trainingSessionId: session.sessionId, candidate: expect.objectContaining({ targetId: candidate.targetId, family: "translation", direction: "recall" }), reviewResult: "success" })));

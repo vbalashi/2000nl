@@ -1606,16 +1606,7 @@
       "preview": "Vorschau",
       "cards": "Karten",
       "progressHelp": "Zeigt deinen Fortschritt in der Lerneinheit. „Faden“ verläuft gerade, „Welle“ geschwungen. Bei bis zu 30 Karten steht jeder Punkt für eine Karte. Bei mehr Karten haben beide eine durchgehende Linie mit beweglicher Markierung. „Aus“ zeigt nur die Kartenzahl an.",
-      "countHelp": "Zeigt bei begrenzten Einheiten die Zahl erledigter Karten neben der Animation. Bei unbegrenzten Einheiten oder ausgeschalteter Animation ist die Zahl immer sichtbar.",
-      "showQuestionOnAnswer": "Frage mit Antwort anzeigen",
-      "questionHelp": "Zeigt beim Aufdecken der Antwort auch die ursprüngliche Frage, damit du weißt, was gefragt war.",
-      "questionWordMeaning": "Frage Wort → Bedeutung",
-      "questionMeaningWord": "Frage Bedeutung → Wort",
-      "questionIdiomMeaning": "Frage Redewendung → Bedeutung",
-      "questionMeaningIdiom": "Frage Bedeutung → Redewendung",
-      "questionTranslation": "Übersetzungsfrage",
-      "questionPreviewWord": "de fiets",
-      "questionPreviewDefinition": "Een voertuig met twee wielen."
+      "countHelp": "Zeigt bei begrenzten Einheiten die Zahl erledigter Karten neben der Animation. Bei unbegrenzten Einheiten oder ausgeschalteter Animation ist die Zahl immer sichtbar."
     },
     "readingSettings": {
       "title": "Lesetext",

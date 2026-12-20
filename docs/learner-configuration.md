@@ -45,31 +45,9 @@ Use `private.learner_feature_users` for individual account IDs and
 membership changes take effect on the next resolution. The browser receives its
 own effective flags. The configuration, audience, and other accounts are private.
 
-The first flag is `training_question_reminder`, initially off. When off, it hides
-the reminder on a visible answer and removes its row and preview from Settings.
-The underlying personal preference survives. To roll the flag back, set its mode
-to `off` through the operator session. To pilot it, add the intended audience and
-set `targeted` in one transaction. The following transaction targets the existing
-`testers` group.
-
-```sql
-BEGIN;
-INSERT INTO private.learner_feature_groups (feature_key, group_id)
-SELECT 'training_question_reminder', id
-FROM public.dictionary_access_groups
-WHERE key = 'testers'
-ON CONFLICT DO NOTHING;
-UPDATE private.learner_feature_flags
-SET mode = 'targeted'
-WHERE key = 'training_question_reminder';
-COMMIT;
-```
-
-An open visible app checks on entry, focus, reconnect and every 30 seconds. Read
-failures disable the feature, and an old successful read expires after 60 seconds.
-This is a presentation flag. Future flags protecting API actions should also be
-checked by the relevant server action. New features need a code integration and
-one initial release before operators can control them through these tables.
+The former question reminder flag and saved preference remain in the database
+and the owner configuration API for compatibility. The current training UI
+ignores both and omits the separate reminder.
 
 ### Paddle Live checkout
 
@@ -96,10 +74,7 @@ both swipe defaults and the question reminder preference. The primary language
 must be active. When the learner confirms the welcome question, the first
 selected language in the displayed order becomes primary.
 
-The feature editor supports off, targeted and all modes for
-`training_question_reminder`. Targeted mode requires at least one existing
-access group or learner UUID. Off and all preserve the saved audience for later
-use. The configuration shows the current Paddle Live checkout flag and its
+The configuration shows the current Paddle Live checkout flag and its
 audience with read-only access. Checkout control remains with its existing
 billing operations.
 

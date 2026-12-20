@@ -42,7 +42,7 @@ for (const width of [402, 1024]) {
   });
 }
 
-test("the whole outgoing card starts at its face origin and finishes the shift with ratings available", async ({ page }) => {
+test("meaning reveal keeps the same shell and exposes ratings without a sliding overlay", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await setupAuthenticatedTrainingAttributionPage(page, 0, { visualProfile: "answer" });
@@ -50,45 +50,29 @@ test("the whole outgoing card starts at its face origin and finishes the shift w
   const stage = page.getByTestId("training-sense-card-stage");
   const heading = stage.getByRole("heading", { level: 2 });
   const shell = stage.getByTestId("training-sense-card-shell");
-  const outgoingText = await shell.textContent();
   const origin = await shell.boundingBox();
+  const headword = await heading.textContent();
   await page.getByRole("button", { name: /Show answer|Antwoord tonen|Показать ответ/i }).click();
   const overlay = page.locator("[data-training-reveal-overlay]");
-  await expect(overlay).toHaveCount(1);
-  const initial = await overlay.evaluate(node => {
-    const style = (node as HTMLElement).style;
-    return { text: node.textContent, ariaHidden: node.getAttribute("aria-hidden"), inert: (node as HTMLElement).inert,
-      position: style.position, left: parseFloat(style.left), top: parseFloat(style.top),
-      width: parseFloat(style.width), height: parseFloat(style.height) };
-  });
-  expect(initial.text).toBe(outgoingText);
-  expect(initial.ariaHidden).toBe("true");
-  expect(initial.inert).toBe(true);
-  expect(initial.position).toBe("fixed");
-  expect(initial.left).toBeCloseTo(origin!.x, 1);
-  expect(initial.top).toBeCloseTo(origin!.y, 1);
-  expect(initial.width).toBeCloseTo(origin!.width, 1);
-  expect(initial.height).toBeCloseTo(origin!.height, 1);
-  const again = page.getByRole("button", { name: /Again|Opnieuw|Снова/i });
-  await expect(again).toBeEnabled();
   await expect(overlay).toHaveCount(0);
+  await expect(heading).toHaveText(headword!);
+  const position = await shell.boundingBox();
+  expect(position!.x).toBeCloseTo(origin!.x, 1);
+  expect(position!.y).toBeCloseTo(origin!.y, 1);
+  const again = page.getByRole("button", { name: /Again|Opnieuw|Снова/i });
   await expect(again).toBeEnabled();
   await expect(heading).toBeVisible();
   await expect(again).toBeFocused();
 });
 
-test("reverse definition remains in the outgoing card, with reduced-motion bypass", async ({ page }) => {
+test("reverse definition remains in place with or without reduced motion", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/dev/sense-card-gate?prototype=reading&mode=reverse&clean=1");
   const question = await page.getByTestId("reverse-prompt").textContent();
-  const shell = page.getByTestId("training-sense-card-shell");
-  const outgoingText = await shell.textContent();
-  await page.getByRole("button", { name: "Antwoord tonen", exact: true }).click();
   const overlay = page.locator("[data-training-reveal-overlay]");
-  const firstFrameText = await overlay.textContent();
-  expect(firstFrameText).toBe(outgoingText);
-  expect(firstFrameText).toContain(question!);
+  await page.getByRole("button", { name: "Antwoord tonen", exact: true }).click();
+  await expect(page.getByTestId("training-answer-scroll")).toContainText(question!);
   await expect(overlay).toHaveCount(0);
   await expect(page.getByTestId("training-sense-card-stage")).toHaveAttribute("data-side", "answer");
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -101,19 +85,13 @@ test("reverse definition remains in the outgoing card, with reduced-motion bypas
 test("first touch rates during reveal and a pending request prevents a second submission", async ({ browser }) => {
   const context = await browser.newContext({viewport:{width:390,height:844},hasTouch:true,reducedMotion:"no-preference"});
   const page = await context.newPage();
-  await page.addInitScript(() => {
-    const original = Element.prototype.animate;
-    Element.prototype.animate = function (frames, options) {
-      const animation = original.call(this, frames, options); animation.playbackRate = 0.03; return animation;
-    };
-  });
   await setupAuthenticatedTrainingAttributionPage(page, 0, {visualProfile:"answer",actionDelayMs:2000});
   let submissions = 0;
   page.on("request", request => { if (new URL(request.url()).pathname === "/api/platform/v2/actions" && request.method() === "POST") submissions++; });
   await page.getByRole("button", {name:/Training starten|Start training|Начать тренировку/i}).click();
   await page.getByRole("button", {name:/Show answer|Antwoord tonen|Показать ответ/i}).click();
   const stage=page.getByTestId("training-sense-card-stage");
-  await expect(stage).toHaveAttribute("data-reveal-moving","true");
+  await expect(stage).toHaveAttribute("data-side","answer");
   const rating=stage.getByRole("button",{name:/Again|Opnieuw|Снова/i});
   await expect(rating).toBeEnabled(); await rating.tap();
   await expect.poll(()=>submissions).toBe(1); await expect(rating).toBeDisabled();

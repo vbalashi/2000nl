@@ -17,6 +17,7 @@ export type TrainingSenseCardContent = PlatformV2SenseContentNode;
 
 export type TrainingSenseCardModel = {
   entryId: string;
+  illustration?: PlatformSenseCardEntryV2["illustration"];
   meaning?: {ordinal:number;total:number};
   noteMaterial?: PlatformEntryNoteMaterialV2[];
   wordDetails?:PlatformWordDetailsV2;
@@ -98,6 +99,7 @@ export function buildTrainingSenseCardModel({
 
   return {
     entryId: entry.entryId,
+    ...(entry.illustration ? { illustration: entry.illustration } : {}),
     ...(entry.meaningCount != null && Number.isSafeInteger(entry.meaningCount) && entry.meaningCount > 1 && entry.meaningCount <= 50 &&
       entry.meaningOrdinal != null && Number.isSafeInteger(entry.meaningOrdinal) && entry.meaningOrdinal > 0 && entry.meaningOrdinal <= entry.meaningCount
       ? {meaning:{ordinal:entry.meaningOrdinal,total:entry.meaningCount}} : {}),

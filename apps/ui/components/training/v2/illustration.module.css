@@ -1,0 +1,164 @@
+.reading {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+  --reading-padding:clamp(16px, 5cqi, 28px);
+  padding:var(--reading-padding);
+  font-size: var(--practice-text-body-lg);
+  line-height: 1.4;
+}
+.reading:focus { outline:none; }
+/* Keep the question, translation and answers on a common baseline. */
+.heading { min-height:calc(52px + var(--practice-text-display,44px) + var(--practice-text-page,28px)); margin-bottom:12px; }
+.mask { display:flex; align-items:baseline; gap:9px; padding:8px 4px; filter:blur(5px); opacity:.27; }
+.mask i { display:block; width:2.2em; height:1em; background:var(--practice-text-muted); border-radius:7px; }
+.mask i+i { width:6.7em; height:1.75em; background:repeating-linear-gradient(90deg,var(--practice-text) 0 7px,transparent 7px 12px); }
+.scene { margin:clamp(12px,2.6dvh,26px) auto; text-align:center; }
+.scene img {
+  display:block; margin:auto; width:min(65%,30dvh,300px); height:auto;
+  aspect-ratio:1; object-fit:cover; border-radius:var(--practice-radius-control);
+  background:var(--practice-surface-subtle);
+}
+.scene figcaption { margin-top:6px; font-size:var(--practice-text-caption); }
+.scene a { text-decoration:underline; }
+.lang {
+  display:grid;
+  grid-template-columns:repeat(2, 1fr);
+  position:relative;
+  margin-inline-start:5px;
+  color:var(--practice-text-muted);
+}
+.lang::before {
+  content:"";
+  position:absolute;
+  inset-block:2px;
+  inset-inline-start:0;
+  width:50%;
+  border-radius:8px;
+  background:var(--practice-canvas);
+  pointer-events:none;
+}
+.lang[data-local=true]::before { transform:translateX(100%); }
+.lang[data-local=true]:dir(rtl)::before { transform:translateX(-100%); }
+.lang button {
+  position:relative;
+  min-width:36px;
+  min-height:32px;
+  padding-inline:5px;
+  border-radius:8px;
+  text-transform:uppercase;
+  font:500 var(--practice-text-caption) var(--practice-font-ui);
+}
+.lang [aria-pressed=true] {
+  color:var(--practice-selected-text);
+  font-weight:700;
+}
+.content[aria-hidden=true] { user-select:none; pointer-events:none; }
+.content[aria-hidden=true] [data-kind=definition] { filter:blur(6px); opacity:.42; }
+.content .scene { overflow:clip; border-radius:var(--practice-radius-control); }
+.content[aria-hidden=true] .scene img { filter:blur(22px); opacity:.8; }
+.content[aria-hidden=true] figcaption { visibility:hidden; }
+.reading .scene {
+  width:min(65%,clamp(130px,calc(46dvh - 215px),238px));
+  margin-block:clamp(10px,calc(7dvh - 38px),22px) 0;
+}
+.reading .scene img { width:100%; }
+.reading .context {
+  display:grid;
+  grid-template-columns:17px minmax(0,1fr);
+  align-items:flex-start;
+  gap:8px;
+  margin-top:14px;
+}
+.context > svg { flex:none; margin-top:4px; color:var(--practice-accent); }
+.reading .context > [data-kind=example] { grid-column:2; margin-top:0; min-width:0; }
+@media (max-height:680px) {
+  .reading[data-direction=direct] .content:has(img) {
+    display:grid;
+    grid-template-columns: minmax(0,1fr) min(31%,110px);
+    align-items:center;
+    gap:10px;
+  }
+  .reading[data-direction=direct] .scene { width:100%; margin:0; }
+  .reading[data-direction=direct] .content:has(img) { --practice-definition-size:var(--practice-text-body-lg); }
+}
+.scene figcaption { color:var(--practice-text-muted); }
+@media (prefers-reduced-motion:no-preference) {
+  .reading[data-motion=enabled] .lang::before {
+    transition:transform 300ms cubic-bezier(.25,.1,.25,1);
+  }
+  .reading[data-motion=enabled] .lang button {
+    transition:color 240ms ease, font-weight 240ms ease;
+  }
+  .reading[data-motion=enabled] .content [data-kind=definition],
+  .reading[data-motion=enabled] .scene img {
+    transition:filter 460ms cubic-bezier(.35,0,.25,1), opacity 380ms ease-in-out;
+  }
+  .reading[data-motion=enabled][data-answer=true][data-direction=reverse] .example,
+  .reading[data-motion=enabled][data-answer=true] [data-testid=training-answer-header-actions],
+  .reading[data-motion=enabled][data-answer=true] [data-testid=entry-translation] {
+    animation:appear 360ms ease-in-out;
+  }
+  .reading[data-motion=enabled][data-answer=true][data-direction=reverse] [data-testid=sense-card-headword-lockup] {
+    animation:focusWord 440ms cubic-bezier(.35,0,.25,1);
+  }
+}
+@keyframes focusWord { from { filter:blur(5px); opacity:.25; } }
+@keyframes appear { from { opacity:0; } }
+@media (max-height:780px) {
+  .reading { --reading-padding:12px; padding-inline:clamp(16px, 5cqi, 28px); }
+  .heading { margin-bottom:6px; }
+}
+
+.content [data-kind=definition] p:lang(ru) {
+  font-family:var(--practice-font-definition-ru);
+}
+
+/* The tool row stays put. Reserve the same space on both sides, independent
+   of the example, translations and the changing height of the rating dock. */
+.reading {
+  --text-inset:clamp(0px, calc(35dvh - 260px), 64px);
+}
+.reading .heading {
+  min-height:calc(52px + var(--practice-text-display,44px) + var(--practice-text-page,28px) + var(--text-inset));
+}
+.reading .heading > header > :first-child {
+  margin-bottom:calc(8px + var(--text-inset));
+}
+.content:not(:has(.scene)) [data-kind=definition] p {
+  font-size:var(--practice-text-only-definition-size);
+  line-height:1.32;
+}
+.reading:not(:has(.scene)) .context { margin-top:var(--practice-space-section-translated); }
+
+.fit { overflow:clip; display:flow-root; }
+.fit > div { display:flow-root; }
+.fit [data-kind=example][inert] { visibility:hidden; }
+.reading[data-answer=true] .heading,
+.reading[data-direction=direct] .heading {
+  position:sticky;
+  top:calc(-35px - var(--text-inset) - var(--reading-padding));
+  z-index:12;
+  background:var(--practice-surface);
+}
+@media (max-height:420px) {
+  .reading[data-answer=true] .heading,
+  .reading[data-direction=direct] .heading { position:static; }
+}
+
+.reading:has(.scene) .fit [data-section=examples] { margin-top:12px; }
+.reading:has(.scene) .fit h3 { margin-bottom:0; }
+.heading .wordFade {
+  --card-scroll-fade-surface:var(--practice-surface);
+  top:100%;
+  opacity:0;
+  visibility:hidden;
+}
+.heading[data-overlap] .wordFade { opacity:1; visibility:visible; }
+@media (prefers-reduced-motion:no-preference) {
+  .reading[data-motion=enabled] .wordFade { transition:opacity 160ms ease, visibility 160ms; }
+}

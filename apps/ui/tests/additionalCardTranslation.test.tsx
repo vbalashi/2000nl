@@ -208,7 +208,9 @@ test.each([
    />}
   </CardTranslationLanguagesProvider>,
  );
- fireEvent.click(screen.getByRole("button",{name:"Translate"}));
+ const translate = screen.getByRole("button",{name:"Translate"});
+ if (kind === "standalone") fireEvent.click(translate);
+ else expect(translate).toHaveAttribute("aria-pressed","true");
  await screen.findByText("benefits someone",{exact:false});
  const idiom = container.querySelector('[data-content-node-id="idiom-goed"]')!;
  const rows = idiom.querySelectorAll(':scope > div:first-child p[data-content-translation]');
@@ -219,6 +221,7 @@ test.each([
  expect(rows[1]).toHaveAttribute("lang","en");
  expect(rows[1]).toHaveTextContent("benefits someone (literally: something brings an advantage)");
  expect(rows[1].querySelectorAll('[data-literal-translation]')).toHaveLength(1);
+ for(const row of rows) expect(row.closest('[aria-hidden="true"]')).toBeNull();
  for(const row of rows) expect(row.querySelectorAll('[data-translation-language]')).toHaveLength(0);
  fireEvent.click(screen.getByRole("button",{name:"Translate"}));
  for(const row of rows) expect(row.closest('[aria-hidden="true"]')).not.toBeNull();
