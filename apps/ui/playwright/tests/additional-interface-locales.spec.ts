@@ -182,7 +182,7 @@ for (const locale of locales) {
       await expect(primaryNav).toBeVisible();
       await expectNamesFit(page, ...await primaryNav.getByRole("button").all());
       if (locale.code === "tr" && viewport.width === 320 && browserName === "chromium") {
-        await expect(primaryNav.getByRole("button", { name: copy.ui.navigation.statistics, exact: true }))
+        await expect(primaryNav.getByRole("button", { name: copy.features.wordProgress.map.progress, exact: true }))
           .toContainText("İ");
         await expectBundledFont(page, '[data-app-mobile-navigation="tabs"] [data-onboarding="nav-statistics"]',
           /Inter/, true);

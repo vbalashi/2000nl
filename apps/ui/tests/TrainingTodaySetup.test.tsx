@@ -289,6 +289,7 @@ test("a failed Translation start keeps the paused Idioms session and retries the
   fireEvent.click(screen.getByRole("button", { name: /^Exercises / }));
   fireEvent.click(screen.getByRole("button", { name: "Translation" }));
   fireEvent.click(screen.getByRole("button", { name: "Start training" }));
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Start / }));
   await screen.findByRole("button", { name: "Create training" });
   expect(onStart).toHaveBeenCalledOnce();
   view.rerender(<TrainingTodaySetup {...props} startError="training_session_start_timeout" />);
@@ -1015,4 +1016,20 @@ test.each([0, 2])("Free explains skipped collection material before Start (%i av
     fireEvent.click(start);
     expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ listValue: mixed.value }));
   }
+});
+
+test("the builder preserves the paused queue until replacement is confirmed", async () => {
+  const onStart = vi.fn();
+  render(<TrainingTodaySetup {...baseProps} userId="paused-builder-replacement" trainingLanguageCode="nl"
+    hasOwnedSession ownedSession={{id:"paused-session",completed:3,total:10}}
+    activeSessionLabel="Paused recipe" onStart={onStart}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Create training"}));
+  await calculateAndStart();
+  const dialog = screen.getByRole("dialog",{name:"“Paused recipe” is paused"});
+  expect(onStart).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole("button",{name:"Cancel"}));
+  expect(onStart).not.toHaveBeenCalled();
+  await calculateAndStart();
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:/^Start /}));
+  await waitFor(() => expect(onStart).toHaveBeenCalledOnce());
 });

@@ -103,6 +103,7 @@ type Props = {
   userLists: WordListSummary[];
   collections?: WordListSummary[];
   collectionSourceRead?: CollectionSourceRead;
+  collectionAction?: React.ReactNode;
   viewedListId: string | null;
   viewedList: WordListSummary | null;
   viewedListName: string;
@@ -179,6 +180,7 @@ export function DictionarySearchTab({
   userLists,
   collections,
   collectionSourceRead,
+  collectionAction,
   viewedListId: defaultViewedListId,
   viewedList: defaultViewedList,
   viewedListName: defaultViewedListName,
@@ -921,7 +923,7 @@ export function DictionarySearchTab({
           `${workspace.toolbar} space-y-3`
         }
       >
-        <div className={materialEnabled ? workspace.searchRow : undefined}>
+        <div className={materialEnabled || collectionAction ? workspace.searchRow : undefined}>
         <SearchField>
           <input
             ref={queryRef}
@@ -958,6 +960,7 @@ export function DictionarySearchTab({
           ) : null}
         </SearchField>
         {(!categorySearchActive||(searchState.searchCategory??"headwords")==="headwords")&&<LibrarySortControl language={interfaceLanguage} value={searchState.entryFilters?.sort??"alphabetical"} onChange={sort=>{updateSearchState({entryFilters:{...(searchState.entryFilters??EMPTY_LIBRARY_ENTRY_FILTERS),sort},page:1,groupPageCursors:[null],groupHasMore:false});refreshSearch();}}/>}
+        {useViewedListFilter && !unresolvedSource && collectionAction}
         {presentation?.renderSearchActions?.(interfaceLanguage)}
         </div>
 

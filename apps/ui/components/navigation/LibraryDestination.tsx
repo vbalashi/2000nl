@@ -1,5 +1,5 @@
 "use client";
-import { localizedField } from "@/lib/i18n/catalog";
+import { formatMessage, localizedField } from "@/lib/i18n/catalog";
 
 import { LibraryActiveTrainingEntry } from "@/components/training/wordlist/GlobalAssistantContext";
 import { dictionarySourceProfile } from "@/lib/dictionary/sourceProfile";
@@ -7,8 +7,11 @@ import {CollectionSelectionContext} from "@/components/library/sharing/Collectio
 
 import type { AssistantAllowanceKind } from "@/lib/platform/assistantAllowanceContract";
 import React, { useEffect, useMemo, useState } from "react";
-import { BookOpen, Folders, List, Share2 } from "lucide-react";
+import { BookOpen, Folders, List, Play, Share2 } from "lucide-react";
 import { EditorialCatalog, hasEditorialCollections } from "@/components/library/catalog/EditorialCatalog";
+import type { CollectionPreview } from "@/lib/collectionPreview";
+import { useFeaturedCollections } from "@/components/library/catalog/useFeaturedCollection";
+import { IconAction } from "@/components/practice/ui/IconAction";
 import { catalogCopy } from "@/components/library/catalog/copy";
 import type { CollectionSourceRead } from "@/components/library/sharing/SelectedCollectionSourceStatus";
 import {SharedCollectionsWorkspace} from '@/components/library/sharing/SharedCollectionsWorkspace';
@@ -62,6 +65,9 @@ type Props = {
   activeList: WordListSummary | null;
   onReloadLists: () => Promise<void>;
   onOpenListMembership?: (membership: EntryLearningListMembership) => void;
+  catalogRequest?: {ownerId: string; language: string; tab?: "words"} | null;
+  onPracticeFeatured?: (preview: CollectionPreview) => void;
+  canPracticeFeatured?: (preview: CollectionPreview) => boolean;
   onTrainSelection?:(selection:import("@/lib/vocabulary/libraryTrainingHandoff").LibraryTrainingHandoff)=>void;
   trainingNotice?: string;
   onTrainWord?: (wordId: string) => void;
@@ -83,7 +89,7 @@ function LibraryDestinationSession({
   activeList,
   onReloadLists,
   onOpenListMembership,
-  onTrainWord,onTrainSelection,
+  onTrainWord,onTrainSelection,onPracticeFeatured,canPracticeFeatured,catalogRequest,
   trainingNotice,
   meaningIntent,
   premiumOfferOpen,
@@ -98,6 +104,7 @@ function LibraryDestinationSession({
   const sharingEnabled=process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED==='true';
   const [pendingCode,setPendingCode]=useState(sharingEnabled?invitationCode??null:null);
   const [catalogLabel,setCatalogLabel]=useState<CollectionCatalogScopeRequest>();
+  const featured = useFeaturedCollections(lists, language, interfaceLanguage).get(searchState.collectionId ?? "");
   const editorialEnabled = hasEditorialCollections(lists, language);
   const [requestedTab, setDestination] = useState<LibraryTab>(pendingCode ? "shared" : "words");
   const destination = requestedTab === "editorial" && !editorialEnabled ? "words" : requestedTab;
@@ -186,6 +193,20 @@ function LibraryDestinationSession({
     list.type === "curated" && list.language_code === language && list.is_starter,
   );
   const [catalogVisited, setCatalogVisited] = useState(false);
+  const handledCatalogRequest = React.useRef<Props["catalogRequest"]>(null);
+  React.useLayoutEffect(() => {
+    if (!open || !catalogRequest || handledCatalogRequest.current === catalogRequest) return;
+    handledCatalogRequest.current = catalogRequest;
+    if (catalogRequest.ownerId !== userId || catalogRequest.language !== language || pendingCode) return;
+    if (catalogRequest.tab === "words") {
+      setSearchState({...createDictionarySearchTabState(), languageCode:language});
+      setDestination("words");
+      return;
+    }
+    if (!editorialEnabled) return;
+    setCatalogVisited(true);
+    setDestination("editorial");
+  }, [open, catalogRequest, userId, language, editorialEnabled, pendingCode]);
   const catalogOpener = React.useRef<HTMLButtonElement | null>(null);
   React.useLayoutEffect(() => {
     if (!open || destination !== "editorial") return;
@@ -206,10 +227,10 @@ function LibraryDestinationSession({
     });
     setDestination("words");
   }, [language]);
-  // Keep the search, expanded topics and scroll position across trips to Words.
+  // Keep the search, filters and scroll position across trips to Words.
   const catalog = useMemo(() => catalogVisited && editorialEnabled && (
-    <EditorialCatalog lists={lists} language={language} locale={interfaceLanguage} onOpen={openEditorial}/>
-  ), [catalogVisited, editorialEnabled, lists, language, interfaceLanguage, openEditorial]);
+    <EditorialCatalog canPracticeFeatured={canPracticeFeatured} onPracticeFeatured={onPracticeFeatured} lists={lists} language={language} locale={interfaceLanguage} onOpen={openEditorial}/>
+  ), [catalogVisited, editorialEnabled, lists, language, interfaceLanguage, openEditorial, onPracticeFeatured, canPracticeFeatured]);
   // Keep a revoked source scoped. A missing row must never turn a handoff into "all dictionaries".
   let sourceRead: CollectionSourceRead | undefined;
   if (selectedReceivedId) {
@@ -296,6 +317,16 @@ function LibraryDestinationSession({
               userLists={userLists}
               collections={receivedSource?[...sourceLists.filter(list=>list.id!==receivedSource.id),receivedSource]:selectedReceivedId?sourceLists.filter(list=>list.id!==selectedReceivedId):sourceLists}
               collectionSourceRead={sourceRead}
+              collectionAction={destination === "words" && featured && onPracticeFeatured &&
+                canPracticeFeatured?.(featured) !== false && searchState.applyListFilter &&
+                !searchState.collectionOwnership && !sourceRead && !searchState.labelId &&
+                (searchState.languageCode ?? language) === featured.language && (
+                  <IconAction className={navigation.collectionPlay}
+                    label={formatMessage(catalogCopy(interfaceLanguage).practiceNamed, {title: featured.title})} title={formatMessage(catalogCopy(interfaceLanguage).practiceNamed, {title: featured.title})}
+                    onClick={() => onPracticeFeatured(featured)}>
+                    <Play size={16} fill="currentColor" aria-hidden />
+                  </IconAction>
+                )}
               viewedListId={viewedList?.id ?? null}
               viewedList={viewedList}
               viewedListName={viewedList?.name ?? dictionarySourceProfile().coreListName}

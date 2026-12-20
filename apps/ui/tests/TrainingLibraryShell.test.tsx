@@ -2,19 +2,21 @@ import React, { useRef } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { User } from "@supabase/supabase-js";
 import { beforeEach, expect, test, vi } from "vitest";
-import type { AppDestination } from "@/components/navigation/appDestination";
+import type { AppDestination, ProgressLocation } from "@/components/navigation/appDestination";
 
 let trainingMounts = 0;
 
 vi.mock("@/components/training/TrainingScreen", () => ({
   TrainingScreen: ({
     destination,
+    progress,
     onRequestDestination,
     onReturnFromHistory,
     onNavigationBlockedChange,
   }: {
     destination?: AppDestination;
-    onRequestDestination?: (destination: AppDestination) => void;
+    progress: ProgressLocation;
+    onRequestDestination?: (destination: AppDestination, progress?: ProgressLocation, mode?: "replace") => void;
     onReturnFromHistory?: () => void;
     onNavigationBlockedChange?: (blocked: boolean) => void;
   }) => {
@@ -28,6 +30,7 @@ vi.mock("@/components/training/TrainingScreen", () => ({
       <div>
         <p>training mount {mountNumber.current}</p>
         <p>destination {destination ?? "unknown"}</p>
+        {progress.goal && <p>words goal {progress.goal}</p>}
         <button onClick={() => onRequestDestination?.("library")}>
           Library
         </button>
@@ -44,6 +47,24 @@ vi.mock("@/components/training/TrainingScreen", () => ({
           Return from History
         </button>
         <button onClick={() => onNavigationBlockedChange?.(true)}>Block</button>
+        <button onClick={() => onRequestDestination?.("statistics", { ...progress, goal: "knm" }, "replace")}>
+          Confirm KNM
+        </button>
+        <button onClick={() => onRequestDestination?.("statistics", { view: "words", goal: "personal" })}>
+          Choose personal goal
+        </button>
+        <button onClick={() => onRequestDestination?.("statistics", { ...progress, topic: "work" })}>
+          Open work topic
+        </button>
+        <button onClick={() => onRequestDestination?.("statistics", { ...progress, entry: "meaning" })}>
+          Open meaning
+        </button>
+        <button onClick={() => onRequestDestination?.("statistics", { ...progress, entry: undefined })}>
+          Close meaning
+        </button>
+        <button onClick={() => onRequestDestination?.("statistics", { view: "words", goal: progress.goal })}>
+          Close topic
+        </button>
       </div>
     );
   },
@@ -87,6 +108,81 @@ const user = { id: "user-1", email: "user@test.com" } as User;
 beforeEach(() => {
   trainingMounts = 0;
   window.history.replaceState({}, "", "/");
+});
+
+const wordsUrl = "/?ref=progress&destination=statistics&view=words";
+const knmUrl = wordsUrl + "&goal=knm";
+
+const searchAt = (url: string) => new URL(url, window.location.origin).search;
+
+async function moveHistory(change: () => void) {
+  await act(async () => {
+    const popped = new Promise<void>(resolve => {
+      window.addEventListener("popstate", () => resolve(), { once: true });
+    });
+    change();
+    await popped;
+  });
+}
+
+test.each([
+  ["&topic=work&entry=meaning", "Close meaning", "&topic=work"],
+  ["&topic=work", "Close topic", ""],
+])("closing direct words link %s replaces its history entry", async (path, label, parent) => {
+  window.history.replaceState({}, "", "/?ref=progress");
+  window.history.pushState({}, "", knmUrl + path);
+  render(<TrainingLibraryShell user={user} />);
+
+  fireEvent.click(screen.getByRole("button", { name: label }));
+  expect(window.location.search).toBe(searchAt(knmUrl + parent));
+
+  await moveHistory(() => window.history.back());
+  expect(window.location.search).toBe("?ref=progress");
+});
+
+test("closing a topic or meaning opened in the map returns to its parent entry", async () => {
+  window.history.replaceState({}, "", knmUrl);
+  render(<TrainingLibraryShell user={user} />);
+  fireEvent.click(screen.getByRole("button", { name: "Open work topic" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open meaning" }));
+
+  await moveHistory(() => fireEvent.click(screen.getByRole("button", { name: "Close meaning" })));
+  expect(window.location.search).toBe(searchAt(knmUrl + "&topic=work"));
+  await moveHistory(() => fireEvent.click(screen.getByRole("button", { name: "Close topic" })));
+  expect(window.location.search).toBe(searchAt(knmUrl));
+  await moveHistory(() => window.history.forward());
+  expect(window.location.search).toBe(searchAt(knmUrl + "&topic=work"));
+  await moveHistory(() => window.history.forward());
+  expect(window.location.search).toBe(searchAt(knmUrl + "&topic=work&entry=meaning"));
+});
+
+test("a parent that has its own meaning is not the topic URL", () => {
+  const topicUrl = knmUrl + "&topic=work";
+  window.history.replaceState({}, "", topicUrl + "&entry=another");
+  render(<TrainingLibraryShell user={user} />);
+  fireEvent.click(screen.getByRole("button", { name: "Open meaning" }));
+  const position = window.history.state.__2000nlAppPosition;
+
+  fireEvent.click(screen.getByRole("button", { name: "Close meaning" }));
+  expect(window.location.search).toBe(searchAt(topicUrl));
+  expect(window.history.state.__2000nlAppPosition).toBe(position);
+});
+
+test("Back restores the confirmed goal when the original URL omitted it", async () => {
+  window.history.replaceState({}, "", "/?ref=progress");
+  window.history.pushState({}, "", wordsUrl);
+  render(<TrainingLibraryShell user={user} />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Confirm KNM" }));
+  expect(window.location.search).toBe(searchAt(knmUrl));
+  fireEvent.click(screen.getByRole("button", { name: "Choose personal goal" }));
+  expect(screen.getByText("words goal personal")).toBeInTheDocument();
+
+  await moveHistory(() => window.history.back());
+  expect(window.location.search).toBe(searchAt(knmUrl));
+  expect(screen.getByText("words goal knm")).toBeInTheDocument();
+  await moveHistory(() => window.history.back());
+  expect(window.location.search).toBe("?ref=progress");
 });
 
 test("the billing deep link opens directly and is restored by browser navigation", () => {

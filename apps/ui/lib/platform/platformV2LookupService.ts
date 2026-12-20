@@ -624,7 +624,7 @@ export async function performPlatformV2Lookup(
       const scene = source && sceneBinding(source, scenes);
       if (scene) {
         for (const group of projection.groups) {
-          const item = group.entries.find(entry => entry.entryId === request.entryId);
+          const item = group.entries.find(entry => entry.kind === "sense-card" && entry.entryId === request.entryId);
           if (item?.kind === "sense-card" && !item.referenceOnly) item.illustration = scene;
         }
       }

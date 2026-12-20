@@ -132,12 +132,14 @@ test.describe("stable application frame @pilot", () => {
     });
 
     navigation = await visibleDesktopNavigation(page);
-    await navigation.getByRole("button", { name: "Statistieken" }).click();
+    await navigation.getByRole("button", { name: "Voortgang" }).click();
+    await page.getByRole("region", { name: "Voortgang", exact: true })
+      .getByRole("button", { name: "Statistieken", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: "Statistieken" }),
     ).toBeVisible();
     await expect(
-      navigation.getByRole("button", { name: "Statistieken" }),
+      navigation.getByRole("button", { name: "Voortgang" }),
     ).toHaveAttribute("aria-current", "page");
     const statisticsFrame = await frameSnapshot(page);
     expect(statisticsFrame.headerBox).toEqual(sessionFrame.headerBox);
@@ -195,7 +197,9 @@ test.describe("stable application frame @pilot", () => {
     await returnToTraining();
 
     navigation = await visibleDesktopNavigation(page);
-    await navigation.getByRole("button", { name: "Statistieken" }).click();
+    await navigation.getByRole("button", { name: "Voortgang" }).click();
+    await page.getByRole("region", { name: "Voortgang", exact: true })
+      .getByRole("button", { name: "Statistieken", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: "Statistieken" }),
     ).toBeVisible();

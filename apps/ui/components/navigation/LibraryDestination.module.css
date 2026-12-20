@@ -15,3 +15,18 @@ nav.withCatalog {
     overflow-wrap: anywhere;
   }
 }
+
+.collectionPlay {
+  width: 44px;
+  min-height: 44px;
+  flex: none;
+  border: 0;
+  border-radius: var(--practice-radius-control);
+  background: transparent;
+  color: var(--practice-text-muted);
+}
+
+.collectionPlay:is(:hover, :focus-visible) {
+  color: var(--practice-text);
+  background: var(--practice-surface-hover);
+}

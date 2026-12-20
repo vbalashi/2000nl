@@ -62,3 +62,85 @@
 
 /* The progress bar adds a fifth row to a resumed training card. */
 @media (min-width:651px) { .hero[data-recipe][data-resuming="true"] { gap:10px; } }
+
+.actionHint {
+  margin: 0;
+  flex: 1 1 220px;
+  min-width: 0;
+  font: 400 var(--practice-text-small)/1.5 var(--practice-font-ui);
+  color: var(--practice-text-secondary);
+  overflow-wrap: anywhere;
+}
+.home[data-compact] .heroActions:has(.actionHint) > .start { flex: 0 0 auto; }
+@media (max-width: 550px) {
+  .home[data-compact] .heroActions:has(.actionHint) > .start { flex-basis: 100%; }
+  .actionHint { text-align: center; }
+}
+.row.compactRow {
+  gap:12px;
+  padding:8px 0;
+}
+.compactRow h3 { margin:0 0 2px; }
+.compactRow p { font-size:var(--practice-text-caption); }
+.thumbnail {
+  flex:none;
+  width:40px;
+  height:40px;
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+  border-radius:var(--practice-radius-control);
+  background:var(--practice-surface-subtle);
+  color:var(--practice-text-secondary);
+  font-size:var(--practice-text-small);
+  font-weight:500;
+  letter-spacing:.03em;
+}
+.thumbnail img {width:100%;height:auto;}
+.compactRow .rowAction {width:44px;height:44px;}
+.personalDetails, .personalSource {
+  margin:0;
+  font-size:var(--practice-text-small);
+  line-height:1.5;
+  color:var(--practice-text-secondary);
+  overflow-wrap:anywhere;
+}
+.personalDetails > span {
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+}
+.personalSource { margin-bottom:8px; }
+.switchTraining {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:6px;
+  padding:20px;
+  overflow-wrap:anywhere;
+}
+.switchTraining h2 { font-size:var(--practice-text-lead); font-weight:500; margin:0; }
+.switchTraining p { font-size:var(--practice-text-small); margin:0 0 8px; }
+.switchTraining > button[type="button"] { min-height:44px; }
+@media (hover:hover) {
+  .compactRow:has(.trainingName:hover) h3 {color:var(--practice-selected-text);}
+}
+
+/* Keep the cover and saved plans in a single scroll area on small screens. */
+.home[data-compact] .saved,
+.home[data-compact] .listViewport,
+.home[data-compact] .list { flex:none; overflow:visible; min-height:0; }
+.home[data-compact] .list { padding-bottom:12px; }
+.home[data-compact] > * { flex-shrink:0; }
+.home[data-compact] .heroIntro h2 { white-space:normal; }
+.home[data-compact] .eyebrow { overflow-wrap:anywhere; }
+.home[data-compact] .heroActions { flex-wrap:wrap; }
+.home[data-compact] .heroActions > button { overflow-wrap:anywhere; }
+@media (max-width:420px) {
+  .home[data-compact] .heroActions > .start { flex-basis:100%; }
+  .home[data-compact] .heroActions > .retry { justify-content:center; min-height:44px; }
+}
+@media (max-height:700px), (max-width:360px) {
+  .home[data-compact] { gap:10px; }
+  .home[data-compact] .hero[data-recipe] { min-height:0; }
+}

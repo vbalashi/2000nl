@@ -276,3 +276,26 @@ the role of the omitted words. A follow-up may supply missing explanation
 text only. It cannot change the verified sense. For authenticated AudioFilms
 external clicks the v1 lookup reads up to 50 entries (the RPC maximum) because
 the order of senses can differ from grouped search.
+
+## Editorial collections and word artwork
+
+`COLLECTION_CATALOG_FILE` points to an operator-provided JSON catalog. Each record
+has schema 1 and a `publication: "public"` declaration. The home page may include
+the collection ID, title, Russian subtitle, level, language, number of meanings
+and cover URL in its initial response. Deploy only metadata and covers cleared
+for public distribution. Account or collection visibility still controls access
+to meanings, and account-specific progress stays behind authentication.
+
+Set `WORD_MAP_ART_DIR` to a directory containing optional PNG covers named after
+catalog keys. The versioned public cover endpoint serves only PNGs referenced
+by the public catalog. The `word-map` subdirectory can contain topic contours
+and WebP files named for exact meaning UUIDs. The word progress endpoint reads a
+meaning's WebP only after authorizing access to that meaning. Deploy those assets
+against the verified dictionary bindings of the target environment.
+List every deployed meaning image in `word-map/credits.json`. Use a pinned
+upstream URL for Word Atlas and `null` for artwork with first-party provenance.
+The detail card links to the source and CC BY 4.0 license and identifies the
+resized WebP adaptation. An asset with no validated entry falls back to text.
+A managed staging environment can use an operator-verified mapping from its
+own meaning UUIDs to the bundled production asset UUIDs in
+`word-map/staging-bindings.json`. The app uses that mapping only in staging.

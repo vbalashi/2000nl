@@ -39,3 +39,15 @@ test.each([
  render(<TrainingCompletion interfaceLanguage={language} sessionSize={size} completedCount={3} onRestart={vi.fn()} onExit={vi.fn()}/>);
  expect(screen.getByRole("button", {name: label})).toBeVisible();
 });
+
+test.each([[1, "1 карточка"], [2, "2 карточки"], [11, "11 карточек"], [21, "21 карточка"]] as const)(
+  "inflects the actual number of cards in short sessions (%s)", (completedCount, summary) => {
+    render(<TrainingCompletion interfaceLanguage="ru" completedCount={completedCount} onExit={vi.fn()} />);
+    expect(screen.getByText(summary)).toBeVisible();
+  },
+);
+
+test("shows seconds for a short session", () => {
+  render(<TrainingCompletion interfaceLanguage="ru" completedCount={1} activeMilliseconds={12000} onExit={vi.fn()} />);
+  expect(screen.getByText("1 карточка · 12 сек")).toBeVisible();
+});

@@ -1237,7 +1237,7 @@ test("Library catalog opens the selected curated scope in Words and only hands i
   const starter = {...demo, id: "starter", name: "Starter", is_starter: true};
   const library = (visible: boolean) => <AccountMaterialProvider userId="user-1" repository={repository}>
     <LibraryDestination open userId="user-1" language="nl" interfaceLanguage="en" translationLang="en"
-      activeList={starter} lists={visible ? [starter, demo] : [starter]}
+      activeList={starter} lists={visible ? [starter, demo, {...demo,id:"00000000-0000-5000-8000-000000000002", name:"Demo 02"}] : [starter]}
       onReloadLists={onReloadLists} onTrainSelection={onTrainSelection}/>
   </AccountMaterialProvider>;
   const view = render(library(true));

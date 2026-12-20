@@ -1,0 +1,188 @@
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
+import { appDestinationUrl, progressLocation, type ProgressLocation } from "@/components/navigation/appDestination";
+import { progressPath, readRun, scoreChange, topicDraft, writeRun } from "@/components/words/progressClient";
+import { useWordProgress } from "@/components/words/useWordProgress";
+import type { WordPage } from "@/components/words/types";
+import { useRetainedAccountRead } from "@/lib/training/activity/useRetainedAccountRead";
+
+vi.mock("@/lib/i18n/useInterfaceLanguage", () => ({ useInterfaceLanguage: () => "ru" }));
+
+vi.mock("@/lib/training/activity/useRetainedAccountRead", () => ({ useRetainedAccountRead: vi.fn() }));
+
+const goal = { key: "personal", label: "Мои коллекции", section: "Свои слова", total: 4, known: 2 };
+const topic = { id: "list", title: "Lijst", personal: true, known: 2, total: 4 };
+const page: WordPage = { goal, version: "before", topics: [topic], topic, points: [], goals: [goal] };
+const options = () => ({
+  enabled: true, owner: "first", language: "nl", destination: "statistics" as const,
+  progress: { view: "words" as const, goal: goal.key, topic: topic.id }, onNavigate: vi.fn(),
+  sessionId: "session", lists: [{value: "user:list", label: "Lijst"}],
+  inSession: false, finished: false, paused: undefined, blocked: false,
+  launch: vi.fn(async () => "started" as const), exit: vi.fn(),
+});
+
+beforeEach(() => {
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  vi.mocked(useRetainedAccountRead).mockReturnValue({status:"ready", value:page, refreshing:false, refreshFailed:false});
+});
+
+test("word links preserve unrelated state, with a clean legacy statistics URL and no leaking topic", () => {
+  const base = "https://example.test/?collections=1&keep=ok#test";
+  const location = {view:"words", goal:"personal", topic:"list", entry:"entry"} as const;
+  const url = new URL(appDestinationUrl(base, "statistics", location), base).href;
+  expect(progressLocation(url)).toEqual(location);
+  const old = appDestinationUrl(url, "statistics", {view:"statistics"});
+  expect(old).toBe("/?collections=1&keep=ok&destination=statistics#test");
+  expect(progressLocation(new URL(old, base).href)).toEqual({view:"statistics"});
+  expect(appDestinationUrl(url, "training")).toBe("/?collections=1&keep=ok#test");
+  expect(progressPath("nl", "uA2", "topic", "entry", "history"))
+    .toBe("/api/training/word-progress?language=nl&goal=uA2&view=history&topic=topic&entry=entry");
+  expect(progressPath("nl", "uA2", "topic", "entry", "map"))
+    .toBe("/api/training/word-progress?language=nl&goal=uA2&view=map&topic=topic&entry=entry");
+});
+
+test("a short session uses a live list of the right kind and both directions", () => {
+  expect(topicDraft(topic)).toMatchObject({
+    modes:["word-to-definition","definition-to-word"], sessionSize:5,
+    listValue:"user:list", scenarioId:"understanding", materialMode:"collection",
+  });
+  expect(topicDraft({...topic, personal:false}).listValue).toBe("curated:list");
+});
+
+test("only comparable snapshots from this run can produce a gain", () => {
+  writeRun("run", {id:"session", before:{key:"personal", known:1, version:"before"}});
+  const run = readRun("run", "session");
+  expect(readRun("run", "another")).toBeUndefined();
+  expect(scoreChange(run, page)).toBe(1);
+  expect(scoreChange(run, {...page, version:"after"})).toBeUndefined();
+  expect(scoreChange(run, {...page, goal:{...goal, key:"combined"}})).toBeUndefined();
+  window.sessionStorage.setItem("run", "{");
+  expect(readRun("run", "session")).toBeUndefined();
+});
+
+test("tab and goal selection are scoped to this account and language", () => {
+  const props = options();
+  const {result,rerender} = renderHook(useWordProgress, {initialProps:props as Parameters<typeof useWordProgress>[0]});
+  act(() => result.current.map!.saveGoal("combined"));
+  rerender({...props,progress:{view:"statistics"}});
+  rerender({...props,destination:"training"});
+  result.current.navigate("statistics");
+  expect(props.onNavigate).toHaveBeenLastCalledWith("statistics", {view:"statistics"});
+  expect(result.current.map!.goal).toBe("combined");
+  for (const [owner,language] of [["second","nl"],["first","fr"]]) {
+    rerender({...props,destination:"training",owner,language});
+    expect(result.current.map!.goal).toBe("uA2");
+    result.current.navigate("statistics");
+    expect(props.onNavigate).toHaveBeenLastCalledWith("statistics", {view:"words", goal:"uA2"});
+  }
+});
+
+test("switching from Statistics opens My Words with the saved goal in the URL", () => {
+  const props = options();
+  window.localStorage.setItem("2000nl:words:first:nl:goal", "knm");
+  const { result } = renderHook(() => useWordProgress({ ...props, progress: { view: "statistics" } }));
+
+  result.current.map!.navigate({ view: "words" });
+  expect(props.onNavigate).toHaveBeenCalledWith("statistics", { view: "words", goal: "knm" });
+});
+
+test("a server-confirmed goal corrects the deep link without changing the saved goal", () => {
+  const props = options();
+  const progress: ProgressLocation = { view: "words", topic: "work", entry: "meaning" };
+  window.localStorage.setItem("2000nl:words:first:nl:goal", "uA2");
+  const { result, rerender } = renderHook((route: ProgressLocation) =>
+    useWordProgress({ ...props, progress: route }), { initialProps: progress });
+
+  result.current.map!.confirmGoal("knm");
+  expect(props.onNavigate).toHaveBeenLastCalledWith("statistics", { ...progress, goal: "knm" }, "replace");
+  expect(result.current.map!.goal).toBe("uA2");
+
+  rerender({ ...progress, goal: "knm" });
+  result.current.map!.confirmGoal("knm");
+  expect(props.onNavigate).toHaveBeenCalledOnce();
+});
+
+test("returning from a linked topic preserves the goal until it is explicitly selected", () => {
+  const props = options();
+  const preference = "2000nl:words:first:nl:goal";
+  window.localStorage.setItem(preference, "knm");
+  const { result, rerender } = renderHook((progress: ProgressLocation) =>
+    useWordProgress({ ...props, progress }), { initialProps: props.progress as ProgressLocation });
+  const overview: ProgressLocation = { view: "words", goal: goal.key };
+
+  result.current.map!.navigate(overview);
+  expect(props.onNavigate).toHaveBeenCalledExactlyOnceWith("statistics", overview);
+  rerender(overview);
+  expect(result.current.map!.goal).toBe("knm");
+  expect(window.localStorage.getItem(preference)).toBe("knm");
+
+  act(() => result.current.map!.saveGoal(goal.key));
+  expect(result.current.map!.goal).toBe(goal.key);
+  expect(window.localStorage.getItem(preference)).toBe(goal.key);
+  expect(props.onNavigate).toHaveBeenCalledOnce();
+});
+
+test("reloading a paused session keeps its initial count and returns to the selected topic", async () => {
+  const props = options();
+  const hook = renderHook(() => useWordProgress(props));
+  props.launch.mockImplementationOnce(async () => { hook.result.current.onStart("session"); return "started"; });
+  await act(async () => { await hook.result.current.map!.onLaunch(page); });
+  expect(props.onNavigate).toHaveBeenCalledWith("training");
+  hook.unmount();
+  const updated = {...page, goal:{...goal,known:3}};
+  vi.mocked(useRetainedAccountRead).mockReturnValue({status:"ready", value:updated, refreshing:false, refreshFailed:false});
+  const resume = renderHook(() => useWordProgress({...props,paused:{name:"Other",completed:1,total:2}}));
+  const other = { ...updated, goal:{...goal, key:"combined"}, topic:{...topic, id:"other"} };
+  await act(async () => { await resume.result.current.map!.onLaunch(other); });
+  resume.unmount();
+  const finished = renderHook(() => useWordProgress({...props,destination:"training",inSession:true,finished:true}));
+  render(<>{finished.result.current.result}</>);
+  expect(screen.getByText("За всё занятие +1")).toBeVisible();
+  fireEvent.click(screen.getByText("К коллекции «Lijst»"));
+  expect(props.exit).toHaveBeenCalledOnce();
+  expect(props.onNavigate).toHaveBeenLastCalledWith("statistics", props.progress);
+});
+
+test("returns to the original topic when the completed session's score cannot be loaded", async () => {
+  const props = options();
+  const active = renderHook(() => useWordProgress(props));
+  props.launch.mockImplementationOnce(async () => { active.result.current.onStart("session"); return "started"; });
+  await act(async () => { await active.result.current.map!.onLaunch(page); });
+  active.unmount();
+
+  vi.mocked(useRetainedAccountRead).mockReturnValue({status:"error"});
+  const finished = renderHook(() => useWordProgress({...props,destination:"training",inSession:true,finished:true}));
+  expect(finished.result.current.fromTopic).toBe(true);
+  render(<>{finished.result.current.result}</>);
+  fireEvent.click(screen.getByText("К коллекции «Lijst»"));
+  expect(props.exit).toHaveBeenCalledOnce();
+  expect(props.onNavigate).toHaveBeenLastCalledWith("statistics", props.progress);
+});
+
+test("retains the original topic only when a restart supplies its session ID", async () => {
+  const props = options();
+  const active = renderHook(() => useWordProgress(props));
+  props.launch.mockImplementationOnce(async () => { active.result.current.onStart("session"); return "started"; });
+  await act(async () => { await active.result.current.map!.onLaunch(page); });
+  active.unmount();
+
+  const { result, rerender } = renderHook((sessionId: string) =>
+    useWordProgress({...props,destination:"training",inSession:true,finished:true,sessionId}), {initialProps:"session"});
+  result.current.onStart("retry", "session");
+  rerender("retry");
+  expect(result.current.fromTopic).toBe(true);
+  result.current.onStart("new-session", "session");
+  rerender("new-session");
+  expect(result.current.fromTopic).toBe(false);
+});
+
+test("late launch does not replace newer navigation", async () => {
+  const props = options();
+  const {result,rerender} = renderHook((destination: "statistics"|"library") =>
+    useWordProgress({...props,destination}), {initialProps:"statistics" as "statistics"|"library"});
+  const started = result.current.map!.onLaunch(page);
+  rerender("library");
+  await started;
+  expect(props.onNavigate).not.toHaveBeenCalled();
+});

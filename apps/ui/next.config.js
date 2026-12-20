@@ -57,6 +57,7 @@ rolloutEnv.PLATFORM_V2_TRANSLATION_EXERCISES_ENABLED =
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  images: { localPatterns: [{ pathname: "/api/preview/art" }] },
   async rewrites() { return [{source:'/admin/reports',destination:'/admin/reports/index.html'}]; },
   async headers() { return [{source:'/admin/reports/:path*',headers:[
     {key:'Cache-Control',value:'private, no-store, max-age=0'},
