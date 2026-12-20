@@ -60,6 +60,7 @@ export type LibrarySenseCardModel = {
   displayOrdinal: number | null;
   partOfSpeech: string | null;
   definition: LibrarySenseContent | null;
+  illustration?: PlatformSenseCardEntryV2["illustration"];
   entryTranslation: string | null;
   entryTranslationAlternatives: string[];
   translationNeedsPreparation?: boolean;
@@ -265,6 +266,9 @@ function buildMeaning(
       interfaceLanguage,
     ),
     definition,
+    ...(entry.illustration && !referenceOnly && definition?.kind === "definition" && definition.text.trim()
+      ? { illustration: entry.illustration }
+      : {}),
     entryTranslation:
       entry.translation?.status === "ready" && entry.translation.isFresh
         ? (entry.translation.text ?? null)

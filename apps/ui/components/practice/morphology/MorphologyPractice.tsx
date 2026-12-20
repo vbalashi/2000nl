@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { formatMessage, getInterfaceCatalog } from "@/lib/i18n/catalog";
 import { interfaceFormattingLocale, type InterfaceLanguage } from "@/lib/i18n/registry";
@@ -12,6 +13,7 @@ import {
 import styles from "./morphologyPractice.module.css";
 
 type Props = {
+  inline?: { open: boolean; setOpen: (open: boolean) => void };
   prompts: readonly MorphologyPracticePrompt[];
   interfaceLanguage: InterfaceLanguage;
   languageCode: string;
@@ -24,14 +26,22 @@ export function MorphologyPractice(props: Props) {
   return <PracticeRun key={JSON.stringify(props.prompts)} {...props} />;
 }
 
-function PracticeRun({prompts, interfaceLanguage, languageCode}: Props) {
-  const [open, setOpen] = useState(false);
+function PracticeRun({inline, prompts, interfaceLanguage, languageCode}: Props) {
+  const [localOpen, setLocalOpen] = useState(false);
+  const { open, setOpen } = inline ?? { open: localOpen, setOpen: setLocalOpen };
   const panelId = useId();
   const toggleId = useId();
   const copy = getInterfaceCatalog(interfaceLanguage).features.dictionaryMorphology;
 
+  const toggle = {
+    id: toggleId,
+    "aria-expanded": open,
+    "aria-controls": open ? panelId : undefined,
+    onClick: () => setOpen(!open),
+  };
+
   return (
-    <div className={styles.practice} onKeyDown={event => {
+    <div className={inline ? styles.inline : styles.practice} onKeyDown={event => {
       if (event.key === "Escape") {
         if (!open) return;
         event.preventDefault();
@@ -41,9 +51,14 @@ function PracticeRun({prompts, interfaceLanguage, languageCode}: Props) {
       // Typing or activating a control here must not trigger training shortcuts.
       event.stopPropagation();
     }}>
-      <ActionButton id={toggleId} aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => setOpen(!open)}>
-        {copy.practice}
-      </ActionButton>
+      {inline ? (
+        <button type="button" className={styles.trigger} {...toggle}>
+          {copy.practice}
+          {open && <X size={14} aria-hidden />}
+        </button>
+      ) : (
+        <ActionButton {...toggle}>{copy.practice}</ActionButton>
+      )}
       {open && (
         <section id={panelId} aria-labelledby={toggleId} className={styles.panel}>
           <PracticeQuestions prompts={prompts} interfaceLanguage={interfaceLanguage} languageCode={languageCode} />

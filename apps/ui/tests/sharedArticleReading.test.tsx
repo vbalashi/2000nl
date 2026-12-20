@@ -133,3 +133,18 @@ test('Library and Training render the exact authorized note material and remove 
  view.rerender(<TrainingCardAnswerBody model={{...model,noteMaterial:[]}} interfaceLanguage="en" translationVisible={false} onReachEnd={vi.fn()}/>);
  expect(view.container.querySelectorAll('[data-note-id]')).toHaveLength(0);
 });
+
+test("dictionary notes start collapsed and reset when the meaning changes", () => {
+  const renderNote = (id: string) => <ArticleMeaningDetails interfaceLanguage="en" definition={null}
+    details={[{contentNodeId:id, parentContentNodeId:null, kind:"usage-note", text:"Extra information", children:[]}]} />;
+  const view = render(renderNote("first"));
+  const toggle = () => screen.getByRole("button", {name:getUiMessages("en").article.note});
+  expect(toggle()).toHaveAttribute("aria-expanded","false");
+  fireEvent.click(toggle());
+  expect(toggle()).toHaveAttribute("aria-expanded","true");
+  fireEvent.click(toggle());
+  expect(toggle()).toHaveAttribute("aria-expanded","false");
+  fireEvent.click(toggle());
+  view.rerender(renderNote("second"));
+  expect(toggle()).toHaveAttribute("aria-expanded","false");
+});

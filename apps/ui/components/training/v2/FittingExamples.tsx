@@ -4,8 +4,9 @@ import styles from "./illustration.module.css";
 
 /** Keep the complete list measurable when the window, language or font changes.
  * Clipping also keeps the omitted rows out of the card's scroll range. */
-export function FittingExamples({children, reading}: {
+export function FittingExamples({children, reading, footer}: {
   children: React.ReactNode;
+  footer?: React.RefObject<HTMLElement | null>;
   reading: React.RefObject<HTMLDivElement | null>;
 }) {
   const box = React.useRef<HTMLDivElement>(null);
@@ -16,10 +17,14 @@ export function FittingExamples({children, reading}: {
     if (!viewport || !frame || !list || !viewport.clientHeight) return;
     const rows = Array.from(list.querySelectorAll<HTMLElement>('[data-kind="example"]'))
       .filter(row => !row.parentElement?.closest('[data-kind="example"]'));
+    const action = footer?.current;
     const measure = () => {
       const start = frame.getBoundingClientRect().top;
+      const reserved = action
+        ? action.getBoundingClientRect().height + (parseFloat(getComputedStyle(action).marginTop) || 0)
+        : 0;
       const limit = viewport.getBoundingClientRect().top + viewport.clientHeight
-        - parseFloat(getComputedStyle(viewport).paddingBottom) - viewport.scrollTop;
+        - parseFloat(getComputedStyle(viewport).paddingBottom) - viewport.scrollTop - reserved;
       let height = 0;
       let count = 0;
       let folded = 0;
@@ -43,6 +48,7 @@ export function FittingExamples({children, reading}: {
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
+    if (action) observer.observe(action);
     for (const element of [viewport, list, ...rows, ...viewport.children]) observer.observe(element);
     return () => observer.disconnect();
   });

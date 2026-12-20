@@ -2511,6 +2511,16 @@
       "allLevels": "ኩሎም ደረጃታት"
     },
     "dictionaryMorphology": {
+      "shortSlots": {
+        "pastSingular": "ሕሉፍ ንጽል",
+        "pastPlural": "ሕሉፍ ብዙሕ",
+        "pastParticiple": "ሕሉፍ ተሳታፊ",
+        "auxiliary": "ሓጋዚ ግሲ",
+        "presentPluralOther": "ካልእ ብዙሕ"
+      },
+      "expandAll": "ኩሉ ክፈት",
+      "collapseAll": "ኩሉ ዕጾ",
+      "fullArticle": "ምሉእ ጽሑፍ",
       "referenceOnly": "ንመወከሲ",
       "matchedForm": "ዝተረኽበ ቅርጺ «{form}»",
       "variants": "ቅርጽታትን ኣማራጺታትን",

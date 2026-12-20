@@ -289,18 +289,23 @@ test("dictionary usage notes separate source and translation in Library and Trai
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   const library = await openLibraryCard(page, withUsageNotes(libraryGroup), "ru");
   const notesSection = library.locator('[data-section="notes"]');
+  const toggle = notesSection.getByRole("button").first();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(notesSection.locator('[aria-hidden="true"]').filter({hasText: usageNote.source})).toHaveCount(1);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(notesSection.getByText(usageNote.translation, { exact: true })).toBeVisible();
   await expectUsageNotes(library);
 
   await tab(page, "Training").press("Enter");
   const training = await openTrainingCard(page);
   await expect(training.getByText(usageNote.source, { exact: true })).toHaveCount(0);
-  await training.getByRole("button", { name: "Word details", exact: true }).click();
-  const details = page.getByRole("dialog", { name: "Word details" });
-  const toggle = details.getByRole("button", { name: "Translate", exact: true });
-  await expect(toggle).toBeVisible();
-  if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
-  await expectUsageNotes(details);
+  await training.getByRole("button", { name: "Full article" }).click();
+  const article = page.getByTestId("library-sense-card-group");
+  const trainingToggle = article.locator('[data-section="notes"] h3 button').first();
+  await expect(trainingToggle).toHaveAttribute("aria-expanded", "false");
+  await trainingToggle.click();
+  await expectUsageNotes(article);
 });
 
 test("live publication changes new documents and keeps the open Training answer stable", async ({ page, context }) => {
@@ -342,3 +347,58 @@ test("live publication changes new documents and keeps the open Training answer 
     await rm(file, { force: true });
   }
 });
+
+for (const mobile of [false, true]) {
+  test(`Lexical groups match example typography and rails on ${mobile ? "phone" : "desktop"}`, async ({ page }) => {
+    await openHome(page, mobile ? "airy" : "balanced", mobile ? "large" : "normal", mobile);
+    const group = structuredClone(libraryGroup);
+    const entry = group.entries.find(item => item.kind === "sense-card")!;
+    entry.wordDetails = {
+      entryId: entry.entryId, lexicalRelations: [], labels: [], grammarNotes: [], usageNotes: [],
+      pronunciationNotes: [], forms: [], references: [],
+      lexical: {
+        referenceOnly: false,
+        variants: [{
+          condition: "active", label: "Use the auxiliary for this sense.", excludedExercises: [],
+          forms: { present_ik: ["loop"], present_hij: ["loopt"], auxiliary: ["hebben"] },
+        }],
+        relations: [{ kind: "synonym", text: "alpha" }, { kind: "antonym", text: "beta" }],
+      },
+    };
+    const card = await openLibraryCard(page, group, "en");
+    const exampleSection = card.locator('[data-section="examples"]').first();
+    const compare = async (actual: Locator, reference: Locator, properties: string[]) => {
+      const styles = (element: Locator) => element.evaluate((node, names) => {
+        const css = getComputedStyle(node);
+        return Object.fromEntries(names.map(name => [name, css.getPropertyValue(name)]));
+      }, properties);
+      await expect(actual).toBeVisible();
+      expect(await styles(actual)).toEqual(await styles(reference));
+    };
+    const typography = ["font-family", "font-size", "font-style", "font-weight", "line-height", "color", "letter-spacing"];
+    const forms = card.locator("[data-lexical-variants]").first();
+    const heading = forms.getByRole("button", { name: "Forms and variants" });
+    await compare(heading, exampleSection.locator("h3"), [...typography, "text-transform", "gap"]);
+    const cue = forms.locator("[data-lexical-condition]").getByText("Use the auxiliary for this sense.");
+    await expect(cue).toBeVisible();
+    await expect(forms.locator('[data-lexical-form="auxiliary"]')).toHaveText(/hebben/);
+    await heading.click();
+    for (const key of ["present_ik", "present_hij"]) {
+      const row = forms.locator(`[data-lexical-form="${key}"]`);
+      await compare(row.locator("dt"), row.locator("dd"), typography);
+    }
+    await forms.getByRole("button", { name: "Practice forms" }).click();
+    await expect(cue).toBeHidden();
+    await forms.getByRole("textbox").press("Escape");
+    await expect(cue).toBeVisible();
+    await expect(heading).toHaveAttribute("aria-expanded", "true");
+    for (const kind of ["synonym", "antonym"]) {
+      const section = card.locator(`[data-relation="${kind}"]`).first();
+      await compare(section.locator("h3"), exampleSection.locator("h3"), [...typography, "gap", "margin-bottom"]);
+      const item = section.locator("[data-lexical-relation]");
+      const exampleNode = exampleSection.locator('[data-kind="example"]').first();
+      await compare(item, exampleNode, ["padding-inline-start", "padding-block-start", "border-inline-start-width"]);
+      await compare(item.getByText(kind === "synonym" ? "alpha" : "beta"), exampleNode.locator("p").first(), typography);
+    }
+  });
+}

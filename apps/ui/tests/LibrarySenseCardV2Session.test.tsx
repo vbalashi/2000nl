@@ -1636,6 +1636,10 @@ describe("LibrarySenseCardV2Session", () => {
       targetEntryId: "exact-target",
       targetHeadwordGroupId: "exact-group",
     }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    const restored = await screen.findByTestId(`library-sense-card-${financeEntry.entryId}`);
+    expect(within(restored).getByText("Matched form “banken”")).toBeVisible();
+    expect(screen.queryByTestId("library-sense-card-exact-target")).not.toBeInTheDocument();
     expect(performAction).not.toHaveBeenCalled();
   });
 
