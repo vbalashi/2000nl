@@ -10,7 +10,11 @@ const step=(id:string,target:string,title:keyof TourCopy,body:keyof TourCopy,nex
 const navLibrary=step('library','[data-onboarding="nav-library"]','libraryTitle','libraryBody');
 const launchBase=step('launch','[data-onboarding="launch"]','startTitle','startBody',undefined,'[data-testid="training-sense-card-stage"]');
 const launch={...launchBase,bypass:'[data-testid="training-sense-card-stage"]'};
-const faceBase=step('face','[data-testid="training-main-prompt"]','wordTitle','wordBody','continue');
+const faceBase = step('face', [
+ '[data-testid="training-main-prompt"]',
+ '[data-testid="training-face-scroll"] [data-testid="sense-card-headword-lockup"]',
+ '[data-testid="training-face-scroll"] [data-testid="reverse-prompt"]',
+].join(', '), 'wordTitle', 'wordBody', 'continue');
 const face={...faceBase,bypass:'[data-testid="training-sense-card-stage"][data-side="answer"]'};
 const revealBase=step('reveal','[data-onboarding="reveal"]','revealTitle','revealBody','click','[data-testid="training-sense-card-stage"][data-side="answer"]');
 const reveal={...revealBase,bypass:'[data-testid="training-sense-card-stage"][data-side="answer"]'};
