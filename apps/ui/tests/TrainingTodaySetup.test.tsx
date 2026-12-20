@@ -289,6 +289,7 @@ test("a failed Translation start keeps the paused Idioms session and retries the
   fireEvent.click(screen.getByRole("button", { name: /^Exercises / }));
   fireEvent.click(screen.getByRole("button", { name: "Translation" }));
   fireEvent.click(screen.getByRole("button", { name: "Start training" }));
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Start / }));
   await screen.findByRole("button", { name: "Create training" });
   expect(onStart).toHaveBeenCalledOnce();
   view.rerender(<TrainingTodaySetup {...props} startError="training_session_start_timeout" />);

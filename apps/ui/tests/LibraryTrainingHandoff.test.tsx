@@ -1,6 +1,6 @@
 import React,{useState} from 'react';
 import {beforeEach,expect,test,vi} from 'vitest';
-import {fireEvent,render,screen,waitFor} from '@testing-library/react';
+import {fireEvent,render,screen,waitFor,within} from '@testing-library/react';
 import {TrainingTodaySetup,type TrainingSetupDraft} from '@/components/training/pilot/TrainingTodaySetup';
 const {count,accountMaterial,accountReload,editorReload}=vi.hoisted(()=>({count:vi.fn(),accountMaterial:{status:'ready' as 'ready'|'error'},accountReload:vi.fn(),editorReload:vi.fn()}));
 beforeEach(()=>{accountMaterial.status='ready';vi.clearAllMocks();});
@@ -23,6 +23,9 @@ test('foreign Library handoff preserves owned language/run and session settings 
  expect(change).not.toHaveBeenCalled();expect(start).not.toHaveBeenCalled();
  expect(count.mock.calls.at(-1)?.[0]).toMatchObject({recipe:{languageCode:'en',draft:{sessionSize:5,newReviewRatio:4,vocabulary:{meanings:2}}}});
  fireEvent.click(launch);
+ const dialog=screen.getByRole("dialog",{name:"“Owned Dutch run” is paused"});
+ expect(start).not.toHaveBeenCalled();expect(change).not.toHaveBeenCalled();
+ fireEvent.click(within(dialog).getByRole("button",{name:/^Start /}));
  await waitFor(()=>expect(start).toHaveBeenCalledOnce());expect(change).toHaveBeenCalledOnce();expect(start.mock.calls[0][0]).toMatchObject({sessionSize:5,newReviewRatio:4,dictionaryIds:intent.material.dictionaryIds,vocabulary:intent.material.vocabulary});
 });
 test('Back from a foreign handoff leaves the Dutch owned session available to continue',async()=>{
@@ -35,6 +38,9 @@ test('queued foreign Start waits for the actual dictionary catalog and launches 
  const change=vi.fn(),start=vi.fn(),continued=vi.fn();const props={change,start,continued};
  const view=render(<Harness {...props} catalogReady={false}/>);
  const launch=await screen.findByRole('button',{name:'Start training'});await waitFor(()=>expect(launch).toBeEnabled());fireEvent.click(launch);
+ const dialog=screen.getByRole("dialog",{name:"“Owned Dutch run” is paused"});
+ expect(start).not.toHaveBeenCalled();expect(change).not.toHaveBeenCalled();
+ fireEvent.click(within(dialog).getByRole("button",{name:/^Start /}));
  await waitFor(()=>expect(change).toHaveBeenCalledOnce());expect(start).not.toHaveBeenCalled();
  view.rerender(<Harness {...props} catalogReady/>);await waitFor(()=>expect(start).toHaveBeenCalledOnce());
 });
