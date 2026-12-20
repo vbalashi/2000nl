@@ -9,7 +9,7 @@ export type CatalogEntry = {
   topic: string | null;
 };
 
-function parseEntry(collection: WordListSummary, language: string): CatalogEntry | null {
+export function parseEntry(collection: WordListSummary, language: string): CatalogEntry | null {
   if (
     collection.type !== "curated" || collection.is_starter ||
     !language || collection.language_code !== language
@@ -50,12 +50,14 @@ export function filterCatalog(
   mode: CatalogMode,
   query: string,
   topicLabel: (topic: string) => string,
+  featured?: ReadonlyMap<string, { subtitle?: string }>,
 ) {
   const terms = fold(query.trim()).split(/[\s·]+/).filter(Boolean);
   return entries.filter(({ collection, topic, badge }) => {
     if ((topic === null) !== (mode === "knm")) return false;
     const topicText = topic ? `${topic} ${topicLabel(topic)}` : "";
-    const text = fold(`${collection.name} ${badge} ${topicText}`);
+    const subtitle = featured?.get(collection.id)?.subtitle ?? "";
+    const text = fold(`${collection.name} ${badge} ${topicText} ${subtitle}`);
     return terms.every(term => text.includes(term));
   });
 }

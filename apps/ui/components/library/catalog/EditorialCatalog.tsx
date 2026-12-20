@@ -1,17 +1,20 @@
 "use client";
 
-import { useId, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, X } from "lucide-react";
+import { useId, useMemo, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight, Play, BookOpen } from "lucide-react";
+import Image from "next/image";
 import { IconAction } from "@/components/practice/ui/IconAction";
-import { SearchField } from "@/components/practice/ui/SearchField";
+import { useListSearch } from "@/components/practice/ui/useListSearch";
 import { SegmentedControl } from "@/components/practice/ui/SegmentedControl";
+import type { CollectionPreview } from "@/lib/collectionPreview";
+import { formatMessage, formatPluralMessage, getInterfaceCatalog } from "@/lib/i18n/catalog";
 import { interfaceFormattingLocale, type InterfaceLanguage } from "@/lib/i18n/registry";
+import { previewArtUrl } from "@/lib/preview";
 import type { WordListSummary } from "@/lib/types";
+import { CatalogFilter } from "./CatalogFilters";
 import { catalogCopy } from "./copy";
-import {
-  catalogEntries, catalogGroups, filterCatalog,
-  type CatalogEntry, type CatalogMode,
-} from "./model";
+import { catalogEntries, catalogGroups, filterCatalog, type CatalogEntry, type CatalogMode } from "./model";
+import { useFeaturedCollections } from "./useFeaturedCollection";
 import s from "./editorialCatalog.module.css";
 
 export { hasEditorialCollections } from "./model";
@@ -20,26 +23,28 @@ type Props = {
   lists: readonly WordListSummary[];
   language: string;
   locale: InterfaceLanguage;
+  onPracticeFeatured?: (preview: CollectionPreview) => void;
+  canPracticeFeatured?: (preview: CollectionPreview) => boolean;
   onOpen: (collection: WordListSummary, opener: HTMLButtonElement) => void;
 };
 
-function Disclosure({ label, count, initialOpen, children }: {
+type GroupMode = Exclude<CatalogMode, "knm">;
+
+function Disclosure({ label, count, expanded, onToggle, children }: {
   label: string;
   count: string;
-  initialOpen: boolean;
-  children: React.ReactNode;
+  expanded: boolean;
+  onToggle: () => void;
+  children: ReactNode;
 }) {
   const id = useId();
-  const [expanded, setExpanded] = useState(initialOpen);
   return (
     <section className={s.group}>
       <h3>
-        <button type="button" className={s.disclosure} aria-controls={id}
-          aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {expanded ? <ChevronDown size={16} aria-hidden /> :
-            <ChevronRight className="rtl:-scale-x-100" size={16} aria-hidden />}
+        <button type="button" className={s.disclosure} aria-controls={id} aria-expanded={expanded} onClick={onToggle}>
+          <ChevronDown className={s.disclosureIcon} size={16} aria-hidden />
           <span>{label}</span>
-          <span className={s.count}>{count}</span>
+          <span className={s.meta}>{count}</span>
         </button>
       </h3>
       <ul id={id} hidden={!expanded}>{children}</ul>
@@ -47,65 +52,120 @@ function Disclosure({ label, count, initialOpen, children }: {
   );
 }
 
+function CollectionRow({ collection, language, locale, meta, openLabel, featured, onOpen, onPractice }: {
+  collection: WordListSummary;
+  language: string;
+  locale: InterfaceLanguage;
+  meta: string;
+  openLabel: string;
+  featured?: CollectionPreview;
+  onOpen: Props["onOpen"];
+  onPractice?: () => void;
+}) {
+  const id = useId();
+  const [failedArt,setFailedArt] = useState<string>();
+  const copy = catalogCopy(locale);
+  const practiceLabel = featured && formatMessage(copy.practiceNamed, { title: featured.title });
+  return (
+    <li className={s.item}>
+      <button type="button" className={s.row}
+        aria-label={featured ? formatMessage(copy.wordsNamed, { title: featured.title }) : undefined}
+        aria-describedby={featured ? id : undefined}
+        onClick={event => onOpen(collection, event.currentTarget)}>
+        {!featured && <span className="sr-only">{openLabel}</span>}
+        {featured && (
+          <span className={s.thumbnailSlot}>
+            <BookOpen size={19} aria-hidden />
+            {failedArt !== featured.version && <Image key={featured.version} src={previewArtUrl(featured)} alt="" width={576} height={500} unoptimized
+              className={s.thumbnail} onError={() => setFailedArt(featured.version)} onLoad={event=>{event.currentTarget.dataset.ready="true";}} />}
+          </span>
+        )}
+        <span className={s.caption}>
+          <bdi lang={language}>{collection.name}</bdi>
+          <span id={id} className={s.meta}>{meta}</span>
+        </span>
+        {!onPractice && <ChevronRight className={`${s.more} rtl:-scale-x-100`} aria-hidden size={16} />}
+      </button>
+      {onPractice && practiceLabel && (
+        <IconAction label={practiceLabel} title={practiceLabel} className={s.play} onClick={onPractice}>
+          <Play className={s.playFace} aria-hidden size={15} fill="currentColor" />
+        </IconAction>
+      )}
+    </li>
+  );
+}
+
 export function EditorialCatalog(props: Props) {
   return <CatalogBrowser key={props.language} {...props} />;
 }
 
-function CatalogBrowser({ lists, language, locale, onOpen }: Props) {
+function CatalogBrowser({ lists, language, locale, onOpen, onPracticeFeatured, canPracticeFeatured }: Props) {
   const copy = catalogCopy(locale);
   const formatLocale = interfaceFormattingLocale(locale);
+  const previews = useFeaturedCollections(lists, language, locale);
+  const entries = useMemo(() => catalogEntries(lists, language), [lists, language]);
   const [selected, setSelected] = useState<CatalogMode>("topics");
   const [query, setQuery] = useState("");
-  const input = useRef<HTMLInputElement>(null);
-  const entries = useMemo(() => catalogEntries(lists, language), [lists, language]);
+  const [filters, setFilters] = useState<Record<GroupMode, string>>({ topics: "", levels: "" });
+  const [disclosures, setDisclosures] = useState<Record<string, boolean>>({});
+  const [matchingDisclosures, setMatchingDisclosures] = useState<Record<string, boolean>>({});
+  const search = useListSearch({
+    label:copy.search, clear:copy.clear, value:query, onChange:updateQuery,
+    enabled:entries.length>1, collapsible:previews.size>0,
+  });
   if (!entries.length) return null;
 
   const modes: CatalogMode[] = [];
   if (entries.some(entry => entry.topic !== null)) modes.push("topics", "levels");
   if (entries.some(entry => entry.topic === null)) modes.push("knm");
   const mode = modes.includes(selected) ? selected : modes[0];
-  const visible = filterCatalog(entries, mode, query, copy.topicLabel);
+  const compact = entries.length === 1;
+  const filterMode = mode === "topics" ? "levels" : "topics";
+  const filterOptions = mode === "knm" ? [] : catalogGroups(entries.filter(entry => entry.topic !== null), filterMode, formatLocale, copy.topicLabel);
+  const filter = !compact && mode !== "knm" && filterOptions.some(option => option.key === filters[mode]) ? filters[mode] : "";
+  const visible = filterCatalog(entries, mode, compact ? "" : query, copy.topicLabel, previews)
+    .filter(entry => !filter || (mode === "topics" ? entry.badge : entry.topic) === filter);
+  const groups = mode === "knm" || compact ? [] : catalogGroups(visible, mode, formatLocale, copy.topicLabel);
   const numbers = new Intl.NumberFormat(formatLocale);
   const count = (value: number) => `${copy.collections} ${numbers.format(value)}`;
-  const clear = () => {
-    setQuery("");
-    input.current?.focus();
-  };
+  const searchCopy = getInterfaceCatalog(locale).ui.librarySearch;
+  const narrowed = Boolean(query.trim() || filter);
 
-  function renderRow({ collection, badge, topic }: CatalogEntry) {
-    const { available_item_count: available, item_count: total } = collection;
-    const quantity = available ?? total;
+  function updateQuery(value: string) {
+    setQuery(value);
+    setMatchingDisclosures({});
+  }
+
+  function renderRow(entry: CatalogEntry) {
+    const { collection, badge, topic } = entry;
+    const available = collection.available_item_count;
+    const quantity = available ?? collection.item_count;
+    const featured = previews.get(collection.id);
+    const meaningCount = featured
+      ? formatPluralMessage(locale, featured.count, {
+        zero: searchCopy.meaningCountZero, one: searchCopy.meaningCountOne,
+        two: searchCopy.meaningCountTwo, few: searchCopy.meaningCountFew,
+        many: searchCopy.meaningCountMany, other: searchCopy.meaningCountOther,
+      })
+      : quantity == null ? "" : `${available != null ? copy.available : copy.meanings} ${numbers.format(quantity)}`;
+    const detail = mode === "levels" && topic ? copy.topicLabel(topic) : badge;
+    const canPractice = featured && onPracticeFeatured && canPracticeFeatured?.(featured) !== false;
     return (
-      <li key={collection.id}>
-        <button className={s.row} type="button" onClick={event => onOpen(collection, event.currentTarget)}>
-          <span className="sr-only">{copy.open}</span>
-          <bdi className={s.badge}>{badge}</bdi>
-          <span className={s.name}>
-            <bdi lang={language}>{collection.name}</bdi>
-            {mode === "levels" && topic && <span className={s.meta}>{copy.topicLabel(topic)}</span>}
-          </span>
-          {quantity != null && (
-            <span className={s.quantity}>
-              {available != null ? copy.available : copy.meanings} {numbers.format(quantity)}
-            </span>
-          )}
-          <ChevronRight className="rtl:-scale-x-100" aria-hidden size={16} />
-        </button>
-      </li>
+      <CollectionRow key={collection.id} collection={collection} language={language} locale={locale} featured={featured}
+        openLabel={copy.open} onOpen={onOpen} meta={meaningCount ? `${detail} · ${meaningCount}` : detail}
+        onPractice={canPractice ? () => onPracticeFeatured(featured) : undefined} />
     );
   }
 
   return (
     <section className={s.catalog} aria-label={copy.title}>
-      <header className={s.header}>
-        <h2>{copy.title}</h2>
-        <span className={s.meta} role="status">{visible.length ? count(visible.length) : copy.empty}</span>
-        {modes.length > 1 && (
+      {!compact && <header className={s.header}>
+        {!compact && modes.length > 1 && (
           <SegmentedControl standard label={copy.title}>
             {modes.map(option => (
               <button type="button" key={option} aria-pressed={option === mode}
                 onClick={() => {
-                  if ((option === "knm") !== (mode === "knm")) setQuery("");
+                  if ((option === "knm") !== (mode === "knm")) updateQuery("");
                   setSelected(option);
                 }}>
                 {copy[option]}
@@ -113,36 +173,39 @@ function CatalogBrowser({ lists, language, locale, onOpen }: Props) {
             ))}
           </SegmentedControl>
         )}
-      </header>
-      <SearchField className={s.search}>
-        <input ref={input} role="searchbox" value={query} maxLength={200}
-          aria-label={copy.search} placeholder={copy.search}
-          onChange={event => setQuery(event.target.value)}
-          onKeyDown={event => {
-            if (event.key === "Escape" && query && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              event.stopPropagation();
-              clear();
-            }
-          }}
-        />
-        {query && (
-          <IconAction label={copy.clear} className={s.clear} onClick={clear}>
-            <X size={16} aria-hidden />
-          </IconAction>
-        )}
-      </SearchField>
-      {mode !== "knm" && <p className={s.meta}>{copy.estimate}</p>}
-      <div className={s.results} key={`${mode}:${query.trim()}`}>
-        {mode === "knm" ? (
-          <ul>{visible.map(renderRow)}</ul>
-        ) : catalogGroups(visible, mode, formatLocale, copy.topicLabel).map((group, index) => (
-          <Disclosure key={group.key} label={group.label} count={count(group.rows.length)}
-            initialOpen={index === 0 || Boolean(query.trim())}>
-            {group.rows.map(renderRow)}
-          </Disclosure>
-        ))}
+        <div className={s.toolbar}>
+          {mode !== "knm" && filterOptions.length > 1 && (
+            <CatalogFilter key={mode} locale={locale} dimension={filterMode} value={filter}
+              options={filterOptions} onChange={value => {
+                setFilters(current => ({ ...current, [mode]: value }));
+                setMatchingDisclosures({});
+              }} />
+          )}
+          {search.toggle}
+        </div>
+      </header>}
+      {search.field}
+      {!compact && (
+        <p className={visible.length ? "sr-only" : s.meta} role="status">
+          {visible.length ? count(visible.length) : copy.empty}
+        </p>
+      )}
+      <div className={s.results}>
+        {(mode === "knm" || compact) ? <ul>{visible.map(renderRow)}</ul> : groups.map((group, index) => {
+          const key = `${mode}:${group.key}`;
+          const expanded = narrowed ? matchingDisclosures[key] ?? true : disclosures[key] ?? (index === 0);
+          return (
+            <Disclosure key={key} label={group.label} count={count(group.rows.length)} expanded={expanded}
+              onToggle={() => {
+                const setExpanded = narrowed ? setMatchingDisclosures : setDisclosures;
+                setExpanded(current => ({ ...current, [key]: !expanded }));
+              }}>
+              {group.rows.map(renderRow)}
+            </Disclosure>
+          );
+        })}
       </div>
+      {!compact && mode !== "knm" && visible.length > 0 && <p className={s.meta}>{copy.estimate}</p>}
     </section>
   );
 }

@@ -1,0 +1,28 @@
+.filter {
+  min-width: 0;
+  max-width: 14rem;
+}
+.filter > div > span { display: none; }
+.filter > div > button[type="button"] {
+  border: 0;
+  padding: 4px 6px;
+  min-height: 44px;
+  gap: 5px;
+  justify-content: flex-end;
+  background: transparent;
+  text-align: end;
+  font: 400 var(--practice-text-small)/1.35 var(--practice-font-ui);
+  color: var(--practice-text-secondary);
+}
+.filter button span { text-wrap: balance; }
+.filter button svg { width: 14px; transition: transform 140ms ease; }
+.filter > div > button[type="button"][aria-expanded=true],
+.filter[data-active=true] > div > button[type="button"] {color:var(--practice-accent);}
+.filter button[aria-expanded=true] svg {transform: rotate(180deg);}
+@media (hover:hover) {
+  .filter > div > button[type="button"]:hover {background: var(--practice-surface-subtle);}
+}
+@media (prefers-reduced-motion:reduce) { .filter button svg {transition:none;} }
+@container (max-width:365px) {
+  .filter > div > button[type="button"] { padding-inline:2px; gap:3px; font-size:var(--practice-text-caption); }
+}
