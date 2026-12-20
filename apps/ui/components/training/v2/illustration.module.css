@@ -127,3 +127,19 @@
 @media (prefers-reduced-motion:no-preference) {
   .reading[data-motion=enabled] .wordFade { transition:opacity 160ms ease, visibility 160ms; }
 }
+
+.fullArticle {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:48px;
+  margin-top:12px;
+  width:100%;
+  border-top:1px solid var(--practice-border);
+  color:var(--practice-accent);
+  font:500 var(--practice-text-body) var(--practice-font-ui);
+}
+.fullArticle svg:last-child { margin-inline-start:auto }
+
+/* WebKit rounds the reveal clip inward on fractional card widths. */
+.fit [data-content-translation] { margin-inline-end:1px; }

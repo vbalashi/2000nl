@@ -94,7 +94,7 @@ export async function performPlatformV2Lookup(
   const batch = context.libraryArticleEntryIds;
   if (batch && (context.kind !== "authenticated" || context.auth.principal.authKind !== "first_party" ||
       request.entryId || request.query || libraryScope || currentCard || request.intent !== "dictionary-lookup" ||
-      request.translationTargetLanguageCode || batch.length < 1 || batch.length > 25))
+      batch.length < 1 || batch.length > 25))
     return {payload:{error:"invalid_article_batch"},status:400};
   if (currentCard && (context.kind!=="authenticated" || context.auth.principal.authKind!=="first_party" || !request.entryId || request.intent!=="training-review" || libraryScope))
     return { payload: { error: "current_training_card_forbidden" }, status: 403 };

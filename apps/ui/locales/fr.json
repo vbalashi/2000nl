@@ -2511,6 +2511,16 @@
       "allLevels": "Tous les niveaux"
     },
     "dictionaryMorphology": {
+      "shortSlots": {
+        "pastSingular": "Passé sing.",
+        "pastPlural": "Passé plur.",
+        "pastParticiple": "Participe passé",
+        "auxiliary": "Auxiliaire",
+        "presentPluralOther": "Autres au pluriel"
+      },
+      "expandAll": "Tout déplier",
+      "collapseAll": "Tout replier",
+      "fullArticle": "Article complet",
       "referenceOnly": "Pour consultation",
       "matchedForm": "Forme trouvée « {form} »",
       "variants": "Formes et variantes",

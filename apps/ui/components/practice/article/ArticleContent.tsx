@@ -6,7 +6,7 @@ import { getInterfaceSnapshot, subscribeInterfaceSnapshot } from "@/lib/i18n/run
 import React from "react";
 import type {PlatformEntryNoteMaterialV2} from "../../../../../packages/shared/types/platformV2";
 import {useAdditionalCardTranslation,additionalTranslationText} from "./AdditionalCardTranslation";
-import {List,Pencil,Quote,StickyNote} from "lucide-react";
+import {ChevronDown,List,Pencil,Quote,StickyNote} from "lucide-react";
 import type {OnboardingLanguage} from "@/lib/onboardingI18n";
 import type {PlatformV2SenseContentNode} from "@/lib/platform/projections/platformV2SenseContent";
 import {getUiMessages} from "@/lib/uiMessages";
@@ -111,6 +111,26 @@ export function ArticleContentNode({node,interfaceLanguage,contentLanguage,trans
  </div>;
 }
 
+function DictionaryNotes({ label, children }: { label: string; children: React.ReactNode }) {
+  const [open, setOpen] = React.useState(false);
+  const id = React.useId();
+  return (
+    <section className={s.contentSection} data-section="notes">
+      <h3>
+        <button type="button" className={s.sectionToggle} aria-expanded={open}
+          aria-controls={id} onClick={() => setOpen(value => !value)}>
+          <Quote size={12} aria-hidden />
+          <span>{label}</span>
+          <ChevronDown size={14} aria-hidden />
+        </button>
+      </h3>
+      <SenseCardReveal open={open}>
+        <div id={id} className={`${s.contentSection} ${s.noteBody}`}>{children}</div>
+      </SenseCardReveal>
+    </section>
+  );
+}
+
 export function ArticleMeaningDetails({definition,details,noteMaterial,onEditOwnNote,...presentation}:Presentation&{definition:PlatformV2SenseContentNode|null;details:PlatformV2SenseContentNode[];noteMaterial?:PlatformEntryNoteMaterialV2[];onEditOwnNote?:()=>void}){
  const classes=presentation.classes??s;const copy=getUiMessages(presentation.interfaceLanguage).article;
  const groups=[
@@ -119,7 +139,25 @@ export function ArticleMeaningDetails({definition,details,noteMaterial,onEditOwn
   {id:"expressions",label:copy.expressions,nodes:details.filter(n=>n.kind==="idiom"||n.kind==="idiom-explanation")},
   {id:"notes",label:copy.note,nodes:details.filter(n=>!["example","usage-pattern","idiom","idiom-explanation"].includes(n.kind))},
  ];
- return <>{definition?.children.map(node=><ArticleContentNode key={node.contentNodeId} node={node} {...presentation}/>)}{groups.filter(g=>g.nodes.length).map(group=><section className={classes.contentSection} key={group.id} data-section={group.id}><h3>{group.id==="examples"?<List size={12} aria-hidden="true"/>:<Quote size={12} aria-hidden="true"/>}<span>{group.label}</span></h3>{group.nodes.map(node=><ArticleContentNode key={node.contentNodeId} node={node} {...presentation}/>)}</section>)}<ArticleNoteMaterial onEditOwnNote={onEditOwnNote} notes={noteMaterial} interfaceLanguage={presentation.interfaceLanguage} classes={classes}/></>;
+ return <>
+  {definition?.children.map(node => <ArticleContentNode key={node.contentNodeId} node={node} {...presentation}/>)}
+  {groups.filter(group => group.nodes.length).map(group => {
+    const content = group.nodes.map(node =>
+      <ArticleContentNode key={node.contentNodeId} node={node} {...presentation}/>
+    );
+    if (group.id === "notes") {
+      return <DictionaryNotes key={group.nodes[0].contentNodeId} label={group.label}>{content}</DictionaryNotes>;
+    }
+    return <section className={classes.contentSection} key={group.id} data-section={group.id}>
+      <h3>
+        {group.id === "examples" ? <List size={12} aria-hidden /> : <Quote size={12} aria-hidden />}
+        <span>{group.label}</span>
+      </h3>
+      {content}
+    </section>;
+  })}
+  <ArticleNoteMaterial onEditOwnNote={onEditOwnNote} notes={noteMaterial} interfaceLanguage={presentation.interfaceLanguage} classes={classes}/>
+ </>;
 }
 
 /** Authorized overlays remain read-only text, separate from reportable study nodes. */

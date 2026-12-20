@@ -2511,6 +2511,16 @@
       "allLevels": "همهٔ سطح‌ها"
     },
     "dictionaryMorphology": {
+      "shortSlots": {
+        "pastSingular": "گذشته مفرد",
+        "pastPlural": "گذشته جمع",
+        "pastParticiple": "صفت مفعولی",
+        "auxiliary": "فعل کمکی",
+        "presentPluralOther": "سایر صیغه‌های جمع"
+      },
+      "expandAll": "باز کردن همه",
+      "collapseAll": "بستن همه",
+      "fullArticle": "مدخل کامل",
       "referenceOnly": "برای مراجعه",
       "matchedForm": "صورت یافت‌شده «{form}»",
       "variants": "صورت‌ها و گونه‌ها",

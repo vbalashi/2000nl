@@ -65,6 +65,18 @@ export function ActionMenu({ anchor, title, language, items, onClose, notice, fo
     const toggled = (event: Event) => {
       if ((event as Event & {newState?: string}).newState === "closed") onCloseRef.current();
     };
+    // WebKit can leave focus on the article scroll region after a pointer
+    // click. Escape must dismiss the popover before its containing dialog.
+    const dialog = anchor.closest("dialog");
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || menu.contains(event.target as Node)) return;
+      if (event.target instanceof Element && event.target.closest("dialog") === dialog && menu.matches(":popover-open")) {
+        event.preventDefault();
+        event.stopPropagation();
+        onCloseRef.current();
+      }
+    };
+    dialog?.addEventListener("keydown", escape, true);
     document.addEventListener("pointerdown", outside);
     window.addEventListener("resize", dismiss);
     window.addEventListener("scroll", dismiss, true);
@@ -74,6 +86,7 @@ export function ActionMenu({ anchor, title, language, items, onClose, notice, fo
       : null;
     visibility?.observe(anchor);
     return () => {
+      dialog?.removeEventListener("keydown", escape, true);
       visibility?.disconnect();
       document.removeEventListener("pointerdown", outside);
       window.removeEventListener("resize", dismiss);

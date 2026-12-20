@@ -17,6 +17,27 @@ import {
 } from "@/lib/platform/fixtures/senseCardV1GateFixture";
 
 describe("LibrarySenseCardGroup", () => {
+  test("loads a contextual scene only for its expanded meaning with a definition", () => {
+    const src = "/card-scenes/431a83ea44100d2c.webp";
+    const group = structuredClone(multiSenseBankGroup);
+    const entry = group.entries.find(item => item.kind === "sense-card" && item.entryId === "entry-bank-finance");
+    if (entry?.kind !== "sense-card") throw new Error("Missing bank fixture");
+    entry.illustration = { src, provider: "owned", status: "context" };
+    const article = () => (
+      <LibrarySenseCardGroup model={buildLibrarySenseCardGroupModel(group, "en")}
+        interfaceLanguage="en" onAction={vi.fn()} />
+    );
+    const view = render(article());
+    const scene = () => view.container.querySelector<HTMLElement>(`img[src="${src}"]`);
+    expect(scene()).toBeNull();
+    const card = screen.getByTestId("library-sense-card-entry-bank-finance");
+    fireEvent.click(within(card).getByRole("button", { name: "Expand meaning" }));
+    expect(card).toContainElement(scene());
+    entry.contentNodes = entry.contentNodes.filter(node => node.kind !== "definition");
+    view.rerender(article());
+    expect(scene()).toBeNull();
+  });
+
   test("shows the authorized dictionary name in the article header", () => {
     const model = buildLibrarySenseCardGroupModel(multiSenseBankGroup, "en");
     expect(model.dictionaryName).toBe(multiSenseBankGroup.dictionary.displayName);

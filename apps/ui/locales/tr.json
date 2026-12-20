@@ -2511,6 +2511,16 @@
       "allLevels": "Tüm seviyeler"
     },
     "dictionaryMorphology": {
+      "shortSlots": {
+        "pastSingular": "Geçmiş tekil",
+        "pastPlural": "Geçmiş çoğul",
+        "pastParticiple": "Geçmiş zaman ortacı",
+        "auxiliary": "Yardımcı fiil",
+        "presentPluralOther": "Diğer çoğullar"
+      },
+      "expandAll": "Tümünü genişlet",
+      "collapseAll": "Tümünü daralt",
+      "fullArticle": "Maddenin tamamı",
       "referenceOnly": "Başvuru için",
       "matchedForm": "Bulunan biçim “{form}”",
       "variants": "Biçimler ve varyantlar",

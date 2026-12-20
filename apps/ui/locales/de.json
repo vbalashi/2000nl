@@ -2511,6 +2511,16 @@
       "allLevels": "Alle Stufen"
     },
     "dictionaryMorphology": {
+      "shortSlots": {
+        "pastSingular": "Präteritum Sg.",
+        "pastPlural": "Präteritum Pl.",
+        "pastParticiple": "Partizip II",
+        "auxiliary": "Hilfsverb",
+        "presentPluralOther": "Übriger Plural"
+      },
+      "expandAll": "Alle ausklappen",
+      "collapseAll": "Alle einklappen",
+      "fullArticle": "Vollständiger Eintrag",
       "referenceOnly": "Zum Nachschlagen",
       "matchedForm": "Gefundene Form „{form}“",
       "variants": "Formen und Varianten",

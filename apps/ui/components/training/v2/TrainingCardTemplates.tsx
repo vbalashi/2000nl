@@ -461,7 +461,8 @@ export function TrainingCardAnswerBody({
           {definitions.map(node=><ArticleContentNode key={node.contentNodeId} node={node} lead interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage} translationVisible={translationVisible} translationPending={translationPending} translationFailed={translationFailed} onRetryTranslation={onRetryTranslation}/>)}
           <ArticleSenseRelations relation={lexicalRelationDetail(model.wordDetails,translationLanguage)} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage} translationVisible={translationVisible} translationPending={translationPending} translationFailed={translationFailed} onRetryTranslation={onRetryTranslation}/>
           <ArticleMeaningDetails definition={null} details={[...usagePatterns,...examples,...idioms,...notes]} noteMaterial={model.noteMaterial} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage} translationVisible={translationVisible} translationPending={translationPending} translationFailed={translationFailed} onRetryTranslation={onRetryTranslation}/>
-          <ArticleLexicalDetails wordDetails={model.wordDetails} headword={model.plainHeadword ?? model.headword}
+          <ArticleLexicalDetails translationVisible={translationVisible} translationLanguage={translationLanguage}
+            wordDetails={model.wordDetails} headword={model.plainHeadword ?? model.headword}
             meaning={definitions[0]?.text} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage}
             onFollowRelation={onFollowLexicalRelation}/>
         </ProductionArticleReading>
@@ -647,6 +648,7 @@ export function TrainingCardIconButton({
       data-training-media-pin={mediaPin ? pin : undefined}
       data-training-media-pinned={mediaPin?.pinned}
       {...gesture}
+      onClickCapture={tour === "details" ? event => event.currentTarget.focus({preventScroll: true}) : undefined}
       className={`${chrome.iconAction} ${pending ? translationFeedback.shimmer : ""}`}
     >
       {children}

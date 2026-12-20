@@ -1,4 +1,12 @@
 {
+  "features.dictionaryMorphology.expandAll": {"source":"Expand all","translationHash":"780559dcb486bac6b2f1c4e8c6e7ea36820d4908e5e52da7600f926ebbb04e19"},
+  "features.dictionaryMorphology.collapseAll": {"source":"Collapse all","translationHash":"683c07699f1168600eca21b920212c77e796080a2bb0eb4727770b8ca24c4606"},
+  "features.dictionaryMorphology.fullArticle": {"source":"Full article","translationHash":"615d81d6e27b6be1e1dbf31b13257f6dad77019642875487d6be98b19b8ad03d"},
+  "features.dictionaryMorphology.shortSlots.pastSingular": {"source":"Past singular","translationHash":"73301b042c0a378704fbdc27300af4cf2347258e5901529a9781e5ff48a0de25"},
+  "features.dictionaryMorphology.shortSlots.pastPlural": {"source":"Past plural","translationHash":"c386562da531bffb5028fe7c6f811a67cb6fd92f92cf57f45507d203735212e9"},
+  "features.dictionaryMorphology.shortSlots.pastParticiple": {"source":"Past participle","translationHash":"69187087ddadd367377b159910df1b1f3669a408ee074ecd9d41070b7baafd42"},
+  "features.dictionaryMorphology.shortSlots.auxiliary": {"source":"Auxiliary","translationHash":"45b9d7e514bf209267b510334a9b67a68849910bbc78a0612246f6443fc2888a"},
+  "features.dictionaryMorphology.shortSlots.presentPluralOther": {"source":"Other plural","translationHash":"ce3596ed2629a5d5b1283bb54ed9c83bcfb9c5334dfc46f2b5906f6ef0b9eec5"},
   "common.close": {"source":"Close","translationHash":"16ed60bd4576445cc7b96f8212d8cc96e9613ec13ab71f978781cc93c09c6789"},
   "common.done": {"source":"Done","translationHash":"ef05d57959cfde50d145153bdc66f9873ad699ce20c523cf040949ee5c404d4e"},
   "common.retry": {"source":"Retry","translationHash":"78f9a3e742aff44d4a25a1e156a0062ab8a321696f66eea24a91fdd7205da203"},
