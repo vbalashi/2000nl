@@ -237,7 +237,11 @@ test('a tall viewport pins the word and rating dock while the answer scrolls', a
   const dock=stage.getByTestId("training-sense-card-dock");
   const dockBefore=await dock.boundingBox();
   await page.addStyleTag({ content: '[data-testid="training-answer-scroll"] [data-kind="example"]:first-of-type { min-height: 850px }' });
+  // The fitted examples update the reading height through ResizeObserver.
+  await expect.poll(() => reading.evaluate(element => element.scrollHeight - element.clientHeight))
+    .toBeGreaterThanOrEqual(150);
   await reading.evaluate(element => { element.scrollTop = 150; });
+  await expect.poll(() => reading.evaluate(element => element.scrollTop)).toBe(150);
   const pinned=await header.boundingBox();
   await expect(reading.locator('[data-scroll-affordance="top"]')).toBeVisible();
   await reading.press('End');
