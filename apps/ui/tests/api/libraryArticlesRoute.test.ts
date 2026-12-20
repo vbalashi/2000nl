@@ -9,7 +9,7 @@ const id='11000000-0000-4000-8000-000000000001';
 const body={entryIds:[id],languageCode:'nl'};
 const request=(value:unknown)=>new NextRequest('http://localhost/api/library/articles',{method:'POST',body:JSON.stringify(value)});
 beforeEach(()=>{vi.clearAllMocks();auth.mockResolvedValue({principal:{userId:'reader',authKind:'first_party'}});scope.mockReturnValue(null);service.mockReturnValue({supabase:{}});lookup.mockResolvedValue({status:200,payload:{groups:[]},serverTiming:'lookup.article-batch;dur=2'});});
-test('passes server identity to one shared projector, deduplicates entries and disables translations',async()=>{
+test('passes server identity to one shared projector, deduplicates entries and defaults to no translations',async()=>{
  const response=await POST(request({...body,entryIds:[id,id.toUpperCase()]}));
  expect(response.status).toBe(200);expect(response.headers.get('cache-control')).toBe('no-store');
  expect(lookup).toHaveBeenCalledOnce();expect(lookup).toHaveBeenCalledWith(expect.objectContaining({auth:{principal:{userId:'reader',authKind:'first_party'}},libraryArticleEntryIds:[id]}),expect.objectContaining({translationTargetLanguageCode:null,intent:'dictionary-lookup'}));
@@ -29,4 +29,14 @@ test('propagates revoked content and bounds the projected payload',async()=>{
  expect((await POST(request(body))).status).toBe(404);
  lookup.mockResolvedValueOnce({status:200,payload:{data:'x'.repeat(8*1024*1024)}});
  expect((await POST(request(body))).status).toBe(413);
+});
+
+test('accepts a read-only translation projection only for a valid language code', async () => {
+  for (const translationTargetLanguageCode of ['bad code', '', 42, true, 'nl-' + 'a'.repeat(40)]) {
+    expect((await POST(request({...body, translationTargetLanguageCode}))).status).toBe(400);
+  }
+  expect(lookup).not.toHaveBeenCalled();
+  expect((await POST(request({...body, translationTargetLanguageCode:'ru'}))).status).toBe(200);
+  expect(lookup).toHaveBeenCalledWith(expect.objectContaining({libraryArticleEntryIds:[id]}),
+    expect.objectContaining({translationTargetLanguageCode:'ru', intent:'dictionary-lookup'}));
 });

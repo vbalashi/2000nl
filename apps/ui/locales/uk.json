@@ -2511,6 +2511,16 @@
       "allLevels": "Усі рівні"
     },
     "dictionaryMorphology": {
+      "shortSlots": {
+        "pastSingular": "Мин. одн.",
+        "pastPlural": "Мин. мн.",
+        "pastParticiple": "Дієприкметник",
+        "auxiliary": "Допом. дієслово",
+        "presentPluralOther": "Інші у множині"
+      },
+      "expandAll": "Розгорнути все",
+      "collapseAll": "Згорнути все",
+      "fullArticle": "Стаття повністю",
       "referenceOnly": "Для довідки",
       "matchedForm": "Знайдена форма «{form}»",
       "variants": "Форми й варіанти",

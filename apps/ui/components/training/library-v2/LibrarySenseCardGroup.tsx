@@ -13,6 +13,7 @@ import React from "react";
 import { BookOpen, X, Check, Circle, LoaderCircle, CircleHelp } from "lucide-react";
 import type { CurrentTrainingCardContext } from "@/lib/platform/trainingCurrentCardClient";
 import {OwnNoteEditor} from '@/components/library/notes/OwnNoteEditor';
+import { MeaningScene } from "@/components/training/v2/MeaningScene";
 import { LibraryMeaningActions, type LibraryReviewReceipt } from "./LibraryMeaningActions";
 import {ArticleTranslation,ArticleMeaningDetails} from "@/components/practice/article/ArticleContent";
 import {ProductionArticleReading} from "@/components/practice/article/ProductionArticleReading";
@@ -100,7 +101,7 @@ type Props = {
   onOwnNoteSaved?: (receipt: OwnNote) => void;
   exclusionDisabled?: boolean;
   reportableEntryIds?: ReadonlySet<string>;
-  onFollowCrossReference?: (target: LibraryReferenceTarget) => void;
+  onFollowCrossReference?: (target: LibraryReferenceTarget, sourceMeaningId?: string) => void;
   onAction: (capability: LibraryMutationCapability) => void;
   /** Reserve reading space when a caller overlays a global action. */
   bottomOverlayReserve?: boolean;
@@ -469,7 +470,7 @@ export function LibrarySenseCardGroup({
                     sourceDictionaryId: model.dictionaryId ?? "",
                     targetEntryId: target.targetEntryId,
                     targetHeadwordGroupId: target.targetHeadwordGroupId,
-                  }) : undefined}
+                  }, meaning.entryId) : undefined}
                   onActiveMeaningChange={onActiveMeaningChange}
                   onRetryTranslation={() =>
                     onRequestTranslation?.(meaning.entryId, meaning.cardTypeId)
@@ -732,6 +733,7 @@ function MeaningCardBody({
           expandedClassName={"mt-0"}
         >
           <div onClick={(event) => event.stopPropagation()}>
+            {state.expanded && meaning.illustration && <MeaningScene scene={meaning.illustration} />}
             {onFollowPersonalReference && meaning.personalReferences?.map((reference,i) =>
               <button type="button" className={surfaces.statusAction} key={reference.targetEntryId+":"+i} onClick={()=>onFollowPersonalReference(reference.text, reference.targetEntryId)}>
                 <BookOpen size={14} aria-hidden="true"/> {reference.text}
@@ -742,7 +744,8 @@ function MeaningCardBody({
                 <ArticleWordForms detail={senseForms} headword={headword} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} part="summary" open={formsOpen} onToggle={()=>setFormsOpen(v=>!v)} id={formsId}/>
                 <ArticleWordForms detail={senseForms} headword={headword} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} part="body" open={formsOpen} onToggle={()=>setFormsOpen(v=>!v)} id={formsId}/>
               </>}
-              <ArticleLexicalDetails wordDetails={meaning.wordDetails} headword={headword} meaning={meaning.definition?.text} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} onFollowRelation={onFollowLexicalRelation} />
+              <ArticleLexicalDetails translationVisible={state.translationVisible} translationLanguage={translationLanguage}
+                wordDetails={meaning.wordDetails} headword={headword} meaning={meaning.definition?.text} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} onFollowRelation={onFollowLexicalRelation} />
               <ArticleMeaningDetails definition={meaning.definition} details={meaning.details} onEditOwnNote={editOwnNote} noteMaterial={noteOpen ? meaning.noteMaterial?.filter(note=>!note.isOwn) : meaning.noteMaterial} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage} translationVisible={state.translationVisible} translationPending={translationState === "pending"} translationFailed={translationState === "failed"} onRetryTranslation={onRetryTranslation}/>
               {noteOpen && userId && <OwnNoteEditor key={`${userId}:${meaning.entryId}`} userId={userId} entryId={meaning.entryId} locale={interfaceLanguage} onClose={closeOwnNote} onSaved={receipt=>{closeOwnNote();if(onOwnNoteSaved)onOwnNoteSaved(receipt);else void onProgressChanged?.();}}/>}
             </ProductionArticleReading>

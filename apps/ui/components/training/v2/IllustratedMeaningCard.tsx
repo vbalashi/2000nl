@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { Lightbulb } from "lucide-react";
+import { BookOpen, ChevronRight, Lightbulb } from "lucide-react";
 import article from "@/components/practice/article/articleContent.module.css";
 import { ArticleContentNode, ArticleMeaningDetails } from "@/components/practice/article/ArticleContent";
 import { ProductionArticleReading } from "@/components/practice/article/ProductionArticleReading";
@@ -51,6 +51,7 @@ export function IllustratedMeaningCard({
   const t = (key: string) => platformV2Message(interfaceLanguage, key);
   const [translated, setTranslated] = useDefinitionLanguage();
   const { scrollRef, scrollState, updateScrollState } = useTrainingReadingScroll();
+  const articleButton = React.useRef<HTMLButtonElement>(null);
   const headingRef = React.useRef<HTMLDivElement>(null);
   const updateHeadingFade = React.useCallback(() => {
     const heading = headingRef.current;
@@ -71,7 +72,7 @@ export function IllustratedMeaningCard({
   const useLocal = translated && canSwitch;
   const { preferences } = useTrainingInteractions();
   const showMeaning = answerVisible || reverse;
-  const inlineDetails = answerVisible && !onOpenDetails;
+  const inlineDetails = answerVisible && (!onOpenDetails || prompt?.kind !== "definition");
   const translation = { translationLanguage, translationVisible, translationPending, translationFailed, onRetryTranslation };
   const examples = model.meaningExamples
     ?? [...model.examples, ...(prompt?.children ?? [])].filter(node => node.kind === "example");
@@ -137,7 +138,7 @@ export function IllustratedMeaningCard({
           </section>
         )}
         {(answerVisible || !reverse) && !inlineDetails && examples.length > 0 && (
-          <FittingExamples reading={scrollRef}>
+          <FittingExamples reading={scrollRef} footer={articleButton}>
             {reverse ? <div className={styles.example}>
               <ArticleMeaningDetails definition={null} details={examples}
                 interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} {...translation}/>
@@ -155,10 +156,16 @@ export function IllustratedMeaningCard({
             noteMaterial={model.noteMaterial} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} {...translation}/>
           <ArticleSenseRelations relation={lexicalRelationDetail(model.wordDetails, translationLanguage)}
             interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} {...translation}/>
-          <ArticleLexicalDetails wordDetails={model.wordDetails} headword={model.plainHeadword ?? model.headword}
+          <ArticleLexicalDetails translationVisible={translationVisible} translationLanguage={translationLanguage}
+            wordDetails={model.wordDetails} headword={model.plainHeadword ?? model.headword}
             meaning={prompt?.text} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage}
             onFollowRelation={onFollowLexicalRelation}/>
         </>}
+        {answerVisible && onOpenDetails && !inlineDetails && (
+          <button ref={articleButton} type="button" className={styles.fullArticle} disabled={busy} onClick={event => { event.currentTarget.focus({preventScroll: true}); onOpenDetails(); }}>
+            <BookOpen size={18} aria-hidden/>{t("features.dictionaryMorphology.fullArticle")}<ChevronRight size={16} aria-hidden/>
+          </button>
+        )}
       </ProductionArticleReading>
     </div>
     <TrainingScrollCues scroll={{...scrollState, top: scrollState.top && reverse && !answerVisible}} label={t("senseCard.scroll.more")} onMore={() => {

@@ -342,13 +342,14 @@ describe("TrainingSenseCardStage", () => {
       interfaceLanguage: "en",
     });
 
+    const openDetails = vi.fn();
     render(
       <TrainingSenseCardStage
         model={model}
         mode="word-to-definition"
         interfaceLanguage="en"
         onPlayAudio={vi.fn()}
-        onOpenDetails={vi.fn()}
+        onOpenDetails={openDetails}
         reportAction={<button type="button">Report</button>}
         onAction={vi.fn()}
       />,
@@ -365,7 +366,10 @@ describe("TrainingSenseCardStage", () => {
     expect(faceDock).toContainElement(screen.getByRole("button", { name: "Mark as known" }));
     expect(screen.queryByText("Space")).not.toBeInTheDocument();
 
+    expect(screen.queryByRole("button", { name: "Full article" })).not.toBeInTheDocument();
     fireEvent.click(showAnswer);
+    fireEvent.click(screen.getByRole("button", { name: "Full article" }));
+    expect(openDetails).toHaveBeenCalledOnce();
 
     const answerActions = screen.getByTestId("training-answer-header-actions");
     expect(answerActions).toContainElement(screen.getByRole("button", { name: "Play audio" }));

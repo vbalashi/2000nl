@@ -2511,6 +2511,16 @@
       "allLevels": "Все уровни"
     },
     "dictionaryMorphology": {
+      "shortSlots": {
+        "pastSingular": "Прош. ед. ч.",
+        "pastPlural": "Прош. мн. ч.",
+        "pastParticiple": "Причастие",
+        "auxiliary": "Вспом. глагол",
+        "presentPluralOther": "Другие во мн. ч."
+      },
+      "expandAll": "Раскрыть все",
+      "collapseAll": "Свернуть все",
+      "fullArticle": "Статья целиком",
       "referenceOnly": "Для справки",
       "matchedForm": "Найдена форма «{form}»",
       "variants": "Формы и варианты",

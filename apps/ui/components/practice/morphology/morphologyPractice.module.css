@@ -113,3 +113,20 @@
   font-family: var(--practice-font-reading);
   font-size: var(--practice-reading-body);
 }
+
+.inline {
+  display: contents;
+}
+.inline > .panel {
+  grid-column: 1 / -1;
+}
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--practice-space-label);
+  justify-self: end;
+  min-height: 44px;
+  color: var(--practice-accent);
+  font-size: var(--practice-text-small);
+  text-align: end;
+}

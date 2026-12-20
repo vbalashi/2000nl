@@ -317,13 +317,13 @@ export function selectPlatformV2CrossReferenceTarget(
 
 /** Bounded first-party hydration; authority is rechecked by the server. */
 export async function fetchPlatformV2LibraryGroups(input: {
-  entryIds: string[]; contentLanguageCode: string; expectedUserId?: string; signal: AbortSignal;
+  entryIds: string[]; contentLanguageCode: string; translationTargetLanguageCode?: string; expectedUserId?: string; signal: AbortSignal;
 }): Promise<PlatformHeadwordGroupV2[]> {
   input.signal.throwIfAborted();
   const response = await platformFetchWithTimeout("/api/library/articles", {
     method: "POST", cache: "no-store", signal: input.signal,
     headers: await authenticatedJsonHeaders(input.expectedUserId),
-    body: JSON.stringify({entryIds: input.entryIds, languageCode: input.contentLanguageCode}),
+    body: JSON.stringify({entryIds: input.entryIds, languageCode: input.contentLanguageCode, translationTargetLanguageCode: input.translationTargetLanguageCode}),
   });
   if (input.expectedUserId) await authenticatedJsonHeaders(input.expectedUserId);
   input.signal.throwIfAborted();

@@ -152,6 +152,7 @@ function SenseCardV2Session({
   const [group, setGroup] = React.useState<PlatformHeadwordGroupV2 | null>(
     initialReferenceTarget ? null : compatibleInitialGroup,
   );
+  const [referenceHistory, setReferenceHistory] = React.useState<Array<{ target: LibraryReferenceTarget | null; meaningId: string }>>([]);
   const [activeReferenceTarget, setActiveReferenceTarget] = React.useState<LibraryReferenceTarget | null>(initialReferenceTarget ?? null);
   const [busyIdentity, setBusyIdentity] = React.useState<string | null>(null);
   const copyReviewGeneration = React.useRef(0);
@@ -262,6 +263,7 @@ function SenseCardV2Session({
   }, [detailIdentity]);
 
   React.useEffect(() => {
+    setReferenceHistory([]);
     setActiveReferenceTarget(initialReferenceTarget ?? null);
   }, [entryId, initialReferenceTarget]);
 
@@ -1057,9 +1059,24 @@ function SenseCardV2Session({
     return () => window.clearTimeout(timer);
   }, [waitingForArticle,detailIdentity]);
 
+  const previous = referenceHistory.at(-1);
+  const backToArticle = previous && (
+    <button type="button" className="flex shrink-0 items-center gap-2 self-start px-3 py-2 text-sm font-medium"
+      onClick={() => {
+        setReferenceHistory(history => history.slice(0, -1));
+        setGroup(null);
+        setActiveMeaningId(previous.meaningId);
+        setActiveReferenceTarget(previous.target);
+      }}>
+      <span aria-hidden="true" className="rtl:rotate-180">←</span>
+      {platformV2Message(interfaceLanguage, "features.libraryOrganization.back")}
+    </button>
+  );
+
   if (!model) {
     return (
       <div className="relative h-full min-h-0" aria-busy={waitingForArticle} data-testid={waitingForArticle ? "library-sense-card-loading" : undefined}>
+        {backToArticle}
         {waitingForArticle ? loadingNoticeIdentity===detailIdentity && (
           <div
             role="status"
@@ -1088,6 +1105,7 @@ function SenseCardV2Session({
 
   return (
     <div className="relative flex h-full min-h-0 flex-col">
+      {backToArticle}
       {userId && context === "library" ? <TrainingExclusionUndoNotice userId={userId} language={interfaceLanguage}/> : null}
       <div className="min-h-0 flex-1">
         <LibrarySenseCardGroup
@@ -1163,7 +1181,10 @@ function SenseCardV2Session({
           onTrainNext={
             onTrainWord ? (meaning) => onTrainWord(meaning.entryId) : undefined
           }
-          onFollowCrossReference={(target) => {
+          onFollowCrossReference={(target, sourceMeaningId) => {
+            setReferenceHistory(history => [...history, {
+              target: activeReferenceTarget, meaningId: sourceMeaningId ?? activeMeaningId,
+            }]);
             if (target.targetEntryId) setActiveMeaningId(target.targetEntryId);
             setGroup(null);
             setActiveReferenceTarget(target);

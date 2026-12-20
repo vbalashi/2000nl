@@ -2511,6 +2511,16 @@
       "allLevels": "Alle niveaus"
     },
     "dictionaryMorphology": {
+      "shortSlots": {
+        "pastSingular": "Verleden tijd ev.",
+        "pastPlural": "Verleden tijd mv.",
+        "pastParticiple": "Voltooid deelwoord",
+        "auxiliary": "Hulpwerkwoord",
+        "presentPluralOther": "Overig meervoud"
+      },
+      "expandAll": "Alles uitklappen",
+      "collapseAll": "Alles inklappen",
+      "fullArticle": "Volledig artikel",
       "referenceOnly": "Ter naslag",
       "matchedForm": "Gevonden vorm ‘{form}’",
       "variants": "Vormen en varianten",

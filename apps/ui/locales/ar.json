@@ -2511,6 +2511,16 @@
       "allLevels": "جميع المستويات"
     },
     "dictionaryMorphology": {
+      "shortSlots": {
+        "pastSingular": "الماضي المفرد",
+        "pastPlural": "الماضي الجمع",
+        "pastParticiple": "اسم المفعول",
+        "auxiliary": "فعل مساعد",
+        "presentPluralOther": "باقي صيغ الجمع"
+      },
+      "expandAll": "توسيع الكل",
+      "collapseAll": "طي الكل",
+      "fullArticle": "المقالة كاملة",
       "referenceOnly": "للرجوع إليه",
       "matchedForm": "الصيغة المطابقة «{form}»",
       "variants": "الصيغ والمتغيرات",

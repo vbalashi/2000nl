@@ -197,3 +197,31 @@
   color: var(--practice-accent);
   opacity: 1;
 }
+
+.sectionToggle {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  text-align: start;
+  min-height: 44px;
+}
+.sectionToggle[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.sectionToggle:focus-visible {
+  outline: 2px solid var(--practice-focus);
+  outline-offset: 2px;
+}
+.sectionToggle:hover {
+  color: var(--practice-accent);
+}
+.contentSection[data-section="notes"] > h3 {
+  margin-bottom: 0;
+}
+.detail .contentSection.noteBody:first-child {
+  margin-top: 0;
+}
