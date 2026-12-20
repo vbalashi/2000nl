@@ -64,6 +64,9 @@ test("@pilot Statistics retains loaded Activity and material data across destina
   });
   const tabs = page.locator('[data-app-mobile-navigation="tabs"]');
   await tabs.getByRole('button').nth(2).click();
+  const statistics = page.getByRole("region", { name: /^(Progress|Voortgang|Прогресс)$/ })
+    .getByRole("button", { name: /^(Statistics|Statistieken|Статистика)$/ });
+  await statistics.click();
   await expect.poll(() => activityReads).toBe(1); await expect.poll(() => materialReads).toBe(1);
   await expect(page.locator('button[data-level]:visible').first()).toBeVisible();
   for (let visit = 0; visit < 3; visit++) {

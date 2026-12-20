@@ -42,7 +42,9 @@ for (const width of [390, 1240]) {
     });
 
     await page.getByRole("button", { name: "Progress", exact: true }).click();
-    const statistics = page.getByRole("region", { name: "Progress", exact: true });
+    const progress = page.getByRole("region", { name: "Progress", exact: true });
+    const statistics = progress.getByRole("button", { name: "Statistics", exact: true });
+    await statistics.click();
     const form = page.getByRole("tabpanel", { name: "Send feedback", exact: true });
     const description = form.getByRole("textbox");
     const openFromChat = async () => {
@@ -53,7 +55,7 @@ for (const width of [390, 1240]) {
       await expect(form).toBeVisible();
     };
 
-    await expect(statistics).toBeVisible();
+    await expect(statistics).toHaveAttribute("aria-pressed", "true");
     await openFromChat();
     await expect(description).toHaveValue(draft);
     await expect(form.getByText("To the 2000NL support team", { exact: true })).toBeVisible();
@@ -61,7 +63,7 @@ for (const width of [390, 1240]) {
     await page.screenshot({ path: info.outputPath("review-feedback.png") });
     expect(submissions).toEqual([]);
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(statistics).toBeVisible();
+    await expect(statistics).toHaveAttribute("aria-pressed", "true");
     await expect(form).not.toBeVisible();
     expect(submissions).toEqual([]);
 

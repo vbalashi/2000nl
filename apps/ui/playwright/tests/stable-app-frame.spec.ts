@@ -133,6 +133,8 @@ test.describe("stable application frame @pilot", () => {
 
     navigation = await visibleDesktopNavigation(page);
     await navigation.getByRole("button", { name: "Voortgang" }).click();
+    await page.getByRole("region", { name: "Voortgang", exact: true })
+      .getByRole("button", { name: "Statistieken", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: "Statistieken" }),
     ).toBeVisible();
@@ -196,6 +198,8 @@ test.describe("stable application frame @pilot", () => {
 
     navigation = await visibleDesktopNavigation(page);
     await navigation.getByRole("button", { name: "Voortgang" }).click();
+    await page.getByRole("region", { name: "Voortgang", exact: true })
+      .getByRole("button", { name: "Statistieken", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: "Statistieken" }),
     ).toBeVisible();
