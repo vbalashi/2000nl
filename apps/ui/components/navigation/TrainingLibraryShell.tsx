@@ -5,7 +5,7 @@ import type { User } from "@supabase/supabase-js";
 import { TrainingScreen } from "@/components/training/TrainingScreen";
 import type { TrainingStartupSnapshot } from "@/lib/training/trainingStartupSnapshot";
 import {
-  appDestinationUrl,
+  appDestinationUrl, progressLocation, type ProgressLocation,
   parseAppDestination,
   TRAINING_HISTORY_DESTINATION,
   type AppDestination,
@@ -36,6 +36,16 @@ function stateAtPosition(position: number) {
   return { ...existing, [HISTORY_POSITION_KEY]: position };
 }
 
+function sameProgressLocation(a: ProgressLocation, b: ProgressLocation) {
+  return a.view === b.view && a.goal === b.goal && a.topic === b.topic && a.entry === b.entry;
+}
+
+function closesWordRoute(current: ProgressLocation, next: ProgressLocation) {
+  if (current.goal !== next.goal || next.entry) return false;
+  return (Boolean(current.entry) && current.topic === next.topic) ||
+    (Boolean(current.topic) && !next.topic);
+}
+
 type Props = {
   invitationCode?:string|null;
   onInvitationConsumed?:()=>void;
@@ -47,6 +57,8 @@ export function TrainingLibraryShell({ user, startupSnapshot, invitationCode, on
   const [destination, setDestination] = useState<AppDestination>(
     ()=>invitationCode?"library":destinationFromLocation(),
   );
+  const [progress, setProgress] = useState<ProgressLocation>(() =>
+    typeof window === "undefined" ? {view:"statistics"} : progressLocation(window.location.href));
   const [navigationBlocked, setNavigationBlocked] = useState(false);
   const historyPositionRef = useRef(0);
   const historyOriginRef = useRef<AppDestination>("training");
@@ -55,21 +67,39 @@ export function TrainingLibraryShell({ user, startupSnapshot, invitationCode, on
   );
 
   const requestDestination = useCallback(
-    (nextDestination: AppDestination) => {
-      if (navigationBlocked || nextDestination === destination) return;
-      if (nextDestination === TRAINING_HISTORY_DESTINATION) historyOriginRef.current = destination;
-      const nextPosition = historyPositionRef.current + 1;
-      const nextUrl = appDestinationUrl(window.location.href, nextDestination);
-      window.history.pushState(
-        stateAtPosition(nextPosition),
-        "",
-        nextUrl,
-      );
-      historyPositionRef.current = nextPosition;
+    (nextDestination: AppDestination, nextProgress?: ProgressLocation, mode?: "replace") => {
+      if (navigationBlocked || (nextDestination === destination && !nextProgress)) return;
+      const nextUrl = appDestinationUrl(window.location.href, nextDestination, nextProgress);
+      if (new URL(nextUrl, window.location.href).href === window.location.href) return;
+      const nested = destination === "statistics" && nextDestination === "statistics" &&
+        nextProgress?.view === "words" && progress.view === "words";
+      const closing = nested && closesWordRoute(progress, nextProgress);
+      const previous = window.history.state?.__wordParent;
+      if (mode !== "replace" && closing && typeof previous === "string") {
+        const parent = progressLocation(new URL(previous, window.location.href).href);
+        if (sameProgressLocation(parent, nextProgress)) {
+          window.history.back();
+          return;
+        }
+      }
+      if (mode === "replace" || closing) {
+        window.history.replaceState({
+          ...stateAtPosition(historyPositionRef.current),
+          __wordParent: mode === "replace" ? previous : undefined,
+        }, "", nextUrl);
+      } else {
+        if (nextDestination === TRAINING_HISTORY_DESTINATION) historyOriginRef.current = destination;
+        const nextPosition = historyPositionRef.current + 1;
+        const parent = nested && (nextProgress.entry || nextProgress.topic)
+          ? window.location.href : undefined;
+        window.history.pushState({ ...stateAtPosition(nextPosition), __wordParent: parent }, "", nextUrl);
+        historyPositionRef.current = nextPosition;
+      }
       currentUrlRef.current = nextUrl;
+      if (nextDestination === "statistics") setProgress(progressLocation(window.location.href));
       setDestination(nextDestination);
     },
-    [destination, navigationBlocked],
+    [destination, navigationBlocked, progress],
   );
 
   const lastInvitation=useRef<string|null>(null);
@@ -78,7 +108,7 @@ export function TrainingLibraryShell({ user, startupSnapshot, invitationCode, on
   const returnFromHistory = useCallback(() => {
     if (destination !== TRAINING_HISTORY_DESTINATION) return;
     const target = historyOriginRef.current;
-    const nextUrl = appDestinationUrl(window.location.href, target);
+    const nextUrl = appDestinationUrl(window.location.href, target, target === "statistics" ? progress : undefined);
     window.history.replaceState(
       stateAtPosition(historyPositionRef.current),
       "",
@@ -86,7 +116,7 @@ export function TrainingLibraryShell({ user, startupSnapshot, invitationCode, on
     );
     currentUrlRef.current = nextUrl;
     setDestination(target);
-  }, [destination]);
+  }, [destination, progress]);
 
   useEffect(() => {
     const existingPosition = historyPosition(window.history.state);
@@ -146,6 +176,7 @@ export function TrainingLibraryShell({ user, startupSnapshot, invitationCode, on
       }
       if (nextPosition !== null) historyPositionRef.current = nextPosition;
       currentUrlRef.current = window.location.href;
+      if (nextDestination === "statistics") setProgress(progressLocation(window.location.href));
       setDestination(nextDestination);
     };
 
@@ -160,6 +191,7 @@ export function TrainingLibraryShell({ user, startupSnapshot, invitationCode, on
       invitationCode={invitationCode}
       onInvitationConsumed={onInvitationConsumed}
       destination={destination}
+      progress={progress}
       onRequestDestination={requestDestination}
       onReturnFromHistory={returnFromHistory}
       onNavigationBlockedChange={setNavigationBlocked}

@@ -1526,7 +1526,7 @@ test("Statistics and Settings destinations preserve the current Training turn", 
 
   fireEvent.click(
     within(getPrimaryNavigation()).getByRole("button", {
-      name: /Statistieken|Statistics/,
+      name: /Voortgang|Progress/,
     }),
   );
   expect(
@@ -1950,6 +1950,11 @@ test("a changed setup scope starts only the committed session stats read", async
     restoreDefaultListScope();
   }
 });
+const confirmTrainingReplacement = () => {
+  const dialog = screen.getByRole("dialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: /^Start / }));
+};
+
 test("the first Start stats baseline survives a later scoped session read", async () => {
   useTwoListScope();
   fetchAvailableLists.mockResolvedValue([activeList, { ...secondaryList, default_scenario_id: "understanding" }, userOwnedList]);
@@ -1973,6 +1978,7 @@ test("the first Start stats baseline survives a later scoped session read", asyn
     const nextStart = screen.getByRole("button", { name: /Calculate training|Training berekenen|Рассчитать тренировку|Start training|Training starten|Начать тренировку/ });
     await waitFor(() => expect(nextStart).toBeEnabled());
     await clickTrainingAction(nextStart);
+    confirmTrainingReplacement();
     const nextCard = await screen.findByTestId("mock-training-sense-card-v2");
     await waitFor(() => expect(fetchStats).toHaveBeenCalledTimes(2));
     expect(nextCard).toHaveAttribute("data-initial-review-due", "7");
@@ -2598,6 +2604,7 @@ test("a deferred authority result for session A cannot reset newly started sessi
   });
   await waitFor(() => expect(startCurrentSetup).toBeEnabled());
   await clickTrainingAction(startCurrentSetup);
+  confirmTrainingReplacement();
   await waitFor(() => expect(startTrainingSession).toHaveBeenCalledOnce());
   const sessionBCard = await screen.findByTestId(
     "mock-training-sense-card-v2",
@@ -4902,6 +4909,7 @@ test("a retired card notification cannot clear a newly bound run",async()=>{
  await screen.findByRole("heading",{name:/^(Training|Тренировка)$/});fireEvent.click(screen.getByRole("button",{name:"Create training"}));
  const start=await screen.findByRole("button",{name:/Calculate training|Training berekenen|Рассчитать тренировку|Start training|Training starten/});
  await waitFor(()=>expect(start).toBeEnabled());await clickTrainingAction(start);
+ confirmTrainingReplacement();
  const current=await screen.findByTestId("mock-training-sense-card-v2");const id=current.getAttribute("data-training-session-id");expect(id).not.toBe("retired-a");
  act(()=>old());expect(screen.getByTestId("mock-training-sense-card-v2")).toHaveAttribute("data-training-session-id",id);
 });

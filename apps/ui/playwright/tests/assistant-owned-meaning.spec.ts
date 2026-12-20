@@ -58,7 +58,7 @@ for (const width of [390, 1240]) for (const owned of [true, false]) {
         article:{senses:[{definition:hits[1].definition, fields:[{kind:"example",text:example}]}]}});
       return route.fulfill({json:{mode:"provider",message:"The example is about withdrawing money.",suggestions:[]}});
     });
-    await page.getByRole("button", {name:"Statistics",exact:true}).click();
+    await page.getByRole("button", {name:"Progress",exact:true}).click();
     const trigger = page.locator('[data-tour="global-assistant"]');
     const panel = page.locator("#global-assistant-panel");
     const composer = panel.getByRole("textbox", { name:"Message to the assistant" });

@@ -2,6 +2,7 @@ import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { LibraryDestination, LibraryDestinationTabs } from "@/components/navigation/LibraryDestination";
+import { CollectionPreviewProvider } from "@/lib/collectionPreview";
 import { catalogCopy } from "@/components/library/catalog/copy";
 
 vi.mock("@/components/training/wordlist/DictionarySearchTab", async () => {
@@ -11,11 +12,13 @@ vi.mock("@/components/training/wordlist/DictionarySearchTab", async () => {
     DictionarySearchTab: ({
       open,
       preload,
+      collectionAction,
       searchState,
       onSearchStateChange,
     }: {
       open: boolean;
       preload: boolean;
+      collectionAction?: React.ReactNode;
       searchState: { query: string };
       onSearchStateChange: (update: (current: { query: string }) => { query: string }) => void;
     }) => ReactModule.createElement(
@@ -27,6 +30,7 @@ vi.mock("@/components/training/wordlist/DictionarySearchTab", async () => {
         "data-active": String(open || preload),
         "data-query": searchState.query,
       },
+      collectionAction,
       ReactModule.createElement("button", {
         type: "button",
         "aria-label": "Set search query",
@@ -112,4 +116,69 @@ test("losing the last catalog entry returns to the previous Words search", () =>
   expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
   expect(screen.getByTestId("library-search")).toHaveAttribute("data-active", "true");
   expect(screen.getByTestId("library-search")).toHaveAttribute("data-query", "huis");
+});
+
+test("the matching editorial list opens training or the original word list without duplicating the hero", () => {
+  const practice=vi.fn();
+  const preview = {listId:"featured",title:"Op school",level:"A2",count:12,slug:"demo",version:"v1",language:"nl" as const};
+  const list = {id:preview.listId, name:preview.title, type:"curated" as const, language_code:"nl",
+    description:"A2 · School", item_count:12, available_item_count:12};
+  const view = (count:number) => (
+    <CollectionPreviewProvider value={preview}>
+      <LibraryDestination {...props} open onPracticeFeatured={practice} interfaceLanguage="ru" lists={[
+        {...list,id:"other",name:"Alternative",description:"A1 · Alpha"},
+        {...list,available_item_count:count},
+      ]} />
+    </CollectionPreviewProvider>
+  );
+  const {rerender} = render(view(12));
+  fireEvent.click(screen.getByRole("button",{name:catalogCopy("ru").tab}));
+  fireEvent.click(screen.getByRole("button",{name:/^School/}));
+  expect(screen.getByRole("button",{name:/Все слова.*Op school/})).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:/Тренироваться.*Op school/}));
+  expect(practice).toHaveBeenCalledOnce();
+  expect(screen.getByRole("button",{name:/Alternative/})).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:/Все слова.*Op school/}));
+  expect(screen.getByTestId("library-search")).toHaveAttribute("data-open","true");
+  const play = screen.getByRole("button",{name:/Тренироваться.*Op school/});
+  expect(screen.getByTestId("library-search")).toContainElement(play);
+  expect(play.textContent).toBe("");
+  fireEvent.click(play);
+  expect(practice).toHaveBeenCalledTimes(2);
+  expect(practice).toHaveBeenNthCalledWith(1,preview);
+  expect(practice).toHaveBeenNthCalledWith(2,preview);
+  fireEvent.click(screen.getByRole("button",{name:catalogCopy("ru").tab}));
+  expect(screen.getByRole("button",{name:/Все слова.*Op school/})).toHaveFocus();
+  rerender(view(0));
+  expect(screen.queryByRole("button",{name:/Тренироваться.*Op school/})).toBeNull();
+  expect(screen.getByRole("button",{name:/Открыть подборку.*Op school.*Доступно 0/})).toBeVisible();
+});
+
+test("the home shortcut opens the catalog once and a later normal visit respects the chosen tab", () => {
+  const list = {id:"sample", name:"A sample", type:"curated" as const, language_code:"nl", description:"A2 · Demo"};
+  const request = {ownerId:props.userId, language:"nl"};
+  const view = (open:boolean, catalogRequest = request) =>
+    <LibraryDestination {...props} open={open} catalogRequest={catalogRequest} lists={[list]}/>;
+  const {rerender} = render(view(false));
+  rerender(view(true));
+  const tab = () => screen.getByRole("button",{name:catalogCopy("en").tab});
+  expect(tab()).toHaveAttribute("aria-current","page");
+  fireEvent.click(screen.getByRole("button",{name:"Words"}));
+  rerender(view(false));
+  rerender(view(true));
+  expect(tab()).not.toHaveAttribute("aria-current");
+  rerender(view(true,{...request,ownerId:"other"}));
+  expect(tab()).not.toHaveAttribute("aria-current");
+  rerender(view(true,{...request}));
+  expect(tab()).toHaveAttribute("aria-current","page");
+});
+
+test("the completed personal goal offers a fresh word search instead of a previous catalog filter", () => {
+  const list = {id:"sample", name:"A sample", type:"curated" as const, language_code:"nl", description:"A2 · Demo"};
+  const request = {ownerId:props.userId, language:"nl"};
+  const {rerender} = render(<LibraryDestination {...props} open catalogRequest={request} lists={[list]}/>);
+  expect(screen.getByRole("button",{name:catalogCopy("en").tab})).toHaveAttribute("aria-current","page");
+  rerender(<LibraryDestination {...props} open catalogRequest={{...request,tab:"words"}} lists={[list]}/>);
+  expect(screen.getByRole("button",{name:"Words"})).toHaveAttribute("aria-current","page");
+  expect(screen.getByTestId("library-search")).toHaveAttribute("data-query","");
 });

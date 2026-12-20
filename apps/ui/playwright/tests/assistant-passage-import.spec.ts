@@ -106,7 +106,7 @@ for (const { width, source, question, importSource } of cases) {
       });
     }
 
-    await page.getByRole("button", { name: "Statistics", exact: true }).click();
+    await page.getByRole("button", { name: "Progress", exact: true }).click();
     await page.locator('[data-tour="global-assistant"]:visible').last().click();
     const chat = page.locator("#global-assistant-panel");
     const composer = chat.getByRole("textbox", { name: "Message to the assistant" });

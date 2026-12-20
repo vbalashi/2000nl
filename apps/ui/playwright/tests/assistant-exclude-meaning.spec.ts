@@ -61,7 +61,7 @@ for (const width of [390, 1240]) {
       requestedTargets.push(body.screenContext.entryId);
       return route.fulfill({json:{mode:"provider", message:"Review the selected meaning.", appAction:"exclude_meaning", suggestions:[]}});
     });
-    await page.getByRole("button", {name:"Statistics",exact:true}).click();
+    await page.getByRole("button", {name:"Progress",exact:true}).click();
     const launcher = page.locator('[data-tour="global-assistant"]:visible').last();
     const panel = page.locator("#global-assistant-panel");
     const composer = panel.getByRole("textbox", {name:"Message to the assistant"});

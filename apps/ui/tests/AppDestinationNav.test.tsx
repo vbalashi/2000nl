@@ -15,7 +15,7 @@ test("desktop destinations keep icons without rendering a mobile selector", () =
   );
 
   const desktopNav = screen.getByRole("navigation", { name: "Primary" });
-  for (const destination of ["Training", "Library", "Statistics"]) {
+  for (const destination of ["Training", "Library", "Progress"]) {
     const button = within(desktopNav).getByRole("button", {
       name: destination,
     });
@@ -40,7 +40,7 @@ test("exposes all peer destinations in the selected interface language", () => {
 
   const mobileTabs = screen.getByRole("navigation", { name: "Основная навигация" });
   expect(
-    within(mobileTabs).getByRole("button", { name: "Статистика" }),
+    within(mobileTabs).getByRole("button", { name: "Прогресс" }),
   ).toHaveAttribute("aria-current", "page");
   fireEvent.click(
     within(mobileTabs).getByRole("button", { name: "Библиотека" }),
