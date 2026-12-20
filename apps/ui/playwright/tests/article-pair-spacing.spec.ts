@@ -300,12 +300,16 @@ test("dictionary usage notes separate source and translation in Library and Trai
   await tab(page, "Training").press("Enter");
   const training = await openTrainingCard(page);
   await expect(training.getByText(usageNote.source, { exact: true })).toHaveCount(0);
-  await training.getByRole("button", { name: "Full article" }).click();
+  const fullArticle = training.getByRole("button", { name: "Full article" });
+  await fullArticle.click();
   const article = page.getByTestId("library-sense-card-group");
   const trainingToggle = article.locator('[data-section="notes"] h3 button').first();
   await expect(trainingToggle).toHaveAttribute("aria-expanded", "false");
   await trainingToggle.click();
   await expectUsageNotes(article);
+  await page.getByRole("dialog", { name: "Word details" }).getByRole("button", { name: "Close", exact: true }).click();
+  await expect(fullArticle).toBeFocused();
+  await expect(training).toHaveAttribute("data-side", "answer");
 });
 
 test("live publication changes new documents and keeps the open Training answer stable", async ({ page, context }) => {

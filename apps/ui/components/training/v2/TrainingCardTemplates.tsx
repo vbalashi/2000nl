@@ -645,6 +645,7 @@ export function TrainingCardIconButton({
       data-training-media-pin={mediaPin ? pin : undefined}
       data-training-media-pinned={mediaPin?.pinned}
       {...gesture}
+      onClickCapture={tour === "details" ? event => event.currentTarget.focus({preventScroll: true}) : undefined}
       className={`${chrome.iconAction} ${pending ? translationFeedback.shimmer : ""}`}
     >
       {children}

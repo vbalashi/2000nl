@@ -162,7 +162,7 @@ export function IllustratedMeaningCard({
             onFollowRelation={onFollowLexicalRelation}/>
         </>}
         {answerVisible && onOpenDetails && !inlineDetails && (
-          <button ref={articleButton} type="button" className={styles.fullArticle} disabled={busy} onClick={onOpenDetails}>
+          <button ref={articleButton} type="button" className={styles.fullArticle} disabled={busy} onClick={event => { event.currentTarget.focus({preventScroll: true}); onOpenDetails(); }}>
             <BookOpen size={18} aria-hidden/>{t("features.dictionaryMorphology.fullArticle")}<ChevronRight size={16} aria-hidden/>
           </button>
         )}
