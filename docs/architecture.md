@@ -292,3 +292,10 @@ by the public catalog. The `word-map` subdirectory can contain topic contours
 and WebP files named for exact meaning UUIDs. The word progress endpoint reads a
 meaning's WebP only after authorizing access to that meaning. Deploy those assets
 against the verified dictionary bindings of the target environment.
+List every deployed meaning image in `word-map/credits.json`. Use a pinned
+upstream URL for Word Atlas and `null` for artwork with first-party provenance.
+The detail card links to the source and CC BY 4.0 license and identifies the
+resized WebP adaptation. An asset with no validated entry falls back to text.
+A managed staging environment can use an operator-verified mapping from its
+own meaning UUIDs to the bundled production asset UUIDs in
+`word-map/staging-bindings.json`. The app uses that mapping only in staging.
