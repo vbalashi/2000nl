@@ -2438,5 +2438,8 @@
   "features.trainingCollections.cover.reviews": {"source":"To review","translationHash":"0caed9f261a8f4a17b1c25d0610ef3d844948d6b0c77f69737beb4c82d230070"},
   "features.trainingCollections.cover.nextSession": {"source":"Next session","translationHash":"a60218ea9936c577557e9cd82d14a26e4a54b95d33f52ab109025797ca98afda"},
   "features.trainingCollections.cover.shortTime": {"source":"less than a minute","translationHash":"b315086d7e76beff239092437b217a4368e4c8c2f0e4398bfc4eb78e6e39d2fd"},
-  "features.trainingCollections.cover.time": {"source":"about {minutes} min","translationHash":"1c9837efbfba0faae483d0997d04a08e163ce35fca4767f8540ff2cf29244a40"}
+  "features.trainingCollections.cover.time": {"source":"about {minutes} min","translationHash":"1c9837efbfba0faae483d0997d04a08e163ce35fca4767f8540ff2cf29244a40"},
+  "features.wordProgress.map.illustrationChanges": {"source":"Resized and re-encoded","translationHash":"ac825110014d809004c29e42d4bdcbb2c08c5e1de5b10219d48c206e84ef73ba"},
+  "features.wordProgress.map.illustrationAuthor": {"source":"Word Atlas contributors（词光）","translationHash":"c2d8f08bcfc438d038d4f850586133da30c5a7c86b23224f46302f5a559828ca"},
+  "features.wordProgress.map.illustrationLicense": {"source":"CC BY 4.0","translationHash":"c46701fbec1318d7fce249ac24b8cbf1fb6a1b17225e75bd9e71020fcad2e0bd"}
 }

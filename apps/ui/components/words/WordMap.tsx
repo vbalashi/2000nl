@@ -78,10 +78,10 @@ function MeaningSources({ topics, collections = [] }: WordEntry) {
   );
 }
 
-function Illustration({ src, credit, changeNotice }: {
+function Illustration({ src, credit, attribution }: {
   src?: string;
   credit?: WordEntry["illustrationCredit"];
-  changeNotice: string;
+  attribution: Pick<ReturnType<typeof useWordMapCopy>, "illustrationAuthor" | "illustrationLicense" | "illustrationChanges">;
 }) {
   const [failedSrc, setFailedSrc] = useState<string>();
   if (src && src === failedSrc) return null;
@@ -91,9 +91,9 @@ function Illustration({ src, credit, changeNotice }: {
         : <WaitingStars />}
     </div>
     {src && credit && <figcaption className={s.illustrationCredit}>
-      <a href={credit.sourceUrl}>Word Atlas contributors（词光）</a>
-      {" · "}<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
-      {" · "}{changeNotice}
+      <a href={credit.sourceUrl}>{attribution.illustrationAuthor}</a>
+      {" · "}<a href="https://creativecommons.org/licenses/by/4.0/">{attribution.illustrationLicense}</a>
+      {" · "}{attribution.illustrationChanges}
     </figcaption>}
   </figure>;
 }
@@ -149,7 +149,7 @@ function EntryDialog({ id, cached, loadEntry, loadHistory, close, closing, langu
         {entry.definition && <p lang={language}>{entry.definition}</p>}
         {(result?.illustration || (cached?.hasIllustration && result === undefined)) &&
           <Illustration src={result?.illustration} credit={result?.illustrationCredit}
-            changeNotice={copy.illustrationChanges} />}
+            attribution={copy} />}
         <dl>
           <div><dt>{copy.direct}</dt><dd>{copy.states[entry.direct]}</dd></div>
           <div><dt>{copy.reverse}</dt><dd>{copy.states[entry.reverse]}</dd></div>

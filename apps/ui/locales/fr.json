@@ -2662,7 +2662,10 @@
         "emptyPlan": "Aucune carte disponible.",
         "launchFailed": "Impossible de démarrer l’entraînement. Réessaie.",
         "findWords": "Chercher des mots dans la bibliothèque",
-        "collectionSession": "Collection · {name}"
+        "collectionSession": "Collection · {name}",
+        "illustrationAuthor": "Word Atlas contributors（词光）",
+        "illustrationLicense": "CC BY 4.0",
+        "illustrationChanges": "Image redimensionnée et réencodée"
       }
     },
     "trainingCollections": {

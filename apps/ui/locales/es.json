@@ -2662,7 +2662,10 @@
         "emptyPlan": "No hay tarjetas disponibles.",
         "launchFailed": "No se pudo iniciar la práctica. Inténtalo de nuevo.",
         "findWords": "Buscar palabras en la biblioteca",
-        "collectionSession": "Colección · {name}"
+        "collectionSession": "Colección · {name}",
+        "illustrationAuthor": "Word Atlas contributors（词光）",
+        "illustrationLicense": "CC BY 4.0",
+        "illustrationChanges": "Imagen redimensionada y recodificada"
       }
     },
     "trainingCollections": {

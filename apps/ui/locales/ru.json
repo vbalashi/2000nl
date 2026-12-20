@@ -2662,7 +2662,10 @@
         "emptyPlan": "Сейчас нет доступных карточек.",
         "launchFailed": "Не удалось открыть тренировку. Попробуйте ещё раз.",
         "findWords": "Найти слова в Библиотеке",
-        "collectionSession": "Коллекция · {name}"
+        "collectionSession": "Коллекция · {name}",
+        "illustrationAuthor": "Word Atlas contributors（词光）",
+        "illustrationLicense": "CC BY 4.0",
+        "illustrationChanges": "Размер изменён, изображение перекодировано"
       }
     },
     "trainingCollections": {

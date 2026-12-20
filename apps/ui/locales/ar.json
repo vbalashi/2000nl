@@ -2662,7 +2662,10 @@
         "emptyPlan": "لا توجد بطاقات متاحة.",
         "launchFailed": "تعذّر بدء التدريب. حاول مجددًا.",
         "findWords": "ابحث عن كلمات في المكتبة",
-        "collectionSession": "المجموعة · {name}"
+        "collectionSession": "المجموعة · {name}",
+        "illustrationAuthor": "Word Atlas contributors（词光）",
+        "illustrationLicense": "CC BY 4.0",
+        "illustrationChanges": "غُيّر حجم الصورة وأُعيد ترميزها"
       }
     },
     "trainingCollections": {

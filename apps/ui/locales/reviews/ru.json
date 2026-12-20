@@ -2440,5 +2440,8 @@
   "features.editorialCatalog.wordsNamed": {"source":"All words · {title}","translationHash":"d567958fd0778bee10e35171f90f84bdd3964a93d91c87a95f9afcfd71bac02b"},
   "features.editorialCatalog.practiceNamed": {"source":"Practice · {title}","translationHash":"afd8fdbefa080335289642c8ebb3b0e1c99190a7940242f0627332775835b687"},
   "features.editorialCatalog.allTopics": {"source":"All topics","translationHash":"6d1c5e4d2f3909438b709405979346b1821756ee80f5de398a550de8fe4dd880"},
-  "features.editorialCatalog.allLevels": {"source":"All levels","translationHash":"56894a44502213bd665637c1d366284399083b9a787fd359a031724034d7f6ab"}
+  "features.editorialCatalog.allLevels": {"source":"All levels","translationHash":"56894a44502213bd665637c1d366284399083b9a787fd359a031724034d7f6ab"},
+  "features.wordProgress.map.illustrationChanges": {"source":"Resized and re-encoded","translationHash":"411a0b2fbd960163a47594417c4ea59fd905313d7020d1d72fcd11d68d58517c"},
+  "features.wordProgress.map.illustrationAuthor": {"source":"Word Atlas contributors（词光）","translationHash":"c2d8f08bcfc438d038d4f850586133da30c5a7c86b23224f46302f5a559828ca"},
+  "features.wordProgress.map.illustrationLicense": {"source":"CC BY 4.0","translationHash":"c46701fbec1318d7fce249ac24b8cbf1fb6a1b17225e75bd9e71020fcad2e0bd"}
 }

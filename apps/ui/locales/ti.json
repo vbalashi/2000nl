@@ -2662,7 +2662,10 @@
         "emptyPlan": "ዝርከብ ካርድ የለን።",
         "launchFailed": "ልምምድ ምጅማር ኣይተኻእለን። ደጊምካ ፈትን።",
         "findWords": "ቃላት ኣብ ቤተ መጻሕፍቲ ድለ",
-        "collectionSession": "እኩባት · {name}"
+        "collectionSession": "እኩባት · {name}",
+        "illustrationAuthor": "Word Atlas contributors（词光）",
+        "illustrationLicense": "CC BY 4.0",
+        "illustrationChanges": "መጠን ምስሊ ተቐይሩ፣ ዳግማይ ብኮድ ተቐይሩ"
       }
     },
     "trainingCollections": {

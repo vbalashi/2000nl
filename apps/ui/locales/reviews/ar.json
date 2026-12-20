@@ -2438,5 +2438,8 @@
   "features.trainingCollections.cover.reviews": {"source":"To review","translationHash":"573fb812710cf213b7f11535bb1d144faf1b67e064bcc808abd64db2d204c6b2"},
   "features.trainingCollections.cover.nextSession": {"source":"Next session","translationHash":"897475c38233b1d0ea2d57dc0b4eb569a555a5e7ae51fa9f8b8f16b043be7dcf"},
   "features.trainingCollections.cover.shortTime": {"source":"less than a minute","translationHash":"e763f5ff50d5f8abe8e523102bbd2687aeccab483b5d9ba2a01811776d434268"},
-  "features.trainingCollections.cover.time": {"source":"about {minutes} min","translationHash":"9c5bfd23a95bf723e859c5bee128c4eb48f7be6909719a3e44b831d750a6f747"}
+  "features.trainingCollections.cover.time": {"source":"about {minutes} min","translationHash":"9c5bfd23a95bf723e859c5bee128c4eb48f7be6909719a3e44b831d750a6f747"},
+  "features.wordProgress.map.illustrationChanges": {"source":"Resized and re-encoded","translationHash":"963e909c90fb56dff2a2ce4cfb922f730f6b34dd1865caf2498744051eb4ded3"},
+  "features.wordProgress.map.illustrationAuthor": {"source":"Word Atlas contributors（词光）","translationHash":"c2d8f08bcfc438d038d4f850586133da30c5a7c86b23224f46302f5a559828ca"},
+  "features.wordProgress.map.illustrationLicense": {"source":"CC BY 4.0","translationHash":"c46701fbec1318d7fce249ac24b8cbf1fb6a1b17225e75bd9e71020fcad2e0bd"}
 }

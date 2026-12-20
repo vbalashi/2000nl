@@ -247,6 +247,7 @@ test("only attaches private art to the requested authorized meaning, falling bac
     const contour = [[10, 10, 50, 90, 90, 10]];
     const image = Buffer.from("RIFF0000WEBP");
     await writeFile(join(dir, "contours.json"), JSON.stringify({ example: contour }));
+    await writeFile(join(dir, "credits.json"), JSON.stringify({ [id(11)]: null, [id(12)]: null }));
     await writeFile(join(dir, id(11) + ".webp"), image);
     await writeFile(join(dir, id(12) + ".webp"), image);
     previews.mockResolvedValue([{ ...covers[0], key: "example" }]);

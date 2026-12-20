@@ -2662,7 +2662,10 @@
         "emptyPlan": "Kullanılabilir kart yok.",
         "launchFailed": "Alıştırma başlatılamadı. Yeniden deneyin.",
         "findWords": "Kitaplıkta kelime bul",
-        "collectionSession": "Koleksiyon · {name}"
+        "collectionSession": "Koleksiyon · {name}",
+        "illustrationAuthor": "Word Atlas contributors（词光）",
+        "illustrationLicense": "CC BY 4.0",
+        "illustrationChanges": "Görsel yeniden boyutlandırıldı ve kodlandı"
       }
     },
     "trainingCollections": {

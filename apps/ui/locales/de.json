@@ -2662,7 +2662,10 @@
         "emptyPlan": "Es sind keine Karten verfügbar.",
         "launchFailed": "Die Übung konnte nicht gestartet werden. Versuche es erneut.",
         "findWords": "Wörter in der Bibliothek suchen",
-        "collectionSession": "Sammlung · {name}"
+        "collectionSession": "Sammlung · {name}",
+        "illustrationAuthor": "Word Atlas contributors（词光）",
+        "illustrationLicense": "CC BY 4.0",
+        "illustrationChanges": "Größe angepasst und neu kodiert"
       }
     },
     "trainingCollections": {

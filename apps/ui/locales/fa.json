@@ -2662,7 +2662,10 @@
         "emptyPlan": "کارتی در دسترس نیست.",
         "launchFailed": "تمرین شروع نشد. دوباره تلاش کنید.",
         "findWords": "یافتن واژه در کتابخانه",
-        "collectionSession": "مجموعه · {name}"
+        "collectionSession": "مجموعه · {name}",
+        "illustrationAuthor": "Word Atlas contributors（词光）",
+        "illustrationLicense": "CC BY 4.0",
+        "illustrationChanges": "اندازهٔ تصویر تغییر یافت و دوباره کدگذاری شد"
       }
     },
     "trainingCollections": {

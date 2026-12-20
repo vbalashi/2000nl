@@ -2662,7 +2662,10 @@
         "emptyPlan": "Er zijn geen kaarten beschikbaar.",
         "launchFailed": "De oefensessie kon niet worden gestart. Probeer het opnieuw.",
         "findWords": "Woorden zoeken in de bibliotheek",
-        "collectionSession": "Collectie · {name}"
+        "collectionSession": "Collectie · {name}",
+        "illustrationAuthor": "Word Atlas contributors（词光）",
+        "illustrationLicense": "CC BY 4.0",
+        "illustrationChanges": "Afbeelding verkleind en opnieuw gecodeerd"
       }
     },
     "trainingCollections": {

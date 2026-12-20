@@ -2662,7 +2662,10 @@
         "emptyPlan": "Немає доступних карток.",
         "launchFailed": "Не вдалося почати тренування. Спробуйте ще раз.",
         "findWords": "Знайти слова в бібліотеці",
-        "collectionSession": "Колекція · {name}"
+        "collectionSession": "Колекція · {name}",
+        "illustrationAuthor": "Word Atlas contributors（词光）",
+        "illustrationLicense": "CC BY 4.0",
+        "illustrationChanges": "Розмір змінено, зображення перекодовано"
       }
     },
     "trainingCollections": {
