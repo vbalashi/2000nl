@@ -396,5 +396,5 @@
   }
 }
 @keyframes nextQuestion {
-  from { opacity: .7; translate: 8px 0; }
+  from { opacity: .7; }
 }
