@@ -7,7 +7,7 @@ import { SearchField } from "./SearchField";
 import s from "./listSearch.module.css";
 
 /** Keep the toggle in the action row and reveal the field immediately below it. */
-export function useListSearch({ label, placeholder = label, clear, value, onChange, enabled = true, collapsible = true, compact = false }: {
+export function useListSearch({ label, placeholder = label, clear, value, onChange, enabled = true, collapsible = true }: {
   label: string;
   placeholder?: string;
   clear: string;
@@ -15,7 +15,6 @@ export function useListSearch({ label, placeholder = label, clear, value, onChan
   onChange: (value: string) => void;
   enabled?: boolean;
   collapsible?: boolean;
-  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -49,7 +48,7 @@ export function useListSearch({ label, placeholder = label, clear, value, onChan
         }
       }}>
       <div>
-        <SearchField className={compact ? `${s.field} ${s.compact}` : s.field}>
+        <SearchField className={s.field}>
           <input ref={input} type="search" maxLength={200} aria-label={label}
             placeholder={placeholder} value={value} onChange={event => onChange(event.target.value)} />
           {value && <IconAction label={clear} className={s.clear}

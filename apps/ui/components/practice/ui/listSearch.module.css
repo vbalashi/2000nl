@@ -20,12 +20,7 @@
   pointer-events: auto;
 }
 .reveal > div { min-height:0; overflow:hidden; }
-.reveal .field {
-  margin: 4px 0 8px;
-  font-size:var(--practice-text-body);
-  border-color: transparent;
-  background: color-mix(in srgb, var(--practice-surface) 75%, transparent);
-}
+.reveal .field { margin: 4px 0 8px; }
 .field input::-webkit-search-cancel-button {display:none;}
 .field .clear {
   position:absolute;
@@ -36,27 +31,4 @@
   border-radius:var(--practice-radius-control);
 }
 
-.reveal .field:focus-within {
-  background:var(--practice-surface);
-  border-color:color-mix(in srgb,var(--practice-focus) 45%, transparent);
-}
-@media (pointer:coarse) { .reveal .field { font-size: var(--practice-text-body-lg); } }
-.reveal .field.compact {
-  padding-block: 8px;
-  line-height: 1.25;
-  background: color-mix(in srgb, var(--practice-surface-subtle) 45%, var(--practice-surface));
-  border-color: transparent;
-}
-/* WebKit gives search inputs extra intrinsic height. Scale with the text instead. */
-.compact input { block-size: 1.5em; }
-.compact input::placeholder {
-  font-size: var(--practice-text-body);
-  opacity: 1;
-}
-.reveal .field.compact:focus-within {
-  box-shadow: inset 0 -2px var(--practice-focus);
-}
-@media (forced-colors:active) {
-  .reveal .field.compact:focus-within { border-color: Highlight; }
-}
 @media (prefers-reduced-motion:reduce) { .reveal {transition:none;} }
