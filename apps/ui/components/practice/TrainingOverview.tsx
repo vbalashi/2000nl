@@ -15,10 +15,8 @@ import {DirectionIcon} from "@/components/training/pilot/ExerciseSummaryIcons";
 import type {TrainingExerciseFamily, TrainingMode} from "@/lib/types";
 import Image from "next/image";
 import thumbnail from "./collectionThumbnail.module.css";
-import {ActionButton} from "./ui/ActionButton";
+import {TrainingSwitchDialog, type PausedTraining} from "./TrainingSwitchDialog";
 import {SavedTrainingTools, matchesTraining, type TrainingLanguage, type TrainingListFilter} from "./SavedTrainingTools";
-import {DialogSurface} from "./ui/DialogSurface";
-import overlays from "./library/libraryOverlays.module.css";
 import {AddAction} from "./ui/AddAction";
 import {ChevronDown,ChevronUp,Play,Plus,ListOrdered,BookOpen,Layers,Share2} from "lucide-react";
 import {IconAction} from "./ui/IconAction";
@@ -92,7 +90,6 @@ function personalSource(item:TrainingOverviewItem, language:OnboardingLanguage){
  return [category,detail].filter(Boolean).join(" · ");
 }
 
-type PausedTraining = {sessionId:string; name:string; progress:string; canContinue:boolean};
 function CompactTrainingRow({item,onSelect,onEdit,editLabel,paused,onResume,onLaunch,language}:{
  language: OnboardingLanguage;
  item: TrainingOverviewItem;
@@ -110,7 +107,6 @@ function CompactTrainingRow({item,onSelect,onEdit,editLabel,paused,onResume,onLa
  const editorial=item.editorial??Boolean(item.collection);
  const more=getInterfaceCatalog(language).features.trainingCollections.overview;
  const detail=editorial?formatUiMessage(more.editorial, {level:item.collection?.level??item.language}):personalSource(item,language);
- const copy=getUiMessages(language);
  const detailId=React.useId();
  const close=()=>setConfirmSession(undefined);
  return <div className={`${s.row} ${s.compactRow}`}>
@@ -130,16 +126,10 @@ function CompactTrainingRow({item,onSelect,onEdit,editLabel,paused,onResume,onLa
   </div>
   <IconAction className={`${s.icon} ${s.rowAction}`} label={editLabel} onClick={()=>onEdit(item.id)}><EditGlyph/></IconAction>
   {paused && paused.sessionId===confirmSession &&
-   <DialogSurface className={overlays.dialog} aria-labelledby={detailId+"-pause"} onDismiss={close}>
-    <div className={s.switchTraining}>
-     <h2 id={detailId+"-pause"}>{formatUiMessage(more.paused, {name:paused.name})}</h2>
-     <p>{formatUiMessage(more.replace, {progress:paused.progress})}</p>
-     <ActionButton variant="primary" disabled={!paused.canContinue} onClick={()=>{close();onResume(paused.sessionId);}}>{copy.trainingOverview.continue}</ActionButton>
-     <ActionButton disabled={!item.canLaunch} onClick={()=>{close();onLaunch(item.id);}}>{formatUiMessage(copy.trainingOverview.startNamed,{name:item.name})}</ActionButton>
-     {!item.canLaunch&&item.unavailableReason&&<p>{item.unavailableReason}</p>}
-     <ActionButton onClick={close}>{copy.builder.cancel}</ActionButton>
-    </div>
-   </DialogSurface>}
+   <TrainingSwitchDialog language={language} paused={paused} name={item.name} canLaunch={item.canLaunch}
+    unavailableReason={item.unavailableReason} onClose={close}
+    onResume={()=>{close();onResume(paused.sessionId);}}
+    onLaunch={()=>{close();onLaunch(item.id);}}/>}
  </div>;
 }
 export function TrainingOverview({state:incomingState,wordProgress,trainingLanguages=[],compactRows=false,onBrowseEditorial,launchPending=false,interfaceLanguage="en",onSelect,onLaunch,onResume,onEdit,onCreate,onRetry,onEarlyReview,onAvailabilityRetry,onManageLanguages,onOpenLibrary,recoveryOptions}:TrainingOverviewProps){

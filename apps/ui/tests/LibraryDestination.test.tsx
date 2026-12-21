@@ -139,12 +139,17 @@ test("the matching editorial list opens training or the original word list witho
   expect(practice).toHaveBeenCalledOnce();
   expect(screen.getByRole("button",{name:/Alternative/})).toBeVisible();
   fireEvent.click(screen.getByRole("button",{name:/Все слова.*Op school/}));
+  expect(screen.getByTestId("library-search")).toHaveAttribute("data-open","false");
+  fireEvent.click(screen.getByRole("button",{name:/Тренироваться.*Op school/}));
+  expect(practice).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole("button",{name:catalogCopy("ru").open}));
   expect(screen.getByTestId("library-search")).toHaveAttribute("data-open","true");
   const play = screen.getByRole("button",{name:/Тренироваться.*Op school/});
   expect(screen.getByTestId("library-search")).toContainElement(play);
   expect(play.textContent).toBe("");
   fireEvent.click(play);
-  expect(practice).toHaveBeenCalledTimes(2);
+  expect(practice).toHaveBeenCalledTimes(3);
+  expect(practice).toHaveBeenNthCalledWith(3,preview);
   expect(practice).toHaveBeenNthCalledWith(1,preview);
   expect(practice).toHaveBeenNthCalledWith(2,preview);
   fireEvent.click(screen.getByRole("button",{name:catalogCopy("ru").tab}));

@@ -4,7 +4,9 @@ import { invalidateTrainingAvailability } from "@/lib/training/availability/cach
 import { useWordProgress } from "@/components/words/useWordProgress";
 import { useWordMapCopy } from "@/components/words/copy";
 import { topicDraft } from "@/components/words/progressClient";
-import { useCollectionPreviews } from "@/lib/collectionPreview";
+import { CollectionPracticeLaunch } from "./CollectionPracticeLaunch";
+import { collectionProgress } from "@/components/practice/CollectionCover";
+import { useCollectionPreviews, type CollectionPreview } from "@/lib/collectionPreview";
 import { announceStarterLanguageSelection } from "@/lib/training/setups/starterSelection";
 import {languageAutonym} from "@/lib/languages/languageDisplayName";
 
@@ -2316,6 +2318,23 @@ function TrainingScreenContent({
     (!trainingFocusFilter.dictionaryScope ? wordListLabel : undefined) ||
     getUiMessages(onboardingLang).trainingOverview.currentTraining;
   const exercise = activeExerciseFamily === "idiom" ? idiomSession : activeExerciseFamily === "sentence" ? sentenceSession : null;
+  const [practiceRequest, setPracticeRequest] = useState<{owner:string; collection:CollectionPreview}>();
+  const practice = destination === "library" && practiceRequest?.owner === user.id &&
+    practiceRequest.collection.language === currentTrainingLanguage ? practiceRequest.collection : undefined;
+  useEffect(() => {
+    if (practiceRequest && !practice) setPracticeRequest(undefined);
+  }, [practice, practiceRequest]);
+  const canPracticeFeatured = (collection: CollectionPreview) =>
+    listOptions.some(item => item.value === `curated:${collection.listId}` && !item.disabled);
+  const practiceDraft = practice && topicDraft({id:practice.listId, personal:false},
+    trainingPilot.scenarioOptions.find(option => option.value === "understanding")?.modes ?? []);
+  const startTopic = async (draft:TrainingSetupDraft, title:string): Promise<"started" | "empty" | "failed"> => {
+    emptyWordPlan.current = false;
+    const started = await trainingPilot.startSession(draft, title);
+    if (!started) return emptyWordPlan.current ? "empty" : "failed";
+    setOpenTrainingEditor(false);
+    return "started";
+  };
   const words = useWordProgress({
     enabled: true,
     owner: user.id, language: currentTrainingLanguage, destination, progress, onNavigate:onRequestDestination,
@@ -2340,11 +2359,7 @@ function TrainingScreenContent({
         const resumed = await handleContinueTrainingSession();
         return resumed === false ? "failed" : "started";
       }
-      emptyWordPlan.current = false;
-      const started = await trainingPilot.startSession(topicDraft(topic), topic.personal ? wordMapCopy.collectionSession(topic.title) : topic.title);
-      if (!started) return emptyWordPlan.current ? "empty" : "failed";
-      setOpenTrainingEditor(false);
-      return "started";
+      return startTopic(topicDraft(topic), topic.personal ? wordMapCopy.collectionSession(topic.title) : topic.title);
     },
   });
   // A finished short plan can also exhaust the collection. Check the same recipe
@@ -2968,11 +2983,35 @@ function TrainingScreenContent({
           onClose={() => setShowHotkeys(false)}
         />
       )}
+      {practice && practiceDraft && <CollectionPracticeLaunch
+        collection={practice} language={onboardingLang}
+        readiness={sessionResumeError || trainingSetupPrerequisites === "error" ? "error"
+          : !sessionResumeResolved || trainingSetupPrerequisites !== "ready" || trainingPilot.scenarioLoading ||
+            trainingPilot.startPending || navigationBlocked || navigationGuardBlocked || sessionAuthorityChecking ||
+            (hasResumableSession && cardPreparationStatus === "pending") ? "waiting" : "ready"}
+        available={practiceDraft.modes.length > 0 && canPracticeFeatured(practice)}
+        paused={hasResumableSession ? {
+          sessionId: specializedSessionId ?? trainingSessionId!,
+          name: displayedSessionName,
+          progress: collectionProgress(onboardingLang, exercise?.completedActions ?? sessionCompletedActions,
+            exercise?.plannedTotal ?? latchedSessionPlan?.plannedTotal ?? sessionPlannedTotal),
+          canContinue: cardPreparationStatus === "ready",
+        } : undefined}
+        onRetryRecovery={() => void trainingPilot.retry()}
+        onContinue={handleContinueTrainingSession}
+        onStart={() => startTopic(practiceDraft, practice.title)}
+        onStarted={() => {
+          setPracticeRequest(undefined);
+          setOpenTrainingEditor(false);
+          onRequestDestination("training");
+        }}
+        onClose={() => setPracticeRequest(undefined)}
+      />}
       <LibraryDestination
         catalogRequest={catalogRequest}
-        canPracticeFeatured={collection => listOptions.some(item => item.value === `curated:${collection.listId}` && !item.disabled)}
+        canPracticeFeatured={canPracticeFeatured}
         onPracticeFeatured={trainingTodaySetupEnabled ? collection => {
-          onRequestDestination("statistics", { view: "words", goal: "all", topic: collection.listId });
+          setPracticeRequest(current => current ?? {owner:user.id, collection});
         } : undefined}
         activeTrainingEntryId={specializedSessionId
           ? lastPresentedEntry.current?.userId === user.id && lastPresentedEntry.current.sessionId === specializedSessionId

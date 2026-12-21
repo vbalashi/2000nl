@@ -48,6 +48,10 @@ test("a short session uses a live list of the right kind and both directions", (
     listValue:"user:list", scenarioId:"understanding", materialMode:"collection",
   });
   expect(topicDraft({...topic, personal:false}).listValue).toBe("curated:list");
+  expect(topicDraft({id:"pick", personal:false}, ["word-to-definition"])).toMatchObject({
+    listValue:"curated:pick", modes:["word-to-definition"], sessionSize:5,
+  });
+  expect(topicDraft(topic, []).modes).toEqual([]);
 });
 
 test("only comparable snapshots from this run can produce a gain", () => {

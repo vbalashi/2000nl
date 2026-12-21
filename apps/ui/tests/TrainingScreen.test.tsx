@@ -5126,6 +5126,7 @@ test.each(["restored first", "snapshot pending", "restored card pending"] as con
       const library = within(await screen.findByTestId("library-workspace"));
       fireEvent.click(await library.findByRole("button", {name: catalogCopy("en").tab}));
       fireEvent.click(await library.findByRole("button", {name: /Travel & transport/}));
+      fireEvent.click(await library.findByRole("button", {name: catalogCopy("en").open}));
       fireEvent.click(await library.findByRole("button", {name: "18 articles"}));
       fireEvent.click(await screen.findByRole("menuitem", {name: "Set up training with these words"}));
       expect(observeLibraryHandoff).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
@@ -5185,3 +5186,26 @@ test.each(["restored first", "snapshot pending", "restored card pending"] as con
   },
   10_000,
 );
+
+test("Library Play starts the selected collection directly without opening Progress or setup", async () => {
+  const { CollectionPreviewProvider } = await import("@/lib/collectionPreview");
+  const { catalogCopy } = await import("@/components/library/catalog/copy");
+  const selected = {...secondaryList, name:"Op school", language_code:"nl", description:"A2 · Onderwijs", available_item_count:2};
+  fetchAvailableLists.mockResolvedValue([{...defaultAvailableList, language_code:"nl"}, selected]);
+  const navigate = vi.fn();
+  render(<CollectionPreviewProvider value={{
+    listId:selected.id, title:selected.name, language:"nl", level:"A2", count:2, slug:"school", version:"v1",
+  }}>
+    <ProductionTrainingScreen user={user} destination="library" onRequestDestination={navigate}
+      trainingTodaySetupEnabled startupSnapshot={{
+        ...defaultStartupSnapshot, interfaceLanguage:"ru",
+        preferences:{...defaultStartupSnapshot.preferences, preferences:{onboardingLanguage:"ru", onboardingCompleted:true}},
+      }} />
+  </CollectionPreviewProvider>);
+  fireEvent.click(await screen.findByRole("button",{name:catalogCopy("ru").tab}));
+  fireEvent.click(await screen.findByRole("button",{name:/Тренироваться.*Op school/}));
+  await waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith("training"));
+  expect(startTrainingSession).toHaveBeenCalledOnce();
+  expect(startTrainingSession.mock.calls[0][2]).toMatchObject({listId:selected.id,listType:"curated",sessionSize:5});
+  expect(observeLibraryHandoff).not.toHaveBeenCalled();
+});
