@@ -128,7 +128,7 @@ function CatalogBrowser({ lists, language, locale, onOpen, onPracticeFeatured, c
   const [matchingDisclosures, setMatchingDisclosures] = useState<Record<string, boolean>>({});
   const search = useListSearch({
     label:copy.search, clear:copy.clear, value:query, onChange:updateQuery,
-    enabled:entries.length>1, collapsible:previews.size>0,
+    enabled:entries.length>1, collapsible:previews.size>0, compact:true,
   });
   if (!entries.length) return null;
 
