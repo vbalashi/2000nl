@@ -77,10 +77,12 @@
 
 .catalog .disclosure {
   width: 100%;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
   color: var(--practice-text-secondary);
   font-weight: 500;
 }
+
+.groupIcon { color: var(--practice-text-muted); }
 
 .disclosureIcon {
   rotate: -90deg;

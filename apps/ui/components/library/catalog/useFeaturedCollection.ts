@@ -3,11 +3,11 @@ import { useCollectionPreviews, type CollectionPreview } from "@/lib/collectionP
 import type { WordListSummary } from "@/lib/types";
 import { parseEntry } from "./model";
 
-export function useFeaturedCollections(lists: readonly WordListSummary[], language: string, locale: string) {
+export function useCollectionArtwork(lists: readonly WordListSummary[], language: string) {
   const previews = useCollectionPreviews();
   return useMemo(() => {
     const matches = new Map<string, CollectionPreview>();
-    if (locale !== "ru" || !previews.length) return matches;
+    if (!previews.length) return matches;
     const curated = new Map(lists.filter(item => item.type === "curated").map(item => [item.id, item]));
     for (const preview of previews) {
       if (preview.language !== language) continue;
@@ -19,5 +19,11 @@ export function useFeaturedCollections(lists: readonly WordListSummary[], langua
       matches.set(preview.listId, preview);
     }
     return matches;
-  }, [lists, language, locale, previews]);
+  }, [lists, language, previews]);
+}
+
+// Russian editorial copy and its associated actions remain locale-specific.
+export function useFeaturedCollections(lists: readonly WordListSummary[], language: string, locale: string) {
+  const artwork = useCollectionArtwork(lists, language);
+  return useMemo(() => locale === "ru" ? artwork : new Map<string, CollectionPreview>(), [artwork, locale]);
 }

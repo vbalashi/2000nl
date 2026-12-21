@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { EditorialCatalog, hasEditorialCollections } from "@/components/library/catalog/EditorialCatalog";
@@ -172,6 +172,26 @@ describe("EditorialCatalog", () => {
     await user.click(button("Тренироваться · Demo 03"));
     expect(practice).toHaveBeenCalledWith(section);
     expect(screen.queryByText("Demo 02")).toBeNull();
+  });
+
+  it("shows artwork in non-Russian interfaces and keeps a fallback when artwork is unavailable", () => {
+    const preview = { listId: "b", title: "Demo 02", level: "B1", count: 12, slug: "demo", version: "v1", language: "nl" as const };
+    const { container } = render(
+      <CollectionPreviewProvider value={preview}>
+        <EditorialCatalog lists={[lists[1]]} locale="en" language="nl" onOpen={vi.fn()} />
+      </CollectionPreviewProvider>,
+    );
+    const image = container.querySelector("img");
+    expect(image).not.toBeNull();
+    expect(image?.getAttribute("src")).toContain("slug=demo");
+    fireEvent.error(image!);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector(".lucide-book-open")).toBeInTheDocument();
+  });
+
+  it("provides a fallback icon for a collection without a preview", () => {
+    const { container } = render(<EditorialCatalog lists={[lists[0]]} locale="en" language="nl" onOpen={vi.fn()} />);
+    expect(container.querySelector(".lucide-book-open")).toBeInTheDocument();
   });
 
   it("keeps a single collection compact with independent word and practice actions", async () => {

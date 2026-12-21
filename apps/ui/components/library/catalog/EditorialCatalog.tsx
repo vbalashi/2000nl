@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, Play, BookOpen } from "lucide-react";
+import { ChevronDown, ChevronRight, Play, BookOpen, ShoppingBasket, HeartPulse, BriefcaseBusiness, House, Landmark, TrainFront, CookingPot, Users, Wallet, GraduationCap, MessagesSquare, Trees, Layers, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import { IconAction } from "@/components/practice/ui/IconAction";
 import { useListSearch } from "@/components/practice/ui/useListSearch";
@@ -14,7 +14,7 @@ import type { WordListSummary } from "@/lib/types";
 import { CatalogFilter } from "./CatalogFilters";
 import { catalogCopy } from "./copy";
 import { catalogEntries, catalogGroups, filterCatalog, type CatalogEntry, type CatalogMode } from "./model";
-import { useFeaturedCollections } from "./useFeaturedCollection";
+import { useCollectionArtwork, useFeaturedCollections } from "./useFeaturedCollection";
 import s from "./editorialCatalog.module.css";
 
 export { hasEditorialCollections } from "./model";
@@ -30,7 +30,15 @@ type Props = {
 
 type GroupMode = Exclude<CatalogMode, "knm">;
 
-function Disclosure({ label, count, expanded, onToggle, children }: {
+const topicIcons: Record<string, LucideIcon> = {
+  "Winkelen": ShoppingBasket, "Gezondheid": HeartPulse, "Werk": BriefcaseBusiness,
+  "Wonen en huishouden": House, "Overheid en samenleving": Landmark, "Vervoer": TrainFront,
+  "Eten en koken": CookingPot, "Familie en relaties": Users, "Geld": Wallet,
+  "Onderwijs": GraduationCap, "Contact en afspraken": MessagesSquare, "Vrije tijd en natuur": Trees,
+};
+
+function Disclosure({ label, count, expanded, onToggle, children, icon: Icon }: {
+  icon: LucideIcon;
   label: string;
   count: string;
   expanded: boolean;
@@ -43,6 +51,7 @@ function Disclosure({ label, count, expanded, onToggle, children }: {
       <h3>
         <button type="button" className={s.disclosure} aria-controls={id} aria-expanded={expanded} onClick={onToggle}>
           <ChevronDown className={s.disclosureIcon} size={16} aria-hidden />
+          <Icon className={s.groupIcon} size={18} aria-hidden />
           <span>{label}</span>
           <span className={s.meta}>{count}</span>
         </button>
@@ -52,13 +61,14 @@ function Disclosure({ label, count, expanded, onToggle, children }: {
   );
 }
 
-function CollectionRow({ collection, language, locale, meta, openLabel, featured, onOpen, onPractice }: {
+function CollectionRow({ collection, language, locale, meta, openLabel, featured, art, onOpen, onPractice }: {
   collection: WordListSummary;
   language: string;
   locale: InterfaceLanguage;
   meta: string;
   openLabel: string;
   featured?: CollectionPreview;
+  art?: CollectionPreview;
   onOpen: Props["onOpen"];
   onPractice?: () => void;
 }) {
@@ -73,13 +83,11 @@ function CollectionRow({ collection, language, locale, meta, openLabel, featured
         aria-describedby={featured ? id : undefined}
         onClick={event => onOpen(collection, event.currentTarget)}>
         {!featured && <span className="sr-only">{openLabel}</span>}
-        {featured && (
-          <span className={s.thumbnailSlot}>
-            <BookOpen size={19} aria-hidden />
-            {failedArt !== featured.version && <Image key={featured.version} src={previewArtUrl(featured)} alt="" width={576} height={500} unoptimized
-              className={s.thumbnail} onError={() => setFailedArt(featured.version)} onLoad={event=>{event.currentTarget.dataset.ready="true";}} />}
-          </span>
-        )}
+        <span className={s.thumbnailSlot}>
+          <BookOpen size={19} aria-hidden />
+          {art && failedArt !== art.version && <Image key={art.version} src={previewArtUrl(art)} alt="" width={576} height={500} unoptimized
+            className={s.thumbnail} onError={() => setFailedArt(art.version)} onLoad={event=>{event.currentTarget.dataset.ready="true";}} />}
+        </span>
         <span className={s.caption}>
           <bdi lang={language}>{collection.name}</bdi>
           <span id={id} className={s.meta}>{meta}</span>
@@ -103,6 +111,7 @@ function CatalogBrowser({ lists, language, locale, onOpen, onPracticeFeatured, c
   const copy = catalogCopy(locale);
   const formatLocale = interfaceFormattingLocale(locale);
   const previews = useFeaturedCollections(lists, language, locale);
+  const artwork = useCollectionArtwork(lists, language);
   const entries = useMemo(() => catalogEntries(lists, language), [lists, language]);
   const [selected, setSelected] = useState<CatalogMode>("topics");
   const [query, setQuery] = useState("");
@@ -151,7 +160,7 @@ function CatalogBrowser({ lists, language, locale, onOpen, onPracticeFeatured, c
     const detail = mode === "levels" && topic ? copy.topicLabel(topic) : badge;
     const canPractice = featured && onPracticeFeatured && canPracticeFeatured?.(featured) !== false;
     return (
-      <CollectionRow key={collection.id} collection={collection} language={language} locale={locale} featured={featured}
+      <CollectionRow key={collection.id} collection={collection} language={language} locale={locale} featured={featured} art={artwork.get(collection.id)}
         openLabel={copy.open} onOpen={onOpen} meta={meaningCount ? `${detail} · ${meaningCount}` : detail}
         onPractice={canPractice ? () => onPracticeFeatured(featured) : undefined} />
     );
@@ -195,7 +204,7 @@ function CatalogBrowser({ lists, language, locale, onOpen, onPracticeFeatured, c
           const key = `${mode}:${group.key}`;
           const expanded = narrowed ? matchingDisclosures[key] ?? true : disclosures[key] ?? (index === 0);
           return (
-            <Disclosure key={key} label={group.label} count={count(group.rows.length)} expanded={expanded}
+            <Disclosure key={key} icon={mode === "topics" ? topicIcons[group.key] ?? BookOpen : Layers} label={group.label} count={count(group.rows.length)} expanded={expanded}
               onToggle={() => {
                 const setExpanded = narrowed ? setMatchingDisclosures : setDisclosures;
                 setExpanded(current => ({ ...current, [key]: !expanded }));
