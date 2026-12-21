@@ -226,7 +226,7 @@ function editorialRecipe(source: {language: string; title: string; listId: strin
  };
 }
 
-test('the collection overview lists only alternative plans with one selector and an independent edit action',()=>{
+test('the compact list selects alternatives and keeps edit on the main training',()=>{
  const onSelect=vi.fn(),onEdit=vi.fn(),onBrowseEditorial=vi.fn(),onCreate=vi.fn();
  const featured={...items[1],collection:{level:"A2",count:21,artUrl:"/sample.svg"}};
  const personal={...items[0],id:"personal",name:"Custom"};
@@ -242,8 +242,9 @@ test('the collection overview lists only alternative plans with one selector and
  expect(screen.getByRole("button",{name:"Custom"})).toHaveAccessibleDescription("Личная тренировка · Dutch");
  fireEvent.click(featuredButton);
  expect(onSelect).toHaveBeenCalledWith("b");
- fireEvent.click(screen.getByRole("button",{name:"Изменить «Custom»"}));
- expect(onEdit).toHaveBeenCalledWith("personal");
+ expect(screen.queryByRole("button",{name:"Изменить «Custom»"})).toBeNull();
+ fireEvent.click(screen.getByRole("button",{name:"Изменить «Words»"}));
+ expect(onEdit).toHaveBeenCalledWith("a");
  expect(onSelect).toHaveBeenCalledTimes(1);
  fireEvent.click(screen.getByRole("button",{name:"Подборки"}));
  fireEvent.click(screen.getByRole("button",{name:"Создать тренировку"}));
@@ -333,11 +334,15 @@ test('choosing a different saved training while paused leaves the current queue 
  vi.spyOn(HTMLDialogElement.prototype,"showModal").mockImplementation(function(this:HTMLDialogElement){this.open=true;});
  vi.spyOn(HTMLDialogElement.prototype,"close").mockImplementation(function(this:HTMLDialogElement){this.open=false;});
  try{
-  const onSelect=vi.fn(),onLaunch=vi.fn(),onResume=vi.fn();
+  const onSelect=vi.fn(),onLaunch=vi.fn(),onResume=vi.fn(),onEdit=vi.fn();
   render(<TrainingOverview interfaceLanguage="ru" compactRows
     state={{status:"ready",mainId:"a",trainings:items,resume:{sessionId:"session-a",trainingId:"a",completed:3,total:10}}}
-    onSelect={onSelect} onLaunch={onLaunch} onResume={onResume} onEdit={vi.fn()} onCreate={vi.fn()} onRetry={vi.fn()}/>);
+    onSelect={onSelect} onLaunch={onLaunch} onResume={onResume} onEdit={onEdit} onCreate={vi.fn()} onRetry={vi.fn()}/>);
   const other=screen.getByRole("button",{name:"Idioms"});
+  fireEvent.click(other);
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:"Изменить «Idioms»"}));
+  expect(onEdit).toHaveBeenCalledWith("b");
+  expect(screen.queryByRole("dialog")).toBeNull();
   fireEvent.click(other);
   const prompt=screen.getByRole("dialog",{name:"На паузе «Words»"});
   expect(prompt).toHaveTextContent("Пройдено 3 карточки из 10");

@@ -78,9 +78,9 @@
 }
 .row.compactRow {
   gap:12px;
-  padding:8px 0;
+  padding:8px 10px;
 }
-.compactRow h3 { margin:0 0 2px; }
+.compactRow h3 { margin:0; }
 .compactRow p { font-size:var(--practice-text-caption); }
 .thumbnail {
   flex:none;
@@ -97,7 +97,6 @@
   letter-spacing:.03em;
 }
 .thumbnail img {width:100%;height:auto;}
-.compactRow .rowAction {width:44px;height:44px;}
 .personalDetails, .personalSource {
   margin:0;
   font-size:var(--practice-text-small);

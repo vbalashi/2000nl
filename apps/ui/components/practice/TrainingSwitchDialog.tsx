@@ -11,12 +11,13 @@ import s from "./trainingOverview.module.css";
 
 export type PausedTraining = {sessionId:string; name:string; progress:string; canContinue:boolean};
 
-export function TrainingSwitchDialog({language, paused, name, canLaunch, unavailableReason, onResume, onLaunch, onClose}: {
+export function TrainingSwitchDialog({language, paused, name, canLaunch, unavailableReason, edit, onResume, onLaunch, onClose}: {
   language: OnboardingLanguage;
   paused: PausedTraining;
   name: string;
   canLaunch: boolean;
   unavailableReason?: string;
+  edit?: {label:string; onClick:() => void};
   onResume: () => void;
   onLaunch: () => void;
   onClose: () => void;
@@ -31,6 +32,7 @@ export function TrainingSwitchDialog({language, paused, name, canLaunch, unavail
       <ActionButton variant="primary" disabled={!paused.canContinue} onClick={onResume}>{copy.trainingOverview.continue}</ActionButton>
       <ActionButton disabled={!canLaunch} onClick={onLaunch}>{formatUiMessage(copy.trainingOverview.startNamed,{name})}</ActionButton>
       {!canLaunch && unavailableReason && <p>{unavailableReason}</p>}
+      {edit && <ActionButton onClick={edit.onClick}>{edit.label}</ActionButton>}
       <ActionButton onClick={onClose}>{copy.builder.cancel}</ActionButton>
     </div>
   </DialogSurface>;

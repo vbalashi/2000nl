@@ -52,7 +52,9 @@ export type WordMapProps = {
   loadHistory: (id: string, signal: AbortSignal) => Promise<WordHistory>;
   loadEntry: (id: string, signal?: AbortSignal) => Promise<WordEntry>;
 };
-export type WordGlimpseProps = { goal: WordGoal; onOpen: () => void };
+export type WordGlimpseProps =
+  | { goal: WordGoal; onOpen: () => void; onRetry?: never }
+  | { goal?: never; onOpen?: never; onRetry?: () => void };
 
 export function isKnownMeaning(point: WordPoint) {
   return point.direct >= 2 && point.reverse >= 2;

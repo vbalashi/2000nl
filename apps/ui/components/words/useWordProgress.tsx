@@ -126,8 +126,8 @@ export function useWordProgress(options: Options) {
       } else onNavigate(next);
     },
     glimpse: !enabled ? null : summary ? <WordGlimpse goal={summary.goal} onOpen={open}/> :
-      data.status === "error" || data.status === "ready" && data.refreshFailed ?
-        <button className={styles.retry} onClick={() => retry(n => n+1)}>{wordsCopy.refresh}</button> : null,
+      data.status === "loading" ? <WordGlimpse /> :
+      data.status === "error" || (data.status === "ready" && data.refreshFailed) ? <WordGlimpse onRetry={() => retry(n => n+1)} /> : null,
     result: enabled && finished && (target || resultSummary) ?
       <button type="button" className={styles.result} onClick={() => {
         if (returnToTopic()) return;

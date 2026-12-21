@@ -119,15 +119,15 @@ function CompactTrainingRow({item,onSelect,onEdit,editLabel,paused,onResume,onLa
    <h3><button type="button" className={s.trainingName} aria-describedby={detailId} aria-haspopup={paused?"dialog":undefined}
     onClick={()=>paused?setConfirmSession(paused.sessionId):onSelect?.(item.id)}>{item.name}</button></h3>
    <div id={detailId}>
-    <p>{detail}</p>
+    <span className="sr-only">{detail}</span>
     {item.notice&&<p>{item.notice}</p>}
     {!item.canLaunch&&item.unavailableReason&&<p>{item.unavailableReason}</p>}
    </div>
   </div>
-  <IconAction className={`${s.icon} ${s.rowAction}`} label={editLabel} onClick={()=>onEdit(item.id)}><EditGlyph/></IconAction>
   {paused && paused.sessionId===confirmSession &&
    <TrainingSwitchDialog language={language} paused={paused} name={item.name} canLaunch={item.canLaunch}
     unavailableReason={item.unavailableReason} onClose={close}
+    edit={{label:editLabel, onClick:()=>{close();onEdit(item.id);}}}
     onResume={()=>{close();onResume(paused.sessionId);}}
     onLaunch={()=>{close();onLaunch(item.id);}}/>}
  </div>;

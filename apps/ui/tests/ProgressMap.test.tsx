@@ -132,6 +132,26 @@ function GoalFlow({ initial = knm.key }: { initial?: string }) {
   </>;
 }
 
+it("keeps the My Words control through loading, failure, retry and recovery", () => {
+  const view = render(<GoalFlow />);
+  const read = vi.mocked(useRetainedAccountRead);
+  read.mockReturnValue({status:"loading"});
+  fireEvent.click(button("Тренировка"));
+  const glimpse = screen.getByRole("button", {name:/Мои слова/});
+  expect(glimpse).toBeDisabled();
+  read.mockReturnValue({status:"error"});
+  view.rerender(<GoalFlow />);
+  expect(glimpse).toHaveAccessibleName(/Повторить/);
+  read.mockReturnValue({status:"loading"});
+  fireEvent.click(glimpse);
+  expect(read.mock.lastCall?.[4]).toBe(1);
+  expect(glimpse).toBeDisabled();
+  read.mockReturnValue(mapRead(knm));
+  view.rerender(<GoalFlow />);
+  expect(glimpse).toHaveAccessibleName(/Лексика KNM.*0 из 391/);
+  expect(glimpse).toBeEnabled();
+});
+
 function selectC1(current: string) {
   fireEvent.click(button(`Цель: ${current}`));
   fireEvent.click(screen.getByRole("menuitemradio", {name:/До C1/}));
