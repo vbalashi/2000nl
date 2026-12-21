@@ -4934,11 +4934,20 @@ test('changing the editor language keeps its visible surface while the catalog l
  let release!:(rows:WordListSummary[])=>void;
  const held=new Promise<WordListSummary[]>(resolve=>{release=resolve;});
  fetchAvailableLists.mockImplementation((owner,language)=>language==='en'?held:previous!(owner,language));
- render(<TrainingScreen user={user} trainingTodaySetupEnabled/>);
+ const {container}=render(<TrainingScreen user={user} trainingTodaySetupEnabled/>);
  fireEvent.click(await screen.findByRole('button',{name:'Create training'}));
- const source=await screen.findByRole('button',{name:/^Source /});
+ // Wait for the outgoing overview to unmount before querying the editor.
+ const builder = await waitFor(() => {
+  const panel = container.querySelector<HTMLElement>('[data-onboarding="builder"]');
+  if (!panel) throw new Error('Waiting for the training editor');
+  return panel;
+ });
+ const source = builder.querySelector<HTMLButtonElement>('button[data-builder-section="source"]')!;
+ expect(source).toBeVisible();
+ expect(source).toHaveAccessibleName(/^Source /);
  try {
-  fireEvent.click(screen.getByRole('button',{name:'English'}));
+  const language = within(builder).getByText('English').closest('section')!;
+  fireEvent.click(within(language).getByRole('button',{name:'English'}));
   await waitFor(()=>expect(fetchAvailableLists.mock.calls.some(call=>call[1]==='en')).toBe(true));
   expect(screen.queryByTestId('training-startup-gate')).not.toBeInTheDocument();
   expect(source.isConnected).toBe(true);
@@ -5151,7 +5160,13 @@ test.each(["restored first", "snapshot pending", "restored card pending"] as con
       fireEvent.click(within(confirmation).getByRole("button", {name: "Cancel"}));
       expect(sourceSummary()).toHaveTextContent(newList.name);
       fireEvent.click(screen.getByRole("button", {name: "Back to Training"}));
-      fireEvent.click(await screen.findByRole("button", {name: "Continue training"}));
+      // Wait for the retained editor to leave before checking the resumed hero.
+      const current = await waitFor(() => {
+        const hero = training().querySelector<HTMLElement>('[data-resuming="true"]');
+        if (!hero) throw new Error("Waiting for the current training");
+        return hero;
+      });
+      fireEvent.click(within(current).getByRole("button", {name: "Continue training"}));
       expect(await screen.findByRole("heading", {name: mockWord.headword})).toBeVisible();
       expect(screen.getByTestId("mock-training-sense-card-v2")).toHaveAttribute("data-training-session-id", oldSnapshot.sessionId);
       expect(startTrainingSession).not.toHaveBeenCalled();
