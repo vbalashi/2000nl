@@ -1,0 +1,155 @@
+.picker, .empty, .step {
+  color: var(--practice-text);
+  font: 400 var(--practice-text-body)/1.45 var(--practice-font-ui);
+}
+.picker {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px 18px 0;
+}
+.picker .search { flex: 0 0 auto; }
+.picker .entries {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+/* The tick is a sibling of the button. Toggling it must not change the last row's border. */
+.entries [data-entry-selection] > div:last-child > button { border-bottom: 0; }
+.empty { padding: 16px 18px; color: var(--practice-text-secondary); }
+.note, .source small { font-size: var(--practice-text-small); color: var(--practice-text-secondary); }
+.source small { display: block; }
+.source p + p { margin-top: 6px; }
+.selectionFooter, .launch {
+  flex: none;
+  display: grid;
+  padding-bottom: max(18px, env(safe-area-inset-bottom));
+}
+.selectionFooter { border-top: 1px solid var(--practice-border); gap: 4px; }
+.selectionCount, .source, .labels, .save {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.selectionCount, .labels { justify-content: space-between; color: var(--practice-text-secondary); }
+.selectionCount { min-height: 44px; font-size: var(--practice-text-small); font-variant-numeric: tabular-nums; }
+.save { flex-wrap: wrap; }
+.link, .collection, button.option { cursor: pointer; color: inherit; text-align: start; }
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  font-size: var(--practice-text-small);
+  color: var(--practice-selected-text);
+}
+.link:disabled { visibility: hidden; }
+.collection {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 9px;
+  border-bottom: 1px solid var(--practice-border);
+}
+.collection span, .source > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.collection svg, .source > svg { flex: none; color: var(--practice-accent); }
+.collection svg:last-child { color: var(--practice-text-muted); }
+
+.step {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  outline: none;
+}
+.collection[aria-current="true"] {
+  background: var(--practice-surface);
+  box-shadow: inset 2px 0 var(--practice-text-secondary);
+}
+.exerciseBody {
+  flex: 1;
+  min-height: 0;
+  align-content: start;
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: 14px;
+  padding: 0 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.source { min-height: 40px; }
+.source > div { font-weight: 500; }
+.source small { font-weight: 400; }
+.menu {
+  border-radius: var(--practice-radius-panel);
+  border: 1px solid var(--practice-border);
+  background: var(--practice-surface);
+  overflow: hidden;
+}
+.labels {
+  padding: 10px 46px 10px 14px;
+  font-size: var(--practice-text-caption);
+  border-bottom: 1px solid var(--practice-border);
+}
+.overlap {
+  border-top: 1px solid var(--practice-border);
+  padding: 10px 14px;
+  color: var(--practice-text-secondary);
+  font-size: var(--practice-text-caption);
+}
+.option {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 55px;
+  padding: 8px 46px 8px 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.option + .option { border-top: 1px solid var(--practice-border); }
+.option[aria-pressed=true] {
+  background: var(--practice-surface-hover);
+  box-shadow: inset 2px 0 var(--practice-text-secondary);
+}
+.icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: var(--practice-radius-control);
+  background: var(--practice-surface-subtle);
+  color: var(--practice-accent);
+}
+.number { font-size: var(--practice-text-small); font-variant-numeric: tabular-nums; color: var(--practice-text-secondary); }
+.launch {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px 20px max(18px, env(safe-area-inset-bottom));
+}
+.step button:focus-visible, .picker button:focus-visible { outline: 2px solid var(--practice-focus); outline-offset: -2px; }
+@media (hover: hover) {
+  button.option:hover, .collection:hover { background: var(--practice-surface-hover); }
+  .link:hover { color: var(--practice-text); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .step[data-direction] { animation: stepIn .32s cubic-bezier(.32,.72,0,1) both; }
+  .step[data-direction=back] { --step-start: -36px; }
+  @keyframes stepIn {
+    from { opacity: 0; transform: translateX(var(--step-start, 36px)); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+}
+@media (max-width: 480px) {
+  .picker, .launch, .exerciseBody { padding-inline: 16px; }
+  .option { gap: 9px; padding-left: 9px; }
+}

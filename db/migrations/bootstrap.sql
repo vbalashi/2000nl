@@ -148,3 +148,4 @@
 \i db/migrations/441_reference_only_dictionary_training.sql
 \i db/migrations/442_source_entry_retirement.sql
 \i db/migrations/443_word_progress.sql
+\i db/migrations/444_word_games.sql

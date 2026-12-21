@@ -1,0 +1,40 @@
+import type { GameLibrary, Material } from "./picker";
+import type { Item } from "./model";
+
+export type QuestionBinding = { entryId: string; partnerEntryId?: string };
+
+// Use the full set of applicable questions, not just the next five prompts.
+export function playableWordIds(library: GameLibrary, questions: string[], bindings?: Record<string, QuestionBinding>) {
+  const covered = new Set<string>();
+  for (const id of questions) {
+    const binding = bindings?.[id];
+    if (!binding) continue;
+    covered.add(binding.entryId);
+    if (binding.partnerEntryId) covered.add(binding.partnerEntryId);
+  }
+  return new Set(library.words.filter(word => word.entryIds.some(id => covered.has(id))).map(word => word.id));
+}
+
+export function selectedEntryIds(library: GameLibrary | undefined, material: Material) {
+  const entries = new Set<string>();
+  if (!library || material.source === "gameMaterial") return entries;
+  const selected = new Set(material.words);
+  for (const word of library.words) {
+    if (material.source === "words" && selected.has(word.id)) {
+      for (const id of word.entryIds) entries.add(id);
+    }
+    if (material.source === "collections") {
+      for (const list of material.collections) {
+        for (const id of word.collectionEntries[list] ?? []) entries.add(id);
+      }
+    }
+  }
+  return entries;
+}
+
+// A spelling is insufficient evidence, even for an article exercise.
+// A pair needs both meanings in the selected material.
+export function matchesMeaning(item: Pick<Item, "partner">, binding: QuestionBinding | undefined, entries: Set<string>) {
+  if (!binding || !entries.has(binding.entryId)) return false;
+  return !item.partner || (!!binding.partnerEntryId && entries.has(binding.partnerEntryId));
+}

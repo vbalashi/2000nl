@@ -3,6 +3,7 @@ import {InterfaceCatalogBoundary} from "@/components/system/InterfaceCatalogBoun
 import {PublicProductLinks} from "@/components/legal/PublicProductLinks";
 import {publicLegalEnabled} from "@/lib/legal/managedTerms";
 import React from "react";
+import { GamesAvailability } from "@/components/navigation/WordGamesContext";
 import HomePage from "./HomePage";
 import { readCollectionPreviews } from "@/lib/previewServer";
 import { CollectionPreviewProvider } from "@/lib/collectionPreview";
@@ -15,7 +16,9 @@ export default async function Page() {
   const publicLinks = <PublicProductLinks showPolicies={publicLegalEnabled()} />;
   const collections = await readCollectionPreviews();
   const home = <CollectionPreviewProvider value={collections}>
-    <HomePage publicLinks={publicLinks} />
+    <GamesAvailability enabled={Boolean(process.env.WORD_GAMES_DIR)}>
+      <HomePage publicLinks={publicLinks} />
+    </GamesAvailability>
   </CollectionPreviewProvider>;
 
   return (

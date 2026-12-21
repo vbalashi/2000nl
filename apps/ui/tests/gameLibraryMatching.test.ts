@@ -1,0 +1,45 @@
+import { expect, test } from "vitest";
+import { matchesMeaning, playableWordIds, selectedEntryIds } from "@/app/games/matchedEntries";
+import { reserveGames } from "@/app/games/pickerPlan";
+
+const library = {
+  words: [
+    { id: "group1", word: "bank", entryIds: ["sofa"], collectionEntries: { room: ["sofa"] } },
+    { id: "group2", word: "bank", entryIds: ["money"], collectionEntries: { finance: ["money"] } },
+    { id: "group3", word: "stoel", entryIds: ["chair", "seat"], collectionEntries: { room: ["chair"] } },
+  ],
+  collections: [{ id: "room", name: "Room" }, { id: "finance", name: "Finance" }],
+} as const;
+
+test("a chosen article cannot substitute a different meaning of an identically spelled word", () => {
+  const ids = selectedEntryIds(library, {source: "words", words: ["group1"], collections: []});
+  expect(matchesMeaning({}, {entryId: "sofa"}, ids)).toBe(true);
+  expect(matchesMeaning({}, {entryId: "money"}, ids)).toBe(false);
+  expect(matchesMeaning({}, undefined, ids)).toBe(false);
+});
+
+test("word coverage counts a partner and a matching meaning, never a homograph or unrelated question", () => {
+  const bindings = { pair: { entryId: "sofa", partnerEntryId: "seat" }, other: { entryId: "money" } };
+  expect(playableWordIds(library, ["pair", "absent"], bindings)).toEqual(new Set(["group1", "group3"]));
+});
+
+test("collection membership uses only its own meanings, including both ends of a pair", () => {
+  const ids = selectedEntryIds(library, {source: "collections", words: [], collections: ["room"]});
+  expect(ids).toEqual(new Set(["sofa", "chair"]));
+  expect(matchesMeaning({partner: "stoel"}, {entryId: "sofa", partnerEntryId: "chair"}, ids)).toBe(true);
+  expect(matchesMeaning({partner: "stoel"}, {entryId: "sofa", partnerEntryId: "seat"}, ids)).toBe(false);
+  expect(matchesMeaning({partner: "stoel"}, {entryId: "sofa"}, ids)).toBe(false);
+});
+
+test("missing and cleared selections never expand to the full dictionary", () => {
+  expect(selectedEntryIds(undefined, {source: "words", words: ["group1"], collections: []}).size).toBe(0);
+  expect(selectedEntryIds(library, {source: "collections", words: ["group1"], collections: []}).size).toBe(0);
+});
+
+test("every selected game gets an independent question even if the first choice is shared", () => {
+  const queues = [["verb", "alternative"], ["story"]];
+  const key = (id: string) => id === "alternative" ? "past_plural" : "past_singular";
+  expect(reserveGames(queues, key)).toEqual({ids: ["alternative", "story"], conflicts: []});
+  expect(reserveGames([...queues].reverse(), key)).toEqual({ids: ["story", "alternative"], conflicts: []});
+  expect(reserveGames([["verb"], ["story"]], key).conflicts).toEqual([1]);
+});

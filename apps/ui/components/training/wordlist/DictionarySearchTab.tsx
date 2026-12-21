@@ -24,6 +24,7 @@ import {recentLibraryScopeKey,type RecentLibraryScope} from "./recentLibraryScop
 import {materialKindSummary} from "@/components/practice/vocabulary/MaterialKindSelection";
 import {localizedSection} from "@/lib/i18n/catalog";
 import {WordsBulkDialog} from "./WordsBulkDialog";
+import { CollectionGamesEntry, LibraryGamesBar, SelectionGamesEntry } from "./LibraryGamesEntry";
 import {emptyBulkArticleSelection,reconcileBulkArticleSelection,setBulkArticlesSelected} from "./bulkArticleSelection";
 import {ActionMenu} from "@/components/practice/ui/ActionMenu";
 import {LibrarySortControl} from "@/components/practice/library/LibrarySortControl";
@@ -916,6 +917,18 @@ export function DictionarySearchTab({
     editingRef.current = true;
     updateSearchState({detailSelection:null,mobileDetailOpen:true,selectedHeadwordGroupId:null});
   }
+  const previewEnabled = searchLanguage === "nl" && !unresolvedSource;
+  const gameSelectionReady = open && searchMaterialReady && canBulk &&
+    (categorySearchActive ? !categoryAwaitingAuthorization : hasCurrentResults && !browseReadDiscarded);
+  const chooseForGame = previewEnabled && !bulkMode && !useViewedListFilter && gameSelectionReady &&
+    groupResults.some(row => row.meaningCount > 0);
+  const gameAction = previewEnabled && (
+    bulkMode ? <SelectionGamesEntry key={bulkScopeKey} userId={userId} locale={interfaceLanguage}
+      selection={bulkRequest} rows={groupResults} total={bulkTotal ?? null} ready={gameSelectionReady}/>
+    : categoryMaterial?.kind === "collection" && viewedList && viewedList.id === categoryMaterial.id &&
+      <CollectionGamesEntry locale={interfaceLanguage} collection={viewedList}
+        disabled={!searchMaterialReady || viewedList.item_count === 0}/>
+  );
   const results = (
     <div className={`flex min-h-0 min-w-0 flex-1 flex-col ${workspace.listPane}`}>
       <div
@@ -999,11 +1012,14 @@ export function DictionarySearchTab({
           ]}/> }
           <span className="sr-only" role="status" aria-live="polite">{bulkNotice}</span>
         </div>
-        <button type="button" className={workspace.personalAdd} onClick={() => {
-          openDraft({ sessionKey:crypto.randomUUID(), word:query.trim(), definition:"", partOfSpeech:null });
-        }}>
-          <span aria-hidden="true">＋</span>{personalCopy.addWord}
-        </button>
+        <LibraryGamesBar locale={interfaceLanguage} action={gameAction}
+          onSelect={chooseForGame ? () => { closeCount(); setBulkMode(true); } : undefined}>
+          <button type="button" className={workspace.personalAdd} onClick={() => {
+            openDraft({ sessionKey:crypto.randomUUID(), word:query.trim(), definition:"", partOfSpeech:null });
+          }}>
+            <span aria-hidden="true">＋</span>{personalCopy.addWord}
+          </button>
+        </LibraryGamesBar>
         {!unresolvedSource && bulkDialogScope===bulkScopeKey && (bulkAll || currentBulk.articleIds.size>0) && <WordsBulkDialog key={bulkScopeKey} userId={userId} language={interfaceLanguage} lists={userLists} selection={bulkRequest} onListsUpdated={()=>{void reloadLists();notifyListsUpdated();}} onClose={()=>setBulkDialogScope(null)} onDone={count=>{setBulkDialogScope(null);setBulkMode(false);setBulkAll(false);setBulkSelection(emptyBulkArticleSelection(userId,bulkScopeKey));setBulkNotice(formatUiMessage(bulkCopy.success,{count:number(count)}));void reloadLists();notifyListsUpdated();}}/>}
         {categorySearchActive && <div ref={setCategoryTabsHost}/> }
 

@@ -44,45 +44,75 @@ export function TrainingSessionChrome({
   disabled = false,
   approvedPresentation = false,
 }: TrainingSessionChromeProps) {
-  const text = copy[interfaceLanguage];
+  return (
+    <SessionHeader
+      interfaceLanguage={interfaceLanguage}
+      name={sessionName ?? trainingSessionLabel(interfaceLanguage, scenario, mode, cardFilter)}
+      presentation={presentation}
+      unlimited={unlimited}
+      approvedPresentation={approvedPresentation}
+      training={{ onHistory, historyButtonRef }}
+      closeLabel={copy[interfaceLanguage].close}
+      onClose={onClose}
+      disabled={disabled}
+    />
+  );
+}
+
+type SessionHeaderProps = Pick<TrainingSessionChromeProps,
+  "interfaceLanguage" | "presentation" | "unlimited" | "approvedPresentation" | "onClose" | "disabled"
+> & {
+  name: string;
+  closeLabel: string;
+  training?: Pick<TrainingSessionChromeProps, "onHistory" | "historyButtonRef">;
+};
+
+/** Share placement and progress preferences without exposing training actions in a round. */
+export function SessionHeader({
+  interfaceLanguage, name, presentation, unlimited, approvedPresentation = true,
+  training, closeLabel, onClose, disabled,
+}: SessionHeaderProps) {
   const { preferences } = useTrainingInteractions();
-  const name =
-    sessionName ??
-    trainingSessionLabel(interfaceLanguage, scenario, mode, cardFilter);
+  const Title = training ? "span" : "h1";
+  const showTrack = approvedPresentation && !unlimited && presentation.kind === "planned" &&
+    preferences.progressAnimation !== "off";
   const chrome = (
     <section
       data-testid="training-session-chrome"
-      data-training-session-header={approvedPresentation ? undefined : ""}
+      data-training-session-header={training && !approvedPresentation ? "" : undefined}
       data-visual-spec={approvedPresentation ? "training-approved-v1" : "training-height-b"}
       className={`${styles.session} ${approvedPresentation ? styles.sessionApproved : ""} font-sense-sans`}
     >
-      <span
+      <Title
         data-testid="training-session-name"
         className={styles.name}
         title={name}
       >
         {name}
-      </span>
-      {(!approvedPresentation || unlimited || preferences.alwaysShowCardCount || preferences.progressAnimation === "off" || presentation.kind === "ordinal") && <span data-testid="training-session-position" className={styles.position}>
-        {presentation.position}
-        {presentation.kind === "planned" ? ` / ${presentation.total}` : null}
-      </span>}
+      </Title>
+      {(!showTrack || preferences.alwaysShowCardCount) && (
+        <span data-testid="training-session-position" className={styles.position}>
+          {presentation.position}
+          {presentation.kind === "planned" ? ` / ${presentation.total}` : null}
+        </span>
+      )}
       <div className={styles.utilities}>
-        <AssistantLauncher immersive language={interfaceLanguage} disabled={disabled} />
-        {onHistory ? (
+        {training && <AssistantLauncher immersive language={interfaceLanguage} disabled={disabled} />}
+        {training?.onHistory ? (
           <button
-            ref={historyButtonRef}
+            ref={training.historyButtonRef}
             type="button"
-            aria-label={text.history}
+            aria-label={copy[interfaceLanguage].history}
             disabled={disabled}
-            onClick={onHistory}
+            onClick={training.onHistory}
           >
             <History aria-hidden="true" />
           </button>
         ) : null}
         <button
           type="button"
-          data-onboarding="session-close" aria-label={text.close}
+          data-onboarding={training ? "session-close" : undefined}
+          aria-label={closeLabel}
           disabled={disabled}
           onClick={onClose}
         >
@@ -104,9 +134,9 @@ export function TrainingSessionChrome({
   );
   if (!approvedPresentation) return chrome;
   return (
-    <div className={styles.progressHeader} data-training-session-header="">
+    <div className={styles.progressHeader} data-training-session-header={training ? "" : undefined}>
       {chrome}
-      {!unlimited && presentation.kind === "planned" && preferences.progressAnimation !== "off" ? (
+      {showTrack ? (
         <TrainingSessionProgress
           presentation={presentation}
           language={interfaceLanguage}

@@ -1,0 +1,8 @@
+{
+  "collection": "Play with the whole collection",
+  "play": "Play",
+  "choose": "Select for a game",
+  "selection": "Play with selected words",
+  "loading": "Gathering words…",
+  "failed": "Couldn’t load the selected words. Check your selection and try again."
+}
