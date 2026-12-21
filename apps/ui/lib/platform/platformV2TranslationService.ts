@@ -34,6 +34,7 @@ type TranslationRow = {
 
 export type PlatformV2TranslationProjection = {
   requestComplete: boolean;
+  lexicalOverlay?: { targetLanguageCode: string; lexical: unknown };
   relationTranslationsById?: LexicalRelationTranslations;
   currentSourceContentFingerprint: string | null;
   entryTranslation: PlatformEntryTranslationStateV2 | null;
@@ -226,6 +227,8 @@ export async function resolvePlatformV2Translations(
       currentSourceContentFingerprint: currentContentRevision,
       entryTranslation,
       nodeTranslationsById,
+      ...(row.status === "ready" && row.overlay?.lexical
+        ? { lexicalOverlay: { targetLanguageCode, lexical: row.overlay.lexical } } : {}),
       relationTranslationsById: projectLexicalRelationTranslations({
         entryId: entry.id,
         meaning: Array.isArray(asRecord(entry.raw).meanings) ? (asRecord(entry.raw).meanings as unknown[])[0] : null,

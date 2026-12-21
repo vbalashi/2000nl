@@ -1,4 +1,6 @@
 import React from "react";
+import type {PlatformLexicalVariantV2 as Variant} from "../../../../../packages/shared/types/platformV2";
+import {type FormSense, FormGloss, FormValues, sharedGloss} from "./FormGloss";
 import {formatUiMessage, getUiMessages} from "@/lib/uiMessages";
 import type {OnboardingLanguage} from "@/lib/onboardingI18n";
 import {getInterfaceCatalog} from "@/lib/i18n/catalog";
@@ -10,6 +12,8 @@ import s from "./wordDetails.module.css";
 
 type Props = {
   scope: LibraryFormScope;
+  senses: FormSense[];
+  translationLanguage?: string;
   headword: string;
   interfaceLanguage: OnboardingLanguage;
   contentLanguage?: string;
@@ -19,14 +23,17 @@ type Props = {
   id: string;
 };
 
-export function UsageExamples({values, language}: {values: string[]; language?: string}) {
+export function UsageExamples({values, language, variants, translationLanguage}: {
+  values: string[]; language?: string; variants: Variant[]; translationLanguage?: string;
+}) {
   if (!values.length) return null;
   return <ul className={s.usageExamples} lang={language} dir="auto">
-    {values.map((value,i) => <li className={s.formLine} key={i}>{value}</li>)}
+    {values.map((value,i) => <li className={s.formLine} key={i}><FormValues values={[value]} slot="forms" variants={variants} language={translationLanguage}/></li>)}
   </ul>;
 }
 
-export function LibraryWordForms({scope, headword, interfaceLanguage, contentLanguage, part, open, onToggle, id}: Props) {
+export function LibraryWordForms({senses, translationLanguage, scope, headword, interfaceLanguage, contentLanguage, part, open, onToggle, id}: Props) {
+  const variants = senses.flatMap(sense => sense.variants);
   const {forms, usage} = scope;
   const copy = getInterfaceCatalog(interfaceLanguage).features.dictionaryMorphology;
   const ui = getUiMessages(interfaceLanguage);
@@ -40,26 +47,47 @@ export function LibraryWordForms({scope, headword, interfaceLanguage, contentLan
     return key === "pastSingular" || key === "pastPlural" || key === "pastParticiple"
       ? copy.shortSlots[key] : copy.slots[key];
   };
+  const value = (k: keyof typeof morphologySlotCopyKeys) =>
+    <FormValues values={forms[k]} slot={k} senses={senses} variants={variants} language={translationLanguage}/>;
   const hasDetails = !!usage || more.length > 0;
   if (part === "summary") {
     const line = usage ? <span>{ui.article.usage}</span> :
       <span className={s.formItems}>{lead.map(k =>
         <span key={k} className={s.formItem} data-lexical-form={k}>
           <span className={s.formKind}>{label(k)}</span>
-          <span className={s.formLine} lang={contentLanguage} dir="auto">{forms[k]?.join(", ")}</span>
+          <span className={s.formLine} lang={contentLanguage} dir="auto">{value(k)}</span>
         </span>)}</span>;
     return <WordFormsSummary {...{headword,interfaceLanguage,open,onToggle,id,hasDetails,line}}/>;
   }
   if (!hasDetails) return null;
+  // Only arrange attested Dutch slots. The source supplies a single past
+  // form for all singular persons, so share its cell rather than inflecting it.
+  const persons = ["present_ik", "present_jij", "present_hij", "present_wij"] as const;
+  const conjugation = contentLanguage === "nl" && persons.every(k => more.includes(k)) &&
+    !!forms.past_singular && more.includes("past_plural");
+  const remaining = conjugation ? more.filter(k =>
+    !persons.some(person => person === k) && k !== "past_plural" && k !== "past_singular") : more;
   return <SenseCardReveal open={open}><div id={id} inert={!open} aria-hidden={!open} className={s.expandedForms}>
     {usage ? <div className={s.usageBlock} lang={contentLanguage} dir="auto">
-      {usage.note && <p>{usage.note}</p>}
-      <UsageExamples values={usage.examples} language={contentLanguage}/>
-      {usage.label && <p>{usage.label}</p>}
-    </div> : <table className={s.lexicalRows} aria-label={formatUiMessage(ui.wordDetails.formsOf, {word: headword})}><tbody>{more.map(k =>
+      {usage.note && <p>{usage.note}<FormGloss language={translationLanguage} text={sharedGloss(variants, translationLanguage, "note")}/></p>}
+      <UsageExamples variants={variants} translationLanguage={translationLanguage} values={usage.examples} language={contentLanguage}/>
+      {usage.label && <p>{usage.label}<FormGloss language={translationLanguage} text={sharedGloss(variants, translationLanguage, "label")}/></p>}
+    </div> : <>
+      {conjugation && <table className={s.conjugation} aria-label={formatUiMessage(ui.wordDetails.verbForms,{word:headword})}>
+        <thead><tr><th scope="col">{ui.wordDetails.person}</th>
+          <th scope="col">{ui.wordDetails.forms.Present}</th><th scope="col">{ui.wordDetails.forms.Past}</th>
+        </tr></thead>
+        <tbody>{persons.map((k, i) => <tr key={k}>
+          <th className={s.formLine} lang="nl" scope="row">{k.slice("present_".length)}</th>
+          <td className={s.formLine} lang="nl" data-lexical-form={k}>{value(k)}</td>
+          {i === 0 && <td className={s.formLine} lang="nl" rowSpan={3}>{value("past_singular")}</td>}
+          {i === 3 && <td className={s.formLine} lang="nl" data-lexical-form="past_plural">{value("past_plural")}</td>}
+        </tr>)}</tbody>
+      </table>}
+      {remaining.length > 0 && <table className={s.lexicalRows} aria-label={formatUiMessage(ui.wordDetails.formsOf, {word: headword})}><tbody>{remaining.map(k =>
       <tr key={k} data-lexical-form={k}>
         <th scope="row">{label(k)}</th>
-        <td className={s.formLine} lang={contentLanguage} dir="auto">{forms[k]?.join(", ")}</td>
-      </tr>)}</tbody></table>}
+        <td className={s.formLine} lang={contentLanguage} dir="auto">{value(k)}</td>
+      </tr>)}</tbody></table>}</>}
   </div></SenseCardReveal>;
 }

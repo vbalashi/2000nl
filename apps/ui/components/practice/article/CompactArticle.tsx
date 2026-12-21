@@ -15,6 +15,7 @@ import { getUiMessages } from "@/lib/uiMessages";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import type { ExactLexicalRelationTarget } from "./ArticleLexicalDetails";
 import { RelationDefinitions, relationKey } from "./ArticleLayout";
+import { FormGloss, FormValues, sharedGloss } from "./FormGloss";
 import { RelationTranslation } from "./RelationTranslation";
 import reading from "./articleContent.module.css";
 import details from "./wordDetails.module.css";
@@ -65,12 +66,14 @@ function presentation(relation: PlatformLexicalRelationV2, exactDefinition?: str
 export function CompactArticle({
   prompts = [],
   showLocalForms = false,
+  translationLanguage,
   lexical,
   onFollow,
   interfaceLanguage,
   contentLanguage,
 }: {
   showLocalForms?: boolean;
+  translationLanguage?: string;
   prompts?: readonly MorphologyPracticePrompt[];
   lexical: PlatformLexicalDetailsV2;
   onFollow?: (target: ExactLexicalRelationTarget) => void;
@@ -147,20 +150,20 @@ export function CompactArticle({
     }
     return slotLabel(key);
   }
-  function rows(keys: string[], forms: Record<string, string[] | undefined>) {
+  function rows(keys: string[], forms: Record<string, string[] | undefined>, owners = variants) {
     return keys.length ? (
       <dl className={s.table}>
         {keys.map((k) => k === "forms" ? (
           <div key={k} data-lexical-form={k}>
             <dt className="sr-only">{copy.article.usage}</dt>
-            <dd><UsageExamples language={contentLanguage} values={forms[k]?.filter(value => value !== lexical.unitHeadword) ?? []}/></dd>
+            <dd><UsageExamples translationLanguage={translationLanguage} variants={owners} language={contentLanguage} values={forms[k]?.filter(value => value !== lexical.unitHeadword) ?? []}/></dd>
           </div>
         ) : (
           <div key={k} data-lexical-form={k}>
             <dt title={slotLabel(k)} lang={isPronoun(k) ? contentLanguage : interfaceLanguage}
               className={isPronoun(k) ? details.formLine : s.slot}>{compactSlotLabel(k)}</dt>
             <dd className={details.formLine} lang={contentLanguage} dir="auto">
-              {forms[k]?.join(", ")}
+              <FormValues values={forms[k]} slot={k} variants={owners} language={translationLanguage}/>
             </dd>
           </div>
         ))}
@@ -217,15 +220,15 @@ export function CompactArticle({
                   if (!local.length && (!v.label || auxiliaryCue) && !v.note && !excluded.length) return null;
                   const body = (
                     <div className={single ? s.single : s.variant}>
-                      {rows(local, v.forms)}
+                      {rows(local, v.forms, [v])}
                       {v.label && !auxiliaryCue && (
                         <p className={s.explanation} lang={contentLanguage} dir="auto">
-                          {v.label}
+                          {v.label}<FormGloss language={translationLanguage} text={sharedGloss([v], translationLanguage, "label")}/>
                         </p>
                       )}
                       {v.note && (
                         <p className={reading.explanation} lang={contentLanguage} dir="auto">
-                          {v.note}
+                          {v.note}<FormGloss language={translationLanguage} text={sharedGloss([v], translationLanguage, "note")}/>
                         </p>
                       )}
                       {!!excluded.length && <p className={reading.explanation}>{t("excludedExercises", { exercises: excluded.join(", ") })}</p>}
@@ -254,7 +257,7 @@ export function CompactArticle({
             {auxiliaryCue && (
               <div data-lexical-condition={auxiliaryCue.condition}>
                 {rows(["auxiliary"], auxiliaryCue.forms)}
-                <p className={s.explanation} lang={contentLanguage} dir="auto">{auxiliaryCue.label}</p>
+                <p className={s.explanation} lang={contentLanguage} dir="auto">{auxiliaryCue.label}<FormGloss language={translationLanguage} text={sharedGloss([auxiliaryCue], translationLanguage, "label")}/></p>
               </div>
             )}
           </div>
@@ -298,6 +301,7 @@ export function CompactArticle({
                     definition,
                     preview,
                     extra,
+                    gloss,
                     kind: relationKind,
                   }) => {
                     const expanded = open.includes(i);
@@ -323,9 +327,7 @@ export function CompactArticle({
                             text
                           )}
                         </div>
-                        {targetEntryId && targetHeadwordGroupId && (
-                          <RelationTranslation entryId={targetEntryId} groupId={targetHeadwordGroupId} />
-                        )}
+                        <RelationTranslation entryId={targetEntryId} groupId={targetHeadwordGroupId} gloss={gloss}/>
                         {extra && (
                           <button
                             type="button"

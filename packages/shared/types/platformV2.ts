@@ -430,6 +430,12 @@ export function isPlatformLexicalFormSlot(value: string) {
 }
 
 export type PlatformLexicalVariantV2 = {
+  gloss?: {
+    targetLanguageCode: string;
+    forms: Partial<Record<string, (string | null)[]>>;
+    label?: string;
+    note?: string;
+  };
   /** Condition code within this sense, never a cross-sense identifier. */
   condition: string;
   label: string;
@@ -439,6 +445,7 @@ export type PlatformLexicalVariantV2 = {
 };
 
 export type PlatformLexicalRelationV2 = {
+  gloss?: { targetLanguageCode: string; text: string };
   kind: string;
   text: string;
   note?: string;

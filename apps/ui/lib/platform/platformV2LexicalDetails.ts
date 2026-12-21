@@ -60,7 +60,13 @@ export function projectPlatformLexicalDetails(
   entry: DictionaryLookupPayload,
   targets: ReadonlyMap<string, LexicalTarget> = EMPTY_TARGETS,
 ): PlatformLexicalDetailsV2 | undefined {
-  const lexical = sourceLexicalRecord(entry);
+  return parseLexicalDetails(sourceLexicalRecord(entry), entry.id, entry.headword, targets);
+}
+
+export function parseLexicalDetails(
+  lexical: Record<string, unknown>, entryId = "", headword = "",
+  targets: ReadonlyMap<string, LexicalTarget> = EMPTY_TARGETS,
+): PlatformLexicalDetailsV2 | undefined {
   if (typeof lexical.reference_only !== "boolean") return undefined;
 
   const variants = records(lexical.variants).flatMap((record): PlatformLexicalVariantV2[] => {
@@ -88,11 +94,11 @@ export function projectPlatformLexicalDetails(
     if (!kind || !text) return [];
     const note = asString(record.note);
     const sourceKey = targetSourceKey(record.target_key);
-    const target = sourceKey ? targets.get(targetRequestKey(entry.id, sourceKey)) : undefined;
+    const target = sourceKey ? targets.get(targetRequestKey(entryId, sourceKey)) : undefined;
     return [{ kind, text, ...(note ? { note } : {}), ...target }];
   });
   const components = textList(lexical.components);
-  const unitHeadword = asString(entry.headword);
+  const unitHeadword = asString(headword);
   return {
     referenceOnly: lexical.reference_only,
     ...(unitHeadword ? { unitHeadword } : {}),

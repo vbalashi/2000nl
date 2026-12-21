@@ -63,3 +63,27 @@
   color: var(--practice-text-muted);
   font-size: var(--practice-reading-small);
 }
+
+.formPair { display: block; overflow-wrap: anywhere; }
+.formPair + .formPair { margin-block-start: var(--practice-space-label); }
+.formGloss {
+  display: block;
+  margin-block-start: var(--practice-space-article-pair);
+  color: var(--practice-text-muted);
+  font: 400 var(--practice-reading-small)/var(--practice-translation-leading) var(--practice-font-ui);
+  overflow-wrap: anywhere;
+}
+.lexicalRows th, .lexicalRows td { vertical-align: baseline; }
+.conjugation { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.conjugation :is(th,td) {
+  text-align: start;
+  vertical-align: top;
+  padding-block: var(--practice-space-label);
+  padding-inline-end: var(--practice-content-inset);
+  border-bottom: 1px solid var(--practice-border);
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+.conjugation th:first-child { width: 22%; }
+.conjugation thead th { font-size: var(--practice-reading-small); color: var(--practice-text-muted); }
+.conjugation tbody :is(th,td) { font-size: var(--practice-literary-size); line-height: var(--practice-source-leading); }

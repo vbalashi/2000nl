@@ -227,9 +227,10 @@ export function platformV2ContentRevision(
           ...(wordDetails.lexical ? {
             lexical: {
               ...wordDetails.lexical,
+              variants: wordDetails.lexical.variants.map(({gloss: _gloss, ...v}) => v),
               // Resolved access can change without altering the source content.
               relations: wordDetails.lexical.relations.map(
-                ({ targetEntryId: _entryId, targetHeadwordGroupId: _groupId, ...source }) => source,
+                ({ gloss: _gloss, targetEntryId: _entryId, targetHeadwordGroupId: _groupId, ...source }) => source,
               ),
             },
           } : {}),

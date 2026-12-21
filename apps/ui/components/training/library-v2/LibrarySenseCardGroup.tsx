@@ -171,7 +171,9 @@ export function LibrarySenseCardGroup({
     const props = {headword, interfaceLanguage, contentLanguage, part, open: formsOpen,
       onToggle: () => setFormsOpen(v => !v), id: formsId};
     return <div data-shared-forms={part}><ProductionArticleReading>
-      {shared ? <LibraryWordForms scope={shared} {...props}/> : <ArticleWordForms detail={commonForms} {...props}/>}
+      {shared ? <LibraryWordForms scope={shared} {...props}
+        translationLanguage={translationsVisible ? translationLanguage : undefined}
+        senses={model.meanings.map(m => ({ordinal: m.displayOrdinal, variants: m.wordDetails?.lexical?.variants ?? []}))}/> : <ArticleWordForms detail={commonForms} {...props}/>}
     </ProductionArticleReading></div>;
   }
   const scrollRef = React.useRef<HTMLDivElement>(null);

@@ -1,3 +1,4 @@
+import { lexicalTranslationFields } from "./lexicalTranslation";
 import { dictionaryTranslationProfile } from "./dictionaryTranslationProfile";
 import { loadPromptText } from "./prompts/promptLoader";
 import type { OpenAITranslationMessage } from "./openaiTranslationContract";
@@ -33,6 +34,7 @@ export type DictionaryMeaningContentRole =
   | "example"
   | "idiom"
   | "idiom-explanation"
+  | "form"
   | "synonym"
   | "antonym"
   | "usage-note";
@@ -81,6 +83,7 @@ export function buildDictionaryMeaningTranslationInventory(params: Omit<Paramete
     const additional=buildDictionaryMeaningTranslationRequest({...params,fullSource:true,word:{...word,raw:{...raw,meanings:[meanings[index]]}}});
     inventory.content.push(...additional.content.map(field=>({...field,fieldId:`meaning:${index}:${field.fieldId}`})));
   }
+  if (meanings.length === 1) inventory.content.push(...lexicalTranslationFields(raw));
   return inventory;
 }
 

@@ -50,7 +50,7 @@ export function ArticleLexicalDetails({
   return (
     <RelationTargets key={`relations-${wordDetails.entryId}`} relations={lexical.relations}
       contentLanguage={contentLanguage} translationLanguage={translationLanguage} visible={translationVisible}>
-      <CompactArticle prompts={prompts} lexical={{...lexical, variants: localVariants(lexical.variants, sharedForms)}}
+      <CompactArticle translationLanguage={translationVisible ? translationLanguage : undefined} prompts={prompts} lexical={{...lexical, variants: localVariants(lexical.variants, sharedForms)}}
         showLocalForms={library && !lexical.referenceOnly} onFollow={onFollowRelation}
         interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage}/>
     </RelationTargets>

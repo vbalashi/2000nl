@@ -118,8 +118,16 @@ function detailText(value: unknown) {
   return record(value) && string(value.detailId) && string(value.text) && optionalString(value.contentNodeId);
 }
 
+function validGloss(value: unknown, forms: Record<string, unknown>) {
+  return value === undefined || (record(value) && text(value.targetLanguageCode) &&
+    optionalString(value.label) && optionalString(value.note) && record(value.forms) &&
+    Object.entries(value.forms).every(([slot, translations]) =>
+      Array.isArray(forms[slot]) && Array.isArray(translations) &&
+      translations.length === forms[slot].length && translations.every(t => t === null || text(t))));
+}
+
 function lexicalVariant(value: unknown) {
-  return record(value) && text(value.condition) && string(value.label) && record(value.forms) &&
+  return record(value) && text(value.condition) && string(value.label) && record(value.forms) && validGloss(value.gloss, value.forms) &&
     Object.entries(value.forms).every(([slot, alternatives]) =>
       isPlatformLexicalFormSlot(slot) && arrayOf(alternatives, text) && alternatives.length > 0) &&
     arrayOf(value.excludedExercises, text) && (value.note === undefined || text(value.note));
@@ -127,6 +135,7 @@ function lexicalVariant(value: unknown) {
 
 function lexicalRelation(value: unknown) {
   return record(value) && text(value.kind) && text(value.text) &&
+    (value.gloss === undefined || (record(value.gloss) && text(value.gloss.targetLanguageCode) && text(value.gloss.text))) &&
     (value.note === undefined || text(value.note)) &&
     ((value.targetEntryId === undefined && value.targetHeadwordGroupId === undefined) ||
       (text(value.targetEntryId) && text(value.targetHeadwordGroupId)));
