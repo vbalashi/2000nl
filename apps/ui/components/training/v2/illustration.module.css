@@ -84,7 +84,7 @@
   font:500 var(--practice-text-body) var(--practice-font-ui);
 }
 .fullArticle:hover:not(:disabled) { color:var(--practice-text); }
-.fullArticle:focus { outline:2px solid var(--practice-focus); outline-offset:-2px; }
+.fullArticle:focus-visible { outline:2px solid var(--practice-focus); outline-offset:-2px; }
 .fullArticle svg:last-child { margin-inline-start:auto }
 
 /* WebKit rounds the reveal clip inward on fractional card widths. */
