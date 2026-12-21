@@ -106,6 +106,7 @@ function CompactTrainingRow({item,onSelect,onEdit,editLabel,paused,onResume,onLa
  const [artFailed,setArtFailed]=useState<string>();
  const [confirmSession,setConfirmSession]=useState<string>();
  const artUrl=item.collection?.artUrl;
+ const hideFailedCover=React.useCallback(()=>setArtFailed(artUrl),[artUrl]);
  const editorial=item.editorial??Boolean(item.collection);
  const more=getInterfaceCatalog(language).features.trainingCollections.overview;
  const detail=editorial?formatUiMessage(more.editorial, {level:item.collection?.level??item.language}):personalSource(item,language);
@@ -115,7 +116,7 @@ function CompactTrainingRow({item,onSelect,onEdit,editLabel,paused,onResume,onLa
  return <div className={`${s.row} ${s.compactRow}`}>
   <span aria-hidden="true" className={s.thumbnail}>
    {editorial&&artUrl&&artFailed!==artUrl
-    ? <Image className={thumbnail.monochrome} src={artUrl} width={576} height={500} unoptimized alt="" onError={()=>setArtFailed(artUrl)}/>
+    ? <Image className={thumbnail.monochrome} src={artUrl} width={576} height={500} unoptimized alt="" onError={hideFailedCover}/>
     : initials(item.name)}
   </span>
   <div className={s.rowText}>

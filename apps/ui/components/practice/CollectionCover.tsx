@@ -22,6 +22,7 @@ type Props = {
 export function CollectionCover({ language, name, level, languageName, materialLanguage, count, artUrl, personal, started, children }: Props) {
   const {cover:copy, meanings} = getInterfaceCatalog(language).features.trainingCollections;
   const [failed, setFailed] = useState<string>();
+  const hideFailedCover = React.useCallback(() => setFailed(artUrl), [artUrl]);
   return (
     <div className={styles.cover}>
       <div className={overview.heroTop}>
@@ -42,7 +43,7 @@ export function CollectionCover({ language, name, level, languageName, materialL
           </div> : <p className={overview.description}>{formatMessage(copy.contents, {meanings: formatPluralMessage(language, count, meanings)})}</p>}
         </div>
         {artUrl && failed !== artUrl && <Image src={artUrl} alt="" width={576} height={500} unoptimized
-          className={styles.illustration} onError={() => setFailed(artUrl)} />}
+          className={styles.illustration} onError={hideFailedCover} />}
       </div>
     </div>
   );
