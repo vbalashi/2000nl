@@ -44,7 +44,13 @@ for(const width of [320,390,1280])test(`Library compact filters preview, cancel 
  const search=initialDialog.getByRole('textbox',{name:'Search sources',exact:true});
  await expect(search).toBeFocused();
  expect(await types.boundingBox()).toEqual(typeBox);
- const searchBox=(await search.boundingBox())!;
+ // Measure the visible SearchField, including its icon and padding.
+ const field=search.locator('..');
+ await expect(field.locator('svg')).toBeVisible();
+ const searchBox=(await field.boundingBox())!;
+ const inputBox=(await search.boundingBox())!;
+ expect(inputBox.width).toBeGreaterThan(0);
+ expect(inputBox.x+inputBox.width).toBeLessThanOrEqual(searchBox.x+searchBox.width);
  expect(searchBox.y).toBeGreaterThan(typeBox.y+typeBox.height);
  expect(searchBox.width).toBeGreaterThan(typeBox.width);
  await page.screenshot({path:info.outputPath('library-source-search.png'),style:'nextjs-portal { display: none; }'});
