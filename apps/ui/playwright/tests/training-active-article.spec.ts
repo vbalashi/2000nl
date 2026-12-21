@@ -19,7 +19,7 @@ for(const [language,width] of [['ru',320],['nl',390],['en',1024]] as const)test(
  await page.getByRole('button',{name:/^(Start training|Training starten|Начать тренировку)$/i}).click();
  const stage=page.getByTestId('training-sense-card-stage');
  await stage.getByRole('button',{name:/Show answer|Antwoord tonen|Показать ответ/i}).click();
- const opener=stage.getByRole('button',{name:/Word details|Woorddetails|Сведения о слове/i});
+ const opener=stage.locator('[data-onboarding="details"]');
  await opener.click();
  const panel=page.getByRole('dialog',{name:/Word details|Woorddetails|Сведения о слове/i});
  const active=panel.locator('article:has([data-testid="active-training-card-notice"])');

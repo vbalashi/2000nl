@@ -373,10 +373,32 @@ describe("TrainingSenseCardStage", () => {
 
     const answerActions = screen.getByTestId("training-answer-header-actions");
     expect(answerActions).toContainElement(screen.getByRole("button", { name: "Play audio" }));
-    expect(answerActions).toContainElement(screen.getByRole("button", { name: "Word details" }));
+    expect(screen.queryByRole("button", { name: "Word details" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Full article" })).toHaveAttribute("data-onboarding", "details");
     expect(screen.queryByTestId("training-card-audio-corner")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Again" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Easy" })).toBeInTheDocument();
+  });
+
+  test.each(["word-to-definition", "definition-to-word"] as const)("keeps one article opener for %s", (mode) => {
+    const model = buildTrainingSenseCardModel({ group: singleSenseGroup, entry: singleSenseEntry, interfaceLanguage: "en" });
+    const open = vi.fn();
+    render(<TrainingSenseCardStage model={model} mode={mode} interfaceLanguage="en" onOpenDetails={open} onAction={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Full article" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
+    expect(screen.queryByRole("button", { name: "Word details" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Full article" }));
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  test.each(["listen-recognize", "word-to-definition", "definition-to-word"] as const)("retains the upper opener when there is no full article (%s)", (mode) => {
+    const model = buildTrainingSenseCardModel({ group: singleSenseGroup, entry: singleSenseEntry, interfaceLanguage: "en" });
+    const open = vi.fn();
+    render(<TrainingSenseCardStage model={model} mode={mode} contextPrompt={mode !== "listen-recognize" ? {recallTarget:"bank",text:"A bench",sourceText:"Een bank",contentNodeId:"context",sourceTextFingerprint:"test"} : undefined} interfaceLanguage="en" onOpenDetails={open} onAction={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
+    expect(screen.queryByRole("button", { name: "Full article" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Word details" }));
+    expect(open).toHaveBeenCalledOnce();
   });
 
   test("uses the product icon library for every visible redesign control", () => {
@@ -820,7 +842,7 @@ describe("TrainingSenseCardStage", () => {
     expect(stage).toHaveAttribute("data-side", "answer");
     for (const name of [
       "Play audio",
-      "Word details",
+      "Full article",
       "Report",
       "Mark as known",
     ]) {

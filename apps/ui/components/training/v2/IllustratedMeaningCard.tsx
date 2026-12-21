@@ -17,6 +17,7 @@ import { ArticleLexicalDetails, type ExactLexicalRelationTarget } from "@/compon
 import type { TrainingSenseCardContent, TrainingSenseCardModel } from "./trainingSenseCardModel";
 import { SenseCardScrollFade } from "../SenseCardChrome";
 import { FittingExamples } from "./FittingExamples";
+import { useTrainingShortcut } from "../TrainingShortcutContext";
 import { MeaningScene } from "./MeaningScene";
 import styles from "./illustration.module.css";
 
@@ -38,6 +39,7 @@ type Props = {
   onToggleTranslation?: () => void;
   onPlayAudio?: () => void;
   onOpenDetails?: () => void;
+  fullArticleAvailable: boolean;
   contentLanguage?: string;
   busy: boolean;
 };
@@ -46,12 +48,13 @@ export function IllustratedMeaningCard({
   model, reverse, answerVisible, interfaceLanguage, prompt, example, scene,
   translationLanguage, translationVisible, onToggleTranslation,
   translationPending, translationFailed, onRetryTranslation,
-  onPlayAudio, onOpenDetails, contentLanguage, onReachEnd, onFollowLexicalRelation, busy,
+  onPlayAudio, onOpenDetails, fullArticleAvailable, contentLanguage, onReachEnd, onFollowLexicalRelation, busy,
 }: Props) {
   const t = (key: string) => platformV2Message(interfaceLanguage, key);
   const [translated, setTranslated] = useDefinitionLanguage();
   const { scrollRef, scrollState, updateScrollState } = useTrainingReadingScroll();
   const articleButton = React.useRef<HTMLButtonElement>(null);
+  const detailsShortcut = useTrainingShortcut("details");
   const headingRef = React.useRef<HTMLDivElement>(null);
   const updateHeadingFade = React.useCallback(() => {
     const heading = headingRef.current;
@@ -73,6 +76,7 @@ export function IllustratedMeaningCard({
   const { preferences } = useTrainingInteractions();
   const showMeaning = answerVisible || reverse;
   const inlineDetails = answerVisible && (!onOpenDetails || prompt?.kind !== "definition");
+  const showFullArticle = answerVisible && Boolean(onOpenDetails) && !inlineDetails;
   const translation = { translationLanguage, translationVisible, translationPending, translationFailed, onRetryTranslation };
   const examples = model.meaningExamples
     ?? [...model.examples, ...(prompt?.children ?? [])].filter(node => node.kind === "example");
@@ -113,7 +117,8 @@ export function IllustratedMeaningCard({
           busy={busy}
           onPlayAudio={onPlayAudio}
           onToggleTranslation={() => onToggleTranslation?.()}
-          onOpenDetails={onOpenDetails}
+          onOpenDetails={showFullArticle ? undefined : onOpenDetails}
+          detailsButtonLabel={fullArticleAvailable ? t("features.dictionaryMorphology.fullArticle") : undefined}
         />
         {reverse && !answerVisible && (
           <div className={styles.mask} aria-hidden="true"><i/><i/></div>
@@ -161,9 +166,9 @@ export function IllustratedMeaningCard({
             meaning={prompt?.text} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage}
             onFollowRelation={onFollowLexicalRelation}/>
         </>}
-        {answerVisible && onOpenDetails && !inlineDetails && (
-          <button ref={articleButton} type="button" className={styles.fullArticle} disabled={busy} onClick={event => { event.currentTarget.focus({preventScroll: true}); onOpenDetails(); }}>
-            <BookOpen size={18} aria-hidden/>{t("features.dictionaryMorphology.fullArticle")}<ChevronRight size={16} aria-hidden/>
+        {showFullArticle && onOpenDetails && (
+          <button data-onboarding="details" data-details-article ref={articleButton} type="button" className={styles.fullArticle} aria-keyshortcuts={!busy ? detailsShortcut.aria : undefined} disabled={busy} onClick={event => { event.currentTarget.focus({preventScroll: true}); onOpenDetails(); }}>
+            <BookOpen size={18} aria-hidden/>{t("features.dictionaryMorphology.fullArticle")}{detailsShortcut.badge}<ChevronRight size={16} aria-hidden/>
           </button>
         )}
       </ProductionArticleReading>

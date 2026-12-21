@@ -183,6 +183,7 @@ export function TrainingCardAnswerHeader({
   onPlayAudio,
   onToggleTranslation,
   onOpenDetails,
+  detailsButtonLabel,
 }: {
   model: TrainingCardAnswer;
   face?: "word" | "description";
@@ -201,6 +202,7 @@ export function TrainingCardAnswerHeader({
   onPlayAudio?: () => void;
   onToggleTranslation: () => void;
   onOpenDetails?: () => void;
+  detailsButtonLabel?: string;
 }) {
   const additional = useAdditionalCardTranslation();
   return (
@@ -267,6 +269,7 @@ export function TrainingCardAnswerHeader({
         showMetadata={false}
         variant="training-answer"
         meaningSide={face ? "front" : "back"}
+        detailsButtonLabel={detailsButtonLabel}
       />}
       {!face && <ArticleTranslation testId="entry-translation" classes={{translationEmphasis:"mt-0 text-[length:var(--reading-translation-emphasis-size,15px)] font-bold text-amber-700 dark:text-[#E9C46A]"}} markContentTranslation={false} translationKey="entry" text={[model.entryTranslation,...(model.entryTranslationAlternatives??[])].filter(Boolean).join(" · ")} visible={translationVisible} pending={translationPending} failed={translationFailed} onRetry={onRetryTranslation} interfaceLanguage={interfaceLanguage} emphasis language={translationLanguage}/>}
     </header>
