@@ -23,6 +23,8 @@ type Options = {
   paused: MapControl["paused"];
   blocked: boolean;
   launch: (topic: WordTopic) => ReturnType<MapControl["onLaunch"]>;
+  resume?: () => Promise<boolean | void> | void;
+  canLaunch?: (topic: WordTopic) => boolean;
   exit: () => void;
   onFindWords?: () => void;
 };
@@ -88,7 +90,14 @@ export function useWordProgress(options: Options) {
   const resultSummary = data.status === "ready" && !data.refreshing ? summary : null;
   const delta = resultSummary ? scoreChange(run, resultSummary) : undefined;
   const map: MapControl | undefined = enabled ? {
-    location: progress, goal, navigate, confirmGoal, saveGoal, paused, blocked:options.blocked, onFindWords:options.onFindWords,
+    location: progress, goal, navigate, confirmGoal, saveGoal, paused, blocked:options.blocked, canLaunch:options.canLaunch, onFindWords:options.onFindWords,
+    async onResume() {
+      if (options.blocked || !options.resume) return false;
+      const resumed = await options.resume();
+      const now = current.current;
+      if (resumed !== false && now.scope === scope && now.destination === destination && now.progress === progress) onNavigate("training");
+      return resumed !== false;
+    },
     async onLaunch(page) {
       if (!page.topic || requested.current || options.blocked) return "failed";
       const topic = page.topic;
@@ -96,10 +105,6 @@ export function useWordProgress(options: Options) {
       try {
         const outcome = await options.launch(topic);
         if (outcome === "started") {
-          // Continuing from a different topic must keep the original run's return address.
-          if (paused && sessionId && !run?.target) writeRun(runKey, {
-            ...run, id:sessionId, target:{goal:page.goal.key,topic:topic.id},
-          });
           // A slow launch must not pull the learner away from a newer destination.
           const now = current.current;
           if (now.scope === scope && now.destination === destination && now.progress === progress) {

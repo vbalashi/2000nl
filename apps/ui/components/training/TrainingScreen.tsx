@@ -4,6 +4,7 @@ import { invalidateTrainingAvailability } from "@/lib/training/availability/cach
 import { useWordProgress } from "@/components/words/useWordProgress";
 import { useWordMapCopy } from "@/components/words/copy";
 import { topicDraft } from "@/components/words/progressClient";
+import { isTrainingSetupDraftSupported, isTrainingSetupMaterialAvailable } from "@/lib/training/setups/availability";
 import { CollectionPracticeLaunch } from "./CollectionPracticeLaunch";
 import { collectionProgress } from "@/components/practice/CollectionCover";
 import { useCollectionPreviews, type CollectionPreview } from "@/lib/collectionPreview";
@@ -2370,6 +2371,8 @@ function TrainingScreenContent({
     inSession: trainingPilot.surface === "session", finished: usableCandidatesExhausted,
     exit: () => { setOpenTrainingEditor(false); trainingPilot.returnToToday(); },
     paused: hasResumableSession ? {
+      sessionId: specializedSessionId ?? trainingSessionId ?? undefined,
+      canContinue: cardPreparationStatus === "ready",
       name: displayedSessionName,
       retryCard: cardPreparationStatus === "error" ? trainingPilot.retry : undefined,
       completed: exercise?.completedActions ?? sessionCompletedActions,
@@ -2377,11 +2380,11 @@ function TrainingScreenContent({
     } : undefined,
     blocked: !trainingTodaySetupEnabled || navigationBlocked || navigationGuardBlocked || !sessionResumeResolved || trainingPilot.startPending ||
       (hasResumableSession ? cardPreparationStatus !== "ready" && cardPreparationStatus !== "error" : trainingSetupPrerequisites !== "ready" || trainingPilot.scenarioLoading),
+    canLaunch: topic => trainingSetupPrerequisites === "ready" && !trainingPilot.scenarioLoading &&
+      isTrainingSetupDraftSupported(topicDraft(topic), trainingPilot.scenarioOptions) &&
+      isTrainingSetupMaterialAvailable(topicDraft(topic), listOptions, dictionaryOptions),
+    resume: handleContinueTrainingSession,
     async launch(topic) {
-      if (hasResumableSession) {
-        const resumed = await handleContinueTrainingSession();
-        return resumed === false ? "failed" : "started";
-      }
       return startTopic(topicDraft(topic), topic.personal ? wordMapCopy.collectionSession(topic.title) : topic.title);
     },
   });

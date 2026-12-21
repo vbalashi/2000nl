@@ -247,8 +247,7 @@ function TopicAction({ paused, launching, launchError, onLaunch, onFindWords, no
   const catalog = copy.catalog;
   const offerSearch = topic.personal && topics.length === 1 && onFindWords;
   const setup = catalog.features.trainingSetup;
-  const label = launching ? setup.starting : paused?.retryCard ? setup.retryCard : paused ? catalog.ui.trainingOverview.continue
-    : topic.known === topic.total ? catalog.common.retry : topic.personal ? copy.launchPersonal : copy.launch;
+  const label = launching ? setup.starting : topic.known === topic.total ? catalog.common.retry : topic.personal ? copy.launchPersonal : copy.launch;
   return (
     <div className={s.actions}>
       {paused && <p>{copy.paused(paused.name)}<br/>{copy.done} {paused.total === null ? paused.completed : copy.count(paused.completed, paused.total)}</p>}

@@ -136,9 +136,10 @@ test("reloading a paused session keeps its initial count and returns to the sele
   hook.unmount();
   const updated = {...page, goal:{...goal,known:3}};
   vi.mocked(useRetainedAccountRead).mockReturnValue({status:"ready", value:updated, refreshing:false, refreshFailed:false});
-  const resume = renderHook(() => useWordProgress({...props,paused:{name:"Other",completed:1,total:2}}));
-  const other = { ...updated, goal:{...goal, key:"combined"}, topic:{...topic, id:"other"} };
-  await act(async () => { await resume.result.current.map!.onLaunch(other); });
+  const resumeAction = vi.fn().mockResolvedValue(true);
+  const resume = renderHook(() => useWordProgress({...props, resume:resumeAction, paused:{name:"Other",completed:1,total:2}}));
+  await act(async () => { await resume.result.current.map!.onResume!(); });
+  expect(resumeAction).toHaveBeenCalledOnce();
   resume.unmount();
   const finished = renderHook(() => useWordProgress({...props,destination:"training",inSession:true,finished:true}));
   render(<>{finished.result.current.result}</>);
@@ -189,4 +190,15 @@ test("late launch does not replace newer navigation", async () => {
   rerender("library");
   await started;
   expect(props.onNavigate).not.toHaveBeenCalled();
+});
+
+
+test("starting a different topic records its own return target when replacing a paused run", async () => {
+  const props = options();
+  const hook = renderHook(() => useWordProgress({...props, paused:{name:"Old",completed:2,total:10}}));
+  const next = {...page, topic:{...topic, id:"new", title:"New"}};
+  props.launch.mockImplementationOnce(async () => { hook.result.current.onStart("new-session"); return "started"; });
+  await act(async () => { await hook.result.current.map!.onLaunch(next); });
+  expect(props.launch).toHaveBeenCalledWith(next.topic);
+  expect(readRun("2000nl:words:first:nl:run", "new-session")?.target).toEqual({goal:goal.key,topic:"new"});
 });

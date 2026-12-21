@@ -43,7 +43,7 @@ export type WordMapProps = {
   onTopic: (id: string | null) => void;
   onLaunch: () => void;
   onFindWords?: () => void;
-  paused?: { name: string; completed: number; total: number | null; retryCard?: () => Promise<unknown> | void };
+  paused?: { sessionId?: string; name: string; completed: number; total: number | null; canContinue?: boolean; retryCard?: () => Promise<unknown> | void };
   loading?: boolean;
   launching?: boolean;
   launchError?: string;

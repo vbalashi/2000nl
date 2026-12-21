@@ -11,13 +11,14 @@ import s from "./trainingOverview.module.css";
 
 export type PausedTraining = {sessionId:string; name:string; progress:string; canContinue:boolean};
 
-export function TrainingSwitchDialog({language, paused, name, canLaunch, unavailableReason, edit, onResume, onLaunch, onClose}: {
+export function TrainingSwitchDialog({language, paused, name, canLaunch, unavailableReason, edit, resumeLabel, onResume, onLaunch, onClose}: {
   language: OnboardingLanguage;
   paused: PausedTraining;
   name: string;
   canLaunch: boolean;
   unavailableReason?: string;
   edit?: {label:string; onClick:() => void};
+  resumeLabel?: string;
   onResume: () => void;
   onLaunch: () => void;
   onClose: () => void;
@@ -29,7 +30,7 @@ export function TrainingSwitchDialog({language, paused, name, canLaunch, unavail
     <div className={s.switchTraining}>
       <h2 id={title}>{formatUiMessage(more.paused, {name:paused.name})}</h2>
       <p>{formatUiMessage(more.replace, {progress:paused.progress})}</p>
-      <ActionButton variant="primary" disabled={!paused.canContinue} onClick={onResume}>{copy.trainingOverview.continue}</ActionButton>
+      <ActionButton variant="primary" disabled={!paused.canContinue} onClick={onResume}>{resumeLabel ?? copy.trainingOverview.continue}</ActionButton>
       <ActionButton disabled={!canLaunch} onClick={onLaunch}>{formatUiMessage(copy.trainingOverview.startNamed,{name})}</ActionButton>
       {!canLaunch && unavailableReason && <p>{unavailableReason}</p>}
       {edit && <ActionButton onClick={edit.onClick}>{edit.label}</ActionButton>}
