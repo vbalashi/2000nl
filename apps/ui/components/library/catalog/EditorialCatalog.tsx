@@ -30,12 +30,20 @@ type Props = {
 
 type GroupMode = Exclude<CatalogMode, "knm">;
 
-const topicIcons: Record<string, LucideIcon> = {
-  "Winkelen": ShoppingBasket, "Gezondheid": HeartPulse, "Werk": BriefcaseBusiness,
-  "Wonen en huishouden": House, "Overheid en samenleving": Landmark, "Vervoer": TrainFront,
-  "Eten en koken": CookingPot, "Familie en relaties": Users, "Geld": Wallet,
-  "Onderwijs": GraduationCap, "Contact en afspraken": MessagesSquare, "Vrije tijd en natuur": Trees,
-};
+const topicIcons = new Map<string, LucideIcon>([
+  ["Winkelen", ShoppingBasket],
+  ["Gezondheid", HeartPulse],
+  ["Werk", BriefcaseBusiness],
+  ["Wonen en huishouden", House],
+  ["Overheid en samenleving", Landmark],
+  ["Vervoer", TrainFront],
+  ["Eten en koken", CookingPot],
+  ["Familie en relaties", Users],
+  ["Geld", Wallet],
+  ["Onderwijs", GraduationCap],
+  ["Contact en afspraken", MessagesSquare],
+  ["Vrije tijd en natuur", Trees],
+]);
 
 function Disclosure({ label, count, expanded, onToggle, children, icon: Icon }: {
   icon: LucideIcon;
@@ -204,7 +212,7 @@ function CatalogBrowser({ lists, language, locale, onOpen, onPracticeFeatured, c
           const key = `${mode}:${group.key}`;
           const expanded = narrowed ? matchingDisclosures[key] ?? true : disclosures[key] ?? (index === 0);
           return (
-            <Disclosure key={key} icon={mode === "topics" ? topicIcons[group.key] ?? BookOpen : Layers} label={group.label} count={count(group.rows.length)} expanded={expanded}
+            <Disclosure key={key} icon={mode === "topics" ? topicIcons.get(group.key) ?? BookOpen : Layers} label={group.label} count={count(group.rows.length)} expanded={expanded}
               onToggle={() => {
                 const setExpanded = narrowed ? setMatchingDisclosures : setDisclosures;
                 setExpanded(current => ({ ...current, [key]: !expanded }));

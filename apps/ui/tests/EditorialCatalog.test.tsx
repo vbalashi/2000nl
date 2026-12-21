@@ -174,6 +174,20 @@ describe("EditorialCatalog", () => {
     expect(screen.queryByText("Demo 02")).toBeNull();
   });
 
+  it("uses the source topic for localized group icons and falls back for unknown topics", async () => {
+    const user = userEvent.setup();
+    const groups = [
+      { ...lists[0], description: "A1 · Winkelen" },
+      { ...lists[1], description: "B1 · constructor" },
+    ];
+    render(<EditorialCatalog lists={groups} locale="ru" language="nl" onOpen={vi.fn()} />);
+    const shopping = button(new RegExp(ru.topicLabel("Winkelen")));
+    expect(shopping.querySelector(".lucide-shopping-basket")).toHaveAttribute("aria-hidden", "true");
+    expect(button(/constructor/).querySelector(".lucide-book-open")).toBeInTheDocument();
+    await user.click(button(ru.levels));
+    expect(button(/^A1/).querySelector(".lucide-layers")).toHaveAttribute("aria-hidden", "true");
+  });
+
   it("shows artwork in non-Russian interfaces and keeps a fallback when artwork is unavailable", () => {
     const preview = { listId: "b", title: "Demo 02", level: "B1", count: 12, slug: "demo", version: "v1", language: "nl" as const };
     const { container } = render(
