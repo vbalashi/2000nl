@@ -29,7 +29,7 @@ BEGIN
       ASSERT NOT has_any_column_privilege(role_name, tab, 'SELECT,INSERT,UPDATE,REFERENCES');
     END LOOP;
   END LOOP;
-  FOREACH rpc IN ARRAY ARRAY['public.word_games_progress_v1()'::regprocedure,
+  FOREACH rpc IN ARRAY ARRAY['public.word_games_library_v1()'::regprocedure, 'public.word_games_progress_v1()'::regprocedure,
                              'public.word_games_answer_v1(uuid,text,text,text)'::regprocedure] LOOP
     ASSERT (SELECT prosecdef AND proconfig = ARRAY['search_path=pg_catalog, pg_temp'] FROM pg_proc WHERE oid = rpc);
     ASSERT NOT has_function_privilege('anon', rpc, 'EXECUTE');
@@ -81,6 +81,7 @@ BEGIN
     EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   END LOOP;
   PERFORM set_config('request.jwt.claims', claims::text, true);
+  ASSERT jsonb_array_length(public.word_games_library_v1()) > 0;
   before_state := public.word_games_progress_v1();
   n := (before_state->>'turn')::bigint;
   IF n = 0 THEN

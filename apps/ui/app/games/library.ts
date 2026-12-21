@@ -1,3 +1,4 @@
+import { authenticatedJsonHeaders } from "@/lib/platform/platformV2Http";
 import { fetchPlatformV2LibraryGroupPage } from "@/lib/platform/platformV2LibraryClient";
 import { EMPTY_LIBRARY_ENTRY_FILTERS, type LibraryMaterialScope } from "@/lib/platform/librarySearchScope";
 import { fetchAvailableLists } from "@/lib/training/listService";
@@ -15,7 +16,7 @@ export async function loadGameLibrary(
   source?: WordGamesSource,
 ): Promise<GameLibrary> {
   const words = new Map<string, GameLibrary["words"][number]>();
-  async function read(material?: LibraryMaterialScope) {
+  async function read(material: LibraryMaterialScope) {
     let cursor: string | null = null;
     do {
       signal.throwIfAborted();
@@ -29,7 +30,7 @@ export async function loadGameLibrary(
       for (const group of page.groups) {
         const id = group.headwordGroupId;
         const senses = group.entries.filter(entry => entry.kind === "sense-card");
-        const entryIds = senses.map(entry => entry.entryId).filter(entryId => !material || matching.has(entryId));
+        const entryIds = senses.map(entry => entry.entryId).filter(entryId => matching.has(entryId));
         const first = senses[0];
         const description = first?.contentNodes.find(node => node.kind === "definition")?.text;
         const previous = words.get(id);
@@ -37,7 +38,7 @@ export async function loadGameLibrary(
           id, word: group.header.text, article: group.header.article,
           translation: description, entryIds,
           parts: [...new Set(senses.flatMap(sense => sense.partOfSpeech?.sourceValue ? [sense.partOfSpeech.sourceValue] : []))],
-          collectionEntries: material ? { ...previous?.collectionEntries, [material.id]: entryIds } : {},
+          collectionEntries: { ...previous?.collectionEntries, [material.id]: entryIds },
         });
       }
       if (page.nextGroupCursor && cursor === page.nextGroupCursor) throw new Error("Repeated Library page");
@@ -45,8 +46,12 @@ export async function loadGameLibrary(
     } while (cursor);
   }
   if (request.kind === "words") {
-    await read();
-    return { words: [...words.values()], collections: [] };
+    const response = await fetch("/games/words", {
+      headers: await authenticatedJsonHeaders(userId), cache: "no-store", signal,
+    });
+    if (!response.ok) throw new Error("Game Library unavailable");
+    const rows: GameLibrary["words"] = await response.json();
+    return { words: rows.map(row => ({ ...row, collectionEntries: {} })), collections: [] };
   }
   const lists = await fetchAvailableLists(userId, "nl", signal);
   const collections = lists.filter((list) => list.type === "user" ||

@@ -65,3 +65,16 @@ test("distinguish a real empty account from a missing response or a reused attem
   rpc.mockReturnValueOnce({abortSignal: async () => ({error: {code: "PT409"}})});
   expect((await submit(attempt)).status).toBe(409);
 });
+
+test("the compact picker uses the current account and ignores client supplied scope", async () => {
+  const { GET: words } = await import("@/app/games/words/route");
+  const request = new NextRequest("http://localhost/games/words?user=someone");
+  rpc.mockReturnValueOnce({abortSignal: async () => ({data: [], error: null})});
+  const result = await words(request);
+  expect(await result.json()).toEqual([]);
+  expect(result.headers.get("cache-control")).toContain("no-store");
+  expect(rpc).toHaveBeenCalledExactlyOnceWith("word_games_library_v1");
+  expect((await words(request)).status).toBe(503);
+  auth.mockResolvedValueOnce({principal: {authKind: "connected_client"}});
+  expect((await words(request)).status).toBe(403);
+});

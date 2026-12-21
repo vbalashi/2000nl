@@ -750,7 +750,7 @@
     {
       "migrationId": 444,
       "file": "db/migrations/444_word_games.sql",
-      "sha256": "b4cb3105cc87c8ae4849665f0a0454f9c9e5eed45f6cab0e995cb64af253aee4"
+      "sha256": "7f185d46b54a7f626e79cf9b387d75f8cc3a570b11383b2f15f53462e6d5ae82"
     }
   ],
   "postflightProbe": "db/deploy-contract/postflight-444.sql",

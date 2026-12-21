@@ -2,7 +2,7 @@ DO $probe$
 DECLARE
   target regprocedure;
 BEGIN
-  FOREACH target IN ARRAY ARRAY['public.word_games_progress_v1()'::regprocedure,
+  FOREACH target IN ARRAY ARRAY['public.word_games_library_v1()'::regprocedure, 'public.word_games_progress_v1()'::regprocedure,
     'public.word_games_answer_v1(uuid,text,text,text)'::regprocedure] LOOP
     IF has_function_privilege('anon', target, 'EXECUTE')
       OR has_function_privilege('service_role', target, 'EXECUTE')
