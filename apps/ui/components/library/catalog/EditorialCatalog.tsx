@@ -3,7 +3,7 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Play, BookOpen, ShoppingBasket, HeartPulse, BriefcaseBusiness, House, Landmark, TrainFront, CookingPot, Users, Wallet, GraduationCap, MessagesSquare, Trees, Layers, type LucideIcon } from "lucide-react";
 import { CollectionOutline } from "./CollectionOutline";
-import { CollectionPane } from "./CollectionPane";
+import { CollectionPane, type CollectionArticleOptions } from "./CollectionPane";
 import { IconAction } from "@/components/practice/ui/IconAction";
 import { useListSearch } from "@/components/practice/ui/useListSearch";
 import { SegmentedControl } from "@/components/practice/ui/SegmentedControl";
@@ -19,7 +19,7 @@ import s from "./editorialCatalog.module.css";
 
 export { hasEditorialCollections } from "./model";
 
-type Props = {
+type Props = CollectionArticleOptions & {
   previewUserId?: string;
   lists: readonly WordListSummary[];
   language: string;
@@ -116,7 +116,7 @@ export function EditorialCatalog(props: Props) {
   return <CatalogBrowser key={props.language} {...props} />;
 }
 
-function CatalogBrowser({ previewUserId, lists, language, locale, onOpen, onPracticeFeatured, canPracticeFeatured }: Props) {
+function CatalogBrowser({ previewUserId, articleActions, translationLang, lists, language, locale, onOpen, onPracticeFeatured, canPracticeFeatured }: Props) {
   const copy = catalogCopy(locale);
   const formatLocale = interfaceFormattingLocale(locale);
   const previews = useFeaturedCollections(lists, language, locale);
@@ -170,7 +170,15 @@ function CatalogBrowser({ previewUserId, lists, language, locale, onOpen, onPrac
     return narrowed ? matchingDisclosures[key] ?? true : disclosures[key] ?? index === 0;
   });
   const choices = groups.length ? expandedGroups.flatMap(group => group.rows) : visible;
-  const current = choices.find(row => row.collection.id === selectedId) ?? choices[0];
+  const current = choices.find(row => row.collection.id === selectedId) ?? (split ? choices[0] : undefined);
+  const showingPreview = Boolean(previewUserId && current && !split);
+  const practice = current && previews.get(current.collection.id);
+
+  function backToCatalog() {
+    const button = opener.current;
+    setSelectedId(undefined);
+    requestAnimationFrame(() => button?.focus({preventScroll:true}));
+  }
 
   function updateQuery(value: string) {
     setQuery(value);
@@ -193,15 +201,15 @@ function CatalogBrowser({ previewUserId, lists, language, locale, onOpen, onPrac
     const canPractice = featured && onPracticeFeatured && canPracticeFeatured?.(featured) !== false;
     return (
       <CollectionRow key={collection.id} collection={collection} language={language} locale={locale} featured={featured} art={artwork.get(collection.id)}
-        openLabel={copy.open} onOpen={split ? () => setSelectedId(collection.id) : onOpen} meta={meaningCount ? `${detail} · ${meaningCount}` : detail}
-        selected={split ? current === entry : undefined} opener={split && current === entry ? opener : undefined}
+        openLabel={copy.open} onOpen={previewUserId ? () => setSelectedId(collection.id) : onOpen} meta={meaningCount ? `${detail} · ${meaningCount}` : detail}
+        selected={split ? current === entry : undefined} opener={current === entry ? opener : undefined}
         onPractice={canPractice ? () => onPracticeFeatured(featured) : undefined} />
     );
   }
 
   return (
     <div className={s.browser} ref={root} data-split={split || undefined}>
-    <section className={s.catalog} aria-label={copy.title}>
+    <section className={s.catalog} aria-label={copy.title} inert={showingPreview} aria-hidden={showingPreview || undefined}>
       {!compact && <header className={s.header}>
         {!compact && modes.length > 1 && (
           <SegmentedControl standard label={copy.title}>
@@ -250,10 +258,17 @@ function CatalogBrowser({ previewUserId, lists, language, locale, onOpen, onPrac
       </div>
       {!compact && mode !== "knm" && visible.length > 0 && <p className={s.meta}>{copy.estimate}</p>}
     </section>
-    {split && current && previewUserId && (
-      <CollectionPane key={JSON.stringify([previewUserId, current.collection.id, current.collection.available_item_count])}
+    {current && previewUserId && (
+      <CollectionPane key={JSON.stringify([previewUserId, current.collection.id, current.collection.available_item_count, translationLang])}
         userId={previewUserId} language={language} entry={current} locale={locale} art={artwork.get(current.collection.id)}
-        onOpen={button => onOpen(current.collection, opener.current ?? button)} />
+        articleActions={articleActions} translationLang={translationLang}
+        onPractice={practice && onPracticeFeatured && canPracticeFeatured?.(practice) !== false
+          ? () => onPracticeFeatured(practice) : undefined}
+        onBack={split ? undefined : backToCatalog}
+        onOpen={button => {
+          if (!split) setSelectedId(undefined);
+          onOpen(current.collection, opener.current ?? button);
+        }} />
     )}
     </div>
   );

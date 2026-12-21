@@ -229,9 +229,18 @@ function LibraryDestinationSession({
   }, [language]);
   // Keep the search, filters and scroll position across trips to Words.
   const previewUserId = open && destination === "editorial" ? userId : undefined;
-  const catalog = useMemo(() => catalogVisited && editorialEnabled && (
-    <EditorialCatalog previewUserId={previewUserId} canPracticeFeatured={canPracticeFeatured} onPracticeFeatured={onPracticeFeatured} lists={lists} language={language} locale={interfaceLanguage} onOpen={openEditorial}/>
-  ), [previewUserId, catalogVisited, editorialEnabled, lists, language, interfaceLanguage, openEditorial, onPracticeFeatured, canPracticeFeatured]);
+  const userLists = useMemo(
+    () => lists.filter((list) => list.type === "user" && list.ownership!=="received"),
+    [lists],
+  );
+  const catalog = catalogVisited && editorialEnabled && (
+    <LibraryActiveTrainingEntry.Provider value={activeTrainingEntryId ?? null}>
+      <EditorialCatalog previewUserId={previewUserId} canPracticeFeatured={canPracticeFeatured}
+        onPracticeFeatured={onPracticeFeatured} lists={lists} language={language} locale={interfaceLanguage}
+        onOpen={openEditorial} translationLang={translationLang}
+        articleActions={{userLists, onListsUpdated:onReloadLists, onOpenListMembership, onTrainWord}} />
+    </LibraryActiveTrainingEntry.Provider>
+  );
   // Keep a revoked source scoped. A missing row must never turn a handoff into "all dictionaries".
   let sourceRead: CollectionSourceRead | undefined;
   if (selectedReceivedId) {
@@ -256,10 +265,6 @@ function LibraryDestinationSession({
       onRetry: () => void onReloadLists(),
     };
   }
-  const userLists = useMemo(
-    () => lists.filter((list) => list.type === "user" && list.ownership!=="received"),
-    [lists],
-  );
   return (
     <CollectionSelectionContext.Provider value={{userId,languageCode:language,onBrowseSelected:row=>{setReceivedSourceId(row.ownership==='received'?row.id:null);if(row.ownership==='owned'){const choice={userId,row:{id:row.id,name:row.name,type:'user' as const,created_at:row.createdAt},pending:true,error:false,fresh:true};refreshOwnChoice(choice);}}}}>
     <section

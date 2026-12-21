@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { within, act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { EditorialCatalog } from "@/components/library/catalog/EditorialCatalog";
 import { catalogCopy } from "@/components/library/catalog/copy";
@@ -8,6 +8,8 @@ import { fetchPlatformV2LibraryGroupPage, type PlatformV2LibraryGroupPage } from
 import { multiSenseBankGroup } from "./platformV2LibraryFixture";
 
 vi.mock("@/lib/platform/platformV2LibraryClient", () => ({ fetchPlatformV2LibraryGroupPage: vi.fn() }));
+const detail = vi.hoisted(() => vi.fn((_props: unknown) => <div data-testid="article"><dialog open>Collections</dialog></div>));
+vi.mock("@/components/training/library-v2/LibraryWordDetail", () => ({LibraryWordDetail: detail}));
 const fetchPage = vi.mocked(fetchPlatformV2LibraryGroupPage);
 const lists = ["One","Two"].map(name => ({
   id: name, name, language_code: "nl", type: "curated" as const, description: "A1 · Winkelen",
@@ -21,7 +23,7 @@ function page(word: string, nextGroupCursor: string | null = null): PlatformV2Li
     librarySearch:{totalGroups:2, matchingEntryIds:["entry-bank-finance"]},
   };
 }
-function setup() {
+function setup(locale: "ru" | "en" = "en") {
   let resize: (width: number) => void = () => {};
   vi.stubGlobal("ResizeObserver", class {
     constructor(callback: (entries: unknown[]) => void) {
@@ -31,15 +33,16 @@ function setup() {
     disconnect() {}
   });
   const open = vi.fn();
+  const practice = vi.fn();
   const view = render(<CollectionPreviewProvider value={preview}>
-    <EditorialCatalog lists={lists} locale="en" language="nl" previewUserId="owner" onOpen={open}/>
+    <EditorialCatalog lists={lists} locale={locale} language="nl" translationLang="ru" onPracticeFeatured={practice} previewUserId="owner" onOpen={open}/>
   </CollectionPreviewProvider>);
-  return { ...view, open, resize: (width:number) => act(() => resize(width)) };
+  return { ...view, open, practice, resize: (width:number) => act(() => resize(width)) };
 }
 
 afterEach(() => { vi.unstubAllGlobals(); fetchPage.mockReset(); });
 
-test("wide Picks reads every scoped page, expands only matching senses and hands off explicitly", async () => {
+test("wide Picks reads every scoped page, opens all meanings at the matching sense and hands off explicitly", async () => {
   fetchPage.mockResolvedValueOnce(page("bank","next")).mockResolvedValueOnce(page("other"));
   const {container, open} = setup();
   expect(container.querySelector("img")?.getAttribute("src")).toContain("slug=dilum-nl-supermarkt");
@@ -50,15 +53,20 @@ test("wide Picks reads every scoped page, expands only matching senses and hands
     libraryScope:expect.objectContaining({material:{kind:"collection",id:"One",collectionType:"curated"}}),
   }));
   fireEvent.click(screen.getByText("bank"));
-  expect(screen.getByText(/een instelling/)).toBeVisible();
-  expect(screen.queryByText(/een zitmeubel/)).toBeNull();
+  expect(detail.mock.calls.at(-1)?.[0]).toMatchObject({
+    entryId:"entry-bank-finance", headword:"bank", currentCollection:lists[0],
+    translationTargetLanguageCode:"ru", initialGroup:{entries:multiSenseBankGroup.entries},
+  });
+  fireEvent.keyDown(screen.getByRole("dialog"), {key:"Escape"});
+  expect(screen.getByTestId("article")).toBeVisible();
+  fireEvent.keyDown(screen.getByTestId("article"), {key:"Escape"});
   expect(open).not.toHaveBeenCalled();
   const opener = screen.getByRole("button",{name:/One/, pressed:true});
   fireEvent.click(screen.getByRole("button",{name:catalogCopy("en").open}));
   expect(open).toHaveBeenCalledWith(lists[0],opener);
 });
 
-test("late rows cannot overwrite the next selection, a failed request can retry, narrow clicks still open Words", async () => {
+test("late rows cannot overwrite the next selection, a failed request can retry, narrow clicks preview and return before explicit handoff", async () => {
   let finish!: (value:PlatformV2LibraryGroupPage) => void;
   fetchPage.mockReturnValueOnce(new Promise(resolve => {finish=resolve;}))
     .mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce(page("current"));
@@ -76,8 +84,21 @@ test("late rows cannot overwrite the next selection, a failed request can retry,
   expect(fetchPage.mock.calls[2][0].libraryScope?.material?.id).toBe("Two");
   expect(open).not.toHaveBeenCalled();
   resize(390);
-  expect(screen.queryByText("current")).toBeNull();
+  expect(screen.getByText("current")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"Back"}));
   const opener = screen.getByRole("button",{name:/Two/});
   fireEvent.click(opener);
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:catalogCopy("en").open}));
   expect(open).toHaveBeenCalledWith(lists[1],opener);
+});
+
+
+test("the cover uses the existing practice action without opening Words", () => {
+  const {open, practice} = setup("ru");
+  const cover = screen.getByRole("region", {name:"One"});
+  expect(practice).not.toHaveBeenCalled();
+  fireEvent.click(within(cover).getByRole("button", {name:/One/}));
+  expect(practice).toHaveBeenCalledWith(preview);
+  expect(open).not.toHaveBeenCalled();
 });

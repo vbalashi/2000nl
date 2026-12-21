@@ -1,4 +1,17 @@
-.browser { height: 100%; min-height: 0; }
+.browser { height: 100%; min-height: 0; overflow:clip; }
+.browser:not([data-split]) { display:grid; grid-template: minmax(0,1fr) / minmax(0,1fr); }
+.browser:not([data-split]) .catalog { grid-area:1/1; }
+.catalog[inert] { visibility:hidden; transform:translateX(-100%); }
+.catalog[inert]:dir(rtl) { transform:translateX(100%); }
+@media (prefers-reduced-motion:no-preference) {
+  .browser:not([data-split]) .catalog {
+    transition:transform .25s cubic-bezier(.22,1,.36,1);
+  }
+  /* WebKit must see the row as visible immediately when restoring keyboard focus. */
+  .browser:not([data-split]) .catalog[inert] {
+    transition-property:transform, visibility;
+  }
+}
 .browser[data-split] {
   display: grid;
   grid-template-columns: minmax(340px, 42%) minmax(0, 1fr);

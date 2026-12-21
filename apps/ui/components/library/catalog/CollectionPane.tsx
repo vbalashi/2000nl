@@ -1,8 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import Image from "next/image";
-import { ArrowRight, ListFilter } from "lucide-react";
+import { ArrowLeft, Play } from "lucide-react";
+import { LibraryWordDetail } from "@/components/training/library-v2/LibraryWordDetail";
+import { WordDetailsCloseProvider } from "@/components/training/WordDetailsHeader";
+import { WordDetailDrawer } from "@/components/training/wordlist/WordDetailDrawer";
+import { useLibraryMobile } from "@/components/training/wordlist/useLibraryMobile";
+import { IconAction } from "@/components/practice/ui/IconAction";
+import { organizationCopy } from "@/components/library/organization/copy";
+import { formatMessage } from "@/lib/i18n/catalog";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { LibraryHeadwordGroupResultsList } from "@/components/training/wordlist/LibraryHeadwordGroupResultsList";
 import { buildLibraryHeadwordGroupResults, type LibraryHeadwordGroupResult } from "@/components/training/wordlist/libraryHeadwordGroupResults";
@@ -16,7 +23,15 @@ import { catalogCopy } from "./copy";
 import type { CatalogEntry } from "./model";
 import s from "./collectionPane.module.css";
 
-type Props = {
+export type CollectionArticleOptions = {
+  translationLang?: string | null;
+  articleActions?: Pick<ComponentProps<typeof WordDetailDrawer>,
+    "userLists" | "onListsUpdated" | "onOpenListMembership" | "onTrainWord">;
+};
+
+type Props = CollectionArticleOptions & {
+  onBack?: () => void;
+  onPractice?: () => void;
   userId: string;
   language: string;
   entry: CatalogEntry;
@@ -27,35 +42,32 @@ type Props = {
 
 type Read = {
   rows: LibraryHeadwordGroupResult[];
-  matches: Set<string>;
   unavailable: boolean;
   status: "loading" | "ready" | "error" | "inaccessible";
 };
 
 function emptyRead(): Read {
-  return { rows: [], matches: new Set(), unavailable: false, status: "loading" };
+  return { rows: [], unavailable: false, status: "loading" };
 }
 
 // Each mounted pane owns one selection. Never reuse rows or a cursor across scopes.
-function useCollectionRows(userId: string, language: string, id: string) {
+function useCollectionRows(userId: string, language: string, id: string, translationTargetLanguageCode: string | null) {
   const [read, setRead] = useState(emptyRead);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     const rows = new Map<string, LibraryHeadwordGroupResult>();
-    const matches = new Set<string>();
     const seen = new Set<string>();
     let unavailable = false;
     function append(page: PlatformV2LibraryGroupPage) {
       if (signal.aborted || !page.librarySearch) return;
       const { matchingEntryIds, unavailableEntryCount } = page.librarySearch;
       unavailable ||= Boolean(unavailableEntryCount);
-      for (const id of matchingEntryIds) matches.add(id);
       for (const row of buildLibraryHeadwordGroupResults(page.groups, matchingEntryIds)) {
         rows.set(row.headwordGroupId, row);
       }
-      setRead({ rows: [...rows.values()], matches: new Set(matches), unavailable,
+      setRead({ rows: [...rows.values()], unavailable,
         status: page.nextGroupCursor ? "loading" : "ready" });
     }
     async function load() {
@@ -63,7 +75,7 @@ function useCollectionRows(userId: string, language: string, id: string) {
       do {
         const page: PlatformV2LibraryGroupPage = await fetchPlatformV2LibraryGroupPage({
           expectedUserId: userId, contentLanguageCode: language, query: "", cursor, signal,
-          cardTypeId: "word-to-definition", translationTargetLanguageCode: null,
+          cardTypeId: "word-to-definition", translationTargetLanguageCode,
           libraryScope: { dictionaryIds: null, filters: EMPTY_LIBRARY_ENTRY_FILTERS,
             material: { kind: "collection", id, collectionType: "curated" } },
           onPartial: append,
@@ -85,13 +97,23 @@ function useCollectionRows(userId: string, language: string, id: string) {
       });
     }, 100);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [userId, language, id, attempt]);
+  }, [userId, language, id, translationTargetLanguageCode, attempt]);
   return { ...read, retry: () => setAttempt(n => n + 1) };
 }
 
-export function CollectionPane({userId, language, entry, locale, art, onOpen}: Props) {
+export function CollectionPane({
+  userId, language, entry, locale, art, onOpen, onPractice, onBack, articleActions, translationLang = null,
+}: Props) {
   const {collection, badge, topic} = entry;
-  const read = useCollectionRows(userId, language, collection.id);
+  const read = useCollectionRows(userId, language, collection.id, translationLang);
+  const mobile = useLibraryMobile();
+  const previousFocus = useRef<HTMLElement | null>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const desktop = useRef<HTMLDivElement>(null);
+  const singleColumn = Boolean(onBack);
+  useEffect(() => {
+    if (singleColumn) back.current?.focus({preventScroll:true});
+  }, [singleColumn]);
   const [selected, setSelected] = useState<string | null>(null);
   const [failed, setFailed] = useState<string>();
   const copy = catalogCopy(locale);
@@ -99,34 +121,69 @@ export function CollectionPane({userId, language, entry, locale, art, onOpen}: P
   const url = art && previewArtUrl(art);
   // A new error handler makes next/image reassign src on every list update.
   const hideFailedCover = useCallback(() => setFailed(url), [url]);
-  return (
-    <section className={s.pane} aria-label={collection.name}>
-      <div className={s.cover}>
-        <div className={s.title}>
-          <p>{badge}{topic && <> · {copy.topicLabel(topic)}</>}</p>
-          <h2 lang={language} dir="auto">{collection.name}</h2>
-          <ActionButton variant="primary" onClick={event => onOpen(event.currentTarget)}>
-            <ListFilter size={16} aria-hidden />{copy.open}<ArrowRight size={15} aria-hidden className="rtl:-scale-x-100"/>
-          </ActionButton>
+  const row = read.rows.find(item => item.headwordGroupId === selected);
+  const selection = row && {entryId:row.selectedEntryId, headword:row.headword, contentLanguageCode:language};
+  const article = {
+    ...articleActions, userLists:articleActions?.userLists ?? [], userId, initialGroup:row?.group,
+    contentLanguageCode:language, interfaceLanguage:locale, currentCollection:collection,
+  };
+  const practiceLabel = formatMessage(copy.practiceNamed, {title:collection.name});
+  const closeWord = useCallback(() => {
+    setSelected(null);
+    const button = previousFocus.current;
+    requestAnimationFrame(() => button?.focus({preventScroll:true}));
+  }, []);
+  useEffect(() => {
+    if (selected && !mobile) desktop.current?.focus({preventScroll:true});
+  }, [selected, mobile]);
+
+  return <>
+    <div className={s.frame} data-single={singleColumn || undefined} onKeyDown={event => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      // Nested dialogs and menus own Escape, including native dialog cancellation.
+      if (event.target instanceof Element && event.target.closest('dialog,[role="dialog"],[role="menu"],[role="listbox"],[popover]')) return;
+      if (selection) closeWord();
+      else onBack?.();
+    }}>
+      <section className={s.pane} aria-label={collection.name} hidden={Boolean(selection && !mobile)}>
+        {onBack && <button className={s.back} type="button" ref={back} onClick={onBack}>
+          <ArrowLeft size={17} aria-hidden className="rtl:-scale-x-100"/>{organizationCopy(locale).back}
+        </button>}
+        <div className={s.cover}>
+          <div className={s.title}>
+            <p>{badge}{topic && <> · {copy.topicLabel(topic)}</>}</p>
+            <h2 lang={language} dir="auto">{collection.name}</h2>
+            <div className={s.actions}>
+              <ActionButton variant="primary" onClick={event => onOpen(event.currentTarget)}>{copy.open}</ActionButton>
+              {onPractice && <IconAction label={practiceLabel} title={practiceLabel} onClick={onPractice}>
+                <Play size={16} aria-hidden fill="currentColor" />
+              </IconAction>}
+            </div>
+          </div>
+          {art && url && failed !== url && <Image key={url} src={url} alt="" width={576} height={500}
+            unoptimized className={s.art} onError={hideFailedCover} />}
         </div>
-        {art && url && failed !== url && <Image key={url} src={url} alt="" width={576} height={500}
-          unoptimized className={s.art} onError={hideFailedCover} />}
-      </div>
-      {read.unavailable && <p role="status">{library.unavailableCollectionSource}</p>}
-      {read.rows.length > 0 && <LibraryHeadwordGroupResultsList appearance="plain" interfaceLanguage={locale}
-        results={read.rows} selectedHeadwordGroupId={selected}
-        onSelect={row => setSelected(previous => previous === row.headwordGroupId ? null : row.headwordGroupId)}
-        renderSelection={row => row.group.entries.map(sense => {
-          if (sense.kind !== "sense-card" || !read.matches.has(sense.entryId)) return null;
-          const summary = sense.contentNodes.find(node => node.contentNodeId === sense.summaryContentNodeId);
-          return summary?.text && <p key={sense.entryId} lang={language} dir="auto" className={s.definition}>{summary.text}</p>;
-        })} />}
-      {read.status === "loading" && <p role="status">{librarySearch.loadingMore}</p>}
-      {read.status === "ready" && !read.rows.length && <p role="status">{library.emptyCollection}</p>}
-      {(read.status === "error" || read.status === "inaccessible") && <div role="alert">
-        <p>{read.status === "error" ? librarySearch.error : library.materialUnavailable}</p>
-        <ActionButton onClick={read.retry}>{librarySearch.retry}</ActionButton>
+        {read.unavailable && <p role="status">{library.unavailableCollectionSource}</p>}
+        {read.rows.length > 0 && <LibraryHeadwordGroupResultsList appearance="plain" interfaceLanguage={locale}
+          results={read.rows} selectedHeadwordGroupId={selected}
+          onSelect={result => {
+            previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            setSelected(result.headwordGroupId);
+          }} />}
+        {read.status === "loading" && <p role="status">{librarySearch.loadingMore}</p>}
+        {read.status === "ready" && !read.rows.length && <p role="status">{library.emptyCollection}</p>}
+        {(read.status === "error" || read.status === "inaccessible") && <div role="alert">
+          <p>{read.status === "error" ? librarySearch.error : library.materialUnavailable}</p>
+          <ActionButton onClick={read.retry}>{librarySearch.retry}</ActionButton>
+        </div>}
+      </section>
+      {selection && !mobile && <div ref={desktop} tabIndex={-1} className={s.article}>
+        <WordDetailsCloseProvider onClose={closeWord} interfaceLanguage={locale}>
+          <LibraryWordDetail {...article} {...selection} translationTargetLanguageCode={translationLang} />
+        </WordDetailsCloseProvider>
       </div>}
-    </section>
-  );
+    </div>
+    {selection && mobile && <WordDetailDrawer {...article} selection={selection} open
+      onClose={closeWord} translationLang={translationLang} />}
+  </>;
 }

@@ -19,7 +19,6 @@ type Props = {
   pinnedEntryIds?:string[];
   results: LibraryHeadwordGroupResult[];
   selectedHeadwordGroupId: string | null;
-  renderSelection?: (result: LibraryHeadwordGroupResult) => React.ReactNode;
   onSelect: (result: LibraryHeadwordGroupResult) => void;
   bulkSelected?: ReadonlySet<string>;
   bulkLocked?: boolean;
@@ -43,7 +42,7 @@ export function LibraryHeadwordGroupResultsList({
   appearance,
   interfaceLanguage = "nl",
   selectedHeadwordGroupId,
-  onSelect, renderSelection, bulkSelected, bulkLocked, bulkAll, bulkExcludedCount, onBulkSelect,
+  onSelect, bulkSelected, bulkLocked, bulkAll, bulkExcludedCount, onBulkSelect,
 }: Props) {
   return (
       <div className={theme.theme} data-colour-mode="app">
@@ -80,7 +79,6 @@ export function LibraryHeadwordGroupResultsList({
                 disabled={Boolean(onBulkSelect && (bulkLocked || result.meaningCount===0 || (bulkAll ? Boolean(bulkSelected?.has(result.headwordGroupId)) && (bulkExcludedCount ?? 0)>=200 : !bulkSelected?.has(result.headwordGroupId) && (bulkSelected?.size ?? 0)>=200)))}
                 onSelect={() => onBulkSelect ? onBulkSelect(result.headwordGroupId,!bulkSelected?.has(result.headwordGroupId)) : onSelect(result)}
               />
-              {result.headwordGroupId === selectedHeadwordGroupId && renderSelection?.(result)}
               {onBulkSelect && bulkSelected?.has(result.headwordGroupId) && <Check className={bulk.mark} size={16} aria-hidden="true"/>}
             </div>
           ))}
