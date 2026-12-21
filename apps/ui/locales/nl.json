@@ -1322,7 +1322,12 @@
       "addLanguage": "Een andere taal toevoegen",
       "changeStart": "Wijzigen",
       "startWith": "Met welke taal wil je beginnen?",
-      "settingsHint": "Je kunt later andere talen toevoegen via Instellingen → Talen."
+      "settingsHint": "Je kunt later andere talen toevoegen via Instellingen → Talen.",
+      "singleTitle": "Welke taal wil je leren?",
+      "offerTitle": "Kunnen we je op weg helpen?",
+      "offerBody": "We laten je de app zien en helpen je met je eerste training.",
+      "offerYes": "Ja, laat maar zien",
+      "offerNo": "Ik ontdek het zelf"
     },
     "supportFeedback": {
       "recipient": "Aan het supportteam van 2000NL",

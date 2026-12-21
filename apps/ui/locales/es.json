@@ -1322,7 +1322,12 @@
       "addLanguage": "Añadir otro idioma",
       "changeStart": "Cambiar",
       "startWith": "¿Con cuál quieres empezar?",
-      "settingsHint": "Puedes añadir otros idiomas más adelante en Ajustes → Idiomas."
+      "settingsHint": "Puedes añadir otros idiomas más adelante en Ajustes → Idiomas.",
+      "singleTitle": "¿Qué idioma quieres aprender?",
+      "offerTitle": "¿Quieres ayuda para empezar?",
+      "offerBody": "Te mostraremos la aplicación y te ayudaremos a comenzar tu primera práctica.",
+      "offerYes": "Sí, muéstrame",
+      "offerNo": "Exploraré por mi cuenta"
     },
     "supportFeedback": {
       "title": "Comentarios",

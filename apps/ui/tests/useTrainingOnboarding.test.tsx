@@ -82,3 +82,16 @@ test("a slower catalog download cannot overwrite a later language choice", async
     p_user_id: "user-1", p_language: "fr", p_language_if_unset: false,
   });
 });
+
+test('signup detection waits for the offer and respects a concurrent explicit choice', async () => {
+ rpc.mockReturnValue(reply('nl'));
+ const {result,rerender}=renderHook(({ready,language})=>useTrainingOnboarding({
+  userId:'user-1',interfaceLanguage:language,preferences:{},languageInitializationReady:ready,
+ }),{initialProps:{ready:false,language:'en'}});
+ expect(rpc).not.toHaveBeenCalled();
+ rerender({ready:true,language:'ru'});
+ await waitFor(()=>expect(result.current.onboardingLang).toBe('nl'));
+ expect(rpc).toHaveBeenCalledWith('save_onboarding_preferences_v1',{
+  p_user_id:'user-1',p_language:'ru',p_language_if_unset:true,
+ });
+});

@@ -8,6 +8,9 @@ import { CollectionPracticeLaunch } from "./CollectionPracticeLaunch";
 import { collectionProgress } from "@/components/practice/CollectionCover";
 import { useCollectionPreviews, type CollectionPreview } from "@/lib/collectionPreview";
 import { announceStarterLanguageSelection } from "@/lib/training/setups/starterSelection";
+import { selectMaterialLanguageForRestart } from "@/lib/training/material/selection";
+import { ensureInterfaceLanguage } from "@/lib/i18n/clientSnapshot";
+import { systemInterfaceLanguage, systemTranslationLanguage } from "@/lib/onboarding/systemLanguageDefaults";
 import {languageAutonym} from "@/lib/languages/languageDisplayName";
 
 import { localizedField } from "@/lib/i18n/catalog";
@@ -437,6 +440,7 @@ function TrainingScreenContent({
     translationLang,
     secondaryTranslationLang,
     setActiveScenario,
+    setLanguage,
     setCardFilter: setCardFilterPreference,
     setEnabledModes,
     setNewReviewRatio,
@@ -455,6 +459,7 @@ function TrainingScreenContent({
   const sessionSize = runSelection?.sessionSize ?? setupSessionSize;
   const [setupTrainingLanguage, setCurrentTrainingLanguage] = useState(language);
   const [chosenTrainingLanguage, setChosenTrainingLanguage] = useState<{ owner: string; code: string }>();
+  const [firstRunGuide, setFirstRunGuide] = useState(false);
   const [languageConfirmation, setLanguageConfirmation] = useState<{
     owner: string;
     code: string;
@@ -623,6 +628,8 @@ function TrainingScreenContent({
   const [detailInitialGroup, setDetailInitialGroup] =
     useState<PlatformHeadwordGroupV2 | null>(null);
   const [onboardingNavigation,setOnboardingNavigation]=useState(0);
+  const [restartWizard,setRestartWizard]=useState<{ start:()=>void; language:string } | null>(null);
+  const [deferredReplayLanguage, setDeferredReplayLanguage] = useState<string | null>(null);
   const [onboardingSection,setOnboardingSection]=useState<"onboarding"|"languages"|"appearance"|undefined>();
   const [onboardingSearch,setOnboardingSearch]=useState<{key:string;query:string}|null>(null);
   const [historyMeaningIntent,setHistoryMeaningIntent]=React.useState<import('@/components/navigation/LibraryDestination').LibraryNavigationIntent|null>(null);
@@ -668,6 +675,8 @@ function TrainingScreenContent({
 
   const {
     completeOnboarding,
+    markOnboardingCompleted,
+    setOnboardingLanguageChoice,
     onboardingCompleted,
     onboardingLang,
     languageSaving,
@@ -676,8 +685,11 @@ function TrainingScreenContent({
     showLanguageSelection,
   } = useTrainingOnboarding({
     userId: user?.id,
-    interfaceLanguage: initialInterfaceLanguage,
+    interfaceLanguage: learnerConfiguration.learningLanguageChoices !== null
+      ? systemInterfaceLanguage(typeof navigator === "undefined" ? null : navigator.language)
+      : initialInterfaceLanguage,
     preferences: initialPreferences.preferences,
+    languageInitializationReady: learnerConfiguration.ready,
   });
 
   useEffect(() => {
@@ -1175,6 +1187,7 @@ function TrainingScreenContent({
   );
 
   const handleTrainingLanguageChange = useCallback((code: string) => {
+    setDeferredReplayLanguage(null);
     setChosenTrainingLanguage({ owner: user.id, code });
     announceStarterLanguageSelection(user.id, code);
     applyTrainingLanguageChange(code);
@@ -2238,6 +2251,16 @@ function TrainingScreenContent({
       exhausted: usableCandidatesExhausted,
     } : null
   );
+  useEffect(() => {
+    if (!deferredReplayLanguage || !sessionResumeResolved || runSelection || hasResumableSession ||
+        trainingPilot.surface === "session" || navigationBlocked || navigationGuardBlocked) return;
+    if (deferredReplayLanguage !== setupTrainingLanguage) {
+      handleTrainingLanguageChange(deferredReplayLanguage);
+    } else {
+      setDeferredReplayLanguage(null);
+    }
+  }, [deferredReplayLanguage, handleTrainingLanguageChange, hasResumableSession, navigationBlocked,
+    navigationGuardBlocked, runSelection, sessionResumeResolved, setupTrainingLanguage, trainingPilot.surface]);
   const handleExerciseProgress = useCallback((progress: TrainingSessionProgress) => {
     if (progress.sessionId !== idiomSession?.sessionId && progress.sessionId !== sentenceSession?.sessionId) return;
     setIdiomSession(current => current?.sessionId === progress.sessionId ? { ...current, ...progress } : current);
@@ -2517,6 +2540,7 @@ function TrainingScreenContent({
   const firstRunAvailable = !onboardingCompleted &&
     sessionResumeResolved && !invitationCode && !hasResumableSession && !runSelection &&
     !navigationBlocked && !wordId;
+  const languageChoices = learnerConfiguration.learningLanguageChoices;
   const trainingEntry = presentedCard?.group.entries.find(entry => entry.kind === "sense-card" && entry.entryId === presentedCard.entry.entryId);
   const trainingContext = visibleDestination === "training" && presentedCard?.userId === user.id &&
     presentedCard && (presentedCard.sessionId ?? null) === (specializedSessionId ?? trainingSessionId ?? null) &&
@@ -2562,7 +2586,6 @@ function TrainingScreenContent({
   const assistantContext = destination === "library" ? libraryAssistantContext : trainingContext;
   const trainingStartupVisible = !trainingTodaySetupEnabled || destination !== "training" ||
     (homeStartupSettled && trainingPilot.status !== "preparing" && trainingPilot.status !== "error");
-  const languageChoices = learnerConfiguration.learningLanguageChoices;
   const firstRunConfirmation = languageConfirmation?.owner === user.id ? languageConfirmation : undefined;
   const learningLanguages = accountMaterial?.snapshot?.document.learningLanguages;
   useEffect(() => {
@@ -2577,6 +2600,7 @@ function TrainingScreenContent({
     runSelection, sessionResumeResolved, setupTrainingLanguage, trainingPilot.surface]);
   return (
     <OnboardingProvider key={user.id} userId={user.id} language={onboardingLang}
+      initialLanguagesChosen={firstRunGuide || initialPreferences.preferences.onboardingInitialLanguagesChosen === true}
       autoStart={learnerConfiguration.ready && !languageChoices && !firstRunConfirmation && firstRunAvailable &&
         trainingStartupVisible && firstRunMaterialState(accountMaterial, currentTrainingLanguage) === "available"}
       port={{prepare:prepareOnboarding,pause:pauseOnboarding,canNavigate:!navigationBlocked&&!navigationGuardBlocked,destination,isPrepared:(topic,step)=>destination===onboardingDestination(topic,step),interrupted:(topic,step)=>destination==='settings'&&onboardingDestination(topic,step)!=='settings',completeCore:finishCoreOnboarding,enter:(topic,step)=>{if(topic==='appearance'&&step===1){setOpenTrainingEditor(false);trainingPilot.returnToToday();onRequestDestination('training');}}}}>
@@ -3082,7 +3106,7 @@ function TrainingScreenContent({
           premiumOpener.current = opener;
           setPremiumEntry("settings");
         }}
-        onboarding={{title:tourCopy[onboardingLang].tourName,content:<OnboardingSettings collections={process.env.NEXT_PUBLIC_COLLECTION_ORGANIZATION_ENABLED==='true'} sharing={process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED==='true'}/>}}
+        onboarding={{title:tourCopy[onboardingLang].tourName,content:<OnboardingSettings collections={process.env.NEXT_PUBLIC_COLLECTION_ORGANIZATION_ENABLED==='true'} sharing={process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED==='true'} onRestart={start => setRestartWizard({start,language:onboardingLang})}/>}}
         onExit={() => onRequestDestination("training")}
         open={!gamesActive && settingsActive}
         interfaceLanguage={onboardingLang}
@@ -3120,22 +3144,60 @@ function TrainingScreenContent({
     </TrainingMediaPinsProvider>
     </TrainingShortcutContext.Provider>
     </TrainingStartupGate>
+      {restartWizard && <LearningLanguageWelcome language={restartWizard.language}
+        options={accountMaterial?.snapshot?.document.learningLanguages.length
+          ? accountMaterial.snapshot.document.learningLanguages : [{code:language,paused:false}]}
+        initialLearning={language} initialTranslation={translationLang ?? "en"}
+        onRetry={() => accountMaterial?.reload()} onCancel={() => setRestartWizard(null)}
+        onInterfaceLanguageChange={async code => { await ensureInterfaceLanguage(code); setRestartWizard(current => current ? {...current,language:code} : null); }}
+        onConfirm={async (codes, _added, setup) => {
+          const snapshot=accountMaterial?.snapshot;
+          if (!snapshot || accountMaterial?.status !== "ready") throw new Error("material_unavailable");
+          const document=selectMaterialLanguageForRestart(snapshot.document,accountMaterial.catalog,codes[0]);
+          const {data,error}=await supabase.rpc("restart_language_setup_v1", {p_expected_revision:snapshot.revision,
+            p_document:document,p_language:codes[0],p_translation:setup.translation,p_interface:restartWizard.language});
+          if (error || data !== "saved") { accountMaterial.reload(); throw new Error("language_setup_failed"); }
+          setOnboardingLanguageChoice(restartWizard.language);
+          setTranslationLang(setup.translation,{persist:false});
+          if (codes[0] !== setupTrainingLanguage) trainingLanguageManuallyChangedRef.current = true;
+          setLanguage(codes[0],{persist:false});
+          if (codes[0] !== setupTrainingLanguage) {
+            if (!sessionResumeResolved || runSelection || hasResumableSession ||
+                trainingPilot.surface === "session" || navigationBlocked || navigationGuardBlocked) {
+              setDeferredReplayLanguage(codes[0]);
+            } else {
+              handleTrainingLanguageChange(codes[0]);
+            }
+          } else {
+            setDeferredReplayLanguage(null);
+          }
+          accountMaterial.reload();
+          const start=restartWizard.start;
+          setRestartWizard(null);
+          if (setup.startTour) start();
+        }} />}
       {languageChoices && firstRunAvailable && (
         <LearningLanguageWelcome language={onboardingLang} options={languageChoices} onRetry={learnerConfiguration.retry}
           onInterfaceLanguageChange={saveOnboardingLanguageChoice}
+          initialTranslation={systemTranslationLanguage(typeof navigator === "undefined" ? null : navigator.language)}
           languageSaving={languageSaving} retryLanguageSave={retryLanguageSave}
-          onConfirm={async (codes, addedCodes) => {
+          onConfirm={async (codes, addedCodes, setup) => {
             const primary = codes[0];
             const confirmation = { owner: user.id, code: primary };
             setLanguageConfirmation({ ...confirmation, status: "saving" });
             let saved = false;
             try {
-              saved = await learnerConfiguration.confirmLanguages(codes, addedCodes);
+              saved = await learnerConfiguration.confirmLanguages(codes, addedCodes, setup);
               if (!saved) return;
               setChosenTrainingLanguage({ owner: user.id, code: primary });
               announceStarterLanguageSelection(user.id);
               if (primary !== setupTrainingLanguage) applyTrainingLanguageChange(primary);
-              setLanguageConfirmation({ ...confirmation, status: "welcoming" });
+              setTranslationLang(setup.translation, { persist: false });
+              setLanguage(primary, { persist: false });
+              if (!setup.startTour) markOnboardingCompleted();
+              else setFirstRunGuide(true);
+              setLanguageConfirmation(setup.startTour && firstRunMaterialState(accountMaterial, primary) !== "available"
+                ? { ...confirmation, status: "welcoming" } : undefined);
             } finally {
               if (!saved) setLanguageConfirmation(undefined);
               accountMaterial?.reload();

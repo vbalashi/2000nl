@@ -150,3 +150,4 @@
 \i db/migrations/443_word_progress.sql
 \i db/migrations/444_word_games.sql
 \i db/migrations/445_game_library_index.sql
+\i db/migrations/446_onboarding_selected_languages.sql

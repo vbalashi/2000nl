@@ -1,184 +1,121 @@
 import { expect, test, type Page } from "@playwright/test";
 import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
 import { buildFakeSupabaseSession, installSupabaseSession } from "../utils/supabaseTestSession";
-
-const offered = ["nl", "en", "de", "es", "fr"].map(code => ({ code, paused: code !== "nl" }));
-
 const learner = { id: "learning-language-welcome-user", email: "welcome@2000nl.test" };
-
-async function setupFirstRun(page: Page, saved: () => boolean) {
-  await setupAuthenticatedTrainingAttributionPage(page, 0, {
-    deferNavigation: true,
-    userId: learner.id,
-    visualProfile: "answer",
-    settingsOverrides: { preferences: { onboardingLanguage: "en", onboardingCompleted: false } },
-  });
+const offered = ["nl", "en", "de"].map(code => ({ code, paused: code !== "nl" }));
+async function setup(page: Page, useSystemDefault = false) {
+  await setupAuthenticatedTrainingAttributionPage(page, 0, { deferNavigation: true, userId: learner.id,
+    visualProfile: "answer", settingsOverrides: { preferences: useSystemDefault ? { onboardingLanguage: undefined, onboardingCompleted: false } : { onboardingLanguage: "en", onboardingCompleted: false } } });
   await installSupabaseSession(page, buildFakeSupabaseSession(learner));
-  await page.route("**/rest/v1/rpc/read_learner_configuration_v1", route => route.fulfill({
-    json: { trainingQuestionReminder: false, learningLanguageChoices: saved() ? null : offered },
-  }));
+  await page.route("**/rest/v1/rpc/read_learner_configuration_v1", route => route.fulfill({ json: {
+    trainingQuestionReminder: false, learningLanguageChoices: offered,
+  }}));
 }
-
-test("the interface language can change before the learning language is saved", async ({ page }) => {
-  await setupFirstRun(page, () => false);
-  await page.goto("/");
-  await page.route("**/rest/v1/rpc/save_onboarding_preferences_v1", route => route.fulfill({
-    status: 503, json: { message: "temporarily unavailable" },
-  }), { times: 1 });
-  const choice = page.getByRole("dialog", { name: "Which languages do you want to learn?" });
-  await choice.getByRole("checkbox", { name: "German", exact: true }).locator("..").click();
-  await choice.getByRole("button", { name: "Interface language" }).click();
-  await page.getByRole("menuitemradio", { name: "Русский" }).click();
-  await expect(choice.getByRole("alert")).toContainText("Try again");
-  await choice.getByRole("button", { name: "Retry" }).click();
-  const translated = page.getByRole("dialog", { name: "Какие языки вы хотите изучать?" });
-  await expect(translated.getByRole("checkbox", { name: "Немецкий", exact: true })).toBeChecked();
-  await expect(translated.getByRole("button", { name: "Язык интерфейса" })).toContainText("Русский");
-});
-
-test("language help lists published starter packs from welcome and Settings", async ({ page }) => {
-  let confirmed = false;
-  await setupFirstRun(page, () => confirmed);
-  await page.route("**/rest/v1/rpc/get_available_word_lists", route => {
-    const { p_language_code, p_list_type } = route.request().postDataJSON();
-    if (p_language_code !== null || p_list_type !== "curated") return route.fallback();
-    const curated = (id: string, language_code: string, is_starter: boolean) => ({
-      id, language_code, is_starter, name: "Dilum 100", word_list_items: [{ count: 100 }],
-    });
-    return route.fulfill({ json: [
-      curated("starter-nl", "nl", true), curated("starter-de", "de", true),
-      curated("starter-de-duplicate", "de", true), curated("ordinary-it", "it", false),
-    ] });
-  });
-  await page.route("**/rest/v1/rpc/choose_initial_learning_languages_v2", route => {
-    confirmed = true;
-    return route.fulfill({ json: "saved" });
-  });
-  await page.goto("/");
-
-  const choice = page.getByRole("dialog", { name: "Which languages do you want to learn?" });
-  await choice.getByRole("button", { name: "Add another language" }).click();
-  const picker = page.getByRole("dialog", { name: "Add another language" });
-  await picker.getByRole("textbox", { name: "Search languages" }).fill("Italian");
-  await picker.getByRole("button", { name: /^Italian(?: Italiano)? it$/i }).click();
-  await choice.getByRole("button", { name: "Continue" }).click();
-
-  const welcome = page.getByRole("dialog", { name: "Welcome to 2000NL!" });
-  const helpName = "Which languages are available?";
-  const help = page.getByRole("dialog", { name: helpName });
-  await welcome.getByRole("button", { name: helpName }).click();
-  await expect(help.getByRole("listitem")).toHaveText(["Dutch", "German"]);
-  await help.getByRole("button", { name: "Close" }).click();
-  await expect(welcome.getByRole("button", { name: helpName })).toBeFocused();
-  await welcome.getByRole("button", { name: "Learning languages" }).click();
-  await page.getByRole("button", { name: helpName }).click();
-  await expect(help.getByRole("listitem")).toHaveText(["Dutch", "German"]);
-});
-
-for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
-  test(`six fixed slots and the catalog route to Library at ${viewport.width}px`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    let confirmed = false;
-    await setupFirstRun(page, () => confirmed);
-    await page.route("**/rest/v1/rpc/choose_initial_learning_languages_v2", route => {
-      confirmed = true;
-      return route.fulfill({ json: "saved" });
+for (const viewport of [{width:390,height:844}, {width:320,height:568}]) {
+  test(`single-language setup works at ${viewport.width}px`, async ({page}) => {
+    await page.setViewportSize(viewport); await setup(page);
+    let attempts = 0;
+    await page.route("**/rest/v1/rpc/complete_initial_language_setup_v1", route => {
+      expect(route.request().postDataJSON()).toEqual({p_language:"it",p_added:true,p_translation:"en",p_start_tour:false});
+      if (++attempts === 1) return route.fulfill({status:503,json:{message:"Unavailable"}});
+      return route.fulfill({json:"saved"});
     });
     await page.goto("/");
-
-    const welcome = page.getByRole("dialog", { name: "Which languages do you want to learn?" });
-    await expect(welcome).toBeVisible({ timeout: 15_000 });
-    await expect(welcome.getByRole("checkbox", { name: "Dutch", exact: true })).toBeChecked();
-    await page.evaluate(() => document.fonts.ready);
-    const initialBounds = await welcome.boundingBox();
-    expect(initialBounds).not.toBeNull();
-    await expect(welcome.getByRole("button", { name: "Dutch Change" })).toBeVisible();
-    for (const name of ["English", "German", "Spanish", "French"]) {
-      await welcome.getByRole("checkbox", { name, exact: true }).locator("..").click();
-      expect(await welcome.boundingBox()).toEqual(initialBounds);
-    }
-    await expect(welcome.getByRole("button", { name: "English Change" })).toBeVisible();
-    await welcome.getByRole("button", { name: "Add another language" }).click();
-    const picker = page.getByRole("dialog", { name: "Add another language" });
-    await picker.getByRole("textbox", { name: "Search languages" }).fill("Italian");
-    await picker.getByRole("button", { name: /^Italian(?: Italiano)? it$/i }).click();
-    await expect(welcome.getByRole("checkbox", { checked: true })).toHaveCount(6);
-    await expect(welcome.getByRole("button", { name: "Add another language" })).toHaveCount(0);
-    expect(await welcome.boundingBox()).toEqual(initialBounds);
-    await welcome.getByRole("button", { name: "English Change" }).click();
-    await page.getByRole("menuitemradio", { name: "Italian", exact: true }).click();
-    await expect(welcome.getByRole("button", { name: "Italian Change" })).toBeVisible();
-    expect(await welcome.boundingBox()).toEqual(initialBounds);
-    await welcome.getByRole("checkbox", { name: "Italian", exact: true }).locator("..").click();
-    await expect(welcome.getByRole("button", { name: "English Change" })).toBeVisible();
-    expect(await welcome.boundingBox()).toEqual(initialBounds);
-    await welcome.getByRole("button", { name: "Add another language" }).click();
-    await picker.getByRole("textbox", { name: "Search languages" }).fill("Italian");
-    await picker.getByRole("button", { name: /^Italian(?: Italiano)? it$/i }).click();
-    await welcome.getByRole("button", { name: "English Change" }).click();
-    await page.getByRole("menuitemradio", { name: "Italian", exact: true }).click();
-
-    const metrics = await welcome.evaluate(dialog => {
-      const next = dialog.querySelector("button[type=submit]")!;
-      return {
-        horizontalOverflow: dialog.scrollWidth - dialog.clientWidth,
-        verticalOverflow: dialog.scrollHeight - dialog.clientHeight,
-        nextBottom: next.getBoundingClientRect().bottom,
-        viewportBottom: window.innerHeight,
-      };
-    });
-    expect(metrics.horizontalOverflow).toBe(0);
-    expect(metrics.verticalOverflow).toBe(0);
-    expect(metrics.nextBottom).toBeLessThanOrEqual(metrics.viewportBottom);
-
-    const request = page.waitForRequest("**/rest/v1/rpc/choose_initial_learning_languages_v2");
-    await welcome.getByRole("button", { name: "Continue" }).click();
-    expect((await request).postDataJSON()).toEqual({
-      p_languages: ["it", "nl", "en", "de", "es", "fr"],
-      p_added_languages: ["it"],
-    });
-    await expect(welcome).toHaveCount(0);
-    const introduction = page.getByRole("dialog", { name: "Welcome to 2000NL!" });
-    await expect(introduction).toBeVisible();
-    await expect(introduction).toContainText("There is no starter training for this language yet.");
-    await expect(introduction.getByRole("button", { name: "Learning languages" })).toBeVisible();
-    await introduction.getByRole("button", { name: "Library" }).click();
-    await expect(page.getByRole("button", { name: "Library", exact: true }).first())
-      .toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("heading", { name: "Choose your interface language" })).toHaveCount(0);
+    const welcome = page.getByRole("dialog", {name:"Choose your interface language"});
+    await expect(welcome).toBeVisible({timeout:15000});
+    if (viewport.width === 390) await page.screenshot({path:"test-results/first-run-interface.png"});
+    await welcome.getByRole("button", {name:"Next"}).click();
+    const learning = page.getByRole("dialog", {name:"Which language do you want to learn?"}).first();
+    await expect(learning.getByRole("button", {name:"Dutch"})).toBeVisible();
+    if (viewport.width === 390) await page.screenshot({path:"test-results/first-run-learning.png"});
+    await learning.getByRole("button", {name:"Dutch"}).click();
+    const picker = page.getByRole("dialog", {name:"Which language do you want to learn?"}).last();
+    await picker.getByRole("textbox", {name:"Search languages"}).fill("Italian");
+    await picker.getByRole("button", {name:/^Italian(?: Italiano)? it$/i}).click();
+    await expect(learning.getByRole("button", {name:"Italian"})).toBeVisible();
+    await learning.getByRole("button", {name:"Next"}).click();
+    const translation = page.getByRole("dialog", {name:"Choose your translation language"});
+    await expect(translation).toBeVisible();
+    if (viewport.width === 390) await page.screenshot({path:"test-results/first-run-translation.png"});
+    await translation.getByRole("button", {name:"Next"}).click();
+    const offer = page.getByRole("dialog", {name:"Would you like help getting started?"});
+    await expect(offer).toBeVisible();
+    expect(await offer.evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+    await offer.screenshot({path:`test-results/first-run-offer-${viewport.width}.png`});
+    await offer.getByRole("button", {name:"I’ll explore on my own"}).click();
+    await expect(offer.getByRole("alert")).toBeVisible();
+    await offer.getByRole("button", {name:"I’ll explore on my own"}).click();
+    await expect(offer).toHaveCount(0);
   });
 }
 
-test("starter guide waits for a successful save and the welcome", async ({ page }) => {
-  let confirmed = false;
-  await setupFirstRun(page, () => confirmed);
-  let attempts = 0;
-  await page.route("**/rest/v1/rpc/choose_initial_learning_languages_v1", route => {
-    expect(route.request().postDataJSON()).toEqual({ p_languages: ["nl"] });
-    if (++attempts === 1) return route.fulfill({ status: 503, json: { message: "Unavailable" } });
-    confirmed = true;
-    return route.fulfill({ json: "saved" });
+test("accepting the guide saves the choice and starts after the language steps", async ({page}) => {
+  await setup(page);
+  await page.route("**/rest/v1/rpc/complete_initial_language_setup_v1", route => {
+    expect(route.request().postDataJSON()).toEqual({p_language:"nl",p_added:false,p_translation:"en",p_start_tour:true});
+    return route.fulfill({json:"saved"});
   });
   await page.goto("/");
+  await page.getByRole("dialog", {name:"Choose your interface language"}).getByRole("button", {name:"Next"}).click();
+  await page.getByRole("dialog", {name:"Which language do you want to learn?"}).getByRole("button", {name:"Next"}).click();
+  await page.getByRole("dialog", {name:"Choose your translation language"}).getByRole("button", {name:"Next"}).click();
+  await page.getByRole("dialog", {name:"Would you like help getting started?"}).getByRole("button", {name:"Yes, show me"}).click();
+  await expect(page.getByRole("dialog", {name:"Would you like help getting started?"})).toHaveCount(0);
+  const expected = {topic:'core',step:2};
+  await expect.poll(async () => page.evaluate(() => {const value=JSON.parse(localStorage.getItem('2000nl:onboarding:v1:learning-language-welcome-user') ?? 'null'); return value && {topic:value.topic,step:value.step};})).toEqual(expected);
+});
 
-  const languageChoice = page.getByRole("dialog", { name: "Which languages do you want to learn?" });
-  const introduction = page.getByRole("dialog", { name: "Welcome to 2000NL!" });
-  const guide = page.getByRole("heading", { name: "Choose your interface language" });
-  const confirm = languageChoice.getByRole("button", { name: "Continue" });
-  await expect(languageChoice).toBeVisible();
-  await expect(introduction).toHaveCount(0);
-  await expect(guide).toHaveCount(0);
+test('language steps stay aligned in day and night layouts', async ({page}) => {
+ const fills = new Map<string,string>();
+ for (const width of [412,819]) for (const dark of [false,true]) {
+  await page.setViewportSize({width,height:850});
+  await page.emulateMedia({colorScheme: dark ? 'dark' : 'light'});
+  await setup(page);
+  await page.addInitScript(mode => { document.documentElement.classList.toggle('dark',mode); },dark);
+  await page.goto('/');
+  const coords=[];
+  for (const name of ['Choose your interface language','Which language do you want to learn?','Choose your translation language']) {
+   const dialog=page.getByRole('dialog',{name}).first();
+   await expect(dialog).toBeVisible();
+   const title=await dialog.getByRole('heading').boundingBox();
+   const picker=await dialog.locator('button[aria-haspopup]').first().boundingBox();
+   const next=await dialog.getByRole('button',{name:'Next',exact:true}).boundingBox();
+   coords.push([Math.round(title!.y),Math.round(picker!.y)]);
+   fills.set(`${width}-${dark}`,await dialog.locator('button[aria-haspopup]').first().evaluate(el=>getComputedStyle(el).backgroundColor));
+   expect(next!.height).toBe(44);
+   expect(await dialog.evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+   await dialog.getByRole('button',{name:'Next',exact:true}).click();
+  }
+  expect(coords[1]).toEqual(coords[0]); expect(coords[2]).toEqual(coords[0]);
+ }
+ for (const width of [412,819]) expect(fills.get(`${width}-false`)).not.toBe(fills.get(`${width}-true`));
+});
 
-  await confirm.click();
-  await expect(languageChoice.getByRole("alert")).toBeVisible();
-  await expect(languageChoice.getByRole("checkbox", { name: "Dutch", exact: true })).toBeChecked();
-  await expect(introduction).toHaveCount(0);
-  await expect(guide).toHaveCount(0);
+test('new learner defaults interface and translation to the supported system language', async ({page}) => {
+ await page.addInitScript(() => Object.defineProperty(navigator,'language',{configurable:true,get:()=> 'ru-RU'}));
+ await setup(page,true);
+ let saved: unknown;
+ await page.route('**/rest/v1/rpc/complete_initial_language_setup_v1',route=>{saved=route.request().postDataJSON();return route.fulfill({json:'saved'});});
+ await page.goto('/');
+ const first=page.getByRole('dialog',{name:'Выберите язык интерфейса'});
+ await expect(first).toBeVisible(); await expect(first.getByRole('button',{name:'Русский'})).toBeVisible();
+ await first.getByRole('button',{name:'Далее'}).click();
+ const learning=page.getByRole('dialog',{name:'Какой язык вы хотите изучать?'});
+ await expect(learning.getByRole('button',{name:'Нидерландский'})).toBeVisible();
+ await learning.getByRole('button',{name:'Далее'}).click();
+ const translation=page.getByRole('dialog',{name:'Выберите язык перевода'});
+ await expect(translation.getByRole('button',{name:'Русский'})).toBeVisible();
+ await translation.getByRole('button',{name:'Далее'}).click();
+ await page.getByRole('dialog',{name:'Помочь вам начать?'}).getByRole('button',{name:'Разберусь самостоятельно'}).click();
+ await expect.poll(()=>saved).toEqual({p_language:'nl',p_added:false,p_translation:'ru',p_start_tour:false});
+});
 
-  await confirm.click();
-  await expect(languageChoice).toHaveCount(0);
-  await expect(introduction).toBeVisible();
-  await expect(guide).toHaveCount(0);
-  await introduction.getByRole("button", { name: "Continue" }).click();
-  await expect(guide).toBeVisible();
+
+test('a previously chosen interface language is not overwritten when signup resumes', async ({page}) => {
+ await page.addInitScript(() => Object.defineProperty(navigator,'language',{configurable:true,get:()=> 'ru-RU'}));
+ await setup(page);
+ await page.goto('/');
+ const first=page.getByRole('dialog',{name:'Choose your interface language'});
+ await expect(first).toBeVisible();
+ await expect(first.getByRole('button',{name:'English'})).toBeVisible();
 });

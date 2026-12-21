@@ -35,7 +35,7 @@ describe.skipIf(!url)("learner configuration", () => {
       expect(seeded).toMatchObject({
         language_code: "nl", training_translation_swipe_enabled: true,
         training_audio_swipe_enabled: true, training_show_question_on_answer: false,
-        material_preferences: { learningLanguages: [{ code: "nl", paused: false }, { code: "en", paused: true }] },
+        material_preferences: { learningLanguages: [{ code: "nl", paused: false }] },
       });
 
       await db.query(`update private.new_learner_defaults set primary_language='en',
@@ -43,14 +43,14 @@ describe.skipIf(!url)("learner configuration", () => {
         material_preferences='{"schemaVersion":1,"learningLanguages":[{"code":"en","paused":false}],"disabledDictionaryIds":[]}'
         where singleton`);
       const second = await register(db);
-      expect(await settings(db, second)).toMatchObject({ language_code: "en", training_translation_swipe_enabled: false });
+      expect(await settings(db, second)).toMatchObject({ language_code: "nl", training_translation_swipe_enabled: false, material_preferences: { learningLanguages: [{code:"nl",paused:false}] } });
       expect(await settings(db, first)).toEqual(seeded);
 
       await identify(db, first);
       await db.query("set local role authenticated");
       expect(await read(db)).toEqual({
         trainingQuestionReminder: false,
-        learningLanguageChoices: seeded.material_preferences.learningLanguages,
+        learningLanguageChoices: [{code:"nl",paused:false},{code:"en",paused:true}],
       });
       await db.query("savepoint invalid_selection");
       await expect(db.query("select public.choose_initial_learning_languages_v1(array['de'])")).rejects.toMatchObject({ code: "22023" });
@@ -66,11 +66,61 @@ describe.skipIf(!url)("learner configuration", () => {
       await db.query("reset role");
       expect(await settings(db, first)).toMatchObject({
         language_code: "en", material_preferences_revision: 1,
-        material_preferences: { learningLanguages: [{ code: "nl", paused: true }, { code: "en", paused: false }] },
+        material_preferences: { learningLanguages: [{ code: "en", paused: false }] },
       });
     }));
 
-  test("a competing welcome confirmation keeps the committed primary and other selected languages", async () => {
+  test("initial setup commits only the chosen language, translation and tour decision atomically", () =>
+    withTransaction(pool, async db => {
+      const id = await register(db);
+      await identify(db, id);
+      await db.query("set local role authenticated");
+      await db.query("savepoint invalid_setup");
+      await expect(db.query("select public.complete_initial_language_setup_v1('nl',false,'INVALID',false)"))
+        .rejects.toMatchObject({code:"22023"});
+      await db.query("rollback to savepoint invalid_setup");
+      expect((await db.query("select public.complete_initial_language_setup_v1('en',false,'ru',false) as result")).rows[0].result).toBe("saved");
+      expect((await db.query("select public.complete_initial_language_setup_v1('nl',false,'fr',true) as result")).rows[0].result).toBe("superseded");
+      await db.query("reset role");
+      const saved = (await db.query("select language_code,material_preferences,translation_lang,preferences from user_settings where user_id=$1",[id])).rows[0];
+      expect(saved).toMatchObject({language_code:"en",translation_lang:"ru",preferences:{onboardingCompleted:true},
+        material_preferences:{learningLanguages:[{code:"en",paused:false}]}});
+    }));
+
+  test("restart preserves other languages and rejects stale revisions", () => withTransaction(pool, async db => {
+    const id = await register(db); await identify(db,id); await db.query("set local role authenticated");
+    const doc = {schemaVersion:1, learningLanguages:[{code:"nl",paused:false},{code:"en",paused:false}], disabledDictionaryIds:[]};
+    expect((await db.query("select public.restart_language_setup_v1(0,$1,'en','ru','ru') as result",[doc])).rows[0].result).toBe("saved");
+    expect((await db.query("select public.restart_language_setup_v1(0,$1,'nl','en','en') as result",[doc])).rows[0].result).toBe("conflict");
+    await db.query("reset role");
+    const saved=(await db.query("select material_preferences, language_code, translation_lang, preferences from user_settings where user_id=$1",[id])).rows[0];
+    expect(saved).toMatchObject({material_preferences:doc,language_code:"en",translation_lang:"ru",preferences:{onboardingLanguage:"ru"}});
+  }));
+
+  test("restart preserves the implicit catalog when the selected language was already active", () => withTransaction(pool, async db => {
+    const id=await register(db); await identify(db,id); await db.query("set local role authenticated");
+    const doc={schemaVersion:1,learningLanguages:[],disabledDictionaryIds:[]};
+    expect((await db.query("select public.restart_language_setup_v1(0,$1,'nl','en','en') as result",[doc])).rows[0].result).toBe("saved");
+    await db.query("reset role");
+    expect((await settings(db,id)).material_preferences).toEqual(doc);
+  }));
+
+  test("initial selection rejects several active languages", () => withTransaction(pool, async db => {
+    const id=await register(db); await identify(db,id); await db.query("set local role authenticated");
+    await db.query("savepoint multi");
+    await expect(db.query("select public.choose_initial_learning_languages_v1(array['nl','en'])")).rejects.toMatchObject({code:"22023"});
+    await db.query("rollback to savepoint multi");
+  }));
+
+  test("accepting the guide is durable across reloads", () => withTransaction(pool, async db => {
+    const id = await register(db); await identify(db, id); await db.query("set local role authenticated");
+    expect((await db.query("select public.complete_initial_language_setup_v1('nl',false,'en',true) as result")).rows[0].result).toBe("saved");
+    await db.query("reset role");
+    const saved = (await db.query("select preferences from user_settings where user_id=$1",[id])).rows[0];
+    expect(saved.preferences).toMatchObject({onboardingCompleted:false,onboardingInitialLanguagesChosen:true});
+  }));
+
+  test("a competing welcome confirmation preserves the single committed language", async () => {
     const first = await pool.connect();
     const second = await pool.connect();
     let id: string | undefined;
@@ -81,7 +131,7 @@ describe.skipIf(!url)("learner configuration", () => {
       await first.query("commit");
       await first.query("begin");
       await identify(first, id);
-      await first.query("select public.choose_initial_learning_languages_v1(array['en','nl'])");
+      await first.query("select public.choose_initial_learning_languages_v1(array['en'])");
       await second.query("begin");
       await second.query("set local statement_timeout='5s'");
       await second.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claim.session_id',$1,true)", [id]);
@@ -91,7 +141,7 @@ describe.skipIf(!url)("learner configuration", () => {
       expect(duplicate.rows[0].value).toBe("superseded");
       expect(await settings(second, id)).toMatchObject({
         language_code: "en", material_preferences_revision: 1,
-        material_preferences: {learningLanguages: expect.arrayContaining([{code:"en",paused:false},{code:"nl",paused:false}])},
+        material_preferences: {learningLanguages: [{code:"en",paused:false}]},
       });
     } finally {
       await second.query("rollback");

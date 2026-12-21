@@ -13,8 +13,9 @@ export function useTrainingOnboarding(params: {
   userId?: string;
   interfaceLanguage: OnboardingLanguage;
   preferences: UserPreferences["preferences"];
+  languageInitializationReady?: boolean;
 }) {
-  const { userId, interfaceLanguage, preferences } = params;
+  const { userId, interfaceLanguage, preferences, languageInitializationReady = true } = params;
   const [runTour, setRunTour] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [showLanguageSelection, setShowLanguageSelection] = useState(false);
@@ -65,6 +66,9 @@ export function useTrainingOnboarding(params: {
 
   useEffect(() => {
     if (!userId || initializedUserRef.current === userId) return;
+    // Wait for the signup offer before choosing a system default, but show an
+    // existing saved language immediately even when configuration is delayed.
+    if (!languageInitializationReady && !isOnboardingLanguage(preferences.onboardingLanguage)) return;
     initializedUserRef.current = userId;
     if (isOnboardingLanguage(preferences.onboardingLanguage)) {
       setOnboardingLanguageChoice(preferences.onboardingLanguage);
@@ -72,7 +76,7 @@ export function useTrainingOnboarding(params: {
       setOnboardingLanguageChoice(interfaceLanguage);
       void persistLanguage(interfaceLanguage, true);
     }
-  }, [interfaceLanguage, persistLanguage, preferences.onboardingLanguage, setOnboardingLanguageChoice, userId]);
+  }, [interfaceLanguage, languageInitializationReady, persistLanguage, preferences.onboardingLanguage, setOnboardingLanguageChoice, userId]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -105,7 +109,7 @@ export function useTrainingOnboarding(params: {
   };
 
   return {
-    completeOnboarding, handleJoyrideCallback, handleLanguageSelect, isDarkMode,
+    completeOnboarding, markOnboardingCompleted: () => setOnboardingCompleted(true), handleJoyrideCallback, handleLanguageSelect, isDarkMode,
     languageSaving, retryLanguageSave, onboardingCompleted, onboardingLang, runTour,
     saveOnboardingLanguageChoice, setOnboardingLanguageChoice, setShowLanguageSelection,
     showLanguageSelection, startOnboarding,

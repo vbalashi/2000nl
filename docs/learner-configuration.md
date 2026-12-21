@@ -4,19 +4,21 @@
 
 PostgreSQL stores the installation's registration defaults in
 `private.new_learner_defaults`. The single row is read by the existing Auth signup
-trigger. It copies the primary learning language, ordered material preferences,
-translation and audio swipes, and the personal question reminder choice into
-`user_settings`. Edits to the singleton affect subsequent registrations. Existing
+trigger. It sets Dutch as the sole initial learning language, and copies material
+exclusions, translation and audio swipes, and the personal question reminder choice
+into `user_settings`. Edits to the singleton affect subsequent registrations. Existing
 accounts, including those using the implicit material catalog, keep their settings.
 
-The initial installation configures Dutch and English in that order. When the
+The initial installation configures Dutch and English in that order as choices.
+A new account starts with Dutch as its only active learning language. When the
 language offer is enabled, signup snapshots the configured choices. The welcome
-step offers languages with available starter collections among those choices. If the signup snapshot has become stale, the current operator offer supplies the eligible choices. When registered bindings exist but none is ready, the welcome step displays a retry action. Installations without any bindings retain the catalog-based welcome experience.
+step resolves available starter collections among those choices. If the signup
+snapshot has become stale, the current operator offer supplies eligible choices.
+The learner can select a catalog language even if no starter pack is ready.
 
-The learner explicitly selects a primary language and can enable additional
-languages. Confirmation requests a saved starter training for each selected
-language with a configured starter. Other signup languages remain available in
-Settings → Languages. The welcome step yields to pending invitations and resumable
+The learner selects one learning language. Confirmation requests a saved starter
+training when that language has a configured starter. Other languages can be
+added later in Settings → Languages. The welcome step yields to pending invitations and resumable
 sessions. A catalog-only choice without material leads to the Library so the
 learner can add words. See [starter training](starter-training.md).
 
@@ -25,10 +27,9 @@ settings row before saving. A duplicate confirmation or a choice overtaken by
 an ordinary material edit leaves the current preferences intact. A later change
 to the global configuration does not change a pending learner's choices.
 
-To adopt another language before building the future editor, update the singleton
-through an authorized database operator session. Set `primary_language` to an
-active language in the new ordered document, and preserve its schema version.
-Set `offer_language_choice` to false for automatic enrollment from the profile.
+The operator offer controls starter eligibility and its configured order. If the
+operator disables `offer_language_choice`, signup keeps Dutch and does not show
+the setup. Environments requiring the setup for every signup must keep it enabled.
 
 ## Live features
 
@@ -68,11 +69,10 @@ existing staging settings.
 ## Admin editor
 
 The Configuration page at `/admin/reports/?view=configuration` requires the
-existing owner permission. It orders the registration languages, sets their
-initial activation and the primary language, and controls the welcome question,
-both swipe defaults and the question reminder preference. The primary language
-must be active. When the learner confirms the welcome question, the first
-selected language in the displayed order becomes primary.
+existing owner permission. It orders the offered languages and controls the
+welcome question, swipe defaults and question reminder preference. The configured
+primary language must be active in the offer, but does not override Dutch as the
+new account's initial learning language.
 
 The configuration shows the current Paddle Live checkout flag and its
 audience with read-only access. Checkout control remains with its existing
@@ -133,3 +133,24 @@ The action is enabled for local loopback QA. Staging can opt in with
 `DEPLOYMENT_ENV=staging` and `ADMIN_QA_ACCOUNT_REMOVAL_ENABLED=true`.
 Production never enables this action. Managed upgrades require the separate
 retaining migration and release qualification.
+
+### First-run language setup
+
+When the language offer is enabled, new learners choose their interface language,
+then one learning language and a translation language. Dutch is suggested;
+a learner can select a different catalog language. The interface and translation
+choices begin with the browser's system language when supported, otherwise English. The
+final choice asks whether to start the guide. Completing setup records only the
+chosen learning language, its translation language and the guide choice together.
+A failed save can be retried. Other languages can be added in Settings later.
+Existing accounts and their paused languages are not rewritten. The existing
+introduction continues after the language steps; the separate language help remains available.
+
+Restarting the introduction from Settings opens the same setup with the learner's
+saved choices. Keeping an already active language preserves the implicit catalog
+when present. Saving a different learning language retains existing active and
+paused languages. The revision-checked save rejects concurrent material changes;
+the learner can retry. Cancel leaves the saved preferences unchanged. Existing clients that
+submit multiple languages through the older initial-choice RPC must update before
+using this contract; deployment must account for already-open tabs. The operator's
+language-offer switch still controls whether the setup is shown at registration.

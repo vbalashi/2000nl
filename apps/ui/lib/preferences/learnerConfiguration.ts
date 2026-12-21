@@ -61,9 +61,11 @@ export function useLearnerConfiguration(userId: string) {
     };
   }, [userId]);
 
-  const confirmLanguages = async (codes: string[], addedCodes: string[] = []) => {
+  const confirmLanguages = async (codes: string[], addedCodes: string[] = [], setup?: { translation: string; startTour: boolean }) => {
     const { data, error } = await withPreferenceDeadline(signal => {
-      const request = addedCodes.length
+      const request = setup
+        ? supabase.rpc("complete_initial_language_setup_v1", { p_language: codes[0], p_added: addedCodes.includes(codes[0]), p_translation: setup.translation, p_start_tour: setup.startTour })
+        : addedCodes.length
         ? supabase.rpc("choose_initial_learning_languages_v2", { p_languages: codes, p_added_languages: addedCodes })
         : supabase.rpc("choose_initial_learning_languages_v1", { p_languages: codes });
       return request.abortSignal(signal);

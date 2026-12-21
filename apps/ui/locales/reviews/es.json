@@ -2440,5 +2440,10 @@
   "features.trainingCollections.cover.time": {"source":"about {minutes} min","translationHash":"2ccea6db062733d6e4ea3f007429a7c02e3338932b81cd5688be237fa5c5707a"},
   "features.wordProgress.map.illustrationChanges": {"source":"Resized and re-encoded","translationHash":"50425323f26666b2d5b7b8a067d7c814735810f05482aee9b50ccca5569d82fa"},
   "features.wordProgress.map.illustrationAuthor": {"source":"Word Atlas contributors（词光）","translationHash":"c2d8f08bcfc438d038d4f850586133da30c5a7c86b23224f46302f5a559828ca"},
-  "features.wordProgress.map.illustrationLicense": {"source":"CC BY 4.0","translationHash":"c46701fbec1318d7fce249ac24b8cbf1fb6a1b17225e75bd9e71020fcad2e0bd"}
+  "features.wordProgress.map.illustrationLicense": {"source":"CC BY 4.0","translationHash":"c46701fbec1318d7fce249ac24b8cbf1fb6a1b17225e75bd9e71020fcad2e0bd"},
+"ui.learningLanguageWelcome.singleTitle": {"source":"Which language do you want to learn?","translationHash":"b4d0322662dbcc30164270b89053a4715986e2a72fd0f28ec7d6d6eca8f7b73c"},
+  "ui.learningLanguageWelcome.offerTitle": {"source":"Would you like help getting started?","translationHash":"5c4e8c74fa893df64f39e81e7751d135b3c981cbcd5586d3fa441c168873abe5"},
+  "ui.learningLanguageWelcome.offerBody": {"source":"We can show you around and help you start your first training.","translationHash":"afaf1aa6b35e2f4b09e7a82d02f7eff93100162e469ff04c9976f8515a4a3995"},
+  "ui.learningLanguageWelcome.offerYes": {"source":"Yes, show me","translationHash":"d80f1df0b8e3e86b551308aa01a657f30c8b439621b920d758420596b64d6ecc"},
+  "ui.learningLanguageWelcome.offerNo": {"source":"I’ll explore on my own","translationHash":"8a4ae9c117aae607c380a1168239fe324457e40b4d82744d8675ac3d5a569bad"}
 }

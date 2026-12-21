@@ -24,6 +24,17 @@ export function addMaterialLanguage(
       : [...languages, { code, paused: false }],
   };
 }
+/** Preserve an already active language, including the implicit catalog on replay. */
+export function selectMaterialLanguageForRestart(
+  document: MaterialPreferences,
+  catalog: AvailableLearningLanguage[],
+  code: string,
+): MaterialPreferences {
+  const alreadyActive = document.learningLanguages.length
+    ? document.learningLanguages.some((item) => item.code === code && !item.paused)
+    : catalog.some((item) => item.code === code);
+  return alreadyActive ? document : addMaterialLanguage(document, catalog, code);
+}
 export function toggleMaterialLanguage(
   document: MaterialPreferences,
   catalog: AvailableLearningLanguage[],

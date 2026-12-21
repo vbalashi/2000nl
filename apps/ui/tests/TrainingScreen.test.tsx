@@ -692,13 +692,16 @@ vi.mock("@/lib/supabaseClient", () => ({
           };
         } };
       }
+      if (name === "save_onboarding_preferences_v1") {
+        return { abortSignal: async () => ({ data: (args as {p_language?: string}).p_language ?? "en", error: null }) };
+      }
       if (name === "read_learner_configuration_v1") {
         return { abortSignal: async () => ({
           data: { trainingQuestionReminder: false, learningLanguageChoices: learnerConfigFixture.choices },
           error: null,
         }) };
       }
-      if (name === "choose_initial_learning_languages_v1") {
+      if (name === "choose_initial_learning_languages_v1" || name === "complete_initial_language_setup_v1") {
         return { abortSignal: async () => {
           learnerConfigFixture.confirm(args);
           learnerConfigFixture.choices = null;
@@ -5021,52 +5024,27 @@ test('onboarding resume waits for the real screen navigation guard to clear', as
   } finally { release(); mockV2AcceptanceGate = null; }
 });
 
-test.each([
-  { code: "nl", destination: "settings", welcomeAction: "Continue" },
-  { code: "en", destination: "library", welcomeAction: "Library" },
-])("first sign-in saves $code, welcomes the learner and takes them to $destination", async ({ code, destination, welcomeAction }) => {
+test.each(["nl", "en"])("first sign-in saves only the selected %s language", async code => {
   learnerConfigFixture.choices = [{ code: "nl", paused: false }, { code: "en", paused: true }];
-  const dutchCatalog = defaultAvailableLearningLanguages.filter(item => item.code === "nl");
-  fetchAvailableLearningLanguages.mockResolvedValue(dutchCatalog);
-  let failRefresh: ((error: Error) => void) | undefined;
-  let holdRefresh = code === "nl";
-  vi.mocked(fetchMaterialLanguages).mockImplementation(() => {
-    if (holdRefresh && learnerConfigFixture.choices === null) {
-      return new Promise((_, reject) => { failRefresh = reject; });
-    }
-    return Promise.resolve(dutchCatalog);
-  });
-  const onRequestDestination = vi.fn();
-  render(<ProductionTrainingScreen user={user} destination="training" onRequestDestination={onRequestDestination}
+  render(<ProductionTrainingScreen user={user} destination="training" onRequestDestination={vi.fn()}
     trainingTodaySetupEnabled={false} startupSnapshot={{
       ...defaultStartupSnapshot,
       preferences: { ...defaultStartupSnapshot.preferences, preferences: { onboardingLanguage: "en", onboardingCompleted: false } },
     }} />);
-  const welcome = within(await screen.findByRole("dialog", { name: "Which languages do you want to learn?" }, { timeout: 5000 }));
-  expect(welcome.getByRole("checkbox", { name: "Dutch" })).toBeChecked();
+  const welcome = within(await screen.findByRole("dialog", { name: "Choose your interface language" }, { timeout: 5000 }));
+  await waitFor(() => expect(welcome.getByRole("button", {name:"Next"})).toBeEnabled());
+  fireEvent.click(welcome.getByRole("button", {name:"Next"}));
+  const language = within(await screen.findByRole("dialog",{name:"Which language do you want to learn?"}));
   if (code === "en") {
-    fireEvent.click(welcome.getByRole("checkbox", { name: "English" }));
+    fireEvent.click(language.getByRole("button",{name:"Dutch"}));
+    const search=await screen.findByRole("textbox",{name:"Search languages"},{timeout:10000});
+    fireEvent.change(search,{target:{value:"English"}});
+    fireEvent.click(await screen.findByRole("button",{name:/^English(?: English)? en$/i},{timeout:10000}));
   }
-  fireEvent.click(welcome.getByRole("button", { name: "Continue" }));
-  await waitFor(() => expect(learnerConfigFixture.confirm).toHaveBeenCalledWith({ p_languages: code === "en" ? ["en", "nl"] : [code] }));
-  const introduction = await screen.findByRole("dialog", { name: "Welcome to 2000NL!" });
-  expect(onRequestDestination).not.toHaveBeenCalledWith(destination);
-  if (holdRefresh) {
-    const next = within(introduction).getByRole("button", { name: "Continue" });
-    expect(next).toBeDisabled();
-    fireEvent.click(next);
-    await act(async () => { failRefresh!(new Error("offline")); });
-    expect(onRequestDestination).not.toHaveBeenCalledWith("library");
-    holdRefresh = false;
-    fireEvent.click(within(introduction).getByRole("button", { name: "Retry" }));
-    await waitFor(() => expect(within(introduction).getByRole("button", { name: "Continue" })).toBeEnabled());
-  }
-  if (welcomeAction === "Library") {
-    expect(within(introduction).getByRole("button", { name: "Learning languages" })).toBeVisible();
-  }
-  fireEvent.click(within(introduction).getByRole("button", { name: new RegExp(`^${welcomeAction}$`) }));
-  await waitFor(() => expect(onRequestDestination).toHaveBeenCalledWith(destination));
-  expect(screen.queryByRole("dialog", { name: "Which languages do you want to learn?" })).toBeNull();
+  fireEvent.click(language.getByRole("button",{name:"Next"}));
+  fireEvent.click(within(screen.getByRole("dialog",{name:"Choose your translation language"})).getByRole("button",{name:"Next"}));
+  fireEvent.click(within(screen.getByRole("dialog",{name:"Would you like help getting started?"})).getByRole("button",{name:"I’ll explore on my own"}));
+  await waitFor(() => expect(learnerConfigFixture.confirm).toHaveBeenCalledWith({p_language:code,p_added:false,p_translation:"en",p_start_tour:false}));
 });
 
 test.each(["restored first", "snapshot pending", "restored card pending"] as const)(

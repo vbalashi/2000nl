@@ -1322,7 +1322,12 @@
       "addLanguage": "Ajouter une autre langue",
       "changeStart": "Modifier",
       "startWith": "Par laquelle souhaitez-vous commencer ?",
-      "settingsHint": "Vous pourrez ajouter d’autres langues dans Paramètres → Langues."
+      "settingsHint": "Vous pourrez ajouter d’autres langues dans Paramètres → Langues.",
+      "singleTitle": "Quelle langue souhaitez-vous apprendre ?",
+      "offerTitle": "Voulez-vous de l’aide pour commencer ?",
+      "offerBody": "Nous vous présenterons l’application et vous aiderons à commencer votre premier entraînement.",
+      "offerYes": "Oui, montrez-moi",
+      "offerNo": "Je découvre seul"
     },
     "supportFeedback": {
       "title": "Commentaires",

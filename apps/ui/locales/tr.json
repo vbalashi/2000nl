@@ -1322,7 +1322,12 @@
       "addLanguage": "Başka bir dil ekle",
       "changeStart": "Değiştir",
       "startWith": "Hangi dille başlayalım?",
-      "settingsHint": "Daha sonra Ayarlar → Diller bölümünden başka diller ekleyebilirsiniz."
+      "settingsHint": "Daha sonra Ayarlar → Diller bölümünden başka diller ekleyebilirsiniz.",
+      "singleTitle": "Hangi dili öğrenmek istiyorsun?",
+      "offerTitle": "Başlamak için yardım ister misin?",
+      "offerBody": "Uygulamayı tanıtıp ilk alıştırmana başlamana yardımcı olacağız.",
+      "offerYes": "Evet, göster",
+      "offerNo": "Kendim keşfedeceğim"
     },
     "supportFeedback": {
       "title": "Geri bildirim",

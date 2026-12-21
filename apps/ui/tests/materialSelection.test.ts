@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
   addMaterialLanguage,
+  selectMaterialLanguageForRestart,
   materialLearningLanguages,
   moveMaterialLanguageUp,
   toggleMaterialLanguage,
@@ -53,4 +54,18 @@ test("dictionary editing preserves language configuration and uses dictionary id
   expect(next.disabledDictionaryIds).toEqual(["a"]);
   expect(toggleMaterialDictionary(next, "a")).toEqual(doc);
   expect(doc.disabledDictionaryIds).toEqual([]);
+});
+
+
+test("restarting with an already active language preserves implicit or explicit preferences", () => {
+  const implicit = emptyMaterialPreferences().document;
+  expect(selectMaterialLanguageForRestart(implicit, catalog, "nl")).toEqual(implicit);
+  expect(selectMaterialLanguageForRestart(implicit, catalog, "de").learningLanguages).toEqual([
+    {code:"nl",paused:false},{code:"de",paused:false},
+  ]);
+  const explicit = { ...implicit, learningLanguages: [{code:"nl",paused:false},{code:"en",paused:true}] };
+  expect(selectMaterialLanguageForRestart(explicit, catalog, "nl")).toEqual(explicit);
+  expect(selectMaterialLanguageForRestart(explicit, catalog, "en").learningLanguages).toEqual([
+    {code:"nl",paused:false},{code:"en",paused:false},
+  ]);
 });
