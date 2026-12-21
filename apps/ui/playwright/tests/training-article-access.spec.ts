@@ -2,7 +2,7 @@ import {expect, test} from '@playwright/test';
 import {setupAuthenticatedTrainingAttributionPage} from '../support/trainingAttributionHarness';
 
 for (const width of [412,819]) for (const scheme of ['light','dark'] as const) {
- test(`article action, focus and contrast at ${width}px ${scheme}`, async ({page}) => {
+ test(`article action, focus and contrast at ${width}px ${scheme}`, async ({page,browserName}) => {
   await page.setViewportSize({width,height:900});
   await page.emulateMedia({colorScheme:scheme,reducedMotion:'reduce'});
   await setupAuthenticatedTrainingAttributionPage(page,0,{visualProfile:'answer',settingsOverrides:{theme_preference:'system',preferences:{onboardingCompleted:true,onboardingLanguage:'en'}}});
@@ -36,7 +36,7 @@ for (const width of [412,819]) for (const scheme of ['light','dark'] as const) {
   expect(appearance.height).toBeGreaterThanOrEqual(48);
   expect(appearance.border).toBe('0px');
   await stage.focus();
-  for (let i=0;i<20 && !await article.evaluate(el=>el===document.activeElement);i++) await page.keyboard.press('Tab');
+  for (let i=0;i<20 && !await article.evaluate(el=>el===document.activeElement);i++) await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
   await expect(article).toBeFocused();
   await expect(article).toHaveCSS('outline-style','solid');
   await page.keyboard.press('Enter');

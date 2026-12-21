@@ -6,3 +6,6 @@
  .pair[data-motion=enabled] > div { transition:opacity 180ms ease, transform 230ms cubic-bezier(.22,1,.36,1), visibility 0s linear 230ms; }
  .pair[data-motion=enabled] > [data-active=true] { transition:opacity 180ms ease, transform 230ms cubic-bezier(.22,1,.36,1), visibility 0s; }
 }
+/* Fitting reads each trial size synchronously. A transition, even the theme's
+   reduced-motion duration, would return an intermediate size on the next read. */
+.pair [data-definition-version] p { transition-property: none; }

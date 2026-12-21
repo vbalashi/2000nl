@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
 import { assertTestFontsReady } from "../utils/assertTestFontsReady";
 
-const longDefinition = "Een lang zitmeubel met een rugleuning voor twee of meer personen. ".repeat(14);
+const longDefinition = "Een lang zitmeubel met een rugleuning voor twee of meer personen. ".repeat(20);
 
 async function start(page: Page) {
   let playbackRequests = 0;
@@ -83,12 +83,17 @@ for (const [width, height, colorScheme] of [
     await expect(down).toBeVisible();
     await clickAtCenter(page, en);
     await expect(en).toHaveAttribute("aria-pressed", "true");
-    if (height > 700) await expect(down).toHaveCount(0);
+    // The pair reserves the taller definition to keep the picture stationary.
+    await expect(down).toBeVisible();
+    expect(await y(reading.locator("figure"))).toBeCloseTo(initialScene, 1);
     await clickAtCenter(page, nl);
     await expect(down).toBeVisible();
 
     const max = await reading.evaluate(node => node.scrollHeight - node.clientHeight);
     expect(max).toBeGreaterThan(180);
+    const sizes = await reading.locator('[data-definition-version] p').evaluateAll(nodes =>
+      nodes.map(p => parseFloat(getComputedStyle(p).fontSize)));
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(Math.max(...sizes) * .85 - .01);
     if (height > 700) {
       await reading.evaluate(node => node.scrollTop = 8);
       await expect(up).toBeVisible();
@@ -137,6 +142,7 @@ for (const [width, height, colorScheme] of [
     await expect(article).toBeFocused();
     await clickAtCenter(page, en);
     await expect(en).toHaveAttribute("aria-pressed", "true");
+    expect(await reading.evaluate(node => node.scrollTop)).toBeCloseTo(max, 0);
     await reading.press("Home");
     await expect(up).toHaveCount(0);
     expect(await y(word)).toBeCloseTo(initialWord, 1);
