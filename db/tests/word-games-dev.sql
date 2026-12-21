@@ -31,7 +31,7 @@ BEGIN
   END LOOP;
   FOREACH rpc IN ARRAY ARRAY['public.word_games_progress_v1()'::regprocedure,
                              'public.word_games_answer_v1(uuid,text,text,text)'::regprocedure] LOOP
-    ASSERT (SELECT prosecdef AND proconfig = ARRAY['search_path=pg_catalog'] FROM pg_proc WHERE oid = rpc);
+    ASSERT (SELECT prosecdef AND proconfig = ARRAY['search_path=pg_catalog, pg_temp'] FROM pg_proc WHERE oid = rpc);
     ASSERT NOT has_function_privilege('anon', rpc, 'EXECUTE');
     ASSERT NOT has_function_privilege('service_role', rpc, 'EXECUTE');
     ASSERT has_function_privilege('authenticated', rpc, 'EXECUTE');
