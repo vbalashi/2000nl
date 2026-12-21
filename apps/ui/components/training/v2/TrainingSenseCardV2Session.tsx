@@ -863,7 +863,7 @@ export function TrainingSenseCardV2Session({
     <TrainingSessionSurface
       phase={gradeDeliveryStalled ? "failure" : showSlowTransition && sessionState === "ready"
         ? "loading" : resolveTrainingSessionLayoutPhase(sessionState)}
-      animateContentArrival
+      animateContentArrival={interactionPreferences.animation}
       chrome={sessionChrome}
       footer={sessionFooter}
       notice={sessionNotice}
