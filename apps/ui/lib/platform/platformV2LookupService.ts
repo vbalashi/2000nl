@@ -615,17 +615,23 @@ export async function performPlatformV2Lookup(
     );
 
     const projection = projectPlatformLookupV2({ query: responseQuery, request: responseRequest, entries: projectionEntries, page });
+    // Article readers return only meanings the viewer is authorized to read.
+    // A training permit, in contrast, authorizes the current entry alone.
+    const articleScenes = request.intent === "dictionary-lookup" && (request.entryId || batch);
+    const trainingScene = request.intent === "training-review" && request.entryId;
     const scenes = context.kind === "authenticated" && context.auth.principal.authKind === "first_party" &&
-      request.intent === "training-review" && request.entryId
+      (articleScenes || trainingScene)
       ? await readTrainingScenes()
       : null;
     if (scenes) {
-      const source = entries.find(entry => entry.id === request.entryId);
-      const scene = source && sceneBinding(source, scenes);
-      if (scene) {
-        for (const group of projection.groups) {
-          const item = group.entries.find(entry => entry.kind === "sense-card" && entry.entryId === request.entryId);
-          if (item?.kind === "sense-card" && !item.referenceOnly) item.illustration = scene;
+      const sourceById = new Map(entries.map(entry => [entry.id, entry]));
+      for (const group of projection.groups) {
+        for (const item of group.entries) {
+          if (item.kind !== "sense-card" || item.referenceOnly ||
+              (trainingScene && item.entryId !== request.entryId)) continue;
+          const source = sourceById.get(item.entryId);
+          const scene = source && sceneBinding(source, scenes);
+          if (scene) item.illustration = scene;
         }
       }
     }
