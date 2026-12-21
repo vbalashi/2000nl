@@ -149,3 +149,4 @@
 \i db/migrations/442_source_entry_retirement.sql
 \i db/migrations/443_word_progress.sql
 \i db/migrations/444_word_games.sql
+\i db/migrations/445_game_library_index.sql

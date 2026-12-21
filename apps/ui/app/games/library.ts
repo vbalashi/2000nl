@@ -46,9 +46,16 @@ export async function loadGameLibrary(
     } while (cursor);
   }
   if (request.kind === "words") {
-    const response = await fetch("/games/words", {
+    const readWords = async () => fetch("/games/words", {
       headers: await authenticatedJsonHeaders(userId), cache: "no-store", signal,
     });
+    let response = await readWords();
+    if (response.status === 503 && !signal.aborted) {
+      // Retry once after a transient database timeout, checking the account again.
+      await new Promise(resolve => setTimeout(resolve, 500));
+      signal.throwIfAborted();
+      response = await readWords();
+    }
     if (!response.ok) throw new Error("Game Library unavailable");
     const rows: GameLibrary["words"] = await response.json();
     return { words: rows.map(row => ({ ...row, collectionEntries: {} })), collections: [] };
