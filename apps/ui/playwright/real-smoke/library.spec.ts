@@ -26,15 +26,14 @@ test('collection persists through real browser, API and database', async ({ page
   const translationStep = page.getByRole('dialog', { name: 'Choose your translation language' });
   await translationStep.getByRole('button', { name: 'Next', exact: true }).click();
   const offer = page.getByRole('dialog', { name: 'Would you like help getting started?' });
+  // The disposable catalog has no guaranteed starter. Finish setup and explore the Library directly.
   const setup = page.waitForResponse(response => new URL(response.url()).pathname === '/rest/v1/rpc/complete_initial_language_setup_v1');
-  await offer.getByRole('button', { name: 'Yes, show me', exact: true }).click();
+  await offer.getByRole('button', { name: 'I’ll explore on my own', exact: true }).click();
   const saved = await setup;
   expect(saved.ok()).toBeTruthy();
-  expect(saved.request().postDataJSON()).toMatchObject({ p_language: 'nl', p_added: false, p_start_tour: true });
+  expect(saved.request().postDataJSON()).toMatchObject({ p_language: 'nl', p_added: false, p_start_tour: false });
+  expect(await saved.json()).toBe('saved');
   await expect(offer).toBeHidden();
-  const pause = page.getByRole('button', { name: 'Pause tour' });
-  await expect(pause).toBeVisible({ timeout: 30_000 });
-  await pause.click();
   await page.getByRole('button', { name: 'Library', exact: true }).click();
   const nav = page.getByRole('navigation', { name: 'Library' });
   const org = organizationCopy('en'), ui = getUiMessages('en');
@@ -80,8 +79,9 @@ test('collection persists through real browser, API and database', async ({ page
   await expect(card(entryId)).toHaveAttribute('data-current-collection', 'included');
   const sql = `SELECT count(*) FILTER (WHERE i.word_id='${entryId}'), count(*) FROM public.user_word_list_items i JOIN public.user_word_lists l ON l.id=i.list_id WHERE l.id='${listId}' AND l.user_id='${qa.id}';
   SELECT training_translation_swipe_enabled, training_audio_swipe_enabled, material_preferences_revision > 0,
-    material_preferences->'learningLanguages' = '[{"code":"nl","paused":false},{"code":"en","paused":true}]'::jsonb
+    material_preferences->'learningLanguages' = '[{"code":"nl","paused":false}]'::jsonb,
+    preferences @> '{"onboardingCompleted":true,"onboardingInitialLanguagesChosen":false}'::jsonb
     FROM public.user_settings WHERE user_id='${qa.id}'`;
   const count = execFileSync('docker', ['exec', '-e', 'PGPASSWORD=postgres', dbId, 'psql', '-X', '-At', '-v', 'ON_ERROR_STOP=1', '-h', '127.0.0.1', '-p', '5432', '-U', 'postgres', '-d', 'postgres', '-c', sql], { env: { PATH: process.env.PATH, NODE_ENV: 'test', DOCKER_HOST: process.env.DOCKER_HOST, DOCKER_CONFIG: process.env.DOCKER_CONFIG }, encoding: 'utf8' }).trim();
-  expect(count.split('\n')).toEqual(['1|1', 't|t|t|t']);
+  expect(count.split('\n')).toEqual(['1|1', 't|t|t|t|t']);
 });
