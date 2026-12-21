@@ -1,0 +1,23 @@
+{
+  "exit": "Leave round",
+  "leave": "Leave",
+  "confirmExit": "Leave this round?",
+  "discard": "Your unchecked answer won’t be saved.",
+  "stay": "Stay",
+  "tasks": {
+    "article": "Choose the article de or het",
+    "article_diminutive": "Choose the article for the diminutive",
+    "synonym": "Replace the highlighted word with a synonym",
+    "antonym": "Replace the highlighted word with an antonym",
+    "past_singular": "Put {word} in the simple past (singular)",
+    "past_plural": "Put {word} in the simple past (plural)",
+    "past_participle": "Form the past participle of {word}",
+    "plural": "Form the plural of {word}",
+    "diminutive": "Form the diminutive of {word}",
+    "comparative": "Form the comparative of {word}",
+    "superlative": "Form the superlative without the -e ending",
+    "present_wij": "Use {word} with wij in the present tense",
+    "present_hij": "Use {word} with the new subject in the present tense",
+    "present_ik": "Use {word} with ik in the present tense"
+  }
+}

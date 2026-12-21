@@ -142,6 +142,8 @@ import { GlobalAssistantPanel } from "./wordlist/GlobalAssistantPanel";
 import { AssistantShortcutContext } from "@/components/navigation/AssistantShortcutContext";
 import { AssistantLauncherContext } from "@/components/navigation/AppUtilityNav";
 import { appDestinationLabel } from "@/components/navigation/AppDestinationNav";
+import { WordGamesContext } from "@/components/navigation/WordGamesContext";
+import { useWordGames } from "@/components/navigation/useWordGames";
 import { AppFrame } from "@/components/navigation/AppFrame";
 import { DevDatabaseWarning } from "@/components/DevDatabaseWarning";
 import { hasEditorialCollections } from "@/components/library/catalog/model";
@@ -227,6 +229,10 @@ export function TrainingScreen(props: Props) {
   );
 }
 
+// Include the game styles in the initial CSS graph, even on a resumed session.
+// The development-only branch is eliminated from production builds.
+const GameHost = React.lazy(() => import("@/app/games/host"));
+
 function TrainingScreenContent({
   invitationCode,
   onInvitationConsumed,
@@ -265,9 +271,6 @@ function TrainingScreenContent({
   const settingsActive = destination === "settings" || billingDestination;
   const historyBackgroundRef = useRef<AppDestination>(destination === "history" ? "training" : destination);
   if (destination !== "history") historyBackgroundRef.current = destination;
-  const visibleDestination = destination === "history"
-    ? historyBackgroundRef.current : destination;
-
   const previousDestinationRef = useRef(destination);
   const returnedToTraining =
     destination === "training" && previousDestinationRef.current !== "training";
@@ -455,6 +458,11 @@ function TrainingScreenContent({
     status: "saving" | "welcoming";
   }>();
   const currentTrainingLanguage = runSelection?.languageCode ?? setupTrainingLanguage;
+  const games = useWordGames(user.id, destination, onRequestDestination, currentTrainingLanguage === "nl");
+  const gamesActive = games.active;
+  const visibleDestination = gamesActive ? "games" : destination === "history"
+    ? historyBackgroundRef.current : destination;
+
   const [trainingLanguageOptions, setTrainingLanguageOptions] = useState(
     DEFAULT_LANGUAGE_OPTIONS,
   );
@@ -1050,7 +1058,7 @@ function TrainingScreenContent({
     onSessionCardAccepted: recordSessionCardAccepted,
   });
   const [presentationResetKey, setPresentationResetKey] = useState(0);
-  const navigationBlocked = actionLoading || platformProgressActionPending;
+  const navigationBlocked = actionLoading || platformProgressActionPending || games.pending;
   const currentPresentationIdentity =
     currentWord && currentPresentationId
       ? `${currentPresentationId}:${currentWord.id}:${currentMode}`
@@ -1416,7 +1424,7 @@ function TrainingScreenContent({
 
   // Cards own reveal and grading. These shortcuts act on the training surface.
   useEffect(() => {
-    if (destination !== "training" || navigationBlocked || navigationGuardBlocked || assistantOpen || detailsOpen || showHotkeys) return;
+    if (gamesActive || destination !== "training" || navigationBlocked || navigationGuardBlocked || assistantOpen || detailsOpen || showHotkeys) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (ignoreTrainingKey(event)) return;
       const key = readTrainingKey(event);
@@ -1436,7 +1444,7 @@ function TrainingScreenContent({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [assistantOpen, destination, detailsOpen, handleShowCurrentWordDetails, navigationBlocked, navigationGuardBlocked, openHotkeys, openSearch, shortcutBindings, showHotkeys]);
+  }, [gamesActive, assistantOpen, destination, detailsOpen, handleShowCurrentWordDetails, navigationBlocked, navigationGuardBlocked, openHotkeys, openSearch, shortcutBindings, showHotkeys]);
 
   const openAppSettings = useCallback(() => {
     if (!navigationBlocked) {
@@ -2403,7 +2411,7 @@ function TrainingScreenContent({
         ? { kind: "status", message: nextCardOverrideNotice }
         : null;
   const appRelease = useAppRelease(user.id, navigationBlocked || (hasResumableSession && v2SessionLayoutVisible) || trainingPilot.status === "preparing", onboardingLang);
-  const studyTimeEnabled = destination === "training" && !assistantOpen && !detailsOpen && !showHotkeys && !showLanguageSelection && !navigationBlocked && !loadingWord && !sessionAuthorityChecking;
+  const studyTimeEnabled = !gamesActive && destination === "training" && !assistantOpen && !detailsOpen && !showHotkeys && !showLanguageSelection && !navigationBlocked && !loadingWord && !sessionAuthorityChecking;
   const [premiumEntry, setPremiumEntry] = useState<"checking" | "onboarding" | "settings" | "assistant" | "dictation" | "personalMeanings" | "training" | null>(null);
   const sawOnboardingOffer = useRef(false);
   const premiumOpener = useRef<HTMLElement | null>(null);
@@ -2572,6 +2580,7 @@ function TrainingScreenContent({
       },
     }}>
     <TrainingGradeDeliveryNotice key={user.id} userId={user.id} language={onboardingLang} />
+    <WordGamesContext.Provider value={games.access}>
     <AppFrame
       assistantOpen={assistantOpen}
       trainingAssistant={destination === "training" && Boolean(sessionChrome || specializedSessionId)}
@@ -2649,14 +2658,27 @@ function TrainingScreenContent({
       activeDestination={destination}
       interfaceLanguage={onboardingLang}
       themePreference={themePreference}
-      settingsActive={settingsActive}
+      settingsActive={!gamesActive && settingsActive}
       blockedByOverlay={premiumOpen}
       navigationDisabled={navigationBlocked}
-      immersive={visibleDestination === "training" && v2SessionLayoutVisible}
-      onNavigate={words.navigate}
+      utilitiesDisabled={games.pending}
+      immersive={gamesActive ? games.playing : visibleDestination === "training" && v2SessionLayoutVisible}
+      onNavigate={gamesActive ? games.go : words.navigate}
+
       onCycleTheme={cycleThemePreference}
-      onOpenSettings={openAppSettings}
+      onOpenSettings={gamesActive ? () => games.go("settings") : openAppSettings}
     >
+      {gamesActive && <React.Suspense fallback={null}><GameHost
+        key={user.id + ":" + games.visit}
+        userId={user.id}
+        onPendingChange={games.setPending}
+        language={onboardingLang === "ru" ? "ru" : "en"}
+        source={games.source}
+        returnTo={games.source ? "library" : undefined}
+        onClose={games.close}
+        onPlayingChange={games.setPlaying}
+        onOpenLibrary={() => games.go("library")}
+      /></React.Suspense>}
       <div
         data-colour-mode={"app"}
         tabIndex={-1}
@@ -2994,7 +3016,7 @@ function TrainingScreenContent({
       />
       <TrainingHistoryDestination
         onOpenMeaning={item=>{setHistoryMeaningIntent({ownerId:user.id,key:crypto.randomUUID(),entryId:item.entryId,headword:item.headword,contentLanguageCode:item.contentLanguageCode ?? currentTrainingLanguage});onRequestDestination("library");}}
-        open={destination === TRAINING_HISTORY_DESTINATION}
+        open={!gamesActive && destination === TRAINING_HISTORY_DESTINATION}
         userId={user.id}
         interfaceLanguage={onboardingLang}
         onReturnToTraining={
@@ -3011,7 +3033,7 @@ function TrainingScreenContent({
         }}
         onboarding={{title:tourCopy[onboardingLang].tourName,content:<OnboardingSettings collections={process.env.NEXT_PUBLIC_COLLECTION_ORGANIZATION_ENABLED==='true'} sharing={process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED==='true'}/>}}
         onExit={() => onRequestDestination("training")}
-        open={settingsActive}
+        open={!gamesActive && settingsActive}
         interfaceLanguage={onboardingLang}
         themePreference={themePreference}
         secondaryTranslationLanguage={secondaryTranslationLang}
@@ -3036,6 +3058,7 @@ function TrainingScreenContent({
         onSignOut={handleSignOut}
       />
     </AppFrame>
+    </WordGamesContext.Provider>
     </AssistantLauncherContext.Provider>
     </AssistantShortcutContext.Provider>
     {premiumOpen && <PremiumOffer language={onboardingLang} entry={premiumEntry} onDismiss={() => {

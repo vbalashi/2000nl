@@ -427,3 +427,21 @@
 @media (prefers-reduced-motion: reduce) {
   .assistantPane { transition: none; }
 }
+
+/* The optional fourth destination uses the same indicator and tab buttons. */
+.tabBarNav[data-word-games] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+}
+.tabBarNav[data-word-games] button { padding-inline: 1px; }
+@media (max-width: 375px) {
+  .tabBarNav[data-word-games] { grid-template-columns: minmax(0, 1fr) minmax(0, .7fr) repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 701px) and (max-width: 900px) {
+  .header:has(.primaryNav[data-word-games]) {
+    padding-inline: 12px;
+    grid-template-columns: auto 1fr auto;
+    gap: 8px;
+  }
+  .primaryNav[data-word-games] button { padding-inline: 6px; gap: 4px; }
+}

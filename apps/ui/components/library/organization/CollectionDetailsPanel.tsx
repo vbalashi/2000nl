@@ -1,5 +1,6 @@
 "use client";
 import {ActionButton} from '@/components/practice/ui/ActionButton';
+import { CollectionGamesEntry } from "@/components/training/wordlist/LibraryGamesEntry";
 import {normalizeSourceUrl} from "@/lib/collections/details/sourceUrl";
 import {DateField} from "@/components/practice/ui/DateField";
 import {ChoiceSelect} from "./ChoiceSelect";
@@ -71,7 +72,10 @@ export function CollectionDetailsPanel({details,publisher,labelNames,locale,isSh
   {(details.description || !publisher) && <dl className={s.detailFields}><div><dt>{copy.description}</dt><dd>{draft?.key==='description'?editor('description'):<div className={s.fieldValue}><span>{value('description')}</span>{edit('description')}</div>}</dd></div></dl>}
   {details.sourceStatus !== "not-supported" && <section className={s.detailSection}><h3>{copy.source}</h3><dl className={s.detailFields}>{sourceFields.map(key=><div key={key}><dt>{label(key)}{key==='materialTitle'&&<SettingsHelp label={copy.materialTitle} text={copy.materialTitleHelp}/>}</dt><dd>{draft?.key===key?editor(key):<div className={s.fieldValue}><span>{value(key)}</span>{edit(key)}</div>}</dd></div>)}</dl></section>}
   {!publisher && <section className={s.detailSection}><h3>{t.labels}</h3><div className={s.detailLabels}>{labelNames.length?labelNames.map(name=><span key={name}><Folder size={13} aria-hidden="true"/>{name}</span>):<p>{t.noLabels}</p>}</div></section>}
-  <footer className={s.detailActions}>{details.capabilities.canEditLabels&&<ActionButton type="button" onClick={onLabels} disabled={Boolean(draft)}><Tags size={16} aria-hidden="true"/>{t.assign}</ActionButton>}<ActionButton variant="primary" type="button" onClick={onOpen} disabled={Boolean(draft)}><List size={16} aria-hidden="true"/>{t.open}</ActionButton></footer>
+  <footer className={s.detailActions}>{details.capabilities.canEditLabels&&<ActionButton type="button" onClick={onLabels} disabled={Boolean(draft)}><Tags size={16} aria-hidden="true"/>{t.assign}</ActionButton>}
+   {details.persistence === "saved" && <CollectionGamesEntry locale={locale} collection={details} closeDetails={onClose}
+     disabled={Boolean(draft) || saving || details.itemCount === 0}/>}
+   <ActionButton variant="primary" type="button" onClick={onOpen} disabled={Boolean(draft)}><List size={16} aria-hidden="true"/>{t.open}</ActionButton></footer>
  </section>;
 }
 export function CollectionDetailsSurface({name,onClose,children}:{name:string;onClose:()=>void;children:React.ReactNode}){

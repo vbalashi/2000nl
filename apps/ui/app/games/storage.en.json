@@ -1,0 +1,9 @@
+{
+  "loading": "Loading exercises…",
+  "unavailable": "Could not load exercises and progress.",
+  "saveFailed": "Could not save your answer",
+  "offline": "Check your connection and try again. Leaving now may lose unconfirmed answers.",
+  "again": "Try again",
+  "discard": "Leave without saving",
+  "back": "Back to training"
+}

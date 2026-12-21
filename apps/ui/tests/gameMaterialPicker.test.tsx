@@ -1,0 +1,205 @@
+import React, { useState } from "react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { initialMaterial, MaterialPicker, type GameLibrary, type Material } from "@/app/games/picker";
+import { ExercisePicker, PickerGames } from "@/app/games/exercisePicker";
+import { GamesPreview } from "@/app/games/preview";
+import { freshProgress } from "@/app/games/progress";
+import ru from "@/app/games/ru.json";
+import en from "@/app/games/en.json";
+
+const { fetchUserLists, dialog } = vi.hoisted(() => ({ fetchUserLists: vi.fn(), dialog: vi.fn() }));
+vi.mock("@/lib/training/listService", () => ({ fetchUserLists }));
+vi.mock("@/components/training/wordlist/WordsBulkDialog", () => ({
+  WordsBulkDialog: (props: { onDone: (count: number) => void }) => {
+    dialog(props);
+    return <button type="button" onClick={() => props.onDone(1)}>Confirm in Library</button>;
+  },
+}));
+
+const library: GameLibrary = {
+  words: [
+    { id: "sofa", article: "de", word: "bank", translation: "Zitmeubel", entryIds: ["bench"], collectionEntries: { home: ["bench"] } },
+    { id: "finance", article: "de", word: "bank", translation: "Geld", entryIds: ["money"], collectionEntries: {} },
+    { id: "house", article: "het", word: "huis", translation: "Woning", entryIds: ["home", "building"], collectionEntries: { home: ["home"] } },
+  ],
+  collections: [{ id: "home", name: "Дом" }, { id: "other", name: "Другое" }],
+};
+const words: Material = { ...initialMaterial, source: "words" };
+
+function Harness({ initial = initialMaterial, data = library, changed }: {
+  initial?: Material;
+  data?: GameLibrary;
+  changed?: () => void;
+}) {
+  const [material, set] = useState(initial);
+  const [choosing, choose] = useState(!!initial.words.length || !!initial.collections.length);
+  const common = { text: ru, language: "ru" as const, library: data, loading: false, material };
+  if (!choosing) return <MaterialPicker {...common} onChange={set} onNext={() => choose(true)} />;
+  return <ExercisePicker {...common} userId="local" onBack={() => choose(false)}
+    onLibraryChanged={changed} onStart={vi.fn()}
+    options={[{ id: "articles", count: 2 }]} selected={[]} onChange={vi.fn()} roundSize={2} total={2} />;
+}
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+test("collection opens its exercise menu directly and allows changing the collection", () => {
+  render(<Harness/>);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(button("Дом"));
+  expect(screen.getByText("Дом")).toBeVisible();
+  expect(screen.getByText("Артикли de и het")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Добавить в коллекцию" })).toBeNull();
+  fireEvent.click(button("Назад"));
+  fireEvent.click(button("Другое"));
+  expect(screen.getByText("Другое")).toBeVisible();
+  expect(screen.queryByText("Дом")).toBeNull();
+});
+
+test("choosing words keeps the list and footer in place, without duplicating selected items", () => {
+  render(<Harness initial={words}/>);
+  const next = button("Выбрать упражнения");
+  const seat = button(/de bank.*Zitmeubel/);
+  const finance = button(/de bank.*Geld/);
+  expect(next).toBeDisabled();
+  fireEvent.click(seat);
+  expect(seat).toHaveAttribute("aria-pressed", "true");
+  expect(finance).toHaveAttribute("aria-pressed", "false");
+  expect(button("Выбрать упражнения")).toBe(next);
+  expect(next).toBeEnabled();
+  expect(screen.getByText("Слов выбрано · 1")).toBeVisible();
+  expect(screen.queryByText("Добавить в коллекцию")).toBeNull();
+  expect(screen.queryByText("Артикли de и het")).toBeNull();
+  expect(screen.getAllByRole("button", { name: /bank/ })).toHaveLength(2);
+  fireEvent.click(finance);
+  fireEvent.click(next);
+  expect(screen.getByText("Zitmeubel")).toBeVisible();
+  expect(screen.getByText("Geld")).toBeVisible();
+  fireEvent.click(button("Назад"));
+  expect(button(/de bank.*Zitmeubel/)).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(button("Очистить"));
+  expect(button("Выбрать упражнения")).toBeDisabled();
+});
+
+test("a Library launch goes straight to the right meaning and search preserves selection", () => {
+  render(<Harness initial={{ ...words, words: ["sofa"] }}/>);
+  expect(screen.getByText("Zitmeubel")).toBeVisible();
+  expect(screen.queryByText("Geld")).toBeNull();
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  fireEvent.click(button("Назад"));
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "WONING" } });
+  expect(screen.queryByText("Zitmeubel")).toBeNull();
+  fireEvent.click(button(/het huis.*Woning/));
+  expect(screen.getByText("Слов выбрано · 2")).toBeTruthy();
+  fireEvent.click(button("Выбрать упражнения"));
+  expect(screen.getByText("de bank, het huis")).toBeVisible();
+});
+
+test("word list rendering is bounded and search also covers later pages", () => {
+  const many = Array.from({ length: 85 }, (_, i) => ({ ...library.words[0], id: String(i), word: "test" + i }));
+  render(<Harness initial={words} data={{ words: many, collections: [] }}/>);
+  expect(screen.getAllByRole("button").length).toBeLessThan(40);
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "test84" } });
+  expect(button(/test84/)).toBeTruthy();
+});
+
+test("only applicable exercise types are selectable, with one or several types", () => {
+  function Kinds() {
+    const [selected, setSelected] = useState<string[]>([]);
+    return <PickerGames text={en} language="en" total={5}
+      options={[{ id: "plural", count: 2 }, { id: "articles", count: 1 }, { id: "synonyms", count: 2 }]}
+      selected={selected} onChange={setSelected}/>;
+  }
+  render(<Kinds/>);
+  expect(screen.queryByText("Verbs")).toBeNull();
+  expect(screen.getByText(/Choose one or more/)).toBeVisible();
+  expect(button(/Mix all exercises 5/)).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(button(/Plurals/));
+  expect(button(/Mix all exercises 5/)).toHaveAttribute("aria-pressed", "false");
+  expect(button(/Plurals/)).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(button(/Synonyms/));
+  expect(button(/Plurals/)).toHaveAttribute("aria-pressed", "true");
+  expect(button(/Synonyms/)).toHaveAttribute("aria-pressed", "true");
+  expect(button(/Synonyms 2/)).toBeEnabled();
+  fireEvent.click(button(/Articles/));
+  expect(button(/Articles/)).toHaveAttribute("aria-pressed", "true");
+  expect(button(/Plurals/)).toHaveAttribute("aria-pressed", "true");
+  expect(button(/Synonyms/)).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(button(/Mix all exercises 5/));
+  expect(button(/Mix all exercises 5/)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the menu explains when different exercises share a question", () => {
+  render(<PickerGames text={ru} language="ru" total={3}
+    options={[{ id: "verbs", count: 3 }, { id: "changes", count: 1 }]} selected={[]} onChange={vi.fn()} />);
+  expect(button(/Всё вперемешку 3/)).toBeVisible();
+  expect(screen.getByText("Одинаковые задания считаются один раз.")).toBeVisible();
+});
+
+test("save is opt-in and delegates the selected IDs to the standard Library confirmation", async () => {
+  const changed = vi.fn();
+  fetchUserLists.mockResolvedValue([]);
+  render(<Harness initial={{ ...words, words: ["sofa"] }} changed={changed}/>);
+  expect(fetchUserLists).not.toHaveBeenCalled();
+  fireEvent.click(button("Добавить в коллекцию"));
+  const confirm = await screen.findByRole("button", { name: "Confirm in Library" });
+  expect(dialog).toHaveBeenLastCalledWith(expect.objectContaining({
+    userId: "local", language: "ru",
+    selection: expect.objectContaining({ groups: ["sofa"], all: false, language: "nl", category: "browse" }),
+  }));
+  expect(changed).not.toHaveBeenCalled();
+  fireEvent.click(confirm);
+  expect(changed).toHaveBeenCalledOnce();
+  expect(screen.getByText("Добавлено значений · 1")).toBeTruthy();
+});
+
+test("materials and exercises share one panel, with separate resumable choices for words and collections", async () => {
+  const item = { id: "q", key: "key", word: "bank", skill: "article", task: "Article",
+    prompt: "___ bank", answers: ["de"], explain: "de bank" };
+  const pack = { id: "p", title: "Test", description: "", items: [item.id] };
+  const content = {
+    items: { q: item, other: { ...item, id: "other", key: "plural", skill: "plural" } },
+    bindings: { q: { entryId: "bench" }, other: { entryId: "bench" } },
+    packs: { articles: [pack], plural: [{ ...pack, id: "p2", items: ["other"] }] },
+  };
+  render(<GamesPreview userId="local" library={library} content={content} text={ru}
+    progress={freshProgress()} onAnswer={vi.fn()} language="ru" />);
+  const open = (label: string) => {
+    fireEvent.click(button(label));
+    return screen.getByRole("dialog");
+  };
+  const close = async () => {
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /Закрыть/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  };
+  const wordsPanel = open("Отдельные слова");
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "bank" } });
+  fireEvent.click(button(/de bank.*Zitmeubel/));
+  fireEvent.click(button("Выбрать упражнения"));
+  expect(screen.getByRole("dialog")).toBe(wordsPanel);
+  expect(wordsPanel).toHaveAccessibleName("Что потренировать?");
+  fireEvent.click(within(wordsPanel).getByRole("button", { name: /Артикли/ }));
+  fireEvent.click(button("Назад"));
+  expect(screen.getByRole("dialog")).toBe(wordsPanel);
+  expect(screen.getByRole("searchbox")).toHaveValue("bank");
+  expect(button(/de bank.*Zitmeubel/)).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(button(/de bank.*Geld/));
+  fireEvent.click(button("Выбрать упражнения"));
+  expect(within(wordsPanel).getByRole("button", { name: /Артикли/ })).toHaveAttribute("aria-pressed", "true");
+  await close();
+
+  const collections = open("Коллекция");
+  fireEvent.click(button("Дом"));
+  expect(screen.getByRole("dialog")).toBe(collections);
+  fireEvent.click(within(collections).getByRole("button", { name: /Множественное/ }));
+  fireEvent.click(button("Назад"));
+  expect(button("Дом")).toHaveAttribute("aria-current", "true");
+  fireEvent.click(button("Дом"));
+  expect(within(collections).getByRole("button", { name: /Множественное/ })).toHaveAttribute("aria-pressed", "true");
+  await close();
+
+  const resumed = open("Отдельные слова");
+  expect(within(resumed).getByRole("button", { name: /Артикли/ })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(button("Назад"));
+  expect(screen.getByRole("searchbox")).toHaveValue("bank");
+});

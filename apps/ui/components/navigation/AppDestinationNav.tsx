@@ -2,14 +2,19 @@
 import { getWordMapCopy } from "@/components/words/copy";
 
 import React, { useLayoutEffect, useRef, useState } from "react";
-import { ChartNoAxesColumn, Library, Play } from "lucide-react";
+import { ChartNoAxesColumn, Gamepad2, Library, Play } from "lucide-react";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { getUiMessages } from "@/lib/uiMessages";
 import type {
   AppDestination,
   PrimaryNavigationDestination,
 } from "./appDestination";
+import { WordGamesContext } from "./WordGamesContext";
+import ru from "@/app/games/entry.ru.json";
+import en from "@/app/games/entry.en.json";
 import styles from "./AppFrame.module.css";
+
+type NavItem = PrimaryNavigationDestination | "games";
 
 export function appDestinationLabel(
   interfaceLanguage: OnboardingLanguage,
@@ -24,10 +29,11 @@ export function appDestinationLabel(
 function DestinationIcon({
   destination,
 }: {
-  destination: PrimaryNavigationDestination;
+  destination: NavItem;
 }) {
   const iconProps = { "aria-hidden": true } as const;
   if (destination === "training") return <Play {...iconProps} />;
+  if (destination === "games") return <Gamepad2 {...iconProps} />;
   if (destination === "library") return <Library {...iconProps} />;
   return <ChartNoAxesColumn {...iconProps} />;
 }
@@ -47,11 +53,12 @@ export function AppDestinationNav({
   variant = "bar",
   onNavigate,
 }: Props) {
-  const destinations: PrimaryNavigationDestination[] = [
-    "training",
-    "library",
-    "statistics",
-  ];
+  const games = React.useContext(WordGamesContext);
+  const showGames = !!games;
+  const destinations: NavItem[] = showGames
+    ? ["training", "games", "library", "statistics"]
+    : ["training", "library", "statistics"];
+  const current = showGames && games.active ? "games" : active;
   const navRef = useRef<HTMLElement>(null);
   const [indicator, setIndicator] = useState<{
     x: number;
@@ -83,10 +90,11 @@ export function AppDestinationNav({
     for (const button of nav.querySelectorAll("button"))
       observer.observe(button);
     return () => observer.disconnect();
-  }, [active, interfaceLanguage, variant]);
+  }, [current, showGames, interfaceLanguage, variant]);
   return (
     <nav
       ref={navRef}
+      data-word-games={showGames || undefined}
       lang={interfaceLanguage}
       aria-label={getUiMessages(interfaceLanguage).navigation.primary}
       className={variant === "tabs" ? styles.tabBarNav : styles.primaryNav}
@@ -109,11 +117,11 @@ export function AppDestinationNav({
           data-onboarding={`nav-${destination}`}
           type="button"
           disabled={disabled}
-          aria-current={active === destination ? "page" : undefined}
-          onClick={() => onNavigate(destination)}
+          aria-current={current === destination ? "page" : undefined}
+          onClick={() => destination === "games" ? games?.onOpen() : onNavigate(destination)}
         >
           <DestinationIcon destination={destination} />
-          {appDestinationLabel(interfaceLanguage, destination)}
+          {destination === "games" ? (interfaceLanguage === "ru" ? ru : en).nav : appDestinationLabel(interfaceLanguage, destination)}
         </button>
       ))}
     </nav>
