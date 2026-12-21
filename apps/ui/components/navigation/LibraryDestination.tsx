@@ -228,9 +228,10 @@ function LibraryDestinationSession({
     setDestination("words");
   }, [language]);
   // Keep the search, filters and scroll position across trips to Words.
+  const previewUserId = open && destination === "editorial" ? userId : undefined;
   const catalog = useMemo(() => catalogVisited && editorialEnabled && (
-    <EditorialCatalog canPracticeFeatured={canPracticeFeatured} onPracticeFeatured={onPracticeFeatured} lists={lists} language={language} locale={interfaceLanguage} onOpen={openEditorial}/>
-  ), [catalogVisited, editorialEnabled, lists, language, interfaceLanguage, openEditorial, onPracticeFeatured, canPracticeFeatured]);
+    <EditorialCatalog previewUserId={previewUserId} canPracticeFeatured={canPracticeFeatured} onPracticeFeatured={onPracticeFeatured} lists={lists} language={language} locale={interfaceLanguage} onOpen={openEditorial}/>
+  ), [previewUserId, catalogVisited, editorialEnabled, lists, language, interfaceLanguage, openEditorial, onPracticeFeatured, canPracticeFeatured]);
   // Keep a revoked source scoped. A missing row must never turn a handoff into "all dictionaries".
   let sourceRead: CollectionSourceRead | undefined;
   if (selectedReceivedId) {

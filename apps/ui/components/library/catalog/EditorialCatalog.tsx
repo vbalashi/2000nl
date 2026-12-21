@@ -1,15 +1,15 @@
 "use client";
 
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Play, BookOpen, ShoppingBasket, HeartPulse, BriefcaseBusiness, House, Landmark, TrainFront, CookingPot, Users, Wallet, GraduationCap, MessagesSquare, Trees, Layers, type LucideIcon } from "lucide-react";
-import Image from "next/image";
+import { CollectionOutline } from "./CollectionOutline";
+import { CollectionPane } from "./CollectionPane";
 import { IconAction } from "@/components/practice/ui/IconAction";
 import { useListSearch } from "@/components/practice/ui/useListSearch";
 import { SegmentedControl } from "@/components/practice/ui/SegmentedControl";
 import type { CollectionPreview } from "@/lib/collectionPreview";
 import { formatMessage, formatPluralMessage, getInterfaceCatalog } from "@/lib/i18n/catalog";
 import { interfaceFormattingLocale, type InterfaceLanguage } from "@/lib/i18n/registry";
-import { previewArtUrl } from "@/lib/preview";
 import type { WordListSummary } from "@/lib/types";
 import { CatalogFilter } from "./CatalogFilters";
 import { catalogCopy } from "./copy";
@@ -20,6 +20,7 @@ import s from "./editorialCatalog.module.css";
 export { hasEditorialCollections } from "./model";
 
 type Props = {
+  previewUserId?: string;
   lists: readonly WordListSummary[];
   language: string;
   locale: InterfaceLanguage;
@@ -69,7 +70,7 @@ function Disclosure({ label, count, expanded, onToggle, children, icon: Icon }: 
   );
 }
 
-function CollectionRow({ collection, language, locale, meta, openLabel, featured, art, onOpen, onPractice }: {
+function CollectionRow({ collection, language, locale, meta, openLabel, featured, art, selected, opener, onOpen, onPractice }: {
   collection: WordListSummary;
   language: string;
   locale: InterfaceLanguage;
@@ -77,24 +78,24 @@ function CollectionRow({ collection, language, locale, meta, openLabel, featured
   openLabel: string;
   featured?: CollectionPreview;
   art?: CollectionPreview;
+  selected?: boolean;
+  opener?: React.Ref<HTMLButtonElement>;
   onOpen: Props["onOpen"];
   onPractice?: () => void;
 }) {
   const id = useId();
-  const [failedArt,setFailedArt] = useState<string>();
   const copy = catalogCopy(locale);
   const practiceLabel = featured && formatMessage(copy.practiceNamed, { title: featured.title });
   return (
     <li className={s.item}>
-      <button type="button" className={s.row}
-        aria-label={featured ? formatMessage(copy.wordsNamed, { title: featured.title }) : undefined}
-        aria-describedby={featured ? id : undefined}
+      <button type="button" className={s.row} ref={opener}
+        aria-pressed={selected}
+        aria-label={featured && selected === undefined ? formatMessage(copy.wordsNamed, { title: featured.title }) : undefined}
+        aria-describedby={featured && selected === undefined ? id : undefined}
         onClick={event => onOpen(collection, event.currentTarget)}>
-        {!featured && <span className="sr-only">{openLabel}</span>}
+        {!featured && selected === undefined && <span className="sr-only">{openLabel}</span>}
         <span className={s.thumbnailSlot}>
-          <BookOpen size={19} aria-hidden />
-          {art && failedArt !== art.version && <Image key={art.version} src={previewArtUrl(art)} alt="" width={576} height={500} unoptimized
-            className={s.thumbnail} onError={() => setFailedArt(art.version)} onLoad={event=>{event.currentTarget.dataset.ready="true";}} />}
+          <CollectionOutline slug={art?.slug} />
         </span>
         <span className={s.caption}>
           <bdi lang={language}>{collection.name}</bdi>
@@ -115,7 +116,7 @@ export function EditorialCatalog(props: Props) {
   return <CatalogBrowser key={props.language} {...props} />;
 }
 
-function CatalogBrowser({ lists, language, locale, onOpen, onPracticeFeatured, canPracticeFeatured }: Props) {
+function CatalogBrowser({ previewUserId, lists, language, locale, onOpen, onPracticeFeatured, canPracticeFeatured }: Props) {
   const copy = catalogCopy(locale);
   const formatLocale = interfaceFormattingLocale(locale);
   const previews = useFeaturedCollections(lists, language, locale);
@@ -130,8 +131,24 @@ function CatalogBrowser({ lists, language, locale, onOpen, onPracticeFeatured, c
     label:copy.search, clear:copy.clear, value:query, onChange:updateQuery,
     enabled:entries.length>1, collapsible:previews.size>0, compact:true,
   });
-  if (!entries.length) return null;
+  const opener = useRef<HTMLButtonElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+  const [selectedId, setSelectedId] = useState<string>();
+  const hasEntries = entries.length > 0;
+  useLayoutEffect(() => {
+    const node = root.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      // A hidden Library tab reports zero. Keep the left column and its scroll position.
+      if (entry.contentRect.width > 0) setWide(entry.contentRect.width >= 740);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasEntries]);
+  const split = wide && Boolean(previewUserId);
 
+  if (!entries.length) return null;
   const modes: CatalogMode[] = [];
   if (entries.some(entry => entry.topic !== null)) modes.push("topics", "levels");
   if (entries.some(entry => entry.topic === null)) modes.push("knm");
@@ -147,6 +164,13 @@ function CatalogBrowser({ lists, language, locale, onOpen, onPracticeFeatured, c
   const count = (value: number) => `${copy.collections} ${numbers.format(value)}`;
   const searchCopy = getInterfaceCatalog(locale).ui.librarySearch;
   const narrowed = Boolean(query.trim() || filter);
+
+  const expandedGroups = groups.filter((group, index) => {
+    const key = mode + ":" + group.key;
+    return narrowed ? matchingDisclosures[key] ?? true : disclosures[key] ?? index === 0;
+  });
+  const choices = groups.length ? expandedGroups.flatMap(group => group.rows) : visible;
+  const current = choices.find(row => row.collection.id === selectedId) ?? choices[0];
 
   function updateQuery(value: string) {
     setQuery(value);
@@ -169,12 +193,14 @@ function CatalogBrowser({ lists, language, locale, onOpen, onPracticeFeatured, c
     const canPractice = featured && onPracticeFeatured && canPracticeFeatured?.(featured) !== false;
     return (
       <CollectionRow key={collection.id} collection={collection} language={language} locale={locale} featured={featured} art={artwork.get(collection.id)}
-        openLabel={copy.open} onOpen={onOpen} meta={meaningCount ? `${detail} · ${meaningCount}` : detail}
+        openLabel={copy.open} onOpen={split ? () => setSelectedId(collection.id) : onOpen} meta={meaningCount ? `${detail} · ${meaningCount}` : detail}
+        selected={split ? current === entry : undefined} opener={split && current === entry ? opener : undefined}
         onPractice={canPractice ? () => onPracticeFeatured(featured) : undefined} />
     );
   }
 
   return (
+    <div className={s.browser} ref={root} data-split={split || undefined}>
     <section className={s.catalog} aria-label={copy.title}>
       {!compact && <header className={s.header}>
         {!compact && modes.length > 1 && (
@@ -208,9 +234,9 @@ function CatalogBrowser({ lists, language, locale, onOpen, onPracticeFeatured, c
         </p>
       )}
       <div className={s.results}>
-        {(mode === "knm" || compact) ? <ul>{visible.map(renderRow)}</ul> : groups.map((group, index) => {
+        {(mode === "knm" || compact) ? <ul>{visible.map(renderRow)}</ul> : groups.map(group => {
           const key = `${mode}:${group.key}`;
-          const expanded = narrowed ? matchingDisclosures[key] ?? true : disclosures[key] ?? (index === 0);
+          const expanded = expandedGroups.includes(group);
           return (
             <Disclosure key={key} icon={mode === "topics" ? topicIcons.get(group.key) ?? BookOpen : Layers} label={group.label} count={count(group.rows.length)} expanded={expanded}
               onToggle={() => {
@@ -224,5 +250,11 @@ function CatalogBrowser({ lists, language, locale, onOpen, onPracticeFeatured, c
       </div>
       {!compact && mode !== "knm" && visible.length > 0 && <p className={s.meta}>{copy.estimate}</p>}
     </section>
+    {split && current && previewUserId && (
+      <CollectionPane key={JSON.stringify([previewUserId, current.collection.id, current.collection.available_item_count])}
+        userId={previewUserId} language={language} entry={current} locale={locale} art={artwork.get(current.collection.id)}
+        onOpen={button => onOpen(current.collection, opener.current ?? button)} />
+    )}
+    </div>
   );
 }

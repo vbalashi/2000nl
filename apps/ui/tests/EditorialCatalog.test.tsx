@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { EditorialCatalog, hasEditorialCollections } from "@/components/library/catalog/EditorialCatalog";
@@ -142,8 +142,8 @@ describe("EditorialCatalog", () => {
 
   it("finds featured translations within the active section and keeps each row's exact preview", async () => {
     const user = userEvent.setup();
-    const first = { listId: "b", title: "Demo 02", level: "B1", count: 12, slug: "first", version: "v1", language: "nl" as const, subtitle: "Мой город" };
-    const section = { ...first, listId: "c", title: "Demo 03", level: "KNM", count: 18, slug: "second", version: "v2", subtitle: "Школа" };
+    const first = { listId: "b", title: "Demo 02", level: "B1", count: 12, slug: "dilum-nl-cafe", version: "v1", language: "nl" as const, subtitle: "Мой город" };
+    const section = { ...first, listId: "c", title: "Demo 03", level: "KNM", count: 18, slug: "dilum-nl-knm-4", version: "v2", subtitle: "Школа" };
     const denied = { ...first, listId: "a", title: "Demo 01", level: "A1", count: 21, slug: "third" };
     const practice = vi.fn();
     const { container } = render(
@@ -158,16 +158,15 @@ describe("EditorialCatalog", () => {
     await user.click(button(ru.search));
     expect(screen.getByRole("searchbox")).toHaveFocus();
     await user.type(screen.getByRole("searchbox"), "город");
-    expect(container.querySelectorAll("img")).toHaveLength(1);
-    expect(container.querySelector("img")?.src).toContain("first");
+    expect(container.querySelector("img")).toBeNull();
+    expect(button("Все слова · Demo 02").querySelector(".lucide-coffee")).toBeInTheDocument();
     expect(screen.queryByText(first.subtitle)).toBeNull();
     expect(button("Все слова · Demo 02")).toHaveAccessibleDescription("B1 · 12 значений");
     expect(screen.queryByRole("button", { name: "Тренироваться · Demo 02" })).toBeNull();
 
     await user.click(button(ru.knm));
     await user.type(screen.getByRole("searchbox"), "школа");
-    expect(container.querySelector("img")?.src).toContain("second");
-    expect(container.querySelector("img")?.src).toContain("v2");
+    expect(button("Все слова · Demo 03").querySelector(".lucide-pill-bottle")).toBeInTheDocument();
     expect(button("Все слова · Demo 03")).toHaveTextContent("KNM 4 · 18 значений");
     await user.click(button("Тренироваться · Demo 03"));
     expect(practice).toHaveBeenCalledWith(section);
@@ -188,18 +187,13 @@ describe("EditorialCatalog", () => {
     expect(button(/^A1/).querySelector(".lucide-layers")).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("shows artwork in non-Russian interfaces and keeps a fallback when artwork is unavailable", () => {
-    const preview = { listId: "b", title: "Demo 02", level: "B1", count: 12, slug: "demo", version: "v1", language: "nl" as const };
-    const { container } = render(
-      <CollectionPreviewProvider value={preview}>
-        <EditorialCatalog lists={[lists[1]]} locale="en" language="nl" onOpen={vi.fn()} />
-      </CollectionPreviewProvider>,
-    );
-    const image = container.querySelector("img");
-    expect(image).not.toBeNull();
-    expect(image?.getAttribute("src")).toContain("slug=demo");
-    fireEvent.error(image!);
+  it("uses the same unfilled outline outside Russian and falls back for an unknown cover", () => {
+    const preview = { listId: "b", title: "Demo 02", level: "B1", count: 12, slug: "dilum-nl-supermarkt", version: "v1", language: "nl" };
+    const catalog = <EditorialCatalog lists={[lists[1]]} locale="en" language="nl" onOpen={vi.fn()} />;
+    const { container, rerender } = render(<CollectionPreviewProvider value={preview}>{catalog}</CollectionPreviewProvider>);
     expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("svg[viewBox='0 0 32 32']")).toHaveAttribute("fill", "none");
+    rerender(<CollectionPreviewProvider value={{...preview, slug:"constructor"}}>{catalog}</CollectionPreviewProvider>);
     expect(container.querySelector(".lucide-book-open")).toBeInTheDocument();
   });
 
