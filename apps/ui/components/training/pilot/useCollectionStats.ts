@@ -19,14 +19,15 @@ export function recentPace(calendar: ActivityCalendar) {
   return answers >= 5 ? milliseconds / answers : undefined;
 }
 
-export function useCollectionStats(owner: string | undefined, language: string, id: string | undefined, count: number) {
+export function useCollectionStats(owner: string | undefined, language: string, id: string | undefined, count: number, resume = false) {
   const enabled = Boolean(owner && id);
+  const measurePace = enabled || Boolean(owner && resume);
   const query = new URLSearchParams({language}).toString();
   const parse = useCallback((body: unknown) => parseMaterialProgress(body, language), [language]);
   const progress = useAccountRead(`/api/training/material-progress?${query}`, owner ?? "", parse, enabled, 0);
-  const activity = useAccountRead(`/api/training/activity?${query}`, owner ?? "", parseCalendar, enabled, 0);
-  if (!enabled) return {};
-  const material = progress.status === "ready" && !progress.refreshFailed
+  const activity = useAccountRead(`/api/training/activity?${query}`, owner ?? "", parseCalendar, measurePace, 0);
+  if (!measurePace) return {};
+  const material = enabled && progress.status === "ready" && !progress.refreshFailed
     ? progress.value.materials.find(m => m.kind === "collection" && m.listType === "curated" && m.id === id && m.total === count)
     : undefined;
   return {

@@ -19,7 +19,7 @@ vi.mock("@/components/training/wordlist/DictionarySearchTab", async () => {
       open: boolean;
       preload: boolean;
       collectionAction?: React.ReactNode;
-      searchState: { query: string };
+      searchState: { query: string; collectionId?: string; applyListFilter?: boolean };
       onSearchStateChange: (update: (current: { query: string }) => { query: string }) => void;
     }) => ReactModule.createElement(
       "div",
@@ -29,6 +29,7 @@ vi.mock("@/components/training/wordlist/DictionarySearchTab", async () => {
         "data-preload": String(preload),
         "data-active": String(open || preload),
         "data-query": searchState.query,
+        "data-filter": searchState.applyListFilter ? searchState.collectionId : undefined,
       },
       collectionAction,
       ReactModule.createElement("button", {
@@ -186,4 +187,12 @@ test("the completed personal goal offers a fresh word search instead of a previo
   rerender(<LibraryDestination {...props} open catalogRequest={{...request,tab:"words"}} lists={[list]}/>);
   expect(screen.getByRole("button",{name:"Words"})).toHaveAttribute("aria-current","page");
   expect(screen.getByTestId("library-search")).toHaveAttribute("data-query","");
+});
+
+test("the current training opens the exact curated list in Words", () => {
+  const list = {id:"sample", name:"A sample", type:"curated" as const, language_code:"nl", description:"A2 · Demo"};
+  const request = {ownerId:props.userId, language:"nl", listId:list.id};
+  render(<LibraryDestination {...props} open catalogRequest={request} lists={[{...list,id:"other"},list]}/>);
+  expect(screen.getByRole("button",{name:"Words"})).toHaveAttribute("aria-current","page");
+  expect(screen.getByTestId("library-search")).toHaveAttribute("data-filter",list.id);
 });

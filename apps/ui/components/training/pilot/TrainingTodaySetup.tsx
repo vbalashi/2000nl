@@ -85,7 +85,7 @@ type TrainingSelectionAction = "edit" | "edit-session" | "load" | "launch";
 type Props = {
   wordProgress?: React.ReactNode;
   pauseOverviewReads?: boolean;
-  onBrowseEditorial?: () => void;
+  onBrowseEditorial?: (listId?: string) => void;
   assistantFacts?: React.MutableRefObject<import("@/lib/platform/personalCardAssistantContract").TrainingScreenFacts | null>;
   emptyTraining?:{trainingId:string;message:string;canReviewAhead?:boolean;draftKey?:string};
   userId?: string;

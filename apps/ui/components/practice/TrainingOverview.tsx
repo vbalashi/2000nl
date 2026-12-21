@@ -1,5 +1,6 @@
 "use client";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
+import { ResumedTraining } from "./ResumedTraining";
 import {CollectionCover, collectionActivity, collectionProgress} from "./CollectionCover";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import { localizedField } from "@/lib/i18n/catalog";
@@ -30,7 +31,7 @@ import s from "./trainingOverview.module.css";
 export type TrainingOverviewItem={
  languageCode?:string;frequencyRange?:string;
  editorial?:boolean;materialTitle?:string;family?:TrainingExerciseFamily;
- collection?: {artUrl?:string;level:string;count:number;started?:number;pace?:number};
+ collection?: {listId?:string;artUrl?:string;level:string;count:number;started?:number;pace?:number};
  id:string;name:string;language:string;description:string;summary:string;sourceKind?:"dictionary"|"collection"|"shared";sourceLabel?:string;accessibleDescription?:string;accessibleSummary?:string;directionLabel?:string;directionModes?:readonly TrainingMode[];frequencyProfile?:FrequencyProfile;frequencyLabel?:string;meaningLabel?:string;meaningLimit?:number|"all";sessionLimitLabel?:string;sessionLimitValue?:number;mixSelectionLabel?:string;mixAccessibleLabel?:string;mixFilter?:"new"|"review"|"both";mixRatio?:number;
  completedToday:number|null;meaningCount:number|null;sessionSize:number|string;cardFilter?:"new"|"review"|"both";
  draftKey?:string;saved?:boolean;canLaunch:boolean;unavailableReason?:string;needsMaterial?:boolean;notice?:string;
@@ -39,10 +40,10 @@ export type TrainingOverviewAvailability={trainingId:string;status:"loading"|"re
 export type TrainingOverviewState=
  |{status:"loading"}
  |{status:"error";message:string}
- |{status:"ready";trainings:TrainingOverviewItem[];mainId:string|null;availability?:TrainingOverviewAvailability;resume?:{sessionId:string;trainingId:string;completed:number;total:number|null;training?:TrainingOverviewItem};emptyTraining?:{trainingId:string;message:string;canReviewAhead?:boolean;draftKey?:string}};
+ |{status:"ready";trainings:TrainingOverviewItem[];mainId:string|null;availability?:TrainingOverviewAvailability;resume?:{pace?:number;sessionId:string;trainingId:string;completed:number;total:number|null;training?:TrainingOverviewItem};emptyTraining?:{trainingId:string;message:string;canReviewAhead?:boolean;draftKey?:string}};
 export type TrainingOverviewProps={
  wordProgress?:React.ReactNode;trainingLanguages?:TrainingLanguage[];
- compactRows?:boolean;onBrowseEditorial?:()=>void;
+ compactRows?:boolean;onBrowseEditorial?:(listId?:string)=>void;
  state:TrainingOverviewState;launchPending?:boolean;interfaceLanguage?:OnboardingLanguage;
  onSelect?:(id:string)=>void;onLaunch:(id:string)=>void;onResume:(sessionId:string)=>void;
  onAvailabilityRetry?:()=>void;onEarlyReview?:(id:string)=>void;onEdit:(id:string,section?:"session")=>void;onCreate:()=>void;onRetry:()=>void;
@@ -165,7 +166,7 @@ export function TrainingOverview({state:incomingState,wordProgress,trainingLangu
  const total=resume?.total??null;
  const completed=resume?Math.min(Math.max(resume.completed,0),total===null?Infinity:Math.max(total,0)):0;
  const pending=!resume&&availability?.status==="loading";
- const metrics=resume?[[copy.done,completed],[copy.remaining,total===null?null:Math.max(0,total-completed)]] as const:[[copy.dueToday,availability?.status==="ready"?availability.dueToday:null],[copy.totalReviews,availability?.status==="ready"?availability.totalReviews:null],[copy.stillNew,availability?.status==="ready"?availability.stillNew:null]] as const;
+ const metrics=[[copy.dueToday,availability?.status==="ready"?availability.dueToday:null],[copy.totalReviews,availability?.status==="ready"?availability.totalReviews:null],[copy.stillNew,availability?.status==="ready"?availability.stillNew:null]] as const;
  const known=!resume&&availability?.status==="ready";
  const noReadyCards=known&&(Boolean(empty)||(main?.cardFilter==="new"?availability.stillNew===0:main?.cardFilter==="both"?availability.dueToday===0&&availability.stillNew===0:availability.dueToday===0));
  const readyEarly=noReadyCards&&(empty?empty.canReviewAhead:main?.cardFilter!=="new")&&(availability.totalReviews??0)>0&&onEarlyReview;
@@ -188,12 +189,11 @@ export function TrainingOverview({state:incomingState,wordProgress,trainingLangu
  const saved=canFilter ? alternatives.filter(item=>matchesTraining(item,selection)) : alternatives;
  const currentMatch=main && main.saved!==false && selection.query.trim() && matchesTraining(main,selection);
  const actions=compact&&<SavedTrainingTools language={interfaceLanguage} filter={selection} onChange={setFilter} canFilter={canFilter}
-    languages={trainingLanguages} create={copy.create} onCreate={onCreate} onBrowse={onBrowseEditorial} />;
- const activity=collection&&main&&!recoverMaterial
-   ? resume ? collectionProgress(interfaceLanguage,completed,total)
-   : known&&!emptyMessage ? collectionActivity(interfaceLanguage,main.cardFilter==="new"?0:availability.dueToday,
+    languages={trainingLanguages} create={copy.create} onCreate={onCreate} onBrowse={onBrowseEditorial ? () => onBrowseEditorial() : undefined} />;
+ const activity=collection&&main&&!recoverMaterial&&known&&!emptyMessage
+   ? collectionActivity(interfaceLanguage,main.cardFilter==="new"?0:availability.dueToday,
        main.cardFilter==="review"?0:availability.stillNew,main.sessionSize,collection.pace)
-   : null : null;
+   : null;
  const noCards=localizedField("trainingOverviewState", "noMatchingCards")[interfaceLanguage];
  // The disabled button already states the outcome. Keep the guidance specific to this selection.
  const noMatches=emptyMessage===copy.noMatchingCards || emptyMessage===localizedField("trainingScreen","noMatchingCards")[interfaceLanguage];
@@ -209,10 +209,14 @@ export function TrainingOverview({state:incomingState,wordProgress,trainingLangu
  return <div ref={home} data-compact={compact || undefined} className={s.home} lang={interfaceLanguage} aria-busy={launchPending}>
   <h1 className={s.srOnly}>{navigation.training}</h1>
   {main?<section className={s.hero} data-recipe="selected" data-resuming={resume ? "true" : undefined} aria-label={resume?copy.currentTraining:copy.mainTraining}>
+   {resume ? <ResumedTraining language={interfaceLanguage} item={main} completed={completed} total={total}
+      pace={resume.pace} pending={launchPending} onResume={()=>onResume(resume.sessionId)} onBrowseEditorial={onBrowseEditorial}>
+     <IconAction className={s.icon} label={formatUiMessage(copy.edit,{name:main.name})} onClick={()=>onEdit(main.id)}><EditGlyph/></IconAction>
+   </ResumedTraining> : <>
    {collection?<CollectionCover language={interfaceLanguage} languageName={main.language} materialLanguage={main.languageCode} name={main.name} {...collection} personal={personal?personalSource(personal,interfaceLanguage):undefined}>
     <IconAction className={s.icon} label={formatUiMessage(copy.edit,{name:main.name})} onClick={()=>onEdit(main.id)}><EditGlyph/></IconAction>
    </CollectionCover>:<>
-   <div className={s.heroTop}><span className={s.eyebrow}>{main.language}{!compact&&main.sourceKind&&<span className={s.sourceIcon} role="img" aria-label={main.sourceLabel} title={main.sourceLabel}><SourceKindIcon kind={main.sourceKind}/></span>}{resume?` · ${copy.inProgress}`:""}</span><IconAction className={s.icon} label={formatUiMessage(copy.edit,{name:main.name})} onClick={()=>onEdit(main.id)}><EditGlyph/></IconAction></div>
+   <div className={s.heroTop}><span className={s.eyebrow}>{main.language}{!compact&&main.sourceKind&&<span className={s.sourceIcon} role="img" aria-label={main.sourceLabel} title={main.sourceLabel}><SourceKindIcon kind={main.sourceKind}/></span>}</span><IconAction className={s.icon} label={formatUiMessage(copy.edit,{name:main.name})} onClick={()=>onEdit(main.id)}><EditGlyph/></IconAction></div>
    <div className={s.heroIntro}><h2 title={main.name}>{main.name}</h2>
     {personal?<p className={s.personalDetails} title={main.accessibleDescription}>
      {main.materialTitle&&main.materialTitle!==main.name&&<span>{main.sourceLabel&&main.materialTitle!==copy.allDictionaries&&main.sourceLabel+" · "}{main.materialTitle}</span>}
@@ -224,8 +228,7 @@ export function TrainingOverview({state:incomingState,wordProgress,trainingLangu
    </>}
    {activity&&<p className={s.emptyMessage} role="status">{activity}</p>}
    {compact&&!inlineHint&&emptyMessage&&<p id={reasonId} className={s.emptyMessage} role="status">{emptyMessage}</p>}
-   {resume&&total!==null&&total>0&&<div className={s.progress} role="progressbar" aria-label={copy.sessionProgress} aria-valuemin={0} aria-valuemax={total} aria-valuenow={completed}><span style={{width:`${completed/total*100}%`}}/></div>}
-   {!resume&&availability?.status==="error"&&<p className={s.emptyMessage} role="status">{availability.message??copy.availabilityFailed}{onAvailabilityRetry&&<button className={s.retry} onClick={onAvailabilityRetry}>{copy.retry}</button>}</p>}
+   {availability?.status==="error"&&<p className={s.emptyMessage} role="status">{availability.message??copy.availabilityFailed}{onAvailabilityRetry&&<button className={s.retry} onClick={onAvailabilityRetry}>{copy.retry}</button>}</p>}
    {recoverMaterial ? <div className={s.materialRecovery} data-onboarding="launch-unavailable">
     <p className={s.description} role="status">{main.unavailableReason}</p>
     <div className={s.heroActions}>
@@ -234,11 +237,12 @@ export function TrainingOverview({state:incomingState,wordProgress,trainingLangu
     </div>
     <TrainingRecoveryLanguages language={interfaceLanguage} options={recoveryOptions}/>
     <LearningLanguagesHelp language={interfaceLanguage} />
-   </div> : <div className={s.heroActions} title={inlineHint?undefined:emptyMessage}>{includeNew?<button type="button" className={s.start} disabled={launchPending} onClick={()=>onEdit(main.id,"session")}>{copy.adjustMix}</button>:readyEarly?<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} onClick={()=>onEarlyReview?.(main.id)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>:readyEdit?emptyAction:empty&&!known?onEarlyReview&&empty.canReviewAhead?<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} onClick={()=>onEarlyReview(main.id)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>:emptyAction:<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} data-onboarding="launch" onClick={()=>resume?onResume(resume.sessionId):onLaunch(main.id)}><Play size={16} fill="currentColor"/>{resume?copy.continue:collection?.started?extra.continue:copy.start}</button>}
+   </div> : <div className={s.heroActions} title={inlineHint?undefined:emptyMessage}>{includeNew?<button type="button" className={s.start} disabled={launchPending} onClick={()=>onEdit(main.id,"session")}>{copy.adjustMix}</button>:readyEarly?<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} onClick={()=>onEarlyReview?.(main.id)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>:readyEdit?emptyAction:empty&&!known?onEarlyReview&&empty.canReviewAhead?<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} onClick={()=>onEarlyReview(main.id)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>:emptyAction:<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} data-onboarding="launch" onClick={()=>onLaunch(main.id)}><Play size={16} fill="currentColor"/>{collection?.started?extra.continue:copy.start}</button>}
     {inlineHint&&<p id={reasonId} className={s.actionHint} role="status">{inlineHint}</p>}
     {!compact&&emptyMessage&&<p id={reasonId} className={s.srOnly} role="status">{emptyMessage}</p>}
     {includeNew&&readyEarly&&<button type="button" className={s.retry} disabled={launchPending||!main.canLaunch} onClick={()=>onEarlyReview?.(main.id)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>}
    </div>}
+   </>}
    {main.notice&&<p className={s.description} role="status">{main.notice}</p>}
    {!recoverMaterial&&!main.canLaunch&&main.unavailableReason&&<p className={s.description} role="status">{main.unavailableReason}</p>}
   </section>:!state.trainings.length?<section className={s.hero}><h2>{copy.firstTraining}</h2>{!compact&&<button type="button" className={s.start} data-onboarding="create-training" onClick={onCreate}><Plus size={16}/>{copy.create}</button>}</section>:null}

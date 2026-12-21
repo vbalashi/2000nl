@@ -24,7 +24,7 @@ export type OwnedTrainingOverviewSession={trainingId?:string;id:string; complete
 type Props={
  wordProgress?:React.ReactNode;
  pauseOverviewReads?:boolean;
- onBrowseEditorial?:()=>void;
+ onBrowseEditorial?:(listId?:string)=>void;
  selectedTrainingId?:string|null; availability?:TrainingOverviewAvailability; onAvailabilityRetry?:()=>void; ownerId?:string; interfaceLanguage:OnboardingLanguage; languageCode:string;
  emptyTraining?:{trainingId:string;message:string;canReviewAhead?:boolean;draftKey?:string}; onEarlyReview?:(training:SavedTraining)=>void;
  languageOptions:TrainingSetupOption[]; lists:TrainingSetupOption[]; dictionaries:TrainingSetupOption[]; scenarios:TrainingSetupOption[];
@@ -70,8 +70,9 @@ export function AccountTrainingOverview(p:Props){
    completedActions:p.ownedSession.completed, plannedTotal:p.ownedSession.total,
  }) ? sessionTraining : trainings.find(t => t.id === selectedId) ?? defaultTraining;
  const active = previewFor(activeTraining.draft, activeTraining.languageCode);
- const stats = useCollectionStats(p.ownerId, active?.language ?? p.languageCode,
-   p.pauseOverviewReads || p.launchPending ? undefined : active?.listId, active?.count ?? 0);
+ const resuming = activeTraining === sessionTraining;
+ const stats = useCollectionStats(p.pauseOverviewReads || p.launchPending ? undefined : p.ownerId,
+   activeTraining.languageCode, resuming ? undefined : active?.listId, active?.count ?? 0, resuming);
  const item=(training:SavedTraining):TrainingOverviewItem=>{
   const local=training.languageCode===p.languageCode;
   const languageAvailable=p.languageOptions.some(option=>option.value===training.languageCode);
@@ -90,7 +91,7 @@ export function AccountTrainingOverview(p:Props){
   const metadata=trainingMetadata(training.draft,p.interfaceLanguage,language(training.languageCode));
   const preview = p.sourcesSettled && (!languageAvailable || !materialAvailable) ? undefined : previewFor(training.draft, training.languageCode);
   const collection = preview
-    ? {level:preview.level, count:preview.count, artUrl:p.pauseOverviewReads ? undefined : previewArtUrl(preview), ...(active === preview ? stats : {})}
+    ? {listId:preview.listId, level:preview.level, count:preview.count, artUrl:p.pauseOverviewReads ? undefined : previewArtUrl(preview), ...(active === preview ? stats : {})}
     : undefined;
   // A personal recipe can use the same material. Only a matching recipe gets
   // the editorial treatment, never a title match or an inferred list ID.
@@ -128,7 +129,7 @@ export function AccountTrainingOverview(p:Props){
    launchPending={p.launchPending} interfaceLanguage={p.interfaceLanguage}
    onManageLanguages={p.onManageLanguages} onOpenLibrary={p.onOpenLibrary} recoveryOptions={p.recoveryOptions}
    state={p.accountStatus==="error"?{status:"error",message:accountCopy.loadFailed}:p.accountStatus!=="ready"?{status:"loading"}:{status:"ready",trainings:items,availability:p.availability,mainId:selectedId??defaultTraining.id,emptyTraining:p.emptyTraining,
-    resume:p.ownedSession?{sessionId:p.ownedSession.id,trainingId:savedSessionTraining?.id??sessionTraining.id,completed:p.ownedSession.completed,total:p.ownedSession.total,training:{...item(sessionTraining),id:savedSessionTraining?.id??sessionTraining.id,canLaunch:!p.continueDisabled}}:undefined}}
+    resume:p.ownedSession?{pace:stats.pace,sessionId:p.ownedSession.id,trainingId:savedSessionTraining?.id??sessionTraining.id,completed:p.ownedSession.completed,total:p.ownedSession.total,training:{...item(sessionTraining),id:savedSessionTraining?.id??sessionTraining.id,canLaunch:!p.continueDisabled}}:undefined}}
    onAvailabilityRetry={p.onAvailabilityRetry} onSelect={id=>select(id,"load")} onEarlyReview={p.onEarlyReview?id=>{const selectedTraining=trainings.find(training=>training.id===id)??(id===defaultTraining.id?defaultTraining:undefined);if(selectedTraining)p.onEarlyReview?.(selectedTraining);}:undefined} onLaunch={id=>select(id,"launch")} onEdit={(id,section)=>select(id,section==="session"?"edit-session":"edit")} onCreate={p.onCreate} onRetry={p.onRetry} onResume={p.onContinue}/>
  </ProductionArticleReading></div>
   <div className={s.notices}>{p.children}</div>

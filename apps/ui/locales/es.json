@@ -2731,7 +2731,15 @@
         "reviews": "Para repasar",
         "nextSession": "Siguiente sesión",
         "shortTime": "menos de un minuto",
-        "time": "unos {minutes} min"
+        "time": "unos {minutes} min",
+        "cardsLeft": {
+          "zero": "{count} tarjetas pendientes",
+          "one": "{count} tarjeta pendiente",
+          "two": "{count} tarjetas pendientes",
+          "few": "{count} tarjetas pendientes",
+          "many": "{count} tarjetas pendientes",
+          "other": "{count} tarjetas pendientes"
+        }
       }
     }
   },

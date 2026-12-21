@@ -2731,7 +2731,15 @@
         "reviews": "To review",
         "nextSession": "Next session",
         "shortTime": "less than a minute",
-        "time": "about {minutes} min"
+        "time": "about {minutes} min",
+        "cardsLeft": {
+          "zero": "{count} cards left",
+          "one": "{count} card left",
+          "two": "{count} cards left",
+          "few": "{count} cards left",
+          "many": "{count} cards left",
+          "other": "{count} cards left"
+        }
       }
     }
   },

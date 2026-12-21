@@ -255,7 +255,7 @@ function TrainingScreenContent({
   useEffect(() => startTrainingDiagnostics(user.id, () => authenticatedJsonHeaders(user.id)), [user.id]);
   const wordMapCopy = useWordMapCopy();
   const previewCollections = useCollectionPreviews();
-  const [catalogRequest, setCatalogRequest] = useState<{ownerId: string; language: string; tab?: "words"} | null>(null);
+  const [catalogRequest, setCatalogRequest] = useState<{ownerId: string; language: string; tab?: "words"; listId?: string} | null>(null);
   const feedbackOrigin = useRef<string>();
   const [feedbackDraft, setFeedbackDraft] = useState<{ section: "feedback"; userId: string; text: string; origin: AppDestination }>();
   const previousDestination = useRef(destination);
@@ -2769,8 +2769,8 @@ function TrainingScreenContent({
             onTrainingLanguageChange={handleTrainingLanguageChange}
             onManageLanguages={openLearningLanguages}
             onBrowseEditorial={previewCollections.length > 0 && hasEditorialCollections(readableLists, currentTrainingLanguage)
-              ? () => {
-                setCatalogRequest({ownerId:user.id, language:currentTrainingLanguage});
+              ? listId => {
+                setCatalogRequest({ownerId:user.id, language:currentTrainingLanguage, listId});
                 onRequestDestination("library");
               } : undefined}
             onOpenLibrary={() => onRequestDestination("library")}

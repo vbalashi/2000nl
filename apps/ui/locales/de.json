@@ -2731,7 +2731,15 @@
         "reviews": "Zu wiederholen",
         "nextSession": "Nächste Sitzung",
         "shortTime": "weniger als eine Minute",
-        "time": "etwa {minutes} Min."
+        "time": "etwa {minutes} Min.",
+        "cardsLeft": {
+          "zero": "Noch {count} Karten",
+          "one": "Noch {count} Karte",
+          "two": "Noch {count} Karten",
+          "few": "Noch {count} Karten",
+          "many": "Noch {count} Karten",
+          "other": "Noch {count} Karten"
+        }
       }
     }
   },

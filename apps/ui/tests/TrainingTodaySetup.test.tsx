@@ -466,7 +466,7 @@ test("approved overview resumes an owned session independently of edited presets
  render(<TrainingTodaySetup {...baseProps} userId="owned-overview" trainingLanguageCode="nl" hasOwnedSession ownedSession={{id:"actual-session",completed:3,total:10}} activeSessionLabel="Actual run" onContinue={onContinue} onStart={onStart}/>);
  await screen.findByRole("heading",{name:"Actual run"});
  expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow","3");
- expect(screen.getByText("done").nextElementSibling).toHaveTextContent("3");
+ expect(screen.getByText("7 cards left")).toBeVisible();
  expect(screen.queryByText("done today")).toBeNull();
  fireEvent.click(screen.getByRole("button",{name:"Continue training"}));
  expect(onContinue).toHaveBeenCalledOnce();expect(onStart).not.toHaveBeenCalled();

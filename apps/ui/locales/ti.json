@@ -2731,7 +2731,15 @@
         "reviews": "ንድግግሞሽ",
         "nextSession": "ቀጻሊ ክፍለ ግዜ",
         "shortTime": "ትሕቲ ሓንቲ ደቒቕ",
-        "time": "ኣስታት {minutes} ደቒቕ"
+        "time": "ኣስታት {minutes} ደቒቕ",
+        "cardsLeft": {
+          "zero": "{count} ካርድታት ተሪፎም",
+          "one": "{count} ካርድ ተሪፉ",
+          "two": "{count} ካርድታት ተሪፎም",
+          "few": "{count} ካርድታት ተሪፎም",
+          "many": "{count} ካርድታት ተሪፎም",
+          "other": "{count} ካርድታት ተሪፎም"
+        }
       }
     }
   },

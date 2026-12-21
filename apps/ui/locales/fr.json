@@ -2731,7 +2731,15 @@
         "reviews": "À réviser",
         "nextSession": "Prochaine session",
         "shortTime": "moins d’une minute",
-        "time": "environ {minutes} min"
+        "time": "environ {minutes} min",
+        "cardsLeft": {
+          "zero": "Encore {count} cartes",
+          "one": "Encore {count} carte",
+          "two": "Encore {count} cartes",
+          "few": "Encore {count} cartes",
+          "many": "Encore {count} cartes",
+          "other": "Encore {count} cartes"
+        }
       }
     }
   },

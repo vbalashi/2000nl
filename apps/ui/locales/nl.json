@@ -2731,7 +2731,15 @@
         "reviews": "Te herhalen",
         "nextSession": "Volgende sessie",
         "shortTime": "minder dan een minuut",
-        "time": "ongeveer {minutes} min"
+        "time": "ongeveer {minutes} min",
+        "cardsLeft": {
+          "zero": "Nog {count} kaarten",
+          "one": "Nog {count} kaart",
+          "two": "Nog {count} kaarten",
+          "few": "Nog {count} kaarten",
+          "many": "Nog {count} kaarten",
+          "other": "Nog {count} kaarten"
+        }
       }
     }
   },

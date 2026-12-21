@@ -2441,9 +2441,15 @@
   "features.wordProgress.map.illustrationChanges": {"source":"Resized and re-encoded","translationHash":"c1c16f61c756ddbb8ae8a8dfd2339683c764c96581feb1e5e52daacf20f2669d"},
   "features.wordProgress.map.illustrationAuthor": {"source":"Word Atlas contributors（词光）","translationHash":"c2d8f08bcfc438d038d4f850586133da30c5a7c86b23224f46302f5a559828ca"},
   "features.wordProgress.map.illustrationLicense": {"source":"CC BY 4.0","translationHash":"c46701fbec1318d7fce249ac24b8cbf1fb6a1b17225e75bd9e71020fcad2e0bd"},
-"ui.learningLanguageWelcome.singleTitle": {"source":"Which language do you want to learn?","translationHash":"e62581e679e33e7cce62482712094f4f2e6edafc55a0f3d0031f8b38340a59b9"},
+  "ui.learningLanguageWelcome.singleTitle": {"source":"Which language do you want to learn?","translationHash":"e62581e679e33e7cce62482712094f4f2e6edafc55a0f3d0031f8b38340a59b9"},
   "ui.learningLanguageWelcome.offerTitle": {"source":"Would you like help getting started?","translationHash":"00460b25bb9b9734d8949650022cf19fd60a8359d3cc19ea8cf065ccb9bd0d43"},
   "ui.learningLanguageWelcome.offerBody": {"source":"We can show you around and help you start your first training.","translationHash":"9eabaf1b9313056b4ad597adc970c3241e371da8bf735b7b78f88b8af18acb38"},
   "ui.learningLanguageWelcome.offerYes": {"source":"Yes, show me","translationHash":"4eb425a1621160126df538dc375e4e7a216d5e1cbd50a6ec5979a5e77f6a452c"},
-  "ui.learningLanguageWelcome.offerNo": {"source":"I’ll explore on my own","translationHash":"a04ff98874f1ed222f96965687a04d6996e5cdb4991165015325e92552df540d"}
+  "ui.learningLanguageWelcome.offerNo": {"source":"I’ll explore on my own","translationHash":"a04ff98874f1ed222f96965687a04d6996e5cdb4991165015325e92552df540d"},
+  "features.trainingCollections.cover.cardsLeft.zero": {"source":"{count} cards left","translationHash":"21fd13e6df5d717f8be9e5084dc7e84388dede5bd235f341969ae4ce6209b784"},
+  "features.trainingCollections.cover.cardsLeft.one": {"source":"{count} card left","translationHash":"5b337dbf2750d7796c7936e1c35128e7fb5119b5da186521e4a1d714e3023df9"},
+  "features.trainingCollections.cover.cardsLeft.two": {"source":"{count} cards left","translationHash":"21fd13e6df5d717f8be9e5084dc7e84388dede5bd235f341969ae4ce6209b784"},
+  "features.trainingCollections.cover.cardsLeft.few": {"source":"{count} cards left","translationHash":"21fd13e6df5d717f8be9e5084dc7e84388dede5bd235f341969ae4ce6209b784"},
+  "features.trainingCollections.cover.cardsLeft.many": {"source":"{count} cards left","translationHash":"21fd13e6df5d717f8be9e5084dc7e84388dede5bd235f341969ae4ce6209b784"},
+  "features.trainingCollections.cover.cardsLeft.other": {"source":"{count} cards left","translationHash":"21fd13e6df5d717f8be9e5084dc7e84388dede5bd235f341969ae4ce6209b784"}
 }

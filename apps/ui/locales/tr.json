@@ -2731,7 +2731,15 @@
         "reviews": "Tekrarlanacak",
         "nextSession": "Sonraki oturum",
         "shortTime": "bir dakikadan az",
-        "time": "yaklaşık {minutes} dk"
+        "time": "yaklaşık {minutes} dk",
+        "cardsLeft": {
+          "zero": "{count} kart kaldı",
+          "one": "{count} kart kaldı",
+          "two": "{count} kart kaldı",
+          "few": "{count} kart kaldı",
+          "many": "{count} kart kaldı",
+          "other": "{count} kart kaldı"
+        }
       }
     }
   },

@@ -2731,7 +2731,15 @@
         "reviews": "للمراجعة",
         "nextSession": "الجلسة التالية",
         "shortTime": "أقل من دقيقة",
-        "time": "حوالي {minutes} د"
+        "time": "حوالي {minutes} د",
+        "cardsLeft": {
+          "zero": "المتبقي: {count} بطاقة",
+          "one": "المتبقي: بطاقة واحدة ({count})",
+          "two": "المتبقي: بطاقتان ({count})",
+          "few": "المتبقي: {count} بطاقات",
+          "many": "المتبقي: {count} بطاقة",
+          "other": "المتبقي: {count} بطاقة"
+        }
       }
     }
   },

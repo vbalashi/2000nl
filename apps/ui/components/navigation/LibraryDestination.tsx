@@ -65,7 +65,7 @@ type Props = {
   activeList: WordListSummary | null;
   onReloadLists: () => Promise<void>;
   onOpenListMembership?: (membership: EntryLearningListMembership) => void;
-  catalogRequest?: {ownerId: string; language: string; tab?: "words"} | null;
+  catalogRequest?: {ownerId: string; language: string; tab?: "words"; listId?: string} | null;
   onPracticeFeatured?: (preview: CollectionPreview) => void;
   canPracticeFeatured?: (preview: CollectionPreview) => boolean;
   onTrainSelection?:(selection:import("@/lib/vocabulary/libraryTrainingHandoff").LibraryTrainingHandoff)=>void;
@@ -193,20 +193,6 @@ function LibraryDestinationSession({
     list.type === "curated" && list.language_code === language && list.is_starter,
   );
   const [catalogVisited, setCatalogVisited] = useState(false);
-  const handledCatalogRequest = React.useRef<Props["catalogRequest"]>(null);
-  React.useLayoutEffect(() => {
-    if (!open || !catalogRequest || handledCatalogRequest.current === catalogRequest) return;
-    handledCatalogRequest.current = catalogRequest;
-    if (catalogRequest.ownerId !== userId || catalogRequest.language !== language || pendingCode) return;
-    if (catalogRequest.tab === "words") {
-      setSearchState({...createDictionarySearchTabState(), languageCode:language});
-      setDestination("words");
-      return;
-    }
-    if (!editorialEnabled) return;
-    setCatalogVisited(true);
-    setDestination("editorial");
-  }, [open, catalogRequest, userId, language, editorialEnabled, pendingCode]);
   const catalogOpener = React.useRef<HTMLButtonElement | null>(null);
   React.useLayoutEffect(() => {
     if (!open || destination !== "editorial") return;
@@ -214,7 +200,7 @@ function LibraryDestinationSession({
     catalogOpener.current = null;
     if (opener?.isConnected && !opener.closest("[hidden]")) opener.focus({preventScroll: true});
   }, [open, destination]);
-  const openEditorial = React.useCallback((collection: WordListSummary, opener: HTMLButtonElement) => {
+  const openEditorial = React.useCallback((collection: WordListSummary, opener: HTMLButtonElement | null) => {
     catalogOpener.current = opener;
     setReceivedSourceId(null);
     setPickedOwn(null);
@@ -227,6 +213,27 @@ function LibraryDestinationSession({
     });
     setDestination("words");
   }, [language]);
+  const handledCatalogRequest = React.useRef<Props["catalogRequest"]>(null);
+  React.useLayoutEffect(() => {
+    if (!open || !catalogRequest || handledCatalogRequest.current === catalogRequest) return;
+    handledCatalogRequest.current = catalogRequest;
+    if (catalogRequest.ownerId !== userId || catalogRequest.language !== language || pendingCode) return;
+    if (catalogRequest.tab === "words") {
+      setSearchState({...createDictionarySearchTabState(), languageCode:language});
+      setDestination("words");
+      return;
+    }
+    if (!editorialEnabled) return;
+    if (catalogRequest.listId) {
+      const collection = lists.find(list => list.type === "curated" && list.id === catalogRequest.listId && list.language_code === language);
+      if (collection) {
+        openEditorial(collection, null);
+        return;
+      }
+    }
+    setCatalogVisited(true);
+    setDestination("editorial");
+  }, [open, catalogRequest, userId, language, editorialEnabled, pendingCode, lists, openEditorial]);
   // Keep the search, filters and scroll position across trips to Words.
   const previewUserId = open && destination === "editorial" ? userId : undefined;
   const userLists = useMemo(

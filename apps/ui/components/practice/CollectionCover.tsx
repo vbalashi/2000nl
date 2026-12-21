@@ -65,7 +65,11 @@ export function collectionActivity(language: OnboardingLanguage, due: number | n
   if (!count) return null;
   const cards = formatPluralMessage(language, count, copy.cards);
   const label = due && !remaining ? copy.reviews : copy.nextSession;
+  return [label, cards, estimatedTime(language, count, pace)].filter(Boolean).join(" · ");
+}
+
+export function estimatedTime(language: OnboardingLanguage, count: number, pace?: number) {
+  const copy = getInterfaceCatalog(language).features.trainingCollections.cover;
   const minutes = pace ? count * pace / 60000 : 0;
-  const time = minutes ? minutes < 1 ? copy.shortTime : formatMessage(copy.time, {minutes: Math.round(minutes)}) : "";
-  return [label, cards, time].filter(Boolean).join(" · ");
+  return minutes ? minutes < 1 ? copy.shortTime : formatMessage(copy.time, {minutes: Math.round(minutes)}) : "";
 }

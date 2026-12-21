@@ -2731,7 +2731,15 @@
         "reviews": "برای مرور",
         "nextSession": "جلسهٔ بعدی",
         "shortTime": "کمتر از یک دقیقه",
-        "time": "حدود {minutes} دقیقه"
+        "time": "حدود {minutes} دقیقه",
+        "cardsLeft": {
+          "zero": "{count} کارت باقی مانده",
+          "one": "{count} کارت باقی مانده",
+          "two": "{count} کارت باقی مانده",
+          "few": "{count} کارت باقی مانده",
+          "many": "{count} کارت باقی مانده",
+          "other": "{count} کارت باقی مانده"
+        }
       }
     }
   },
