@@ -8,6 +8,7 @@ import pickerEn from "./picker.en.json";
 import pickerStyle from "./picker.module.css";
 import { gameIcon } from "./gameIcons";
 import { IconAction } from "@/components/practice/ui/IconAction";
+import { OverviewScroll } from "@/components/practice/ui/OverviewScroll";
 import { PracticePanel } from "@/components/practice/ui/PracticePanel";
 import theme from "@/components/practice/ui/practiceTheme.module.css";
 import { FeaturedStory } from "./FeaturedStory";
@@ -260,8 +261,9 @@ export function GamesPreview({
 
   return (
     <div className={theme.theme + " " + s.surface} lang={language} data-colour-mode="app">
-      <div ref={scroll} className={s.scroll}>
-        {round ? (
+      {/* Mount the catalog with its own padding before restoring its scroll position. */}
+      {round ? (
+        <div ref={scroll} className={s.scroll}>
           <GameSession
             key={number.current}
             text={t}
@@ -276,9 +278,11 @@ export function GamesPreview({
             onRetry={(questions) => begin({ ...round, questions, retry: true, alternate: !round.alternate })}
             onContinue={next ? () => openPack(next) : canContinue ? () => openPack(activePack, round.title) : undefined}
           />
-        ) : (
-          <div className={s.home}>
-            <h1 className={s.sr}>{t.title}</h1>
+        </div>
+      ) : (
+        <div key="catalog" className={s.home}>
+          <h1 className={s.sr}>{t.title}</h1>
+          <OverviewScroll scrollRef={scroll} label={t.title} hero={<>
             {returnTo && onClose && (
               <button type="button" className={s.sectionBack} onClick={onClose}>
                 <ChevronLeft size={17} aria-hidden="true" /> {t.returns[returnTo]}
@@ -289,6 +293,7 @@ export function GamesPreview({
                 progress={storyProgress} initialSeen={lastStory?.id === story.id ? lastStory.initialSeen : undefined}
                 language={language} text={t} onOpen={() => openPack(story)} onBrowse={() => setPanel({ kind: "stories" })} />
             )}
+          </>}>
             <section className={s.personal} aria-labelledby="games-personal">
               <h2 id="games-personal">{t.personalTitle}</h2>
               <div className={s.materialOptions}>
@@ -341,9 +346,9 @@ export function GamesPreview({
                 </div>
               </section>
             )}
-          </div>
-        )}
-      </div>
+          </OverviewScroll>
+        </div>
+      )}
       {panel && (
         <PracticePanel language={language} onClose={closePanel} title={panelTitle}>
           {panel.kind === "material" ? (

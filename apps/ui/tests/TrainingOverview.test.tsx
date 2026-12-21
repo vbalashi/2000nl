@@ -108,9 +108,12 @@ test('resumed hero retains the accepted name and source while Saved shows the ed
 
 test('saved list indicates hidden edges and scrolls upwards independently',()=>{
  setup();
- const list=screen.getByRole('region',{name:'Saved Trainings'}).querySelector('[tabindex="0"]') as HTMLDivElement;
+ const list=screen.getByRole('group',{name:'Training'});
+ expect(list).not.toHaveAttribute("tabindex");
+ expect(list).toContainElement(screen.getByRole('region',{name:'Saved Trainings'}));
  Object.defineProperties(list,{clientHeight:{value:200},scrollHeight:{value:800},scrollTop:{value:0,writable:true}});
  Object.defineProperty(list,"scrollBy",{value:vi.fn()});fireEvent.scroll(list);
+ expect(list).toHaveAttribute("tabindex","0");
  expect(screen.queryByRole('button',{name:'Previous saved trainings'})).toBeNull();
  expect(screen.getByRole('button',{name:'More saved trainings'})).toBeVisible();
  list.scrollTop=250;fireEvent.scroll(list);

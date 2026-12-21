@@ -10,11 +10,11 @@ test('Pixel-sized builder scrolls its content with actions and app chrome in pla
  await page.route('**/api/training/availability',route=>route.fulfill({json:{dueToday:1,totalReviews:4,newCards:6,totalWords:10,totalMeanings:12,totalCards:16,studyDay:new Date().toISOString().slice(0,10),timezone:'Europe/Amsterdam',asOf:new Date().toISOString()}}));
  await page.reload();
  const saved=page.getByRole('region',{name:'Saved Trainings'});
- const list=saved.locator('[tabindex="0"]');
- await expect(saved.getByRole('button',{name:'More saved trainings'})).toBeVisible();
- await expect(saved.getByRole('button',{name:'Previous saved trainings'})).toHaveCount(0);
+ const list=page.locator('[data-overview-scroll]').filter({has:saved});
+ await expect(page.getByRole('button',{name:'More saved trainings'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Previous saved trainings'})).toHaveCount(0);
  await list.hover();await page.mouse.wheel(0,350);
- await expect(saved.getByRole('button',{name:'Previous saved trainings'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Previous saved trainings'})).toBeVisible();
  await page.screenshot({path:info.outputPath('saved-top-indicator.png')});
  await page.getByRole('button', { name: 'Create training', exact: true }).click();
  const builder = page.locator('[data-onboarding="builder"]');
