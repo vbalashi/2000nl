@@ -1322,7 +1322,12 @@
       "addLanguage": "Weitere Sprache hinzufügen",
       "changeStart": "Ändern",
       "startWith": "Mit welcher Sprache möchtest du anfangen?",
-      "settingsHint": "Weitere Sprachen kannst du später unter „Einstellungen → Sprachen“ hinzufügen."
+      "settingsHint": "Weitere Sprachen kannst du später unter „Einstellungen → Sprachen“ hinzufügen.",
+      "singleTitle": "Welche Sprache möchtest du lernen?",
+      "offerTitle": "Sollen wir dir beim Einstieg helfen?",
+      "offerBody": "Wir zeigen dir die App und helfen dir bei deinem ersten Training.",
+      "offerYes": "Ja, zeig es mir",
+      "offerNo": "Ich erkunde die App selbst"
     },
     "supportFeedback": {
       "title": "Feedback",
@@ -2726,7 +2731,15 @@
         "reviews": "Zu wiederholen",
         "nextSession": "Nächste Sitzung",
         "shortTime": "weniger als eine Minute",
-        "time": "etwa {minutes} Min."
+        "time": "etwa {minutes} Min.",
+        "cardsLeft": {
+          "zero": "Noch {count} Karten",
+          "one": "Noch {count} Karte",
+          "two": "Noch {count} Karten",
+          "few": "Noch {count} Karten",
+          "many": "Noch {count} Karten",
+          "other": "Noch {count} Karten"
+        }
       }
     }
   },

@@ -1,0 +1,62 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.layout > div:first-child { grid-column: 1 / -1; }
+.layout > h2 { margin: 0; }
+.actions { display: grid; min-width: 0; gap: 6px; margin-top: 6px; }
+.actions > button { margin-top: 6px; width: 100%; }
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: var(--practice-text-body-lg);
+  line-height: 1.4;
+  font-weight: 500;
+}
+.duration, .collection, .open { display: flex; align-items: center; gap: 6px; }
+.duration { color: var(--practice-text-secondary); font-size: var(--practice-text-body); font-weight: 400; }
+.collection {
+  justify-self: start;
+  flex-wrap: wrap;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: 500 var(--practice-text-body)/1.45 var(--practice-font-ui);
+  color: var(--practice-selected-text);
+  text-align: start;
+  cursor: pointer;
+}
+.collection:disabled { cursor: default; }
+.collection:enabled:hover .size { text-decoration: underline; }
+.label::after { content: " ·"; }
+.open span { display: none; }
+.open svg:dir(rtl) { transform: scaleX(-1); }
+@media (min-width: 651px) {
+  .layout { grid-template-columns: minmax(0, 1fr) min(46%, 286px); column-gap: 22px; }
+  .layout[data-collection] { grid-template-columns: minmax(0, 1fr) 34%; }
+  .layout[data-collection] .actions { max-width: 300px; }
+  .collection {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    align-self: stretch;
+    width: 100%;
+    border-inline-start: 1px solid var(--practice-border);
+    padding-inline-start: clamp(14px, 3vw, 30px);
+  }
+  .label { font-size: var(--practice-overview-eyebrow-size); letter-spacing: 1.35px; text-transform: uppercase; color: var(--practice-text-muted); }
+  .size { font-size: var(--practice-text-title-sm); color: var(--practice-text); }
+  .open { margin-top: 10px; }
+  .open span { display: inline; }
+  .collection > svg, .label::after { display: none; }
+}

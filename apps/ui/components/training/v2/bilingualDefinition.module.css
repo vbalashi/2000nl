@@ -1,0 +1,11 @@
+.pair { display:grid; min-width:0; overflow:hidden; touch-action:pan-y pinch-zoom; }
+.pair > div { grid-area:1 / 1; min-width:0; align-self:start; }
+.pair > [data-active=false] { visibility:hidden; opacity:0; transform:translateX(20px); pointer-events:none; }
+.pair > [data-definition-version=source][data-active=false] { transform:translateX(-20px); }
+@media (prefers-reduced-motion:no-preference) {
+ .pair[data-motion=enabled] > div { transition:opacity 180ms ease, transform 230ms cubic-bezier(.22,1,.36,1), visibility 0s linear 230ms; }
+ .pair[data-motion=enabled] > [data-active=true] { transition:opacity 180ms ease, transform 230ms cubic-bezier(.22,1,.36,1), visibility 0s; }
+}
+/* Fitting reads each trial size synchronously. A transition, even the theme's
+   reduced-motion duration, would return an intermediate size on the next read. */
+.pair [data-definition-version] p { transition-property: none; }

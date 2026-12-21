@@ -1,4 +1,5 @@
 'use client';
+import {SearchField} from "@/components/practice/ui/SearchField";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import {SharedPublicationRow,SharedPublicationHeader} from './SharedPublicationRow';
 import {ActionButton} from '@/components/practice/ui/ActionButton';
@@ -8,7 +9,7 @@ import type {SharedCatalogSelection} from './SharedCatalogControls';
 import {CollectionAccessIcon} from '../organization/CollectionAccessIcon';
 import {CollectionSortControl} from '@/components/library/organization/CollectionSortControl';
 import React,{useEffect,useRef,useState} from 'react';
-import {MoreHorizontal,Search,Folder,Copy,Check} from 'lucide-react';
+import {MoreHorizontal,Folder,Copy,Check} from 'lucide-react';
 import type {OnboardingLanguage} from '@/lib/onboardingI18n';
 import {usePersonalLabels} from "../organization/usePersonalLabels";
 import {labelRows} from "@/lib/collections/labels/catalog";
@@ -84,7 +85,7 @@ export function OwnedSharedCollections({userId,active,locale,onOpen,onChanged,ca
   finally{if(copyRequest.current===abort)copyRequest.current=null;}
  };
  return <section className={`${s.catalog} ${s.received} ${s.ownedShared}`} aria-label={t.title}>
-  {!selection&&<div className={s.filters}><label className={s.search}><Search size={16} aria-hidden="true"/><input ref={searchInput} aria-label={common.search} placeholder={common.search} maxLength={100} value={query} onChange={event=>setQuery(event.target.value)}/></label>
+  {!selection&&<div className={s.filters}><SearchField><input ref={searchInput} aria-label={common.search} placeholder={common.search} maxLength={100} value={query} onChange={event=>setQuery(event.target.value)}/></SearchField>
    <CollectionSortControl locale={locale} value={sort} onChange={setSort}/></div>}
   <span role="status" className={s.copyAnnounce}>{copied?.key===key?t.copied:''}</span>
   {notice?.key===key&&<p role="status" className={s.muted}>{notice.text}</p>}

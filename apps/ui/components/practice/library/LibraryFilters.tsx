@@ -7,6 +7,7 @@ import { BookOpen, Check, Folder, Layers, Search, X } from "lucide-react";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { getUiMessages } from "@/lib/uiMessages";
 import { type LibraryEntryFilters } from "@/lib/platform/librarySearchScope";
+import { SearchField } from "../ui/SearchField";
 import { DialogSurface } from "../ui/DialogSurface";
 import { BuilderSection } from "../builder/BuilderSection";
 import { LanguageScopeControl } from "../ui/LanguageScopeControl";
@@ -108,8 +109,7 @@ export function LibraryFilters({ value, languageOptions, sourceOptions, locale, 
               aria-hidden={!searchOpen}
               ref={node => { node?.toggleAttribute("inert", !searchOpen); }}>
               <div>
-                <label className={f.search}>
-                  <Search size={16} aria-hidden="true"/>
+                <SearchField className={f.sourceField}>
                   <input ref={searchInput} aria-label={copy.searchSources} placeholder={copy.sourcesPlaceholder}
                     value={query} maxLength={200}
                     onChange={event => setQuery([...event.target.value].slice(0,100).join(""))}
@@ -120,7 +120,7 @@ export function LibraryFilters({ value, languageOptions, sourceOptions, locale, 
                         closeSourceSearch();
                       }
                     }}/>
-                </label>
+                </SearchField>
               </div>
             </div>
             {sourceNotice}

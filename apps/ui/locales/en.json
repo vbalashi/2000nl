@@ -1322,7 +1322,12 @@
       "addLanguage": "Add another language",
       "changeStart": "Change",
       "startWith": "Which one will you start with?",
-      "settingsHint": "You can add other languages later in Settings → Languages."
+      "settingsHint": "You can add other languages later in Settings → Languages.",
+      "singleTitle": "Which language do you want to learn?",
+      "offerTitle": "Would you like help getting started?",
+      "offerBody": "We can show you around and help you start your first training.",
+      "offerYes": "Yes, show me",
+      "offerNo": "I’ll explore on my own"
     },
     "supportFeedback": {
       "recipient": "To the 2000NL support team",
@@ -2726,7 +2731,15 @@
         "reviews": "To review",
         "nextSession": "Next session",
         "shortTime": "less than a minute",
-        "time": "about {minutes} min"
+        "time": "about {minutes} min",
+        "cardsLeft": {
+          "zero": "{count} cards left",
+          "one": "{count} card left",
+          "two": "{count} cards left",
+          "few": "{count} cards left",
+          "many": "{count} cards left",
+          "other": "{count} cards left"
+        }
       }
     }
   },

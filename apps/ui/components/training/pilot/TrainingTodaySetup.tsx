@@ -48,7 +48,7 @@ import type { TrainingSetupDraft } from "@/lib/training/setups/types";
 export type { TrainingSetupDraft } from "@/lib/training/setups/types";
 
 export const DEFAULT_SESSION_SIZE: TrainingSessionSize = 10;
-/** A material chosen elsewhere (Statistics); opens the builder, never starts a run by itself. */
+/** A material selection from another screen. Opens the builder without starting a run. */
 export type TrainingMaterialIntent = {
   key: number;
   userId: string;
@@ -85,7 +85,7 @@ type TrainingSelectionAction = "edit" | "edit-session" | "load" | "launch";
 type Props = {
   wordProgress?: React.ReactNode;
   pauseOverviewReads?: boolean;
-  onBrowseEditorial?: () => void;
+  onBrowseEditorial?: (listId?: string) => void;
   assistantFacts?: React.MutableRefObject<import("@/lib/platform/personalCardAssistantContract").TrainingScreenFacts | null>;
   emptyTraining?:{trainingId:string;message:string;canReviewAhead?:boolean;draftKey?:string};
   userId?: string;
@@ -281,7 +281,7 @@ export function TrainingTodaySetup({
     ? availabilityResult.value.collectionMeaningsOutsideFree ?? 0 : 0;
   const emptyFreeCollection = excludedFromFree > 0 && availabilityResult.status === "ready"
     && availabilityResult.value.totalMeanings === 0;
-  const availability = availabilityRecipe ? {trainingId:selectedTrainingId??"current-setup",status:availabilityResult.status === "ready"?"ready" as const:availabilityResult.status === "error"?"error" as const:"loading" as const,
+  const availability = availabilityRecipe && availabilityResult.status !== "idle" ? {trainingId:selectedTrainingId??"current-setup",status:availabilityResult.status === "ready"?"ready" as const:availabilityResult.status === "error"?"error" as const:"loading" as const,
     dueToday:availabilityResult.status === "ready"?availabilityResult.value.dueToday:null,
     totalReviews:availabilityResult.status === "ready"?availabilityResult.value.totalReviews:null,
     stillNew:availabilityResult.status === "ready"?availabilityResult.value.newCards:null} : undefined;
@@ -310,13 +310,14 @@ export function TrainingTodaySetup({
   }, [pendingLanguage, trainingLanguageCode, trainingLanguageLoading, scenarioLoading, initialDraft]);
 
   useEffect(() => {
-    if (screen === "today") {
+    // While an explicit handoff is pending, its draft takes priority over background defaults.
+    if (screen === "today" && !materialIntent) {
       setDraft({
         ...initialDraft,
         sessionSize: initialDraft.sessionSize ?? DEFAULT_SESSION_SIZE,
       });
     }
-  }, [initialDraft, screen]);
+  }, [initialDraft, materialIntent, screen]);
 
   useEffect(() => {
     if (replacementWarning) setScreen("setup");
@@ -696,7 +697,7 @@ export function TrainingTodaySetup({
     saveNotice={presetMessage} notice={<>
       {status === "error" && <p role="alert">{localizedField("trainingSetup", "languageMaterialError")[interfaceLanguage]} <button type="button" onClick={onRetry}>{localizedField("trainingSetup", "retry")[interfaceLanguage]}</button></p>}
       {!sourceLoading && sourceReferenceNotice}
-      {!sourceLoading && materialNotice}
+      {(!sourceLoading || material.status === "error") && materialNotice}
       {!sourceLoading && presetMessage&&<p role="status">{presetMessage}</p>}
       {sessionResumeStatus==="error"&&<p role="alert">{t.resumeError}<button onClick={onRetryResume}>{t.retryResume}</button></p>}
       {preparationNotice}

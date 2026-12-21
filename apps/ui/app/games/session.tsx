@@ -72,7 +72,7 @@ function RoundContent({ round, language, text: t, onAnswer, onClose, onRetry, on
   const items = round.questions;
   const copy = language === "ru" ? ru : en;
   const offset = round.retry ? 0 : round.storyOffset ?? 0;
-  const total = offset + items.length;
+  const total = round.retry ? items.length : round.storyTotal ?? offset + items.length;
   const [results, setResults] = useState<Answer[]>([]);
   const [index, setIndex] = useState(0);
   const [draft, setDraft] = useState("");
@@ -138,7 +138,7 @@ function RoundContent({ round, language, text: t, onAnswer, onClose, onRetry, on
       />
       {!question ? (
         <section className={s.result}>
-          <p className={s.kicker}>{round.retry ? t.retryDone : offset ? t.storyPartDone : t.roundDone}</p>
+          <p className={s.kicker}>{round.retry ? t.retryDone : items.length < total ? t.storyPartDone : t.roundDone}</p>
           <h2>
             {items.length - missed.length} / {items.length} {t.independent}
           </h2>

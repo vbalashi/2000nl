@@ -26,21 +26,19 @@ afterEach(() => {
 const options = [{ code: "nl", paused: false }, { code: "en", paused: true }];
 const response = (data: unknown) => ({ abortSignal: () => Promise.resolve({ data, error: null }) });
 
-test("the first deliberate selection goes first and choices survive a failed save", async () => {
-  const confirm = vi.fn().mockRejectedValueOnce(new Error("failed")).mockResolvedValue(undefined);
-  render(<LearningLanguageWelcome language="en" options={options} onConfirm={confirm} onRetry={vi.fn()} />);
-  const next = screen.getByRole("button", { name: "Continue" });
-  const dutch = screen.getByRole("checkbox", { name: "Dutch" });
-  expect(dutch).toBeChecked();
-  fireEvent.click(screen.getByRole("checkbox", { name: "English" }));
-  const primary = screen.getByRole("button", { name: "English Change" });
-  fireEvent.click(next);
-  expect(await screen.findByRole("alert")).toHaveTextContent("Try again");
-  expect(primary).toBeVisible();
-  expect(dutch).toBeChecked();
-  fireEvent.click(next);
-  await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
-  expect(confirm).toHaveBeenLastCalledWith(["en", "nl"], []);
+test("mandatory steps submit one language and retain choices after a failure", async () => {
+ const confirm = vi.fn().mockRejectedValueOnce(new Error("failed")).mockResolvedValue(undefined);
+ render(<LearningLanguageWelcome language="en" options={options} translationLanguage="en" onConfirm={confirm} onRetry={vi.fn()} />);
+ expect(screen.getByRole("heading", {name:"Choose your interface language"})).toBeVisible();
+ fireEvent.click(screen.getByRole("button", {name:"Next"}));
+ expect(screen.getByRole("button", {name:"Dutch"})).toBeVisible();
+ fireEvent.click(screen.getByRole("button", {name:"Next"}));
+ expect(screen.getByRole("heading", {name:"Choose your translation language"})).toBeVisible();
+ fireEvent.click(screen.getByRole("button", {name:"Next"}));
+ fireEvent.click(screen.getByRole("button", {name:"I’ll explore on my own"}));
+ expect(await screen.findByRole("alert")).toHaveTextContent("Try again");
+ fireEvent.click(screen.getByRole("button", {name:"Yes, show me"}));
+ await waitFor(() => expect(confirm).toHaveBeenLastCalledWith(["nl"], [], {translation:"en", startTour:true}));
 });
 
 test("visible sessions refresh language choices and never reopen a confirmed language prompt", async () => {
@@ -57,61 +55,28 @@ test("visible sessions refresh language choices and never reopen a confirmed lan
   expect(result.current.learningLanguageChoices).toBeNull();
 });
 
-test("an empty starter offer keeps the welcome open and retries until a dictionary is available", async () => {
-  let available: typeof options = [];
-  rpc.mockImplementation(() => response({ learningLanguageChoices: available }));
-  function Welcome() {
-    const config = useLearnerConfiguration("new-account");
-    return config.learningLanguageChoices && <LearningLanguageWelcome language="en" options={config.learningLanguageChoices}
-      onRetry={config.retry} onConfirm={async codes => { await config.confirmLanguages(codes); }} />;
-  }
-  render(<Welcome />);
-  expect(await screen.findByRole("status")).toHaveTextContent("Loading material");
-  expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
-  available = [{ code: "de", paused: true }];
-  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-  expect(await screen.findByRole("checkbox", { name: "German" })).toBeChecked();
-  expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+test("an empty offer still permits the default Dutch language", async () => {
+ const confirm=vi.fn().mockResolvedValue(undefined);
+ render(<LearningLanguageWelcome language="en" options={[]} translationLanguage="en" onRetry={vi.fn()} onConfirm={confirm}/>);
+ fireEvent.click(screen.getByRole("button", {name:"Next"}));
+ expect(screen.getByRole("button", {name:"Dutch"})).toBeVisible();
+ fireEvent.click(screen.getByRole("button", {name:"Next"}));
+ fireEvent.click(screen.getByRole("button", {name:"Next"}));
+ fireEvent.click(screen.getByRole("button", {name:"I’ll explore on my own"}));
+ await waitFor(()=>expect(confirm).toHaveBeenCalledWith(["nl"],["nl"],{translation:"en",startTour:false}));
 });
 
-test("waits for the catalog without adding content to the welcome, then adds a sixth language", async () => {
-  const confirm = vi.fn().mockResolvedValue(undefined);
-  const five = ["nl", "en", "de", "es", "fr"].map(code => ({ code, paused: false }));
-  render(<LearningLanguageWelcome language="en" options={five} onConfirm={confirm} onRetry={vi.fn()} />);
-  fireEvent.click(screen.getByRole("button", { name: "Add another language" }));
-  await waitFor(() => expect(pickerModule.finishLoading).toBeDefined());
-  try {
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Continue" })).toBeVisible();
-  } finally {
-    pickerModule.finishLoading?.();
-  }
-  fireEvent.change(await screen.findByRole("textbox", { name: "Search languages" }, { timeout: 5000 }), { target: { value: "Italian" } });
-  fireEvent.click(await screen.findByRole("button", { name: /^Italian(?: Italiano)? it$/i }));
-  expect(screen.getAllByRole("checkbox")).toHaveLength(6);
-  expect(screen.getByRole("checkbox", { name: "Italian" })).toBeChecked();
-  expect(screen.queryByRole("button", { name: "Add another language" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Italian Change" }));
-  expect(screen.getAllByRole("menuitemradio")).toHaveLength(6);
-  fireEvent.click(screen.getByRole("menuitemradio", { name: "Dutch" }));
-  fireEvent.click(screen.getByRole("button", { name: "Dutch Change" }));
-  fireEvent.click(screen.getByRole("menuitemradio", { name: "Italian" }));
-  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  await waitFor(() => expect(confirm).toHaveBeenCalledWith(["it", "nl", "en", "de", "es", "fr"], ["it"]));
-}, 12000);
-
-test("limits the starter offer to five tiles and changes the start in the compact menu", async () => {
-  const confirm = vi.fn().mockResolvedValue(undefined);
-  const fifteen = ["nl", "en", "de", "es", "fr", "it", "sv", "pl", "uk", "tr", "ro", "da", "pt", "el", "ja"];
-  render(<LearningLanguageWelcome language="en" options={fifteen.map(code => ({ code, paused: false }))}
-    onConfirm={confirm} onRetry={vi.fn()} />);
-  expect(screen.getAllByRole("checkbox")).toHaveLength(5);
-  fireEvent.click(screen.getByRole("button", { name: "Dutch Change" }));
-  expect(screen.getAllByRole("menuitemradio")).toHaveLength(5);
-  fireEvent.click(screen.getByRole("menuitemradio", { name: "French" }));
-  expect(screen.getByRole("button", { name: "French Change" })).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  await waitFor(() => expect(confirm).toHaveBeenCalledWith(["fr", ...fifteen.slice(0, 4)], []));
+test("a catalog choice replaces Dutch", async () => {
+ const confirm=vi.fn().mockResolvedValue(undefined);
+ render(<LearningLanguageWelcome language="en" options={options} translationLanguage="en" onConfirm={confirm} onRetry={vi.fn()}/>);
+ fireEvent.click(screen.getByRole("button",{name:"Next"})); fireEvent.click(screen.getByRole("button",{name:"Dutch"}));
+ await waitFor(()=>expect(pickerModule.finishLoading).toBeDefined()); pickerModule.finishLoading?.();
+ fireEvent.change(await screen.findByRole("textbox",{name:"Search languages"}),{target:{value:"Italian"}});
+ fireEvent.click(await screen.findByRole("button",{name:/^Italian(?: Italiano)? it$/i}));
+ expect(screen.getByRole("button",{name:"Italian"})).toBeVisible();
+ fireEvent.click(screen.getByRole("button",{name:"Next"})); fireEvent.click(screen.getByRole("button",{name:"Next"}));
+ fireEvent.click(screen.getByRole("button",{name:"I’ll explore on my own"}));
+ await waitFor(()=>expect(confirm).toHaveBeenCalledWith(["it"],["it"],{translation:"en",startTour:false}));
 });
 
 test("periodic refresh recovers an empty offer without treating it as a completed choice", async () => {
@@ -127,4 +92,17 @@ test("periodic refresh recovers an empty offer without treating it as a complete
   available = null;
   await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
   expect(result.current.learningLanguageChoices).toBeNull();
+});
+
+test("interface catalog failure blocks advancing until a language choice succeeds", async () => {
+ const change=vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(undefined);
+ render(<LearningLanguageWelcome language="en" options={options} onRetry={vi.fn()} onConfirm={vi.fn()} onInterfaceLanguageChange={change}/>);
+ fireEvent.click(screen.getByRole("button",{name:"English"}));
+ fireEvent.click(screen.getByRole("menuitemradio",{name:"Русский"}));
+ expect(await screen.findByRole("alert")).toHaveTextContent("Try again");
+ expect(screen.getByRole("button",{name:"Next"})).toBeDisabled();
+ fireEvent.click(screen.getByRole("button",{name:"English"}));
+ fireEvent.click(screen.getByRole("menuitemradio",{name:"Nederlands"}));
+ await waitFor(()=>expect(screen.getByRole("button",{name:"Next"})).toBeEnabled());
+ expect(screen.queryByRole("alert")).toBeNull();
 });

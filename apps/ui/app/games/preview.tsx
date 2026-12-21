@@ -1,16 +1,17 @@
 "use client";
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, Folder, LibraryBig, List, RotateCcw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Folder, LibraryBig, List, RotateCcw } from "lucide-react";
 import { ExercisePicker } from "./exercisePicker";
 import pickerRu from "./picker.ru.json";
 import pickerEn from "./picker.en.json";
 import pickerStyle from "./picker.module.css";
 import { gameIcon } from "./gameIcons";
 import { IconAction } from "@/components/practice/ui/IconAction";
+import { OverviewScroll } from "@/components/practice/ui/OverviewScroll";
 import { PracticePanel } from "@/components/practice/ui/PracticePanel";
 import theme from "@/components/practice/ui/practiceTheme.module.css";
-import launch from "@/components/practice/ui/launchAction.module.css";
+import { FeaturedStory } from "./FeaturedStory";
 import type strings from "./en.json";
 import type { GameLibraryRequest } from "./library";
 import { matchesMeaning, playableWordIds, selectedEntryIds } from "./matchedEntries";
@@ -68,7 +69,7 @@ export function GamesPreview({
   const { packs, items } = content;
   const [panel, setPanel] = useState<Panel | null>(initialSource ? { kind: "material", choosing: true } : null);
   const [round, setRound] = useState<Round | null>(null);
-  const [lastStory, setLastStory] = useState<string>();
+  const [lastStory, setLastStory] = useState<{ id: string; initialSeen?: number }>();
   const [material, setMaterial] = useState<Material>(() => initialSource?.collectionId
     ? { ...initialMaterial, source: "collections", collections: [initialSource.collectionId] }
     : initialSource?.wordIds
@@ -108,7 +109,7 @@ export function GamesPreview({
   }) ?? list.find((pack) => stats(pack).seen < pack.items.length) ?? list[0];
   const groups = Object.keys(packs).filter((key) => key !== "stories" && packs[key].length > 0);
   const stories = packs.stories ?? [];
-  const story = stories.find((pack) => pack.id === lastStory && stats(pack).seen < pack.items.length) ??
+  const story = stories.find((pack) => pack.id === lastStory?.id && stats(pack).seen < pack.items.length) ??
     firstPack(stories);
   const storyProgress = story ? stats(story) : undefined;
   const storyExample = story ? sample(story) : undefined;
@@ -141,13 +142,11 @@ export function GamesPreview({
     const question = items[questionId];
     return question?.prompt.replace("___", "…");
   }
-  function progressLabel(pack: Pack) {
-    const { seen, total } = stats(pack);
-    return seen === 0 ? t.start : seen === total ? t.again : t.resume;
-  }
   function begin(next: Round) {
     if (!next.questions.length) return;
     if (!round) {
+      // Returning from another exercise must not replay the previous story animation.
+      if (next.storyOffset === undefined && lastStory) setLastStory({ id: lastStory.id });
       catalogTop.current = scroll.current?.scrollTop ?? 0;
       returnToMaterial.current = panel?.kind === "material";
     }
@@ -159,16 +158,21 @@ export function GamesPreview({
   function openPack(pack: Pack, title = pack.title) {
     const position = stories.indexOf(pack);
     const isStory = position >= 0;
-    const ids = isStory && stats(pack).seen === pack.items.length ? pack.items : nextRound(progress, pack.items);
-    if (isStory) setLastStory(pack.id);
+    const counts = isStory ? stats(pack) : undefined;
+    const replay = counts && counts.seen === counts.total;
+    const ids = replay ? pack.items : nextRound(progress, pack.items);
+    // A round can be shorter than the remaining story. Keep its absolute starting point.
+    const offset = replay ? 0 : counts?.seen;
+    if (counts) setLastStory({ id: pack.id, initialSeen: counts.seen });
     begin({
       title,
       pack,
       questions: ids.map((id) => items[id]).filter(Boolean),
       alternate: false,
       retry: false,
-      nextStory: isStory ? stories[position + 1] : undefined,
-      storyOffset: isStory ? pack.items.length - ids.length : undefined,
+      nextStory: counts && (replay || counts.seen + ids.length >= counts.total) ? stories[position + 1] : undefined,
+      storyOffset: offset,
+      storyTotal: counts?.total,
     });
   }
   function openMaterial(source: "words" | "collections") {
@@ -252,12 +256,14 @@ export function GamesPreview({
   const panelPacks = panel?.kind === "stories" ? stories : panel?.kind === "exercise" ? packs[panel.group] : [];
   const activePack = round?.pack;
   const next = round?.nextStory;
-  const canContinue = activePack && !stories.includes(activePack) && stats(activePack).seen < activePack.items.length;
+  const activeProgress = activePack && stats(activePack);
+  const canContinue = activePack && activeProgress && activeProgress.seen < activeProgress.total;
 
   return (
     <div className={theme.theme + " " + s.surface} lang={language} data-colour-mode="app">
-      <div ref={scroll} className={s.scroll}>
-        {round ? (
+      {/* Mount the catalog with its own padding before restoring its scroll position. */}
+      {round ? (
+        <div ref={scroll} className={s.scroll}>
           <GameSession
             key={number.current}
             text={t}
@@ -272,44 +278,30 @@ export function GamesPreview({
             onRetry={(questions) => begin({ ...round, questions, retry: true, alternate: !round.alternate })}
             onContinue={next ? () => openPack(next) : canContinue ? () => openPack(activePack, round.title) : undefined}
           />
-        ) : (
-          <div className={s.home}>
-            <h1 className={s.sr}>{t.title}</h1>
+        </div>
+      ) : (
+        <div key="catalog" className={s.home}>
+          <h1 className={s.sr}>{t.title}</h1>
+          <OverviewScroll scrollRef={scroll} label={t.title} hero={<>
             {returnTo && onClose && (
               <button type="button" className={s.sectionBack} onClick={onClose}>
                 <ChevronLeft size={17} aria-hidden="true" /> {t.returns[returnTo]}
               </button>
             )}
             {story && storyProgress && (
-              <section className={s.storyCard} aria-labelledby="games-featured-story">
-                <div className={s.storyTop}>
-                  <span><BookOpen size={16} aria-hidden="true" />{t.storyBadge.replace("{total}", String(storyProgress.total))}</span>
-                  <button type="button" className={s.textButton} onClick={() => setPanel({ kind: "stories" })}>
-                    {t.allStories} · {stories.length}<ChevronRight size={14} aria-hidden="true" />
-                  </button>
-                </div>
-                <h2 id="games-featured-story">{story.title}</h2>
-                <p className={s.storyDescription}>{t.storyMechanic}</p>
-                {storyExample && <p className={s.storyExample} lang="nl">{storyExample}</p>}
-                <div className={s.storyActions}>
-                  <button type="button" className={launch.primary} onClick={() => openPack(story)} data-pack={story.id}>
-                    {progressLabel(story)} <ArrowRight size={16} aria-hidden="true" />
-                  </button>
-                  <div className={s.storyProgress}>
-                    <progress value={storyProgress.seen} max={storyProgress.total} aria-label={t.seen} />
-                    <span>{t.storyProgress.replace("{seen}", String(storyProgress.seen)).replace("{total}", String(storyProgress.total))}</span>
-                  </div>
-                </div>
-              </section>
+              <FeaturedStory key={story.id} story={story} storyCount={stories.length} example={storyExample}
+                progress={storyProgress} initialSeen={lastStory?.id === story.id ? lastStory.initialSeen : undefined}
+                language={language} text={t} onOpen={() => openPack(story)} onBrowse={() => setPanel({ kind: "stories" })} />
             )}
+          </>}>
             <section className={s.personal} aria-labelledby="games-personal">
               <h2 id="games-personal">{t.personalTitle}</h2>
               <div className={s.materialOptions}>
                 <button type="button" onClick={() => openMaterial("collections")} data-material="collections">
-                  <Folder size={17} aria-hidden="true" />{t.collectionEntry}<ChevronRight size={15} aria-hidden="true" />
+                  <Folder size={19} aria-hidden="true" />{t.collectionEntry}<ChevronRight size={15} aria-hidden="true" />
                 </button>
                 <button type="button" onClick={() => openMaterial("words")} data-material="words">
-                  <LibraryBig size={17} aria-hidden="true" />{t.wordEntry}<ChevronRight size={15} aria-hidden="true" />
+                  <LibraryBig size={19} aria-hidden="true" />{t.wordEntry}<ChevronRight size={15} aria-hidden="true" />
                 </button>
               </div>
             </section>
@@ -320,7 +312,7 @@ export function GamesPreview({
                   <button type="button" className={s.textButton} onClick={() => setPanel({ kind: "review" })}>
                     {t.viewQuestions} · {difficult.length}<ChevronRight size={15} aria-hidden="true" />
                   </button>
-                  <button type="button" className={launch.secondary} onClick={() => review(difficult)}>
+                  <button type="button" className={s.textButton} onClick={() => review(difficult)}>
                     <RotateCcw size={16} aria-hidden="true" />
                     {t.repair} · {Math.min(difficult.length, reviewLimit)}
                   </button>
@@ -337,7 +329,7 @@ export function GamesPreview({
                     return (
                       <div className={s.gameTile} key={id}>
                         <button type="button" className={s.gameOpen} onClick={() => openPack(pack, groupName(id))} data-game={id}>
-                          <span className={s.gameIcon}><Icon size={18} aria-hidden="true" /></span>
+                          <span className={s.gameIcon}><Icon size={21} aria-hidden="true" /></span>
                           <span className={s.gameLabel}>
                             <strong>{groupName(id)}</strong>
                             <small lang="nl">{sample(pack)}</small>
@@ -354,9 +346,9 @@ export function GamesPreview({
                 </div>
               </section>
             )}
-          </div>
-        )}
-      </div>
+          </OverviewScroll>
+        </div>
+      )}
       {panel && (
         <PracticePanel language={language} onClose={closePanel} title={panelTitle}>
           {panel.kind === "material" ? (

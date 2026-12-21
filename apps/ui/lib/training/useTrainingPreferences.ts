@@ -117,17 +117,18 @@ export function useTrainingPreferences(
   );
 
   const setLanguage = useCallback(
-    (newLanguage: string) => {
+    (newLanguage: string, options: PersistOptions = {}) => {
       trainingDebug.log("[Settings] Saving language to Supabase:", newLanguage);
+      invalidateReads();
       setLanguageState(newLanguage);
-      if (userId) {
+      if (userId && options.persist !== false) {
         void persistPreferences({
           userId,
           languageCode: newLanguage,
         });
       }
     },
-    [userId, persistPreferences],
+    [userId, persistPreferences, invalidateReads],
   );
 
   const setTheme = useCallback(
@@ -173,16 +174,18 @@ export function useTrainingPreferences(
   );
 
   const setTranslationLang = useCallback(
-    (newLang: string | null) => {
+    (newLang: string | null, options: PersistOptions = {}) => {
       trainingDebug.log(
         "[Settings] Saving translation language to Supabase:",
         newLang,
       );
+      // A stale background read must not undo an already committed setup choice.
+      invalidateReads();
       setTranslationLangState(newLang);
       translationLangRef.current = newLang;
       const disabled = !newLang || newLang === "off";
       if (disabled) setSecondaryTranslationLangState(null);
-      if (userId) {
+      if (userId && options.persist !== false) {
         void persistPreferences({
           userId,
           translationLang: newLang,
@@ -190,7 +193,7 @@ export function useTrainingPreferences(
         });
       }
     },
-    [userId, secondaryTranslationLang, persistPreferences],
+    [userId, secondaryTranslationLang, persistPreferences, invalidateReads],
   );
 
   const setSecondaryTranslationLang = useCallback((newLang: string | null) => {

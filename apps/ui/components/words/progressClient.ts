@@ -2,10 +2,14 @@ import { authenticatedAccountRequest } from "@/lib/preferences/accountRequest";
 import type { WordEntry, WordHistory, WordPage, WordSummary, WordTopic } from "./types";
 import type { TrainingSetupDraft } from "@/lib/training/setups/types";
 
-export function topicDraft(topic: WordTopic): TrainingSetupDraft {
+export function topicDraft(
+  topic: Pick<WordTopic, "id" | "personal">,
+  supportedModes?: TrainingSetupDraft["modes"],
+): TrainingSetupDraft {
+  const directions: TrainingSetupDraft["modes"] = ["word-to-definition","definition-to-word"];
   return {
     family: "meaning", scenarioId: "understanding",
-    modes: ["word-to-definition","definition-to-word"],
+    modes: supportedModes ? directions.filter(mode => supportedModes.includes(mode)) : directions,
     materialMode: "collection", listValue: (topic.personal ? "user:" : "curated:") + topic.id,
     sessionSize: 5, cardFilter: "both", newReviewRatio: 2, dateWindow: "all", sourceValue: "all",
   };

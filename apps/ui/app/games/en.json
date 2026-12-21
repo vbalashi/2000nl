@@ -101,7 +101,15 @@
   "wordEntry": "Individual words",
   "exercises": "Exercises",
   "allStories": "All stories",
-  "storyProgress": "{seen} of {total}",
-  "storyBadge": "Story · {total} questions",
-  "storyMechanic": "Fill in the missing words as the story unfolds."
+  "storyBadge": "Story",
+  "storyRemaining": {
+    "zero": "{count} questions left",
+    "one": "{count} question left",
+    "two": "{count} questions left",
+    "few": "{count} questions left",
+    "many": "{count} questions left",
+    "other": "{count} questions left"
+  },
+  "storyMinutes": "About {minutes} min",
+  "storyComplete": "Story complete"
 }

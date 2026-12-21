@@ -42,7 +42,7 @@ export function TrainingAvailabilityStrip({state,language,onRetry,alignBottom}:{
    </>}
    {formatRichMessage(copy.sentenceProgress,{learning:<strong>{number(displayValue.totalReviews)}</strong>,due:<strong>{number(displayValue.dueToday)}</strong>})}
   </p>}
-  {(updating||state.status==="idle")&&<p className={local.status} role="status" aria-live="polite">{copy.updating}</p>}
+  {updating&&<p className={local.status} role="status" aria-live="polite">{copy.updating}</p>}
   {failed&&<p role="alert" className={local.error}>{copy.error} <button type="button" className={local.retry} onClick={onRetry}>{t.trainingOverview.retry}</button></p>}
   </div>
  </section>;

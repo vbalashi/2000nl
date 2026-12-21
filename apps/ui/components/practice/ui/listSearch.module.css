@@ -20,12 +20,7 @@
   pointer-events: auto;
 }
 .reveal > div { min-height:0; overflow:hidden; }
-.reveal .field {
-  margin: 4px 0 8px;
-  font-size:var(--practice-text-body);
-  border-color: transparent;
-  background: color-mix(in srgb, var(--practice-surface) 75%, transparent);
-}
+.reveal .field { margin: 4px 0 8px; }
 .field input::-webkit-search-cancel-button {display:none;}
 .field .clear {
   position:absolute;
@@ -36,9 +31,4 @@
   border-radius:var(--practice-radius-control);
 }
 
-.reveal .field:focus-within {
-  background:var(--practice-surface);
-  border-color:color-mix(in srgb,var(--practice-focus) 45%, transparent);
-}
-@media (pointer:coarse) { .reveal .field { font-size: var(--practice-text-body-lg); } }
 @media (prefers-reduced-motion:reduce) { .reveal {transition:none;} }

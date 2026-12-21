@@ -29,15 +29,15 @@ test('a deleted main identity does not hide other saved training',()=>{setup({st
 
 test('resumed session shows its own completed count, not total activity today',()=>{
  setup({status:'ready',trainings:items,mainId:'a',resume:{sessionId:'second-session',trainingId:'a',completed:4,total:20}});
- expect(screen.getByText('done').nextElementSibling).toHaveTextContent('4');
- expect(screen.getByText('remaining').nextElementSibling).toHaveTextContent('16');
+ expect(screen.queryByText('done')).toBeNull();
+ expect(screen.getByText('16 cards left')).toBeVisible();
  expect(screen.queryByText('done today')).toBeNull();
  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow','4');
 });
 test('the shared overview localizes visible and accessible actions in Dutch',()=>{
  const c=setup({status:'ready',trainings:items,mainId:'a',resume:{sessionId:'session-a',trainingId:'a',completed:4,total:20}},'nl');
  expect(screen.getByRole('region',{name:'Huidige training'})).toBeInTheDocument();
- expect(screen.getByText('resterend').nextElementSibling).toHaveTextContent('16');
+ expect(screen.getByText('Nog 16 kaarten')).toBeVisible();
  expect(screen.getByRole('progressbar',{name:'Voortgang van de sessie'})).toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'Training hervatten'}));
  expect(c.onResume).toHaveBeenCalledWith('session-a');
@@ -50,7 +50,7 @@ test('Russian overview copy preserves the training name and localizes the action
  expect(screen.getByText('Сохранённые тренировки')).toBeInTheDocument();
 });
 
- test('unknown resumed total does not manufacture remaining cards or a progress bar',()=>{setup({status:'ready',trainings:items,mainId:'a',resume:{sessionId:'unknown-total',trainingId:'a',completed:3,total:null}});expect(screen.getByText('remaining').nextElementSibling).toHaveTextContent('—');expect(screen.queryByRole('progressbar')).toBeNull();});
+ test('unknown resumed total does not manufacture remaining cards or a progress bar',()=>{setup({status:'ready',trainings:items,mainId:'a',resume:{sessionId:'unknown-total',trainingId:'a',completed:3,total:null}});expect(screen.getByText('3 cards completed.')).toBeVisible();expect(screen.queryByRole('progressbar')).toBeNull();});
 
 test('highlighted training remains in the complete saved list',()=>{setup();expect(screen.getByRole('button',{name:'Load Words'})).toBeEnabled();expect(screen.getByRole('button',{name:'Load Idioms'})).toBeEnabled();});
 test('zero-card plans are not resumable or in progress',()=>{setup({status:'ready',trainings:items,mainId:'a',resume:{sessionId:'empty',trainingId:'a',completed:0,total:0}});expect(screen.queryByRole('button',{name:'Continue training'})).toBeNull();expect(screen.queryByText('IN PROGRESS')).toBeNull();expect(screen.getByRole('button',{name:'Start training'})).toBeEnabled();});
@@ -84,7 +84,16 @@ test('new-only selection ignores review availability when deciding whether to st
 
 test('authoritative empty plan overrides stale positive availability without expanding hero',()=>{render(<TrainingOverview state={{status:'ready',trainings:[{...items[0],cardFilter:'review'}],mainId:'a',availability:{trainingId:'a',status:'ready',dueToday:4,totalReviews:12,stillNew:3},emptyTraining:{trainingId:'a',message:'No cards due now.',canReviewAhead:true}}} onEarlyReview={vi.fn()} onLaunch={vi.fn()} onResume={vi.fn()} onEdit={vi.fn()} onCreate={vi.fn()} onRetry={vi.fn()}/>);expect(screen.getByRole('button',{name:'Review ahead'})).toBeEnabled();expect(screen.queryByRole('button',{name:'Start training'})).toBeNull();expect(screen.getByRole('status')).toHaveTextContent('No cards due now.');});
 
-test('resumed hero retains accepted session metadata while Saved shows edited recipe',()=>{setup({status:'ready',trainings:[{...items[0],name:'Edited recipe',description:'Words · Reverse'}],mainId:'a',resume:{sessionId:'accepted',trainingId:'a',completed:1,total:5,training:{...items[0],name:'Accepted session',description:'Words · Direct'}}});expect(screen.getByRole('heading',{name:'Accepted session',level:2})).toBeVisible();expect(screen.getByRole('heading',{name:'Edited recipe',level:3})).toBeVisible();expect(screen.getByText('Words · Direct')).toBeVisible();});
+test('resumed hero retains the accepted name and source while Saved shows the edited recipe',()=>{
+ const saved={...items[0],name:'Edited recipe',sourceLabel:'Collection',description:'Words · Reverse'};
+ const training={...items[0],name:'Accepted session',sourceLabel:'Dictionary',description:'Words · Direct'};
+ setup({status:'ready',trainings:[saved],mainId:'a',resume:{sessionId:'accepted',trainingId:'a',completed:1,total:5,training}});
+ const hero=within(screen.getByRole('region',{name:'Current training'}));
+ expect(hero.getByRole('heading',{name:'Accepted session',level:2})).toBeVisible();
+ expect(hero.getByText('Dutch · Dictionary')).toBeVisible();
+ expect(hero.queryByText(/Direct|Reverse/)).toBeNull();
+ expect(screen.getByRole('heading',{name:'Edited recipe',level:3})).toBeVisible();
+});
 
  test('positive due reviews start immediately and early review has no trailing arrow',()=>{
  const callbacks={onLaunch:vi.fn(),onResume:vi.fn(),onEdit:vi.fn(),onCreate:vi.fn(),onRetry:vi.fn(),onEarlyReview:vi.fn()};
@@ -99,9 +108,12 @@ test('resumed hero retains accepted session metadata while Saved shows edited re
 
 test('saved list indicates hidden edges and scrolls upwards independently',()=>{
  setup();
- const list=screen.getByRole('region',{name:'Saved Trainings'}).querySelector('[tabindex="0"]') as HTMLDivElement;
+ const list=screen.getByRole('group',{name:'Training'});
+ expect(list).not.toHaveAttribute("tabindex");
+ expect(list).toContainElement(screen.getByRole('region',{name:'Saved Trainings'}));
  Object.defineProperties(list,{clientHeight:{value:200},scrollHeight:{value:800},scrollTop:{value:0,writable:true}});
  Object.defineProperty(list,"scrollBy",{value:vi.fn()});fireEvent.scroll(list);
+ expect(list).toHaveAttribute("tabindex","0");
  expect(screen.queryByRole('button',{name:'Previous saved trainings'})).toBeNull();
  expect(screen.getByRole('button',{name:'More saved trainings'})).toBeVisible();
  list.scrollTop=250;fireEvent.scroll(list);
@@ -226,7 +238,7 @@ function editorialRecipe(source: {language: string; title: string; listId: strin
  };
 }
 
-test('the collection overview lists only alternative plans with one selector and an independent edit action',()=>{
+test('the compact list selects alternatives and keeps edit on the main training',()=>{
  const onSelect=vi.fn(),onEdit=vi.fn(),onBrowseEditorial=vi.fn(),onCreate=vi.fn();
  const featured={...items[1],collection:{level:"A2",count:21,artUrl:"/sample.svg"}};
  const personal={...items[0],id:"personal",name:"Custom"};
@@ -242,8 +254,9 @@ test('the collection overview lists only alternative plans with one selector and
  expect(screen.getByRole("button",{name:"Custom"})).toHaveAccessibleDescription("Личная тренировка · Dutch");
  fireEvent.click(featuredButton);
  expect(onSelect).toHaveBeenCalledWith("b");
- fireEvent.click(screen.getByRole("button",{name:"Изменить «Custom»"}));
- expect(onEdit).toHaveBeenCalledWith("personal");
+ expect(screen.queryByRole("button",{name:"Изменить «Custom»"})).toBeNull();
+ fireEvent.click(screen.getByRole("button",{name:"Изменить «Words»"}));
+ expect(onEdit).toHaveBeenCalledWith("a");
  expect(onSelect).toHaveBeenCalledTimes(1);
  fireEvent.click(screen.getByRole("button",{name:"Подборки"}));
  fireEvent.click(screen.getByRole("button",{name:"Создать тренировку"}));
@@ -333,11 +346,15 @@ test('choosing a different saved training while paused leaves the current queue 
  vi.spyOn(HTMLDialogElement.prototype,"showModal").mockImplementation(function(this:HTMLDialogElement){this.open=true;});
  vi.spyOn(HTMLDialogElement.prototype,"close").mockImplementation(function(this:HTMLDialogElement){this.open=false;});
  try{
-  const onSelect=vi.fn(),onLaunch=vi.fn(),onResume=vi.fn();
+  const onSelect=vi.fn(),onLaunch=vi.fn(),onResume=vi.fn(),onEdit=vi.fn();
   render(<TrainingOverview interfaceLanguage="ru" compactRows
     state={{status:"ready",mainId:"a",trainings:items,resume:{sessionId:"session-a",trainingId:"a",completed:3,total:10}}}
-    onSelect={onSelect} onLaunch={onLaunch} onResume={onResume} onEdit={vi.fn()} onCreate={vi.fn()} onRetry={vi.fn()}/>);
+    onSelect={onSelect} onLaunch={onLaunch} onResume={onResume} onEdit={onEdit} onCreate={vi.fn()} onRetry={vi.fn()}/>);
   const other=screen.getByRole("button",{name:"Idioms"});
+  fireEvent.click(other);
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:"Изменить «Idioms»"}));
+  expect(onEdit).toHaveBeenCalledWith("b");
+  expect(screen.queryByRole("dialog")).toBeNull();
   fireEvent.click(other);
   const prompt=screen.getByRole("dialog",{name:"На паузе «Words»"});
   expect(prompt).toHaveTextContent("Пройдено 3 карточки из 10");
@@ -456,4 +473,22 @@ test("filtering saved trainings by language cannot interrupt a paused session", 
  expect(onLaunch).not.toHaveBeenCalled();
  await user.click(screen.getByRole("button",{name:"Продолжить тренировку"}));
  expect(onResume).toHaveBeenCalledWith("keep");
+});
+
+test.each([15, 16, 20])('a resumed %i-card run shows one thread and an estimate for just the remainder', total => {
+  const item = {...items[0], editorial:false, collection:{listId:'picks-list', level:'A2', count:22, started:2}};
+  const open = vi.fn(), resume = vi.fn();
+  render(<TrainingOverview onBrowseEditorial={open} onResume={resume} onEdit={vi.fn()} onLaunch={vi.fn()}
+    onRetry={vi.fn()} onCreate={vi.fn()} state={{ status:'ready', trainings:[item], mainId:item.id,
+      resume:{sessionId:'run',trainingId:item.id,completed:total-8,total,pace:20000} }} />);
+  const hero = within(screen.getByRole('region',{name:'Current training'}));
+  expect(hero.getByText('8 cards left')).toBeVisible();
+  expect(hero.getByText('about 3 min')).toBeVisible();
+  const thread=hero.getByRole('progressbar');
+  expect(thread.querySelectorAll('[data-completed]')).toHaveLength(total===15 ? 15 : 0);
+  expect(thread).toHaveAttribute('aria-valuenow',String(total-8));
+  expect(hero.queryByText(/Meanings started|Personal training|Word ↔ meaning/)).toBeNull();
+  fireEvent.click(hero.getByRole('button',{name:/22 meanings/}));
+  expect(open).toHaveBeenCalledWith('picks-list');
+  expect(resume).not.toHaveBeenCalled();
 });

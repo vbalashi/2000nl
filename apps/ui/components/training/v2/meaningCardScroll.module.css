@@ -1,0 +1,67 @@
+.viewport {
+  --reading-padding: clamp(16px, 5cqi, 28px);
+  --text-inset: clamp(0px, calc(35dvh - 260px), 64px);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  scrollbar-width: none;
+  overflow-wrap: anywhere;
+  padding-inline: clamp(16px, 5cqi, 28px);
+  padding-bottom: var(--reading-padding);
+  scroll-padding-block: calc(var(--pinned-height, 0px) + 22px) 24px;
+}
+.viewport::-webkit-scrollbar { display: none; }
+.viewport:focus { outline: none; }
+.viewport:focus-visible { outline: 2px solid var(--practice-focus); outline-offset: -2px; }
+
+.toolbar {
+  padding-block: var(--reading-padding) 3px;
+  background: var(--practice-surface);
+  z-index: 14;
+}
+.viewport[data-answer] .toolbar > div { margin-bottom: 0; }
+.title {
+  margin-top: calc(5px + var(--text-inset));
+  background: var(--practice-surface);
+  z-index: 13;
+}
+.viewport:is([data-pinned=toolbar], [data-pinned=word]) .toolbar {
+  position: sticky;
+  top: 0;
+}
+.viewport[data-pinned=word] .title {
+  position: sticky;
+  top: var(--toolbar-height);
+}
+
+/* Reserve the same baseline on both sides, including the masked reverse prompt. */
+.translation {
+  min-height: calc(47px + var(--practice-text-display, 44px) + var(--practice-text-page, 28px)
+    + var(--reading-padding) - var(--heading-height, 0px));
+  margin-bottom: 12px;
+}
+.mask { display:flex; align-items:baseline; gap:9px; padding:8px 4px; filter:blur(5px); opacity:.27; }
+.mask i { display:block; width:2.2em; height:1em; background:var(--practice-text-muted); border-radius:7px; }
+.mask i+i { width:6.7em; height:1.75em; background:repeating-linear-gradient(90deg,var(--practice-text) 0 7px,transparent 7px 12px); }
+@media (max-height:780px) {
+  .viewport { --reading-padding: 12px; }
+  .translation { margin-bottom: 6px; }
+}
+
+.top {
+  position: sticky;
+  top: var(--pinned-height);
+  height: 0;
+  z-index: 12;
+  pointer-events: none;
+}
+.viewport[data-raising-word] .top { top: var(--toolbar-height); }
+.fade[data-scroll-affordance] {
+  --card-scroll-fade-surface: var(--practice-surface);
+  min-height: 22px;
+  max-height: 22px;
+  padding-block: 0;
+}
+.fade svg { opacity: .48; }

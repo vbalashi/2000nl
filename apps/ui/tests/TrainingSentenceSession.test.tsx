@@ -413,3 +413,13 @@ test('sentence choice stays disabled while loading and Back cancels without writ
  view.rerender(<TrainingSentenceSession userId="user-1" session={session} contentLanguageCode="nl" translationTargetLanguageCode="ru" interfaceLanguage="en" onExit={vi.fn()}/>);
  fireEvent.click(screen.getByRole('button',{name:'Go back'}));expect(saveExerciseChoice).not.toHaveBeenCalled();expect(performTrainingExclusion).not.toHaveBeenCalled();
 });
+
+test("sentence answers keep their word details action", async () => {
+  vi.mocked(loadSentenceExerciseContent).mockResolvedValue({state:"ready",content} as never);
+  const openDetails = vi.fn();
+  render(<TrainingSentenceSession userId="user-1" session={session} contentLanguageCode="nl" translationTargetLanguageCode="ru" interfaceLanguage="en" onExit={vi.fn()} onOpenDetails={openDetails} />);
+  fireEvent.click(await screen.findByRole("button", {name:"Show answer"}));
+  expect(screen.queryByRole("button", {name:"Full article"})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", {name:"Word details"}));
+  expect(openDetails).toHaveBeenCalledWith(expect.objectContaining({group: content.group, entry: content.entry}));
+});

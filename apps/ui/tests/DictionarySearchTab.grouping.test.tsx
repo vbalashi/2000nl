@@ -1248,6 +1248,10 @@ test("Library catalog opens the selected curated scope in Words and only hands i
   expect(opener).toBeVisible();
   fireEvent.click(opener);
   expect(opener).toBeInTheDocument();
+  await screen.findByTestId("library-headword-group-group-goed-main");
+  expect(screen.queryByRole("button", {name:"1 article"})).toBeNull();
+  expect(onTrainSelection).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", {name:catalogCopy("en").open}));
   expect(opener).not.toBeVisible();
   await screen.findByTestId("library-headword-group-group-goed-main");
   expect(fetchGroupPage.mock.calls.at(-1)?.[0]).toMatchObject({

@@ -41,6 +41,12 @@ Each exact training lookup checks the current index. An already-prefetched
 card can use the scene from that lookup until its existing prefetch lease
 expires. Changing the index requires no application restart.
 
+First-party full-article reads also attach scenes to each accessible meaning
+with an exact binding. A training read continues to attach only the current
+meaning's scene, including when a current-card permit is used. A missing or
+invalid binding leaves that meaning text-only. In the full article the scene
+appears when its meaning is expanded, beside its definition and examples.
+
 The provider must be owned or word-atlas. Accept only accept and context
 decisions. Both require a nonempty definition. Word Atlas records also require
 credit (Word Atlas contributors), source (HTTPS URL), license

@@ -1,0 +1,150 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { freshProgress } from "../../app/games/progress";
+import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
+import { buildFakeSupabaseSession, installSupabaseSession } from "../utils/supabaseTestSession";
+
+// To include the compact catalog and Games, run this spec with
+// COLLECTION_CATALOG_FILE="$PWD/playwright/fixtures/overview-collection.json" WORD_GAMES_DIR="$PWD/playwright/fixtures"
+async function overview(page: Page) {
+  await page.setViewportSize({width: 412, height: 860});
+  await page.emulateMedia({reducedMotion: "reduce"});
+  await setupAuthenticatedTrainingAttributionPage(page, 0, {
+    deferNavigation: true, visualProfile: "answer", settingsOverrides: {preferences: {onboardingLanguage: "en"}},
+  });
+  await installSupabaseSession(page, buildFakeSupabaseSession({id: "training-attribution-user", email: "test@2000nl.test"}));
+  const trainings = Array.from({length: 24}, (_, index) => ({
+    id: "saved-" + index, name: "Practice " + index, languageCode: "nl",
+    draft: {
+      family: "meaning", scenarioId: "understanding", modes: ["word-to-definition"], cardFilter: "both",
+      listValue: "curated:list-attribution", materialMode: "collection", newReviewRatio: 2,
+      dateWindow: "all", sourceValue: "all", sessionSize: 5 + index,
+    },
+  }));
+  await page.route("**/api/training/setups", route => route.fulfill({json: {
+    revision: 1, document: {schemaVersion: 1, mainTrainingId: trainings[0].id, trainings},
+  }}));
+  await page.route("**/api/training/availability", route => route.fulfill({json: {
+    dueToday: 3, totalReviews: 24, newCards: 12, timezone: "UTC", studyDay: "2026-10-12", asOf: new Date().toISOString(),
+  }}));
+  await page.route("**/api/training/word-progress**", route => route.fulfill({json: {
+    goal: {key: "all", label: "Dutch", section: "all", known: 123, total: 2000}, version: "1",
+  }}));
+  await page.goto("/");
+  await expect(page.getByRole("heading", {level: 2, name: "Practice 0"})).toBeVisible();
+  return page.locator("[data-overview-scroll]:visible");
+}
+
+async function canSeeLastRow(view: Locator, last: Locator) {
+  await expect(view).toHaveAttribute("tabindex", "0");
+  await view.focus();
+  await expect(view).toBeFocused();
+  await view.press("End");
+  await expect(view.page().locator('[data-scroll-affordance="bottom"]:visible')).toHaveCount(0);
+  await expect(view.page().locator('[data-scroll-affordance="top"]:visible')).toBeVisible();
+  await expect(last).toBeInViewport({ratio: 1});
+  await last.click({trial: true});
+}
+
+test("overview scrolls from the cover, shows only available directions and releases a tall cover", async ({page}) => {
+  const view = await overview(page);
+  const hero = page.locator("[data-recipe]");
+  const progress = page.getByRole("button", {name: /My Words/});
+  const last = page.getByRole("button", {name: "Practice 23", exact: true});
+  await expect(progress).toBeEnabled();
+  await expect(view).toHaveCSS("scrollbar-width", "none");
+  await expect(page.locator('[data-scroll-affordance="bottom"]:visible')).toBeVisible();
+  await expect(page.locator('[data-scroll-affordance="top"]:visible')).toHaveCount(0);
+  const before = [await hero.boundingBox(), await progress.boundingBox()];
+  await hero.hover();
+  await page.mouse.wheel(0, 170);
+  await expect(page.locator("[data-scroll-affordance]:visible")).toHaveCount(2);
+  await canSeeLastRow(view, last);
+  expect([await hero.boundingBox(), await progress.boundingBox()]).toEqual(before);
+  await view.press("Home");
+  await expect(page.locator('[data-scroll-affordance="top"]:visible')).toHaveCount(0);
+  await view.press("PageDown");
+  await expect.poll(() => view.evaluate(el => el.scrollTop)).toBeGreaterThan(110);
+  const first = page.getByRole("button", {name: "Practice 1", exact: true});
+  await first.focus();
+  await expect.poll(() => first.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(rect.x + 5, rect.y + 5));
+  })).toBe(true);
+  await first.press("Tab");
+  await expect(first).not.toBeFocused();
+  await view.focus();
+  await page.setViewportSize({width: 412, height: 590});
+  await expect(page.locator('[data-pinned="hero"]')).toBeVisible();
+  await canSeeLastRow(view, last);
+  await expect(hero).toBeInViewport({ratio: 1});
+  await expect(progress).not.toBeInViewport();
+  await page.setViewportSize({width: 819, height: 360});
+  await expect(page.locator('[data-pinned="none"]')).toBeVisible();
+  await canSeeLastRow(view, last);
+  await expect(hero).not.toBeInViewport();
+  await view.press("Home");
+  await expect(hero).toBeInViewport({ratio: 1});
+});
+
+test("search stays accessible above the keyboard and filtering removes obsolete cues", async ({page}) => {
+  test.skip(!process.env.COLLECTION_CATALOG_FILE, "Compact training list needs a collection preview");
+  const view = await overview(page);
+  const toggle = page.getByRole("button", {name: "Search trainings"});
+  const before = await toggle.boundingBox();
+  await view.press("End");
+  await expect(page.locator('[data-scroll-affordance="top"]:visible')).toBeVisible();
+  expect(await toggle.boundingBox()).toEqual(before);
+  await toggle.click();
+  const field = page.getByRole("searchbox");
+  await expect(field).toBeFocused();
+  await field.fill("Practice 23");
+  // The list must not intercept cursor navigation in the search field.
+  for (const key of ["Home", "End"]) {
+    expect(await field.evaluate((el, key) =>
+      el.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles: true, cancelable: true})), key)).toBe(true);
+  }
+  await expect(page.locator("[data-scroll-affordance]:visible")).toHaveCount(0);
+  await field.clear();
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport!, "height", {value: 390, configurable: true});
+    visualViewport!.dispatchEvent(new Event("resize"));
+  });
+  await expect.poll(async () => field.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan(390);
+  await expect(field).toBeFocused();
+  const first = page.getByRole("button", {name: "Practice 1", exact: true});
+  await expect(first).toBeInViewport({ratio: 1});
+  await canSeeLastRow(view, page.getByRole("button", {name: "Practice 23", exact: true}));
+  expect(await view.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(390);
+});
+
+test("Games pins the story, restores the catalog position and removes cues when everything fits", async ({page}) => {
+  test.skip(!process.env.WORD_GAMES_DIR, "Games navigation needs the Games feature enabled");
+  const groups = ["stories", "articles", "verbs", "plural", "antonyms", "synonyms", "comparisons", "changes", "repair"];
+  const items = Object.fromEntries(groups.map(id => [id, {
+    id, key: id, word: "boek", skill: "article", task: "Article", prompt: "___ boek", answers: ["het"], explain: "het boek",
+  }]));
+  const packs = Object.fromEntries(groups.map(id => [id, [{id, title: "Boeken", description: "", items: [id]}]]));
+  await page.route("**/games/content?**", route => route.fulfill({json: {items, packs}}));
+  await page.route("**/games/results", route => route.fulfill({json: freshProgress()}));
+  const view = await overview(page);
+  await page.getByRole("button", {name: "Games", exact: true}).click();
+  const story = page.locator("#games-featured-story");
+  await expect(story).toBeVisible();
+  const before = await story.boundingBox();
+  const last = page.locator('[data-game="repair"]');
+  await canSeeLastRow(view, last);
+  expect(await story.boundingBox()).toEqual(before);
+  const atEnd = await view.evaluate(el => el.scrollTop);
+  await last.click();
+  await expect(page.getByTestId("game-card")).toBeVisible();
+  await expect(view).toHaveCount(0);
+  await page.getByRole("button", {name: "Leave round"}).click();
+  await expect.poll(() => view.evaluate(el => el.scrollTop)).toBe(atEnd);
+  await page.setViewportSize({width: 819, height: 414});
+  await expect(page.locator('[data-scroll-affordance="bottom"]:visible')).toBeVisible();
+  await canSeeLastRow(view, last);
+  await expect(story).toBeInViewport({ratio: 1});
+  await page.setViewportSize({width: 819, height: 900});
+  await expect(page.locator("[data-scroll-affordance]:visible")).toHaveCount(0);
+  await expect(view).not.toHaveAttribute("tabindex", "0");
+});

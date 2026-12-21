@@ -276,6 +276,7 @@ export function TrainingSenseCardStage({
             onToggleTranslation={answerVisible && translationAvailable ? toggleTranslation : undefined}
             onPlayAudio={!reverseFace && model.audioCapability ? onPlayAudio : undefined}
             onOpenDetails={answerVisible ? onOpenDetails : undefined}
+            fullArticleAvailable={Boolean(onOpenDetails && reversePrompt?.kind === "definition")}
             busy={busy}
           />
         ) : answerVisible ? (

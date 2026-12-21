@@ -27,6 +27,7 @@ export type Round = {
   pack?: Pack;
   nextStory?: Pack;
   storyOffset?: number;
+  storyTotal?: number;
 };
 
 export function normalizeAnswer(s: string) {

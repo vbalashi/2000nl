@@ -54,7 +54,10 @@ test("a failed prepared card recovers after closing and continuing on desktop an
       name: /Current training|Huidige training|Текущая тренировка/i,
     });
     await expect(currentTraining).toBeVisible();
-    await expect(currentTraining.getByText("49", { exact: true })).toBeVisible();
+    await expect(currentTraining.getByText(/\b49\b/)).toBeVisible();
+    const progress = currentTraining.getByRole("progressbar");
+    await expect(progress).toHaveAttribute("aria-valuenow", "1");
+    await expect(progress).toHaveAttribute("aria-valuemax", "50");
     await page
       .getByRole("button", {
         name: /^(?:Continue training|Training hervatten|Продолжить тренировку)$/i,

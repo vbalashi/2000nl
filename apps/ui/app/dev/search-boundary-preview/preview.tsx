@@ -23,11 +23,11 @@ export function SearchBoundaryPreview(){const searchInputRef=useRef<HTMLInputEle
  </div>
  {['Words','Collections','Shared','Label assignment'].map(name=><section key={name} className={name==='Label assignment'?organization.editor:organization.organizer}><h2>{name}</h2><div className={organization.assignmentToolbar}><SearchField><input aria-label={name}/></SearchField></div></section>)}
  <section><h2>Other search surfaces</h2>
- <label className={organization.search}><input aria-label="Label tree"/></label>
- <label className={filters.search}><input aria-label="Library filter"/></label>
- <div className={overlays.sheet}><label className={overlays.search}><input aria-label="Collection membership"/></label></div>
- <label className={bulk.search}><input aria-label="Bulk collections"/></label>
- <div className={language.picker}><input aria-label="Languages"/></div>
- <div className={`${source.searchReveal} ${source.searchOpen}`}><input aria-label="Training sources"/></div>
+ <div className={organization.sidebar}><SearchField className={organization.labelSearch}><input aria-label="Label tree"/></SearchField></div>
+ <div className={`${filters.sourceSearch} ${filters.sourceSearchOpen}`}><div><SearchField className={filters.sourceField}><input aria-label="Library filter"/></SearchField></div></div>
+ <div className={overlays.sheet}><SearchField className={overlays.collectionSearch}><input aria-label="Collection membership"/></SearchField></div>
+ <div className={bulk.dialog}><SearchField className={bulk.search}><input aria-label="Bulk collections"/></SearchField></div>
+ <div className={language.picker}><SearchField className={language.searchField}><input aria-label="Languages"/></SearchField></div>
+ <div className={`${source.searchReveal} ${source.searchOpen}`}><div><SearchField className={source.searchField}><input aria-label="Training sources"/></SearchField></div></div>
  </section>
  </main>;}

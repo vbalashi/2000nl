@@ -2,7 +2,7 @@
 .forms{color:var(--practice-text-muted);font-size:var(--practice-text-small);margin:5px 0 8px}
 .formToggle{display:flex;align-items:center;gap:12px;max-width:100%;min-height:32px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:4px}
 .formItems{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:20px;row-gap:6px;min-width:0}
-.formItem{display:inline-flex;align-items:baseline;gap:6px;min-width:0}
+.formItem{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:0 6px;min-width:0;overflow-wrap:anywhere}
 .formKind{font-family:var(--practice-font-reading);font-style:italic;font-size:var(--practice-text-body);font-weight:400;color:var(--practice-text-muted);text-transform:lowercase}
 .formLine{font-family:var(--practice-font-reading);font-size:var(--practice-reading-forms);line-height:1.4;color:var(--practice-text-secondary);overflow-wrap:anywhere}
 .formToggle>svg{flex:none;color:var(--practice-text-muted);transition:transform .2s}
@@ -11,7 +11,7 @@
 .toggle{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:6px 0;border:0;background:transparent;text-align:left;color:inherit;font:inherit;cursor:pointer}
 .toggle>svg{margin-left:auto;transition:transform .2s}.toggle:focus-visible{outline:2px solid var(--practice-focus)}
 .body{padding:4px 8px 10px}.facts,.relations{margin:0;display:grid;gap:7px}.facts>div,.relations>div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:baseline}.facts dt,.relations dt{font-size:var(--practice-text-label);color:var(--practice-text-muted)}.facts dd,.relations dd{margin:0;overflow-wrap:anywhere;color:var(--practice-text-secondary)}
-.table{width:100%;border-collapse:collapse;font-size:var(--practice-reading-caption);text-align:left}.table caption{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.table th,.table td{padding:7px 4px;border-bottom:1px solid var(--practice-border);font-weight:400}.table thead th{font-size:var(--practice-text-label);color:var(--practice-text-muted)}.perfect{display:flex;gap:22px;font-size:var(--practice-text-label);color:var(--practice-text-muted)}.perfect span{font-size:var(--practice-text-small);color:var(--practice-text-secondary)}
+.table{width:100%;border-collapse:collapse;font-size:var(--practice-reading-caption);text-align:left}.table caption{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.table th,.table td{padding:7px 4px;font-weight:400}.table thead th{font-size:var(--practice-text-label);color:var(--practice-text-muted)}.perfect{display:flex;gap:22px;font-size:var(--practice-text-label);color:var(--practice-text-muted)}.perfect span{font-size:var(--practice-text-small);color:var(--practice-text-secondary)}
 .sense{font-size:var(--practice-reading-caption);padding:2px 0 10px}.sense .toggle{padding-inline:0}.sense .body{padding-inline:0}.relations{display:grid;gap:12px}.relations>.relationGroup{display:block}.relationGroup h3{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:var(--practice-text-label);font-weight:500;letter-spacing:1px;text-transform:uppercase;color:var(--practice-text-muted)}.relationGroup h3 svg{flex:none;opacity:1}.relationGroup[data-kind=synonyms] h3 svg{color:var(--practice-success)}.relationGroup[data-kind=antonyms] h3 svg{color:var(--practice-success)}.relationGroup p{margin:0;border-left:2px solid var(--practice-relation);padding:1px 0 1px 10px;font-family:var(--practice-font-reading);font-size:var(--practice-text-body);line-height:1.4;color:var(--practice-success)}.relationGroup[data-kind=antonyms] p{border-color:var(--practice-idiom)}
 @media(max-width:700px){.facts>div{grid-template-columns:96px minmax(0,1fr)}.toggle{gap:8px}}
 @media(prefers-reduced-motion:reduce){.toggle>svg,.formToggle>svg{transition:none}}
@@ -26,3 +26,110 @@
 /* Match the compact UI language labels used by article translations. */
 .languageLabel{display:inline-block;font-family:var(--practice-font-ui);font-size:var(--practice-text-label);font-style:normal;font-weight:600;letter-spacing:.06em;opacity:.65;vertical-align:middle}
 .relationTranslation{overflow-wrap:anywhere}
+
+.usageBlock {
+  color: var(--practice-text-secondary);
+  font-size: var(--practice-reading-body);
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: var(--practice-space-content);
+}
+.usageExamples {
+  border-inline-start: 2px solid var(--practice-border);
+  padding-inline-start: var(--practice-content-inset);
+  display: grid;
+  gap: var(--practice-space-label);
+}
+.lexicalRows {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.lexicalRows th, .lexicalRows td {
+  text-align: start;
+  padding-block: 4px;
+}
+.table thead tr,
+.table tbody tr:not(:last-child),
+.lexicalRows tbody tr:not(:last-child) {
+  border-bottom: 1px solid color-mix(in srgb, var(--practice-border) 65%, transparent);
+}
+.lexicalRows th {
+  width: 1%;
+  min-width: min(9rem, 34vw);
+  font-weight: 400;
+  padding-inline-end: var(--practice-content-inset);
+  color: var(--practice-text-muted);
+  font-size: var(--practice-reading-small);
+}
+
+.formPair { display: block; overflow-wrap: anywhere; }
+.formPair + .formPair { margin-block-start: var(--practice-space-label); }
+.formGloss {
+  display: block;
+  margin-block-start: var(--practice-space-article-pair);
+  color: var(--practice-text-muted);
+  font: 400 var(--practice-reading-small)/var(--practice-translation-leading) var(--practice-font-ui);
+  overflow-wrap: anywhere;
+}
+.lexicalRows th, .lexicalRows td { vertical-align: baseline; }
+.conjugation { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.conjugation :is(th,td) {
+  text-align: start;
+  vertical-align: top;
+  padding-block: var(--practice-space-label);
+  padding-inline-end: var(--practice-content-inset);
+  border-bottom: 1px solid var(--practice-border);
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+.conjugation th:first-child { width: 22%; }
+.conjugation thead th { font-size: var(--practice-reading-small); color: var(--practice-text-muted); }
+.conjugation tbody :is(th,td) { font-size: var(--practice-literary-size); line-height: var(--practice-source-leading); }
+.formPanel {
+  padding: var(--practice-space-label) var(--practice-content-inset);
+  border-radius: var(--practice-radius-control);
+  background: var(--practice-surface-subtle);
+}
+.formTabs {
+  padding-block-end: var(--practice-space-label);
+  border-block-end: 1px solid color-mix(in srgb, var(--practice-border) 65%, transparent);
+}
+.formTabs button[aria-controls] { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.formPanel .lexicalRows th { min-width: 0; width: 29%; }
+.formPanel td:nth-child(2) { width: 34%; padding-inline-end: var(--practice-space-label); }
+.formPanel .formGloss { margin-block-start: 0; }
+.reviewed {
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1;
+  text-align: start;
+  gap: var(--practice-space-label);
+  font: 400 var(--practice-reading-small)/1.4 var(--practice-font-ui);
+  color: var(--practice-text-muted);
+  overflow-wrap: anywhere;
+}
+.reviewRow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: var(--practice-content-inset);
+  row-gap: 2px;
+}
+.reviewHeading { font-weight: 500; color: var(--practice-text-secondary); }
+.reviewLabel { font-size: var(--practice-reading-small); }
+.reviewRow + .reviewRow {
+  border-top: 1px solid color-mix(in srgb, var(--practice-border) 45%, transparent);
+  padding-block-start: var(--practice-space-label);
+}
+.reviewContext, .reviewPattern { flex-basis: 100%; }
+.reviewPattern, .reviewExample {
+  font: italic 400 var(--practice-text-body)/var(--practice-source-leading) var(--practice-font-reading);
+  color: var(--practice-text-secondary);
+}
+.reviewExample {
+  border-inline-start: 2px solid var(--practice-border);
+  padding-inline-start: var(--practice-content-inset);
+}

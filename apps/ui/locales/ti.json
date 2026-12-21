@@ -1322,7 +1322,12 @@
       "addLanguage": "ካልእ ቋንቋ ወስኽ",
       "changeStart": "ቀይር",
       "startWith": "በየናይ ቋንቋ ክትጅምር ትደሊ፧",
-      "settingsHint": "ጸኒሕካ ኣብ ቅጥዕታት → ቋንቋታት ካልኦት ቋንቋታት ክትውስኽ ትኽእል።"
+      "settingsHint": "ጸኒሕካ ኣብ ቅጥዕታት → ቋንቋታት ካልኦት ቋንቋታት ክትውስኽ ትኽእል።",
+      "singleTitle": "እንታይ ቋንቋ ክትመሃር ትደሊ?",
+      "offerTitle": "ንምጅማር ሓገዝ ትደሊ ዲኻ?",
+      "offerBody": "ነቲ መተግበሪ ነርእየካን ናይ መጀመርታ ልምምድካ ንኽትጅምር ንሕግዘካን።",
+      "offerYes": "እወ፣ ኣርእየኒ",
+      "offerNo": "ባዕለይ ክርእዮ እየ"
     },
     "supportFeedback": {
       "title": "ርእይቶ",
@@ -2726,7 +2731,15 @@
         "reviews": "ንድግግሞሽ",
         "nextSession": "ቀጻሊ ክፍለ ግዜ",
         "shortTime": "ትሕቲ ሓንቲ ደቒቕ",
-        "time": "ኣስታት {minutes} ደቒቕ"
+        "time": "ኣስታት {minutes} ደቒቕ",
+        "cardsLeft": {
+          "zero": "{count} ካርድታት ተሪፎም",
+          "one": "{count} ካርድ ተሪፉ",
+          "two": "{count} ካርድታት ተሪፎም",
+          "few": "{count} ካርድታት ተሪፎም",
+          "many": "{count} ካርድታት ተሪፎም",
+          "other": "{count} ካርድታት ተሪፎም"
+        }
       }
     }
   },

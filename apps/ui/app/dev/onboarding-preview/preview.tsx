@@ -30,6 +30,7 @@ import { getUiMessages } from "@/lib/uiMessages";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
 import { languageDisplayName } from "@/lib/languages/languageDisplayName";
 import { getPreviewCopy, previewSteps, progressLabel, type PreviewCopy, type PreviewStage } from "./content";
+import { tourCopy } from "@/lib/onboarding/model";
 import { readPreviewPreferences, resolvePreviewPreferences, savePreviewPreferences, type PreviewPreferences, type PreviewTranslationLanguage } from "./preferences";
 import { JourneyScreens, isLibraryStage, isBuilderStage, isPickerStage, buttonWithText } from "./JourneyScreens";
 import { emptyJourney, readJourney, saveJourney, learnMeaning, type Journey } from "./journeyState";
@@ -211,7 +212,7 @@ export function OnboardingPreview() {
     if (stage === "basic-complete") return buttonWithText("#preview-overview", ui.trainingOverview.create);
     if (stage === "card") return document.querySelector<HTMLElement>(`#preview-card button[aria-label="${platformV2Message(language, "senseCard.answer.show")}"]`);
     if (stage === "audio") return document.querySelector<HTMLElement>(`#preview-card button[aria-label="${platformV2Message(language, "senseCard.audio.play")}"]`);
-    if (stage === "details-open") return document.querySelector<HTMLElement>(`#preview-card button[aria-label="${platformV2Message(language, "senseCard.wordDetails.open")}"]`);
+    if (stage === "details-open") return document.querySelector<HTMLElement>('#preview-card [data-onboarding="details"]');
     if (stage === "details-return") return Array.from(document.querySelectorAll<HTMLElement>(`#preview-details dialog button[aria-label="${platformV2Message(language, "common.close")}"]`)).find(button => button.getClientRects().length > 0) ?? null;
     if (stage === "extra-known") return buttonWithText("#preview-card", platformV2Message(language, "senseCard.known.mark"));
     if (stage === "answer") return buttonWithText("#preview-card", platformV2Message(language, "senseCard.learning.start"));
@@ -271,7 +272,7 @@ export function OnboardingPreview() {
     if (ready && (!settingsOpen || settingsTour || languageStep)) void prepareTarget();
     return () => { cancelled = true; };
   }, [getTarget, preparationKey, ready, detailsOpen, settingsOpen, settingsTour, languageStep]);
-  const step = { target, title: stage === "extra-stats" ? copy.statsTitle.replace("{status}", getTarget()?.textContent?.trim() ?? ui.learningProgress.new) : copy[spec.title].replace("{section}", ui.settings.appearance), content: copy[spec.body].replace("{section}", ui.settings.appearance), placement: spec.placement,
+  const step = { target, title: stage === "extra-stats" ? copy.statsTitle.replace("{status}", getTarget()?.textContent?.trim() ?? ui.learningProgress.new) : copy[spec.title].replace("{section}", ui.settings.appearance), content: (stage === "details-open" && getTarget()?.hasAttribute("data-details-article") ? tourCopy[language].clickHint : copy[spec.body]).replace("{section}", ui.settings.appearance), placement: spec.placement,
     spotlightTarget: ["card", "answer"].includes(stage) ? "#preview-card" : stage === "meaning" ? "#preview-meaning [data-testid=library-sense-card-scroll-region]" : undefined,
     data: { copy, progress: progressLabel(language, stage), languageStep, secondary: stage === "translation", inputStep: ["search", "meaning", "new-collection", "collection-name", "training-name"].includes(stage), complete: stage === "basic-complete" || stage === "complete" || stage === "extras-complete" || stage === "appearance-done" || stage === "languages-choice" || stage === "theme-shortcut-done" || stage === "incoming-words", extrasDone: stage === "extras-complete" || stage === "appearance-done" || stage === "languages-choice" || stage === "theme-shortcut-done" || stage === "incoming-words", known: stage === "extra-known", onExtras: showExtras, onReport: () => setStage("extra-report"), onPause: pauseTour, onDone: () => { if(stage === "appearance-done") {setSettingsOpen(false);setStage("theme-shortcut");return;} if ((stage === "basic-complete" || stage === "complete") && !topicQueue.length) { setRunning(false); setSettingsOpen(false); } else finishTopic(); }, intro: stage === "interface", onLanguageNext: () => confirm(stage === "interface" ? "translation" : "overview"), doneText: stage === "appearance-done" ? copy.continue : copy.done } satisfies MessageData };
   const training = {

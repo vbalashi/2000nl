@@ -350,6 +350,7 @@ export type ScenarioStats = {
 };
 
 export type TranslationOverlay = {
+  lexical?: Record<string, string>;
   headword?: string;
   entryTranslation?: {
     primaryText: string;

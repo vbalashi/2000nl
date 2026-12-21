@@ -49,6 +49,14 @@ function headline(detail:Detail, variant:"primary"|"complete",contentLanguage?:s
  return {values,label};
 }
 type FormsProps={detail:WordFormDetail|null;headword:string;interfaceLanguage:OnboardingLanguage;contentLanguage?:string;variant?:"primary"|"complete";part:"summary"|"body";open:boolean;onToggle:()=>void;id:string};
+export function WordFormsSummary({interfaceLanguage,headword,open,onToggle,id,hasDetails,line}:
+ Pick<FormsProps,"interfaceLanguage"|"headword"|"open"|"onToggle"|"id"> & {hasDetails:boolean;line:ReactNode}){
+ const copy=getUiMessages(interfaceLanguage).wordDetails;
+ return <div className={s.forms} aria-label={formatUiMessage(copy.formsOf,{word:headword})}>
+  {hasDetails?<button className={s.formToggle} aria-label={formatUiMessage(open?copy.hideForms:copy.showForms,{word:headword})} aria-expanded={open} aria-controls={id} onClick={onToggle}>{line}<ChevronDown size={16} className={open?s.rotated:undefined}/></button>:line}
+ </div>;
+}
+
 export function ArticleWordForms({detail,headword,interfaceLanguage,contentLanguage,variant="primary",part,open,onToggle,id}:FormsProps){
  const copy=getUiMessages(interfaceLanguage).wordDetails;
  const labelOf=(label:string)=>copy.forms[label as keyof typeof copy.forms]??label;
@@ -78,9 +86,7 @@ export function ArticleWordForms({detail,headword,interfaceLanguage,contentLangu
   return [{label:label==="Inflected form"?"Inflected":label,value}];
  });
  const line=<span className={s.formItems}>{named.map(({label,value},index)=><span className={s.formItem} key={`${label}-${index}`}><span className={s.formKind}>{labelOf(label)}</span><span className={s.formLine} lang={contentLanguage}>{value}</span></span>)}</span>;
- if(part==="summary")return <div className={s.forms} aria-label={formatUiMessage(copy.formsOf,{word:headword})}>
-  {hasDetails?<button className={s.formToggle} aria-label={formatUiMessage(open?copy.hideForms:copy.showForms,{word:headword})} aria-expanded={open} aria-controls={id} onClick={onToggle}>{line}<ChevronDown size={16} className={open?s.rotated:undefined}/></button>:line}
- </div>;
+ if(part==="summary")return <WordFormsSummary {...{interfaceLanguage,headword,open,onToggle,id,hasDetails,line}}/>;
  if(!hasDetails)return null;
  return <SenseCardReveal open={open}><div id={id} inert={!open} aria-hidden={!open} className={s.expandedForms}>
    {(extra.length>0||showPerfect)&&<dl className={s.facts}>{extra.map((f,index)=><div key={`${f.label}-${index}`}><dt>{labelOf(f.label)}</dt><dd lang={contentLanguage}>{f.value}</dd></div>)}{showPerfect&&<div><dt>{copy.forms.Perfect}</dt><dd lang={contentLanguage}>{perfect}</dd></div>}</dl>}

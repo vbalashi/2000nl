@@ -17,6 +17,7 @@ import type { TrainingSessionSize } from "@/lib/types";
 import s from "./trainingSourcePicker.module.css";
 import {SourceTypeControl,sourceTypeMatches,type SourceKind} from "@/components/practice/ui/SourceTypeControl";
 import { BuilderChoice } from "@/components/practice/builder/BuilderChoice";
+import { SearchField } from "@/components/practice/ui/SearchField";
 import { IconAction } from "@/components/practice/ui/IconAction";
 import { SegmentedControl } from "@/components/practice/ui/SegmentedControl";
 import { Search, BookOpen, Folder, Layers, Share2, Check, ChevronUp, ChevronDown, LayoutGrid, Tag } from "lucide-react";
@@ -240,7 +241,7 @@ export function TrainingSourcePicker({
         }}
       >
         <div>
-          <input
+          <SearchField className={s.searchField}><input
           ref={inputRef}
           disabled={controlsDisabled}
           aria-label={labels[3]}
@@ -254,7 +255,7 @@ export function TrainingSourcePicker({
               closeSearch();
             }
           }}
-          />
+          /></SearchField>
         </div>
       </div>
       <div className={s.source_window}>

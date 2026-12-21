@@ -319,3 +319,122 @@ test('leaving a running collections tour for settings pauses it and resume retur
  await expect(guide).toContainText('1 / 16');
  await expect(page.locator('[data-onboarding="nav-library"]:visible').first()).toBeVisible();
 });
+
+test('restart opens language setup, preserves other active languages and retries conflicts', async ({page}) => {
+ await setupAuthenticatedTrainingAttributionPage(page,0,{deferNavigation:true,visualProfile:'answer',settingsOverrides:{preferences:{onboardingCompleted:true,onboardingLanguage:'en'}}});
+ const document={schemaVersion:1,disabledDictionaryIds:[],learningLanguages:[{code:'nl',paused:false},{code:'en',paused:false}]};
+ await page.route('**/api/settings/material',route=>route.fulfill({json:{revision:1,document}}));
+ let attempts=0;
+ await page.route('**/rest/v1/rpc/restart_language_setup_v1',route=>{
+  const body=route.request().postDataJSON();
+  expect(body.p_language).toBe('nl');
+  expect(body.p_document.learningLanguages).toEqual(document.learningLanguages);
+  return route.fulfill({json:++attempts===1?'conflict':'saved'});
+ });
+ await installSupabaseSession(page,buildFakeSupabaseSession({id:'training-attribution-user',email:'test@2000nl.test'}));
+ await page.goto('/');
+ await page.locator('[data-tour="settings-button"]').click();
+ await page.getByRole('button',{name:'Start again',exact:true}).click();
+ await page.getByRole('dialog',{name:'Choose your interface language'}).getByRole('button',{name:'Next'}).click();
+ await page.getByRole('dialog',{name:'Which language do you want to learn?'}).getByRole('button',{name:'Next'}).click();
+ await page.getByRole('dialog',{name:'Choose your translation language'}).getByRole('button',{name:'Next'}).click();
+ const offer=page.getByRole('dialog',{name:'Would you like help getting started?'});
+ await offer.getByRole('button',{name:'Yes, show me'}).click();
+ await expect(offer.getByRole('alert')).toBeVisible();
+ await offer.getByRole('button',{name:'Yes, show me'}).click();
+ await expect(offer).toHaveCount(0);
+ await expect.poll(()=>attempts).toBe(2);
+});
+
+test('cancelled restart leaves the interface language unchanged', async ({page}) => {
+ await setupAuthenticatedTrainingAttributionPage(page,0,{deferNavigation:true,visualProfile:'answer',settingsOverrides:{preferences:{onboardingCompleted:true,onboardingLanguage:'en'}}});
+ let writes=0;
+ await page.route('**/rest/v1/rpc/restart_language_setup_v1',route=>{writes++; return route.fulfill({json:'saved'});});
+ await installSupabaseSession(page,buildFakeSupabaseSession({id:'training-attribution-user',email:'test@2000nl.test'}));
+ await page.goto('/');
+ await page.locator('[data-tour="settings-button"]').click();
+ await page.getByRole('button',{name:'Start again',exact:true}).click();
+ const first=page.getByRole('dialog',{name:'Choose your interface language'});
+ await first.getByRole('button',{name:'English'}).click();
+ await page.getByRole('menuitemradio',{name:'Русский'}).click();
+ const changed=page.getByRole('dialog',{name:'Выберите язык интерфейса'});
+ await expect(changed).toBeVisible();
+ await changed.getByRole('button',{name:'Закрыть'}).click();
+ await expect(changed).toHaveCount(0);
+ expect(writes).toBe(0);
+ await page.getByRole('button',{name:'Start again',exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'Choose your interface language'})).toBeVisible();
+});
+
+test('restart preselects the learning language saved by the previous restart', async ({page}) => {
+ await setupAuthenticatedTrainingAttributionPage(page,0,{deferNavigation:true,visualProfile:'answer',settingsOverrides:{preferences:{onboardingCompleted:true,onboardingLanguage:'en'}}});
+ const document={schemaVersion:1,disabledDictionaryIds:[],learningLanguages:[{code:'nl',paused:false},{code:'en',paused:false}]};
+ await page.route('**/api/settings/material',route=>route.fulfill({json:{revision:1,document}}));
+ await page.route('**/rest/v1/rpc/restart_language_setup_v1',route=>route.fulfill({json:'saved'}));
+ await installSupabaseSession(page,buildFakeSupabaseSession({id:'training-attribution-user',email:'test@2000nl.test'}));
+ await page.goto('/');
+ await page.locator('[data-tour="settings-button"]').click();
+ await page.getByRole('button',{name:'Start again',exact:true}).click();
+ await page.getByRole('dialog',{name:'Choose your interface language'}).getByRole('button',{name:'Next'}).click();
+ const learning=page.getByRole('dialog',{name:'Which language do you want to learn?'}).first();
+ await learning.getByRole('button',{name:'Dutch'}).click();
+ const picker=page.getByRole('dialog',{name:'Which language do you want to learn?'}).last();
+ await picker.getByRole('textbox',{name:'Search languages'}).fill('English');
+ await picker.getByRole('button',{name:/^English(?: English)? en$/i}).click();
+ await learning.getByRole('button',{name:'Next'}).click();
+ await page.getByRole('dialog',{name:'Choose your translation language'}).getByRole('button',{name:'Next'}).click();
+ await page.getByRole('dialog',{name:'Would you like help getting started?'}).getByRole('button',{name:'I’ll explore on my own'}).click();
+ await page.getByRole('button',{name:'Start again',exact:true}).click();
+ await page.getByRole('dialog',{name:'Choose your interface language'}).getByRole('button',{name:'Next'}).click();
+ await expect(page.getByRole('dialog',{name:'Which language do you want to learn?'}).getByRole('button',{name:'English'})).toBeVisible();
+});
+
+test('restart keeps the implicit language catalog when the selected language is already active', async ({page}) => {
+ await setupAuthenticatedTrainingAttributionPage(page,0,{deferNavigation:true,visualProfile:'answer',settingsOverrides:{preferences:{onboardingCompleted:true,onboardingLanguage:'en'}}});
+ const document={schemaVersion:1,disabledDictionaryIds:[],learningLanguages:[]};
+ await page.route('**/api/settings/material',route=>route.fulfill({json:{revision:1,document}}));
+ let saved: unknown;
+ await page.route('**/rest/v1/rpc/restart_language_setup_v1',route=>{saved=route.request().postDataJSON();return route.fulfill({json:'saved'});});
+ await installSupabaseSession(page,buildFakeSupabaseSession({id:'training-attribution-user',email:'test@2000nl.test'}));
+ await page.goto('/');
+ await page.locator('[data-tour="settings-button"]').click();
+ await page.getByRole('button',{name:'Start again',exact:true}).click();
+ await page.getByRole('dialog',{name:'Choose your interface language'}).getByRole('button',{name:'Next'}).click();
+ await page.getByRole('dialog',{name:'Which language do you want to learn?'}).getByRole('button',{name:'Next'}).click();
+ await page.getByRole('dialog',{name:'Choose your translation language'}).getByRole('button',{name:'Next'}).click();
+ await page.getByRole('dialog',{name:'Would you like help getting started?'}).getByRole('button',{name:'I’ll explore on my own'}).click();
+ await expect.poll(()=>saved).toMatchObject({p_language:'nl',p_document:document});
+});
+
+for (const changeLanguage of [false, true]) test(`restart ${changeLanguage ? 'with a new language' : 'with the same language'} preserves an active training session`, async ({page}) => {
+ await setupAuthenticatedTrainingAttributionPage(page,0,{deferNavigation:true,visualProfile:'answer',settingsOverrides:{preferences:{onboardingCompleted:true,onboardingLanguage:'en'}}});
+ const document={schemaVersion:1,disabledDictionaryIds:[],learningLanguages:[{code:'nl',paused:false},{code:'en',paused:false}]};
+ await page.route('**/api/settings/material',route=>route.fulfill({json:{revision:1,document}}));
+ await page.route('**/rest/v1/rpc/restart_language_setup_v1',route=>route.fulfill({json:'saved'}));
+ await installSupabaseSession(page,buildFakeSupabaseSession({id:'training-attribution-user',email:'test@2000nl.test'}));
+ await page.goto('/');
+ await page.getByRole('button',{name:'Start training',exact:true}).click();
+ await expect(page.getByTestId('training-sense-card-v2')).toBeVisible();
+ const key='2000nl:training-session:training-attribution-user';
+ const before=await page.evaluate(key=>localStorage.getItem(key),key);
+ expect(before).toBeTruthy();
+ await page.locator('[data-tour="settings-button"]').click();
+ await page.getByRole('button',{name:'Start again',exact:true}).click();
+ await page.getByRole('dialog',{name:'Choose your interface language'}).getByRole('button',{name:'Next'}).click();
+ const learning=page.getByRole('dialog',{name:'Which language do you want to learn?'}).first();
+ if (changeLanguage) {
+  await learning.getByRole('button',{name:'Dutch'}).click();
+  const picker=page.getByRole('dialog',{name:'Which language do you want to learn?'}).last();
+  await picker.getByRole('textbox',{name:'Search languages'}).fill('English');
+  await picker.getByRole('button',{name:/^English(?: English)? en$/i}).click();
+ }
+ await learning.getByRole('button',{name:'Next'}).click();
+ await page.getByRole('dialog',{name:'Choose your translation language'}).getByRole('button',{name:'Next'}).click();
+ await page.getByRole('dialog',{name:'Would you like help getting started?'}).getByRole('button',{name:'I’ll explore on my own'}).click();
+ expect(await page.evaluate(key=>localStorage.getItem(key),key)).toBe(before);
+ await expect(async () => {
+  await page.getByRole('button',{name:'Training',exact:true}).first().click();
+  await expect(page.getByTestId('training-sense-card-v2')).toBeVisible({timeout:1500});
+ }).toPass({timeout:15000});
+ expect(await page.evaluate(key=>localStorage.getItem(key),key)).toBe(before);
+});

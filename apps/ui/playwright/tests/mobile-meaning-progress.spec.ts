@@ -84,8 +84,7 @@ test("@pilot shared stationary headers drag, body scrolls, pointer focus has no 
   );
   await page
     .locator('[data-app-mobile-navigation="tabs"]')
-    .getByRole("button")
-    .nth(1)
+    .locator('[data-onboarding="nav-library"]')
     .click();
   await page
     .locator('[data-testid^="library-headword-group-"]')

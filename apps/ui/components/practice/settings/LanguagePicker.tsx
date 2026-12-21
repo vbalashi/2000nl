@@ -1,4 +1,5 @@
 "use client";
+import { SearchField } from "../ui/SearchField";
 import React, { useState, useRef, useEffect } from "react";
 import { getUiMessages, formatUiCount } from "@/lib/uiMessages";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
@@ -48,7 +49,7 @@ export function LanguagePicker({
           <X size={20} />
         </IconAction>
       </header>
-      <input
+      <SearchField className={s.searchField}><input
         ref={searchRef}
         aria-label={copy.search}
         placeholder={copy.placeholder}
@@ -57,7 +58,7 @@ export function LanguagePicker({
           setQuery(event.target.value);
           setLimit(60);
         }}
-      />
+      /></SearchField>
       <p>
         {formatUiCount(language, results.length, copy, "language")} · ISO 639-3
       </p>

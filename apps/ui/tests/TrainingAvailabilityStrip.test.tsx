@@ -27,3 +27,9 @@ test('a failed count exposes retry',()=>{
  const retry=vi.fn();render(<TrainingAvailabilityStrip state={{status:'error'}} language="en" onRetry={retry}/>);
  expect(screen.getByRole('alert')).toHaveTextContent('Could not update the card counts');screen.getByRole('button',{name:'Try again'}).click();expect(retry).toHaveBeenCalledOnce();
 });
+test('idle never claims card counts are being updated or shows stale counts',()=>{
+ const {rerender}=render(<TrainingAvailabilityStrip state={{status:'ready',value,refreshing:false,refreshFailed:false}} language="en"/>);
+ rerender(<TrainingAvailabilityStrip state={{status:'idle'}} language="en"/>);
+ expect(screen.queryByText(/Updating card counts/)).not.toBeInTheDocument();
+ expect(screen.getByRole('region').querySelector('[aria-hidden="true"]')).toBeInTheDocument();
+});

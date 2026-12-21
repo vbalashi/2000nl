@@ -43,10 +43,61 @@ test("@pilot shows the indicator only for a slow transition without a reserved c
   await expect(indicator.locator("..")).toHaveCSS("animation-name", /training-loading-appear/);
   await expect(page.getByRole("heading", { name: "woord2", exact: true })).toBeVisible();
   await expect(indicator).toHaveCount(0);
-  const surface = page.getByTestId("training-card-swipe-wrapper");
-  await expect(surface).toHaveCSS("animation-name", /training-card-arrival/);
+  const question = page.getByTestId("training-face-scroll");
+  await expect(question).toHaveCSS("animation-name", /nextQuestion/);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(surface).toHaveCSS("animation-name", "none");
+  await expect(question).toHaveCSS("animation-name", "none");
+});
+
+for (const animation of [true, false]) {
+  test(`@pilot keeps the dark card surface steady on advance with animation ${animation ? "on" : "off"}`, async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 915 });
+    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
+    const { requests } = await setupAuthenticatedTrainingAttributionPage(page, 0, {
+      visualProfile: "answer",
+      oneAhead: true,
+      settingsOverrides: { theme_preference: "dark", training_animation_enabled: animation },
+    });
+    await page.getByRole("button", { name: "Training starten" }).click();
+    await expect.poll(() => requests.currentCards.reservations.length).toBe(1);
+    await page.getByRole("button", { name: "Antwoord tonen" }).click();
+    await page.getByRole("button", { name: "Goed", exact: true }).click();
+    await expect.poll(() => requests.currentCards.promotions.length).toBe(1);
+
+    const question = page.getByTestId("training-face-scroll");
+    await expect(question).toBeVisible();
+    // animation-name survives completion, so this also catches short fades on fast machines.
+    for (const id of ["training-card-swipe-wrapper", "training-sense-card-shell"]) {
+      await expect(page.getByTestId(id)).toHaveCSS("animation-name", "none");
+    }
+    await expect(question).toHaveCSS("animation-name", animation ? /nextQuestion/ : "none");
+  });
+}
+
+test("@pilot keeps the card background while waiting for the next display permit", async ({ page }) => {
+  await setupAuthenticatedTrainingAttributionPage(page, 0, {
+    visualProfile: "answer",
+    settingsOverrides: { theme_preference: "dark", training_animation_enabled: false },
+  });
+  await page.getByRole("button", { name: "Training starten" }).click();
+  await page.getByRole("button", { name: "Antwoord tonen" }).click();
+  const background = await page.getByTestId("training-sense-card-shell")
+    .evaluate(node => getComputedStyle(node).backgroundColor);
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/platform/v2/training/current-card", async route => {
+    if (route.request().postDataJSON().operation === "acknowledge") await waiting;
+    await route.fallback();
+  });
+  try {
+    await page.getByRole("button", { name: "Goed", exact: true }).click();
+    await expect(page.getByTestId("training-v2-loading")).toBeAttached();
+    await expect(page.getByTestId("training-card-swipe-wrapper")).toHaveCSS("background-color", background);
+    await expect(page.getByTestId("training-sense-card-shell")).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page.getByTestId("training-face-scroll")).toBeVisible();
 });
 
 test("@pilot preserves a quick second answer when the page reloads before the first receipt", async ({ page }) => {

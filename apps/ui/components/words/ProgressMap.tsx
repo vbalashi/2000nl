@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { ProgressLocation } from "@/components/navigation/appDestination";
 import { useTrainingAvailability } from "@/lib/training/availability/useTrainingAvailability";
 import { useRetainedAccountRead } from "@/lib/training/activity/useRetainedAccountRead";
+import { TrainingSwitchDialog } from "@/components/practice/TrainingSwitchDialog";
+import { collectionProgress } from "@/components/practice/CollectionCover";
 import { WaitingStars } from "./WaitingStars";
 import { WordMap } from "./WordMap";
 import { progressPath, readProgress, topicDraft } from "./progressClient";
@@ -18,6 +20,8 @@ export type MapControl = {
   saveGoal: (key: string) => void;
   paused?: WordMapProps["paused"];
   blocked: boolean;
+  canLaunch?: (topic: NonNullable<WordPage["topic"]>) => boolean;
+  onResume?: () => Promise<boolean>;
   onFindWords?: () => void;
   onLaunch: (page: WordPage) => Promise<"started" | "empty" | "failed">;
 };
@@ -40,6 +44,8 @@ function AccountMap({owner, language, control, tabs}: ProgressMapProps) {
   const [revision, retry] = useState(0);
   const [failure, setFailure] = useState<{ path: string; reason: "empty" | "failed" }>();
   const [pending, setPending] = useState<string>();
+  const pendingRef = useRef(false);
+  const [switchRequest, setSwitchRequest] = useState<{path:string; sessionId:string}>();
   const [requestedGoal, setRequestedGoal] = useState<string>();
   const read = useCallback((signal: AbortSignal) =>
     readProgress<WordPage>(owner, path, signal), [owner, path]);
@@ -60,11 +66,11 @@ function AccountMap({owner, language, control, tabs}: ProgressMapProps) {
     if (!confirmedPage.topic) lastGoal.current = confirmedPage.goal.key;
     if (confirmedPage.goal.key !== location.goal) confirmGoal(confirmedPage.goal.key);
   }, [confirmGoal, confirmedPage, location.entry, location.goal, location.topic, requestedGoal, saveGoal]);
-  useEffect(() => setFailure(undefined), [path, paused?.name]);
+  useEffect(() => { setFailure(undefined); setSwitchRequest(undefined); }, [path, paused?.sessionId, paused?.name]);
   const topic = page?.topic;
   const availability = useTrainingAvailability({
     ownerId: owner,
-    recipe: topic && !paused ? {languageCode:language, draft:topicDraft(topic)} : null,
+    recipe: topic ? {languageCode:language, draft:topicDraft(topic)} : null,
     refresh: page?.version,
   });
   const loadEntry = useCallback(async (id: string, signal?: AbortSignal) => {
@@ -101,27 +107,40 @@ function AccountMap({owner, language, control, tabs}: ProgressMapProps) {
     : wordsCopy.noCards;
   const busy = !!pending || data.status !== "ready" || data.refreshing;
   const launch = async () => {
-    if (busy || blocked || !topic) return;
+    if (busy || pendingRef.current || blocked || !topic || control.canLaunch?.(topic) === false) return;
+    pendingRef.current = true;
     setPending(path);
     setFailure(undefined);
     try {
-      if (paused?.retryCard) {
-        await paused.retryCard();
-        return;
-      }
       const result = await onLaunch(page);
       if (result !== "started") setFailure({path, reason:result});
     } catch { setFailure({path, reason:"failed"}); }
-    finally { setPending(undefined); }
+    finally { pendingRef.current = false; setPending(undefined); setSwitchRequest(undefined); }
   };
   const error = failure?.path === path ? failure.reason : undefined;
-  const notice = empty ? noCards : error === "empty" ? wordsCopy.emptyPlan : undefined;
+  const notice = topic && control.canLaunch?.(topic) === false ? wordsCopy.catalog.ui.trainingOverview.sourceUnavailable
+    : empty ? noCards : error === "empty" ? wordsCopy.emptyPlan : undefined;
   const loading = data.status === "loading";
-  return <WordMap language={language} page={page} tabs={tabs} paused={paused} loading={loading} launching={pending === path}
+  const sessionId = paused?.sessionId ?? paused?.name;
+  const showSwitch = !!paused && !!sessionId && switchRequest?.path === path && switchRequest.sessionId === sessionId;
+  const resume = async () => {
+    if (pendingRef.current || blocked || !control.onResume) return;
+    pendingRef.current = true;
+    setPending(path);
+    try {
+      if (paused?.retryCard) await paused.retryCard();
+      else if (!await control.onResume()) setFailure({path, reason:"failed"});
+    } catch { setFailure({path, reason:"failed"}); }
+    finally { pendingRef.current = false; setPending(undefined); setSwitchRequest(undefined); }
+  };
+  return <><WordMap language={language} page={page} tabs={tabs} paused={paused} loading={loading} launching={pending === path}
     notice={paused || pending ? undefined : notice}
-    launchError={!paused?.retryCard && error === "failed" ? wordsCopy.launchFailed : undefined}
-    disabled={blocked || busy}
-    onFindWords={control.onFindWords} onLaunch={() => void launch()} savedGoalKey={control.goal}
+    launchError={error === "failed" ? wordsCopy.launchFailed : paused && error === "empty" ? wordsCopy.emptyPlan : undefined}
+    disabled={blocked || busy || (!paused && !!topic && control.canLaunch?.(topic) === false)}
+    onFindWords={control.onFindWords} onLaunch={() => {
+      if (paused && sessionId) setSwitchRequest({path, sessionId});
+      else void launch();
+    }} savedGoalKey={control.goal}
     onGoal={key => {
       if (key === confirmedPage?.goal.key) {
         setRequestedGoal(undefined);
@@ -133,5 +152,15 @@ function AccountMap({owner, language, control, tabs}: ProgressMapProps) {
     }}
     onTopic={id => id ? navigate({view:"words", goal:page.goal.key, topic:id}) : back()}
     selectedEntry={loading ? undefined : location.entry} onEntry={entry => navigate({...location,entry:entry ?? undefined})}
-    loadHistory={loadHistory} loadEntry={loadEntry} />;
+    loadHistory={loadHistory} loadEntry={loadEntry} />
+    {showSwitch && !pending && topic && paused && <TrainingSwitchDialog language={wordsCopy.locale}
+      paused={{sessionId:sessionId!, name:paused.name,
+        progress:collectionProgress(wordsCopy.locale, paused.completed, paused.total),
+        canContinue:(paused.canContinue !== false || !!paused.retryCard) && !!control.onResume}}
+      name={topic.title} resumeLabel={paused.retryCard ? wordsCopy.catalog.features.trainingSetup.retryCard : undefined}
+      canLaunch={control.canLaunch?.(topic) !== false && !empty && error !== "empty"}
+      unavailableReason={empty ? noCards : error === "empty" ? wordsCopy.emptyPlan : wordsCopy.catalog.ui.trainingOverview.sourceUnavailable}
+      onClose={() => setSwitchRequest(undefined)} onResume={() => void resume()}
+      onLaunch={() => void launch()} />}
+  </>;
 }

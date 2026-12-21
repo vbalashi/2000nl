@@ -59,7 +59,10 @@ export function TrainingSessionV2Layout({
 }) {
   const showFooter = phase !== "failure" && !approvedPresentation;
   const interaction = phase === "ready" ? readySurface : undefined;
-  const arrivalClass = animateContentArrival && phase !== "loading" ? styles.contentArrival : "";
+  // Ready cards own their question animation. Fading the wrapper multiplies it
+  // and dims the card background and controls, even with card animation off.
+  const surfaceClass = phase === "loading" ? styles.loadingSurface
+    : phase === "failure" && animateContentArrival ? styles.contentArrival : "";
   const body = (
       <div data-training-session-body="" data-training-session-main={contentOnly || undefined} data-training-session-phase={phase} data-authority-refreshing={authorityRefreshing || undefined}
         className="flex min-h-0 flex-1 flex-col">
@@ -81,7 +84,7 @@ export function TrainingSessionV2Layout({
               <div
                 ref={interaction?.ref}
                 data-testid="training-card-swipe-wrapper"
-                className={`relative h-full min-h-0 overflow-hidden ${interaction?.className ?? ""} ${arrivalClass}`}
+                className={`relative h-full min-h-0 overflow-hidden ${interaction?.className ?? ""} ${surfaceClass}`}
                 style={interaction?.style}
                 onTouchStart={interaction?.onTouchStart}
                 onTouchMove={interaction?.onTouchMove}

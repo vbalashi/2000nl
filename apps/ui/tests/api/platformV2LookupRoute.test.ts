@@ -1,3 +1,4 @@
+import { lexicalTranslationFields } from "@/lib/translation/lexicalTranslation";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { NextRequest } from "next/server";
 import {
@@ -338,6 +339,11 @@ describe("/api/platform/v2/lookup", () => {
       is_nt2_2000: true,
       note_material: [{noteId:"note-1",ownerUserId:"teacher",text:"Instructional note",revision:"2",isOwn:false}],
       raw: {
+        lexical_v1: {
+          reference_only: false,
+          variants: [{condition:"unit",label:"",excluded_exercises:[],forms:{plural:["huizen"]}}],
+          relations: [{kind:"synonym",text:"woonhuis"}],
+        },
         providerOnly: "must-not-leak",
         pronunciation: "huis",
         pronunciation_with_stress: "ˈhuis",
@@ -412,6 +418,8 @@ describe("/api/platform/v2/lookup", () => {
                 status: "ready",
                 overlay: {
                   headword: "дом",
+                  lexical: Object.fromEntries(lexicalTranslationFields(entry.raw).map(f =>
+                    [f.fieldId, f.role === "form" ? "дома" : "жилой дом"])),
                   __meta: {
                     providerUsed: "deepl",
                     usedFallback: true,
@@ -550,6 +558,10 @@ describe("/api/platform/v2/lookup", () => {
         }),
       ]),
     );
+    expect(payload.groups[0].entries[0].wordDetails.lexical).toMatchObject({
+      variants:[{gloss:{targetLanguageCode:"ru",forms:{plural:["дома"]}}}],
+      relations:[{text:"woonhuis",gloss:{targetLanguageCode:"ru",text:"жилой дом"}}],
+    });
     expect(payload.groups[0].entries[0].wordDetails).toEqual(
       expect.objectContaining({
         entryId: "entry-1",

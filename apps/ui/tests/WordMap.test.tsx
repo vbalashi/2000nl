@@ -146,12 +146,11 @@ describe("Word map", () => {
     expect(dialog.getByRole("img", { name: "Знаю в одном направлении" })).toBeVisible();
   });
 
-  it("offers only continuation while paused and no launch when a plan is empty", async () => {
+  it("offers the topic action while paused and no launch when a plan is empty", async () => {
     const handlers = props();
     const { rerender } = render(<WordMap {...handlers} page={detail} paused={{ name: "C", completed: 4, total: 10 }} />);
     expect(screen.getByText(/На паузе «C».*4 из 10/)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Тренироваться по теме" })).toBeNull();
-    await userEvent.click(button("Продолжить тренировку"));
+    await userEvent.click(button("Тренироваться по теме"));
     expect(handlers.onLaunch).toHaveBeenCalledOnce();
     rerender(<WordMap {...handlers} page={detail} disabled />);
     expect(button("Тренироваться по теме")).toBeDisabled();

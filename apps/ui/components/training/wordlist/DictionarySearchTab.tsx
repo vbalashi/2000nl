@@ -72,6 +72,7 @@ import { useAssistantShortcut } from "@/components/navigation/AssistantShortcutC
 import { SenseCardHeaderAction } from "../SenseCardChrome";
 import { WordDetailsCloseProvider } from "../WordDetailsHeader";
 import { authorEntryArchiveCopy } from "@/lib/platform/authorEntryArchiveCopy";
+import { useLibraryMobile } from "./useLibraryMobile";
 import { WordDetailDrawer } from "./WordDetailDrawer";
 import { LibraryWordDetail } from "../library-v2/LibraryWordDetail";
 import { languageDisplayName } from "@/lib/languages/languageDisplayName";
@@ -254,14 +255,7 @@ export function DictionarySearchTab({
   const [draftClosed,setDraftClosed] = useState(false);
   const [assistantOpen,setAssistantOpen] = useState(false);
   const [editLoadFailed,setEditLoadFailed] = useState(false);
-  const [mobile,setMobile] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 700px)");
-    const sync = () => setMobile(media.matches);
-    sync();
-    media.addEventListener("change",sync);
-    return () => media.removeEventListener("change",sync);
-  }, []);
+  const mobile = useLibraryMobile();
   const [scopeAnchor, setScopeAnchor] = useState<HTMLButtonElement | null>(null);
   const closeCount = () => { setCountAnchor(null); countAnchor?.focus({preventScroll:true}); };
   const [availableLanguages, setAvailableLanguages] = useState<

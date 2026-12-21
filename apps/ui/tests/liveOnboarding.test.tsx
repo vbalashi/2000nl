@@ -114,3 +114,20 @@ test('the last core step stays resumable until the account confirms completion, 
  expect(port.completeCore).toHaveBeenCalledTimes(2);
  expect(port.pause).toHaveBeenCalledOnce();
 });
+
+test('restart delegates to language setup before starting the guide', async () => {
+ let continueGuide: (() => void) | undefined;
+ const view=render(<OnboardingProvider userId="replay" autoStart={false} language="en" port={port}>
+  <OnboardingSettings collections sharing onRestart={start => { continueGuide=start; }}/>
+ </OnboardingProvider>);
+ fireEvent.click(await screen.findByRole('button',{name:tourCopy.en.restart}));
+ expect(continueGuide).toBeTypeOf('function');
+ expect(port.prepare).not.toHaveBeenCalled();
+ act(() => continueGuide?.());
+ await waitFor(() => expect(port.prepare).toHaveBeenCalledWith('core',2));
+ await waitFor(() => expect(parseTourRecord(localStorage.getItem(tourStorageKey('replay')))).toMatchObject({skipLanguageSteps:true,status:'running'}));
+ view.unmount(); port.prepare.mockClear();
+ render(<OnboardingProvider userId="replay" autoStart={false} language="en" port={port}><OnboardingSettings collections sharing/></OnboardingProvider>);
+ fireEvent.click(await screen.findByRole('button',{name:tourCopy.en.resume}));
+ await waitFor(() => expect(port.prepare).toHaveBeenCalledWith('core',2));
+});

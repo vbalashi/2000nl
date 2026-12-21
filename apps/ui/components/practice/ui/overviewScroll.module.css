@@ -1,0 +1,49 @@
+.frame {
+  --pinned-height: 0px;
+  --inset-top: 0px;
+  --inset-bottom: 0px;
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  isolation: isolate;
+}
+
+/* One native scroller also accepts a wheel or swipe starting on the pinned area. */
+.frame .scroll {
+  position: absolute;
+  inset: var(--inset-top) 0 var(--inset-bottom);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  scroll-padding-block: calc(var(--pinned-height) + 22px) 22px;
+}
+.frame .scroll::-webkit-scrollbar { display: none; }
+.scroll:focus-visible { outline: 2px solid var(--practice-focus); outline-offset: -2px; }
+
+.cover, .tools, .content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--overview-gap, 22px);
+}
+.cover:not(:empty), .tools:not(:empty) { padding-bottom: var(--overview-gap, 22px); }
+.content:not(:empty) { padding-bottom: 12px; }
+
+.frame:is([data-pinned="all"], [data-pinned="hero"]) .cover,
+.frame[data-pinned="all"] .tools {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--practice-canvas);
+}
+.frame[data-pinned="all"] .tools { top: var(--cover-height); }
+
+.edge[data-scroll-affordance] {
+  min-height: 22px;
+  max-height: 22px;
+  padding-block: 0;
+}
+.edge[data-scroll-affordance="top"] { top: calc(var(--inset-top) + var(--pinned-height)); }
+.edge[data-scroll-affordance="bottom"] { bottom: var(--inset-bottom); }
+.edge svg { opacity: .48; }
+.edge button { align-content: center; height: 24px; }
+.edge button:is(:hover, :focus-visible) svg { opacity: 1; }

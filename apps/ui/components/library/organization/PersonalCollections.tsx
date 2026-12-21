@@ -190,7 +190,7 @@ export function PersonalCollections({active, userId, language, locale, collectio
   const message = (code:string) => code === "conflict" ? t.conflict : code === "uncertain" ? t.uncertain : code === "unavailable" ? t.unavailable : ["failed","invalid","missing"].includes(code) ? t.failed : t.error;
   const scopePicker = <div className={s.labelPanel}>
     <header><h2>{t.labels}</h2><div className={s.headerActions}><button type="button" aria-label={t.searchLabels} aria-expanded={labelSearchOpen} onClick={()=>{setLabelSearchOpen(value=>!value);setLabelQuery("");}}><Search size={18}/></button><button type="button" aria-label={t.newLabel} onClick={()=>begin({kind:"label",id:crypto.randomUUID()})}><Plus size={18}/></button></div></header>
-    {labelSearchOpen&&<label className={s.search}><Search size={16}/><input autoFocus aria-label={t.searchLabels} placeholder={t.searchLabels} value={labelQuery} onChange={event=>setLabelQuery(event.target.value)}/></label>}
+    {labelSearchOpen&&<SearchField className={s.labelSearch}><input autoFocus aria-label={t.searchLabels} placeholder={t.searchLabels} value={labelQuery} onChange={event=>setLabelQuery(event.target.value)}/></SearchField>}
     <div className={s.labelList}>
       <button type="button" aria-pressed={effectiveScope === "all"} onClick={()=>changeScope("all")}><Folders size={18}/><span>{t.all}</span></button>
       <button type="button" aria-pressed={effectiveScope === "unlabelled"} onClick={()=>changeScope("unlabelled")}><FileText size={18}/><span>{t.unlabelled}</span></button>

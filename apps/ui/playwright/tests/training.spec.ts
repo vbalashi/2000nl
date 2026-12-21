@@ -772,7 +772,7 @@ test("training flow preserves the answer while word details open @pilot", async 
     .click();
   const trainingCard = page.getByRole("region", { name: "Next training card" });
   await expect(trainingCard).toContainText("Een gebouw waar mensen wonen.");
-  await page.getByRole("button", { name: /Word details|Woorddetails/i }).click();
+  await page.getByTestId("training-sense-card-stage").locator('[data-onboarding="details"]').click();
 
   // The shared action opens Word details without changing the active card.
   const drawer = page.getByRole("dialog", { name: "Word details" });

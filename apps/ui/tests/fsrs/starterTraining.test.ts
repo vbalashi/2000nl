@@ -43,6 +43,10 @@ async function registerWithOptions(db: PoolClient, germanActive = false) {
   await identify(db, id);
   return id;
 }
+async function selectGermanAndAddDutch(db: PoolClient) {
+  await db.query("select public.choose_initial_learning_languages_v1(array['de'])");
+  await db.query("select public.save_account_material_preferences_v1(1,$1)", [{schemaVersion:1,learningLanguages:[{code:'de',paused:false},{code:'nl',paused:false}],disabledDictionaryIds:[]}]);
+}
 const settings=async(c:PoolClient,id:string)=>(await c.query('select training_setups,training_setups_revision from user_settings where user_id=$1',[id])).rows[0];
 const state=async(c:PoolClient,id:string)=>(await c.query('select status,last_failure from private.starter_training_initializations where user_id=$1',[id])).rows[0];
 describe.skipIf(!url)('new learner starter training',()=>{
@@ -68,7 +72,7 @@ describe.skipIf(!url)('new learner starter training',()=>{
    await db.query("savepoint unavailable_offer");
    await expect(db.query("select public.choose_initial_learning_languages_v1(array['es'])")).rejects.toMatchObject({code:"22023"});
    await db.query("rollback to savepoint unavailable_offer");
-   await db.query("select public.choose_initial_learning_languages_v1(array['de','nl'])");
+   await selectGermanAndAddDutch(db);
    expect((await db.query("select language_code from user_settings where user_id=$1", [id])).rows[0].language_code).toBe("de");
    await retry(db);
    const { training_setups: accepted } = await settings(db, id);
@@ -82,7 +86,7 @@ describe.skipIf(!url)('new learner starter training',()=>{
    await retry(db);
    expect((await settings(db, id)).training_setups).toEqual(accepted);
  }));
- test.each([{codes:["it", "nl", "de"]}, {codes:["it"]}])("catalog-first welcome saves $codes without a recipe for a language with no starter", ({codes}) =>
+ test.each([{codes:["it"]}])("catalog-first welcome saves $codes without a recipe for a language with no starter", ({codes}) =>
    withTransaction(pool, async db => {
      await configured(db);
      await configured(db, "de");
@@ -124,7 +128,7 @@ describe.skipIf(!url)('new learner starter training',()=>{
    const learner = (await db.query("select language_code,material_preferences from user_settings where user_id=$1", [id])).rows[0];
    expect(learner.language_code).toBe("de");
    expect(learner.material_preferences.learningLanguages).toEqual([
-     {code:"nl",paused:true},{code:"en",paused:true},{code:"de",paused:false},
+     {code:"de",paused:false},
    ]);
    expect(await retry(db)).toBe("complete");
    expect((await settings(db, id)).training_setups.trainings[0]).toMatchObject({languageCode:"de",draft:{listValue:`curated:${german.list}`}});
@@ -133,7 +137,7 @@ describe.skipIf(!url)('new learner starter training',()=>{
    const dutch = await configured(db);
    const german = await configured(db, "de");
    const id = await registerWithOptions(db);
-   await db.query("select public.choose_initial_learning_languages_v1(array['de','nl'])");
+   await selectGermanAndAddDutch(db);
    await db.query("delete from word_list_items where list_id=$1", [dutch.list]);
    expect(await retry(db)).toBe("pending");
    const snapshot = (await db.query("select public.read_account_starter_snapshot_v1() as value")).rows[0].value;
@@ -148,7 +152,7 @@ describe.skipIf(!url)('new learner starter training',()=>{
    const dutch = await configured(db);
    const german = await configured(db, "de");
    const id = await registerWithOptions(db);
-   await db.query("select public.choose_initial_learning_languages_v1(array['de','nl'])");
+   await selectGermanAndAddDutch(db);
    await db.query("delete from word_list_items where list_id=$1", [german.list]);
    expect(await retry(db)).toBe("pending");
    const partial = (await db.query("select public.read_account_starter_snapshot_v1() as value")).rows[0].value;
@@ -214,8 +218,12 @@ describe.skipIf(!url)('new learner starter training',()=>{
  test('an old account with no registration marker opts in through explicit language selection', () => withTransaction(pool, async db => {
    const german = await configured(db, "de");
    const id = await registerWithOptions(db, true);
+   // Model a pre-migration account that had already enabled German.
+   await db.query(`update user_settings set material_preferences=jsonb_set(material_preferences,'{learningLanguages}',
+     '[{"code":"nl","paused":false},{"code":"de","paused":false}]'::jsonb) where user_id=$1`, [id]);
    await db.query("delete from private.pending_learning_language_choices where user_id=$1", [id]);
    await db.query("delete from private.starter_training_initializations where user_id=$1", [id]);
+   await db.query("delete from private.starter_training_language_initializations where user_id=$1", [id]);
    const original = await settings(db, id);
    await retry(db);
    expect(await settings(db, id)).toEqual(original);
@@ -270,7 +278,7 @@ describe.skipIf(!url)('new learner starter training',()=>{
    await configured(db);
    const german = await configured(db,"de");
    const id = await registerWithOptions(db);
-   await db.query("select public.choose_initial_learning_languages_v1(array['de','nl'])");
+   await selectGermanAndAddDutch(db);
    await db.query("delete from word_list_items where list_id=$1",[german.list]);
    expect(await retry(db)).toBe("pending");
    const first = await settings(db,id);

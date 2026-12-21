@@ -273,6 +273,12 @@
   color: var(--practice-selected-text, var(--practice-text));
 }
 
+/* Paint the same surface while the delayed loading indicator is still hidden. */
+.loadingSurface {
+  background: var(--practice-surface);
+  border-radius: var(--practice-radius-dialog);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .contentArrival {
     animation: training-card-arrival 180ms ease-out backwards;

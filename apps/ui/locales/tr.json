@@ -1322,7 +1322,12 @@
       "addLanguage": "Başka bir dil ekle",
       "changeStart": "Değiştir",
       "startWith": "Hangi dille başlayalım?",
-      "settingsHint": "Daha sonra Ayarlar → Diller bölümünden başka diller ekleyebilirsiniz."
+      "settingsHint": "Daha sonra Ayarlar → Diller bölümünden başka diller ekleyebilirsiniz.",
+      "singleTitle": "Hangi dili öğrenmek istiyorsun?",
+      "offerTitle": "Başlamak için yardım ister misin?",
+      "offerBody": "Uygulamayı tanıtıp ilk alıştırmana başlamana yardımcı olacağız.",
+      "offerYes": "Evet, göster",
+      "offerNo": "Kendim keşfedeceğim"
     },
     "supportFeedback": {
       "title": "Geri bildirim",
@@ -2726,7 +2731,15 @@
         "reviews": "Tekrarlanacak",
         "nextSession": "Sonraki oturum",
         "shortTime": "bir dakikadan az",
-        "time": "yaklaşık {minutes} dk"
+        "time": "yaklaşık {minutes} dk",
+        "cardsLeft": {
+          "zero": "{count} kart kaldı",
+          "one": "{count} kart kaldı",
+          "two": "{count} kart kaldı",
+          "few": "{count} kart kaldı",
+          "many": "{count} kart kaldı",
+          "other": "{count} kart kaldı"
+        }
       }
     }
   },

@@ -16,7 +16,7 @@ test("@pilot Library sheet keeps the dragged height and cycles preset heights on
   };
   await page.route("**/api/library/search", respond);
   await page.route("**/api/platform/v2/lookup", respond);
-  await page.locator('[data-app-mobile-navigation="tabs"]').getByRole('button').nth(1).click();
+  await page.locator('[data-app-mobile-navigation="tabs"]').locator('[data-onboarding="nav-library"]').click();
   await page.locator('[data-testid^="library-headword-group-"]').first().click();
   const handle = page.getByRole('button', { name: /Expand word card|Collapse word card|Развернуть карточку слова|Свернуть карточку слова|Woordkaart uitklappen|Woordkaart inklappen/i });
   await expect(handle).toBeVisible();
@@ -63,15 +63,15 @@ test("@pilot Statistics retains loaded Activity and material data across destina
     await route.fulfill({ json: { languageCode: 'nl', materials: [{ kind: 'all', total: 100, started: 17, due: 5 }] } });
   });
   const tabs = page.locator('[data-app-mobile-navigation="tabs"]');
-  await tabs.getByRole('button').nth(2).click();
+  await tabs.locator('[data-onboarding="nav-statistics"]').click();
   const statistics = page.getByRole("region", { name: /^(Progress|Voortgang|Прогресс)$/ })
     .getByRole("button", { name: /^(Statistics|Statistieken|Статистика)$/ });
   await statistics.click();
   await expect.poll(() => activityReads).toBe(1); await expect.poll(() => materialReads).toBe(1);
   await expect(page.locator('button[data-level]:visible').first()).toBeVisible();
   for (let visit = 0; visit < 3; visit++) {
-    await tabs.getByRole('button').nth(0).click();
-    await tabs.getByRole('button').nth(2).click();
+    await tabs.locator('[data-onboarding="nav-training"]').click();
+    await tabs.locator('[data-onboarding="nav-statistics"]').click();
     await expect(page.locator('button[data-level]:visible').first()).toBeVisible();
     await expect.poll(() => activityReads).toBe(visit + 2);
     await expect.poll(() => materialReads).toBe(visit + 2);

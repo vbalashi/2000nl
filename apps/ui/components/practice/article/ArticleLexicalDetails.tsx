@@ -2,6 +2,7 @@
 
 import React from "react";
 import { RelationTargets } from "./RelationTranslation";
+import { localVariants, type LibraryFormScope } from "./libraryFormScope";
 import { CompactArticle } from "./CompactArticle";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { buildMorphologyPracticePrompts } from "@/lib/training/morphologyPractice";
@@ -12,6 +13,8 @@ export type ExactLexicalRelationTarget = Required<Pick<
 >>;
 
 type Props = {
+  library?: boolean;
+  sharedForms?: LibraryFormScope;
   wordDetails?: PlatformWordDetailsV2;
   headword: string;
   meaning?: string | null;
@@ -24,6 +27,8 @@ type Props = {
 
 /** Details belong to the exact sense. Scope and exercise policy come from its projection. */
 export function ArticleLexicalDetails({
+  library,
+  sharedForms,
   wordDetails,
   headword,
   meaning,
@@ -36,7 +41,7 @@ export function ArticleLexicalDetails({
   const lexical = wordDetails?.lexical;
   if (!lexical) return null;
   const unitHeadword = lexical.unitHeadword ?? headword;
-  const prompts = contentLanguage ? buildMorphologyPracticePrompts({
+  const prompts = !library && contentLanguage ? buildMorphologyPracticePrompts({
     entryId: wordDetails.entryId,
     headword: unitHeadword,
     meaning,
@@ -45,7 +50,8 @@ export function ArticleLexicalDetails({
   return (
     <RelationTargets key={`relations-${wordDetails.entryId}`} relations={lexical.relations}
       contentLanguage={contentLanguage} translationLanguage={translationLanguage} visible={translationVisible}>
-      <CompactArticle prompts={prompts} lexical={lexical} onFollow={onFollowRelation}
+      <CompactArticle translationLanguage={translationVisible ? translationLanguage : undefined} prompts={prompts} lexical={{...lexical, variants: localVariants(lexical.variants, sharedForms)}}
+        showLocalForms={library && !lexical.referenceOnly} onFollow={onFollowRelation}
         interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage}/>
     </RelationTargets>
   );

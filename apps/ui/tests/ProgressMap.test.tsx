@@ -60,16 +60,60 @@ it("allows authoritative start while counts load and keeps a late failure out of
   expect(button("Тренироваться по теме")).toBeEnabled();
 });
 
-it("retries card preparation on the paused run without starting a replacement", async () => {
+it("offers the same switch for different or identical topics, including cancel and resume", async () => {
   const props = control();
+  props.onResume = vi.fn().mockResolvedValue(true);
+  props.onLaunch = vi.fn().mockResolvedValue("started");
+  const paused = {sessionId:"old", name:"Thuis", completed:2, total:10};
+  const view = render(map({...props, paused}));
+  fireEvent.click(button("Тренироваться по теме"));
+  expect(screen.getByText(/Новое занятие заменит текущее/)).toBeVisible();
+  expect(button("Начать «Werk»")).toBeEnabled();
+  fireEvent.click(button("Отмена"));
+  expect(props.onResume).not.toHaveBeenCalled();
+  expect(props.onLaunch).not.toHaveBeenCalled();
+  fireEvent.click(button("Тренироваться по теме"));
+  await act(async () => { fireEvent.click(button("Продолжить тренировку")); });
+  expect(props.onResume).toHaveBeenCalledOnce();
+  expect(props.onLaunch).not.toHaveBeenCalled();
+  view.rerender(map({...props, paused:{...paused, name:"Werk"}}));
+  fireEvent.click(button("Тренироваться по теме"));
+  await act(async () => { fireEvent.click(button("Начать «Werk»")); });
+  expect(props.onLaunch).toHaveBeenCalledExactlyOnceWith(page);
+});
+
+it("keeps continuation available when the chosen topic has no cards", () => {
+  const props = control();
+  props.onResume = vi.fn().mockResolvedValue(true);
+  vi.mocked(useTrainingAvailability).mockReturnValue({status:"ready", value:{newCards:0,dueToday:0,totalReviews:0,studyDay:"2026-01-01",timezone:"UTC",asOf:"2026-01-01T00:00:00Z"}, refreshing:false, refreshFailed:false, reload:vi.fn()} as ReturnType<typeof useTrainingAvailability>);
+  render(map({...props, paused:{sessionId:"old", name:"Thuis", completed:2, total:10}}));
+  fireEvent.click(button("Тренироваться по теме"));
+  expect(button("Начать «Werk»")).toBeDisabled();
+  expect(button("Продолжить тренировку")).toBeEnabled();
+});
+
+it("disables a missing source while retaining resume and cancel", () => {
+  const props = control();
+  props.onResume = vi.fn().mockResolvedValue(true);
+  render(map({...props, canLaunch:() => false, paused:{sessionId:"old", name:"Thuis", completed:2, total:10}}));
+  fireEvent.click(button("Тренироваться по теме"));
+  expect(button("Начать «Werk»")).toBeDisabled();
+  expect(screen.getByText("Источник недоступен")).toBeVisible();
+  expect(button("Продолжить тренировку")).toBeEnabled();
+  fireEvent.click(button("Отмена"));
+  expect(props.onLaunch).not.toHaveBeenCalled();
+});
+
+it("retries paused card preparation without starting a replacement", async () => {
+  const props = control();
+  props.onResume = vi.fn().mockResolvedValue(true);
   const retryCard = vi.fn();
-  const paused = { name:"Werk", completed:0, total:5 };
-  const view = render(map({...props, paused:{...paused, retryCard}}));
+  render(map({...props, paused:{sessionId:"old", name:"Werk", completed:0, total:5, canContinue:false, retryCard}}));
+  fireEvent.click(button("Тренироваться по теме"));
   await act(async () => { fireEvent.click(button("Повторить подготовку карточки")); });
   expect(retryCard).toHaveBeenCalledOnce();
+  expect(props.onResume).not.toHaveBeenCalled();
   expect(props.onLaunch).not.toHaveBeenCalled();
-  view.rerender(map({...props, paused}));
-  expect(button("Продолжить тренировку")).toBeEnabled();
 });
 
 it("keeps an explicit retry after a transient failure and removes start on an empty plan", async () => {
@@ -131,6 +175,26 @@ function GoalFlow({ initial = knm.key }: { initial?: string }) {
     {destination === "statistics" ? map(words.map!) : words.glimpse}
   </>;
 }
+
+it("keeps the My Words control through loading, failure, retry and recovery", () => {
+  const view = render(<GoalFlow />);
+  const read = vi.mocked(useRetainedAccountRead);
+  read.mockReturnValue({status:"loading"});
+  fireEvent.click(button("Тренировка"));
+  const glimpse = screen.getByRole("button", {name:/Мои слова/});
+  expect(glimpse).toBeDisabled();
+  read.mockReturnValue({status:"error"});
+  view.rerender(<GoalFlow />);
+  expect(glimpse).toHaveAccessibleName(/Повторить/);
+  read.mockReturnValue({status:"loading"});
+  fireEvent.click(glimpse);
+  expect(read.mock.lastCall?.[4]).toBe(1);
+  expect(glimpse).toBeDisabled();
+  read.mockReturnValue(mapRead(knm));
+  view.rerender(<GoalFlow />);
+  expect(glimpse).toHaveAccessibleName(/Лексика KNM.*0 из 391/);
+  expect(glimpse).toBeEnabled();
+});
 
 function selectC1(current: string) {
   fireEvent.click(button(`Цель: ${current}`));

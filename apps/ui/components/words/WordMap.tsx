@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Play, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Play, RotateCw, X } from "lucide-react";
 import Image from "next/image";
 import { SettingsHelp } from "@/components/practice/settings/SettingsHelp";
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
@@ -21,20 +21,27 @@ function Track({ known: count, total }: { known: number; total: number }) {
   return <span aria-hidden className={s.track}><i style={{ width: total ? count / total * 100 + "%" : 0 }} /></span>;
 }
 
-export function WordGlimpse({ goal, onOpen }: WordGlimpseProps) {
+export function WordGlimpse({ goal, onOpen, onRetry }: WordGlimpseProps) {
   const copy = useWordMapCopy();
-  const count = copy.count(goal.known, goal.total);
+  const loading = !goal && !onRetry;
   return (
-    <button type="button" className={s.glimpse} onClick={onOpen} lang={copy.locale}>
+    <button type="button" className={s.glimpse} onClick={onOpen ?? onRetry} lang={copy.locale}
+      disabled={loading} aria-busy={loading} title={onRetry ? copy.refreshFailed : undefined}>
       <svg aria-hidden className={s.emblem} width="48" height="40" viewBox="0 0 48 40">
         <path d="M3 26 14 15 26 20 34 8 44 14 M26 20 30 32 41 28" fill="none" stroke="currentColor" strokeOpacity=".62" strokeWidth="1.1" />
         {[[3, 26], [14, 15], [34, 8], [44, 14], [30, 32], [41, 28]].map(([x, y], i) =>
           <circle key={i} cx={x} cy={y} r={i === 2 ? 2.45 : 1.75} fill="currentColor" />)}
         <path d="M26 12Q26 20 34 20Q26 20 26 28Q26 20 18 20Q26 20 26 12" fill="currentColor" />
       </svg>
-      <span className={s.label}><strong>{copy.title}</strong><span>{copy.goalLabel(goal.label)}</span></span>
-      <span className={s.gauge}><strong>{copy.known} {count}</strong><Track known={goal.known} total={goal.total} /></span>
-      <ChevronRight aria-hidden size={17} />
+      <span className={s.label}>
+        <strong>{copy.title}</strong>
+        <span>{goal ? copy.goalLabel(goal.label) : onRetry ? copy.retry : copy.loadingMap}</span>
+      </span>
+      {goal && <>
+        <span className={s.gauge}><strong>{copy.known} {copy.count(goal.known, goal.total)}</strong><Track known={goal.known} total={goal.total} /></span>
+        <ChevronRight aria-hidden size={17} />
+      </>}
+      {onRetry && <RotateCw className={s.retryIcon} aria-hidden size={17} />}
     </button>
   );
 }
@@ -240,8 +247,7 @@ function TopicAction({ paused, launching, launchError, onLaunch, onFindWords, no
   const catalog = copy.catalog;
   const offerSearch = topic.personal && topics.length === 1 && onFindWords;
   const setup = catalog.features.trainingSetup;
-  const label = launching ? setup.starting : paused?.retryCard ? setup.retryCard : paused ? catalog.ui.trainingOverview.continue
-    : topic.known === topic.total ? catalog.common.retry : topic.personal ? copy.launchPersonal : copy.launch;
+  const label = launching ? setup.starting : topic.known === topic.total ? catalog.common.retry : topic.personal ? copy.launchPersonal : copy.launch;
   return (
     <div className={s.actions}>
       {paused && <p>{copy.paused(paused.name)}<br/>{copy.done} {paused.total === null ? paused.completed : copy.count(paused.completed, paused.total)}</p>}

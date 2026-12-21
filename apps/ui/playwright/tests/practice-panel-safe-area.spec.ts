@@ -39,7 +39,7 @@ test('training word panel closes by touch and preserves the current answer with 
  await page.getByRole('button',{name:/Start training/i}).click();
  await page.getByRole('button',{name:/Show answer/i}).click();
  const stage=page.getByTestId('training-sense-card-stage');
- const opener=stage.getByRole('button',{name:/Word details/i});
+ const opener=stage.locator('[data-onboarding="details"]');
  await opener.click();
  const panel=page.getByRole('dialog',{name:/Word details/i});
  await expect(panel.locator('[data-expanded="true"]')).toHaveCount(1);

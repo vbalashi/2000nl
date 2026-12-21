@@ -42,6 +42,7 @@ function translatedField(
   overlay: TranslationOverlay | null | undefined,
   fieldId: string,
 ): boolean {
+  if (fieldId.startsWith("lexical:")) return nonempty(overlay?.lexical?.[fieldId]);
   const scoped = fieldId.match(/^meaning:(\d+):(.+)$/);
   const meaning = overlay?.meanings?.[scoped ? Number(scoped[1]) : 0];
   if (scoped) fieldId = scoped[2];

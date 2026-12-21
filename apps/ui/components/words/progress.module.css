@@ -15,7 +15,7 @@
   font:400 var(--practice-text-body)/1.5 var(--practice-font-ui);
   padding:16px;
 }
-.message button,.retry {
+.message button {
   min-height:44px;
   padding:6px 12px;
   color:var(--practice-accent);
@@ -34,7 +34,7 @@
 }
 .result strong,.result span {display:block}
 .result strong {margin-top:5px;font-weight:550;color:var(--practice-accent)}
-.result:hover,.retry:hover {background:var(--practice-surface-hover)}
+.result:hover {background:var(--practice-surface-hover)}
 @media(max-width:850px) {
   .tabs {max-width:620px;min-height:52px;padding:2px 16px 6px}
 }

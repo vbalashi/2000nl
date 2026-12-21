@@ -373,10 +373,32 @@ describe("TrainingSenseCardStage", () => {
 
     const answerActions = screen.getByTestId("training-answer-header-actions");
     expect(answerActions).toContainElement(screen.getByRole("button", { name: "Play audio" }));
-    expect(answerActions).toContainElement(screen.getByRole("button", { name: "Word details" }));
+    expect(screen.queryByRole("button", { name: "Word details" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Full article" })).toHaveAttribute("data-onboarding", "details");
     expect(screen.queryByTestId("training-card-audio-corner")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Again" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Easy" })).toBeInTheDocument();
+  });
+
+  test.each(["word-to-definition", "definition-to-word"] as const)("keeps one article opener for %s", (mode) => {
+    const model = buildTrainingSenseCardModel({ group: singleSenseGroup, entry: singleSenseEntry, interfaceLanguage: "en" });
+    const open = vi.fn();
+    render(<TrainingSenseCardStage model={model} mode={mode} interfaceLanguage="en" onOpenDetails={open} onAction={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Full article" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
+    expect(screen.queryByRole("button", { name: "Word details" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Full article" }));
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  test.each(["listen-recognize", "word-to-definition", "definition-to-word"] as const)("retains the upper opener when there is no full article (%s)", (mode) => {
+    const model = buildTrainingSenseCardModel({ group: singleSenseGroup, entry: singleSenseEntry, interfaceLanguage: "en" });
+    const open = vi.fn();
+    render(<TrainingSenseCardStage model={model} mode={mode} contextPrompt={mode !== "listen-recognize" ? {recallTarget:"bank",text:"A bench",sourceText:"Een bank",contentNodeId:"context",sourceTextFingerprint:"test"} : undefined} interfaceLanguage="en" onOpenDetails={open} onAction={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
+    expect(screen.queryByRole("button", { name: "Full article" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Word details" }));
+    expect(open).toHaveBeenCalledOnce();
   });
 
   test("uses the product icon library for every visible redesign control", () => {
@@ -820,7 +842,7 @@ describe("TrainingSenseCardStage", () => {
     expect(stage).toHaveAttribute("data-side", "answer");
     for (const name of [
       "Play audio",
-      "Word details",
+      "Full article",
       "Report",
       "Mark as known",
     ]) {
@@ -1058,7 +1080,7 @@ test("a translated cue replaces the definition, preserves the answer and survive
   const {container} = render(<TrainingSenseCardStage model={model} mode="definition-to-word"
     contentLanguage="nl" translationLanguage="en" interfaceLanguage="en" onAction={onAction}/>);
   fireEvent.click(screen.getByRole("button", {name:/· en$/}));
-  expect(screen.queryByText(model.definitions[0].text)).toBeNull();
+  expect(screen.getByText(model.definitions[0].text).closest('[aria-hidden="true"]')).not.toBeNull();
   expect(screen.queryByText("Short meaning")).toBeNull();
   fireEvent.error(container.querySelector("img")!);
   expect(container.querySelector("img")).toBeNull();
@@ -1112,4 +1134,22 @@ test("illustrated recall requests missing translations only on the answer and re
   fireEvent.click(screen.getByRole("button", {name:"Translate"}));
   expect(screen.getByText("Ready meaning")).toBeVisible();
   expect(onAction).toHaveBeenCalledOnce();
+});
+
+
+test("definition touch changes language without rating and ignores vertical or cancelled gestures", () => {
+ const model=buildTrainingSenseCardModel({group:singleSenseGroup,entry:singleSenseEntry,interfaceLanguage:"en"});
+ model.definitions[0].translation="Translated definition";
+ const onAction=vi.fn();
+ render(<TrainingSenseCardStage model={model} mode="definition-to-word" contentLanguage="nl" translationLanguage="en" interfaceLanguage="en" onAction={onAction}/>);
+ const area=screen.getByTestId("bilingual-definition");
+ const touch=(type:"touchStart"|"touchMove"|"touchEnd"|"touchCancel",x:number,y:number)=>fireEvent[type](area,{touches:type==="touchEnd"||type==="touchCancel"?[]:[{clientX:x,clientY:y}],changedTouches:[{clientX:x,clientY:y}]});
+ touch("touchStart",150,100);touch("touchMove",70,102);touch("touchEnd",70,102);
+ expect(screen.getByRole("button",{name:/· en$/})).toHaveAttribute("aria-pressed","true");
+ expect(screen.getByText(model.definitions[0].text).closest('[aria-hidden="true"]')).not.toBeNull();
+ touch("touchStart",100,100);touch("touchMove",102,170);touch("touchEnd",102,170);
+ expect(screen.getByRole("button",{name:/· en$/})).toHaveAttribute("aria-pressed","true");
+ touch("touchStart",60,100);touch("touchMove",140,100);touch("touchCancel",140,100);
+ expect(screen.getByRole("button",{name:/· en$/})).toHaveAttribute("aria-pressed","true");
+ expect(onAction).not.toHaveBeenCalled();
 });

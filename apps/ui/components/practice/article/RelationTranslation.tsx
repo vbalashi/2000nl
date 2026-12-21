@@ -30,18 +30,18 @@ type Props = {
 export function RelationTargets({ relations, contentLanguage, translationLanguage, visible, children }: Props) {
   const provided = React.useContext(RelationDefinitions);
   const language = translationLanguage === "off" ? undefined : translationLanguage;
-  const targets = React.useMemo(() => relations.flatMap(({ targetEntryId, targetHeadwordGroupId, kind, text }, index) => {
+  const targets = React.useMemo(() => relations.flatMap(({ targetEntryId, targetHeadwordGroupId, kind, text, gloss }, index) => {
     if (!targetEntryId || !targetHeadwordGroupId) return [];
     const repeated = relations.some((other, i) => i !== index && other.kind === kind && other.text === text);
-    return [{ entryId: targetEntryId, groupId: targetHeadwordGroupId, repeated }];
-  }), [relations]);
+    return [{ entryId: targetEntryId, groupId: targetHeadwordGroupId, repeated, translated: !!gloss && gloss.targetLanguageCode === language }];
+  }), [relations, language]);
   const scope = JSON.stringify([contentLanguage, language, targets]);
   const [snapshot, setSnapshot] = React.useState<Snapshot | null>(null);
   const current = snapshot?.scope === scope ? snapshot : null;
   const translate = Boolean(language && visible);
   // Keep the response when hiding translations, including the disambiguating definitions.
   const skip = !translate && current !== null;
-  const request = React.useMemo(() => targets.filter(item => item.repeated || translate), [targets, translate]);
+  const request = React.useMemo(() => targets.filter(item => item.repeated || (translate && !item.translated)), [targets, translate]);
 
   React.useEffect(() => {
     if (skip || provided !== emptyDefinitions || !contentLanguage || !request.length) return;
@@ -89,8 +89,11 @@ export function RelationTargets({ relations, contentLanguage, translationLanguag
   </RelationDefinitions.Provider>;
 }
 
-export function RelationTranslation({ entryId, groupId }: { entryId: string; groupId: string }) {
+export function RelationTranslation({ entryId, groupId, gloss }: {
+  entryId?: string; groupId?: string; gloss?: PlatformLexicalRelationV2["gloss"];
+}) {
   const { language, visible, translations } = React.useContext(TranslationContext);
-  const text = translations?.get(relationKey(entryId, groupId));
+  const text = gloss && gloss.targetLanguageCode === language ? gloss.text
+    : entryId && groupId ? translations?.get(relationKey(entryId, groupId)) : undefined;
   return text ? <ArticleTranslation language={language} visible={!!visible} text={text}/> : null;
 }

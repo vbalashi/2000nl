@@ -13,7 +13,8 @@ for(const profile of [{name:'desktop',width:1280,height:900,language:'en',dark:f
  await page.reload();
  const hero=page.getByRole('region',{name:profile.language==='ru'?'Основная тренировка':'Main training'});
  await expect(hero.getByText('142')).toBeVisible();
- const list=page.getByRole('region',{name:profile.language==='ru'?'Сохранённые тренировки':'Saved Trainings'}).locator('[tabindex="0"]');
+ const saved=page.getByRole('region',{name:profile.language==='ru'?'Сохранённые тренировки':'Saved Trainings'});
+ const list=page.locator('[data-overview-scroll][tabindex="0"]').filter({has:saved});
  const before=await hero.boundingBox();expect(before!.height).toBeLessThanOrEqual(profile.height*.5);
  await expect(list.getByRole('button',{name:/^Load |^Загрузить «/})).toHaveCount(100);
  await list.evaluate(el=>{el.scrollTop=2000;});

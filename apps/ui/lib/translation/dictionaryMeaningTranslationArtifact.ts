@@ -14,6 +14,10 @@ export function buildDictionaryMeaningTranslationArtifact(
     meanings: [{}],
   };
   for (const sourceField of result.contentTranslations) {
+    if (sourceField.fieldId.startsWith("lexical:")) {
+      (overlay.lexical ??= {})[sourceField.fieldId] = sourceField.text;
+      continue;
+    }
     const scoped=sourceField.fieldId.match(/^meaning:(\d+):(.+)$/);
     const meaningIndex=scoped?Number(scoped[1]):0;
     overlay.meanings![meaningIndex]??={};

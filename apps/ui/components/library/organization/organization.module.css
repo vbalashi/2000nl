@@ -269,3 +269,5 @@
   white-space: pre;
   color: var(--practice-text-muted);
 }
+
+.sidebar .labelSearch { flex: none; }

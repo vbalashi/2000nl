@@ -4,10 +4,11 @@ import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import React from "react";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
+import { SearchField } from "@/components/practice/ui/SearchField";
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
 import s from "@/components/practice/library/libraryOverlays.module.css";
 import { formatUiCount, getUiMessages } from "@/lib/uiMessages";
-import { Search, X, Check } from "lucide-react";
+import { X, Check } from "lucide-react";
 import { AddAction } from "@/components/practice/ui/AddAction";
 import type {
   EntryLearningListMembership,
@@ -184,18 +185,16 @@ export function LibraryCollectionsPicker({
 
         <p className={s.hint}>{copy.hint}</p>
         <div data-dialog-part="fields" className="space-y-3 border-b border-slate-200 px-5 py-4 dark:border-slate-700">
-          <label className="relative block">
-            <Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
-            <span className="sr-only">{t("senseCard.collections.search")}</span>
+          <SearchField className={s.collectionSearch}>
             <input
               ref={searchRef}
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t("senseCard.collections.search")}
-              className="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-600 dark:bg-[#171b22] dark:text-slate-100"
+              aria-label={t("senseCard.collections.search")}
             />
-          </label>
+          </SearchField>
           {creating && createForm}
         </div>
 

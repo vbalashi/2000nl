@@ -22,7 +22,7 @@ for (const width of [320, 390, 1024]) {
       membershipUnavailable ? { status: 503, json: { code: "QA_READ_FAILED", message: "temporary read failure" } } : { json: [] },
     ));
     const stage = page.getByTestId("training-sense-card-stage");
-    const opener = stage.getByRole("button", { name: /Word details|Woorddetails|Сведения о слове/i });
+    const opener = stage.locator('[data-onboarding="details"]');
     await opener.evaluate(node => node.setAttribute("data-qa-stable-opener", "true"));
     await opener.click();
     const panel = page.getByRole("dialog", { name: /Word details|Woorddetails|Сведения о слове/i });

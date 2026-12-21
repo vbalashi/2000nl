@@ -1,6 +1,6 @@
-.home{overflow-y:auto;height:100%;min-height:0;width:100%;max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:22px;color:var(--practice-text)}
+.home{height:100%;min-height:0;width:100%;max-width:720px;margin:0 auto;display:flex;flex-direction:column;--overview-gap:22px;color:var(--practice-text)}
 .hero{flex:none;display:grid;gap:15px;background:linear-gradient(120deg,var(--practice-hero),var(--practice-hero-end));border:1px solid var(--practice-border);border-radius:20px;padding:20px 24px}
-.list::-webkit-scrollbar{display:none}
+.home:not(:has([data-overview-scroll])){overflow-y:auto;gap:var(--overview-gap);scrollbar-width:none}
 .heroTop{display:flex;align-items:center;justify-content:space-between;min-height:20px}.eyebrow{font-size:var(--practice-overview-eyebrow-size);font-weight:500;letter-spacing:1.6px;color:var(--practice-text-muted);text-transform:uppercase}
 .icon{display:grid;place-items:center;width:36px;height:36px;flex:none;border:0;border-radius:6px;background:transparent;color:var(--practice-text-muted);cursor:pointer;padding:0}.icon>svg{opacity:.82;transition:opacity .15s}.icon:hover,.icon:active{background:transparent;color:var(--practice-text-muted)}.icon:hover>svg,.icon:focus-visible>svg{opacity:1}
 .hero h2{font-family:var(--practice-font-reading);font-size:var(--practice-training-name-size);font-weight:var(--practice-training-name-weight);letter-spacing:var(--practice-training-name-spacing);line-height:var(--practice-training-name-line);margin:0 0 8px;overflow-wrap:anywhere}
@@ -11,8 +11,8 @@
 .heroActions{display:flex;align-items:center}.start{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--practice-accent);color:var(--practice-on-accent);border:1px solid var(--practice-accent);border-radius:13.2px;padding:10px 22px;min-height:44px;font:inherit;font-size:var(--practice-text-body);cursor:pointer;transition:background .15s}.start>svg:last-child{margin-inline-start:16px}.start:hover{background:var(--practice-accent-hover)}.start:disabled{opacity:.4;cursor:default}
 .materialRecovery { display: grid; gap: 12px; }
 .materialRecovery .heroActions > button { min-height: 44px; }
-.saved{flex:1;min-height:8rem;position:relative;display:flex;flex-direction:column}.savedHeading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;margin:0 0 9px}.savedHeading h2{font-size:var(--practice-text-body);font-weight:500;margin:0}
-.list{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;padding-bottom:30px}.row{display:flex;align-items:center;gap:8px;padding:15px 8px;border-bottom:1px solid var(--practice-border)}.rowText{flex:1;min-width:0}.row h3{font-size:var(--practice-text-body);font-weight:500;margin:0 0 4px;overflow-wrap:anywhere}.row p{font-size:var(--practice-text-caption);color:var(--practice-text-muted);margin:0;line-height:1.5;overflow-wrap:anywhere}.selected{background:var(--practice-surface-subtle);border-radius:10px}.row:last-child{border-bottom:0}
+.saved{min-width:0}.savedHeading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;margin:0 0 calc(9px - var(--overview-gap))}.savedHeading h2{font-size:var(--practice-text-body);font-weight:500;margin:0}
+.row{display:flex;align-items:center;gap:8px;padding:15px 8px;border-bottom:1px solid var(--practice-border)}.rowText{flex:1;min-width:0}.row h3{font-size:var(--practice-text-body);font-weight:500;margin:0 0 4px;overflow-wrap:anywhere}.row p{font-size:var(--practice-text-caption);color:var(--practice-text-muted);margin:0;line-height:1.5;overflow-wrap:anywhere}.selected{background:var(--practice-surface-subtle);border-radius:10px}.row:last-child{border-bottom:0}
 .row{position:relative;isolation:isolate}
 /* Stretch the native title button over the row, below its independent actions. */
 .trainingName::after{content:"";position:absolute;inset:0;border-radius:10px}
@@ -20,17 +20,12 @@
 .home .trainingName:focus-visible{outline:none}
 .trainingName:focus-visible::after{outline:2px solid var(--practice-focus);outline-offset:-2px}
 .trainingName{border:0;padding:0;background:transparent;color:inherit;font:inherit;text-align:start;overflow-wrap:anywhere;cursor:pointer}
-.fade{position:absolute;bottom:0;left:0;right:0;height:44px;background:linear-gradient(transparent,var(--practice-canvas));display:flex;align-items:flex-end;justify-content:center;pointer-events:none}.fade button{pointer-events:auto;border:0;background:transparent;color:var(--practice-text-muted);width:44px;height:28px;cursor:pointer;display:grid;place-items:center}
-.progress{height:3px;background:var(--practice-surface-hover);border-radius:3px;overflow:hidden}.progress span{display:block;height:100%;background:var(--practice-accent)}
 .emptyMessage,.emptySaved{margin:0;font-size:var(--practice-text-small);line-height:1.5;color:var(--practice-text-secondary)}.emptySaved{padding:24px 8px}.retry{border:0;background:transparent;color:var(--practice-text-secondary);font:inherit;text-decoration:underline;cursor:pointer;margin-inline-start:8px}
-.home button:focus-visible,.list:focus-visible{outline:2px solid var(--practice-focus);outline-offset:3px}
-@media(max-width:650px){.home{gap:17px}.hero{padding:16px 18px;gap:13px}.hero h2{font-size:var(--practice-training-name-size)}.numbers dd{font-size:var(--practice-overview-count-size-compact)}.numbers dt{font-size:var(--practice-text-label)}.start{width:100%}.row{gap:3px}.row p{font-size:var(--practice-text-label)}}
+.home button:focus-visible{outline:2px solid var(--practice-focus);outline-offset:3px}
+@media(max-width:650px){.home{--overview-gap:17px}.hero{padding:16px 18px;gap:13px}.hero h2{font-size:var(--practice-training-name-size)}.numbers dd{font-size:var(--practice-overview-count-size-compact)}.numbers dt{font-size:var(--practice-text-label)}.start{width:100%}.row{gap:3px}.row p{font-size:var(--practice-text-label)}}
 @media(prefers-reduced-motion:reduce){.start,.icon>svg{transition:none}.pulse,.count{animation:none}}
 .srOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-@media(max-height:650px){.hero{gap:8px;padding:12px 16px}.hero h2{font-size:var(--practice-training-name-size);margin-bottom:5px}.hero .description{font-size:var(--practice-overview-description-size);line-height:1.4}.numbers dd{font-size:var(--practice-overview-count-size-short)}.numbers dt{font-size:var(--practice-overview-caption-size)}.start{min-height:44px;padding:8px 14px}.home{gap:14px}}
-
-.listViewport{position:relative;display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
-.fadeTop{top:0;bottom:auto;align-items:flex-start;background:linear-gradient(var(--practice-canvas),transparent)}
+@media(max-height:650px){.hero{gap:8px;padding:12px 16px}.hero h2{font-size:var(--practice-training-name-size);margin-bottom:5px}.hero .description{font-size:var(--practice-overview-description-size);line-height:1.4}.numbers dd{font-size:var(--practice-overview-count-size-short)}.numbers dt{font-size:var(--practice-overview-caption-size)}.start{min-height:44px;padding:8px 14px}.home{--overview-gap:14px}}
 
 /* Keep secondary actions inside the same fixed card. */
 .hero,.heroActions{min-width:0}.heroActions{gap:18px}.heroActions>.start{flex:none;max-width:100%}
@@ -42,7 +37,7 @@
 
 /* Selecting a different routine must not move the saved-routine list below it. */
 .hero[data-recipe] { box-sizing:border-box; min-height:min(312px,46dvh); display:flex; flex-direction:column; }
-.hero[data-recipe] > .heroTop, .heroIntro, .hero[data-recipe] > .heroActions, .hero[data-recipe] > .progress { flex:none; }
+.hero[data-recipe] > .heroTop, .heroIntro, .hero[data-recipe] > .heroActions { flex:none; }
 .hero[data-recipe] > .numbers { flex:1; align-content:center; }
 .heroIntro { min-width:0; }
 .heroIntro h2 { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -60,8 +55,7 @@
 
 .sourceIcon{display:inline-flex;vertical-align:middle;margin-inline-start:8px;color:var(--practice-text-muted);letter-spacing:normal}
 
-/* The progress bar adds a fifth row to a resumed training card. */
-@media (min-width:651px) { .hero[data-recipe][data-resuming="true"] { gap:10px; } }
+.hero[data-recipe][data-resuming="true"] { min-height:0; padding-block:14px 18px; }
 
 .actionHint {
   margin: 0;
@@ -78,9 +72,9 @@
 }
 .row.compactRow {
   gap:12px;
-  padding:8px 0;
+  padding:8px 10px;
 }
-.compactRow h3 { margin:0 0 2px; }
+.compactRow h3 { margin:0; }
 .compactRow p { font-size:var(--practice-text-caption); }
 .thumbnail {
   flex:none;
@@ -97,7 +91,6 @@
   letter-spacing:.03em;
 }
 .thumbnail img {width:100%;height:auto;}
-.compactRow .rowAction {width:44px;height:44px;}
 .personalDetails, .personalSource {
   margin:0;
   font-size:var(--practice-text-small);
@@ -126,12 +119,6 @@
   .compactRow:has(.trainingName:hover) h3 {color:var(--practice-selected-text);}
 }
 
-/* Keep the cover and saved plans in a single scroll area on small screens. */
-.home[data-compact] .saved,
-.home[data-compact] .listViewport,
-.home[data-compact] .list { flex:none; overflow:visible; min-height:0; }
-.home[data-compact] .list { padding-bottom:12px; }
-.home[data-compact] > * { flex-shrink:0; }
 .home[data-compact] .heroIntro h2 { white-space:normal; }
 .home[data-compact] .eyebrow { overflow-wrap:anywhere; }
 .home[data-compact] .heroActions { flex-wrap:wrap; }
@@ -141,6 +128,6 @@
   .home[data-compact] .heroActions > .retry { justify-content:center; min-height:44px; }
 }
 @media (max-height:700px), (max-width:360px) {
-  .home[data-compact] { gap:10px; }
+  .home[data-compact] { --overview-gap:10px; }
   .home[data-compact] .hero[data-recipe] { min-height:0; }
 }

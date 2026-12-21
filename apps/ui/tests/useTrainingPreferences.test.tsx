@@ -112,6 +112,23 @@ describe("useTrainingPreferences", () => {
     expect(updateUserPreferences).toHaveBeenLastCalledWith({userId:"user-1",translationLang:"en",secondaryTranslationLang:null});
   });
 
+  test("a committed learning language updates the local snapshot without another write", () => {
+    const {result}=renderHook(()=>useTrainingPreferences("user-1",undefined,loadedPreferences as UserPreferences));
+    act(()=>result.current.setLanguage("en",{persist:false}));
+    expect(result.current.language).toBe("en");
+    expect(updateUserPreferences).not.toHaveBeenCalled();
+  });
+
+  test("a committed translation choice wins over an older pending read", async () => {
+    let resolveRead!: (value: UserPreferences) => void;
+    fetchUserPreferences.mockImplementation(() => new Promise<UserPreferences>(resolve => { resolveRead = resolve; }));
+    const { result } = renderHook(() => useTrainingPreferences("user-1"));
+    act(() => result.current.setTranslationLang("ru", {persist:false}));
+    await act(async () => { resolveRead(loadedPreferences as UserPreferences); });
+    expect(result.current.translationLang).toBe("ru");
+    expect(updateUserPreferences).not.toHaveBeenCalled();
+  });
+
   test("setters update local state before persistence resolves", async () => {
     let resolveUpdate!: (value: { error: null }) => void;
     updateUserPreferences.mockImplementation(

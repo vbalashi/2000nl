@@ -19,7 +19,7 @@ vi.mock("@/components/training/wordlist/DictionarySearchTab", async () => {
       open: boolean;
       preload: boolean;
       collectionAction?: React.ReactNode;
-      searchState: { query: string };
+      searchState: { query: string; collectionId?: string; applyListFilter?: boolean };
       onSearchStateChange: (update: (current: { query: string }) => { query: string }) => void;
     }) => ReactModule.createElement(
       "div",
@@ -29,6 +29,7 @@ vi.mock("@/components/training/wordlist/DictionarySearchTab", async () => {
         "data-preload": String(preload),
         "data-active": String(open || preload),
         "data-query": searchState.query,
+        "data-filter": searchState.applyListFilter ? searchState.collectionId : undefined,
       },
       collectionAction,
       ReactModule.createElement("button", {
@@ -139,12 +140,17 @@ test("the matching editorial list opens training or the original word list witho
   expect(practice).toHaveBeenCalledOnce();
   expect(screen.getByRole("button",{name:/Alternative/})).toBeVisible();
   fireEvent.click(screen.getByRole("button",{name:/Все слова.*Op school/}));
+  expect(screen.getByTestId("library-search")).toHaveAttribute("data-open","false");
+  fireEvent.click(screen.getByRole("button",{name:/Тренироваться.*Op school/}));
+  expect(practice).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole("button",{name:catalogCopy("ru").open}));
   expect(screen.getByTestId("library-search")).toHaveAttribute("data-open","true");
   const play = screen.getByRole("button",{name:/Тренироваться.*Op school/});
   expect(screen.getByTestId("library-search")).toContainElement(play);
   expect(play.textContent).toBe("");
   fireEvent.click(play);
-  expect(practice).toHaveBeenCalledTimes(2);
+  expect(practice).toHaveBeenCalledTimes(3);
+  expect(practice).toHaveBeenNthCalledWith(3,preview);
   expect(practice).toHaveBeenNthCalledWith(1,preview);
   expect(practice).toHaveBeenNthCalledWith(2,preview);
   fireEvent.click(screen.getByRole("button",{name:catalogCopy("ru").tab}));
@@ -181,4 +187,12 @@ test("the completed personal goal offers a fresh word search instead of a previo
   rerender(<LibraryDestination {...props} open catalogRequest={{...request,tab:"words"}} lists={[list]}/>);
   expect(screen.getByRole("button",{name:"Words"})).toHaveAttribute("aria-current","page");
   expect(screen.getByTestId("library-search")).toHaveAttribute("data-query","");
+});
+
+test("the current training opens the exact curated list in Words", () => {
+  const list = {id:"sample", name:"A sample", type:"curated" as const, language_code:"nl", description:"A2 · Demo"};
+  const request = {ownerId:props.userId, language:"nl", listId:list.id};
+  render(<LibraryDestination {...props} open catalogRequest={request} lists={[{...list,id:"other"},list]}/>);
+  expect(screen.getByRole("button",{name:"Words"})).toHaveAttribute("aria-current","page");
+  expect(screen.getByTestId("library-search")).toHaveAttribute("data-filter",list.id);
 });

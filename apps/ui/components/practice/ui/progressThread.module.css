@@ -1,0 +1,36 @@
+.track {
+  position: relative;
+  height: 12px;
+  margin-inline: 3px;
+  color: var(--practice-accent);
+}
+
+.track::before, .fill, .dot, .bead {
+  position: absolute;
+  top: 50%;
+  border-radius: 999px;
+  background: currentColor;
+  transform: translateY(-50%);
+}
+
+.track::before {
+  content: "";
+  inset-inline: 0;
+  height: 1px;
+  transform: translateY(-50%) scaleY(.65);
+  opacity: .34;
+}
+.fill { inset-inline-start: 0; width: var(--position); height: 1px; opacity: .74; }
+.dot { width: 2.8px; height: 2.8px; margin-inline-start: -1.4px; opacity: .4; }
+.dot[data-completed=true] { opacity: .93; }
+.bead { inset-inline-start: var(--position); width: 4px; height: 4px; margin-inline-start: -2px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .track[data-animated=true] .fill { transition: width 620ms cubic-bezier(.333, 0, .667, 1); }
+  .track[data-animated=true] .bead { transition: inset-inline-start 620ms cubic-bezier(.333, 0, .667, 1); }
+
+  @starting-style {
+    .track[data-animated=true] .fill { width: var(--start); }
+    .track[data-animated=true] .bead { inset-inline-start: var(--start); }
+  }
+}

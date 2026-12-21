@@ -11,7 +11,8 @@ export function InputModality() {
       if (
         !event.metaKey &&
         !event.ctrlKey &&
-        !event.altKey &&
+        // WebKit uses Option+Tab to reach buttons when full keyboard access is off.
+        (!event.altKey || event.key === "Tab") &&
         !["Shift", "Control", "Alt", "Meta"].includes(event.key)
       )
         root.dataset.inputModality = "keyboard";

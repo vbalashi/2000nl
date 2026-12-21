@@ -195,7 +195,7 @@ test("captures the approved long-idiom answer", async ({ browser }) => {
     path: resolve(artifactDirectory, "training-long-idiom-402x874.png"),
   });
   const details = /Word details|Woorddetails|Сведения о слове/i;
-  await page.getByTestId("training-sense-card-stage").getByRole("button", { name: details }).click();
+  await page.getByTestId("training-sense-card-stage").locator('[data-onboarding="details"]').click();
   await expect(page.getByRole("dialog", { name: details }).getByText("iets nodig hebben")).toBeVisible();
   await page.close();
 });
