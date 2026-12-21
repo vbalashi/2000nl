@@ -1,5 +1,5 @@
 -- Local read-only regression test for an existing learner with accessible material and a first-party auth session.
--- Run on a verified local database after installing db/migrations/443_word_progress.sql, for example:
+-- Run on a verified local database after installing db/migrations/447_progress_catalog.sql, for example:
 -- psql -X -v ON_ERROR_STOP=1 -v learner_id="$LOCAL_LEARNER_ID" -v language=nl -f db/test-fixtures/word_progress.sql
 -- The role running this test needs permission to inspect private entry access
 -- and switch to authenticated. No account, enrollment or progress is created.
@@ -55,6 +55,10 @@ DECLARE
   learner uuid := auth.uid();
   topic uuid;
   requested uuid[];
+  expected_catalog uuid[];
+  actual_catalog uuid[];
+  disabled jsonb;
+  starters uuid[];
   snapshot jsonb;
   details jsonb;
   personal jsonb;
@@ -82,12 +86,38 @@ BEGIN
   END IF;
   SELECT COALESCE(array_agg(l.id), '{}') INTO requested FROM public.word_lists l WHERE l.language_code = v_language;
 
+  -- Keep the per-entry predicate as an independent reference for the batched reader.
+  starters := private.free_training_collections_v2(learner);
+  SELECT material_preferences->'disabledDictionaryIds' INTO disabled
+    FROM public.user_settings WHERE user_id = learner;
+  SELECT array_agg(l.id ORDER BY l.id) INTO expected_catalog
+    FROM public.word_lists l
+    WHERE l.language_code = v_language AND COALESCE(l.id = ANY(starters), true)
+      AND private.curated_collection_in_catalog_v1(learner, l.id)
+      AND EXISTS (
+        SELECT 1 FROM public.word_list_items i JOIN private.active_word_entries e ON e.id=i.word_id
+        WHERE i.list_id=l.id AND (e.dictionary_id IS NULL OR (
+          NOT (COALESCE(disabled, '[]'::jsonb) ? e.dictionary_id::text)
+          AND public.can_browse_dictionary(learner, e.dictionary_id)))
+      );
+
   EXECUTE 'SET LOCAL ROLE authenticated';
   BEGIN
     PERFORM public.get_word_progress_v1('invalid language', '{}');
     RAISE EXCEPTION 'Invalid language accepted';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
+
+  SELECT array_agg(id ORDER BY id) INTO actual_catalog
+    FROM public.get_enabled_curated_training_list_ids_v1(v_language);
+  IF actual_catalog IS DISTINCT FROM expected_catalog THEN
+    RAISE EXCEPTION 'Catalog does not match individual entry permissions';
+  END IF;
+  IF actual_catalog IS NOT NULL AND EXISTS (
+    SELECT 1 FROM jsonb_array_elements(public.get_word_progress_v1(v_language, actual_catalog[1:1])) item,
+      LATERAL jsonb_array_elements_text(item->'lists') member
+    WHERE member::uuid = ANY(requested) AND member::uuid <> actual_catalog[1]
+  ) THEN RAISE EXCEPTION 'Requested subset expanded to another editorial list'; END IF;
 
   snapshot := public.get_word_progress_v1(v_language, requested);
   IF jsonb_array_length(snapshot) = 0 THEN RAISE EXCEPTION 'No accessible test material'; END IF;
