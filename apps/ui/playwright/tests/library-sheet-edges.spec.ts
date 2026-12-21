@@ -16,7 +16,7 @@ for (const width of [390,610]) test(`@pilot Library sheet edge gestures at ${wid
   };
   await page.route("**/api/library/search", respond);
   await page.route("**/api/platform/v2/lookup", respond);
-  await page.locator('[data-app-mobile-navigation="tabs"]').getByRole('button').nth(1).click();
+  await page.locator('[data-app-mobile-navigation="tabs"]').locator('[data-onboarding="nav-library"]').click();
   await page.locator('[data-testid^="library-headword-group-"]').first().click();
   const handle = page.getByRole('button', { name: /Expand word card|Collapse word card|Развернуть карточку слова|Свернуть карточку слова|Woordkaart uitklappen|Woordkaart inklappen/i });
   await expect(handle).toBeVisible();

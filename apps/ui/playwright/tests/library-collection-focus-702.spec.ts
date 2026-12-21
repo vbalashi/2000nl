@@ -76,9 +76,7 @@ test("collection membership refresh keeps focus in the actual Library picker", a
   await page.getByRole("button", { name: /Start training|Training starten|Начать тренировку/i }).click();
   await page.getByRole("button", { name: /Show answer|Antwoord tonen|Показать ответ/i }).click();
 
-  const detailsOpener = page.getByRole("button", {
-    name: /Word details|Woorddetails|Сведения о слове/i,
-  });
+  const detailsOpener = page.getByTestId("training-sense-card-stage").locator('[data-onboarding="details"]');
   await detailsOpener.click();
   const details = page.getByRole("dialog", {
     name: /Word details|Woorddetails|Сведения о слове/i,

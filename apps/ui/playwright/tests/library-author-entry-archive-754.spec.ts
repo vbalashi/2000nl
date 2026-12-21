@@ -56,7 +56,7 @@ for (const scenario of [
     await route.fulfill({ json: { entryId: financeEntry.entryId, archived, archivedAt: archived ? "2026-10-25T00:00:00Z" : null, sourceVersion: 2 } });
   });
 
-  if (scenario.width < 701) await page.locator('[data-app-mobile-navigation="tabs"]').getByRole("button").nth(1).click();
+  if (scenario.width < 701) await page.locator('[data-app-mobile-navigation="tabs"]').locator('[data-onboarding="nav-library"]').click();
   else await page.locator('[data-app-primary-navigation="desktop"]').getByRole("button", { name: /Library|Bibliotheek|Библиотека/i }).click();
   const ownRow = page.getByTestId("library-headword-group-group-own-gedoe");
   await expect(ownRow).toBeVisible(); await ownRow.click();
