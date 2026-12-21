@@ -48,7 +48,7 @@ import type { TrainingSetupDraft } from "@/lib/training/setups/types";
 export type { TrainingSetupDraft } from "@/lib/training/setups/types";
 
 export const DEFAULT_SESSION_SIZE: TrainingSessionSize = 10;
-/** A material chosen elsewhere (Statistics); opens the builder, never starts a run by itself. */
+/** A material selection from another screen. Opens the builder without starting a run. */
 export type TrainingMaterialIntent = {
   key: number;
   userId: string;
@@ -310,13 +310,14 @@ export function TrainingTodaySetup({
   }, [pendingLanguage, trainingLanguageCode, trainingLanguageLoading, scenarioLoading, initialDraft]);
 
   useEffect(() => {
-    if (screen === "today") {
+    // While an explicit handoff is pending, its draft takes priority over background defaults.
+    if (screen === "today" && !materialIntent) {
       setDraft({
         ...initialDraft,
         sessionSize: initialDraft.sessionSize ?? DEFAULT_SESSION_SIZE,
       });
     }
-  }, [initialDraft, screen]);
+  }, [initialDraft, materialIntent, screen]);
 
   useEffect(() => {
     if (replacementWarning) setScreen("setup");

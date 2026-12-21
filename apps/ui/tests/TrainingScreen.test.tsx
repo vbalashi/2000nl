@@ -40,6 +40,18 @@ vi.mock("@/lib/preferences/practicePaletteRepository", () => ({
 vi.mock("@/lib/preferences/cardSpacingRepository", () => ({
   cardSpacingRepository: { load: vi.fn().mockResolvedValue("balanced"), save: vi.fn() },
 }));
+const { observeLibraryHandoff } = vi.hoisted(() => ({observeLibraryHandoff: vi.fn()}));
+vi.mock("@/lib/vocabulary/libraryTrainingHandoff", async (original) => {
+  const actual = await original<typeof import("@/lib/vocabulary/libraryTrainingHandoff")>();
+  return {
+    ...actual,
+    librarySelectionToTraining: (input: Parameters<typeof actual.librarySelectionToTraining>[0]) => {
+      const output = actual.librarySelectionToTraining(input);
+      observeLibraryHandoff(output);
+      return output;
+    },
+  };
+});
 // Availability has dedicated client/hook tests; controller navigation uses a stable read model.
 vi.mock("@/lib/training/availability/useTrainingAvailability", () => ({
   useTrainingAvailability: () => ({ status: "ready", value: { dueToday: 8, totalReviews: 120, newCards: 20, studyDay: "2026-10-18", timezone: "Europe/Amsterdam", asOf: "2026-10-18T20:00:00Z" }, refreshing: false, refreshFailed: false, reload: vi.fn() }),
@@ -5056,3 +5068,120 @@ test.each([
   await waitFor(() => expect(onRequestDestination).toHaveBeenCalledWith(destination));
   expect(screen.queryByRole("dialog", { name: "Which languages do you want to learn?" })).toBeNull();
 });
+
+test.each(["restored first", "snapshot pending", "restored card pending"] as const)(
+  "keeps the Library collection in setup when prior session recovery is: %s",
+  async (timing) => {
+    const oldList = { ...defaultAvailableList, name: "Daily Dutch", language_code: "nl" };
+    const newList = {
+      ...secondaryList,
+      name: "Travel & transport",
+      language_code: "nl",
+      description: "A1 · Vervoer",
+      item_count: 18,
+    };
+    fetchAvailableLists.mockResolvedValue([oldList, newList]);
+    const oldSnapshot: TrainingSessionSnapshot = {
+      sessionId: "issue-11-old-session",
+      runStatus: "active",
+      runGeneration: 1,
+      sessionSize: 5,
+      plannedNew: 1, plannedReview: 0, plannedPractice: 0, plannedTotal: 1,
+      plannedAt: "2026-09-10T12:00:00Z",
+      members: [{ordinal: 1, entryId: "word-1", cardTypeId: "word-to-definition", queueSource: "new", consumedAt: null, unavailableAt: null}],
+    };
+    await writeTrainingSessionResume({
+      sessionId: oldSnapshot.sessionId, sessionName: oldList.name, userId: user.id,
+      languageCode: "nl", listId: oldList.id, listType: oldList.type,
+      scenarioId: "understanding", modes: ["word-to-definition"], cardFilter: "both",
+      newReviewRatio: 2, focusFilter: {dateWindow: "all"}, sessionSize: 5,
+    });
+    const initialBrowse = fetchPlatformV2LibraryGroupPage.getMockImplementation()!;
+    fetchPlatformV2LibraryGroupPage.mockImplementation(async (input) => {
+      const result = await initialBrowse(input);
+      const scope = (input as typeof input & {libraryScope?: {material?: {kind: string; id: string}}}).libraryScope;
+      if (scope?.material?.kind !== "collection" || scope.material.id !== newList.id) return result;
+      return {...result, librarySearch: {totalGroups: 18, totalMeanings: 18, matchingEntryIds: [dictionaryHuis.id]}};
+    });
+    let releaseSnapshot!: (value: TrainingSessionSnapshot) => void;
+    const snapshotGate = new Promise<TrainingSessionSnapshot>(resolve => { releaseSnapshot = resolve; });
+    let releaseCard!: (value: typeof mockWord) => void;
+    const cardGate = new Promise<typeof mockWord>(resolve => { releaseCard = resolve; });
+    fetchTrainingSessionSnapshot.mockResolvedValue(oldSnapshot);
+    if (timing === "snapshot pending") fetchTrainingSessionSnapshot.mockReturnValueOnce(snapshotGate);
+    if (timing === "restored card pending") fetchNextTrainingWordByScenario.mockReturnValueOnce(cardGate);
+
+    const { catalogCopy } = await import("@/components/library/catalog/copy");
+    try {
+      const {container} = render(<TrainingScreen user={user} trainingTodaySetupEnabled />);
+      const training = () => container.querySelector("[data-training-pilot-surface]")!;
+      await waitFor(() => expect(fetchTrainingSessionSnapshot.mock.calls[0]?.[1]).toBe(oldSnapshot.sessionId));
+      if (timing === "restored first") {
+        expect(await screen.findByRole("heading", {name: mockWord.headword})).toBeVisible();
+      }
+      if (timing === "restored card pending") {
+        await waitFor(() => expect(fetchNextTrainingWordByScenario.mock.calls[0]?.[11]).toBe(oldSnapshot.sessionId));
+      }
+      fireEvent.click(within(getPrimaryNavigation()).getByRole("button", {name: "Library"}));
+      const library = within(await screen.findByTestId("library-workspace"));
+      fireEvent.click(await library.findByRole("button", {name: catalogCopy("en").tab}));
+      fireEvent.click(await library.findByRole("button", {name: /Travel & transport/}));
+      fireEvent.click(await library.findByRole("button", {name: "18 articles"}));
+      fireEvent.click(await screen.findByRole("menuitem", {name: "Set up training with these words"}));
+      expect(observeLibraryHandoff).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        languageCode: "nl",
+        material: expect.objectContaining({materialMode: "collection", listValue: `curated:${newList.id}`}),
+      }));
+      await waitFor(() => expect(training()).toHaveAttribute("aria-hidden", "false"));
+
+      const sourceSummary = () => training().querySelector('[data-testid$="-source-summary"]');
+      expect(training()).toHaveAttribute("data-training-pilot-surface", "today");
+      expect(screen.queryByRole("heading", {name: mockWord.headword})).not.toBeInTheDocument();
+      expect(startTrainingSession).not.toHaveBeenCalled();
+      if (timing === "restored card pending") {
+        expect(await screen.findByRole("heading", {name: "Session builder"})).toBeVisible();
+        expect(sourceSummary()).toHaveTextContent(newList.name);
+        expect(screen.getByRole("button", {name: "Start training"})).toBeDisabled();
+      }
+      if (timing === "snapshot pending") await act(async () => releaseSnapshot(oldSnapshot));
+      if (timing === "restored card pending") await act(async () => releaseCard(mockWord));
+
+      expect(await screen.findByRole("heading", {name: "Session builder"})).toBeVisible();
+      await waitFor(() => expect(sourceSummary()).toHaveTextContent(newList.name));
+      expect(screen.queryByRole("heading", {name: mockWord.headword})).not.toBeInTheDocument();
+      const start = screen.getByRole("button", {name: "Start training"});
+      await waitFor(() => expect(start).toBeEnabled());
+      fireEvent.click(start);
+      const confirmation = screen.getByRole("dialog", {name: "“Daily Dutch” is paused"});
+      const replace = within(confirmation).getByRole("button", { name: "Start Travel & transport" });
+      expect(replace).toBeEnabled();
+      expect(startTrainingSession).not.toHaveBeenCalled();
+      expect(updateActiveTrainingScope).not.toHaveBeenCalled();
+
+      if (timing === "snapshot pending") {
+        fireEvent.click(replace);
+        const card = await screen.findByTestId("mock-training-sense-card-v2");
+        expect(card).toHaveAttribute("data-training-session-id", defaultStartedTrainingSession.sessionId);
+        expect(startTrainingSession).toHaveBeenCalledOnce();
+        expect(updateActiveTrainingScope).toHaveBeenCalledWith(expect.objectContaining({
+          listId: newList.id, listType: newList.type,
+        }));
+        return;
+      }
+
+      fireEvent.click(within(confirmation).getByRole("button", {name: "Cancel"}));
+      expect(sourceSummary()).toHaveTextContent(newList.name);
+      fireEvent.click(screen.getByRole("button", {name: "Back to Training"}));
+      fireEvent.click(await screen.findByRole("button", {name: "Continue training"}));
+      expect(await screen.findByRole("heading", {name: mockWord.headword})).toBeVisible();
+      expect(screen.getByTestId("mock-training-sense-card-v2")).toHaveAttribute("data-training-session-id", oldSnapshot.sessionId);
+      expect(startTrainingSession).not.toHaveBeenCalled();
+      expect(mockV2ProgressAction).not.toHaveBeenCalled();
+      expect(updateActiveTrainingScope).not.toHaveBeenCalled();
+      expect((await readTrainingSessionResume(user.id))?.sessionId).toBe(oldSnapshot.sessionId);
+    } finally {
+      fetchPlatformV2LibraryGroupPage.mockImplementation(initialBrowse);
+    }
+  },
+  10_000,
+);

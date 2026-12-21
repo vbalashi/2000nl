@@ -346,6 +346,7 @@ function TrainingScreenContent({
   const [platformProgressActionPending, setPlatformProgressActionPending] =
     useState(false);
   const sessionResumeAttemptedRef = useRef(false);
+  const materialSetupRequested = useRef(false);
   const recoveryOperations=useTrainingOperationScope(user.id);
   const trainingSessionIdRef = useRef<string | null>(null);
   const [sessionTrainingId, setSessionTrainingId] = useState<string | undefined>();
@@ -630,7 +631,7 @@ function TrainingScreenContent({
     closeAssistant();
     return true;
   }
-  const [statisticsMaterialIntent, setStatisticsMaterialIntent] =
+  const [materialSetupIntent, setMaterialSetupIntent] =
     useState<TrainingMaterialIntent | null>(null);
   const [savedTrainingEditIntent, setSavedTrainingEditIntent] = useState<SavedTrainingEditIntent | null>(null);
   const consumeSavedTrainingEditIntent = useCallback((intent: SavedTrainingEditIntent) => {
@@ -1789,6 +1790,18 @@ function TrainingScreenContent({
     setExerciseFamilyForResume,
   } = trainingPilot;
 
+  const openMaterialSetup = (selection: Pick<TrainingMaterialIntent, "languageCode" | "material">) => {
+    // Recover the existing run for Continue, but let the explicit setup choice own the screen.
+    materialSetupRequested.current = true;
+    returnToToday();
+    setSavedTrainingEditIntent(null);
+    setMaterialSetupIntent({ key: Date.now(), userId: user.id, ...selection });
+    onRequestDestination("training");
+  };
+  const presentRecoveredSession = useCallback(() => {
+    if (!materialSetupRequested.current) resumeSession();
+  }, [resumeSession]);
+
   useEffect(() => {
     if (
       !user?.id ||
@@ -2004,7 +2017,10 @@ function TrainingScreenContent({
         setSentenceSession(restored.family==="sentence"?restored.snapshot:null);
         replaceTrainingSessionId(null);setLatchedSessionPlan(null);setSessionConsumedCardKeys([]);
         lastAppliedTrainingFocusFilterKey.current=trainingFilterKey(record.focusFilter);
-        setSessionResumeScopeResolved(true);setSessionResumeResolved(true);resumeSession();return;
+        setSessionResumeScopeResolved(true);
+        setSessionResumeResolved(true);
+        presentRecoveredSession();
+        return;
       }
       const ordinarySnapshot=restored.snapshot;
       replaceTrainingSessionId(ordinarySnapshot.sessionId);
@@ -2040,7 +2056,7 @@ function TrainingScreenContent({
       }
       if (result === "loaded") {
         setSessionResumeResolved(true);
-        resumeSession();
+        presentRecoveredSession();
       } else if (
         result === "error" ||
         result === "statement-timeout" ||
@@ -2081,7 +2097,7 @@ function TrainingScreenContent({
     setExerciseFamilyForResume,
     setTrainingLoadError,
     setTrainingFocusFilter,
-    resumeSession,
+    presentRecoveredSession,
     replaceTrainingSessionId,
     sessionResumeError,
     trainingLanguagesCatalogError,
@@ -2602,7 +2618,7 @@ function TrainingScreenContent({
           }}
           onEditTraining={trainingTodaySetupEnabled ? trainingId => {
             if (navigationBlocked || navigationGuardBlocked) return;
-            setStatisticsMaterialIntent(null);
+            setMaterialSetupIntent(null);
             setSavedTrainingEditIntent({ userId: user.id, trainingId });
             trainingPilot.returnToToday();
             onRequestDestination("training");
@@ -2613,10 +2629,7 @@ function TrainingScreenContent({
             const source = librarySelectionToTraining({languageCode, query:"", filters:{parts:[],article:null},
               collection:{id:collection.id,type:"user"}});
             void refreshAvailableLists();
-            trainingPilot.returnToToday();
-            setSavedTrainingEditIntent(null);
-            setStatisticsMaterialIntent({key:Date.now(),userId:user.id,...source});
-            onRequestDestination("training");
+            openMaterialSetup(source);
             if (window.matchMedia("(max-width: 700px)").matches) closeAssistant();
           } : undefined}
           onEditorDraft={(draft, language, key) => openAssistantDrafts([{...draft, sessionKey: key}], language, draft.word)}
@@ -2705,10 +2718,10 @@ function TrainingScreenContent({
             onEditorVisibilityChange={setOpenTrainingEditor}
             startupPresentationManaged
             initialView={openTrainingEditor ? "setup" : "today"}
-            materialIntent={statisticsMaterialIntent}
+            materialIntent={sessionResumeScopeResolved ? materialSetupIntent : null}
             savedTrainingEditIntent={savedTrainingEditIntent}
             onSavedTrainingEditIntentConsumed={consumeSavedTrainingEditIntent}
-            onMaterialIntentConsumed={() => setStatisticsMaterialIntent(null)}
+            onMaterialIntentConsumed={() => setMaterialSetupIntent(null)}
             userId={user.id}
             trainingLanguageCode={currentTrainingLanguage}
             chosenTrainingLanguage={chosenTrainingLanguage?.owner === user.id ? chosenTrainingLanguage.code : undefined}
@@ -2974,7 +2987,7 @@ function TrainingScreenContent({
           premiumOpener.current = opener ?? null;
           setPremiumEntry("personalMeanings");
         }}
-        onTrainSelection={({languageCode,material})=>{trainingPilot.returnToToday();setStatisticsMaterialIntent({key:Date.now(),userId:user.id,languageCode,material});onRequestDestination("training");}}
+        onTrainSelection={openMaterialSetup}
         invitationCode={invitationCode}
         onInvitationConsumed={onInvitationConsumed}
         onboardingSearch={onboardingSearch}
@@ -3004,13 +3017,12 @@ function TrainingScreenContent({
         stats={stats}
         onStartTraining={() => onRequestDestination("training")}
         onPractiseMaterial={(languageCode, material) => {
-          setStatisticsMaterialIntent({
-            key: Date.now(), userId: user.id, languageCode,
+          openMaterialSetup({
+            languageCode,
             material: material.kind === "all" ? { materialMode: "all-dictionaries" }
               : material.kind === "dictionary" ? { materialMode: "selected-dictionaries", dictionaryIds: [material.id!] }
               : { materialMode: "collection", listValue: `${material.listType}:${material.id}` },
           });
-          onRequestDestination("training");
         }}
         onHistory={openTrainingHistory}
       />
