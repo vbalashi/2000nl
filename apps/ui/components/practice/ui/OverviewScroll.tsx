@@ -85,6 +85,18 @@ export function OverviewScroll({ scrollRef, label, hero, tools, children, pageLa
     };
   }, [scrollRef, updateEdges]);
 
+  function jumpToEdge(event: React.KeyboardEvent<HTMLDivElement>) {
+    // WebKit can stop native End at the old viewport boundary after the
+    // software keyboard resizes the list. Only own keys on the list itself.
+    if (event.target !== event.currentTarget || event.defaultPrevented ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        (event.key !== "Home" && event.key !== "End")) return;
+    event.preventDefault();
+    const view = event.currentTarget;
+    view.scrollTop = event.key === "Home" ? 0 : view.scrollHeight;
+    updateEdges();
+  }
+
   function edge(side: "top" | "bottom") {
     const page = () => {
       const view = scrollRef.current!;
@@ -98,7 +110,7 @@ export function OverviewScroll({ scrollRef, label, hero, tools, children, pageLa
 
   return <div className={s.frame} ref={frame}>
     <div ref={scrollRef} className={s.scroll} role="group" aria-label={label}
-      tabIndex={above || below ? 0 : undefined} onScroll={updateEdges} data-overview-scroll="">
+      tabIndex={above || below ? 0 : undefined} onScroll={updateEdges} onKeyDown={jumpToEdge} data-overview-scroll="">
       <div className={s.cover} ref={cover}>{hero}</div>
       <div className={s.tools} ref={toolbar}>{tools}</div>
       <div className={s.content} ref={content}>{children}</div>

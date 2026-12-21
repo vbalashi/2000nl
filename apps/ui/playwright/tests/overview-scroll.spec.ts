@@ -98,6 +98,11 @@ test("search stays accessible above the keyboard and filtering removes obsolete 
   const field = page.getByRole("searchbox");
   await expect(field).toBeFocused();
   await field.fill("Practice 23");
+  // The list must not intercept cursor navigation in the search field.
+  for (const key of ["Home", "End"]) {
+    expect(await field.evaluate((el, key) =>
+      el.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles: true, cancelable: true})), key)).toBe(true);
+  }
   await expect(page.locator("[data-scroll-affordance]:visible")).toHaveCount(0);
   await field.clear();
   await page.evaluate(() => {
