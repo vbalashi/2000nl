@@ -13,10 +13,12 @@ import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
 import { useDefinitionLanguage } from "./DefinitionLanguage";
 import { BilingualDefinition } from "./BilingualDefinition";
-import { TrainingCardAnswerHeader, TrainingScrollCues, useTrainingReadingScroll } from "./TrainingCardTemplates";
+import { TrainingCardAnswerHeader, useTrainingReadingScroll } from "./TrainingCardTemplates";
 import { ArticleLexicalDetails, type ExactLexicalRelationTarget } from "@/components/practice/article/ArticleLexicalDetails";
 import type { TrainingSenseCardContent, TrainingSenseCardModel } from "./trainingSenseCardModel";
 import { SenseCardScrollFade } from "../SenseCardChrome";
+import { MeaningCardHeader } from "./MeaningCardHeader";
+import scroll from "./meaningCardScroll.module.css";
 import { FittingExamples } from "./FittingExamples";
 import { useTrainingShortcut } from "../TrainingShortcutContext";
 import { MeaningScene } from "./MeaningScene";
@@ -56,25 +58,24 @@ export function IllustratedMeaningCard({
   const { scrollRef, scrollState, updateScrollState } = useTrainingReadingScroll();
   const articleButton = React.useRef<HTMLButtonElement>(null);
   const detailsShortcut = useTrainingShortcut("details");
-  const headingRef = React.useRef<HTMLDivElement>(null);
-  const updateHeadingFade = React.useCallback(() => {
-    const heading = headingRef.current;
-    const body = heading?.nextElementSibling;
-    if (!heading || !body) return;
-    const covered = heading.getBoundingClientRect().bottom - body.getBoundingClientRect().top;
-    heading.toggleAttribute("data-overlap", covered > 0);
-  }, []);
-  React.useLayoutEffect(updateHeadingFade);
+  const { preferences } = useTrainingInteractions();
   const continuation = React.useRef(false);
   React.useEffect(() => {
     if (!continuation.current || scrollState.bottom) return;
     continuation.current = false;
     window.requestAnimationFrame(onReachEnd);
   }, [scrollState.bottom, onReachEnd]);
+  const scrollMore = () => {
+    const reading = scrollRef.current;
+    if (!reading) return;
+    continuation.current = answerVisible;
+    const inset = parseFloat(getComputedStyle(reading).scrollPaddingTop) || 0;
+    const smooth = preferences.animation && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    reading.scrollBy({top: (reading.clientHeight - inset) * 0.8, behavior: smooth ? "smooth" : "auto"});
+  };
   const localDefinition = prompt?.translation?.trim();
   const canSwitch = Boolean(localDefinition && translationLanguage && contentLanguage && translationLanguage !== contentLanguage);
   const useLocal = translated && canSwitch;
-  const { preferences } = useTrainingInteractions();
   const showMeaning = answerVisible || reverse;
   const inlineDetails = answerVisible && (!onOpenDetails || prompt?.kind !== "definition");
   const showFullArticle = answerVisible && Boolean(onOpenDetails) && !inlineDetails;
@@ -96,7 +97,7 @@ export function IllustratedMeaningCard({
   ) : null;
   return (
     <>
-    <div ref={scrollRef} onScroll={() => { updateScrollState(); updateHeadingFade(); }} className={styles.reading} tabIndex={0} role="region" aria-label={t("senseCard.training.content")}
+    <div ref={scrollRef} onScroll={updateScrollState} className={`${styles.reading} ${scroll.viewport}`} tabIndex={0} role="region" aria-label={t("senseCard.training.content")}
       data-testid={answerVisible ? "training-answer-scroll" : "training-face-scroll"}
       data-scroll-top={scrollState.top ? "faded" : "clear"}
       data-scroll-bottom={scrollState.bottom ? "faded" : "clear"}
@@ -104,28 +105,23 @@ export function IllustratedMeaningCard({
       data-answer={answerVisible}
       data-direction={reverse ? "reverse" : "direct"}
       onKeyDown={event => { if (event.key === " " && event.target === event.currentTarget) event.stopPropagation(); }}>
-      <div ref={headingRef} className={styles.heading}>
-        <TrainingCardAnswerHeader
-          model={model}
-          face={answerVisible ? undefined : reverse ? "description" : "word"}
-          languageControl={languageControl}
-          interfaceLanguage={interfaceLanguage}
-          {...translation}
-          translationAvailable={Boolean(onToggleTranslation)}
-          translationLabel={t("senseCard.translation.request")}
-          audioLabel={t("senseCard.audio.play")}
-          moreLabel={t("senseCard.wordDetails.open")}
-          busy={busy}
-          onPlayAudio={onPlayAudio}
-          onToggleTranslation={() => onToggleTranslation?.()}
-          onOpenDetails={showFullArticle ? undefined : onOpenDetails}
-          detailsButtonLabel={fullArticleAvailable ? t("features.dictionaryMorphology.fullArticle") : undefined}
-        />
-        {reverse && !answerVisible && (
-          <div className={styles.mask} aria-hidden="true"><i/><i/></div>
-        )}
-        {scrollState.top && (!reverse || answerVisible) && <SenseCardScrollFade edge="top" className={styles.wordFade}/>}
-      </div>
+      <TrainingCardAnswerHeader
+        renderHeader={parts => <MeaningCardHeader {...parts} showTop={scrollState.top}/>}
+        model={model}
+        face={answerVisible ? undefined : reverse ? "description" : "word"}
+        languageControl={languageControl}
+        interfaceLanguage={interfaceLanguage}
+        {...translation}
+        translationAvailable={Boolean(onToggleTranslation)}
+        translationLabel={t("senseCard.translation.request")}
+        audioLabel={t("senseCard.audio.play")}
+        moreLabel={t("senseCard.wordDetails.open")}
+        busy={busy}
+        onPlayAudio={onPlayAudio}
+        onToggleTranslation={() => onToggleTranslation?.()}
+        onOpenDetails={showFullArticle ? undefined : onOpenDetails}
+        detailsButtonLabel={fullArticleAvailable ? t("features.dictionaryMorphology.fullArticle") : undefined}
+      />
       <ProductionArticleReading>
         {prompt && <div className={styles.content} aria-hidden={!showMeaning}
           data-testid={reverse && !answerVisible ? "reverse-prompt" : undefined}
@@ -176,11 +172,8 @@ export function IllustratedMeaningCard({
         )}
       </ProductionArticleReading>
     </div>
-    <TrainingScrollCues scroll={{...scrollState, top: scrollState.top && reverse && !answerVisible}} label={t("senseCard.scroll.more")} onMore={() => {
-      continuation.current = answerVisible;
-      const reading = scrollRef.current;
-      if (reading) reading.scrollBy({top: reading.clientHeight * 0.7, behavior: preferences.animation ? "smooth" : "auto"});
-    }}/>
+    {scrollState.bottom && <SenseCardScrollFade edge="bottom" className={scroll.fade}
+      action={{label: t("senseCard.scroll.more"), onClick: scrollMore}}/>}
     </>
   );
 }

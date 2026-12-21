@@ -165,7 +165,14 @@ const reviewTone = {
   easy: "text-teal-700 before:bg-teal-400 dark:text-teal-200 dark:before:bg-teal-200",
 } as const;
 
+export type TrainingHeaderParts = {
+  toolbar: React.ReactNode;
+  headword: React.ReactNode;
+  translation: React.ReactNode;
+};
+
 export function TrainingCardAnswerHeader({
+  renderHeader,
   model,
   face,
   languageControl,
@@ -185,6 +192,7 @@ export function TrainingCardAnswerHeader({
   onOpenDetails,
   detailsButtonLabel,
 }: {
+  renderHeader?: (parts: TrainingHeaderParts) => React.ReactNode;
   model: TrainingCardAnswer;
   face?: "word" | "description";
   languageControl?: React.ReactNode;
@@ -205,8 +213,8 @@ export function TrainingCardAnswerHeader({
   detailsButtonLabel?: string;
 }) {
   const additional = useAdditionalCardTranslation();
-  return (
-    <header className="relative z-10 flex shrink-0 flex-col gap-0">
+  const parts: TrainingHeaderParts = {
+    toolbar: (
       <div className={approved.headerRow}>
         <div className={chrome.metadata}>
           {model.partOfSpeech ? (
@@ -259,7 +267,9 @@ export function TrainingCardAnswerHeader({
           ) : null}
         </div>
       </div>
-      {face !== "description" && <SenseCardHeadwordLockup
+    ),
+    headword: face !== "description" && (
+      <SenseCardHeadwordLockup
         meaning={model.meaning}
         interfaceLanguage={interfaceLanguage}
         article={model.article}
@@ -270,8 +280,18 @@ export function TrainingCardAnswerHeader({
         variant="training-answer"
         meaningSide={face ? "front" : "back"}
         detailsButtonLabel={detailsButtonLabel}
-      />}
-      {!face && <ArticleTranslation testId="entry-translation" classes={{translationEmphasis:"mt-0 text-[length:var(--reading-translation-emphasis-size,15px)] font-bold text-amber-700 dark:text-[#E9C46A]"}} markContentTranslation={false} translationKey="entry" text={[model.entryTranslation,...(model.entryTranslationAlternatives??[])].filter(Boolean).join(" · ")} visible={translationVisible} pending={translationPending} failed={translationFailed} onRetry={onRetryTranslation} interfaceLanguage={interfaceLanguage} emphasis language={translationLanguage}/>}
+      />
+    ),
+    translation: !face && (
+      <ArticleTranslation testId="entry-translation" classes={{translationEmphasis:"mt-0 text-[length:var(--reading-translation-emphasis-size,15px)] font-bold text-amber-700 dark:text-[#E9C46A]"}} markContentTranslation={false} translationKey="entry" text={[model.entryTranslation,...(model.entryTranslationAlternatives??[])].filter(Boolean).join(" · ")} visible={translationVisible} pending={translationPending} failed={translationFailed} onRetry={onRetryTranslation} interfaceLanguage={interfaceLanguage} emphasis language={translationLanguage}/>
+    ),
+  };
+  if (renderHeader) return renderHeader(parts);
+  return (
+    <header className="relative z-10 flex shrink-0 flex-col gap-0">
+      {parts.toolbar}
+      {parts.headword}
+      {parts.translation}
     </header>
   );
 }
@@ -577,10 +597,9 @@ export function useTrainingReadingScroll() {
     const node = scrollRef.current;
     if (!node) return;
     const maxScroll = Math.max(0, node.scrollHeight - node.clientHeight);
-    setScrollState({
-      top: node.scrollTop > 2,
-      bottom: maxScroll - node.scrollTop > 2,
-    });
+    const top = node.scrollTop > 2;
+    const bottom = maxScroll - node.scrollTop > 2;
+    setScrollState(previous => previous.top === top && previous.bottom === bottom ? previous : {top, bottom});
   }, []);
 
   React.useLayoutEffect(() => {
