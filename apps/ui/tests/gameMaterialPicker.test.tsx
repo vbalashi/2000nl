@@ -103,6 +103,15 @@ test("word list rendering is bounded and search also covers later pages", () => 
   expect(button(/test84/)).toBeTruthy();
 });
 
+test("an exact headword stays on the first page even when many definitions mention it", () => {
+  const others = Array.from({ length: 60 }, (_, i) => ({
+    ...library.words[0], id: String(i), word: "test" + i, translation: "in huis",
+  }));
+  render(<Harness initial={words} data={{ words: [...others, library.words[2]], collections: [] }}/>);
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "HUIS" } });
+  expect(button(/Woning/)).toBeTruthy();
+});
+
 test("only applicable exercise types are selectable, with one or several types", () => {
   function Kinds() {
     const [selected, setSelected] = useState<string[]>([]);

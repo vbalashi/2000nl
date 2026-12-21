@@ -73,9 +73,19 @@ export function MaterialPicker({ library, loading, material, position, onChange,
   const next = () => onNext({ query, limit, top: entries.current?.scrollTop ?? 0 });
   const selected = new Set(material.words);
   const search = normalizeWord(query);
-  const hits = useMemo(() => library?.words.filter(row => row.entryIds.length && (!search ||
-    normalizeWord([row.article, row.word, row.translation].filter(Boolean).join(" ")).includes(search)
-  )) ?? [], [library, search]);
+  const hits = useMemo(() => {
+    const exact: GameLibrary["words"][number][] = [];
+    const others: typeof exact = [];
+    for (const row of library?.words ?? []) {
+      if (!row.entryIds.length) continue;
+      if (!search) others.push(row);
+      else if (normalizeWord(row.word) === search) exact.push(row);
+      else if (normalizeWord([row.article, row.word, row.translation].filter(Boolean).join(" ")).includes(search)) {
+        others.push(row);
+      }
+    }
+    return exact.concat(others);
+  }, [library, search]);
   const collections = library?.collections.filter(row => normalizeWord(row.name).includes(search)) ?? [];
   const empty = !library || !(words ? library.words.length : library.collections.length);
 
