@@ -1080,7 +1080,7 @@ test("a translated cue replaces the definition, preserves the answer and survive
   const {container} = render(<TrainingSenseCardStage model={model} mode="definition-to-word"
     contentLanguage="nl" translationLanguage="en" interfaceLanguage="en" onAction={onAction}/>);
   fireEvent.click(screen.getByRole("button", {name:/· en$/}));
-  expect(screen.queryByText(model.definitions[0].text)).toBeNull();
+  expect(screen.getByText(model.definitions[0].text).closest('[aria-hidden="true"]')).not.toBeNull();
   expect(screen.queryByText("Short meaning")).toBeNull();
   fireEvent.error(container.querySelector("img")!);
   expect(container.querySelector("img")).toBeNull();
@@ -1134,4 +1134,22 @@ test("illustrated recall requests missing translations only on the answer and re
   fireEvent.click(screen.getByRole("button", {name:"Translate"}));
   expect(screen.getByText("Ready meaning")).toBeVisible();
   expect(onAction).toHaveBeenCalledOnce();
+});
+
+
+test("definition touch changes language without rating and ignores vertical or cancelled gestures", () => {
+ const model=buildTrainingSenseCardModel({group:singleSenseGroup,entry:singleSenseEntry,interfaceLanguage:"en"});
+ model.definitions[0].translation="Translated definition";
+ const onAction=vi.fn();
+ render(<TrainingSenseCardStage model={model} mode="definition-to-word" contentLanguage="nl" translationLanguage="en" interfaceLanguage="en" onAction={onAction}/>);
+ const area=screen.getByTestId("bilingual-definition");
+ const touch=(type:"touchStart"|"touchMove"|"touchEnd"|"touchCancel",x:number,y:number)=>fireEvent[type](area,{touches:type==="touchEnd"||type==="touchCancel"?[]:[{clientX:x,clientY:y}],changedTouches:[{clientX:x,clientY:y}]});
+ touch("touchStart",150,100);touch("touchMove",70,102);touch("touchEnd",70,102);
+ expect(screen.getByRole("button",{name:/· en$/})).toHaveAttribute("aria-pressed","true");
+ expect(screen.getByText(model.definitions[0].text).closest('[aria-hidden="true"]')).not.toBeNull();
+ touch("touchStart",100,100);touch("touchMove",102,170);touch("touchEnd",102,170);
+ expect(screen.getByRole("button",{name:/· en$/})).toHaveAttribute("aria-pressed","true");
+ touch("touchStart",60,100);touch("touchMove",140,100);touch("touchCancel",140,100);
+ expect(screen.getByRole("button",{name:/· en$/})).toHaveAttribute("aria-pressed","true");
+ expect(onAction).not.toHaveBeenCalled();
 });

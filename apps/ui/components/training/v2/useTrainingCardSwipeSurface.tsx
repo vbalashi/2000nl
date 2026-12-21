@@ -72,6 +72,11 @@ export function useTrainingCardSwipeSurface<T>({
 
   const onTouchStart: React.TouchEventHandler<HTMLDivElement> = (event) => {
     const touch = event.touches[0];
+    if (event.target instanceof Element && event.target.closest("[data-definition-language-swipe]")) {
+      startRef.current = null;
+      trackingRef.current = false;
+      return;
+    }
     if (!touch || !enabled || busy || commitPendingRef.current) return;
     startRef.current = { x: touch.clientX, y: touch.clientY };
     trackingRef.current = false;

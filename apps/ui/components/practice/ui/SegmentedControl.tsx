@@ -7,18 +7,20 @@ export function SegmentedControl({
   children,
   navigation = false,
   standard = false,
+  compact = false,
 }: {
   label: string;
   children: React.ReactNode;
   navigation?: boolean;
   standard?: boolean;
+  compact?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useSelectionMarker(ref, s.marker, standard);
   return (
     <div
       ref={ref}
-      className={`${s.control} ${standard ? s.standard : ""} ${navigation ? s.navigation : ""}`}
+      className={`${s.control} ${standard ? s.standard : ""} ${compact ? s.compact : ""} ${navigation ? s.navigation : ""}`}
       role="group"
       aria-label={label}
     >

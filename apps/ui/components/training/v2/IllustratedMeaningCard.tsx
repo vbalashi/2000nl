@@ -12,6 +12,7 @@ import type { IllustrationScene } from "../../../../../packages/shared/types/pla
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
 import { useDefinitionLanguage } from "./DefinitionLanguage";
+import { BilingualDefinition } from "./BilingualDefinition";
 import { TrainingCardAnswerHeader, TrainingScrollCues, useTrainingReadingScroll } from "./TrainingCardTemplates";
 import { ArticleLexicalDetails, type ExactLexicalRelationTarget } from "@/components/practice/article/ArticleLexicalDetails";
 import type { TrainingSenseCardContent, TrainingSenseCardModel } from "./trainingSenseCardModel";
@@ -83,7 +84,7 @@ export function IllustratedMeaningCard({
   const needsFallback = answerVisible && !prompt && examples.length === 0;
   const languageControl = canSwitch ? (
     <div className={styles.lang}>
-      <SegmentedControl standard label={t("senseCard.sections.definition")}>
+      <SegmentedControl standard compact label={t("senseCard.sections.definition")}>
         {[contentLanguage, translationLanguage].map((language, index) => (
           <button type="button" key={language} disabled={busy}
             aria-label={t("senseCard.sections.definition") + " · " + language}
@@ -129,9 +130,11 @@ export function IllustratedMeaningCard({
         {prompt && <div className={styles.content} aria-hidden={!showMeaning}
           data-testid={reverse && !answerVisible ? "reverse-prompt" : undefined}
           ref={node => { if (node) node.inert = !showMeaning; }}>
-          <ArticleContentNode lead sourceOnly interfaceLanguage={interfaceLanguage}
-            contentLanguage={useLocal ? translationLanguage : contentLanguage}
-            node={{...prompt, text: useLocal && localDefinition ? localDefinition : prompt.text, children: [], translation: undefined}}/>
+          {canSwitch && contentLanguage && translationLanguage ? <BilingualDefinition node={prompt} interfaceLanguage={interfaceLanguage}
+            contentLanguage={contentLanguage} translationLanguage={translationLanguage} translated={useLocal}
+            onChange={setTranslated} enabled={showMeaning && !busy} motion={preferences.animation}/> :
+          <ArticleContentNode lead sourceOnly interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage}
+            node={{...prompt, children: [], translation: undefined}}/>}
           {scene && <MeaningScene key={scene.src} scene={scene}/>}
         </div>}
         {example && !reverse && inlineDetails && (
