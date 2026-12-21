@@ -101,7 +101,15 @@
   "wordEntry": "Отдельные слова",
   "exercises": "Упражнения",
   "allStories": "Все истории",
-  "storyProgress": "{seen} из {total}",
-  "storyBadge": "История · {total} заданий",
-  "storyMechanic": "Вставляйте пропущенные слова по ходу истории."
+  "storyBadge": "История",
+  "storyRemaining": {
+    "zero": "Осталось {count} заданий",
+    "one": "Осталось {count} задание",
+    "two": "Осталось {count} задания",
+    "few": "Осталось {count} задания",
+    "many": "Осталось {count} заданий",
+    "other": "Осталось {count} заданий"
+  },
+  "storyMinutes": "Около {minutes} мин",
+  "storyComplete": "История пройдена"
 }
