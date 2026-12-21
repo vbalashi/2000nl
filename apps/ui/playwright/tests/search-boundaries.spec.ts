@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+test.use({hasTouch:true});
 for(const width of [390,1200])for(const colorScheme of ['light','dark'] as const)test(`search fields have one focused boundary ${width} ${colorScheme}`,async({page})=>{
  await page.setViewportSize({width,height:1000});await page.emulateMedia({colorScheme});
  await page.goto('/dev/search-boundary-preview');
@@ -26,7 +27,7 @@ for(const width of [350,390,1200])test(`received group and collection align ${wi
 for (const mode of ['light', 'dark'] as const) test(`source search fields use Library styles in ${mode}`, async ({page}) => {
  await page.goto('/dev/search-boundary-preview');
  await page.getByRole('button', {name:`Use ${mode} theme`}).click();
- const inputs = ['Words', 'Library filter', 'Training sources'].map(name => page.getByLabel(name, {exact:true}));
+ const inputs = ['Words', 'Library filter', 'Training sources', 'Label tree', 'Collection membership', 'Bulk collections', 'Languages'].map(name => page.getByLabel(name, {exact:true}));
  for (const focused of [false, true]) {
   const styles = [];
   for (const input of inputs) {
@@ -37,6 +38,6 @@ for (const mode of ['light', 'dark'] as const) test(`source search fields use Li
     return {field:properties(field),input:properties(el),height:field.getBoundingClientRect().height,icon:field.querySelector('svg')?.getAttribute('width')};
    }));
   }
-  expect(styles[1]).toEqual(styles[0]); expect(styles[2]).toEqual(styles[0]);
+  for (const actual of styles.slice(1)) expect(actual).toEqual(styles[0]);
  }
 });

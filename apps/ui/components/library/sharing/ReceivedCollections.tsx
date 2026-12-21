@@ -1,4 +1,5 @@
 'use client';
+import {SearchField} from "@/components/practice/ui/SearchField";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import {SharedPublicationRow} from './SharedPublicationRow';
 import { localizedSection } from "@/lib/i18n/catalog";
@@ -6,7 +7,7 @@ import { localizedSection } from "@/lib/i18n/catalog";
 import type {SharedCatalogSelection} from './SharedCatalogControls';
 import {CollectionSortControl} from '@/components/library/organization/CollectionSortControl';
 import React,{useState,useRef,useEffect} from 'react';
-import {FileText,Folder,Plus,Search,MoreHorizontal} from 'lucide-react';
+import {FileText,Folder,Plus,MoreHorizontal} from 'lucide-react';
 import type {OnboardingLanguage} from '@/lib/onboardingI18n';
 import type {ReceivedCollection,ReceivedCatalogQuery} from '@/lib/collections/sharing/receivedCatalogContract';
 import {readUnsubscribeJournal,tabUnsubscribeStore} from '@/lib/collections/sharing/unsubscribeJournal';
@@ -51,7 +52,7 @@ export function ReceivedCollections({userId,active,locale,onOpen,onAdd,embedded=
  return <section className={`${s.catalog} ${s.received}`} aria-label={t.added}>
   {!embedded&&<header className={s.catalogHeader}><h2>{t.added}</h2><button ref={addButton} type="button" onClick={onAdd}><Plus size={16}/><span>{t.add}</span></button></header>}
   {pendingKey&&pendingKey===dismissed&&<button type="button" onClick={()=>setDismissed(null)}>{actions.check}</button>}
-  {!selection&&<div className={s.filters}><label className={s.search}><Search size={16} aria-hidden="true"/><input ref={searchInput} aria-label={common.search} placeholder={common.search} maxLength={100} value={query} onChange={event=>setQuery(event.target.value)}/></label>
+  {!selection&&<div className={s.filters}><SearchField><input ref={searchInput} aria-label={common.search} placeholder={common.search} maxLength={100} value={query} onChange={event=>setQuery(event.target.value)}/></SearchField>
    <CollectionSortControl locale={locale} value={sort} onChange={setSort}/></div>}
   {catalog.status==='loading'?(active && !hasGroups && !catalog.collections.length && <DelayedReadNotice><div className={s.state} role="status">{common.loading}</div></DelayedReadNotice>):catalog.status==='error'?<div className={s.state}><p role="alert">{t.error}</p><button onClick={()=>void catalog.refresh()}>{common.retry}</button></div>:catalog.status==='ready'&&catalog.collections.length===0&&!hasGroups?<p className={s.state}>{query.trim()?common.noResults:t.empty}</p>:null}
   <div className={s.results}>{catalog.collections.map(row=><SharedPublicationRow key={row.id} name={row.name} icon={<span title={t.shared}><FileText size={16}/></span>} onOpen={()=>setDetail({userId,id:row.id,row})} metadata={<>{formatUiCount(locale,row.itemCount,common,'meaning')}{row.groups.length>0&&<> · <Folder size={12} aria-label={localizedSection('labelSharing')[locale].groups}/>{row.groups.map(group=>group.name).join(', ')}</>}</>} menu={<IconAction label={`${common.more} · ${row.name}`} onClick={event=>setMenu({userId,row,anchor:event.currentTarget})}><MoreHorizontal size={16} strokeWidth={1.5}/></IconAction>}/>)}</div>
