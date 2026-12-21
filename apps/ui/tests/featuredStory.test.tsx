@@ -50,9 +50,10 @@ test("story overview estimates only the remaining work and resumes the same stor
   expect(screen.getByText("Осталось 3 задания")).toBeVisible();
 });
 
-test.each([[30, 30], [31, 0]])("a story of %i questions keeps the exact accessible count", (total, marks) => {
+test.each([[15, 15], [16, 0]])("a story of %i questions keeps the exact accessible count", (total, marks) => {
   const bar = overview(total, total - 1, "en");
   expect(bar.querySelectorAll("[data-completed]")).toHaveLength(marks);
+  expect(bar).toHaveAttribute("aria-valuenow", String(total - 1));
   expect(bar).toHaveAttribute("aria-valuemax", String(total));
   expect(screen.getByText("1 question left")).toBeVisible();
 });

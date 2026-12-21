@@ -50,7 +50,7 @@ export function FeaturedStory({ story, example, storyCount, progress, initialSee
             </span>
           )}
         </div>
-        <ProgressThread completed={seen} total={total} label={t.seen} maxDots={30} initialCompleted={initialSeen}
+        <ProgressThread completed={seen} total={total} label={t.seen} initialCompleted={initialSeen}
           animated={preferences.animation && preferences.progressAnimation !== "off"} />
         <button type="button" className={launch.primary} onClick={onOpen} data-pack={story.id}>
           {seen === 0 ? t.start : remaining ? t.resume : t.again}<ArrowRight size={16} aria-hidden="true" />
