@@ -281,7 +281,7 @@ export function TrainingTodaySetup({
     ? availabilityResult.value.collectionMeaningsOutsideFree ?? 0 : 0;
   const emptyFreeCollection = excludedFromFree > 0 && availabilityResult.status === "ready"
     && availabilityResult.value.totalMeanings === 0;
-  const availability = availabilityRecipe ? {trainingId:selectedTrainingId??"current-setup",status:availabilityResult.status === "ready"?"ready" as const:availabilityResult.status === "error"?"error" as const:"loading" as const,
+  const availability = availabilityRecipe && availabilityResult.status !== "idle" ? {trainingId:selectedTrainingId??"current-setup",status:availabilityResult.status === "ready"?"ready" as const:availabilityResult.status === "error"?"error" as const:"loading" as const,
     dueToday:availabilityResult.status === "ready"?availabilityResult.value.dueToday:null,
     totalReviews:availabilityResult.status === "ready"?availabilityResult.value.totalReviews:null,
     stillNew:availabilityResult.status === "ready"?availabilityResult.value.newCards:null} : undefined;
@@ -697,7 +697,7 @@ export function TrainingTodaySetup({
     saveNotice={presetMessage} notice={<>
       {status === "error" && <p role="alert">{localizedField("trainingSetup", "languageMaterialError")[interfaceLanguage]} <button type="button" onClick={onRetry}>{localizedField("trainingSetup", "retry")[interfaceLanguage]}</button></p>}
       {!sourceLoading && sourceReferenceNotice}
-      {!sourceLoading && materialNotice}
+      {(!sourceLoading || material.status === "error") && materialNotice}
       {!sourceLoading && presetMessage&&<p role="status">{presetMessage}</p>}
       {sessionResumeStatus==="error"&&<p role="alert">{t.resumeError}<button onClick={onRetryResume}>{t.retryResume}</button></p>}
       {preparationNotice}

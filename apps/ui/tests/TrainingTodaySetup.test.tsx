@@ -11,7 +11,7 @@ import { librarySelectionToTraining } from "@/lib/vocabulary/libraryTrainingHand
 const { enabledCuratedIds } = vi.hoisted(() => ({ enabledCuratedIds: vi.fn(async () => ["nt2", "mixed"]) }));
 vi.mock("@/lib/training/material/curatedTraining", () => ({fetchEnabledCuratedTrainingListIds: enabledCuratedIds}));
 const { availabilityRequests, availabilityCounts } = vi.hoisted(() => ({ availabilityRequests: vi.fn(), availabilityCounts: {dueToday:8,totalReviews:120,newCards:20,freeMaterialLimited:false,collectionMeaningsOutsideFree:0,totalMeanings:undefined as number|undefined} }));
-vi.mock("@/lib/training/availability/useTrainingAvailability",()=>({useTrainingAvailability:(input: { enabled: boolean })=>{availabilityRequests(input);return {status:"ready",value:{...availabilityCounts,studyDay:"2026-10-03",timezone:"Europe/Amsterdam",asOf:"2026-10-03T10:00:00Z"},refreshing:false,refreshFailed:false,reload:vi.fn()};}}));
+vi.mock("@/lib/training/availability/useTrainingAvailability",()=>({useTrainingAvailability:(input: { enabled: boolean })=>{availabilityRequests(input);if (!input.enabled) return {status:"idle",reload:vi.fn()};return {status:"ready",value:{...availabilityCounts,studyDay:"2026-10-03",timezone:"Europe/Amsterdam",asOf:"2026-10-03T10:00:00Z"},refreshing:false,refreshFailed:false,reload:vi.fn()};}}));
 const { accounts, saveFailure } = vi.hoisted(() => ({ accounts: new Map<string, TrainingSetupsSnapshot>(), saveFailure: { enabled: false } }));
 vi.mock("@/lib/training/setups/client", () => ({
   initializeStarterTraining: async () => "done", fetchAccountTrainingSetups: async (userId: string) => accounts.get(userId) ?? { revision: 0, document: { schemaVersion: 1, trainings: [], mainTrainingId: null } },
@@ -28,7 +28,7 @@ const dialogPrototype=HTMLDialogElement.prototype;
 const showModalDescriptor=Object.getOwnPropertyDescriptor(dialogPrototype,"showModal"),closeDescriptor=Object.getOwnPropertyDescriptor(dialogPrototype,"close");
 beforeAll(()=>{Object.defineProperties(dialogPrototype,{showModal:{configurable:true,value(){this.setAttribute("open","");}},close:{configurable:true,value(){this.removeAttribute("open");}}});});
 afterAll(()=>{if(showModalDescriptor)Object.defineProperty(dialogPrototype,"showModal",showModalDescriptor);else Reflect.deleteProperty(dialogPrototype,"showModal");if(closeDescriptor)Object.defineProperty(dialogPrototype,"close",closeDescriptor);else Reflect.deleteProperty(dialogPrototype,"close");});
-beforeEach(() => {HTMLElement.prototype.scrollIntoView=vi.fn();accounts.clear();saveFailure.enabled=false;Object.assign(availabilityCounts,{dueToday:8,totalReviews:120,newCards:20,freeMaterialLimited:false,collectionMeaningsOutsideFree:0,totalMeanings:undefined});availabilityRequests.mockClear();vi.stubGlobal("matchMedia",vi.fn(()=>({matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()})));});
+beforeEach(() => {HTMLElement.prototype.scrollIntoView=vi.fn();enabledCuratedIds.mockClear();accounts.clear();saveFailure.enabled=false;Object.assign(availabilityCounts,{dueToday:8,totalReviews:120,newCards:20,freeMaterialLimited:false,collectionMeaningsOutsideFree:0,totalMeanings:undefined});availabilityRequests.mockClear();vi.stubGlobal("matchMedia",vi.fn(()=>({matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()})));});
 const seedAccount = (userId: string, trainings: unknown[]) => accounts.set(userId, { revision: 0, document: { schemaVersion: 1, trainings: trainings.map((item: any) => ({ ...item, languageCode: "nl" })), mainTrainingId: null } });
 
 const initialDraft: TrainingSetupDraft = {
@@ -1033,3 +1033,36 @@ test("the builder preserves the paused queue until replacement is confirmed", as
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:/^Start /}));
   await waitFor(() => expect(onStart).toHaveBeenCalledOnce());
 });
+
+test('curated material failure remains retryable while another catalog is loading and preserves Library intent', async () => {
+  const { AccountMaterialProvider } = await import('@/components/practice/material/AccountMaterialProvider');
+  enabledCuratedIds.mockRejectedValueOnce(new Error('timeout')).mockRejectedValueOnce(new Error('timeout again')).mockResolvedValueOnce(['nt2', 'demo']);
+  const repository = {
+    load: vi.fn(async () => ({revision:1,document:{schemaVersion:1 as const,learningLanguages:[],disabledDictionaryIds:[]}})),
+    save: vi.fn(),
+    languages: vi.fn(async () => [{code:'nl',label:'Dutch',dictionaryCount:1,curatedListCount:2,userListCount:0,hasTrainingEligibleLists:true}]),
+  };
+  const onStart = vi.fn(), onMaterialIntentConsumed = vi.fn();
+  const selection=librarySelectionToTraining({languageCode:'nl',collection:{type:'curated',id:'demo'},query:'',filters:EMPTY_LIBRARY_ENTRY_FILTERS});
+  const props={...baseProps,userId:'curated-timeout',trainingLanguageCode:'nl',hasOwnedSession:false,initialView:'setup' as const,
+    lists:[...baseProps.lists,{value:'curated:demo',label:'Demo 01'}],onStart,onMaterialIntentConsumed,
+    materialIntent:{key:1,userId:'curated-timeout',...selection}};
+  const view=render(<AccountMaterialProvider userId="curated-timeout" repository={repository}><TrainingTodaySetup {...props} dictionariesLoading /></AccountMaterialProvider>);
+  expect(await screen.findByText(/Material preferences could not be loaded/)).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Start training'})).toBeDisabled();
+  expect(onMaterialIntentConsumed).not.toHaveBeenCalled();
+  expect(availabilityRequests.mock.calls.at(-1)?.[0].enabled).toBe(false);
+  expect(screen.queryByText('Updating card counts…')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Retry'}));
+  await waitFor(()=>expect(enabledCuratedIds).toHaveBeenCalledTimes(2));
+  expect(await screen.findByText(/Material preferences could not be loaded/)).toBeInTheDocument();
+  expect(onMaterialIntentConsumed).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button',{name:'Retry'}));
+  await waitFor(()=>expect(enabledCuratedIds).toHaveBeenCalledTimes(3));
+  view.rerender(<AccountMaterialProvider userId="curated-timeout" repository={repository}><TrainingTodaySetup {...props} dictionariesLoading={false} /></AccountMaterialProvider>);
+  await waitFor(()=>expect(onMaterialIntentConsumed).toHaveBeenCalledOnce());
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Start training'})).toBeEnabled());
+  expect(availabilityRequests.mock.calls.at(-1)?.[0]).toMatchObject({enabled:true,recipe:{draft:{materialMode:'collection',listValue:'curated:demo'}}});
+  expect(onStart).not.toHaveBeenCalled();
+  expect(repository.save).not.toHaveBeenCalled();
+}, 15_000);
