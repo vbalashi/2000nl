@@ -41,7 +41,7 @@ export function ArticleLexicalDetails({
   const lexical = wordDetails?.lexical;
   if (!lexical) return null;
   const unitHeadword = lexical.unitHeadword ?? headword;
-  const prompts = contentLanguage ? buildMorphologyPracticePrompts({
+  const prompts = !library && contentLanguage ? buildMorphologyPracticePrompts({
     entryId: wordDetails.entryId,
     headword: unitHeadword,
     meaning,

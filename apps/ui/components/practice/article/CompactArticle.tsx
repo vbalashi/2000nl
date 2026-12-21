@@ -128,8 +128,10 @@ export function CompactArticle({
     && !shared.includes("forms") ? shared : [];
   const tableFields = shared.filter(key => !inlineFields.includes(key) && (!auxiliaryCue || key !== "auxiliary"));
   const canExpand = !!(tableFields.length || !auxiliaryCue || single?.note || single?.excludedExercises.length);
-  const hasDisclosure = variants.length > 1 || tableFields.length > 0 ||
-    !!(single?.label || single?.note || single?.excludedExercises.length || auxiliaryCue);
+  // Library already displays shared forms under the headword. An editorial
+  // label alone must not create another collapsible section on each sense.
+  const hasDisclosure = variants.length > 1 || tableFields.length > 0 || !!auxiliaryCue ||
+    (!showLocalForms && !!(single?.label || single?.note || single?.excludedExercises.length));
   const formTitle = variants.some(v => Object.entries(v.forms).some(([k, values]) => k !== "forms" && !inlineFields.includes(k) && values?.length))
     ? t("variants") : copy.article.usage;
   const alternatives = fields.filter((k) => !shared.includes(k));
@@ -172,7 +174,7 @@ export function CompactArticle({
   }
   return (
     <div className={s.article}>
-      {(variants.length > 0 || (contentLanguage && prompts.length > 0)) && (
+      {(hasDisclosure || inlineFields.length > 0 || (contentLanguage && prompts.length > 0)) && (
         <section className={`${reading.contentSection} ${s.forms}`} data-lexical-variants data-practicing={practicing || undefined}>
           {!practicing && inlineFields.length > 0 && <div className={s.localForms}>{rows(inlineFields, variants[0].forms)}</div>}
           {hasDisclosure ? <h3>
@@ -196,7 +198,7 @@ export function CompactArticle({
               inline={{ open: practicing, setOpen: setPracticeOpen }}
             />
           )}
-          <div className={s.formBody} hidden={practicing} data-single={!!single}>
+          {hasDisclosure && <div className={s.formBody} hidden={practicing} data-single={!!single}>
             <SenseCardReveal open={formsOpen}>
               <div id={id + "-forms"}>
                 {tableFields.length > 0 && <div className={s.shared}>{rows(tableFields, variants[0].forms)}</div>}
@@ -260,7 +262,7 @@ export function CompactArticle({
                 <p className={s.explanation} lang={contentLanguage} dir="auto">{auxiliaryCue.label}<FormGloss language={translationLanguage} text={sharedGloss([auxiliaryCue], translationLanguage, "label")}/></p>
               </div>
             )}
-          </div>
+          </div>}
         </section>
       )}
       {lexical.components?.length ? (

@@ -2,7 +2,17 @@ import React from "react";
 import type { PlatformLexicalVariantV2 as Variant } from "../../../../../packages/shared/types/platformV2";
 import s from "./wordDetails.module.css";
 
-export type FormSense = {ordinal: number | null; variants: Variant[]};
+export type FormSense = {id: string; label: string | null; ordinal: number | null; variants: Variant[]};
+
+// Only offer a choice if the same source has different translations.
+// Keep the original visible even while another sense is still loading.
+export function needsFormSense(senses: FormSense[], forms: Variant["forms"], language?: string) {
+  if (!language || language === "off" || senses.length < 2) return false;
+  return Object.entries(forms).some(([slot, alternatives]) => alternatives?.some(value => {
+    const texts = senses.map(sense => sharedGloss(sense.variants, language, slot, value));
+    return texts.every(Boolean) && new Set(texts).size > 1;
+  }));
+}
 
 export function FormGloss({text, language}: {text?: string; language?: string}) {
   if (!text || !language || language === "off") return null;
@@ -23,20 +33,10 @@ export function sharedGloss(variants: Variant[], language: string | undefined, s
   return texts[0] && texts.every(text => text === texts[0]) ? texts[0] : undefined;
 }
 
-export function FormValues({values, slot, variants, language, senses}: {
-  values?: string[]; slot: string; variants: Variant[]; language?: string; senses?: FormSense[];
+export function FormValues({values, slot, variants, language}: {
+  values?: string[]; slot: string; variants: Variant[]; language?: string;
 }) {
-  const pairs = values?.map(value => {
-    const text = sharedGloss(variants, language, slot, value);
-    if (text || !language || !senses || senses.length < 2) return {value, text};
-    // Preserve the Library's meaning order. Never present one sense's
-    // translation as universal when two senses share a spelling.
-    const distinct = senses.map(({variants: group, ordinal}) => {
-      const gloss = sharedGloss(group, language, slot, value);
-      return gloss && ordinal != null ? `${ordinal}. ${gloss}` : null;
-    });
-    return {value, text: distinct.every(Boolean) ? distinct.join(" · ") : undefined};
-  });
+  const pairs = values?.map(value => ({value, text: sharedGloss(variants, language, slot, value)}));
   if (!pairs?.some(pair => pair.text)) return <>{values?.join(", ")}</>;
   return <>{pairs.map(({value,text},i) => <span className={s.formPair} key={i}>
     {value}<FormGloss text={text} language={language}/>

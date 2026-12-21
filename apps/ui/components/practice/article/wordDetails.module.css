@@ -87,3 +87,16 @@
 .conjugation th:first-child { width: 22%; }
 .conjugation thead th { font-size: var(--practice-reading-small); color: var(--practice-text-muted); }
 .conjugation tbody :is(th,td) { font-size: var(--practice-literary-size); line-height: var(--practice-source-leading); }
+.formPanel {
+  padding: var(--practice-space-label) var(--practice-content-inset);
+  border-radius: var(--practice-radius-control);
+  background: var(--practice-surface-subtle);
+}
+.formTabs {
+  padding-block-end: var(--practice-space-label);
+  border-block-end: 1px solid color-mix(in srgb, var(--practice-border) 65%, transparent);
+}
+.formTabs button[aria-controls] { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.formPanel .lexicalRows th { min-width: 0; width: 29%; }
+.formPanel td:nth-child(2) { width: 34%; padding-inline-end: var(--practice-space-label); }
+.formPanel .formGloss { margin-block-start: 0; }

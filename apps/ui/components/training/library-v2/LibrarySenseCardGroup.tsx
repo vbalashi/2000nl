@@ -159,6 +159,8 @@ export function LibrarySenseCardGroup({
   );
   const [formsOpen,setFormsOpen]=React.useState(false);
   const formsId=React.useId();
+  const [formSense, setFormSense] = React.useState<string | null>(activeMeaningId);
+  React.useEffect(() => setFormSense(activeMeaningId), [activeMeaningId, model.headword]);
 
   const details = model.meanings.map(m => m.wordDetails);
   const commonForms = commonWordForms(details, model.formPartOfSpeech ?? " ");
@@ -166,6 +168,12 @@ export function LibrarySenseCardGroup({
   const shared = sharedLibraryForms(details, headword, model.senseCount);
   const formsKey = JSON.stringify([headword, commonForms, shared?.forms, model.meanings.map(m => m.entryId)]);
   React.useEffect(() => { setFormsOpen(false); }, [formsKey]);
+  function formSenseLabel(meaning: LibrarySenseCardModel) {
+    const primary = meaning.entryTranslation;
+    const duplicate = model.meanings.some(other =>
+      other.entryId !== meaning.entryId && other.entryTranslation === primary);
+    return duplicate ? meaning.entryTranslationAlternatives?.[0] ?? primary : primary;
+  }
   function sharedSection(part: "summary" | "body") {
     if (!shared && !commonForms) return null;
     const props = {headword, interfaceLanguage, contentLanguage, part, open: formsOpen,
@@ -173,7 +181,9 @@ export function LibrarySenseCardGroup({
     return <div data-shared-forms={part}><ProductionArticleReading>
       {shared ? <LibraryWordForms scope={shared} {...props}
         translationLanguage={translationsVisible ? translationLanguage : undefined}
-        senses={model.meanings.map(m => ({ordinal: m.displayOrdinal, variants: m.wordDetails?.lexical?.variants ?? []}))}/> : <ArticleWordForms detail={commonForms} {...props}/>}
+        senseId={formSense} onSenseChange={setFormSense}
+        senses={model.meanings.map(m => ({id: m.entryId, label: formSenseLabel(m),
+          ordinal: m.displayOrdinal, variants: m.wordDetails?.lexical?.variants ?? []}))}/> : <ArticleWordForms detail={commonForms} {...props}/>}
     </ProductionArticleReading></div>;
   }
   const scrollRef = React.useRef<HTMLDivElement>(null);
@@ -394,7 +404,7 @@ export function LibrarySenseCardGroup({
           tabIndex={0}
           className={`${surfaces.readingRegion} h-full overflow-y-auto overscroll-contain px-3 sm:px-5 ${bottomOverlayReserve ? "pb-16" : "pb-4"}`}
         >
-          {sharedSection("body")}
+          {!shared?.usage && sharedSection("body")}
           <div className="space-y-3">
             {model.presentations.map((presentation) => {
               if (presentation.kind === "cross-reference") {
@@ -510,6 +520,7 @@ export function LibrarySenseCardGroup({
               );
             })}
           </div>
+          {shared?.usage && sharedSection("body")}
         </div>
         {!scrollEdges.top ? <SenseCardScrollFade edge="top" /> : null}
         {!scrollEdges.bottom ? <SenseCardScrollFade edge="bottom" /> : null}
