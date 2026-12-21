@@ -352,8 +352,8 @@ test("live publication changes new documents and keeps the open Training answer 
   }
 });
 
-for (const mobile of [false, true]) {
-  test(`Lexical groups match example typography and rails on ${mobile ? "phone" : "desktop"}`, async ({ page }) => {
+for (const mobile of [false, true]) for (const multiple of [false, true]) {
+  test(`Lexical groups match example typography and rails on ${mobile ? "phone" : "desktop"} with ${multiple ? "distinct cues" : "one label"}`, async ({ page }) => {
     await openHome(page, mobile ? "airy" : "balanced", mobile ? "large" : "normal", mobile);
     const group = structuredClone(libraryGroup);
     const entry = group.entries.find(item => item.kind === "sense-card")!;
@@ -369,6 +369,10 @@ for (const mobile of [false, true]) {
         relations: [{ kind: "synonym", text: "alpha" }, { kind: "antonym", text: "beta" }],
       },
     };
+    if (multiple) {
+      const variants = entry.wordDetails.lexical!.variants;
+      variants.push({ ...variants[0], condition: "other", label: "Use this form in a second context." });
+    }
     const card = await openLibraryCard(page, group, "en");
     const exampleSection = card.locator('[data-section="examples"]').first();
     const compare = async (actual: Locator, reference: Locator, properties: string[]) => {
@@ -381,27 +385,36 @@ for (const mobile of [false, true]) {
     };
     const typography = ["font-family", "font-size", "font-style", "font-weight", "line-height", "color", "letter-spacing"];
     const forms = card.locator("[data-lexical-variants]").first();
-    const heading = forms.getByRole("button", { name: "Usage" });
-    await compare(heading, exampleSection.locator("h3"), [...typography, "text-transform", "gap"]);
     const summary = card.locator('[data-shared-forms="summary"]');
     const body = card.locator('[data-shared-forms="body"]');
     await expect(summary.locator('[data-lexical-form="present_ik"]')).toContainText("loop");
     await expect(summary.locator('[data-lexical-form="present_hij"]')).toContainText("loopt");
-    await summary.getByRole("button").click();
-    await expect(body.locator('[data-lexical-form="auxiliary"]')).toHaveText(/hebben/);
-    await expect(forms.locator("[data-lexical-form]")).toHaveCount(0);
-    await heading.click();
-    const cue = forms.locator("[data-lexical-condition]").getByText("Use the auxiliary for this sense.");
-    await expect(cue).toBeVisible();
-    await forms.getByRole("button", { name: "Practice forms" }).click();
-    await expect(summary).toBeHidden();
-    await expect(body).toBeHidden();
-    await expect(cue).toBeHidden();
-    await forms.getByRole("textbox").press("Escape");
-    await expect(summary).toBeVisible();
+    const toggle = summary.getByRole("button");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(body.getByRole("table")).toBeVisible();
-    await expect(cue).toBeVisible();
-    await expect(heading).toHaveAttribute("aria-expanded", "true");
+    await expect(body.locator('[data-lexical-form="auxiliary"]')).toHaveText(/hebben/);
+    // Identical forms belong to the headword. Only differing usage cues
+    // need a second disclosure, and practice controls belong to Training.
+    if (multiple) {
+      const heading = forms.getByRole("button", { name: "Usage" });
+      await compare(heading, exampleSection.locator("h3"), [...typography, "text-transform", "gap"]);
+      await heading.click();
+      await expect(heading).toHaveAttribute("aria-expanded", "true");
+      const cues = forms.locator("[data-lexical-condition]");
+      await expect(cues).toHaveText(["Use the auxiliary for this sense.", "Use this form in a second context."]);
+      await expect(cues.first()).toBeVisible();
+      await expect(cues.last()).toBeVisible();
+      await expect(forms.locator("[data-lexical-form]")).toHaveCount(0);
+    } else {
+      await expect(forms).toHaveCount(0);
+    }
+    await expect(card.getByRole("button", { name: "Practice forms" })).toHaveCount(0);
+    await toggle.press("Enter");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(body.getByRole("table")).toBeHidden();
+    await expect(summary).toBeVisible();
     for (const kind of ["synonym", "antonym"]) {
       const section = card.locator(`[data-relation="${kind}"]`).first();
       await compare(section.locator("h3"), exampleSection.locator("h3"), [...typography, "gap", "margin-bottom"]);
@@ -410,5 +423,8 @@ for (const mobile of [false, true]) {
       await compare(item, exampleNode, ["padding-inline-start", "padding-block-start", "border-inline-start-width"]);
       await compare(item.getByText(kind === "synonym" ? "alpha" : "beta"), exampleNode.locator("p").first(), typography);
     }
+    if (mobile) await card.getByRole("button", { name: "Close", exact: true }).click();
+    await tab(page, "Training").press("Enter");
+    await openTrainingExample(page);
   });
 }
