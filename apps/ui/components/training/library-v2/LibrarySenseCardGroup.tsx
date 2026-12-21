@@ -19,6 +19,8 @@ import {ArticleTranslation,ArticleMeaningDetails} from "@/components/practice/ar
 import {ProductionArticleReading} from "@/components/practice/article/ProductionArticleReading";
 import {ArticleWordForms,ArticleSenseRelations} from "@/components/practice/article/ArticleWordDetails";
 import { ArticleLexicalDetails, type ExactLexicalRelationTarget } from "@/components/practice/article/ArticleLexicalDetails";
+import {LibraryWordForms} from "@/components/practice/article/LibraryWordForms";
+import {sharedLibraryForms, type LibraryFormScope} from "@/components/practice/article/libraryFormScope";
 import {commonWordForms,wordFormDetail,lexicalRelationDetail} from "@/components/practice/article/wordDetailsPresentation";
 import reading from "@/components/practice/article/articleContent.module.css";
 import surfaces from "@/components/practice/article/articleSurfaces.module.css";
@@ -158,9 +160,20 @@ export function LibrarySenseCardGroup({
   const [formsOpen,setFormsOpen]=React.useState(false);
   const formsId=React.useId();
 
-  const commonForms=commonWordForms(model.meanings.map(m=>m.wordDetails),model.formPartOfSpeech??" ");
-  const formsKey=JSON.stringify(commonForms);
-  React.useEffect(()=>{setFormsOpen(false);},[model.headword,formsKey]);
+  const details = model.meanings.map(m => m.wordDetails);
+  const commonForms = commonWordForms(details, model.formPartOfSpeech ?? " ");
+  const headword = model.plainHeadword ?? model.headword;
+  const shared = sharedLibraryForms(details, headword, model.senseCount);
+  const formsKey = JSON.stringify([headword, commonForms, shared?.forms, model.meanings.map(m => m.entryId)]);
+  React.useEffect(() => { setFormsOpen(false); }, [formsKey]);
+  function sharedSection(part: "summary" | "body") {
+    if (!shared && !commonForms) return null;
+    const props = {headword, interfaceLanguage, contentLanguage, part, open: formsOpen,
+      onToggle: () => setFormsOpen(v => !v), id: formsId};
+    return <div data-shared-forms={part}><ProductionArticleReading>
+      {shared ? <LibraryWordForms scope={shared} {...props}/> : <ArticleWordForms detail={commonForms} {...props}/>}
+    </ProductionArticleReading></div>;
+  }
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const [scrollEdges, setScrollEdges] = React.useState({
     top: true,
@@ -367,7 +380,7 @@ export function LibrarySenseCardGroup({
             )
           }
         />
-        {commonForms&&<ProductionArticleReading><ArticleWordForms detail={commonForms} headword={model.headword} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} part="summary" open={formsOpen} onToggle={()=>setFormsOpen(v=>!v)} id={formsId}/></ProductionArticleReading>}
+        {sharedSection("summary")}
       </SheetDragRegion>
 
       <div className="relative min-h-0 flex-1">
@@ -379,7 +392,7 @@ export function LibrarySenseCardGroup({
           tabIndex={0}
           className={`${surfaces.readingRegion} h-full overflow-y-auto overscroll-contain px-3 sm:px-5 ${bottomOverlayReserve ? "pb-16" : "pb-4"}`}
         >
-          {commonForms&&<ProductionArticleReading><ArticleWordForms detail={commonForms} headword={model.headword} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} part="body" open={formsOpen} onToggle={()=>setFormsOpen(v=>!v)} id={formsId}/></ProductionArticleReading>}
+          {sharedSection("body")}
           <div className="space-y-3">
             {model.presentations.map((presentation) => {
               if (presentation.kind === "cross-reference") {
@@ -440,6 +453,7 @@ export function LibrarySenseCardGroup({
                   activeTraining={meaning.entryId === activeTrainingEntryId}
                   headwordTrainingBlocked={headwordTrainingBlocked}
                   showSenseForms={!commonForms}
+                  sharedForms={shared}
                   formPartOfSpeech={model.formPartOfSpeech}
                   headword={model.plainHeadword ?? model.headword}
                   contentLanguage={contentLanguage}
@@ -512,6 +526,7 @@ function MeaningCardBody({
   savedReview,
   userId,
   showSenseForms,
+  sharedForms,
   formPartOfSpeech,
   headword,
   groupPartOfSpeech,
@@ -554,6 +569,7 @@ function MeaningCardBody({
   userId?:string;
   headword:string;
   showSenseForms?:boolean;
+  sharedForms?: LibraryFormScope;
   formPartOfSpeech?:string;
   groupPartOfSpeech: string | null;
   state: LibrarySenseCardViewState[string];
@@ -599,6 +615,9 @@ function MeaningCardBody({
   const [formsOpen,setFormsOpen]=React.useState(false);
   const formsId=React.useId();
   const senseForms=wordFormDetail(meaning.wordDetails,formPartOfSpeech??" ");
+  if (senseForms && sharedForms?.forms.plural) {
+    senseForms.forms = senseForms.forms.filter(form => form.label !== "Plural");
+  }
 
   const [progressOpen,setProgressOpen]=React.useState(false);
   const [noteOpen,setNoteOpen]=React.useState(false);
@@ -744,7 +763,7 @@ function MeaningCardBody({
                 <ArticleWordForms detail={senseForms} headword={headword} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} part="summary" open={formsOpen} onToggle={()=>setFormsOpen(v=>!v)} id={formsId}/>
                 <ArticleWordForms detail={senseForms} headword={headword} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} part="body" open={formsOpen} onToggle={()=>setFormsOpen(v=>!v)} id={formsId}/>
               </>}
-              <ArticleLexicalDetails translationVisible={state.translationVisible} translationLanguage={translationLanguage}
+              <ArticleLexicalDetails library sharedForms={sharedForms} translationVisible={state.translationVisible} translationLanguage={translationLanguage}
                 wordDetails={meaning.wordDetails} headword={headword} meaning={meaning.definition?.text} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} onFollowRelation={onFollowLexicalRelation} />
               <ArticleMeaningDetails definition={meaning.definition} details={meaning.details} onEditOwnNote={editOwnNote} noteMaterial={noteOpen ? meaning.noteMaterial?.filter(note=>!note.isOwn) : meaning.noteMaterial} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage} translationVisible={state.translationVisible} translationPending={translationState === "pending"} translationFailed={translationState === "failed"} onRetryTranslation={onRetryTranslation}/>
               {noteOpen && userId && <OwnNoteEditor key={`${userId}:${meaning.entryId}`} userId={userId} entryId={meaning.entryId} locale={interfaceLanguage} onClose={closeOwnNote} onSaved={receipt=>{closeOwnNote();if(onOwnNoteSaved)onOwnNoteSaved(receipt);else void onProgressChanged?.();}}/>}

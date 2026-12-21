@@ -2,7 +2,7 @@
 .forms{color:var(--practice-text-muted);font-size:var(--practice-text-small);margin:5px 0 8px}
 .formToggle{display:flex;align-items:center;gap:12px;max-width:100%;min-height:32px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:4px}
 .formItems{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:20px;row-gap:6px;min-width:0}
-.formItem{display:inline-flex;align-items:baseline;gap:6px;min-width:0}
+.formItem{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:0 6px;min-width:0;overflow-wrap:anywhere}
 .formKind{font-family:var(--practice-font-reading);font-style:italic;font-size:var(--practice-text-body);font-weight:400;color:var(--practice-text-muted);text-transform:lowercase}
 .formLine{font-family:var(--practice-font-reading);font-size:var(--practice-reading-forms);line-height:1.4;color:var(--practice-text-secondary);overflow-wrap:anywhere}
 .formToggle>svg{flex:none;color:var(--practice-text-muted);transition:transform .2s}
@@ -26,3 +26,36 @@
 /* Match the compact UI language labels used by article translations. */
 .languageLabel{display:inline-block;font-family:var(--practice-font-ui);font-size:var(--practice-text-label);font-style:normal;font-weight:600;letter-spacing:.06em;opacity:.65;vertical-align:middle}
 .relationTranslation{overflow-wrap:anywhere}
+
+.usageBlock {
+  color: var(--practice-text-secondary);
+  font-size: var(--practice-reading-body);
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: var(--practice-space-content);
+}
+.usageExamples {
+  border-inline-start: 2px solid var(--practice-border);
+  padding-inline-start: var(--practice-content-inset);
+  display: grid;
+  gap: var(--practice-space-label);
+}
+.lexicalRows {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.lexicalRows th, .lexicalRows td {
+  text-align: start;
+  padding-block: 4px;
+  border-bottom: 1px solid var(--practice-border);
+}
+.lexicalRows th {
+  width: 1%;
+  min-width: min(9rem, 34vw);
+  font-weight: 400;
+  padding-inline-end: var(--practice-content-inset);
+  color: var(--practice-text-muted);
+  font-size: var(--practice-reading-small);
+}

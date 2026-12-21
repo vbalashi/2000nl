@@ -21,9 +21,9 @@
   padding-inline-start: var(--practice-content-inset);
 }
 .table > div {
-  display: grid;
-  grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
-  gap: var(--practice-content-inset);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--practice-content-inset);
   align-items: baseline;
   margin-block: var(--practice-space-label);
 }
@@ -147,4 +147,11 @@
   font-size: var(--practice-reading-small);
   line-height: var(--practice-source-leading);
   color: var(--practice-text-secondary);
+}
+
+.localForms {
+  grid-column: 1 / -1;
+}
+.table > [data-lexical-form="forms"] {
+  display: block;
 }

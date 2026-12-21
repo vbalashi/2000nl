@@ -7,6 +7,7 @@ import {
   type PlatformLexicalRelationV2,
 } from "../../../../../packages/shared/types/platformV2";
 import { SenseCardReveal } from "@/components/training/SenseCardChrome";
+import { UsageExamples } from "./LibraryWordForms";
 import { MorphologyPractice } from "../morphology/MorphologyPractice";
 import { morphologySlotCopyKeys, type MorphologyPracticePrompt } from "@/lib/training/morphologyPractice";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
@@ -63,11 +64,13 @@ function presentation(relation: PlatformLexicalRelationV2, exactDefinition?: str
 
 export function CompactArticle({
   prompts = [],
+  showLocalForms = false,
   lexical,
   onFollow,
   interfaceLanguage,
   contentLanguage,
 }: {
+  showLocalForms?: boolean;
   prompts?: readonly MorphologyPracticePrompt[];
   lexical: PlatformLexicalDetailsV2;
   onFollow?: (target: ExactLexicalRelationTarget) => void;
@@ -118,9 +121,13 @@ export function CompactArticle({
   const practicing = !!contentLanguage && prompts.length > 0 && practiceOpen;
   const single = variants.length === 1 ? variants[0] : undefined;
   const auxiliaryCue = single?.label && single.forms.auxiliary?.length ? single : null;
-  const tableFields = shared.filter(key => !auxiliaryCue || key !== "auxiliary");
+  const inlineFields = showLocalForms && single && !auxiliaryCue && shared.length <= 2
+    && !shared.includes("forms") ? shared : [];
+  const tableFields = shared.filter(key => !inlineFields.includes(key) && (!auxiliaryCue || key !== "auxiliary"));
   const canExpand = !!(tableFields.length || !auxiliaryCue || single?.note || single?.excludedExercises.length);
-  const formTitle = variants.some(v => Object.values(v.forms).some(values => values?.length))
+  const hasDisclosure = variants.length > 1 || tableFields.length > 0 ||
+    !!(single?.label || single?.note || single?.excludedExercises.length || auxiliaryCue);
+  const formTitle = variants.some(v => Object.entries(v.forms).some(([k, values]) => k !== "forms" && !inlineFields.includes(k) && values?.length))
     ? t("variants") : copy.article.usage;
   const alternatives = fields.filter((k) => !shared.includes(k));
   function slotLabel(k: string) {
@@ -143,12 +150,17 @@ export function CompactArticle({
   function rows(keys: string[], forms: Record<string, string[] | undefined>) {
     return keys.length ? (
       <dl className={s.table}>
-        {keys.map((k) => (
+        {keys.map((k) => k === "forms" ? (
+          <div key={k} data-lexical-form={k}>
+            <dt className="sr-only">{copy.article.usage}</dt>
+            <dd><UsageExamples language={contentLanguage} values={forms[k]?.filter(value => value !== lexical.unitHeadword) ?? []}/></dd>
+          </div>
+        ) : (
           <div key={k} data-lexical-form={k}>
             <dt title={slotLabel(k)} lang={isPronoun(k) ? contentLanguage : interfaceLanguage}
               className={isPronoun(k) ? details.formLine : s.slot}>{compactSlotLabel(k)}</dt>
             <dd className={details.formLine} lang={contentLanguage} dir="auto">
-              {forms[k]?.join(" · ")}
+              {forms[k]?.join(", ")}
             </dd>
           </div>
         ))}
@@ -157,9 +169,10 @@ export function CompactArticle({
   }
   return (
     <div className={s.article}>
-      {variants.length > 0 && (
-        <section className={`${reading.contentSection} ${s.forms}`} data-lexical-variants>
-          <h3>
+      {(variants.length > 0 || (contentLanguage && prompts.length > 0)) && (
+        <section className={`${reading.contentSection} ${s.forms}`} data-lexical-variants data-practicing={practicing || undefined}>
+          {!practicing && inlineFields.length > 0 && <div className={s.localForms}>{rows(inlineFields, variants[0].forms)}</div>}
+          {hasDisclosure ? <h3>
             {canExpand ? (
               <button type="button" className={reading.sectionToggle} aria-expanded={formsOpen && !practicing}
                 aria-controls={id + "-forms"} onClick={() => {
@@ -171,7 +184,7 @@ export function CompactArticle({
                 <ChevronDown size={14} aria-hidden />
               </button>
             ) : <><Table2 size={12} aria-hidden /><span>{formTitle}</span></>}
-          </h3>
+          </h3> : <span/>}
           {contentLanguage && prompts.length > 0 && (
             <MorphologyPractice
               prompts={prompts}

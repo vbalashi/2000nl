@@ -128,3 +128,8 @@
   border-color: color-mix(in srgb, var(--practice-border) 55%, var(--practice-canvas));
 }
 .outsideCollection [data-meaning-lead] { color: color-mix(in srgb, var(--practice-text) 70%, var(--practice-text-muted)); }
+
+/* Never leave the shared answer visible during a sense-specific exercise. */
+.group:has([data-expanded="true"] [data-practicing]) [data-shared-forms] {
+  display: none;
+}

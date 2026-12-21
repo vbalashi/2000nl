@@ -381,19 +381,25 @@ for (const mobile of [false, true]) {
     };
     const typography = ["font-family", "font-size", "font-style", "font-weight", "line-height", "color", "letter-spacing"];
     const forms = card.locator("[data-lexical-variants]").first();
-    const heading = forms.getByRole("button", { name: "Forms and variants" });
+    const heading = forms.getByRole("button", { name: "Usage" });
     await compare(heading, exampleSection.locator("h3"), [...typography, "text-transform", "gap"]);
+    const summary = card.locator('[data-shared-forms="summary"]');
+    const body = card.locator('[data-shared-forms="body"]');
+    await expect(summary.locator('[data-lexical-form="present_ik"]')).toContainText("loop");
+    await expect(summary.locator('[data-lexical-form="present_hij"]')).toContainText("loopt");
+    await summary.getByRole("button").click();
+    await expect(body.locator('[data-lexical-form="auxiliary"]')).toHaveText(/hebben/);
+    await expect(forms.locator("[data-lexical-form]")).toHaveCount(0);
+    await heading.click();
     const cue = forms.locator("[data-lexical-condition]").getByText("Use the auxiliary for this sense.");
     await expect(cue).toBeVisible();
-    await expect(forms.locator('[data-lexical-form="auxiliary"]')).toHaveText(/hebben/);
-    await heading.click();
-    for (const key of ["present_ik", "present_hij"]) {
-      const row = forms.locator(`[data-lexical-form="${key}"]`);
-      await compare(row.locator("dt"), row.locator("dd"), typography);
-    }
     await forms.getByRole("button", { name: "Practice forms" }).click();
+    await expect(summary).toBeHidden();
+    await expect(body).toBeHidden();
     await expect(cue).toBeHidden();
     await forms.getByRole("textbox").press("Escape");
+    await expect(summary).toBeVisible();
+    await expect(body.getByRole("table")).toBeVisible();
     await expect(cue).toBeVisible();
     await expect(heading).toHaveAttribute("aria-expanded", "true");
     for (const kind of ["synonym", "antonym"]) {
