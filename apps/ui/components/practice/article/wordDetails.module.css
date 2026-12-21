@@ -100,3 +100,36 @@
 .formPanel .lexicalRows th { min-width: 0; width: 29%; }
 .formPanel td:nth-child(2) { width: 34%; padding-inline-end: var(--practice-space-label); }
 .formPanel .formGloss { margin-block-start: 0; }
+.reviewed {
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1;
+  text-align: start;
+  gap: var(--practice-space-label);
+  font: 400 var(--practice-reading-small)/1.4 var(--practice-font-ui);
+  color: var(--practice-text-muted);
+  overflow-wrap: anywhere;
+}
+.reviewRow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: var(--practice-content-inset);
+  row-gap: 2px;
+}
+.reviewHeading { font-weight: 500; color: var(--practice-text-secondary); }
+.reviewLabel { font-size: var(--practice-reading-small); }
+.reviewRow + .reviewRow {
+  border-top: 1px solid color-mix(in srgb, var(--practice-border) 45%, transparent);
+  padding-block-start: var(--practice-space-label);
+}
+.reviewContext, .reviewPattern { flex-basis: 100%; }
+.reviewPattern, .reviewExample {
+  font: italic 400 var(--practice-text-body)/var(--practice-source-leading) var(--practice-font-reading);
+  color: var(--practice-text-secondary);
+}
+.reviewExample {
+  border-inline-start: 2px solid var(--practice-border);
+  padding-inline-start: var(--practice-content-inset);
+}

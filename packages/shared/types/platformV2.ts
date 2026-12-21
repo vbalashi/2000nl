@@ -429,7 +429,17 @@ export function isPlatformLexicalFormSlot(value: string) {
   return /^[a-z][a-z0-9_]*$/.test(value) && value !== "constructor" && value !== "prototype";
 }
 
+export type PlatformFormDisplayV2 = {
+  language: string;
+  heading?: string;
+  hint?: string;
+  example?: string;
+  exampleTranslation?: string;
+  rows: {form: string; label: string; usage?: string; pattern?: string; translation?: string}[];
+};
+
 export type PlatformLexicalVariantV2 = {
+  formDisplay?: PlatformFormDisplayV2;
   gloss?: {
     targetLanguageCode: string;
     forms: Partial<Record<string, (string | null)[]>>;

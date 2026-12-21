@@ -1,3 +1,4 @@
+import {ReviewedForms} from "./ReviewedForms";
 import React from "react";
 import {SegmentedControl} from "../ui/SegmentedControl";
 import type {PlatformLexicalVariantV2 as Variant} from "../../../../../packages/shared/types/platformV2";
@@ -54,7 +55,16 @@ export function LibraryWordForms({senses, senseId, onSenseChange, translationLan
   };
   const value = (k: keyof typeof morphologySlotCopyKeys) =>
     <FormValues values={forms[k]} slot={k} variants={variants} language={k === "auxiliary" ? undefined : translationLanguage}/>;
-  const hasDetails = more.length > 0 || !!selected;
+  const display = scope.display;
+  const hasDetails = (display ? display.rows.length > 2 : more.length > 0) || !!selected;
+  if (display && (part === "summary" || !selected)) {
+    const line = <ReviewedForms {...{display,variants,part,interfaceLanguage,contentLanguage}}
+      translationLanguage={selected ? undefined : translationLanguage}/>;
+    if (part === "summary") return <WordFormsSummary {...{headword,interfaceLanguage,open,onToggle,id,hasDetails,line}}/>;
+    return hasDetails ? <SenseCardReveal open={open}>
+      <div id={id} inert={!open} aria-hidden={!open} className={s.expandedForms}>{line}</div>
+    </SenseCardReveal> : null;
+  }
   if (usage) {
     if (part === "summary" || !usage.examples.length) return null;
     return <div className={s.expandedForms} data-lexical-form="forms">
@@ -107,7 +117,7 @@ export function LibraryWordForms({senses, senseId, onSenseChange, translationLan
         <table className={s.lexicalRows} id={id+"-rows"} aria-label={title}>
           <tbody>{order.map(k => forms[k]?.map((source,index) =>
             <tr key={k+index} data-lexical-form={k}>
-              <th scope="row">{conjugation && k.startsWith("present_") ? k.slice(8) : label(k)}</th>
+              <th scope="row">{display?.language === interfaceLanguage ? display.rows[index].label : (conjugation && k.startsWith("present_") ? k.slice(8) : label(k))}</th>
               <td className={s.formLine} lang={contentLanguage} dir="auto">{source}</td>
               <td>{k !== "auxiliary" && <FormGloss language={translationLanguage} text={sharedGloss(variants,translationLanguage,k,source)}/>}</td>
             </tr>))}</tbody>

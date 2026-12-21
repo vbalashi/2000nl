@@ -63,6 +63,25 @@ export function projectPlatformLexicalDetails(
   return parseLexicalDetails(sourceLexicalRecord(entry), entry.id, entry.headword, targets);
 }
 
+// Only accept captions for the exact ordered list. Never apply stale metadata
+// by index to a different form or expose editorial provenance.
+function formDisplay(input: unknown, forms?: string[]): PlatformLexicalVariantV2["formDisplay"] {
+  const block = asRecord(input);
+  const language = asString(block.language);
+  if (!language || !forms?.length || !Array.isArray(block.rows) || block.rows.length !== forms.length) return;
+  const rows = [];
+  for (const [index, raw] of block.rows.entries()) {
+    const row = asRecord(raw);
+    const label = asString(row.label);
+    if (!label || row.form !== forms[index]) return;
+    rows.push({form: forms[index], label, usage: asString(row.usage) ?? undefined,
+      pattern: asString(row.pattern) ?? undefined, translation: asString(row.translation) ?? undefined});
+  }
+  return {language, rows, heading: asString(block.heading) ?? undefined,
+    hint: asString(block.hint) ?? undefined, example: asString(block.example) ?? undefined,
+    exampleTranslation: asString(block.example_translation) ?? undefined};
+}
+
 export function parseLexicalDetails(
   lexical: Record<string, unknown>, entryId = "", headword = "",
   targets: ReadonlyMap<string, LexicalTarget> = EMPTY_TARGETS,
@@ -80,7 +99,9 @@ export function parseLexicalDetails(
       return values.length ? [[slot, values] as const] : [];
     }));
     const note = asString(record.note);
+    const display = Object.keys(forms).length === 1 ? formDisplay(record.form_display, forms.forms) : undefined;
     return [{
+      ...(display ? {formDisplay: display} : {}),
       condition,
       label: record.label.trim(),
       forms,

@@ -7,7 +7,7 @@ import {wordFormDetail} from "./wordDetailsPresentation";
 
 type Variant = PlatformLexicalVariantV2;
 type Usage = Pick<Variant, "label" | "note"> & { examples: string[] };
-export type LibraryFormScope = { forms: Variant["forms"]; usage?: Usage };
+export type LibraryFormScope = { forms: Variant["forms"]; display?: Variant["formDisplay"]; usage?: Usage };
 
 const signature = (values?: string[]) =>
   JSON.stringify([...new Set(values?.map(value => value.trim()).filter(Boolean))].sort());
@@ -38,6 +38,13 @@ export function sharedLibraryForms(
     if (variants.every(v => signature(v.forms[key]) === signature(values))) forms[key] = values;
   }
   if (Object.keys(forms).length) return { forms };
+  if (variants.some(v => v.formDisplay)) {
+    if (first.formDisplay && variants.length === details.length &&
+        variants.every(v => JSON.stringify(v.formDisplay) === JSON.stringify(first.formDisplay))) {
+      return {forms: first.forms, display: first.formDisplay};
+    }
+    return;
+  }
   const examples = first.forms.forms;
   if (examples?.length && variants.length === details.length && variants.every(v =>
     Object.keys(v.forms).length === 1 && signature(v.forms.forms) === signature(examples) &&
@@ -51,6 +58,7 @@ export function sharedLibraryForms(
 export function localVariants(variants: Variant[], shared?: LibraryFormScope): Variant[] {
   if (!shared) return variants;
   if (shared.usage) return [];
+  if (shared.display) return variants.map(v => ({...v, formDisplay: undefined, forms: {}}));
   return variants.map(v => ({
     ...v,
     forms: Object.fromEntries(Object.entries(v.forms).filter(([key]) => !Object.hasOwn(shared.forms, key))),

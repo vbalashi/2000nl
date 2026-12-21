@@ -7,6 +7,7 @@ import {
   type PlatformLexicalRelationV2,
 } from "../../../../../packages/shared/types/platformV2";
 import { SenseCardReveal } from "@/components/training/SenseCardChrome";
+import { ReviewedForms } from "./ReviewedForms";
 import { UsageExamples } from "./LibraryWordForms";
 import { MorphologyPractice } from "../morphology/MorphologyPractice";
 import { morphologySlotCopyKeys, type MorphologyPracticePrompt } from "@/lib/training/morphologyPractice";
@@ -124,9 +125,10 @@ export function CompactArticle({
   const practicing = !!contentLanguage && prompts.length > 0 && practiceOpen;
   const single = variants.length === 1 ? variants[0] : undefined;
   const auxiliaryCue = single?.label && single.forms.auxiliary?.length ? single : null;
+  const reviewed = single?.formDisplay;
   const inlineFields = showLocalForms && single && !auxiliaryCue && shared.length <= 2
     && !shared.includes("forms") ? shared : [];
-  const tableFields = shared.filter(key => !inlineFields.includes(key) && (!auxiliaryCue || key !== "auxiliary"));
+  const tableFields = shared.filter(key => !(reviewed && key === "forms") && !inlineFields.includes(key) && (!auxiliaryCue || key !== "auxiliary"));
   const canExpand = !!(tableFields.length || !auxiliaryCue || single?.note || single?.excludedExercises.length);
   // Library already displays shared forms under the headword. An editorial
   // label alone must not create another collapsible section on each sense.
@@ -174,8 +176,11 @@ export function CompactArticle({
   }
   return (
     <div className={s.article}>
-      {(hasDisclosure || inlineFields.length > 0 || (contentLanguage && prompts.length > 0)) && (
+      {(reviewed || hasDisclosure || inlineFields.length > 0 || (contentLanguage && prompts.length > 0)) && (
         <section className={`${reading.contentSection} ${s.forms}`} data-lexical-variants data-practicing={practicing || undefined}>
+          {!practicing && reviewed && <div className={s.localForms}>
+            <ReviewedForms display={reviewed} {...{variants,interfaceLanguage,contentLanguage,translationLanguage}}/>
+          </div>}
           {!practicing && inlineFields.length > 0 && <div className={s.localForms}>{rows(inlineFields, variants[0].forms)}</div>}
           {hasDisclosure ? <h3>
             {canExpand ? (
