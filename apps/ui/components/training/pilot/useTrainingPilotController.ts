@@ -1,3 +1,4 @@
+import type { EmptyTrainingPlan } from "@/lib/training/emptyTrainingPlan";
 import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import { selectionDraft } from "@/lib/training/setups/selectionDraft";
 
@@ -99,9 +100,10 @@ type CommitPilotDraftParams = {
   }) => Promise<LoadNextTrainingTurnResult>;
   startIdiomSession?: (
     input: StartPlatformV2IdiomTrainingSessionInput,
-  ) => Promise<PlatformIdiomExerciseSessionV2>;
+  ) => Promise<PlatformIdiomExerciseSessionV2 | EmptyTrainingPlan>;
   startTranslationSession?: typeof startPlatformV2TranslationTrainingSession;
   reportError: (error: string | null) => void;
+  reportCardError?: (error: string) => void;
   onPlanReady?: (plan: TrainingSessionPlan) => void;
   onStarting?:()=>void;
   onEmptyPlan?: (draft:TrainingSetupDraft,options?:TrainingStartOptions)=>void;
@@ -152,6 +154,7 @@ export function useCommitTrainingPilotDraft({
   startIdiomSession,
   startTranslationSession,
   reportError,
+  reportCardError,
   onPlanReady,
   onSessionReady,
   onEmptyPlan,
@@ -312,7 +315,7 @@ export function useCommitTrainingPilotDraft({
             };
           }
           const { requestId, expectedRunGeneration } = startRequestRef.current;
-          const sendStart = (signal?: AbortSignal): Promise<TrainingPilotSession | null> => {
+          const sendStart = (signal?: AbortSignal): Promise<TrainingPilotSession | EmptyTrainingPlan | null> => {
             const exerciseScope: Omit<StartPlatformV2IdiomTrainingSessionInput, "direction" | "sessionSize"> = {
               userId, requestId, expectedRunGeneration, listId: scope.listId, listType: scope.listType ?? "curated",
               cardFilter: draft.cardFilter, trainingFilter: focusFilter, newReviewRatio: draft.newReviewRatio,
@@ -382,7 +385,7 @@ export function useCommitTrainingPilotDraft({
         return false;
       }
       startRequestRef.current = null;
-      if(session.plannedTotal===0){reportError(null);finishStart("empty-plan");onEmptyPlan?.(draft,options);return false;}
+      if(session.runStatus==="empty" || session.plannedTotal===0){reportError(null);finishStart("empty-plan");onEmptyPlan?.(draft,options);return false;}
       onSessionReady?.(session, {
         resumeTopicFromSessionId: options?.resumeTopicFromSessionId,
         trainingId: options?.trainingId,
@@ -419,7 +422,7 @@ export function useCommitTrainingPilotDraft({
         if(operation.isCurrent())loadStats(scope);
       }
       if(!operation.isCurrent())return false;
-      if (isTrainingLoadFailure(loadResult)) reportError(loadResult === "card-lookup-error" ? "platform_v2_lookup_failed" : "training_load_failed");
+      if (isTrainingLoadFailure(loadResult)) (reportCardError ?? reportError)(loadResult === "card-lookup-error" ? "platform_v2_lookup_failed" : "training_load_failed");
       if (loadResult !== "loaded") finishStart(loadResult);
       return loadResult === "loaded";
     },
@@ -436,6 +439,7 @@ export function useCommitTrainingPilotDraft({
       onEmptyPlan,
       onStarting,
       reportError,
+      reportCardError,
       resetQueue,
       resolveList,
       ensureFreshCatalogForStart,

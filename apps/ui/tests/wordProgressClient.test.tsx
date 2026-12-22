@@ -18,7 +18,7 @@ const options = () => ({
   enabled: true, owner: "first", language: "nl", destination: "statistics" as const,
   progress: { view: "words" as const, goal: goal.key, topic: topic.id }, onNavigate: vi.fn(),
   sessionId: "session", sessionDraft:topicDraft(topic), sessionName:topic.title, lists: [{value: "user:list", label: "Lijst"}],
-  inSession: false, finished: false, paused: undefined, blocked: false,
+  inSession: false, finished: false, blocked: false,
   launch: vi.fn(async () => "started" as const), exit: vi.fn(),
 });
 
@@ -137,11 +137,10 @@ test("reloading a paused session shows started meanings for the selected topic a
     status:"ready", value:path.includes("view=coverage") ? {id:topic.id, started:3, total:4, known:1} : page,
     refreshing:false, refreshFailed:false,
   }));
-  const resumeAction = vi.fn().mockResolvedValue(true);
-  const resume = renderHook(() => useWordProgress({...props, resume:resumeAction, paused:{name:"Other",completed:1,total:2}}));
-  await act(async () => { await resume.result.current.map!.onResume!(); });
-  expect(resumeAction).toHaveBeenCalledOnce();
-  resume.unmount();
+  const browsing = renderHook(() => useWordProgress(props));
+  expect(props.launch).toHaveBeenCalledOnce();
+  expect(readRun("2000nl:words:first:nl:run", "session")?.target).toEqual({goal:goal.key,topic:topic.id});
+  browsing.unmount();
   const finished = renderHook(() => useWordProgress({...props,destination:"training",inSession:true,finished:true}));
   render(<TrainingCompletion completedCount={5} interfaceLanguage="ru" wordResult={finished.result.current.result}
     onExit={finished.result.current.returnToTopic} returnLabel={finished.result.current.returnLabel}/>);
@@ -200,7 +199,10 @@ test("late launch does not replace newer navigation", async () => {
 
 test("starting a different topic records its own return target when replacing a paused run", async () => {
   const props = options();
-  const hook = renderHook(() => useWordProgress({...props, paused:{name:"Old",completed:2,total:10}}));
+  writeRun("2000nl:words:first:nl:run", {id:props.sessionId, target:{goal:goal.key, topic:topic.id}});
+  const hook = renderHook(() => useWordProgress(props));
+  expect(hook.result.current.fromTopic).toBe(true);
+  expect(props.launch).not.toHaveBeenCalled();
   const next = {...page, topic:{...topic, id:"new", title:"New"}};
   props.launch.mockImplementationOnce(async () => { hook.result.current.onStart("new-session"); return "started"; });
   await act(async () => { await hook.result.current.map!.onLaunch(next); });

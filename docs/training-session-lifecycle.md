@@ -279,3 +279,23 @@ abort and fence old audio completions, even if the transport ignores cancellatio
 interaction preferences and leaving scrollable reading areas to native scrolling.
 Family-specific payloads, audio targets, learning actions and card layouts remain
 with their existing adapters and renderers.
+
+
+## Switching training sessions
+
+Selecting a saved training changes the displayed recipe and its availability.
+Saving a Pick opens that recipe. Neither action starts a session. Selecting the
+current unfinished training again exposes Continue. Start and direct Train
+actions in Library and Progress request the new session without confirmation.
+The grade delivery barrier and session authority checks still apply.
+
+An accepted nonempty start replaces the old queue. Already recorded answers
+stay in the learner’s history. A failed start transaction rolls back. A start
+that finds no cards returns `{"runStatus":"empty","plannedTotal":0}` with no
+session identifier. The provisional claim, queue and generation changes roll
+back together. Only the idempotency receipt is retained. A replay of this
+request returns the same empty outcome, while a fresh start can plan again.
+
+A missing response can occur after commit. Retry with the same request ID to
+resolve the outcome. Once a nonempty start has committed, a failure to load
+its first card is a presentation error. Retry that card in the new session.

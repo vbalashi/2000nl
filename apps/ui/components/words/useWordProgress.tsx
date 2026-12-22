@@ -26,10 +26,8 @@ type Options = {
   lists: {value:string; label:string; disabled?:boolean}[];
   inSession: boolean;
   finished: boolean;
-  paused: MapControl["paused"];
   blocked: boolean;
   launch: (topic: WordTopic) => ReturnType<MapControl["onLaunch"]>;
-  resume?: () => Promise<boolean | void> | void;
   canLaunch?: (topic: WordTopic) => boolean;
   exit: () => void;
   onFindWords?: () => void;
@@ -37,7 +35,7 @@ type Options = {
 
 export function useWordProgress(options: Options) {
   const wordsCopy = useWordMapCopy();
-  const {owner, language, destination, enabled, progress, onNavigate, paused, sessionId, inSession, finished} = options;
+  const {owner, language, destination, enabled, progress, onNavigate, sessionId, inSession, finished} = options;
   const scope = "2000nl:words:" + owner + ":" + language;
   const [choice, setChoice] = useState<{scope:string; key:string}>();
   const goal = choice?.scope === scope ? choice.key : readPreference(scope + ":goal") ?? "uA2";
@@ -93,14 +91,7 @@ export function useWordProgress(options: Options) {
     finally { requested.current = undefined; }
   }
   const map: MapControl | undefined = enabled ? {
-    location: progress, goal, navigate, confirmGoal, saveGoal, paused, blocked:options.blocked, canLaunch:options.canLaunch, onFindWords:options.onFindWords,
-    async onResume() {
-      if (options.blocked || !options.resume) return false;
-      const resumed = await options.resume();
-      const now = current.current;
-      if (resumed !== false && now.scope === scope && now.destination === destination && now.progress === progress) onNavigate("training");
-      return resumed !== false;
-    },
+    location: progress, goal, navigate, confirmGoal, saveGoal, blocked:options.blocked, canLaunch:options.canLaunch, onFindWords:options.onFindWords,
     async onLaunch(page) {
       if (!page.topic || requested.current || options.blocked) return "failed";
       const topic = page.topic;

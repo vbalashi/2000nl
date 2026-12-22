@@ -246,7 +246,7 @@ function LevelGroup({ copy, level, expanded, onToggle, children }: { copy: Copy;
   </div>;
 }
 
-function TopicAction({ paused, launching, launchError, onLaunch, onFindWords, notice, disabled, onTopic, page: { topic, goal, topics } }: WordMapProps) {
+function TopicAction({ launching, launchError, onLaunch, onFindWords, notice, disabled, onTopic, page: { topic, goal, topics } }: WordMapProps) {
   const copy = useWordMapCopy();
   if (!topic) return null;
   const catalog = copy.catalog;
@@ -255,7 +255,6 @@ function TopicAction({ paused, launching, launchError, onLaunch, onFindWords, no
   const label = launching ? setup.starting : topic.known === topic.total ? catalog.common.retry : topic.personal ? copy.launchPersonal : copy.launch;
   return (
     <div className={s.actions}>
-      {paused && <p>{copy.paused(paused.name)}<br/>{copy.done} {paused.total === null ? paused.completed : copy.count(paused.completed, paused.total)}</p>}
       {!notice && launchError && <p role="alert">{launchError}</p>}
       {notice ? <>
         <p role="status">{notice}</p>
@@ -265,7 +264,6 @@ function TopicAction({ paused, launching, launchError, onLaunch, onFindWords, no
       </> : <button type="button" className={s.launch} aria-busy={launching} disabled={disabled} onClick={onLaunch}>
         <Play size={16} fill="currentColor" aria-hidden />{label}
       </button>}
-      {!paused && !notice && <p>{copy.short}</p>}
     </div>
   );
 }

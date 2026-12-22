@@ -118,7 +118,9 @@ counter also offers Set up training, which opens the editor and can handle
 a different Library language. Both use the applied source, vocabulary and
 query across pages. Checked articles narrow the scope. Selecting all articles
 and then unchecking individual rows excludes those articles from practice.
-Replacing a paused session requires an explicit choice.
+Opening a setup or saving a Pick leaves the current session available to
+continue. Train requests a new session immediately. A failed or empty start
+leaves the previous queue intact.
 
 For Dutch games, Game opens the exercise picker for the checked articles or
 the full current Library filter. A single authenticated request to

@@ -126,7 +126,7 @@ describe("idiom action transport", () => {
       newReviewRatio: 3,
     });
 
-    expect(session.sessionId).toBe("session-1");
+    expect(session).toMatchObject({sessionId:"session-1",runStatus:"active"});
     expect(supabase.rpc).toHaveBeenCalledWith(
       "start_platform_v2_idiom_training_session",
       {

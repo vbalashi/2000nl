@@ -60,59 +60,41 @@ it("allows authoritative start while counts load and keeps a late failure out of
   expect(button("Тренироваться по теме")).toBeEnabled();
 });
 
-it("offers the same switch for different or identical topics, including cancel and resume", async () => {
+it("starts the chosen topic directly on the first click and never from browsing", async () => {
   const props = control();
-  props.onResume = vi.fn().mockResolvedValue(true);
   props.onLaunch = vi.fn().mockResolvedValue("started");
-  const paused = {sessionId:"old", name:"Thuis", completed:2, total:10};
-  const view = render(map({...props, paused}));
-  fireEvent.click(button("Тренироваться по теме"));
-  expect(screen.getByText(/Новое занятие заменит текущее/)).toBeVisible();
-  expect(button("Начать «Werk»")).toBeEnabled();
-  fireEvent.click(button("Отмена"));
-  expect(props.onResume).not.toHaveBeenCalled();
+  render(map(props));
   expect(props.onLaunch).not.toHaveBeenCalled();
-  fireEvent.click(button("Тренироваться по теме"));
-  await act(async () => { fireEvent.click(button("Продолжить тренировку")); });
-  expect(props.onResume).toHaveBeenCalledOnce();
-  expect(props.onLaunch).not.toHaveBeenCalled();
-  view.rerender(map({...props, paused:{...paused, name:"Werk"}}));
-  fireEvent.click(button("Тренироваться по теме"));
-  await act(async () => { fireEvent.click(button("Начать «Werk»")); });
+  expect(screen.queryByText(/На паузе|До 5 карточек/)).toBeNull();
+  await act(async () => { fireEvent.click(button("Тренироваться по теме")); });
   expect(props.onLaunch).toHaveBeenCalledExactlyOnceWith(page);
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("keeps continuation available when the chosen topic has no cards", () => {
+it("does not offer a start or continuation when no cards are available", () => {
   const props = control();
-  props.onResume = vi.fn().mockResolvedValue(true);
   vi.mocked(useTrainingAvailability).mockReturnValue({status:"ready", value:{newCards:0,dueToday:0,totalReviews:0,studyDay:"2026-01-01",timezone:"UTC",asOf:"2026-01-01T00:00:00Z"}, refreshing:false, refreshFailed:false, reload:vi.fn()} as ReturnType<typeof useTrainingAvailability>);
-  render(map({...props, paused:{sessionId:"old", name:"Thuis", completed:2, total:10}}));
-  fireEvent.click(button("Тренироваться по теме"));
-  expect(button("Начать «Werk»")).toBeDisabled();
-  expect(button("Продолжить тренировку")).toBeEnabled();
-});
-
-it("disables a missing source while retaining resume and cancel", () => {
-  const props = control();
-  props.onResume = vi.fn().mockResolvedValue(true);
-  render(map({...props, canLaunch:() => false, paused:{sessionId:"old", name:"Thuis", completed:2, total:10}}));
-  fireEvent.click(button("Тренироваться по теме"));
-  expect(button("Начать «Werk»")).toBeDisabled();
-  expect(screen.getByText("Источник недоступен")).toBeVisible();
-  expect(button("Продолжить тренировку")).toBeEnabled();
-  fireEvent.click(button("Отмена"));
+  render(map(props));
+  expect(screen.getByText("Сейчас нет карточек для тренировки.")).toBeVisible();
+  expect(screen.queryByRole("button",{name:/Тренироваться|Продолжить/})).toBeNull();
   expect(props.onLaunch).not.toHaveBeenCalled();
 });
 
-it("retries paused card preparation without starting a replacement", async () => {
+it("does not offer launch for a missing source", () => {
   const props = control();
-  props.onResume = vi.fn().mockResolvedValue(true);
-  const retryCard = vi.fn();
-  render(map({...props, paused:{sessionId:"old", name:"Werk", completed:0, total:5, canContinue:false, retryCard}}));
+  render(map({...props, canLaunch:() => false}));
+  expect(screen.getByText("Источник недоступен")).toBeVisible();
+  expect(screen.queryByRole("button",{name:/Тренироваться|Продолжить/})).toBeNull();
+  expect(props.onLaunch).not.toHaveBeenCalled();
+});
+
+it("does not queue a start through a navigation guard", () => {
+  const props = control();
+  const view = render(map({...props, blocked:true}));
+  expect(button("Тренироваться по теме")).toBeDisabled();
   fireEvent.click(button("Тренироваться по теме"));
-  await act(async () => { fireEvent.click(button("Повторить подготовку карточки")); });
-  expect(retryCard).toHaveBeenCalledOnce();
-  expect(props.onResume).not.toHaveBeenCalled();
+  view.rerender(map(props));
+  expect(button("Тренироваться по теме")).toBeEnabled();
   expect(props.onLaunch).not.toHaveBeenCalled();
 });
 
@@ -168,7 +150,7 @@ function GoalFlow({ initial = knm.key }: { initial?: string }) {
       if (location) setProgress(location);
       setDestination(next);
     },
-    inSession:false, finished:false, paused:undefined, blocked:false, launch:async () => "failed", exit() {},
+    inSession:false, finished:false, blocked:false, launch:async () => "failed", exit() {},
   });
   return <>
     <button onClick={() => words.navigate("training")}>Тренировка</button>

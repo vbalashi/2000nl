@@ -224,6 +224,10 @@ test.each([
   ["training_session_start_timeout", "The selected training did not start because the server took too long."],
   ["training_grade_delivery_pending", "Your previous rating is still being saved."],
   ["training_scope_update_failed", "The selected training could not be started."],
+  ["training_idiom_start_failed", "The selected training could not be started."],
+  ["training_sentences_start_failed", "The selected training could not be started."],
+  ["training_material_unavailable", "Selected material is unavailable."],
+  ["training_no_matching_cards", "No cards match this training."],
 ])("a failed selected setup shows %s and retries the same draft", async (startError, message) => {
   const selectedDraft: TrainingSetupDraft = { ...initialDraft, cardFilter: "review", newReviewRatio: 4 };
   const onStart = vi.fn().mockResolvedValue(false);
@@ -290,7 +294,7 @@ test("a failed Translation start keeps the paused Idioms session and retries the
   fireEvent.click(screen.getByRole("button", { name: /^Exercises / }));
   fireEvent.click(screen.getByRole("button", { name: "Translation" }));
   fireEvent.click(screen.getByRole("button", { name: "Start training" }));
-  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Start / }));
+  expect(screen.queryByRole("dialog")).toBeNull();
   await screen.findByRole("button", { name: "Create training" });
   expect(onStart).toHaveBeenCalledOnce();
   view.rerender(<TrainingTodaySetup {...props} startError="training_session_start_timeout" />);
@@ -1039,19 +1043,14 @@ test.each([0, 2])("Free explains skipped collection material before Start (%i av
   }
 });
 
-test("the builder preserves the paused queue until replacement is confirmed", async () => {
+test("the builder starts directly when an existing run is paused", async () => {
   const onStart = vi.fn();
   render(<TrainingTodaySetup {...baseProps} userId="paused-builder-replacement" trainingLanguageCode="nl"
     hasOwnedSession ownedSession={{id:"paused-session",completed:3,total:10}}
     activeSessionLabel="Paused recipe" onStart={onStart}/>);
   fireEvent.click(await screen.findByRole("button",{name:"Create training"}));
   await calculateAndStart();
-  const dialog = screen.getByRole("dialog",{name:"“Paused recipe” is paused"});
-  expect(onStart).not.toHaveBeenCalled();
-  fireEvent.click(within(dialog).getByRole("button",{name:"Cancel"}));
-  expect(onStart).not.toHaveBeenCalled();
-  await calculateAndStart();
-  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:/^Start /}));
+  expect(screen.queryByRole("dialog")).toBeNull();
   await waitFor(() => expect(onStart).toHaveBeenCalledOnce());
 });
 
@@ -1136,4 +1135,110 @@ test("a new account retains the explicit ten-card starter and creates a fresh tr
   await calculateAndStart();
   expect(onStart).toHaveBeenLastCalledWith(expect.objectContaining({sessionSize:15}));
   expect(accounts.get(userId)?.document.trainings[0].draft.sessionSize).toBe(10);
+});
+
+test.each(["saved","quick","deleted"])("switching away from a %s run and back only changes the overview", async kind => {
+ const owner = "overview-switch-" + kind;
+ const current = {id:"old",name:"Daily Dutch",draft:{...initialDraft,sessionSize:10}};
+ const next = {id:"pick",name:"Transport",draft:{...initialDraft,listValue:"curated:mixed",sessionSize:5}};
+ seedAccount(owner,kind === "saved" ? [current,next] : [next]);
+ const onStart=vi.fn(), onContinue=vi.fn(), onLoadTraining=vi.fn(), onTrainingLanguageChange=vi.fn();
+ const props={...baseProps,userId:owner,trainingLanguageCode:"nl",hasOwnedSession:true,
+   lists:[...baseProps.lists,{value:next.draft.listValue,label:"Transport"}],onBrowseEditorial:vi.fn(),
+   ownedSession:{id:"run",trainingId:kind==="quick"?undefined:current.id,completed:3,total:10,draft:current.draft},
+   activeSessionLabel:current.name,onStart,onContinue,onLoadTraining,onTrainingLanguageChange};
+ const view=render(<TrainingTodaySetup {...props}/>);
+ await screen.findByRole("heading",{level:2,name:current.name});
+ fireEvent.click(screen.getByRole("button",{name:next.name}));
+ expect(screen.getByRole("heading",{level:2,name:next.name})).toBeVisible();
+ expect(screen.getByText("5 cards")).toBeVisible();
+ expect(screen.queryByRole("progressbar")).toBeNull();
+ expect(screen.queryByRole("button",{name:/Continue training/})).toBeNull();
+ expect(screen.queryByRole("dialog")).toBeNull();
+ expect(availabilityRequests.mock.lastCall?.[0]).toMatchObject({enabled:true,recipe:{draft:next.draft}});
+ // The Training tab stays mounted while a different destination is visible.
+ view.rerender(<TrainingTodaySetup {...props} pauseOverviewReads/>);
+ view.rerender(<TrainingTodaySetup {...props}/>);
+ expect(screen.getByRole("heading",{level:2,name:next.name})).toBeVisible();
+ fireEvent.click(screen.getByRole("button",{name:current.name}));
+ expect(screen.getByRole("heading",{level:2,name:current.name})).toBeVisible();
+ expect(screen.getByText("7 cards left")).toBeVisible();
+ expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow","3");
+ expect(onContinue).not.toHaveBeenCalled();
+ expect(onStart).not.toHaveBeenCalled();
+ expect(onLoadTraining).not.toHaveBeenCalled();
+ expect(onTrainingLanguageChange).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole("button",{name:"Continue training"}));
+ expect(onContinue).toHaveBeenCalledOnce();
+});
+
+test("Save to Training previews a Pick during a quick run and respects the pending grade guard",async()=>{
+ const owner="pick-handoff-quick";
+ const pick={id:"travel",name:"Transport",draft:{...initialDraft,sessionSize:5}};
+ seedAccount(owner,[pick]);
+ const onStart=vi.fn(),onContinue=vi.fn(),onLoadTraining=vi.fn(),onSavedPickConsumed=vi.fn();
+ const props={...baseProps,userId:owner,trainingLanguageCode:"nl",hasOwnedSession:true,onBrowseEditorial:vi.fn(),
+   ownedSession:{id:"quick",completed:3,total:15,draft:initialDraft},activeSessionLabel:"Quick run",
+   onStart,onContinue,onLoadTraining,onSavedPickConsumed};
+ const view=render(<TrainingTodaySetup {...props}/>);
+ await screen.findByText("12 cards left");
+ view.rerender(<TrainingTodaySetup {...props} savedPickIntent={{userId:owner,trainingId:pick.id}} startBlocked/>);
+ expect(onSavedPickConsumed).toHaveBeenCalledOnce();
+ expect(screen.getByRole("heading",{level:2,name:pick.name})).toBeVisible();
+ expect(screen.getByRole("button",{name:"Start training"})).toBeDisabled();
+ expect(screen.getByRole("button",{name:"Quick run"})).toBeVisible();
+ expect(onStart).not.toHaveBeenCalled();
+ view.rerender(<TrainingTodaySetup {...props}/>);
+ fireEvent.click(screen.getByRole("button",{name:"Quick run"}));
+ expect(screen.getByText("12 cards left")).toBeVisible();
+ fireEvent.click(screen.getByRole("button",{name:pick.name}));
+ await calculateAndStart();
+ await waitFor(()=>expect(onStart).toHaveBeenCalledExactlyOnceWith(pick.draft,pick.name,{trainingId:pick.id}));
+ expect(screen.queryByRole("dialog")).toBeNull();
+ expect(onLoadTraining).not.toHaveBeenCalled();
+ expect(onContinue).not.toHaveBeenCalled();
+});
+
+test.each(["ready","error"] as const)("previewing another language waits for Start and catalog (%s)",async catalogStatus=>{
+ const catalog=await import("@/components/training/pilot/useTrainingEditorMaterial");
+ const foreignLists=[{value:"curated:english",label:"English"}];
+ const localCatalog=vi.spyOn(catalog,"useTrainingEditorMaterial").mockReturnValue({
+   lists:foreignLists,dictionaries:[],status:"ready",reload:vi.fn(),
+ });
+ try {
+  const owner="preview-other-language";
+  const old={id:"old",name:"Daily Dutch",languageCode:"nl",draft:initialDraft};
+  const next={id:"new",name:"Daily English",languageCode:"en",draft:{...initialDraft,listValue:"curated:english",sessionSize:5}};
+  accounts.set(owner,{revision:1,document:{schemaVersion:1,mainTrainingId:old.id,trainings:[old,next]}});
+  const onTrainingLanguageChange=vi.fn(), onStart=vi.fn(), onLoadTraining=vi.fn();
+  const props={...baseProps,userId:owner,trainingLanguageCode:"nl",chosenTrainingLanguage:"nl",hasOwnedSession:true,
+    onBrowseEditorial:vi.fn(),trainingLanguageOptions:[{value:"nl",label:"Dutch"},{value:"en",label:"English"}],
+    ownedSession:{id:"run",languageCode:"nl",trainingId:old.id,completed:3,total:10,draft:old.draft},
+    onTrainingLanguageChange,onStart,onLoadTraining};
+  const view=render(<TrainingTodaySetup {...props}/>);
+  fireEvent.click(await screen.findByRole("button",{name:next.name}));
+  expect(screen.getByText("5 cards")).toBeVisible();
+  expect(availabilityRequests.mock.lastCall?.[0]).toMatchObject({enabled:true,recipe:{languageCode:"en",draft:next.draft}});
+  fireEvent.click(screen.getByRole("button",{name:old.name}));
+  expect(screen.getByText("7 cards left")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:next.name}));
+  expect(onTrainingLanguageChange).not.toHaveBeenCalled();
+  expect(onLoadTraining).not.toHaveBeenCalled();
+  await calculateAndStart();
+  await waitFor(()=>expect(onTrainingLanguageChange).toHaveBeenCalledExactlyOnceWith("en"));
+  expect(onStart).not.toHaveBeenCalled();
+  expect(screen.getByRole("button",{name:old.name})).toBeDisabled();
+  if (catalogStatus==="error") {
+    view.rerender(<TrainingTodaySetup {...props} trainingLanguageCode="en" status="error" startBlocked/>);
+    expect(screen.getByRole("button",{name:old.name})).toBeEnabled();
+    fireEvent.click(screen.getByRole("button",{name:old.name}));
+    view.rerender(<TrainingTodaySetup {...props} trainingLanguageCode="en" lists={foreignLists}/>);
+    expect(screen.getByText("7 cards left")).toBeVisible();
+    expect(screen.getByRole("button",{name:"Continue training"})).toBeEnabled();
+    expect(onStart).not.toHaveBeenCalled();
+    return;
+  }
+  view.rerender(<TrainingTodaySetup {...props} trainingLanguageCode="en" lists={foreignLists}/>);
+  await waitFor(()=>expect(onStart).toHaveBeenCalledExactlyOnceWith(next.draft,next.name,{trainingId:next.id}));
+ } finally { localCatalog.mockRestore(); }
 });

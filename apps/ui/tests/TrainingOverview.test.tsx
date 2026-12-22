@@ -412,55 +412,37 @@ test('renamed variants show only name, progress and colour on the cover while sa
  expect(screen.getByText("НТ")).toHaveAttribute("aria-hidden","true");
 });
 
-test('choosing a different saved training while paused leaves the current queue intact until an explicit start',()=>{
- vi.spyOn(HTMLDialogElement.prototype,"showModal").mockImplementation(function(this:HTMLDialogElement){this.open=true;});
- vi.spyOn(HTMLDialogElement.prototype,"close").mockImplementation(function(this:HTMLDialogElement){this.open=false;});
- try{
-  const onSelect=vi.fn(),onLaunch=vi.fn(),onResume=vi.fn(),onEdit=vi.fn();
-  render(<TrainingOverview interfaceLanguage="ru" compactRows
-    state={{status:"ready",mainId:"a",trainings:items,resume:{sessionId:"session-a",trainingId:"a",completed:3,total:10}}}
-    onSelect={onSelect} onLaunch={onLaunch} onResume={onResume} onEdit={onEdit} onCreate={vi.fn()} onRetry={vi.fn()}/>);
-  const other=screen.getByRole("button",{name:"Idioms"});
-  fireEvent.click(other);
-  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:"Изменить «Idioms»"}));
-  expect(onEdit).toHaveBeenCalledWith("b");
-  expect(screen.queryByRole("dialog")).toBeNull();
-  fireEvent.click(other);
-  const prompt=screen.getByRole("dialog",{name:"На паузе «Words»"});
-  expect(prompt).toHaveTextContent("Пройдено 3 карточки из 10");
-  fireEvent.click(within(prompt).getByRole("button",{name:"Отмена"}));
-  expect(onSelect).not.toHaveBeenCalled();expect(onLaunch).not.toHaveBeenCalled();expect(onResume).not.toHaveBeenCalled();
-  fireEvent.click(other);
-  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:"Продолжить тренировку"}));
-  expect(onResume).toHaveBeenCalledWith("session-a");expect(onLaunch).not.toHaveBeenCalled();
-  fireEvent.click(other);
-  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:"Начать «Idioms»"}));
-  expect(onSelect).not.toHaveBeenCalled();expect(onLaunch).toHaveBeenCalledWith("b");
- }finally{cleanup();vi.restoreAllMocks();}
+test("selecting a different row does not start, resume or ask for confirmation",()=>{
+ const onSelect=vi.fn(),onLaunch=vi.fn(),onResume=vi.fn(),onEdit=vi.fn();
+ render(<TrainingOverview interfaceLanguage="ru" compactRows
+   state={{status:"ready",mainId:"a",trainings:items,resume:{sessionId:"session-a",trainingId:"a",completed:3,total:10}}}
+   onSelect={onSelect} onLaunch={onLaunch} onResume={onResume} onEdit={onEdit} onCreate={vi.fn()} onRetry={vi.fn()}/>);
+ const other=screen.getByRole("button",{name:"Idioms"});
+ expect(other).not.toHaveAttribute("aria-haspopup");
+ fireEvent.click(other);
+ expect(onSelect).toHaveBeenCalledExactlyOnceWith("b");
+ expect(screen.queryByRole("dialog")).toBeNull();
+ expect(onLaunch).not.toHaveBeenCalled();
+ expect(onResume).not.toHaveBeenCalled();
+ expect(onEdit).not.toHaveBeenCalled();
 });
 
-test.each([false,true])("the saved Pick requires confirmation before replacing a different run, early review %s", early => {
- vi.spyOn(HTMLDialogElement.prototype,"showModal").mockImplementation(function(this:HTMLDialogElement){this.open=true;});
- vi.spyOn(HTMLDialogElement.prototype,"close").mockImplementation(function(this:HTMLDialogElement){this.open=false;});
- try {
-  const onLaunch=vi.fn(), onEarlyReview=vi.fn(), onResume=vi.fn();
-  render(<TrainingOverview interfaceLanguage="en" compactRows
-    state={{status:"ready",mainId:"b",preferSelected:true,trainings:items,
-      resume:{sessionId:"session-a",trainingId:"a",completed:3,total:10,training:items[0]},
-      availability:{trainingId:"b",status:"ready",dueToday:early?0:3,totalReviews:5,stillNew:0}}}
-    onLaunch={onLaunch} onEarlyReview={onEarlyReview} onResume={onResume} onEdit={vi.fn()} onCreate={vi.fn()} onRetry={vi.fn()}/>);
-  const hero=within(screen.getByRole("region",{name:"Main training"}));
-  expect(hero.getByRole("heading",{name:"Idioms"})).toBeVisible();
-  expect(hero.getByRole("button",{name:/Continue training.*Words/})).toBeEnabled();
-  fireEvent.click(hero.getByRole("button",{name:early?"Review ahead":"Start training"}));
-  expect(onLaunch).not.toHaveBeenCalled();
-  expect(onEarlyReview).not.toHaveBeenCalled();
-  const dialog=within(screen.getByRole("dialog",{name:"“Words” is paused"}));
-  fireEvent.click(dialog.getByRole("button",{name:"Start Idioms"}));
-  expect(early?onEarlyReview:onLaunch).toHaveBeenCalledExactlyOnceWith("b");
-  expect(early?onLaunch:onEarlyReview).not.toHaveBeenCalled();
-  expect(onResume).not.toHaveBeenCalled();
- } finally { cleanup();vi.restoreAllMocks(); }
+test.each([false,true])("the selected Pick starts directly while the old session stays in the list, early review %s", early => {
+ const onLaunch=vi.fn(), onEarlyReview=vi.fn(), onResume=vi.fn();
+ render(<TrainingOverview interfaceLanguage="en" compactRows
+   state={{status:"ready",mainId:"b",preferSelected:true,trainings:items,
+     resume:{sessionId:"session-a",trainingId:"a",completed:3,total:10,training:items[0]},
+     availability:{trainingId:"b",status:"ready",dueToday:early?0:3,totalReviews:5,stillNew:0}}}
+   onLaunch={onLaunch} onEarlyReview={onEarlyReview} onResume={onResume} onEdit={vi.fn()} onCreate={vi.fn()} onRetry={vi.fn()}/>);
+ const hero=within(screen.getByRole("region",{name:"Main training"}));
+ expect(hero.getByRole("heading",{name:"Idioms"})).toBeVisible();
+ expect(hero.queryByText(/Words|Continue training/)).toBeNull();
+ expect(screen.getByRole("button",{name:"Words"})).toBeVisible();
+ fireEvent.click(hero.getByRole("button",{name:early?"Review ahead":"Start training"}));
+ expect(screen.queryByRole("dialog")).toBeNull();
+ expect(early?onEarlyReview:onLaunch).toHaveBeenCalledExactlyOnceWith("b");
+ expect(early?onLaunch:onEarlyReview).not.toHaveBeenCalled();
+ expect(onResume).not.toHaveBeenCalled();
 });
 
 test('a personal plan with no matching cards offers the library and editor without inferring an empty collection',()=>{

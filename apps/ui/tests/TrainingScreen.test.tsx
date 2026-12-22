@@ -1965,10 +1965,7 @@ test("a changed setup scope starts only the committed session stats read", async
     restoreDefaultListScope();
   }
 });
-const confirmTrainingReplacement = () => {
-  const dialog = screen.getByRole("dialog");
-  fireEvent.click(within(dialog).getByRole("button", { name: /^Start / }));
-};
+
 
 test("the first Start stats baseline survives a later scoped session read", async () => {
   useTwoListScope();
@@ -1993,7 +1990,7 @@ test("the first Start stats baseline survives a later scoped session read", asyn
     const nextStart = screen.getByRole("button", { name: /Calculate training|Training berekenen|Рассчитать тренировку|Start training|Training starten|Начать тренировку/ });
     await waitFor(() => expect(nextStart).toBeEnabled());
     await clickTrainingAction(nextStart);
-    confirmTrainingReplacement();
+    expect(screen.queryByRole("dialog", {name:/is paused/})).toBeNull();
     const nextCard = await screen.findByTestId("mock-training-sense-card-v2");
     await waitFor(() => expect(fetchStats).toHaveBeenCalledTimes(2));
     expect(nextCard).toHaveAttribute("data-initial-review-due", "7");
@@ -2619,7 +2616,7 @@ test("a deferred authority result for session A cannot reset newly started sessi
   });
   await waitFor(() => expect(startCurrentSetup).toBeEnabled());
   await clickTrainingAction(startCurrentSetup);
-  confirmTrainingReplacement();
+  expect(screen.queryByRole("dialog", {name:/is paused/})).toBeNull();
   await waitFor(() => expect(startTrainingSession).toHaveBeenCalledOnce());
   const sessionBCard = await screen.findByTestId(
     "mock-training-sense-card-v2",
@@ -4924,7 +4921,7 @@ test("a retired card notification cannot clear a newly bound run",async()=>{
  await screen.findByRole("heading",{name:/^(Training|Тренировка)$/});fireEvent.click(screen.getByRole("button",{name:"Create training"}));
  const start=await screen.findByRole("button",{name:/Calculate training|Training berekenen|Рассчитать тренировку|Start training|Training starten/});
  await waitFor(()=>expect(start).toBeEnabled());await clickTrainingAction(start);
- confirmTrainingReplacement();
+ expect(screen.queryByRole("dialog", {name:/is paused/})).toBeNull();
  const current=await screen.findByTestId("mock-training-sense-card-v2");const id=current.getAttribute("data-training-session-id");expect(id).not.toBe("retired-a");
  act(()=>old());expect(screen.getByTestId("mock-training-sense-card-v2")).toHaveAttribute("data-training-session-id",id);
 });
@@ -5056,9 +5053,10 @@ test.each(["nl", "en"])("first sign-in saves only the selected %s language", asy
   await waitFor(() => expect(learnerConfigFixture.confirm).toHaveBeenCalledWith({p_language:code,p_added:false,p_translation:"en",p_start_tour:false}));
 });
 
-test.each(["restored first", "snapshot pending", "restored card pending", "quick start", "unavailable Pick", "save pick"] as const)(
+test.each(["restored first", "snapshot pending", "restored card pending", "quick start", "empty Pick", "failed Pick", "unavailable Pick", "save pick", "saved start", "saved empty", "saved timeout"] as const)(
   "keeps the Library collection in setup when prior session recovery is: %s",
   async (timing) => {
+    const saving = timing === "save pick" || timing.startsWith("saved ");
     const oldList = { ...defaultAvailableList, name: "Daily Dutch", language_code: "nl" };
     const newList = {
       ...secondaryList,
@@ -5102,12 +5100,12 @@ test.each(["restored first", "snapshot pending", "restored card pending", "quick
     try {
       const {CollectionPreviewProvider} = await import("@/lib/collectionPreview");
       const app = <TrainingScreen user={user} trainingTodaySetupEnabled />;
-      const {container} = render(timing === "save pick" ? <CollectionPreviewProvider value={{
+      const {container} = render(saving ? <CollectionPreviewProvider value={{
         listId:newList.id,title:newList.name,language:"nl",level:"A1",count:18,slug:"travel",version:"v1",
       }}>{app}</CollectionPreviewProvider> : app);
       const training = () => container.querySelector("[data-training-pilot-surface]")!;
       await waitFor(() => expect(fetchTrainingSessionSnapshot.mock.calls[0]?.[1]).toBe(oldSnapshot.sessionId));
-      if (timing === "restored first" || timing === "save pick") {
+      if (timing === "restored first" || saving) {
         expect(await screen.findByRole("heading", {name: mockWord.headword})).toBeVisible();
       }
       if (timing === "restored card pending") {
@@ -5116,61 +5114,71 @@ test.each(["restored first", "snapshot pending", "restored card pending", "quick
       fireEvent.click(within(getPrimaryNavigation()).getByRole("button", {name: "Library"}));
       const library = within(await screen.findByTestId("library-workspace"));
       fireEvent.click(await library.findByRole("button", {name: catalogCopy("en").tab}));
-      fireEvent.click(await library.findByRole("button", {name: timing === "save pick" ? /^All words.*Travel & transport/ : /Travel & transport/}));
-      if (timing === "save pick") {
+      fireEvent.click(await library.findByRole("button", {name: saving ? /^All words.*Travel & transport/ : /Travel & transport/}));
+      if (saving) {
         const save = await library.findByRole("button",{name:catalogCopy("en").saveTraining});
         await waitFor(() => expect(save).toBeEnabled());
         fireEvent.click(save);
         const hero = await screen.findByRole("region",{name:"Main training"});
         expect(within(hero).getByRole("heading",{name:newList.name})).toBeVisible();
-        const resume = within(hero).getByRole("button",{name:/Continue.*Daily Dutch/});
+        expect(within(hero).queryByRole("button",{name:/Continue/})).toBeNull();
         const start = within(hero).getByRole("button",{name:"Start training"});
         await waitFor(() => expect(start).toBeEnabled());
-        fireEvent.click(start);
-        const dialog = screen.getByRole("dialog",{name:"“Daily Dutch” is paused"});
-        fireEvent.click(within(dialog).getByRole("button",{name:"Cancel"}));
         expect((await readTrainingSessionResume(user.id))?.sessionId).toBe(oldSnapshot.sessionId);
         expect(startTrainingSession).not.toHaveBeenCalled();
         expect(updateActiveTrainingScope).not.toHaveBeenCalled();
+        if (timing !== "save pick") {
+          if (timing === "saved empty") startTrainingSession.mockResolvedValueOnce({runStatus:"empty",plannedTotal:0});
+          if (timing === "saved timeout") startTrainingSession.mockRejectedValueOnce(new Error("training_session_start_timeout"));
+          fireEvent.click(start);
+          await waitFor(() => expect(startTrainingSession).toHaveBeenCalledOnce());
+          expect(screen.queryByRole("dialog",{name:/is paused/})).toBeNull();
+          if (timing === "saved start") {
+            expect(await screen.findByTestId("mock-training-sense-card-v2")).toHaveAttribute("data-training-session-id",defaultStartedTrainingSession.sessionId);
+            return;
+          }
+        }
+        fireEvent.click(await screen.findByRole("button",{name:oldList.name}));
+        const resume = await screen.findByRole("button",{name:"Continue training"});
+        await waitFor(()=>expect(resume).toBeEnabled());
+        expect((await readTrainingSessionResume(user.id))?.sessionId).toBe(oldSnapshot.sessionId);
         fireEvent.click(resume);
         expect(await screen.findByRole("heading",{name:mockWord.headword})).toBeVisible();
-        expect(startTrainingSession).not.toHaveBeenCalled();
+        expect(screen.getByTestId("mock-training-sense-card-v2")).toHaveAttribute("data-training-session-id",oldSnapshot.sessionId);
+        expect(startTrainingSession).toHaveBeenCalledTimes(timing==="save pick"?0:1);
         return;
       }
       fireEvent.click(await library.findByRole("button", {name: catalogCopy("en").open}));
-      if (timing === "quick start" || timing === "unavailable Pick") {
+      if (timing === "quick start" || timing.endsWith(" Pick")) {
         const launch = await library.findByRole("button", {name: "Train"});
         await waitFor(() => expect(launch).toBeEnabled());
-        const confirm = () => screen.findByRole("dialog", {name: "“Daily Dutch” is paused"});
         if (timing === "unavailable Pick") {
           const {fetchEnabledCuratedTrainingListIds} = await import("@/lib/training/material/curatedTraining");
           let resolve!: (ids:string[]) => void;
           vi.mocked(fetchEnabledCuratedTrainingListIds).mockReturnValueOnce(new Promise(done => {resolve = done;}));
           fireEvent.click(launch);
-          expect(screen.queryByRole("button", {name:"Start Travel & transport"})).toBeNull();
           await act(async () => resolve([oldList.id]));
-          const dialog = within(await confirm());
-          expect(dialog.getByText("Source unavailable")).toBeVisible();
-          const blocked = dialog.getByRole("button", {name: "Start Travel & transport"});
-          expect(blocked).toBeDisabled();
-          fireEvent.click(blocked);
-          expect(dialog.getByRole("button", {name:"Continue training"})).toBeEnabled();
+          expect(await screen.findByText("Source unavailable")).toBeVisible();
           expect(startTrainingSession).not.toHaveBeenCalled();
           expect(updateActiveTrainingScope).not.toHaveBeenCalled();
           expect((await readTrainingSessionResume(user.id))?.sessionId).toBe(oldSnapshot.sessionId);
           return;
         }
+        if (timing === "empty Pick") startTrainingSession.mockResolvedValueOnce({runStatus:"empty",plannedTotal:0});
+        if (timing === "failed Pick") startTrainingSession.mockRejectedValueOnce(new Error("training_session_start_failed"));
         fireEvent.click(launch);
-        fireEvent.click(within(await confirm()).getByRole("button", {name: "Cancel"}));
-        expect(startTrainingSession).not.toHaveBeenCalled();
-        expect((await readTrainingSessionResume(user.id))?.sessionId).toBe(oldSnapshot.sessionId);
-        fireEvent.click(launch);
-        const replace = within(await confirm()).getByRole("button", {name: "Start Travel & transport"});
-        expect(replace).toBeEnabled();
-        fireEvent.click(replace);
         await waitFor(() => expect(startTrainingSession).toHaveBeenCalledOnce());
         expect(startTrainingSession.mock.calls[0][2]).toMatchObject({listId:newList.id, listType:newList.type});
-        expect(screen.queryByRole("heading", {name: "Session builder"})).toBeNull();
+        expect(screen.queryByRole("dialog",{name:/is paused/})).toBeNull();
+        if (timing !== "quick start") {
+          expect(await screen.findByText(timing==="empty Pick"?"There are no available cards.":"Could not start training. Try again.")).toBeVisible();
+          expect((await readTrainingSessionResume(user.id))?.sessionId).toBe(oldSnapshot.sessionId);
+          fireEvent.click(screen.getByRole("button",{name:"Cancel"}));
+          fireEvent.click(within(getPrimaryNavigation()).getByRole("button",{name:"Training"}));
+          expect(await screen.findByTestId("mock-training-sense-card-v2")).toHaveAttribute("data-training-session-id",oldSnapshot.sessionId);
+        } else {
+          expect(await screen.findByTestId("mock-training-sense-card-v2")).toHaveAttribute("data-training-session-id",defaultStartedTrainingSession.sessionId);
+        }
         return;
       }
       fireEvent.click(await library.findByRole("button", {name: "18 articles"}));
@@ -5198,15 +5206,11 @@ test.each(["restored first", "snapshot pending", "restored card pending", "quick
       expect(screen.queryByRole("heading", {name: mockWord.headword})).not.toBeInTheDocument();
       const start = screen.getByRole("button", {name: "Start training"});
       await waitFor(() => expect(start).toBeEnabled());
-      fireEvent.click(start);
-      const confirmation = screen.getByRole("dialog", {name: "“Daily Dutch” is paused"});
-      const replace = within(confirmation).getByRole("button", { name: "Start Travel & transport" });
-      expect(replace).toBeEnabled();
       expect(startTrainingSession).not.toHaveBeenCalled();
       expect(updateActiveTrainingScope).not.toHaveBeenCalled();
-
       if (timing === "snapshot pending") {
-        fireEvent.click(replace);
+        fireEvent.click(start);
+        expect(screen.queryByRole("dialog",{name:/is paused/})).toBeNull();
         const card = await screen.findByTestId("mock-training-sense-card-v2");
         expect(card).toHaveAttribute("data-training-session-id", defaultStartedTrainingSession.sessionId);
         expect(startTrainingSession).toHaveBeenCalledOnce();
@@ -5216,7 +5220,6 @@ test.each(["restored first", "snapshot pending", "restored card pending", "quick
         return;
       }
 
-      fireEvent.click(within(confirmation).getByRole("button", {name: "Cancel"}));
       expect(sourceSummary()).toHaveTextContent(newList.name);
       fireEvent.click(screen.getByRole("button", {name: "Back to Training"}));
       // Wait for the retained editor to leave before checking the resumed hero.

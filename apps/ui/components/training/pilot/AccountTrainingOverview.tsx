@@ -21,7 +21,7 @@ import {trainingMetadata} from "@/lib/training/setups/metadata";
 import {readLastSelectedTraining,writeLastSelectedTraining,resolveHighlightedTraining} from "@/lib/training/setups/lastSelected";
 import s from "./accountTrainingOverview.module.css";
 
-export type OwnedTrainingOverviewSession={trainingId?:string;id:string; completed:number; total:number|null;draft?:TrainingSetupDraft;reviewTiming?:"early"};
+export type OwnedTrainingOverviewSession={languageCode?:string;trainingId?:string;id:string; completed:number; total:number|null;draft?:TrainingSetupDraft;reviewTiming?:"early"};
 type Props={
  wordProgress?:React.ReactNode;
  pauseOverviewReads?:boolean;
@@ -30,6 +30,7 @@ type Props={
  emptyTraining?:{trainingId:string;message:string;canReviewAhead?:boolean;draftKey?:string}; onEarlyReview?:(training:SavedTraining)=>void;
  languageOptions:TrainingSetupOption[]; lists:TrainingSetupOption[]; dictionaries:TrainingSetupOption[]; scenarios:TrainingSetupOption[];
  snapshot:TrainingSetupsSnapshot; accountStatus:"idle"|"loading"|"ready"|"error";
+ onSelectCurrentSession?:()=>void;
  initialDraft:TrainingSetupDraft; ownedSession?:OwnedTrainingOverviewSession; activeSessionLabel?:string;
  launchPending?:boolean; pending:boolean; ready:boolean; continueDisabled:boolean;
  sourcesSettled?:boolean; onManageLanguages?:()=>void; onOpenLibrary?:()=>void;
@@ -66,7 +67,7 @@ export function AccountTrainingOverview(p:Props){
  const defaultTraining:SavedTraining={id:"current-setup",name:material(p.initialDraft)||copy.mainTraining,languageCode:p.languageCode,draft:p.initialDraft};
  const savedSessionTraining=trainings.find(training=>training.id===p.ownedSession?.trainingId);
  const sessionDraft=p.ownedSession?.draft??savedSessionTraining?.draft??p.initialDraft;
- const sessionTraining:SavedTraining={...defaultTraining,id:"owned-session",name:p.activeSessionLabel||savedSessionTraining?.name||material(sessionDraft)||copy.currentTraining,draft:sessionDraft};
+ const sessionTraining:SavedTraining={...defaultTraining,id:"owned-session",languageCode:p.ownedSession?.languageCode??savedSessionTraining?.languageCode??p.languageCode,name:p.activeSessionLabel||savedSessionTraining?.name||material(sessionDraft)||copy.currentTraining,draft:sessionDraft};
  const activeTraining = !p.preferSelected && p.ownedSession && canContinueTrainingSession({
    completedActions:p.ownedSession.completed, plannedTotal:p.ownedSession.total,
  }) ? sessionTraining : trainings.find(t => t.id === selectedId) ?? defaultTraining;
@@ -124,7 +125,11 @@ export function AccountTrainingOverview(p:Props){
   ...(isStarterPendingForLanguage(p.snapshot, p.languageCode)?{canLaunch:false,unavailableReason:accountCopy.preparingStarter}:{})});
  const select=(id:string,action:"edit"|"edit-session"|"load"|"launch")=>{
   const saved=trainings.find(training=>training.id===id);
-  if(saved){if(action==="load"||action==="launch"){setSelected({ownerId:p.ownerId,id});writeLastSelectedTraining(p.ownerId,id);}p.onSelect(saved,action);}
+  if(action==="load" && p.ownedSession && !savedSessionTraining && id===sessionTraining.id){
+   p.onSelectCurrentSession?.();
+   return;
+  }
+  if(saved){if(p.selectedTrainingId===undefined && (action==="load"||action==="launch")){setSelected({ownerId:p.ownerId,id});writeLastSelectedTraining(p.ownerId,id);}p.onSelect(saved,action);}
   else if(action==="edit-session"&&p.onEditCurrentSession)p.onEditCurrentSession();else if(action==="edit"||action==="edit-session")p.onCreate();else if(!isStarterPendingForLanguage(p.snapshot, p.languageCode))p.onDefaultLaunch();
  };
  return <div className={s.viewport}><div className={s.reading}><ProductionArticleReading>

@@ -62,3 +62,46 @@ test.each([4, 5])('ordinary resume estimates time only with enough recent answer
   request.mockRestore();
  }
 });
+
+test("changing the active cover updates the source progress, available count and time together",async()=>{
+ const today="2026-09-30";
+ const days=Array.from({length:ACTIVITY_CALENDAR_DAYS},(_,i)=>{
+   const age=ACTIVITY_CALENDAR_DAYS-1-i;
+   return {date:shiftDate(today,-age),newCount:age?0:10,reviewCount:0,activeMilliseconds:age?0:180000};
+ });
+ const oldId="00000000-0000-4000-8000-000000000001";
+ const newId="00000000-0000-4000-8000-000000000002";
+ const request=vi.spyOn(account,"authenticatedAccountRequest").mockImplementation(async path=>{
+   if(path.startsWith("/api/training/activity?"))return Response.json({today,days,timezone:"UTC",coverageStartedAt:"2026-08-01T00:00:00Z"});
+   if(path.startsWith("/api/training/word-progress?"))return Response.json(path.includes(newId)
+     ? {id:newId,started:4,total:12} : {id:oldId,started:17,total:30});
+   return Response.json({});
+ });
+ try {
+  const draft={family:"meaning" as const,scenarioId:"understanding",modes:["word-to-definition" as const],cardFilter:"both" as const,listValue:"user:"+oldId,sourceValue:"all",newReviewRatio:2,dateWindow:"all" as const,sessionSize:15};
+  const old={id:"old",name:"Current run",languageCode:"nl",draft};
+  const next={id:"next",name:"Next plan",languageCode:"nl",draft:{...draft,listValue:"user:"+newId}};
+  const snapshot={...emptyTrainingSetups(),document:{schemaVersion:1 as const,mainTrainingId:old.id,trainings:[old,next]}};
+  const overview=(selected:boolean)=><AccountTrainingOverview ownerId="cover-selection" interfaceLanguage="en" languageCode="nl"
+   languageOptions={[{value:"nl",label:"Dutch"}]} lists={[old,next].map(item=>({value:item.draft.listValue,label:item.name}))}
+   dictionaries={[]} scenarios={[{value:"understanding",label:"Words",modes:draft.modes}]} snapshot={snapshot}
+   accountStatus="ready" initialDraft={draft} sourcesSettled selectedTrainingId={selected?next.id:old.id} preferSelected={selected}
+   availability={{trainingId:next.id,status:"ready",dueToday:3,totalReviews:4,stillNew:2}}
+   ownedSession={{id:"run",trainingId:old.id,completed:5,total:15,draft}} pending={false} ready continueDisabled={false}
+   materialUnavailable="" partialMaterialNotice="" setupUnavailable="" translationUnavailable="" translationLanguage="en"
+   onSelect={vi.fn()} onCreate={vi.fn()} onDefaultLaunch={vi.fn()} onContinue={vi.fn()} onRetry={vi.fn()}/>;
+  const view=render(overview(false));
+  expect(await screen.findByText("Started 17 of 30")).toBeVisible();
+  expect(screen.getByText("10 cards left")).toBeVisible();
+  expect(screen.getByText("~3 min")).toBeVisible();
+  view.rerender(overview(true));
+  expect(screen.queryByText("Started 17 of 30")).toBeNull();
+  expect(screen.getByText("5 cards")).toBeVisible();
+  expect(screen.getByText("~2 min")).toBeVisible();
+  expect(await screen.findByText("Started 4 of 12")).toBeVisible();
+  view.rerender(overview(false));
+  expect(await screen.findByText("Started 17 of 30")).toBeVisible();
+  expect(screen.getByText("10 cards left")).toBeVisible();
+  expect(screen.getByText("~3 min")).toBeVisible();
+ } finally { request.mockRestore(); }
+});

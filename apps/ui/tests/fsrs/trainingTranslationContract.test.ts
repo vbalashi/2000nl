@@ -80,9 +80,7 @@ describeIfDb("translation exercise database contract", () => {
       expect(replay.sessionId).toBe(first.sessionId);
       expect(replay.members).toEqual(first.members);
       const empty = await start({ partOfSpeech: ["ww"] }, randomUUID());
-      expect(empty.plannedTotal).toBe(0);
-      expect(empty.members).toEqual([]);
-      expect(empty.completionReason).toBe("exhausted");
+      expect(empty).toEqual({ runStatus: "empty", plannedTotal: 0 });
     });
   });
 

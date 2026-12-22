@@ -1,3 +1,4 @@
+import { isEmptyTrainingPlan, type EmptyTrainingPlan } from "@/lib/training/emptyTrainingPlan";
 import { supabase } from "@/lib/supabaseClient";
 import type {
   PlatformTranslationExerciseCandidateV2,
@@ -21,7 +22,7 @@ export async function startPlatformV2TranslationTrainingSession(input: {
   trainingFilter: TrainingFocusFilter;
   newReviewRatio: number;
   signal?: AbortSignal;
-}): Promise<PlatformTranslationExerciseSessionV2> {
+}): Promise<PlatformTranslationExerciseSessionV2 | EmptyTrainingPlan> {
   const request = supabase.rpc(
     "start_platform_v2_translation_training_session_scoped",
     {
@@ -38,6 +39,7 @@ export async function startPlatformV2TranslationTrainingSession(input: {
   );
   const { data, error } = await (input.signal ? request.abortSignal(input.signal) : request);
   if (error) throw error;
+  if (isEmptyTrainingPlan(data)) return data;
   const session = parseSession(data);
   if (!session) throw new Error("invalid_platform_v2_translation_session");
   return session;

@@ -19,7 +19,6 @@ export function getWordMapCopy(locale: InterfaceLanguage) {
     goalLabel: (goal: string) => formatMessage(copy.goalLabel, { goal }),
     count: (n: number, total: number) => formatMessage(copy.count, { n, total }),
     collectionSession: (name: string) => formatMessage(copy.collectionSession, { name }),
-    paused: (name: string) => formatMessage(copy.paused, { name }),
     score: ({ label, known, total }: WordGoal) => formatMessage(copy.score, { goal: label, known, total }),
     gain: (delta: number) => formatMessage(copy.gain, { change: (delta > 0 ? "+" : "−") + Math.abs(delta) }),
     returnTo: (personal: boolean, name: string) => formatMessage(personal ? copy.toPersonal : copy.toTopic, { name }),
