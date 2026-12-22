@@ -86,6 +86,8 @@ function RoundContent({ packSummary, continueLabel, round, language, text: t, on
   const [confirm, setConfirm] = useState<(() => void) | null>(null);
   const guardRoundExit = React.useContext(WordGamesContext)?.guardRoundExit;
   const next = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const keyboardAdvance = useRef(false);
   const firstOption = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const question = items[index];
@@ -110,6 +112,9 @@ function RoundContent({ packSummary, continueLabel, round, language, text: t, on
   useEffect(() => {
     if (answer) next.current?.focus({ preventScroll: true });
     else if (hint) firstOption.current?.focus({ preventScroll: true });
+    // Keep hardware keyboard play continuous without popping up a touch keyboard on tap.
+    else if (input.current && (keyboardAdvance.current || !window.matchMedia?.("(pointer: coarse)").matches))
+      input.current.focus({ preventScroll: true });
     else card.current?.focus({ preventScroll: true });
   }, [answer, hint, index]);
   function submit(value: string) {
@@ -118,8 +123,9 @@ function RoundContent({ packSummary, continueLabel, round, language, text: t, on
     setResults([...results, { grade, value }]);
     onAnswer(question, grade);
   }
-  function advance() {
+  function advance(event: React.MouseEvent<HTMLButtonElement>) {
     if (!answer) return;
+    keyboardAdvance.current = event.detail === 0;
     setDraft("");
     setHint(false);
     if (index + 1 === items.length && !round.retry) packSummary?.onFinish();
@@ -281,6 +287,7 @@ function RoundContent({ packSummary, continueLabel, round, language, text: t, on
                       {active && !showChoices && (
                         <>
                           <input
+                            ref={input}
                             aria-label={t.type}
                             autoCapitalize="none"
                             autoComplete="off"
