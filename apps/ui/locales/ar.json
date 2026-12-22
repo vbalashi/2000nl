@@ -2680,7 +2680,27 @@
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
         "illustrationChanges": "غُيّر حجم الصورة وأُعيد ترميزها",
-        "toPick": "العودة إلى مختارات «{name}»"
+        "toPick": "العودة إلى مختارات «{name}»",
+        "gamePractice": {
+          "title": "ألعاب الموضوع",
+          "loading": "جارٍ تحميل الألعاب…",
+          "unavailable": "الألعاب غير متاحة.",
+          "empty": "لا توجد أسئلة ألعاب لهذا الموضوع بعد.",
+          "coverage": "{questions} تغطي {covered} من أصل {total} معنى",
+          "play": "العب · {count}",
+          "note": "إجابات الألعاب لا تغيّر عدد المعاني التي تعلّمتها.",
+          "wordsKnown": "المعاني التي تعلّمتها",
+          "knownRule": "يُحتسب كل معنى مرة واحدة عندما تعرفه في الاتجاهين.",
+          "back": "العودة إلى المواضيع",
+          "questions": {
+            "zero": "{count} سؤال",
+            "one": "{count} سؤال",
+            "two": "{count} سؤالان",
+            "few": "{count} أسئلة",
+            "many": "{count} سؤالًا",
+            "other": "{count} سؤال"
+          }
+        }
       }
     },
     "trainingCollections": {

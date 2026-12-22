@@ -1,0 +1,21 @@
+{
+  "title": "Игры",
+  "all": "Все упражнения",
+  "collapse": "Свернуть",
+  "library": "Библиотека",
+  "allWords": "Все слова",
+  "change": "Изменить",
+  "select": "Выбрать",
+  "articles": "Артикли",
+  "story": "Истории · Сюжет по шагам",
+  "retry": "Повторить загрузку",
+  "again": "Ещё раунд",
+  "answers": "Посмотреть ответы",
+  "nextStory": "Начать следующую историю",
+  "cleared": "Исправлено · {count}",
+  "remaining": "Осталось · {count}",
+  "fresh": {"one":"{count} новое","few":"{count} новых","many":"{count} новых","other":"{count} новых"},
+  "review": "{count} на повторение",
+  "seen": "Уже встречались · {count}",
+  "yesterday": "Со вчерашнего дня · {count}"
+}

@@ -8,6 +8,7 @@ import launch from "@/components/practice/ui/launchAction.module.css";
 import type strings from "./en.json";
 import { questionText, type Item, type Language } from "./model";
 import type { Progress } from "./progress";
+import { dutchPhrases } from "./dutchPhrases";
 import { instruction, solution, sourcePhrase } from "./question";
 import en from "./session.en.json";
 import ru from "./session.ru.json";
@@ -48,7 +49,7 @@ function ReviewQuestion({ item, status, language, text: t }: {
       <p className={s.reviewPrompt} id={phraseId} lang="nl" aria-live="polite">
         {before}<strong>{shown ? solution(item, "", before, after) : "…"}</strong>{after}
       </p>
-      {shown && <p className={s.explanation}>{item.explain}</p>}
+      {shown && <p className={s.explanation}>{dutchPhrases(item.explain, item.nlPhrases)}</p>}
     </li>
   );
 }

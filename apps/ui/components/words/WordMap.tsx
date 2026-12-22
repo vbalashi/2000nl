@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Play, RotateCw, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, LibraryBig, Play, RotateCw, X } from "lucide-react";
+import { formatPluralMessage } from "@/lib/i18n/catalog";
 import Image from "next/image";
 import { CollectionOutline } from "@/components/library/catalog/CollectionOutline";
 import { SettingsHelp } from "@/components/practice/settings/SettingsHelp";
@@ -246,7 +247,7 @@ function LevelGroup({ copy, level, expanded, onToggle, children }: { copy: Copy;
   </div>;
 }
 
-function TopicAction({ launching, launchError, onLaunch, onFindWords, notice, disabled, onTopic, page: { topic, goal, topics } }: WordMapProps) {
+function TopicAction({ launching, launchError, onLaunch, onFindWords, notice, disabled, page: { topic, topics } }: WordMapProps) {
   const copy = useWordMapCopy();
   if (!topic) return null;
   const catalog = copy.catalog;
@@ -258,9 +259,7 @@ function TopicAction({ launching, launchError, onLaunch, onFindWords, notice, di
       {!notice && launchError && <p role="alert">{launchError}</p>}
       {notice ? <>
         <p role="status">{notice}</p>
-        {offerSearch
-          ? <button type="button" className={s.quiet} onClick={onFindWords}>{copy.findWords}</button>
-          : <button type="button" className={s.quiet} onClick={() => onTopic(null)}>{goal.key === "personal" ? copy.backPersonal : copy.back}</button>}
+        {offerSearch && <button type="button" className={s.quiet} onClick={onFindWords}>{copy.findWords}</button>}
       </> : <button type="button" className={s.launch} aria-busy={launching} disabled={disabled} onClick={onLaunch}>
         <Play size={16} fill="currentColor" aria-hidden />{label}
       </button>}
@@ -368,7 +367,27 @@ export function WordMap(props: WordMapProps) {
             {topic && <h1 tabIndex={-1} ref={heading}>
               {!topic.personal && <TopicThumbnail src={topic.thumbnail} />}{topic.title}
             </h1>}
-            <div className={s.summary}>
+            {topic ? <>
+              <div className={s.topicScore} ref={scoreRef} tabIndex={-1}>
+                <div role="status" aria-atomic="true">
+                  <span>{personal ? copy.known : copy.gamePractice.wordsKnown}</span>{" "}
+                  <strong>{copy.count(count, total)}</strong>
+                </div>
+                <p>{copy.gamePractice.knownRule}</p>
+                {total > 0 && count === total && <p>{complete}</p>}
+                <TopicAction {...props} />
+              </div>
+              {props.onOpenTopicLibrary && <button type="button" className={s.topicLibrary} onClick={props.onOpenTopicLibrary}>
+                <LibraryBig size={18} aria-hidden />
+                <span>{copy.catalog.features.editorialCatalog.open}</span>
+                <small>{formatPluralMessage(copy.locale, total, copy.catalog.features.trainingCollections.meanings)}</small>
+                <ChevronRight size={16} aria-hidden />
+              </button>}
+              {props.topicGames}
+              <button type="button" className={s.topicBack} onClick={() => onTopic(null)}>
+                {personal ? copy.backPersonal : props.notice ? copy.back : copy.gamePractice.back}
+              </button>
+            </> : <div className={s.summary}>
               <div className={s.score} ref={scoreRef} tabIndex={-1} role="status" aria-atomic="true">
                 <span>
                   <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
@@ -384,10 +403,9 @@ export function WordMap(props: WordMapProps) {
                 </span>
               </div>
               <SettingsHelp label={copy.about} text={[copy.directions, copy.started, copy.overlaps, ...(personal ? [] : [copy.levels])]} />
-            </div>
-            {total > 0 && count === total && <p>{complete}</p>}
+            </div>}
+            {!topic && total > 0 && count === total && <p>{complete}</p>}
             <Sky points={points} topic={topic?.id} contour={page.contour} onOpen={select} />
-            {topic && <TopicAction {...props} />}
           </section>
           <section className={s.side}>
             {topic ? <h2 className="sr-only">{copy.catalog.senseCard.sections.meanings}</h2> :

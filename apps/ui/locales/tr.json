@@ -2680,7 +2680,27 @@
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
         "illustrationChanges": "Görsel yeniden boyutlandırıldı ve kodlandı",
-        "toPick": "“{name}” seçkisine dön"
+        "toPick": "“{name}” seçkisine dön",
+        "gamePractice": {
+          "title": "Konuyla ilgili oyunlar",
+          "loading": "Oyunlar yükleniyor…",
+          "unavailable": "Oyunlar kullanılamıyor.",
+          "empty": "Bu konu için henüz oyun sorusu yok.",
+          "coverage": "{total} anlamın {covered} tanesiyle ilgili {questions}",
+          "play": "Oyna · {count}",
+          "note": "Oyundaki yanıtlar öğrenilen anlam sayısını değiştirmez.",
+          "wordsKnown": "Öğrenilen anlamlar",
+          "knownRule": "Her anlam, iki yönde de bildiğinde bir kez sayılır.",
+          "back": "Konulara dön",
+          "questions": {
+            "zero": "{count} soru",
+            "one": "{count} soru",
+            "two": "{count} soru",
+            "few": "{count} soru",
+            "many": "{count} soru",
+            "other": "{count} soru"
+          }
+        }
       }
     },
     "trainingCollections": {

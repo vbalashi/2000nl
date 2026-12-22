@@ -2456,5 +2456,21 @@
   "features.trainingCompletion.newMeanings.two": {"source":"+{count} new","translationHash":"552d366008b71f933b2d8c9d84c8892c1a335a94a198b225a0fc06e5693ece77"},
   "features.trainingCompletion.newMeanings.few": {"source":"+{count} new","translationHash":"552d366008b71f933b2d8c9d84c8892c1a335a94a198b225a0fc06e5693ece77"},
   "features.trainingCompletion.newMeanings.many": {"source":"+{count} new","translationHash":"552d366008b71f933b2d8c9d84c8892c1a335a94a198b225a0fc06e5693ece77"},
-  "features.trainingCompletion.newMeanings.other": {"source":"+{count} new","translationHash":"552d366008b71f933b2d8c9d84c8892c1a335a94a198b225a0fc06e5693ece77"}
+  "features.trainingCompletion.newMeanings.other": {"source":"+{count} new","translationHash":"552d366008b71f933b2d8c9d84c8892c1a335a94a198b225a0fc06e5693ece77"},
+  "features.wordProgress.map.gamePractice.title": {"source":"Game practice","translationHash":"2a662fa5c8ae5075b0b33770e6f6d881b142f89a271e7e52c86d96cb15e265e4"},
+  "features.wordProgress.map.gamePractice.loading": {"source":"Loading game practice…","translationHash":"21cc936158c2225b2e4f9aca3b65d0f75866b50de61f0c55593ae680b490b7de"},
+  "features.wordProgress.map.gamePractice.unavailable": {"source":"Game practice is unavailable.","translationHash":"127a22049cbfe6b287d9cd329b09ed6061ba298adc0159c85a7c877557e0c22e"},
+  "features.wordProgress.map.gamePractice.empty": {"source":"No game questions for this topic yet.","translationHash":"ee751e31bb41524f1ad4cea0d4045d54afcc32b177ef8a7e52188af24d17d623"},
+  "features.wordProgress.map.gamePractice.coverage": {"source":"{questions} covering {covered} of {total} meanings","translationHash":"f94f087601557e76dd7645154503949981d10d0e3b476e5e69b2ede699a2f64c"},
+  "features.wordProgress.map.gamePractice.play": {"source":"Play {count}","translationHash":"365c86074fd456780365e315c13c6a8ee50c97aabf3a9249f7278bb2d8d6de3b"},
+  "features.wordProgress.map.gamePractice.note": {"source":"Game answers don’t change your word count.","translationHash":"83008073597e731a2fb056a1f8686957d0745708eef610698abcdf83c56989be"},
+  "features.wordProgress.map.gamePractice.wordsKnown": {"source":"Words known","translationHash":"7f557d7fe58178efd6b644b62baba0816c0a10232c471c198bf5b2ad3f66a747"},
+  "features.wordProgress.map.gamePractice.knownRule": {"source":"Each meaning counts once when you know it in both directions.","translationHash":"d2b0353f638da95071d4a71714b49cd1d3e24076eaa7d2a69d5fe2a2d2c8ac24"},
+  "features.wordProgress.map.gamePractice.back": {"source":"Back to topics","translationHash":"44ae493784576d386026691b45d7612d02eb24668212d72ff2022ff5fbc6310e"},
+  "features.wordProgress.map.gamePractice.questions.zero": {"source":"{count} questions","translationHash":"cfb4d99d426b701749568140a5498ede948e6638d770709f7ba5312e8f84d9ad"},
+  "features.wordProgress.map.gamePractice.questions.one": {"source":"{count} question","translationHash":"ed6ede18e6bedca6b9e921eccc3e3117bdd9f2861ed51fc5bfbaf61da236ce60"},
+  "features.wordProgress.map.gamePractice.questions.two": {"source":"{count} questions","translationHash":"cfb4d99d426b701749568140a5498ede948e6638d770709f7ba5312e8f84d9ad"},
+  "features.wordProgress.map.gamePractice.questions.few": {"source":"{count} questions","translationHash":"cfb4d99d426b701749568140a5498ede948e6638d770709f7ba5312e8f84d9ad"},
+  "features.wordProgress.map.gamePractice.questions.many": {"source":"{count} questions","translationHash":"cfb4d99d426b701749568140a5498ede948e6638d770709f7ba5312e8f84d9ad"},
+  "features.wordProgress.map.gamePractice.questions.other": {"source":"{count} questions","translationHash":"cfb4d99d426b701749568140a5498ede948e6638d770709f7ba5312e8f84d9ad"}
 }

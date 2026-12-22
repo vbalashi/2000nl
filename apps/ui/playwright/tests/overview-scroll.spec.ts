@@ -117,34 +117,40 @@ test("search stays accessible above the keyboard and filtering removes obsolete 
   expect(await view.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(390);
 });
 
-test("Games pins the story, restores the catalog position and removes cues when everything fits", async ({page}) => {
+test("Games keeps Start visible, restores expanded exercises and removes scroll cues when everything fits", async ({page}) => {
   test.skip(!process.env.WORD_GAMES_DIR, "Games navigation needs the Games feature enabled");
   const groups = ["stories", "articles", "verbs", "plural", "antonyms", "synonyms", "comparisons", "changes", "repair"];
   const items = Object.fromEntries(groups.map(id => [id, {
     id, key: id, word: "boek", skill: "article", task: "Article", prompt: "___ boek", answers: ["het"], explain: "het boek",
   }]));
   const packs = Object.fromEntries(groups.map(id => [id, [{id, title: "Boeken", description: "", items: [id]}]]));
-  await page.route("**/games/content?**", route => route.fulfill({json: {items, packs}}));
+  const bindings = Object.fromEntries(groups.map(id => [id, {entryId: "book"}]));
+  await page.route("**/games/content?**", route => route.fulfill({json: {items, packs, bindings}}));
+  await page.route("**/games/words?scope=all", route => route.fulfill({json: ["book"]}));
   await page.route("**/games/results", route => route.fulfill({json: freshProgress()}));
   const view = await overview(page);
   await page.getByRole("button", {name: "Games", exact: true}).click();
-  const story = page.locator("#games-featured-story");
-  await expect(story).toBeVisible();
-  const before = await story.boundingBox();
-  const last = page.locator('[data-game="repair"]');
+  await page.setViewportSize({width: 412, height: 610});
+  const start = page.getByRole("button", {name: "Start", exact: true});
+  await page.getByRole("button", {name: "All exercises", exact: true}).click();
+  const before = await start.boundingBox();
+  const last = page.getByRole("button", {name: /Stories ·/});
   await canSeeLastRow(view, last);
-  expect(await story.boundingBox()).toEqual(before);
+  expect(await start.boundingBox()).toEqual(before);
+  const exercise = page.locator('[data-game="repair"]');
+  await exercise.click();
   const atEnd = await view.evaluate(el => el.scrollTop);
-  await last.click();
+  await start.click();
   await expect(page.getByTestId("game-card")).toBeVisible();
   await expect(view).toHaveCount(0);
   await page.getByRole("button", {name: "Leave round"}).click();
   await expect.poll(() => view.evaluate(el => el.scrollTop)).toBe(atEnd);
+  await expect(exercise).toHaveAttribute("aria-pressed", "true");
   await page.setViewportSize({width: 819, height: 414});
   await expect(page.locator('[data-scroll-affordance="bottom"]:visible')).toBeVisible();
   await canSeeLastRow(view, last);
-  await expect(story).toBeInViewport({ratio: 1});
-  await page.setViewportSize({width: 819, height: 900});
+  await expect(start).toBeInViewport({ratio: 1});
+  await page.setViewportSize({width: 819, height: 1000});
   await expect(page.locator("[data-scroll-affordance]:visible")).toHaveCount(0);
   await expect(view).not.toHaveAttribute("tabindex", "0");
 });

@@ -20,7 +20,7 @@ type Props = {
   userId: string;
   language: Language;
   source?: WordGamesSource;
-  returnTo?: "library";
+  returnTo?: "library" | "progress";
   onClose: () => void;
   onPlayingChange: (playing: boolean) => void;
   onPendingChange?: (pending: boolean) => void;
@@ -51,6 +51,7 @@ function AccountGames({source, onPendingChange, reload, ...props}: Props & {relo
   const [requested, setRequested] = useState<GameLibraryRequest | undefined>(
     source?.kind === "scope" ? {kind: "scope"} : undefined,
   );
+  const [allEntries, setAllEntries] = useState<string[] | null>();
   const [library, setLibrary] = useState<GameLibrary | null>();
   const [loadingLibrary, setLoadingLibrary] = useState(false);
   const requestLibrary = useCallback((request: GameLibraryRequest) => {
@@ -91,6 +92,24 @@ function AccountGames({source, onPendingChange, reload, ...props}: Props & {relo
     return () => controller.abort();
   }, [requested, source, userId]);
 
+  useEffect(() => {
+    if (source) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function read() {
+      const headers = await authenticatedJsonHeaders(userId);
+      const response = await fetch("/games/words?scope=all", {
+        headers, cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+      });
+      if (!response.ok) throw new Error("Library unavailable");
+      const ids = await response.json();
+      if (!Array.isArray(ids) || !ids.every(id => typeof id === "string")) throw new Error("Invalid scope");
+      if (!signal.aborted) setAllEntries(ids);
+    }
+    void read().catch(() => { if (!signal.aborted) setAllEntries(null); });
+    return () => controller.abort();
+  }, [source, userId]);
+
   if (!catalog || !progress) return (
     <div role="status" className={theme.theme + " mx-auto p-6"} data-colour-mode="app">
       {failed || failedRead ? <>
@@ -103,12 +122,13 @@ function AccountGames({source, onPendingChange, reload, ...props}: Props & {relo
     </div>
   );
   return <>
-    {leaving ? <div role="status" className={theme.theme + " mx-auto p-6"}>{text.returns.library}</div> :
-    <GamesPreview {...props} onClose={pending && source?.kind === "scope" ? () => setLeaving(true) : onClose} text={text} content={catalog} progress={progress} onAnswer={answer}
+    {leaving ? <div role="status" className={theme.theme + " mx-auto p-6"}>{props.returnTo && text.returns[props.returnTo]}</div> :
+    <GamesPreview {...props} onClose={pending && source ? () => setLeaving(true) : onClose} text={text} content={catalog} progress={progress} onAnswer={answer}
       library={library ?? undefined} loadingLibrary={loadingLibrary || library === undefined}
       onRequestLibrary={requestLibrary}
       onLibraryChanged={() => { if (requested) requestLibrary({...requested}); }}
-      initialSource={source?.kind === "scope" ? {scope: true} :
+      allEntries={allEntries} onReload={reload}
+      initialSource={source?.kind === "topic" ? {topic: source} : source?.kind === "scope" ? {scope: true} :
         source?.kind === "collection" ? {collectionId: source.id} : undefined}
     />}
     {failedWrite && <DialogSurface className={dialog.dialog} lang={language}

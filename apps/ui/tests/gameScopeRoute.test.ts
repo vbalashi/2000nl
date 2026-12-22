@@ -12,7 +12,7 @@ vi.mock("@/app/games/server", async importOriginal => ({
   gameBindings: bindings,
 }));
 
-import { POST } from "@/app/games/words/route";
+import { GET, POST } from "@/app/games/words/route";
 
 const id = "74376524-6086-41f2-b085-9ae18110bce0";
 const partner = "cdfbd425-d177-419f-9216-ea2c6e422b43";
@@ -88,4 +88,17 @@ test("anonymous and connected clients cannot resolve game membership", async () 
   expect((await submit(base)).status).toBe(403);
   expect(rpc).not.toHaveBeenCalled();
   expect(bindings).not.toHaveBeenCalled();
+});
+
+test("the Games home uses only visible bound meanings, without fetching the article index", async () => {
+  const request = () => new NextRequest("http://localhost/games/words?scope=all");
+  const response = await GET(request());
+  expect(await response.json()).toEqual([id]);
+  expect(rpc).toHaveBeenCalledWith("word_games_scope_v1", expect.objectContaining({
+    p_candidates: [id, partner], p_all: true, p_groups: [], p_dictionaries: null,
+  }));
+  rpc.mockReturnValueOnce({abortSignal: async () => ({data: {entryIds: ["unexpected"]}})});
+  expect((await GET(request())).status).toBe(503);
+  rpc.mockReturnValueOnce({abortSignal: async () => ({data: {entryIds: []}})});
+  expect(await (await GET(request())).json()).toEqual([]);
 });

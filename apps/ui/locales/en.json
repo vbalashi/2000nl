@@ -2680,7 +2680,27 @@
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
         "illustrationChanges": "Resized and re-encoded",
-        "toPick": "Back to pick “{name}”"
+        "toPick": "Back to pick “{name}”",
+        "gamePractice": {
+          "title": "Game practice",
+          "loading": "Loading game practice…",
+          "unavailable": "Game practice is unavailable.",
+          "empty": "No game questions for this topic yet.",
+          "coverage": "{questions} covering {covered} of {total} meanings",
+          "play": "Play {count}",
+          "note": "Game answers don’t change your word count.",
+          "wordsKnown": "Words known",
+          "knownRule": "Each meaning counts once when you know it in both directions.",
+          "back": "Back to topics",
+          "questions": {
+            "zero": "{count} questions",
+            "one": "{count} question",
+            "two": "{count} questions",
+            "few": "{count} questions",
+            "many": "{count} questions",
+            "other": "{count} questions"
+          }
+        }
       }
     },
     "trainingCollections": {

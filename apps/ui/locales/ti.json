@@ -2680,7 +2680,27 @@
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
         "illustrationChanges": "መጠን ምስሊ ተቐይሩ፣ ዳግማይ ብኮድ ተቐይሩ",
-        "toPick": "ናብ ምርጫ «{name}» ተመለስ"
+        "toPick": "ናብ ምርጫ «{name}» ተመለስ",
+        "gamePractice": {
+          "title": "ጸወታታት ናይዚ ኣርእስቲ",
+          "loading": "ጸወታታት ይጽዓኑ ኣለዉ…",
+          "unavailable": "ጸወታታት ኣይርከቡን።",
+          "empty": "ንዚ ኣርእስቲ ገና ሕቶታት ጸወታ የለዉን።",
+          "coverage": "{questions} ን {covered} ካብ {total} ትርጉማት",
+          "play": "ተጻወት · {count}",
+          "note": "መልስታት ጸወታ ብዝሒ ዝተማሃርካዮም ትርጉማት ኣይቅይሩን።",
+          "wordsKnown": "ዝተማሃርካዮም ትርጉማት",
+          "knownRule": "ንነፍሲ ወከፍ ትርጉም ብኽልቲኡ ኣንፈት ምስ ፈለጥካዮ ሓደ ግዜ ይቑጸር።",
+          "back": "ናብ ኣርእስትታት ተመለስ",
+          "questions": {
+            "zero": "{count} ሕቶታት",
+            "one": "{count} ሕቶ",
+            "two": "{count} ሕቶታት",
+            "few": "{count} ሕቶታት",
+            "many": "{count} ሕቶታት",
+            "other": "{count} ሕቶታት"
+          }
+        }
       }
     },
     "trainingCollections": {

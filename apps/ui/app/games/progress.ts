@@ -12,8 +12,7 @@ export function freshProgress(): Progress {
   return { seen: {}, difficult: {}, replayed: {}, turn: 0 };
 }
 
-export function dayKey(): string {
-  const d = new Date();
+export function dayKey(d = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }

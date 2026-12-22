@@ -2680,7 +2680,27 @@
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
         "illustrationChanges": "Größe angepasst und neu kodiert",
-        "toPick": "Zurück zur Auswahl „{name}“"
+        "toPick": "Zurück zur Auswahl „{name}“",
+        "gamePractice": {
+          "title": "Spiele zum Thema",
+          "loading": "Spiele werden geladen…",
+          "unavailable": "Die Spiele sind nicht verfügbar.",
+          "empty": "Für dieses Thema gibt es noch keine Spielfragen.",
+          "coverage": "{questions} zu {covered} von {total} Bedeutungen",
+          "play": "Spielen · {count}",
+          "note": "Spielantworten ändern die Zahl der gelernten Bedeutungen nicht.",
+          "wordsKnown": "Gelernte Bedeutungen",
+          "knownRule": "Jede Bedeutung zählt einmal, wenn du sie in beiden Richtungen kennst.",
+          "back": "Zurück zu den Themen",
+          "questions": {
+            "zero": "{count} Fragen",
+            "one": "{count} Frage",
+            "two": "{count} Fragen",
+            "few": "{count} Fragen",
+            "many": "{count} Fragen",
+            "other": "{count} Fragen"
+          }
+        }
       }
     },
     "trainingCollections": {

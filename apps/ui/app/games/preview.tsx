@@ -1,20 +1,20 @@
 "use client";
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Folder, LibraryBig, List, RotateCcw } from "lucide-react";
+import { Check, Folder, LibraryBig, List } from "lucide-react";
+import { GamesHome } from "./GamesHome";
+import { PackBrowser } from "./PackBrowser";
+import { gamesCopy } from "./homeCopy";
+import { materialOptions } from "./materialOptions";
 import { ExercisePicker } from "./exercisePicker";
 import pickerRu from "./picker.ru.json";
 import pickerEn from "./picker.en.json";
 import pickerStyle from "./picker.module.css";
-import { gameIcon } from "./gameIcons";
-import { IconAction } from "@/components/practice/ui/IconAction";
-import { OverviewScroll } from "@/components/practice/ui/OverviewScroll";
 import { PracticePanel } from "@/components/practice/ui/PracticePanel";
 import theme from "@/components/practice/ui/practiceTheme.module.css";
-import { FeaturedStory } from "./FeaturedStory";
 import type strings from "./en.json";
 import type { GameLibraryRequest } from "./library";
-import { matchesMeaning, playableWordIds, selectedEntryIds } from "./matchedEntries";
+import { playableWordIds, selectedEntryIds } from "./matchedEntries";
 import { prepareQuestion, type Catalog, type Item, type Language, type Pack, type Rating, type Round } from "./model";
 import { initialMaterial, MaterialPicker, type GameLibrary, type Material, type PickerPosition } from "./picker";
 import { reserveGames } from "./pickerPlan";
@@ -33,7 +33,7 @@ type MaterialPanel = {
 };
 type MaterialDraft = { choosing: boolean; selected: string[]; position?: PickerPosition };
 type Panel = MaterialPanel
-  | { kind: "stories" | "review" } | { kind: "exercise"; group: string };
+  | { kind: "sources" | "review" };
 
 export function GamesPreview({
   language,
@@ -44,6 +44,8 @@ export function GamesPreview({
   onAnswer,
   library,
   initialSource,
+  allEntries,
+  onReload,
   onClose,
   onPlayingChange,
   onOpenLibrary,
@@ -59,20 +61,30 @@ export function GamesPreview({
   userId: string;
   onAnswer: (item: Item, grade: Rating, retry: boolean) => void;
   library?: GameLibrary;
-  initialSource?: { scope?: boolean; collectionId?: string };
+  initialSource?: { scope?: boolean; collectionId?: string; topic?: { name: string; ids: string[] } };
+  allEntries?: string[] | null;
+  onReload?: () => void;
   onClose?: () => void;
   onPlayingChange?: (playing: boolean) => void;
   onOpenLibrary?: () => void;
   onLibraryChanged?: () => void;
   onRequestLibrary?: (request: GameLibraryRequest) => void;
   loadingLibrary?: boolean;
-  returnTo?: "library";
+  returnTo?: "library" | "progress";
 }) {
   const { preferences: { defaultSessionSize } } = useTrainingInteractions();
   const { packs, items } = content;
-  const [panel, setPanel] = useState<Panel | null>(initialSource ? { kind: "material", choosing: true, scope: initialSource.scope } : null);
+  const copy = gamesCopy(language);
+  const picker = language === "ru" ? pickerRu : pickerEn;
+  const topic = initialSource?.topic;
+  const [browse, setBrowse] = useState<"sets" | "stories" | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [group, setGroup] = useState("plural");
+  const [home, setHome] = useState<{name: string; entries: Set<string>}>();
+  const [homeTypes, setHomeTypes] = useState<string[]>([]);
+  const [panel, setPanel] = useState<Panel | null>(initialSource && !topic ? { kind: "material", choosing: true, scope: initialSource.scope } : null);
   const [round, setRound] = useState<Round | null>(null);
-  const [lastStory, setLastStory] = useState<{ id: string; initialSeen?: number }>();
+  const [lastStory, setLastStory] = useState<string>();
   const [material, setMaterial] = useState<Material>(() => initialSource?.collectionId
     ? { ...initialMaterial, source: "collections", collections: [initialSource.collectionId] }
     : initialSource?.scope
@@ -85,7 +97,9 @@ export function GamesPreview({
   const step = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const catalogTop = useRef(0);
-  const returnToMaterial = useRef(false);
+  const startedTopic = useRef(false);
+  const reviewKeys = useRef<string[]>([]);
+  const personal = useRef(false);
   const number = useRef(0);
 
   useLayoutEffect(() => {
@@ -111,12 +125,9 @@ export function GamesPreview({
     const { seen, total } = stats(pack);
     return seen > 0 && seen < total;
   }) ?? list.find((pack) => stats(pack).seen < pack.items.length) ?? list[0];
-  const groups = Object.keys(packs).filter((key) => key !== "stories" && packs[key].length > 0);
   const stories = packs.stories ?? [];
-  const story = stories.find((pack) => pack.id === lastStory?.id && stats(pack).seen < pack.items.length) ??
+  const story = stories.find((pack) => pack.id === lastStory && stats(pack).seen < pack.items.length) ??
     firstPack(stories);
-  const storyProgress = story ? stats(story) : undefined;
-  const storyExample = story ? sample(story) : undefined;
   const today = dayKey();
   const difficult = Object.values(progress.difficult)
     .filter((entry) => items[entry.id])
@@ -126,40 +137,42 @@ export function GamesPreview({
   const selectionMade = scoped ? !!library?.scope
     : material.source === "words" ? material.words.length > 0 : material.collections.length > 0;
   const preparingMaterial = panel?.kind === "material" && panel.choosing && !!library && selectionMade && !loadingLibrary;
-  const selectedEntries = !preparingMaterial ? new Set<string>()
+  const editing = panel?.kind === "material";
+  const homeLoading = !initialSource && !home && !!onReload && allEntries === undefined;
+  const homeFailed = !initialSource && !home && allEntries === null;
+  const homeEntries = topic ? new Set(topic.ids) : home?.entries ?? (allEntries ? new Set(allEntries) : undefined);
+  const selectedEntries = !editing ? homeEntries
+    : !preparingMaterial ? new Set<string>()
     : scoped ? new Set(library?.scope?.entryIds) : selectedEntryIds(library, material);
-  const gameOptions = preparingMaterial ? groups.flatMap((id) => {
-    const ids = [...new Set(packs[id].flatMap((pack) => pack.items))].filter((questionId) => {
-      const question = items[questionId];
-      return !!question && matchesMeaning(question, content.bindings?.[questionId], selectedEntries);
-    });
-    const count = new Set(ids.map((questionId) => items[questionId].key)).size;
-    return count ? [{ id, count, ids }] : [];
-  }) : [];
-  const selected = preferred.filter(id => gameOptions.some(option => option.id === id));
+  const gameOptions = (!editing && (homeLoading || homeFailed)) ? [] : materialOptions(content, selectedEntries);
+  const selected = (editing ? preferred : homeTypes).filter(id => gameOptions.some(option => option.id === id));
   const activeOptions = selected.length ? gameOptions.filter(({ id }) => selected.includes(id)) : gameOptions;
   const playable = library && material.source === "words" && gameOptions.length && material.words.length > 1
     ? playableWordIds(library, gameOptions.flatMap(({ ids }) => ids), content.bindings)
     : undefined;
   const { ids: customIds, conflicts } = planMaterial();
 
-  function sample(pack: Pack) {
-    const questionId = pack.items.find((id) => !Object.hasOwn(progress.seen, id)) ?? pack.items[0];
-    const question = items[questionId];
-    return question?.prompt.replace("___", "…");
-  }
+  // Play on a Progress topic is a direct launch. Never substitute the entire
+  // Library for a topic with no playable questions, even during a refresh.
+  useLayoutEffect(() => {
+    if (!topic || startedTopic.current || !customIds.length) return;
+    startedTopic.current = true;
+    startMaterial();
+  });
+
   function begin(next: Round) {
     if (!next.questions.length) return;
     if (!round) {
-      // Returning from another exercise must not replay the previous story animation.
-      if (next.storyOffset === undefined && lastStory) setLastStory({ id: lastStory.id });
       catalogTop.current = scroll.current?.scrollTop ?? 0;
-      returnToMaterial.current = panel?.kind === "material";
+    }
+    if (!next.retry) {
+      reviewKeys.current = next.questions.map(item => item.key).filter(key => Object.hasOwn(progress.difficult, key));
+      personal.current = !!next.alternateIds;
     }
     number.current++;
     setPanel(null);
     setRound({ ...next, questions: next.questions.map(prepareQuestion) });
-    if (!round) onPlayingChange?.(true);
+    onPlayingChange?.(true);
   }
   function openPack(pack: Pack, title = pack.title, replayStart = 0) {
     const position = stories.indexOf(pack);
@@ -171,7 +184,7 @@ export function GamesPreview({
     // A round can be shorter than the remaining story. Keep its absolute starting point.
     const offset = replay ? replayStart : counts?.seen;
     const end = (offset ?? 0) + ids.length;
-    if (counts) setLastStory({ id: pack.id, initialSeen: counts.seen });
+    if (counts) setLastStory(pack.id);
     begin({
       title,
       pack,
@@ -189,20 +202,14 @@ export function GamesPreview({
     const draft = drafts.current[source];
     pickerPosition.current = draft?.position;
     setMaterial((previous) => ({ ...previous, source }));
-    setPreferred(draft?.selected ?? []);
+    setPreferred(draft?.selected ?? homeTypes);
     setPanel({ kind: "material", choosing: draft?.choosing ?? false, position: draft?.position });
   }
-  function focusMaterial() {
-    requestAnimationFrame(() => {
-      scroll.current?.querySelector<HTMLButtonElement>(`[data-material="${material.source}"]`)?.focus({ preventScroll: true });
-    });
-  }
   function closePanel() {
-    if (scoped && onClose) return onClose();
+    if (initialSource && onClose) return onClose();
     setPanel(null);
     if (panel?.kind === "material") {
       drafts.current[material.source] = { choosing: panel.choosing, selected: preferred, position: pickerPosition.current };
-      focusMaterial();
     }
   }
   function review(entries: typeof difficult) {
@@ -221,10 +228,13 @@ export function GamesPreview({
     const overdue = difficult.filter((entry) => entry.day < today && available.has(entry.id)).slice(0, 2);
     const ids: string[] = [];
     const keys = new Set<string>();
+    const words = new Set<string>();
+    const spelling = (id: string) => items[id].word.normalize("NFC").toLowerCase().trim();
     function add(id: string) {
       if (ids.length >= limit || keys.has(items[id].key)) return;
       ids.push(id);
       keys.add(items[id].key);
+      words.add(spelling(id));
     }
     const queues = activeOptions.map(({ ids: pool }) => {
       const pending = pool.filter((id) => !Object.hasOwn(progress.seen, id));
@@ -243,8 +253,20 @@ export function GamesPreview({
     overdue.forEach(({ id }) => add(id));
     const offset = progress.turn % queues.length;
     const rotated = queues.slice(offset).concat(queues.slice(0, offset));
-    for (let i = 0; i < Math.max(...rotated.map((queue) => queue.length)) && ids.length < limit; i++) {
-      for (const queue of rotated) if (queue[i]) add(queue[i]);
+    // Give each spelling a turn before asking about another property of it.
+    // Keep new questions ahead of ordinary replays and preserve group rotation.
+    const depth = Math.max(...rotated.map(queue => queue.length));
+    for (const replay of [false, true]) {
+      const repeated: string[] = [];
+      for (let i = 0; i < depth && ids.length < limit; i++) {
+        for (const queue of rotated) {
+          const id = queue[i];
+          if (!id || keys.has(items[id].key) || Object.hasOwn(progress.seen, id) !== replay) continue;
+          if (words.has(spelling(id))) repeated.push(id);
+          else add(id);
+        }
+      }
+      for (const id of repeated) add(id);
     }
     return { ids, conflicts: [] };
   }
@@ -255,11 +277,16 @@ export function GamesPreview({
       items[id].retry && (!changes?.includes(id) || items[id].retryFeedbackCompatible === true) &&
       Object.hasOwn(progress.seen, id) && !Object.hasOwn(progress.replayed, id)
     ));
-    delete drafts.current[material.source];
+    if (editing) delete drafts.current[material.source];
     const collection = material.source === "collections" && material.collections.length === 1
       ? library?.collections.find(({ id }) => id === material.collections[0])?.name : undefined;
+    const name = scoped ? copy.library : editing ? collection ?? t.selectedWords + " · " + material.words.length : home?.name;
+    if (editing && !initialSource && selectedEntries) {
+      setHome({name: name ?? t.personalTitle, entries: selectedEntries});
+      setHomeTypes(selected);
+    }
     begin({
-      title: collection ?? (selected.length === 1 ? groupName(selected[0]) : t.personalTitle),
+      title: topic?.name ?? name ?? (selected.length === 1 ? groupName(selected[0]) : picker.mix),
       questions: customIds.map((id) => items[id]),
       alternateIds,
       alternate: false,
@@ -270,14 +297,22 @@ export function GamesPreview({
   const materialTitle = material.source === "words" ? t.wordEntry : t.collectionEntry;
   const panelTitle = panel?.kind === "material"
     ? (panel.choosing ? (language === "ru" ? pickerRu : pickerEn).title : materialTitle)
-    : panel?.kind === "exercise" ? groupName(panel.group)
-    : panel?.kind === "review" ? t.difficult : t.allStories;
-  const panelPacks = panel?.kind === "stories" ? stories : panel?.kind === "exercise" ? packs[panel.group] : [];
+    : panel?.kind === "review" ? t.difficult : t.material;
   const activePack = round?.pack;
   const next = round?.nextStory;
   const activeProgress = activePack && stats(activePack);
   const canContinue = activePack && activeProgress && (activeProgress.seen < activeProgress.total || round?.nextReplayOffset !== undefined);
 
+  const cleared = reviewKeys.current.filter(key => !Object.hasOwn(progress.difficult, key)).length;
+  const conflict = conflicts.length ? t.conflictingGames + " — " + conflicts.map(groupName).join(", ") : undefined;
+  const summaryNote = !activePack && reviewKeys.current.length
+    ? [copy.cleared(cleared), copy.remaining(difficult.length)].join(" · ") : undefined;
+  const another = !initialSource && personal.current && !!customIds.length;
+  function returnHome() {
+    setBrowse(null);
+    setRound(null);
+    onPlayingChange?.(false);
+  }
   return (
     <div className={theme.theme + " " + s.surface} lang={language} data-colour-mode="app">
       {/* Mount the catalog with its own padding before restoring its scroll position. */}
@@ -289,86 +324,46 @@ export function GamesPreview({
             round={round}
             language={language}
             onAnswer={(item, grade) => onAnswer(item, grade, round.retry)}
-            returnLabel={initialSource?.scope ? t.returns.library : undefined}
+            returnLabel={returnTo ? t.returns[returnTo] : browse === "sets" ? t.gameMaterial : browse === "stories" ? t.storyList : undefined}
+            summaryNote={summaryNote}
+            continueLabel={another ? copy.again : undefined}
+            packSummary={activeProgress && {
+              completed: round.storyOffset === undefined ? activeProgress.seen : round.storyOffset + round.questions.length,
+              total: activeProgress.total,
+              onHome: returnHome,
+              onFinish: () => onPlayingChange?.(false),
+            }}
             onClose={() => {
-              if (initialSource?.scope && onClose) return onClose();
+              if (initialSource && onClose) return onClose();
               setRound(null);
               onPlayingChange?.(false);
-              if (returnToMaterial.current) focusMaterial();
             }}
             onRetry={(questions) => begin({ ...round, questions, retry: true, alternate: !round.alternate })}
-            onContinue={next ? () => openPack(next) : canContinue ? () => openPack(activePack, round.title, round.nextReplayOffset) : undefined}
+            onContinue={next ? () => openPack(next) : canContinue ? () => openPack(activePack, round.title, round.nextReplayOffset) : another ? startMaterial : undefined}
           />
         </div>
-      ) : (
-        <div key="catalog" className={s.home}>
-          <h1 className={s.sr}>{t.title}</h1>
-          <OverviewScroll scrollRef={scroll} label={t.title} hero={<>
-            {returnTo && onClose && (
-              <button type="button" className={s.sectionBack} onClick={onClose}>
-                <ChevronLeft size={17} aria-hidden="true" /> {t.returns[returnTo]}
-              </button>
-            )}
-            {story && storyProgress && (
-              <FeaturedStory key={story.id} story={story} storyCount={stories.length} example={storyExample}
-                progress={storyProgress} initialSeen={lastStory?.id === story.id ? lastStory.initialSeen : undefined}
-                language={language} text={t} onOpen={() => openPack(story)} onBrowse={() => setPanel({ kind: "stories" })} />
-            )}
-          </>}>
-            <section className={s.personal} aria-labelledby="games-personal">
-              <h2 id="games-personal">{t.personalTitle}</h2>
-              <div className={s.materialOptions}>
-                <button type="button" onClick={() => openMaterial("collections")} data-material="collections">
-                  <Folder size={19} aria-hidden="true" />{t.collectionEntry}<ChevronRight size={15} aria-hidden="true" />
-                </button>
-                <button type="button" onClick={() => openMaterial("words")} data-material="words">
-                  <LibraryBig size={19} aria-hidden="true" />{t.wordEntry}<ChevronRight size={15} aria-hidden="true" />
-                </button>
-              </div>
-            </section>
-            {!!difficult.length && (
-              <section className={s.reviewCard} aria-labelledby="games-difficult">
-                <h2 id="games-difficult">{t.difficult}</h2>
-                <div className={s.reviewActions}>
-                  <button type="button" className={s.textButton} onClick={() => setPanel({ kind: "review" })}>
-                    {t.viewQuestions} · {difficult.length}<ChevronRight size={15} aria-hidden="true" />
-                  </button>
-                  <button type="button" className={s.textButton} onClick={() => review(difficult)}>
-                    <RotateCcw size={16} aria-hidden="true" />
-                    {t.repair} · {Math.min(difficult.length, defaultSessionSize)}
-                  </button>
-                </div>
-              </section>
-            )}
-            {!!groups.length && (
-              <section className={s.exercises} aria-labelledby="games-exercises">
-                <h2 id="games-exercises">{t.exercises}</h2>
-                <div className={s.catalogGrid}>
-                  {groups.map((id) => {
-                    const Icon = gameIcon(id);
-                    const pack = firstPack(packs[id]);
-                    return (
-                      <div className={s.gameTile} key={id}>
-                        <button type="button" className={s.gameOpen} onClick={() => openPack(pack, groupName(id))} data-game={id}>
-                          <span className={s.gameIcon}><Icon size={21} aria-hidden="true" /></span>
-                          <span className={s.gameLabel}>
-                            <strong>{groupName(id)}</strong>
-                            <small lang="nl">{sample(pack)}</small>
-                          </span>
-                        </button>
-                        {packs[id].length > 1 && (
-                          <IconAction className={s.openSets} label={t.topics + " · " + groupName(id)} onClick={() => setPanel({ kind: "exercise", group: id })}>
-                            <List size={17} aria-hidden="true" />
-                          </IconAction>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
-          </OverviewScroll>
+      ) : browse ? (
+        <PackBrowser content={content} progress={progress} language={language} size={defaultSessionSize}
+          stories={browse === "stories"} group={browse === "stories" ? story?.id ?? "" : group}
+          onGroup={setGroup} onOpen={pack => openPack(pack)} onBack={() => setBrowse(null)} />
+      ) : initialSource ? (
+        <div className={s.home}>
+          {topic && !customIds.length && <p role="status">{t.empty}</p>}
+          {topic && <button className={s.sectionBack} type="button" onClick={onClose}>{t.returns.progress}</button>}
         </div>
+      ) : (
+        <GamesHome language={language} text={t} content={content} options={gameOptions}
+          expanded={expanded} onExpand={setExpanded}
+          selected={selected} limit={defaultSessionSize} onSelect={setHomeTypes} progress={progress}
+          questions={customIds} material={home?.name} story={story} scrollRef={scroll}
+          message={homeLoading ? t.libraryLoading : homeFailed ? t.libraryUnavailable : conflict}
+          onReload={homeFailed ? onReload : undefined} onStart={startMaterial}
+          onBrowse={page => {
+            if (page === "sets" || page === "stories") {
+              if (page === "sets") setGroup(selected[0] ?? "plural");
+              setBrowse(page);
+            } else setPanel({kind: page});
+          }} />
       )}
       {panel && (
         <PracticePanel language={language} onClose={closePanel} title={panelTitle}>
@@ -389,7 +384,7 @@ export function GamesPreview({
                   maxTypes={defaultSessionSize}
                   total={new Set(gameOptions.flatMap(({ ids }) => ids.map(id => items[id].key))).size}
                   roundSize={customIds.length}
-                  conflict={conflicts.length ? t.conflictingGames + " — " + conflicts.map(groupName).join(", ") : undefined}
+                  conflict={conflict}
                   onChange={setPreferred}
                   onLibraryChanged={onLibraryChanged}
                   onBack={scoped ? closePanel : () => setPanel({ ...panel, choosing: false, direction: "back" })}
@@ -422,19 +417,18 @@ export function GamesPreview({
                 <ReviewList limit={defaultSessionSize} entries={difficult} items={items} language={language} text={t} onReview={review} />
               ) : (
                 <div className={s.list}>
-                  {panelPacks.map((pack) => {
-                    const counts = stats(pack);
-                    return (
-                      <button type="button" className={s.row} key={pack.id} onClick={() => openPack(pack)} data-pack={pack.id}>
-                        <span>
-                          <strong>{pack.title}</strong>
-                          {pack.description && <small>{pack.description}</small>}
-                        </span>
-                        <span className={s.count}>{counts.seen} / {counts.total}</span>
-                        <ChevronRight size={15} aria-hidden="true" />
-                      </button>
-                    );
-                  })}
+                  <button className={s.row} type="button" onClick={() => { setHome(undefined); setPanel(null); }}>
+                    <LibraryBig size={18} aria-hidden /> <span>{copy.allWords}</span>{!home && <Check size={16} aria-hidden />}
+                  </button>
+                  <button className={s.row} type="button" onClick={() => openMaterial("collections")}>
+                    <Folder size={18} aria-hidden /> <span>{t.collectionEntry}</span>
+                  </button>
+                  {onOpenLibrary && <button className={s.row} type="button" onClick={onOpenLibrary}>
+                    <LibraryBig size={18} aria-hidden /> <span>{picker.open}</span>
+                  </button>}
+                  <button className={s.row} type="button" onClick={() => openMaterial("words")}>
+                    <List size={18} aria-hidden /> <span>{t.wordEntry}</span>
+                  </button>
                 </div>
               )}
             </div>

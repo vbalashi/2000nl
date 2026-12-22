@@ -2680,7 +2680,27 @@
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
         "illustrationChanges": "Imagen redimensionada y recodificada",
-        "toPick": "Volver a la selección «{name}»"
+        "toPick": "Volver a la selección «{name}»",
+        "gamePractice": {
+          "title": "Práctica con juegos",
+          "loading": "Cargando juegos…",
+          "unavailable": "Los juegos no están disponibles.",
+          "empty": "Aún no hay preguntas de juego para este tema.",
+          "coverage": "{questions} sobre {covered} de {total} acepciones",
+          "play": "Jugar · {count}",
+          "note": "Las respuestas del juego no cambian el número de acepciones aprendidas.",
+          "wordsKnown": "Acepciones aprendidas",
+          "knownRule": "Cada acepción cuenta una vez cuando la sabes en ambos sentidos.",
+          "back": "Volver a los temas",
+          "questions": {
+            "zero": "{count} preguntas",
+            "one": "{count} pregunta",
+            "two": "{count} preguntas",
+            "few": "{count} preguntas",
+            "many": "{count} preguntas",
+            "other": "{count} preguntas"
+          }
+        }
       }
     },
     "trainingCollections": {

@@ -2680,7 +2680,27 @@
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
         "illustrationChanges": "Розмір змінено, зображення перекодовано",
-        "toPick": "До добірки «{name}»"
+        "toPick": "До добірки «{name}»",
+        "gamePractice": {
+          "title": "Ігри за темою",
+          "loading": "Завантажуємо ігри…",
+          "unavailable": "Ігри за темою недоступні.",
+          "empty": "Для цієї теми ще немає ігрових завдань.",
+          "coverage": "{questions} за {covered} із {total} значень",
+          "play": "Грати · {count}",
+          "note": "Відповіді в іграх не змінюють кількість вивчених значень.",
+          "wordsKnown": "Вивчено",
+          "knownRule": "Значення зараховується один раз, коли ви знаєте його в обох напрямках.",
+          "back": "До тем",
+          "questions": {
+            "zero": "{count} завдань",
+            "one": "{count} завдання",
+            "two": "{count} завдань",
+            "few": "{count} завдання",
+            "many": "{count} завдань",
+            "other": "{count} завдання"
+          }
+        }
       }
     },
     "trainingCollections": {

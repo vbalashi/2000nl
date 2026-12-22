@@ -50,91 +50,15 @@
 }
 .sectionBack svg, .textButton svg { flex: none; }
 
-.storyCard {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 286px;
-  gap: 0 24px;
-  padding: 6px 24px 18px;
-  border-radius: var(--practice-radius-dialog);
-  background: linear-gradient(120deg, var(--practice-hero), var(--practice-hero-end));
-  overflow-wrap: anywhere;
-}
-.storyTop, .storyTop > span, .storyStatus, .duration {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.storyTop, .storyStatus { justify-content: space-between; flex-wrap: wrap; }
-.storyTop { grid-column: 1 / -1; }
-.storyTop > span {
-  color: var(--practice-text-muted);
-  font-size: var(--practice-text-label);
-  font-weight: 500;
-  letter-spacing: 1.35px;
-  text-transform: uppercase;
-}
-.storyTop > span svg { color: var(--practice-accent); }
-.storyTop .textButton { padding-inline-start: 4px; text-align: end; }
-.storyTop svg, .storyActions svg, .reviewActions svg { flex: none; }
-.storyTop .textButton, .reviewActions .textButton { min-height: var(--practice-action-height); }
-.storyCard h2 {
-  margin: 0;
-  font: 500 var(--practice-text-page)/1.2 var(--practice-font-ui);
-  letter-spacing: -.025em;
-}
-.storyExample {
-  margin-top: 6px;
-  color: var(--practice-selected-text);
-  font: 400 var(--practice-text-title-sm)/1.35 var(--practice-font-reading);
-}
-.storyActions { display: grid; align-self: end; gap: 5px; min-width: 0; }
-.storyStatus { font-size: var(--practice-text-body-lg); font-weight: 500; }
-.storyStatus:has(.duration) > span:first-child { font: 400 var(--practice-text-body)/1.5 var(--practice-font-ui); }
-.duration { font: 400 var(--practice-text-body)/1.45 var(--practice-font-ui); color: var(--practice-text-secondary); }
-.storyCard .storyActions > button {
-  margin-top: 9px;
-  gap: 10px;
-  font-size: var(--practice-text-body);
-  font-weight: 500;
-  padding: 6px 12px;
-}
 .note { color: var(--practice-text-secondary); }
 
-.personal, .exercises { display: grid; gap: 6px; }
-.personal h2, .exercises h2, .reviewCard h2 {
-  margin: 0;
-  font-size: var(--practice-text-body-lg);
-  font-weight: 560;
-}
-.materialOptions, .catalogGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 36px;
-}
-.materialOptions button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--practice-action-height);
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--practice-selected-text);
-  text-align: start;
-  font-weight: 500;
-}
-.materialOptions button svg { flex: none; color: var(--practice-accent); }
-.materialOptions button svg:last-child { margin-inline-start: auto; color: var(--practice-text-muted); }
-
-.reviewCard, .reviewActions, .reviewHeader {
+.reviewHeader {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 6px 12px;
   flex-wrap: wrap;
 }
-.reviewActions { column-gap: 28px; }
-.reviewActions .textButton { font-size: var(--practice-text-body); }
-.reviewActions .textButton:last-child { font-weight: 500; gap: 8px; }
 .reviewList {
   min-height: min(120px, 30dvh);
   overflow: auto;
@@ -159,50 +83,6 @@
 }
 .reviewPrompt strong { color: var(--practice-selected-text); font-weight: 600; }
 
-.gameTile {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-}
-.gameTile::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  margin-inline-start: 34px;
-  height: 1px;
-  background: var(--practice-border);
-  opacity: .8;
-}
-.gameTile:nth-child(-n+2)::before { display: none; }
-.gameTile .openSets {
-  min-width: var(--practice-action-height);
-  min-height: var(--practice-action-height);
-  color: var(--practice-text-muted);
-}
-.gameOpen {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
-  align-items: center;
-  min-width: 0;
-  gap: 12px;
-  min-height: 57px;
-  height: 100%;
-  padding: 7px 0;
-  color: var(--practice-text);
-  text-align: start;
-}
-.gameIcon { color: var(--practice-accent); }
-.gameLabel strong { display: block; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
-.gameLabel small {
-  display: block;
-  margin-top: 2px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--practice-text-muted);
-  font-size: var(--practice-text-small);
-}
 .panelBody {
   display: flex;
   flex-direction: column;
@@ -230,7 +110,7 @@
   color: var(--practice-text);
   text-align: start;
 }
-.row > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .row strong { font-weight: 550; }
 .row small { display: block; color: var(--practice-text-secondary); }
 .row > svg, .count { flex: none; color: var(--practice-text-muted); }
@@ -240,26 +120,9 @@
 .sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
 @media (hover:hover) {
-  .gameOpen:hover, .materialOptions button:hover { background: var(--practice-surface-hover); }
   .textButton:hover, .sectionBack:hover, .row:hover strong { color: var(--practice-accent); }
-}
-@media (max-width: 650px) {
-  .home { padding-top: 12px; }
-  .storyCard { grid-template-columns: minmax(0, 1fr); padding: 6px 18px 18px; gap: 7px; }
-  .storyCard h2 { font-size: var(--practice-text-title); }
-  .materialOptions { column-gap: 12px; }
-  .reviewActions { flex: 1 1 100%; column-gap: 12px; }
-  .catalogGrid { grid-template-columns: minmax(0, 1fr); }
-  .gameTile:nth-child(2)::before { display: block; }
 }
 @media (max-width: 480px) {
   .reviewHeader .textButton { min-height: var(--practice-action-height); }
   .panelBody button.reviewFilter { min-height: 36px; }
-}
-@media (max-width: 380px) {
-  .materialOptions { grid-template-columns: minmax(0, 1fr); }
-  .storyCard { padding-inline: 12px; }
-}
-@media (max-height: 540px) {
-  .home { padding-block: 10px 12px; --overview-gap: 14px; }
 }

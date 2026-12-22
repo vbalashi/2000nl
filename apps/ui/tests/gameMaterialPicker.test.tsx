@@ -175,6 +175,7 @@ test("materials and exercises share one panel, with separate resumable choices f
   render(<GamesPreview userId="local" library={library} content={content} text={ru}
     progress={freshProgress()} onAnswer={vi.fn()} language="ru" />);
   const open = (label: string) => {
+    fireEvent.click(button(/Изменить/));
     fireEvent.click(button(label));
     return screen.getByRole("dialog");
   };
@@ -361,7 +362,8 @@ test("a ready-made pack keeps its original wording even on the first repeat", ()
   const progress = recordAnswer(freshProgress(), benchQuestion, "yes", false);
   render(<GamesPreview userId="local" content={{ items: { bench: benchQuestion }, packs: { articles: [benchPack] } }}
     text={en} language="en" progress={progress} onAnswer={vi.fn()} />);
-  fireEvent.click(button(/Articles/));
+  fireEvent.click(button(/Game sets/));
+  fireEvent.click(button(en.again));
   expect(screen.getByTestId("game-phrase")).toHaveTextContent("Daar staat");
 });
 
@@ -375,6 +377,7 @@ test("choosing individual words uses the alternate only if the question supplies
   };
   render(<GamesPreview userId="local" library={library} content={content} text={ru}
     language="ru" progress={progress} onAnswer={vi.fn()} />);
+  fireEvent.click(button(/Изменить/));
   fireEvent.click(button("Отдельные слова"));
   fireEvent.click(button(/de bank.*Zitmeubel/));
   fireEvent.click(button("Выбрать упражнения"));

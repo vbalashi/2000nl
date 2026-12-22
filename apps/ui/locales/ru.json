@@ -2680,7 +2680,27 @@
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
         "illustrationChanges": "Размер изменён, изображение перекодировано",
-        "toPick": "К подборке «{name}»"
+        "toPick": "К подборке «{name}»",
+        "gamePractice": {
+          "title": "Игры по теме",
+          "loading": "Загружаем игры по теме…",
+          "unavailable": "Игры по теме недоступны.",
+          "empty": "Для этой темы пока нет игровых заданий.",
+          "coverage": "{questions} по {covered} из {total} значений",
+          "play": "Играть · {count}",
+          "note": "Ответы в игре не меняют число выученных значений.",
+          "wordsKnown": "Выучено",
+          "knownRule": "Значение засчитывается один раз, когда вы знаете его в обоих направлениях.",
+          "back": "К темам",
+          "questions": {
+            "zero": "{count} заданий",
+            "one": "{count} задание",
+            "two": "{count} заданий",
+            "few": "{count} задания",
+            "many": "{count} заданий",
+            "other": "{count} задания"
+          }
+        }
       }
     },
     "trainingCollections": {

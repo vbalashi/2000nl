@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { ProgressLocation } from "@/components/navigation/appDestination";
 import { useTrainingAvailability } from "@/lib/training/availability/useTrainingAvailability";
 import { useRetainedAccountRead } from "@/lib/training/activity/useRetainedAccountRead";
+import { TopicGamePractice } from "./TopicGamePractice";
 import { WaitingStars } from "./WaitingStars";
 import { WordMap } from "./WordMap";
 import { progressPath, readProgress, topicDraft } from "./progressClient";
@@ -20,6 +21,7 @@ export type MapControl = {
   blocked: boolean;
   canLaunch?: (topic: NonNullable<WordPage["topic"]>) => boolean;
   onFindWords?: () => void;
+  onOpenTopicLibrary?: (topic: NonNullable<WordPage["topic"]>) => void;
   onLaunch: (page: WordPage) => Promise<"started" | "empty" | "failed">;
 };
 
@@ -119,10 +121,18 @@ function AccountMap({owner, language, control, tabs}: ProgressMapProps) {
     finally { pendingRef.current = false; setPending(undefined); }
   };
   const loading = data.status === "loading";
+  const topicIds = [...new Set(confirmedPage?.entries?.map(entry => entry.id) ?? [])].sort();
+  const topicGames = language === "nl" && topic && topic.id === location.topic && topicIds.length > 0
+    ? <TopicGamePractice key={path + ":" + confirmedPage?.version} owner={owner}
+        name={topic.title} ids={topicIds} defaultLength={defaultSessionSize} />
+    : undefined;
   return <WordMap language={language} page={page} tabs={tabs} loading={loading} launching={pending === path}
     notice={pending ? undefined : notice}
     launchError={error === "failed" ? wordsCopy.launchFailed : undefined}
     disabled={disabled}
+    topicGames={topicGames}
+    onOpenTopicLibrary={topic && control.onOpenTopicLibrary && !topic.personal
+      ? () => control.onOpenTopicLibrary?.(topic) : undefined}
     onFindWords={control.onFindWords} onLaunch={launch} savedGoalKey={control.goal}
     onGoal={key => {
       if (key === confirmedPage?.goal.key) {

@@ -2402,6 +2402,10 @@ function TrainingScreenContent({
     sessionId: specializedSessionId ?? trainingSessionId,
     sessionDraft: restartDraft, sessionName: displayedSessionName,
     lists: listOptions,
+    onOpenTopicLibrary: topic => {
+      setCatalogRequest({ownerId:user.id, language:currentTrainingLanguage, listId:topic.id});
+      onRequestDestination("library");
+    },
     onReturnToPick: pickId => {
       setCatalogRequest({ownerId:user.id, language:currentTrainingLanguage, pickId});
       onRequestDestination("library");
@@ -2764,7 +2768,7 @@ function TrainingScreenContent({
         onPendingChange={games.setPending}
         language={onboardingLang === "ru" ? "ru" : "en"}
         source={games.source}
-        returnTo={games.source ? "library" : undefined}
+        returnTo={games.source?.kind === "topic" ? "progress" : games.source ? "library" : undefined}
         onClose={games.close}
         onPlayingChange={games.setPlaying}
         onOpenLibrary={() => games.go("library")}

@@ -1,12 +1,15 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { WordGamesContext } from "@/components/navigation/WordGamesContext";
 import type { AppDestination, ProgressLocation } from "@/components/navigation/appDestination";
 import { ProgressMap, type MapControl } from "@/components/words/ProgressMap";
 import type { WordPage } from "@/components/words/types";
 import { useWordProgress } from "@/components/words/useWordProgress";
 import { useRetainedAccountRead, type AccountReadState } from "@/lib/training/activity/useRetainedAccountRead";
 import { useTrainingAvailability } from "@/lib/training/availability/useTrainingAvailability";
+
+vi.mock("@/lib/platform/platformV2Http", () => ({ authenticatedJsonHeaders: async () => ({}) }));
 
 vi.mock("@/lib/i18n/useInterfaceLanguage", () => ({ useInterfaceLanguage: () => "ru" }));
 
@@ -243,4 +246,37 @@ it("never keeps the previous topic during an account or language switch", () => 
   vi.mocked(useRetainedAccountRead).mockReturnValue({status:"loading"});
   view.rerender(<ProgressMap control={props} language="de" owner="owner" tabs={null} />);
   expect(screen.queryByText("Werk")).toBeNull();
+});
+
+it("checks game coverage on confirmed Dutch topic details and launches those exact meanings", async () => {
+  const meaning = "11111111-2222-4333-8444-555555555555";
+  const props = control();
+  const onOpen = vi.fn();
+  const visitLibrary = vi.fn();
+  const fetchTopic = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({questions: 5, meanings: 1, groups: [{id:"articles", count:5}]}),
+  );
+  try {
+    ready({...page, topic:undefined});
+    const renderMap = (control: MapControl) => <WordGamesContext.Provider value={{active:false, onOpen}}>
+      {map(control)}
+    </WordGamesContext.Provider>;
+    const view = render(renderMap({...props, location:{view:"words", goal:goal.key}}));
+    expect(fetchTopic).not.toHaveBeenCalled();
+
+    ready({...page, entries:[{id:meaning, word:"werk", definition:"arbeid", direct:0, reverse:0, topics:[]}]});
+    view.rerender(renderMap({...props, onOpenTopicLibrary:visitLibrary}));
+    const play = await screen.findByRole("button", {name:"Играть · 5"});
+    expect(fetchTopic).toHaveBeenCalledOnce();
+    expect(fetchTopic).toHaveBeenCalledWith("/games/topic", expect.objectContaining({
+      method:"POST", body:JSON.stringify({ids:[meaning]}),
+    }));
+    expect(screen.getByText("Ответы в игре не меняют число выученных значений.")).toBeVisible();
+    fireEvent.click(play);
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith({kind:"topic", name:"Werk", ids:[meaning]});
+    expect(props.onLaunch).not.toHaveBeenCalled();
+    expect(props.navigate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", {name:/библиотек/i}));
+    expect(visitLibrary).toHaveBeenCalledExactlyOnceWith(topics[0]);
+  } finally { fetchTopic.mockRestore(); }
 });

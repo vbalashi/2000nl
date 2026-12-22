@@ -1,0 +1,92 @@
+import React from "react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { GamesPreview } from "@/app/games/preview";
+import { freshProgress, recordAnswer } from "@/app/games/progress";
+import { TrainingInteractionPreferencesProvider, defaultTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
+import en from "@/app/games/en.json";
+
+afterEach(cleanup);
+
+function question(id: string, word = id) {
+  return {id, key: id, word, skill: "article", task: "Article", prompt: "___ " + word, answers: ["de"], explain: "de " + word};
+}
+const questions = [question("a"), question("a2", "a"), question("b"), question("c"), question("d"), question("e"), question("other")];
+const pack = (id: string, items: string[]) => ({ id, title: id, description:"", items });
+const content = {
+  items: Object.fromEntries(questions.map(q => [q.id, q])),
+  bindings: Object.fromEntries(questions.map(q => [q.id, {entryId:q.word}])),
+  packs: { articles:[pack("a1", ["a","a2","b","c","d","e"])], plural:[pack("p",["other"])], stories:[pack("story",["b"])] },
+};
+const props = {userId:"u", language:"en" as const, text: en, content, progress:freshProgress(), onAnswer:vi.fn()};
+const click = (name: RegExp | string) => fireEvent.click(screen.getByRole("button", {name}));
+
+test("the default mix uses five different spellings before repeating an article", () => {
+  const answer = vi.fn();
+  render(<TrainingInteractionPreferencesProvider userId="u" initial={{...defaultTrainingInteractions,defaultSessionSize:5}}>
+    <GamesPreview {...props} allEntries={["a","b","c","d","e"]} onAnswer={answer} />
+  </TrainingInteractionPreferencesProvider>);
+  expect(screen.queryByRole("button",{name:/Plurals/})).toBeNull();
+  click("Start");
+  for (let i=0;i<5;i++) {
+    click("de");
+    click(i===4 ? en.result : en.next);
+  }
+  expect(answer.mock.calls.map(([q])=>q.word)).toEqual(["a","b","c","d","e"]);
+  click("Another round");
+  expect(screen.getByTestId("game-card")).toBeVisible();
+});
+
+test("pressing an exercise narrows the next round and preserves the choice on return", () => {
+  render(<GamesPreview {...props} allEntries={["a","other"]} />);
+  click(/Plurals/);
+  expect(screen.getByText("Plurals · 1 question")).toBeVisible();
+  click("Start");
+  expect(screen.getByTestId("game-phrase")).toHaveTextContent("other");
+  click("Leave round");
+  expect(screen.getByRole("button", {name:/Plurals/})).toHaveAttribute("aria-pressed","true");
+  click(/Articles/);
+  expect(screen.getByText("3 new")).toBeVisible();
+  click(/Mix all exercises/);
+  expect(screen.getByRole("button", {name:/Plurals/})).toHaveAttribute("aria-pressed","false");
+});
+
+test("never exposes an unfiltered round during load, on failure or for an empty Library", () => {
+  const reload = vi.fn();
+  const view = render(<GamesPreview {...props} onReload={reload} />);
+  expect(screen.getByRole("button",{name:"Start"})).toBeDisabled();
+  view.rerender(<GamesPreview {...props} onReload={reload} allEntries={null} />);
+  click("Try again");
+  expect(reload).toHaveBeenCalledOnce();
+  view.rerender(<GamesPreview {...props} onReload={reload} allEntries={[]} />);
+  expect(screen.getByRole("button",{name:"Start"})).toBeDisabled();
+});
+
+test("a topic starts directly and returns without borrowing unrelated questions", () => {
+  const close=vi.fn();
+  render(<GamesPreview {...props} onClose={close} returnTo="progress"
+    initialSource={{topic:{name:"My topic",ids:["other"]}}} />);
+  expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuemax","1");
+  expect(screen.getByTestId("game-phrase")).toHaveTextContent("other");
+  click("de");
+  click(en.result);
+  click("Back to topic");
+  expect(close).toHaveBeenCalledOnce();
+});
+
+test("a topic with no matches keeps a direct route back", () => {
+  const close=vi.fn();
+  render(<GamesPreview {...props} onClose={close} returnTo="progress"
+    initialSource={{topic:{name:"Empty",ids:["missing"]}}} />);
+  expect(screen.queryByTestId("game-card")).toBeNull();
+  click("Back to topic");
+  expect(close).toHaveBeenCalledOnce();
+});
+
+test("eligible previous mistakes appear in the preview without inflating the new count", () => {
+  const progress = recordAnswer(freshProgress(),questions[0],"miss",false,"2001-01-01");
+  render(<GamesPreview {...props} progress={progress} allEntries={["a","b"]} />);
+  expect(screen.getByText("2 new · 1 to review")).toBeVisible();
+  click("Start");
+  expect(screen.getByTestId("game-phrase")).toHaveTextContent("a");
+});

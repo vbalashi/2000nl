@@ -5,7 +5,8 @@ import type { GameSelection } from "@/components/training/wordlist/libraryGameSe
 
 export type WordGamesSource =
   | { kind: "collection"; id: string; name: string }
-  | { kind: "scope"; selection: GameSelection; total: number };
+  | { kind: "scope"; selection: GameSelection; total: number }
+  | { kind: "topic"; name: string; ids: string[] };
 
 export type RoundExitGuard = (leave: () => void) => void;
 

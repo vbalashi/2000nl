@@ -15,6 +15,8 @@ export interface Item {
   retryFeedbackCompatible?: boolean;
   explain: string;
   feedback?: Record<string, string>;
+  /** Exact Dutch fragments in the localized explanation and feedback. */
+  nlPhrases?: string[];
   partner?: string;
 }
 

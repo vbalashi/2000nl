@@ -1,0 +1,23 @@
+{
+  "title": "Game sets",
+  "subtitle": "Ready-made rounds by topic",
+  "stories": "Stories",
+  "storySubtitle": "Practise Dutch around town.",
+  "continueStory": "Continue your story",
+  "moreStories": "More stories",
+  "more": "More types",
+  "plural": "Plurals",
+  "articles": "Articles",
+  "start": "Start set",
+  "round": "{count} in this round",
+  "empty": "No sets available.",
+  "emptyStories": "No stories available.",
+  "questions": {
+    "zero": "{count} questions",
+    "one": "{count} question",
+    "two": "{count} questions",
+    "few": "{count} questions",
+    "many": "{count} questions",
+    "other": "{count} questions"
+  }
+}

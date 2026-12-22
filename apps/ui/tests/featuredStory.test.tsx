@@ -1,5 +1,5 @@
 import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import { TrainingInteractionPreferencesProvider, defaultTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
 import { GamesPreview } from "@/app/games/preview";
@@ -8,6 +8,7 @@ import ru from "@/app/games/ru.json";
 import en from "@/app/games/en.json";
 
 afterEach(cleanup);
+const featured = () => within(screen.getByRole("region", {name: "Boeken"}));
 
 function overview(total: number, seen: number, language: "ru" | "en" = "ru", length: 5 | 10 | 15 | 20 | 25 = 15) {
   const questions = Array.from({ length: total }, (_, i) => ({
@@ -27,6 +28,7 @@ function overview(total: number, seen: number, language: "ru" | "en" = "ru", len
   render(<TrainingInteractionPreferencesProvider userId="local" initial={{...defaultTrainingInteractions,defaultSessionSize:length}}>
     <StoryHost />
   </TrainingInteractionPreferencesProvider>);
+  fireEvent.click(screen.getByRole("button", {name: /Истории|Stories/}));
   return screen.getByRole("progressbar");
 }
 
@@ -36,8 +38,8 @@ test("story overview estimates only the remaining work and resumes the same stor
   expect(bar).toHaveAttribute("aria-valuemax", "12");
   expect(bar.querySelectorAll("[data-completed=true]")).toHaveLength(4);
   expect(bar.querySelectorAll("[data-completed=false]")).toHaveLength(8);
-  expect(screen.getByText("Осталось 8 заданий")).toBeVisible();
-  expect(screen.getByText("Около 3 мин")).toBeVisible();
+  expect(featured().getByText(/Осталось 8 заданий/)).toBeVisible();
+  expect(screen.getByText(/Около 3 мин/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Продолжить" }));
   expect(screen.getByTestId("game-card")).toBeVisible();
   expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "4");
@@ -50,7 +52,7 @@ test("story overview estimates only the remaining work and resumes the same stor
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Boeken");
   expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "9");
   fireEvent.click(screen.getByRole("button", { name: "Выйти из раунда" }));
-  expect(screen.getByText("Осталось 3 задания")).toBeVisible();
+  expect(featured().getByText(/Осталось 3 задания/)).toBeVisible();
 });
 
 test.each([[15, 15], [16, 0]])("a story of %i questions keeps the exact accessible count", (total, marks) => {
@@ -58,12 +60,12 @@ test.each([[15, 15], [16, 0]])("a story of %i questions keeps the exact accessib
   expect(bar.querySelectorAll("[data-completed]")).toHaveLength(marks);
   expect(bar).toHaveAttribute("aria-valuenow", String(total - 1));
   expect(bar).toHaveAttribute("aria-valuemax", String(total));
-  expect(screen.getByText("1 question left")).toBeVisible();
+  expect(featured().getByText(/1 question left/)).toBeVisible();
 });
 
 test("finished stories offer a replay without a stale estimate", () => {
   overview(12, 12);
-  expect(screen.getByText("История пройдена")).toBeVisible();
+  expect(featured().getByText("История пройдена")).toBeVisible();
   expect(screen.queryByText(/Около/)).toBeNull();
   expect(screen.getByRole("button", { name: "Пройти заново" })).toBeVisible();
 });

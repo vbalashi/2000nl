@@ -2680,7 +2680,27 @@
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
         "illustrationChanges": "اندازهٔ تصویر تغییر یافت و دوباره کدگذاری شد",
-        "toPick": "بازگشت به گزیدهٔ «{name}»"
+        "toPick": "بازگشت به گزیدهٔ «{name}»",
+        "gamePractice": {
+          "title": "بازی‌های موضوع",
+          "loading": "در حال بارگیری بازی‌ها…",
+          "unavailable": "بازی‌ها در دسترس نیستند.",
+          "empty": "هنوز پرسشی برای بازی در این موضوع وجود ندارد.",
+          "coverage": "{questions} دربارهٔ {covered} مورد از {total} معنی",
+          "play": "بازی · {count}",
+          "note": "پاسخ‌های بازی تعداد معنی‌های آموخته‌شده را تغییر نمی‌دهند.",
+          "wordsKnown": "معنی‌های آموخته‌شده",
+          "knownRule": "هر معنی وقتی آن را در هر دو جهت بدانید، یک‌بار شمرده می‌شود.",
+          "back": "بازگشت به موضوع‌ها",
+          "questions": {
+            "zero": "{count} پرسش",
+            "one": "{count} پرسش",
+            "two": "{count} پرسش",
+            "few": "{count} پرسش",
+            "many": "{count} پرسش",
+            "other": "{count} پرسش"
+          }
+        }
       }
     },
     "trainingCollections": {

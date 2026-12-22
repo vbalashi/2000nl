@@ -2680,7 +2680,27 @@
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
         "illustrationChanges": "Afbeelding verkleind en opnieuw gecodeerd",
-        "toPick": "Terug naar selectie ‘{name}’"
+        "toPick": "Terug naar selectie ‘{name}’",
+        "gamePractice": {
+          "title": "Spelletjes bij dit onderwerp",
+          "loading": "Spelletjes worden geladen…",
+          "unavailable": "De spelletjes zijn niet beschikbaar.",
+          "empty": "Er zijn nog geen spelvragen voor dit onderwerp.",
+          "coverage": "{questions} over {covered} van de {total} betekenissen",
+          "play": "Spelen · {count}",
+          "note": "Spelantwoorden veranderen het aantal geleerde betekenissen niet.",
+          "wordsKnown": "Geleerde betekenissen",
+          "knownRule": "Elke betekenis telt één keer zodra je die in beide richtingen kent.",
+          "back": "Terug naar onderwerpen",
+          "questions": {
+            "zero": "{count} vragen",
+            "one": "{count} vraag",
+            "two": "{count} vragen",
+            "few": "{count} vragen",
+            "many": "{count} vragen",
+            "other": "{count} vragen"
+          }
+        }
       }
     },
     "trainingCollections": {

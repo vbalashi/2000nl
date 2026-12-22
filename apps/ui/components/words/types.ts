@@ -43,6 +43,8 @@ export type WordMapProps = {
   onTopic: (id: string | null) => void;
   onLaunch: () => void;
   onFindWords?: () => void;
+  onOpenTopicLibrary?: () => void;
+  topicGames?: React.ReactNode;
   loading?: boolean;
   launching?: boolean;
   launchError?: string;

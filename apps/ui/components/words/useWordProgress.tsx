@@ -31,6 +31,7 @@ type Options = {
   canLaunch?: (topic: WordTopic) => boolean;
   exit: () => void;
   onFindWords?: () => void;
+  onOpenTopicLibrary?: MapControl["onOpenTopicLibrary"];
 };
 
 export function useWordProgress(options: Options) {
@@ -92,6 +93,7 @@ export function useWordProgress(options: Options) {
   }
   const map: MapControl | undefined = enabled ? {
     location: progress, goal, navigate, confirmGoal, saveGoal, blocked:options.blocked, canLaunch:options.canLaunch, onFindWords:options.onFindWords,
+    onOpenTopicLibrary:options.onOpenTopicLibrary,
     async onLaunch(page) {
       if (!page.topic || requested.current || options.blocked) return "failed";
       const topic = page.topic;
