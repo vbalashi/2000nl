@@ -102,7 +102,7 @@ export function AccountTrainingOverview(p:Props){
   const metadata=trainingMetadata(training.draft,p.interfaceLanguage,language(training.languageCode));
   const preview = p.sourcesSettled && (!languageAvailable || !materialAvailable) ? undefined : previewFor(training.draft, training.languageCode);
   const collection = preview
-    ? {listId:preview.listId, level:preview.level, count:preview.count, artUrl:p.pauseOverviewReads ? undefined : previewArtUrl(preview)}
+    ? {listId:preview.listId, slug:preview.slug, level:preview.level, count:preview.count, artUrl:p.pauseOverviewReads ? undefined : previewArtUrl(preview)}
     : undefined;
   // Editorial identity belongs to the source, independently of saved or resumed settings.
   const editorial = Boolean(preview);

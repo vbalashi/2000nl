@@ -14,8 +14,7 @@ import type {FrequencyProfile} from "@/lib/vocabulary/selection";
 import {SessionMix,SessionSizeIcon} from "@/components/training/pilot/SessionSummaryIcons";
 import {DirectionIcon} from "@/components/training/pilot/ExerciseSummaryIcons";
 import type {TrainingExerciseFamily, TrainingMode} from "@/lib/types";
-import Image from "next/image";
-import thumbnail from "./collectionThumbnail.module.css";
+import { CollectionOutline } from "@/components/library/catalog/CollectionOutline";
 import {TrainingSwitchDialog, type PausedTraining} from "./TrainingSwitchDialog";
 import {SavedTrainingTools, matchesTraining, type TrainingLanguage, type TrainingListFilter} from "./SavedTrainingTools";
 import {AddAction} from "./ui/AddAction";
@@ -34,7 +33,7 @@ export type TrainingOverviewItem={
  coverage?:ReturnType<typeof useTrainingCoverageState>; pace?:number;
  personalCover?:{src?:string;pending?:boolean};
  editorial?:boolean;materialTitle?:string;family?:TrainingExerciseFamily;
- collection?: {listId?:string;artUrl?:string;level:string;count:number;started?:number;pace?:number};
+ collection?: {listId?:string;slug?:string;artUrl?:string;level:string;count:number;started?:number;pace?:number};
  id:string;name:string;language:string;description:string;summary:string;sourceKind?:"dictionary"|"collection"|"shared";sourceLabel?:string;accessibleDescription?:string;accessibleSummary?:string;directionLabel?:string;directionModes?:readonly TrainingMode[];frequencyProfile?:FrequencyProfile;frequencyLabel?:string;meaningLabel?:string;meaningLimit?:number|"all";sessionLimitLabel?:string;sessionLimitValue?:number;mixSelectionLabel?:string;mixAccessibleLabel?:string;mixFilter?:"new"|"review"|"both";mixRatio?:number;
  completedToday:number|null;meaningCount:number|null;sessionSize:number|string;cardFilter?:"new"|"review"|"both";
  draftKey?:string;saved?:boolean;canLaunch:boolean;unavailableReason?:string;needsMaterial?:boolean;notice?:string;
@@ -99,20 +98,15 @@ function CompactTrainingRow({item,onSelect,onEdit,editLabel,paused,onResume,onLa
  onResume: TrainingOverviewProps["onResume"];
  onLaunch: TrainingOverviewProps["onLaunch"];
 }) {
- const [artFailed,setArtFailed]=useState<string>();
  const [confirmSession,setConfirmSession]=useState<string>();
- const artUrl=item.collection?.artUrl;
- const hideFailedCover=React.useCallback(()=>setArtFailed(artUrl),[artUrl]);
  const editorial=item.editorial??Boolean(item.collection);
  const more=getInterfaceCatalog(language).features.trainingCollections.overview;
  const detail=editorial?formatUiMessage(more.editorial, {level:item.collection?.level??item.language}):personalSource(item,language);
  const detailId=React.useId();
  const close=()=>setConfirmSession(undefined);
  return <div className={`${s.row} ${s.compactRow}`}>
-  <span aria-hidden="true" className={s.thumbnail}>
-   {editorial&&artUrl&&artFailed!==artUrl
-    ? <Image className={thumbnail.monochrome} src={artUrl} width={576} height={500} unoptimized alt="" onError={hideFailedCover}/>
-    : monogram(item.name, language)}
+  <span aria-hidden="true" className={editorial ? s.outline : s.thumbnail}>
+   {editorial ? <CollectionOutline slug={item.collection?.slug}/> : monogram(item.name, language)}
   </span>
   <div className={s.rowText}>
    <h3><button type="button" className={s.trainingName} aria-describedby={detailId} aria-haspopup={paused?"dialog":undefined}

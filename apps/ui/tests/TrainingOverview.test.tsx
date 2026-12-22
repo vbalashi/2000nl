@@ -301,7 +301,8 @@ test('the compact list selects alternatives and keeps edit on the main training'
  expect(screen.queryByRole("button",{name:"Words"})).toBeNull();
  const featuredButton=screen.getByRole("button",{name:"Idioms"});
  expect(featuredButton).toHaveAccessibleDescription("Редакционная подборка · A2");
- expect(document.querySelector('img[src$="/sample.svg"]')).not.toBeNull();
+ expect(document.querySelector('img[src$="/sample.svg"]')).toBeNull();
+ expect(screen.getByRole("region",{name:"Другие тренировки"}).querySelector('svg.lucide-book-open')).not.toBeNull();
  expect(screen.getByRole("button",{name:"Custom"})).toHaveAccessibleDescription("Личная тренировка · Dutch");
  fireEvent.click(featuredButton);
  expect(onSelect).toHaveBeenCalledWith("b");
@@ -329,7 +330,7 @@ test('renaming or changing a saved Pick keeps its editorial source in the altern
  const {AccountTrainingOverview}=await import('@/components/training/pilot/AccountTrainingOverview');
  const {CollectionPreviewProvider}=await import('@/lib/collectionPreview');
  const {emptyTrainingSetups}=await import('@/lib/training/setups/model');
- const preview={title:'Op school',listId:'school',language:'nl' as const,level:'A2',count:12,slug:'school',version:'a'};
+ const preview={title:'Op school',listId:'school',language:'nl' as const,level:'A2',count:12,slug:'dilum-nl-knm-8',version:'a'};
  const active={...preview,title:'In de stad',listId:'city',slug:'city',version:'b',count:14};
  const recipe=editorialRecipe(preview);
  const {parseTrainingSetupsDocument}=await import('@/lib/training/setups/model');
@@ -364,8 +365,8 @@ test('renaming or changing a saved Pick keeps its editorial source in the altern
    expect(row.querySelector('img')).toBeNull();
  }
  expect(document.querySelector(`[data-recipe="selected"] img[src$="${previewArtUrl(active)}"]`)).not.toBeNull();
- expect(document.querySelector(`img[src$="${previewArtUrl(preview)}"]`)).not.toBeNull();
- expect(document.querySelectorAll('img')).toHaveLength(4);
+ expect(document.querySelectorAll('svg.lucide-school[fill="none"]')).toHaveLength(3);
+ expect(document.querySelectorAll('img')).toHaveLength(1);
  view.rerender(renderOverview(true));
  expect(screen.getByRole('heading',{name:'Morning practice'})).toBeVisible();
  expect(document.querySelector(`[data-resuming="true"] img[src$="${previewArtUrl(preview)}"]`)).not.toBeNull();
@@ -393,8 +394,8 @@ test('compact personal overview puts the word score after Start and leaves mater
  expect(screen.getByText("Нет доступа")).toBeVisible();
 });
 
-test('renamed variants show only name, progress and colour on the cover while small editorial images stay monochrome',()=>{
- const original={...items[0],name:"Nederlands",editorial:true,collection:{level:"A1",count:12,artUrl:"/sample.svg",started:3}};
+test('renamed variants show only name, progress and colour on the cover while saved Picks use the shared outline',()=>{
+ const original={...items[0],name:"Nederlands",editorial:true,collection:{slug:"dilum-nl-trein",level:"A1",count:12,artUrl:"/sample.svg",started:3}};
  const personal={...original,id:"copy",name:"По утрам",editorial:false,materialTitle:original.name};
  const other={...items[1],name:"Новая тема",materialTitle:"Материалы курса"};
  render(<TrainingOverview interfaceLanguage="ru" compactRows
@@ -403,9 +404,10 @@ test('renamed variants show only name, progress and colour on the cover while sm
  const cover=screen.getByRole("region",{name:"Основная тренировка"});
  expect(within(cover).queryByText("Личная тренировка · Nederlands")).toBeNull();
  expect(within(cover).getByText("Начато 3 из 12")).toBeVisible();
- const tiny=screen.getByRole("region",{name:"Другие тренировки"}).querySelector('img');
- expect(tiny).not.toBeNull();
- expect(cover.querySelector("img")?.className).not.toBe(tiny?.className);
+ const list=screen.getByRole("region",{name:"Другие тренировки"});
+ expect(list.querySelector("img")).toBeNull();
+ expect(list.querySelector('svg[viewBox="0 0 32 32"][fill="none"]')).not.toBeNull();
+ expect(cover.querySelector('img[src$="/sample.svg"]')).not.toBeNull();
  expect(screen.getByRole("button",{name:"Новая тема"})).toHaveAccessibleDescription("Личная тренировка · Материалы курса");
  expect(screen.getByText("НТ")).toHaveAttribute("aria-hidden","true");
 });

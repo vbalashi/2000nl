@@ -69,12 +69,15 @@
 }
 .compactRow h3 { margin:0; }
 .compactRow p { font-size:var(--practice-text-caption); }
-.thumbnail {
+.outline, .thumbnail {
   flex:none;
   width:40px;
   height:40px;
   display:grid;
   place-items:center;
+}
+.outline { color:var(--practice-text-muted); }
+.thumbnail {
   overflow:hidden;
   border-radius:var(--practice-radius-control);
   background:var(--practice-surface-subtle);
@@ -83,7 +86,6 @@
   font-weight:500;
   letter-spacing:.03em;
 }
-.thumbnail img {width:100%;height:auto;}
 .switchTraining {
   display:grid;
   grid-template-columns:minmax(0,1fr);
