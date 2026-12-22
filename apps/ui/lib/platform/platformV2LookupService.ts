@@ -639,7 +639,7 @@ export async function performPlatformV2Lookup(
           if (trainingScene && source) {
             for (const node of item.contentNodes) {
               if (node.kind !== "definition") continue;
-              const cue = definitionRecallText(item.entryId, source.headword, node.text);
+              const cue = definitionRecallText(item.entryId, source.headword, node.text, source);
               if (cue) node.definitionRecallText = cue;
             }
           }

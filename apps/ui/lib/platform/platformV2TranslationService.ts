@@ -113,7 +113,7 @@ export async function resolvePlatformV2Translations(
     const currentContentRevision = contentFingerprint(content);
     const meaningRequest = (fullSourceDictionaryTranslationEnabled()?buildDictionaryMeaningTranslationInventory:buildDictionaryMeaningTranslationRequest)({
       entryId: entry.id,
-      standaloneIdiom: isStandaloneIdiom(entry.id, currentContentRevision),
+      standaloneIdiom: isStandaloneIdiom(entry.id, currentContentRevision, entry),
       sourceContentFingerprint: currentContentRevision,
       sourceLanguageCode: entry.language_code ?? "nl",
       targetLanguageCode,
