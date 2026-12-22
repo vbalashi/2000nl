@@ -21,13 +21,13 @@ test('a foreign Library handoff uses the new length and keeps the paused run unt
  const change=vi.fn(),start=vi.fn(),continued=vi.fn();render(<Harness change={change} start={start} continued={continued}/>);
  const launch=await screen.findByRole('button',{name:'Start training'});await waitFor(()=>expect(launch).toBeEnabled());
  expect(change).not.toHaveBeenCalled();expect(start).not.toHaveBeenCalled();
- expect(count.mock.calls.at(-1)?.[0]).toMatchObject({recipe:{languageCode:'en',draft:{sessionSize:10,newReviewRatio:4,vocabulary:{meanings:2}}}});
+ expect(count.mock.calls.at(-1)?.[0]).toMatchObject({recipe:{languageCode:'en',draft:{sessionSize:15,newReviewRatio:4,vocabulary:{meanings:2}}}});
  expect(base.sessionSize).toBe(5);
  fireEvent.click(launch);
  const dialog=screen.getByRole("dialog",{name:"“Owned Dutch run” is paused"});
  expect(start).not.toHaveBeenCalled();expect(change).not.toHaveBeenCalled();
  fireEvent.click(within(dialog).getByRole("button",{name:/^Start /}));
- await waitFor(()=>expect(start).toHaveBeenCalledOnce());expect(change).toHaveBeenCalledOnce();expect(start.mock.calls[0][0]).toMatchObject({sessionSize:10,newReviewRatio:4,dictionaryIds:intent.material.dictionaryIds,vocabulary:intent.material.vocabulary});
+ await waitFor(()=>expect(start).toHaveBeenCalledOnce());expect(change).toHaveBeenCalledOnce();expect(start.mock.calls[0][0]).toMatchObject({sessionSize:15,newReviewRatio:4,dictionaryIds:intent.material.dictionaryIds,vocabulary:intent.material.vocabulary});
 });
 test('Back from a foreign handoff leaves the Dutch owned session available to continue',async()=>{
  const change=vi.fn(),start=vi.fn(),continued=vi.fn();render(<Harness change={change} start={start} continued={continued}/>);

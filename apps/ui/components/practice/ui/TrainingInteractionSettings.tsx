@@ -23,7 +23,7 @@ export function TrainingInteractionSettings({language}: {language: OnboardingLan
    <button type="button" role="switch" aria-label={copy[key]} aria-checked={preferences[key]} className={settings.materialToggle} disabled={loadStatus!=="ready"||saveStatus==="saving"} onClick={()=>void save({...preferences,[key]:!preferences[key]})}><span /></button>
  </SettingsRow>;
  return <>
-  <SettingsRow className={s.preferenceRow} title={<span className={styles.label}>{copy.sessionLength}<Help label={copy.sessionLength} text={copy.sessionLengthHelp}/></span>}>
+  <SettingsRow className={`${s.preferenceRow} ${styles.lengthRow}`} title={<span className={styles.label}>{copy.sessionLength}<Help hover label={copy.sessionLength} text={copy.sessionLengthHelp}/></span>}>
    <SettingsOptions label={copy.sessionLength}
     items={sessionLengths.map(size => ({id:String(size), label:size.toLocaleString(language)}))}
     value={String(preferences.defaultSessionSize)} disabled={loadStatus!=="ready"||saveStatus==="saving"}

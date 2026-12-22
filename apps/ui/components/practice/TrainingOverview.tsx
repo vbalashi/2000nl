@@ -32,6 +32,7 @@ import s from "./trainingOverview.module.css";
 export type TrainingOverviewItem={
  languageCode?:string;frequencyRange?:string;
  coverage?:ReturnType<typeof useTrainingCoverageState>; pace?:number;
+ personalCover?:{src?:string;pending?:boolean};
  editorial?:boolean;materialTitle?:string;family?:TrainingExerciseFamily;
  collection?: {listId?:string;artUrl?:string;level:string;count:number;started?:number;pace?:number};
  id:string;name:string;language:string;description:string;summary:string;sourceKind?:"dictionary"|"collection"|"shared";sourceLabel?:string;accessibleDescription?:string;accessibleSummary?:string;directionLabel?:string;directionModes?:readonly TrainingMode[];frequencyProfile?:FrequencyProfile;frequencyLabel?:string;meaningLabel?:string;meaningLimit?:number|"all";sessionLimitLabel?:string;sessionLimitValue?:number;mixSelectionLabel?:string;mixAccessibleLabel?:string;mixFilter?:"new"|"review"|"both";mixRatio?:number;
@@ -42,7 +43,7 @@ export type TrainingOverviewAvailability={trainingId:string;totalMeanings?:numbe
 export type TrainingOverviewState=
  |{status:"loading"}
  |{status:"error";message:string}
- |{status:"ready";trainings:TrainingOverviewItem[];mainId:string|null;availability?:TrainingOverviewAvailability;resume?:{pace?:number;sessionId:string;trainingId:string;completed:number;total:number|null;training?:TrainingOverviewItem};emptyTraining?:{trainingId:string;message:string;canReviewAhead?:boolean;draftKey?:string}};
+ |{status:"ready";trainings:TrainingOverviewItem[];mainId:string|null;preferSelected?:boolean;availability?:TrainingOverviewAvailability;resume?:{pace?:number;sessionId:string;trainingId:string;completed:number;total:number|null;training?:TrainingOverviewItem};emptyTraining?:{trainingId:string;message:string;canReviewAhead?:boolean;draftKey?:string}};
 export type TrainingOverviewProps={
  wordProgress?:React.ReactNode;trainingLanguages?:TrainingLanguage[];
  compactRows?:boolean;onBrowseEditorial?:(listId?:string)=>void;
@@ -133,6 +134,7 @@ function CompactTrainingRow({item,onSelect,onEdit,editLabel,paused,onResume,onLa
 export function TrainingOverview({state:incomingState,wordProgress,trainingLanguages=[],compactRows=false,onBrowseEditorial,launchPending=false,interfaceLanguage="en",onSelect,onLaunch,onResume,onEdit,onCreate,onRetry,onEarlyReview,onAvailabilityRetry,onManageLanguages,onOpenLibrary,recoveryOptions}:TrainingOverviewProps){
  const extra=getInterfaceCatalog(interfaceLanguage).features.trainingCollections.overview;
  const reasonId=React.useId();
+ const [switchRequest,setSwitchRequest]=useState<{sessionId:string;trainingId:string;early:boolean}>();
  const [filter,setFilter]=useState<TrainingListFilter>({query:"",language:""});
  // Accepted session data must not replace the launch hero during preparation.
  const settledState=useRef(incomingState);
@@ -145,13 +147,15 @@ export function TrainingOverview({state:incomingState,wordProgress,trainingLangu
  if(state.status==="loading")return <div className={s.home} lang={interfaceLanguage} aria-busy="true"><h1 className={s.srOnly}>{navigation.training}</h1><DelayedReadNotice><p role="status">{copy.loading}</p></DelayedReadNotice></div>;
  if(state.status==="error")return <div className={s.home} lang={interfaceLanguage} aria-busy={launchPending}><h1>{navigation.training}</h1><p role="alert">{state.message}</p><button className={s.start} onClick={onRetry}>{copy.retry}</button></div>;
  const resumable=state.resume&&canContinueTrainingSession({completedActions:state.resume.completed,plannedTotal:state.resume.total})?state.resume:undefined;
- const main=resumable?.training??state.trainings.find(item=>item.id===(resumable?.trainingId||state.mainId));
+ const pausedItem=resumable?.training??state.trainings.find(item=>item.id===resumable?.trainingId);
+ const selected=state.trainings.find(item=>item.id===state.mainId);
+ const main=resumable && (!state.preferSelected || !selected || !pausedItem) ? pausedItem : selected;
  const resume=main&&resumable?.trainingId===main.id?resumable:undefined;
  const recoverMaterial=!resume&&main?.needsMaterial&&onManageLanguages&&onOpenLibrary;
  const empty=main&&state.emptyTraining?.trainingId===main.id&&(!state.emptyTraining.draftKey||state.emptyTraining.draftKey===main.draftKey)?state.emptyTraining:undefined;
  const availability=main&&state.availability?.trainingId===main.id?state.availability:undefined;
- const total=resume?.total??null;
- const completed=resume?Math.min(Math.max(resume.completed,0),total===null?Infinity:Math.max(total,0)):0;
+ const total=resumable?.total??null;
+ const completed=resumable?Math.min(Math.max(resumable.completed,0),total===null?Infinity:Math.max(total,0)):0;
  const known=!resume&&availability?.status==="ready";
  const noReadyCards=known&&(Boolean(empty)||(main?.cardFilter==="new"?availability.stillNew===0:main?.cardFilter==="both"?availability.dueToday===0&&availability.stillNew===0:availability.dueToday===0));
  const readyEarly=noReadyCards&&(empty?empty.canReviewAhead:main?.cardFilter!=="new")&&(availability.totalReviews??0)>0&&onEarlyReview;
@@ -160,11 +164,17 @@ export function TrainingOverview({state:incomingState,wordProgress,trainingLangu
  const emptyMessage=!resume?((!empty||empty.canReviewAhead?guidance?.message:undefined)??empty?.message):undefined;
  const includeNew=Boolean(noReadyCards&&guidance?.includeNew&&(!empty||empty.canReviewAhead));
  const collection=main?.collection;
- const compact=Boolean(collection||compactRows||onBrowseEditorial);
+ const compact=Boolean(collection||compactRows||onBrowseEditorial||state.preferSelected);
  const personal=compact && main && (main.editorial??Boolean(collection))===false ? main : undefined;
  const offerMaterial=personal && !collection && personal.cardFilter==="both" && readyEdit && known
     && availability.dueToday===0 && availability.totalReviews===0 && availability.stillNew===0;
- const paused=resume && main ? {sessionId:resume.sessionId,name:main.name,progress:collectionProgress(interfaceLanguage,completed,total),canContinue:main.canLaunch&&!launchPending}:undefined;
+ const paused=resumable && pausedItem ? {sessionId:resumable.sessionId,name:pausedItem.name,
+   progress:collectionProgress(interfaceLanguage,completed,total),canContinue:pausedItem.canLaunch&&!launchPending}:undefined;
+ const launchMain=(id:string,early=false)=>{
+   if(paused&&!resume)setSwitchRequest({sessionId:paused.sessionId,trainingId:id,early});
+   else if(early)onEarlyReview?.(id);
+   else onLaunch(id);
+ };
  const alternatives=state.trainings.filter(item=>item.saved!==false && !(compact && item.id===main?.id));
  const canFilter=compact && alternatives.length>0;
  const selection={
@@ -176,7 +186,7 @@ export function TrainingOverview({state:incomingState,wordProgress,trainingLangu
  const actions=compact&&<SavedTrainingTools language={interfaceLanguage} filter={selection} onChange={setFilter} canFilter={canFilter}
     languages={trainingLanguages} create={copy.create} onCreate={onCreate} onBrowse={onBrowseEditorial ? () => onBrowseEditorial() : undefined} />;
  // An edited saved setup can retain the same ID as an older, accepted session.
- const sameRecipe = !resumable?.training || (main?.draftKey &&
+ const sameRecipe = !resume?.training || (main?.draftKey &&
    state.trainings.some(saved => saved.id === main.id && saved.draftKey === main.draftKey));
  const summaryAvailability = recoverMaterial || !sameRecipe ? undefined : availability;
  const noCards=localizedField("trainingOverviewState", "noMatchingCards")[interfaceLanguage];
@@ -216,11 +226,28 @@ export function TrainingOverview({state:incomingState,wordProgress,trainingLangu
     </div>
     <TrainingRecoveryLanguages language={interfaceLanguage} options={recoveryOptions}/>
     <LearningLanguagesHelp language={interfaceLanguage} />
-   </div> : <div className={s.heroActions} title={inlineHint?undefined:emptyMessage}>{includeNew?<button type="button" className={s.start} disabled={launchPending} onClick={()=>onEdit(main.id,"session")}>{copy.adjustMix}</button>:readyEarly?<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} onClick={()=>onEarlyReview?.(main.id)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>:readyEdit?emptyAction:empty&&!known?onEarlyReview&&empty.canReviewAhead?<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} onClick={()=>onEarlyReview(main.id)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>:emptyAction:<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} data-onboarding="launch" onClick={()=>onLaunch(main.id)}><Play size={16} fill="currentColor"/>{copy.start}</button>}
+   </div> : <div className={s.heroActions} title={inlineHint?undefined:emptyMessage}>{includeNew?<button type="button" className={s.start} disabled={launchPending} onClick={()=>onEdit(main.id,"session")}>{copy.adjustMix}</button>:readyEarly?<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} onClick={()=>launchMain(main.id,true)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>:readyEdit?emptyAction:empty&&!known?onEarlyReview&&empty.canReviewAhead?<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} onClick={()=>launchMain(main.id,true)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>:emptyAction:<button type="button" className={s.start} disabled={launchPending||!main.canLaunch} data-onboarding="launch" onClick={()=>launchMain(main.id)}><Play size={16} fill="currentColor"/>{copy.start}</button>}
     {inlineHint&&<p id={reasonId} className={s.actionHint} role="status">{inlineHint}</p>}
     {!compact&&emptyMessage&&<p id={reasonId} className={s.srOnly} role="status">{emptyMessage}</p>}
-    {includeNew&&readyEarly&&<button type="button" className={s.retry} disabled={launchPending||!main.canLaunch} onClick={()=>onEarlyReview?.(main.id)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>}
+    {includeNew&&readyEarly&&<button type="button" className={s.retry} disabled={launchPending||!main.canLaunch} onClick={()=>launchMain(main.id,true)}><Play size={16} fill="currentColor"/>{copy.earlyReview}</button>}
    </div>}
+   </>}
+   {paused&&!resume&&<>
+    <div className={s.heroActions}>
+      <button type="button" className={s.retry} disabled={!paused.canContinue} onClick={()=>onResume(paused.sessionId)}>
+        {copy.continue} · {paused.name} · {paused.progress}
+      </button>
+    </div>
+    {switchRequest?.sessionId===paused.sessionId && switchRequest.trainingId===main.id &&
+      <TrainingSwitchDialog language={interfaceLanguage} paused={paused} name={main.name}
+        canLaunch={main.canLaunch&&!launchPending} unavailableReason={main.unavailableReason}
+        onClose={()=>setSwitchRequest(undefined)}
+        onResume={()=>{setSwitchRequest(undefined);onResume(paused.sessionId);}}
+        onLaunch={()=>{
+          setSwitchRequest(undefined);
+          if(switchRequest.early)onEarlyReview?.(main.id);
+          else onLaunch(main.id);
+        }}/>}
    </>}
    {main.notice&&<p className={s.description} role="status">{main.notice}</p>}
    {!recoverMaterial&&!main.canLaunch&&main.unavailableReason&&<p className={s.description} role="status">{main.unavailableReason}</p>}

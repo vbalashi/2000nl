@@ -6,6 +6,7 @@ import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { getUiMessages } from "@/lib/uiMessages";
 import { getWordMapCopy } from "@/components/words/copy";
 import { TrainingSwitchDialog, type PausedTraining } from "@/components/practice/TrainingSwitchDialog";
+import { useNewTrainingMaterial } from "@/components/practice/material/useNewTrainingMaterial";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
 import { DelayedReadNotice } from "@/components/system/DelayedReadNotice";
@@ -17,6 +18,7 @@ type Props = {
   collection: Pick<CollectionPreview, "title">;
   readiness: "waiting" | "error" | "ready";
   available: boolean;
+  curated?: {languageCode:string; value:string};
   paused?: PausedTraining;
   onStart: () => Promise<"started" | "empty" | "failed">;
   onContinue: () => Promise<boolean> | void;
@@ -27,8 +29,17 @@ type Props = {
 
 // One mounted request per Play. A late resume must be resolved before claiming a new run.
 export function CollectionPracticeLaunch({
-  collection, language, readiness, available, paused, onStart, onContinue, onStarted, onRetryRecovery, onClose,
+  collection, language, readiness: recovery, available: readable, curated, paused, onStart, onContinue, onStarted, onRetryRecovery, onClose,
 }: Props) {
+  // Check the same new-run catalog as Setup before a direct start can
+  // supersede a paused run. Readable Picks are not necessarily trainable.
+  const material = useNewTrainingMaterial({
+    languageCode: curated?.languageCode, interfaceLanguage: language, languages: [], dictionaries: [],
+    lists: curated ? [{value:curated.value, label:collection.title}] : [],
+  });
+  const check = curated && readable && recovery === "ready";
+  const readiness = !check ? recovery : material.status === "loading" ? "waiting" : material.status;
+  const available = readable && (!curated || material.lists.some(item => item.value === curated.value));
   const [phase, setPhase] = useState<"waiting" | "starting" | "failed" | "empty">("waiting");
   const dispatched = useRef(false);
   const prompted = useRef(false);
@@ -77,7 +88,7 @@ export function CollectionPracticeLaunch({
     <div className={s.switchTraining}>
       <h2>{collection.title}</h2>
       <p role={error ? "alert" : "status"}>{error ?? copy.loading}</p>
-      {recovering && <ActionButton variant="primary" onClick={onRetryRecovery}>{copy.retry}</ActionButton>}
+      {recovering && <ActionButton variant="primary" onClick={check ? material.reload : onRetryRecovery}>{copy.retry}</ActionButton>}
       {!busy && <ActionButton onClick={onClose}>{builder.cancel}</ActionButton>}
     </div>
   </DialogSurface>;

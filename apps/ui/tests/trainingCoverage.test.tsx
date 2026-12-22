@@ -2,6 +2,7 @@ import { TrainingSourceResult } from "@/components/words/TrainingSourceResult";
 import { act, render, screen, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { authenticatedAccountRequest } from "@/lib/preferences/accountRequest";
+import { clearTrainingAvailabilityCache } from "@/lib/training/availability/useTrainingAvailability";
 import { trainingMaterialKey } from "@/lib/training/activity/material";
 import { useTrainingCoverageState } from "@/lib/training/activity/useTrainingCoverage";
 import { selectionDraft } from "@/lib/training/setups/selectionDraft";
@@ -15,7 +16,7 @@ const id = "77777777-7777-4777-8777-777777777777";
 const draft = topicDraft({id, personal:false});
 const useCoverage = (plan:TrainingSetupDraft) => useTrainingCoverageState("learner", "nl", plan, true);
 
-beforeEach(() => request.mockReset());
+beforeEach(() => { request.mockReset(); clearTrainingAvailabilityCache(); });
 
 test("a resumed source keeps its own size, direction, filter and membership across setup changes", () => {
   const run = selectionDraft({
@@ -69,15 +70,23 @@ test("a single dictionary uses its own totals without borrowing the all-dictiona
   expect(request).toHaveBeenCalledExactlyOnceWith("/api/training/material-progress?language=nl","learner",expect.anything());
 });
 
-test("context completion reads the finished recipe and includes cards newly put into learning", async () => {
+test.each([2,0,null])("context completion reads the finished recipe and unique starts (%s)", async newMeanings => {
   const personal: TrainingSetupDraft = {...draft, family:"word-in-context", modes:["definition-to-word"], listValue:"user:"+id};
-  request.mockResolvedValueOnce(Response.json({
-    totalMeanings:19, totalWords:19, totalCards:19, newCards:9, totalReviews:0, dueToday:0,
-    studyDay:"2026-12-22", timezone:"Europe/Amsterdam", asOf:"2026-12-22T13:00:00Z",
-  }));
+  request.mockImplementation(async path => {
+    if (path === "/api/training/word-progress?session=finished") return Response.json({sessionId:"finished", newMeanings});
+    if (path === "/api/training/availability") return Response.json({
+      totalMeanings:19, totalWords:19, totalCards:19, newCards:7, totalReviews:0, dueToday:0,
+      studyDay:"2026-12-22", timezone:"Europe/Amsterdam", asOf:"2026-12-22T13:00:00Z",
+    });
+    throw new Error("Unexpected request");
+  });
   render(<TrainingSourceResult owner="learner" language="nl" sessionId="finished" name="Translation" draft={personal} />);
-  expect(await screen.findByText("Started 10 of 19")).toBeVisible();
-  expect(request).toHaveBeenCalledExactlyOnceWith("/api/training/availability","learner",expect.objectContaining({
+  expect(await screen.findByText("Started 12 of 19")).toBeVisible();
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(request).toHaveBeenCalledWith("/api/training/availability","learner",expect.objectContaining({
     body:JSON.stringify({languageCode:"nl",draft:personal}),
   }));
+  expect(request).toHaveBeenCalledWith("/api/training/word-progress?session=finished","learner",expect.objectContaining({method:"GET"}));
+  if (newMeanings) expect(await screen.findByText("+2 new")).toBeVisible();
+  else expect(screen.queryByText(/\+\d+ new/)).toBeNull();
 });

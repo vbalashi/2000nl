@@ -53,6 +53,8 @@ for (const width of [320, 1240]) {
     const size = page.getByRole("slider", { name: "Session size" });
     await expect(size).toBeVisible();
     await size.press("ArrowRight");
+    await expect(size).toHaveAttribute("aria-valuetext", "25 cards");
+    await size.press("ArrowRight");
     await expect(page.getByRole("button", { name: /^Session .*30/ })).toBeVisible();
     await page.getByRole("button", { name: "Save changes", exact: true }).click();
     await expect.poll(() => snapshot.document.trainings).toEqual([

@@ -385,3 +385,25 @@ test("topic outlines and color covers use the same public preview, never a trans
   expect(detail.topic).toMatchObject(topic);
   expect(detail.entries?.[0].topics[0]).toMatchObject(topic);
 });
+
+test("the session gain is first-party, scoped only to a single run, and has no catalog fallback", async () => {
+  const request = (suffix = "") => GET(new NextRequest("http://localhost/api/training/word-progress?session=" + a + suffix));
+  for (const suffix of ["&session="+b, "&language=nl", "&owner="+b, "x"]) expect((await request(suffix)).status).toBe(400);
+  auth.mockResolvedValueOnce({principal:{authKind:"connected_client"}});
+  expect((await request()).status).toBe(403);
+  expect(rpc).not.toHaveBeenCalled();
+  for (const count of [3,0,null]) {
+    rpc.mockResolvedValueOnce({data:count,error:null});
+    const result = await request();
+    expect(result.headers.get("cache-control")).toBe("no-store");
+    expect(await result.json()).toEqual({sessionId:a, newMeanings:count});
+  }
+  expect(rpc).toHaveBeenLastCalledWith("get_training_session_new_meanings_v1", {p_session_id:a});
+  for (const data of [-1, 0.1, {}, "3"]) {
+    rpc.mockResolvedValueOnce({data,error:null});
+    expect((await request()).status).toBe(503);
+  }
+  rpc.mockResolvedValueOnce({error:{message:"private"}});
+  expect((await request()).status).toBe(503);
+  expect(previews).not.toHaveBeenCalled();
+});

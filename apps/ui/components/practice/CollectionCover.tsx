@@ -75,7 +75,9 @@ export function CollectionCover({ language, item, availability, empty, resume, o
   const {cover, meanings} = features.trainingCollections;
   const {preferences} = useTrainingInteractions();
   const [failed, setFailed] = useState<string>();
-  const {artUrl, listId} = item.collection ?? {};
+  const {listId} = item.collection ?? {};
+  const personal = item.collection || item.editorial ? undefined : item.personalCover;
+  const artUrl = item.collection?.artUrl ?? personal?.src;
   const hideFailedCover = React.useCallback(() => setFailed(artUrl), [artUrl]);
   const {started, total} = sourceProgress(item, availability);
   const progress = !total ? undefined : started === undefined
@@ -89,11 +91,6 @@ export function CollectionCover({ language, item, availability, empty, resume, o
 
   return <>
     <div className={styles.cover}>
-      <div className={styles.art} aria-hidden="true">
-        {artUrl && failed !== artUrl
-          ? <Image src={artUrl} alt="" width={576} height={500} unoptimized onError={hideFailedCover} />
-          : <span>{monogram(item.name, language)}</span>}
-      </div>
       <div className={styles.details}>
         <h2 title={item.name} lang={item.name === item.materialTitle ? item.languageCode : undefined}>{item.name}</h2>
         <div className={styles.progress} aria-live="polite" aria-busy={progressPending}>
@@ -105,19 +102,24 @@ export function CollectionCover({ language, item, availability, empty, resume, o
               ? <button type="button" onClick={() => onBrowse(listId)}>{progress}<ChevronRight size={14} aria-hidden /></button>
               : progress}
         </div>
+        <div className={styles.activity} aria-live="polite" aria-busy={calculating}>
+          {calculating ? features.trainingSetup.calculating
+            : !resume && availability?.status === "error"
+              ? <>{availability.message ?? ui.trainingOverview.availabilityFailed} {onRetry &&
+                  <button type="button" onClick={onRetry}>{ui.trainingOverview.retry}</button>}</>
+              : cards ? <>
+                  <span>{formatPluralMessage(language, cards, resume ? cover.cardsLeft : cover.cards)}</span>
+                  {time && <span className={styles.duration}><Clock size={15} aria-hidden />{time}</span>}
+                </>
+              : resume ? collectionProgress(language, resume.completed, null) : null}
+        </div>
+      </div>
+      <div className={styles.art} aria-hidden="true">
+        {artUrl && failed !== artUrl
+          ? <Image src={artUrl} alt="" width={personal ? 88 : 576} height={personal ? 88 : 500} unoptimized onError={hideFailedCover} />
+          : personal?.pending ? null : <span>{monogram(item.name, language)}</span>}
       </div>
       {children}
-    </div>
-    <div className={styles.activity} aria-live="polite" aria-busy={calculating}>
-      {calculating ? features.trainingSetup.calculating
-        : !resume && availability?.status === "error"
-          ? <>{availability.message ?? ui.trainingOverview.availabilityFailed} {onRetry &&
-              <button type="button" onClick={onRetry}>{ui.trainingOverview.retry}</button>}</>
-          : cards ? <>
-              <span>{formatPluralMessage(language, cards, resume ? cover.cardsLeft : cover.cards)}</span>
-              {time && <span className={styles.duration}><Clock size={15} aria-hidden />{time}</span>}
-            </>
-          : resume ? collectionProgress(language, resume.completed, null) : null}
     </div>
     {resume && resume.total !== null &&
       <ProgressThread completed={resume.completed} total={resume.total} label={ui.trainingOverview.sessionProgress}

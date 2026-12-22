@@ -1,3 +1,10 @@
+.lengthRow.lengthRow { column-gap: 6px; container-type: inline-size; }
+.lengthRow .label { gap: 0; }
+.lengthRow.lengthRow [role="group"] button { min-width: 35px; font-variant-numeric: tabular-nums; }
+/* Allow for the desktop scrollbar in a phone-sized preview. */
+@container (max-width: 368px) {
+  .lengthRow.lengthRow [role="group"] button { min-width: 32px; padding-inline: 8px; }
+}
 .gestures { padding-inline-start: 16px; }
 .label { display: inline-flex; align-items: center; gap: 4px; }
 

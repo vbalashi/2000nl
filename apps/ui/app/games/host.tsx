@@ -34,10 +34,23 @@ export default function GameHost(props: Props) {
 
 function AccountGames({source, onPendingChange, reload, ...props}: Props & {reload: () => void}) {
   const {userId, language, onClose} = props;
-  const {progress, failedRead, failedWrite, answer, retryWrite, discardUnconfirmed} = useGameProgress(userId, onPendingChange);
+  const [pending, setPending] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const {progress, failedRead, failedWrite, answer, retryWrite, discardUnconfirmed} = useGameProgress(userId, writing => {
+    setPending(writing);
+    onPendingChange?.(writing);
+  });
+  // Navigation stays locked until a just-submitted answer is acknowledged or
+  // explicitly discarded. Preserve the request to return to the Library.
+  useEffect(() => {
+    if (leaving && !pending) onClose();
+  }, [leaving, pending, onClose]);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [failed, setFailed] = useState(false);
-  const [requested, setRequested] = useState<GameLibraryRequest>();
+  // Start a Library scope alongside the game catalogue and progress reads.
+  const [requested, setRequested] = useState<GameLibraryRequest | undefined>(
+    source?.kind === "scope" ? {kind: "scope"} : undefined,
+  );
   const [library, setLibrary] = useState<GameLibrary | null>();
   const [loadingLibrary, setLoadingLibrary] = useState(false);
   const requestLibrary = useCallback((request: GameLibraryRequest) => {
@@ -90,13 +103,14 @@ function AccountGames({source, onPendingChange, reload, ...props}: Props & {relo
     </div>
   );
   return <>
-    <GamesPreview {...props} text={text} content={catalog} progress={progress} onAnswer={answer}
+    {leaving ? <div role="status" className={theme.theme + " mx-auto p-6"}>{text.returns.library}</div> :
+    <GamesPreview {...props} onClose={pending && source?.kind === "scope" ? () => setLeaving(true) : onClose} text={text} content={catalog} progress={progress} onAnswer={answer}
       library={library ?? undefined} loadingLibrary={loadingLibrary || library === undefined}
       onRequestLibrary={requestLibrary}
       onLibraryChanged={() => { if (requested) requestLibrary({...requested}); }}
-      initialSource={source?.kind === "selection" ? {wordIds: source.articleIds} :
+      initialSource={source?.kind === "scope" ? {scope: true} :
         source?.kind === "collection" ? {collectionId: source.id} : undefined}
-    />
+    />}
     {failedWrite && <DialogSurface className={dialog.dialog} lang={language}
       aria-labelledby="game-write-error" aria-describedby="game-write-description" onDismiss={() => void retryWrite()}>
       <h2 className={dialog.title} id="game-write-error">{messages.saveFailed}</h2>

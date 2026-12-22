@@ -113,22 +113,21 @@ process.
 
 ## Practising Library results
 
-Train starts a meaning session in the current training language. Set up training
-opens the editor with the same applied criteria. It also handles a different
-Library language. Both preserve the original source, vocabulary and query
-criteria across pages. Replacing a paused session requires an explicit choice.
+Train starts a meaning session in the current training language. The article
+counter also offers Set up training, which opens the editor and can handle
+a different Library language. Both use the applied source, vocabulary and
+query across pages. Checked articles narrow the scope. Selecting all articles
+and then unchecking individual rows excludes those articles from practice.
+Replacing a paused session requires an explicit choice.
 
-For Dutch games, Play opens the game picker with the current collection or
-filtered article results. Words search can split one article across pages,
-so the full-filter action follows its cursors even after seeing every article.
-The game picker intersects matching meaning IDs with the current authorized
-index. An article's other meanings cannot supply extra questions. If a pair is
-required, both meanings must qualify.
-
-Filtered game selection supports up to 2,500 articles. Larger results and
-unrestricted dictionary browsing offer explicit article selection instead.
-During manual selection the training actions are hidden because they would
-apply to every matching article, including unchecked ones.
+For Dutch games, Game opens the exercise picker for the checked articles or
+the full current Library filter. A single authenticated request to
+`POST /games/words` resolves that scope, including exclusions and matches on
+unloaded pages, and returns only matching meaning IDs from the game catalogue.
+The article limit for adding words to a collection does not apply to this
+read-only request. A sibling meaning cannot supply extra questions. Both
+meanings of a synonym or antonym pair must qualify. A small or empty set
+produces a shorter round or an empty state without expanding the scope.
 
 ## Selecting articles for a collection
 

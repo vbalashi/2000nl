@@ -22,7 +22,7 @@ export const materialKey = (m: Pick<MaterialProgress, "kind" | "id" | "listType"
 /** Whole-source coverage is meaningful only if one material row describes the
  * selected meanings. Session length, direction and review mix do not narrow it. */
 export function trainingMaterialKey(draft: TrainingSetupDraft): string | undefined {
-  if ((draft.family ?? "meaning") !== "meaning" || draft.librarySelection?.labelId ||
+  if ((draft.family ?? "meaning") !== "meaning" || draft.librarySelection?.articles || draft.librarySelection?.labelId ||
     draft.librarySelection?.query.trim() || draft.dateWindow !== "all" || draft.sourceValue !== "all" ||
     draft.partOfSpeech?.length || draft.nounArticles?.length || vocabularySelectionActive(draft.vocabulary)) return;
   if (draft.materialMode === "all-dictionaries") return "all";

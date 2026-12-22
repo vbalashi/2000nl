@@ -8,7 +8,7 @@ test("shows saved active time and keeps the three action priorities",()=>{
  render(<TrainingCompletion interfaceLanguage="en" completedCount={10} activeMilliseconds={260000} onRestart={next} onEdit={edit} onExit={home}/>);
  expect(screen.getByText("10 cards · 4 min 20 sec")).toBeVisible();
  const buttons=screen.getAllByRole("button");
- expect(buttons.map(b=>b.textContent)).toEqual(["Another 10 cards","Modify training","Back to home"]);
+ expect(buttons.map(b=>b.textContent)).toEqual(["Another 15 cards","Modify training","Back to home"]);
  buttons.forEach(button=>fireEvent.click(button));
  expect(next).toHaveBeenCalledOnce(); expect(edit).toHaveBeenCalledOnce(); expect(home).toHaveBeenCalledOnce();
 });
@@ -56,14 +56,14 @@ test("waiting for a next plan keeps a reserved action without permitting an earl
   const onRestart = vi.fn();
   const props = { interfaceLanguage:"en" as const, completedCount:5, onRestart, onExit:vi.fn(), returnLabel:"Back to topic" };
   const view = render(<TrainingCompletion {...props} restartStatus="loading" />);
-  const button = screen.getByRole("button", {name:"Another 10 cards", busy:true});
+  const button = screen.getByRole("button", {name:"Another 15 cards", busy:true});
   expect(button).toBeDisabled();
   fireEvent.click(button);
   expect(onRestart).not.toHaveBeenCalled();
   view.rerender(<TrainingCompletion {...props}/>);
-  expect(screen.getByRole("button",{name:"Another 10 cards"})).toBe(button);
+  expect(screen.getByRole("button",{name:"Another 15 cards"})).toBe(button);
   view.rerender(<TrainingCompletion {...props} restartStatus="empty"/>);
-  expect(screen.queryByRole("button", {name:"Another 10 cards"})).toBeNull();
+  expect(screen.queryByRole("button", {name:"Another 15 cards"})).toBeNull();
   expect(screen.getByText(/No cards left for today/)).toBeVisible();
   expect(screen.getByRole("button", {name:"Back to topic"})).toBeEnabled();
 });

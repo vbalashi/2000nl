@@ -1612,7 +1612,7 @@
       "cards": "cartes",
       "progressHelp": "Affiche votre progression pendant une session. « Fil » suit une ligne droite et « Vague », une courbe. Jusqu’à 30 cartes, chaque point représente une carte. Au-delà, les deux modes utilisent une ligne continue et un repère mobile. En mode désactivé, seul le nombre de cartes s’affiche.",
       "countHelp": "Ajoute le nombre de cartes terminées à côté de l’animation dans une session limitée. Ce nombre reste toujours visible dans les sessions sans limite ou si l’animation est désactivée.",
-      "sessionLength": "Taille de session par défaut",
+      "sessionLength": "Taille de la session",
       "sessionLengthHelp": "Nombre de cartes dans un nouvel entraînement ou de questions dans une nouvelle manche. S’il y en a moins de disponibles, la session sera plus courte. Les sessions enregistrées et en cours gardent leur taille."
     },
     "readingSettings": {
@@ -1720,7 +1720,15 @@
       "nextTwo": "Encore {count} cartes",
       "nextFew": "Encore {count} cartes",
       "nextMany": "Encore {count} cartes",
-      "nextOther": "Encore {count} cartes"
+      "nextOther": "Encore {count} cartes",
+      "newMeanings": {
+        "zero": "+{count} nouveaux",
+        "one": "+{count} nouveau",
+        "two": "+{count} nouveaux",
+        "few": "+{count} nouveaux",
+        "many": "+{count} nouveaux",
+        "other": "+{count} nouveaux"
+      }
     },
     "sessionChrome": {
       "close": "Fermer la session",
@@ -2121,7 +2129,7 @@
     "libraryWordSelection": {
       "train": "S’entraîner",
       "setup": "Préparer un entraînement avec ces mots",
-      "play": "Jouer"
+      "play": "Jeu"
     },
     "vocabularySelection": {
       "selection": "Choisir les mots",
@@ -2497,7 +2505,7 @@
       "search": "Rechercher des thèmes et des collections",
       "empty": "Aucune collection trouvée",
       "clear": "Effacer la recherche",
-      "open": "Ouvrir dans la bibliothèque",
+      "open": "Afficher dans la bibliothèque",
       "available": "Disponibles",
       "collections": "Collections",
       "meanings": "Sens",

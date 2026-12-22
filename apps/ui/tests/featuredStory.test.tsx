@@ -9,7 +9,7 @@ import en from "@/app/games/en.json";
 
 afterEach(cleanup);
 
-function overview(total: number, seen: number, language: "ru" | "en" = "ru", length: 5 | 10 | 15 = 10) {
+function overview(total: number, seen: number, language: "ru" | "en" = "ru", length: 5 | 10 | 15 | 20 | 25 = 15) {
   const questions = Array.from({ length: total }, (_, i) => ({
     id: String(i), key: String(i), word: "boek", skill: "article", task: "Article",
     prompt: "___ boek", answers: ["het"], explain: "het boek",
@@ -69,7 +69,7 @@ test("finished stories offer a replay without a stale estimate", () => {
 });
 
 test("a replay also uses the chosen length and reaches the story tail", () => {
-  overview(12, 12, "en");
+  overview(12, 12, "en", 10);
   fireEvent.click(screen.getByRole("button", {name:en.again}));
   for (let index = 0; index < 10; index++) {
     fireEvent.click(screen.getByRole("button", {name:"het"}));

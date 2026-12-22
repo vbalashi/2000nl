@@ -1,6 +1,8 @@
 "use client";
+import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import {canContinueTrainingSession} from "@/lib/training/sessionLifecycle";
 import {previewArtUrl} from "@/lib/preview";
+import {coverRequest, useTrainingCover} from "./useTrainingCover";
 import {useCollectionStats} from "./useCollectionStats";
 import {useCollectionPreviews} from "@/lib/collectionPreview";
 import { isStarterPendingForLanguage } from "@/lib/training/setups/model";
@@ -24,7 +26,7 @@ type Props={
  wordProgress?:React.ReactNode;
  pauseOverviewReads?:boolean;
  onBrowseEditorial?:(listId?:string)=>void;
- selectedTrainingId?:string|null; availability?:TrainingOverviewAvailability; onAvailabilityRetry?:()=>void; ownerId?:string; interfaceLanguage:OnboardingLanguage; languageCode:string;
+ preferSelected?:boolean; selectedTrainingId?:string|null; availability?:TrainingOverviewAvailability; onAvailabilityRetry?:()=>void; ownerId?:string; interfaceLanguage:OnboardingLanguage; languageCode:string;
  emptyTraining?:{trainingId:string;message:string;canReviewAhead?:boolean;draftKey?:string}; onEarlyReview?:(training:SavedTraining)=>void;
  languageOptions:TrainingSetupOption[]; lists:TrainingSetupOption[]; dictionaries:TrainingSetupOption[]; scenarios:TrainingSetupOption[];
  snapshot:TrainingSetupsSnapshot; accountStatus:"idle"|"loading"|"ready"|"error";
@@ -65,7 +67,7 @@ export function AccountTrainingOverview(p:Props){
  const savedSessionTraining=trainings.find(training=>training.id===p.ownedSession?.trainingId);
  const sessionDraft=p.ownedSession?.draft??savedSessionTraining?.draft??p.initialDraft;
  const sessionTraining:SavedTraining={...defaultTraining,id:"owned-session",name:p.activeSessionLabel||savedSessionTraining?.name||material(sessionDraft)||copy.currentTraining,draft:sessionDraft};
- const activeTraining = p.ownedSession && canContinueTrainingSession({
+ const activeTraining = !p.preferSelected && p.ownedSession && canContinueTrainingSession({
    completedActions:p.ownedSession.completed, plannedTotal:p.ownedSession.total,
  }) ? sessionTraining : trainings.find(t => t.id === selectedId) ?? defaultTraining;
  const active = previewFor(activeTraining.draft, activeTraining.languageCode);
@@ -76,6 +78,12 @@ export function AccountTrainingOverview(p:Props){
      !isTrainingSetupMaterialAvailable(activeTraining.draft, p.lists, p.dictionaries));
  const stats = useCollectionStats(readsPaused ? undefined : p.ownerId,
    activeTraining.languageCode, activeTraining.draft, onMap);
+ const coverBody = !active && !readsPaused && p.sourcesSettled && activeTraining.languageCode === p.languageCode
+   && p.languageOptions.some(option => option.value === p.languageCode && !option.disabled)
+   ? coverRequest(activeTraining.draft, p.languageCode, p.dictionaries.filter(d => !d.disabled).map(d => d.value))
+   : undefined;
+ const scene = useTrainingCover(p.ownerId, coverBody);
+ const personalCover = p.sourcesSettled === false && !readsPaused ? {pending:true} : scene;
  const item=(training:SavedTraining):TrainingOverviewItem=>{
   const local=training.languageCode===p.languageCode;
   const languageAvailable=p.languageOptions.some(option=>option.value===training.languageCode);
@@ -84,7 +92,7 @@ export function AccountTrainingOverview(p:Props){
   const supported=!local||isTrainingSetupDraftSupported(training.draft,p.scenarios);
   const sentencePaused=training.draft.family==="sentence"||training.draft.scenarioId==="sentences";
   const translationAvailable=training.draft.family!=="word-in-context"||p.translationLanguage!==null;
-  const size=training.draft.sessionSize??10;
+  const size=training.draft.sessionSize??defaultSessionLength;
   const sourceKind=training.draft.materialMode==='all-dictionaries'||training.draft.materialMode==='selected-dictionaries'?'dictionary':p.lists.find(option=>option.value===training.draft.listValue)?.ownership==='received'?'shared':'collection';
   const sourceLabel=training.draft.librarySelection?.labelName
    ? getUiMessages(p.interfaceLanguage).builder.source
@@ -102,7 +110,7 @@ export function AccountTrainingOverview(p:Props){
   const vocabulary=training.draft.vocabulary;
   const frequencyRange=vocabulary?.mode==="frequency"
     ? [vocabulary.from,vocabulary.to].map(value=>value.toLocaleString(p.interfaceLanguage)).join("–") : undefined;
-  return {...(training === activeTraining ? stats : {}),collection,editorial,materialTitle,frequencyRange,languageCode:training.languageCode,family:training.draft.family,sourceKind,sourceLabel,draftKey:JSON.stringify([training.languageCode,canonicalDraft(training.draft)]),id:training.id,name:training.name,language:language(training.languageCode),...metadata,accessibleSummary:[language(training.languageCode),sourceLabel,metadata.accessibleDescription].join(' · '),
+  return {...(training === activeTraining ? {...stats, personalCover} : {}),collection,editorial,materialTitle,frequencyRange,languageCode:training.languageCode,family:training.draft.family,sourceKind,sourceLabel,draftKey:JSON.stringify([training.languageCode,canonicalDraft(training.draft)]),id:training.id,name:training.name,language:language(training.languageCode),...metadata,accessibleSummary:[language(training.languageCode),sourceLabel,metadata.accessibleDescription].join(' · '),
    cardFilter:training.draft.cardFilter,completedToday:null,meaningCount:null,notice:partial?p.partialMaterialNotice:undefined,sessionSize:size==="all-due-today"?copy.allDue:size,
    canLaunch:!sentencePaused&&p.ready&&!p.pending&&languageAvailable&&materialAvailable&&supported&&translationAvailable,
    needsMaterial:p.sourcesSettled&&(!languageAvailable||!materialAvailable),
@@ -126,7 +134,7 @@ export function AccountTrainingOverview(p:Props){
    launchPending={p.launchPending} interfaceLanguage={p.interfaceLanguage}
    onManageLanguages={p.onManageLanguages} onOpenLibrary={p.onOpenLibrary} recoveryOptions={p.recoveryOptions}
    state={p.accountStatus==="error"?{status:"error",message:accountCopy.loadFailed}:p.accountStatus!=="ready"?{status:"loading"}:{status:"ready",trainings:items,availability:p.availability,mainId:selectedId??defaultTraining.id,emptyTraining:p.emptyTraining,
-    resume:p.ownedSession?{pace:stats.pace,sessionId:p.ownedSession.id,trainingId:savedSessionTraining?.id??sessionTraining.id,completed:p.ownedSession.completed,total:p.ownedSession.total,training:{...item(sessionTraining),id:savedSessionTraining?.id??sessionTraining.id,canLaunch:!p.continueDisabled}}:undefined}}
+    preferSelected:p.preferSelected, resume:p.ownedSession?{pace:p.preferSelected?undefined:stats.pace,sessionId:p.ownedSession.id,trainingId:savedSessionTraining?.id??sessionTraining.id,completed:p.ownedSession.completed,total:p.ownedSession.total,training:{...item(sessionTraining),id:savedSessionTraining?.id??sessionTraining.id,canLaunch:!p.continueDisabled}}:undefined}}
    onAvailabilityRetry={p.onAvailabilityRetry} onSelect={id=>select(id,"load")} onEarlyReview={p.onEarlyReview?id=>{const selectedTraining=trainings.find(training=>training.id===id)??(id===defaultTraining.id?defaultTraining:undefined);if(selectedTraining)p.onEarlyReview?.(selectedTraining);}:undefined} onLaunch={id=>select(id,"launch")} onEdit={(id,section)=>select(id,section==="session"?"edit-session":"edit")} onCreate={p.onCreate} onRetry={p.onRetry} onResume={p.onContinue}/>
  </ProductionArticleReading></div>
   <div className={s.notices}>{p.children}</div>

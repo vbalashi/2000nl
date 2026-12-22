@@ -86,7 +86,7 @@ test("late rows cannot overwrite the next selection, a failed request can retry,
   expect(open).not.toHaveBeenCalled();
   resize(390);
   expect(screen.getByText("current")).toBeVisible();
-  fireEvent.click(screen.getByRole("button",{name:"Back"}));
+  fireEvent.click(screen.getByRole("button",{name:"Back · "+catalogCopy("en").tab}));
   const opener = screen.getByRole("button",{name:/Two/});
   fireEvent.click(opener);
   expect(open).not.toHaveBeenCalled();
@@ -121,7 +121,7 @@ test("an explicit return finds a Pick in a collapsed group even when a different
   expect(screen.queryByRole("button",{name:/Two/})).toBeNull();
   rerender(view({pickId:"Two"}));
   expect(screen.getByRole("region",{name:"Two"})).toBeVisible();
-  fireEvent.click(screen.getByRole("button",{name:"Back"}));
+  fireEvent.click(screen.getByRole("button",{name:"Back · "+catalogCopy("en").tab}));
   expect(screen.getByRole("button",{name:/Two/})).toBeVisible();
   expect(screen.getByRole("searchbox")).toHaveValue("");
 });

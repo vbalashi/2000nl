@@ -593,7 +593,7 @@ test('empty idiom plan uses shared terminal actions without suggesting another e
  render(<TrainingIdiomSession userId="user-1" session={{...session,requestedTotal:5,plannedNew:0,plannedReview:0,plannedTotal:0}} contentLanguageCode="nl" translationTargetLanguageCode={null} interfaceLanguage="en" onExit={home} onEdit={edit} onRestart={restart}/>);
  expect(await screen.findByText('No cards available for this training right now')).toBeVisible();
  expect(screen.getByTestId('training-completion')).toBeInTheDocument();
- expect(screen.queryByText('Session complete')).toBeNull();expect(screen.queryByRole('button',{name:'Another 10 cards'})).toBeNull();
+ expect(screen.queryByText('Session complete')).toBeNull();expect(screen.queryByRole('button',{name:'Another 15 cards'})).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:'Modify training'}));fireEvent.click(screen.getByRole('button',{name:'Back to home'}));expect(edit).toHaveBeenCalledOnce();expect(home).toHaveBeenCalledOnce();expect(restart).not.toHaveBeenCalled();
 });
 test('partially consumed idiom plan exhausted by unavailable remaining members shows honest completion count',async()=>{
@@ -607,7 +607,7 @@ test('review-only three completed then zero plan explains due availability witho
  const {rerender}=render(view('review-three',3,3));expect(await screen.findByText('3 cards')).toBeVisible();
  vi.mocked(fetchNextPlatformV2IdiomTrainingSessionExercise).mockResolvedValue({status:'exhausted',completedActions:0,requestedTotal:5} as never);
  rerender(view('review-zero',0,0));expect(await screen.findByText('No idioms are due now. Include new cards in training settings to start learning more.')).toBeVisible();
- expect(screen.queryByRole('button',{name:'Another 10 cards'})).toBeNull();expect(screen.queryByText('0 cards')).toBeNull();expect(performPlatformV2IdiomExerciseAction).not.toHaveBeenCalled();
+ expect(screen.queryByRole('button',{name:'Another 15 cards'})).toBeNull();expect(screen.queryByText('0 cards')).toBeNull();expect(performPlatformV2IdiomExerciseAction).not.toHaveBeenCalled();
 });
 
 test('unavailable planned review members use generic empty copy rather than falsely asserting no idioms due',async()=>{

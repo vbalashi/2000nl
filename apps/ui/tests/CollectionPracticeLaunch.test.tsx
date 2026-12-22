@@ -2,7 +2,11 @@ import React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { CollectionPracticeLaunch } from "@/components/training/CollectionPracticeLaunch";
+import { AccountMaterialProvider } from "@/components/practice/material/AccountMaterialProvider";
+import { fetchEnabledCuratedTrainingListIds } from "@/lib/training/material/curatedTraining";
 import { getWordMapCopy } from "@/components/words/copy";
+
+vi.mock("@/lib/training/material/curatedTraining", () => ({fetchEnabledCuratedTrainingListIds:vi.fn()}));
 
 const paused = {sessionId:"old", name:"Daily Dutch", progress:"2/5", canContinue:true};
 function props() {
@@ -73,4 +77,33 @@ test("losing the paused session while choosing does not confirm replacement", ()
   view.rerender(<CollectionPracticeLaunch {...request} />);
   expect(request.onClose).toHaveBeenCalledOnce();
   expect(request.onStart).not.toHaveBeenCalled();
+});
+
+test.each([true, false])("a direct Pick retries its new training check before dispatch (enabled=%s)", async allowed => {
+  const request = props();
+  const read = vi.mocked(fetchEnabledCuratedTrainingListIds).mockReset();
+  let resolve!: (ids:string[]) => void;
+  read.mockRejectedValueOnce(new Error("offline")).mockReturnValueOnce(new Promise(done => {resolve = done;}));
+  const repository = {
+    load: async () => ({revision:1, document:{schemaVersion:1 as const, learningLanguages:[], disabledDictionaryIds:[]}}),
+    save: vi.fn(),
+    languages: async () => [{code:"nl", label:"Dutch", dictionaryCount:1, curatedListCount:2, userListCount:0, hasTrainingEligibleLists:true}],
+  };
+  render(<AccountMaterialProvider userId="learner" repository={repository}>
+    <CollectionPracticeLaunch {...request} curated={{languageCode:"nl", value:"curated:selected"}} />
+  </AccountMaterialProvider>);
+  fireEvent.click(await screen.findByRole("button", {name:"Try again"}));
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+  expect(request.onStart).not.toHaveBeenCalled();
+  expect(request.onRetryRecovery).not.toHaveBeenCalled();
+  await act(async () => resolve(allowed ? ["selected"] : ["other"]));
+  if (allowed) {
+    await waitFor(() => expect(request.onStarted).toHaveBeenCalledOnce());
+    expect(request.onStart).toHaveBeenCalledOnce();
+  } else {
+    expect(await screen.findByRole("alert")).toHaveTextContent("Source unavailable");
+    expect(screen.getByRole("heading", {name:request.collection.title})).toBeVisible();
+    expect(request.onStart).not.toHaveBeenCalled();
+    expect(request.onStarted).not.toHaveBeenCalled();
+  }
 });

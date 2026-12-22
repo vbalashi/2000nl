@@ -32,3 +32,21 @@ test('collection handoff pins its selected language even without a search query'
  expect(handoff.material.librarySelection).toEqual({languageCode:'en',query:'',category:'headwords'});
  expect(parseAvailabilityRecipe({languageCode:'nl',draft:{...draft,librarySelection:handoff.material.librarySelection}})).toBeNull();
 });
+
+test('checked and excluded articles stay distinct across handoff, recipe identity and planning',()=>{
+ const groups=['10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002'];
+ const recipe=(all:boolean)=>{
+  const handoff=librarySelectionToTraining({languageCode:'nl',filters:{parts:[],article:null},query:'',articles:{all,groups:[...groups].reverse()}});
+  return {languageCode:'nl',draft:{...draft,...handoff.material}};
+ };
+ for(const all of [true,false]){
+  const parsed=parseAvailabilityRecipe(recipe(all));
+  expect(parsed?.draft.librarySelection?.articles).toEqual({all,groups});
+  expect(availabilityRpcScope(recipe(all)).p_training_filter.librarySelection?.articles).toEqual({all,groups});
+ }
+ expect(availabilityRecipeKey(recipe(true))).not.toEqual(availabilityRecipeKey(recipe(false)));
+ const selection=recipe(false).draft.librarySelection;
+ for(const articles of [{all:false,groups:[]},{all:false,groups:['invalid']},{all:true,groups:[groups[0],groups[0]]},{all:1,groups},{all:true,groups,extra:1}]){
+  expect(parseLibraryTrainingSelection({...selection,articles})).toBeNull();
+ }
+});

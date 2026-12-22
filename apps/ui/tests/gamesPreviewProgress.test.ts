@@ -57,8 +57,8 @@ describe("game preview progress", () => {
 
   test("new rounds use the shared default or explicit length and stop at the available questions", () => {
     const ids = Array.from({length: 17}, (_, i) => String(i));
-    expect(nextRound(freshProgress(), ids)).toEqual(ids.slice(0, 10));
-    expect(nextRound(freshProgress(), ids, 15)).toEqual(ids.slice(0, 15));
+    expect(nextRound(freshProgress(), ids)).toEqual(ids.slice(0, 15));
+    expect(nextRound(freshProgress(), ids, 10)).toEqual(ids.slice(0, 10));
     expect(nextRound(freshProgress(), ids.slice(0, 3), 15)).toEqual(ids.slice(0, 3));
   });
 

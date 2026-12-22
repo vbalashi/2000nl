@@ -1720,7 +1720,15 @@
       "nextTwo": "Another {count} cards",
       "nextFew": "Another {count} cards",
       "nextMany": "Another {count} cards",
-      "nextOther": "Another {count} cards"
+      "nextOther": "Another {count} cards",
+      "newMeanings": {
+        "zero": "+{count} new",
+        "one": "+{count} new",
+        "two": "+{count} new",
+        "few": "+{count} new",
+        "many": "+{count} new",
+        "other": "+{count} new"
+      }
     },
     "sessionChrome": {
       "close": "Close session",
@@ -2121,7 +2129,7 @@
     "libraryWordSelection": {
       "train": "Train",
       "setup": "Set up training with these words",
-      "play": "Play"
+      "play": "Game"
     },
     "vocabularySelection": {
       "selection": "Choose words",
@@ -2497,7 +2505,7 @@
       "search": "Search topics and collections",
       "empty": "No matching collections",
       "clear": "Clear search",
-      "open": "Open in Library",
+      "open": "Show in Library",
       "available": "Available",
       "collections": "Collections",
       "meanings": "Meanings",

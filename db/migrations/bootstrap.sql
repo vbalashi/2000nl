@@ -152,3 +152,6 @@
 \i db/migrations/445_game_library_index.sql
 \i db/migrations/446_onboarding_selected_languages.sql
 \i db/migrations/447_progress_catalog.sql
+\i db/migrations/448_game_scope.sql
+\i db/migrations/449_training_selected_articles.sql
+\i db/migrations/450_session_new_meanings.sql

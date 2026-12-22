@@ -9,7 +9,6 @@ export type LibraryHeadwordGroupResult = {
   meaningCount: number;
   referenceCount?: number;
   selectedEntryId: string;
-  matchingSenseIds: string[];
   matchedForm?: string;
   group: PlatformHeadwordGroupV2;
 };
@@ -55,7 +54,6 @@ export function buildLibraryHeadwordGroupResults(
       partOfSpeechLabels,
       meaningCount: group.senseCount,
       selectedEntryId,
-      matchingSenseIds: matches.flatMap(entry => entry.kind === "sense-card" ? [entry.entryId] : []),
       ...(representative.matchEvidence?.kind === "lemma-or-inflection"
         ? { matchedForm: representative.matchEvidence.text }
         : {}),

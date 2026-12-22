@@ -45,14 +45,14 @@ test("word links preserve unrelated state, with a clean legacy statistics URL an
 
 test("a short session uses a live list of the right kind and both directions", () => {
   expect(topicDraft(topic)).toMatchObject({
-    modes:["word-to-definition","definition-to-word"], sessionSize:10,
+    modes:["word-to-definition","definition-to-word"], sessionSize:15,
     listValue:"user:list", scenarioId:"understanding", materialMode:"collection",
   });
   expect(topicDraft({...topic, personal:false}).listValue).toBe("curated:list");
   expect(topicDraft({id:"pick", personal:false}, ["word-to-definition"])).toMatchObject({
-    listValue:"curated:pick", modes:["word-to-definition"], sessionSize:10,
+    listValue:"curated:pick", modes:["word-to-definition"], sessionSize:15,
   });
-  expect(topicDraft(topic, undefined, 15).sessionSize).toBe(15);
+  expect(topicDraft(topic, undefined, 25).sessionSize).toBe(25);
   expect(topicDraft(topic, []).modes).toEqual([]);
 });
 
@@ -246,4 +246,22 @@ test("a saved training reserves its source result while loading and never borrow
   fireEvent.click(screen.getByRole("button",{name:"Back to home"}));
   expect(props.exit).toHaveBeenCalledOnce();
   expect(props.onNavigate).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["first starts", "session", 3, true],
+  ["reviews only", "session", 0, false],
+  ["another run", "unrelated", 3, false],
+  ["larger than coverage", "session", 9, false],
+  ["missing receipt", "session", null, false],
+] as const)("completion shows verified unique starts only: %s", (_, sessionId, count, visible) => {
+  vi.mocked(useRetainedAccountRead).mockImplementation(path => ({
+    status:"ready", value:path.includes("?session=") ? {sessionId,count}
+      : {started:8,total:18}, refreshing:false, refreshFailed:false,
+  }));
+  const props = {...options(), destination:"training" as const, inSession:true, finished:true};
+  const hook = renderHook(() => useWordProgress(props));
+  render(<>{hook.result.current.result}</>);
+  expect(screen.getByText("Начато 8 из 18")).toBeVisible();
+  expect(Boolean(screen.queryByText(/\+\d+ новых/))).toBe(visible);
 });

@@ -1,0 +1,59 @@
+import React from "react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import GameHost from "@/app/games/host";
+import { freshProgress } from "@/app/games/progress";
+
+vi.mock("@/lib/platform/platformV2Http", () => ({ authenticatedJsonHeaders: async () => ({}) }));
+vi.mock("@/lib/training/listService", () => ({ fetchAvailableLists: vi.fn() }));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+test.each([true, false])("a scoped round returns to Library after its first answer, write pending=%s", async pending => {
+  const close = vi.fn();
+  const writing = vi.fn();
+  const content = {
+    items: { one: { id: "one", key: "key", word: "bank", skill: "article",
+      task: "Article", prompt: "___ bank", answers: ["de"], explain: "de bank" } },
+    bindings: { one: { entryId: "bench" } },
+    packs: { articles: [{ id: "a", title: "Articles", description: "", items: ["one"] }] },
+  };
+  let saved!: () => void;
+  const submitted = new Promise<void>(resolve => { saved = resolve; });
+  const api = vi.fn(async (url: string, init: RequestInit) => {
+    if (url === "/games/content?lang=en") return Response.json(content);
+    if (url === "/games/results") {
+      if (init.method === "POST") await submitted;
+      return Response.json(freshProgress());
+    }
+    if (url === "/games/words" && init.method === "POST")
+      return Response.json({ total: 12318, articleCount: 12318, meaningCount: 20882, entryIds: ["bench"] });
+    throw new Error("Unexpected request");
+  });
+  vi.stubGlobal("fetch", api);
+  render(<GameHost userId="u" language="en" onClose={close} onPlayingChange={vi.fn()}
+    onPendingChange={writing} onOpenLibrary={vi.fn()} returnTo="library"
+    source={{kind:"scope",total:12318,selection:{all:true,groups:[],language:"nl",query:"",category:"browse",
+      dictionaryIds:null,filters:{parts:[],article:null}}}} />);
+  expect(await screen.findByText("12,318 articles · 20,882 meanings")).toBeVisible();
+  expect(api.mock.calls.filter(([url]) => url === "/games/words")).toHaveLength(1);
+  const click = (name: string) => fireEvent.click(screen.getByRole("button", {name}));
+  click("Start · 1");
+  click("de");
+  expect(writing).toHaveBeenLastCalledWith(true);
+  if (!pending) {
+    saved();
+    await waitFor(() => expect(writing).toHaveBeenLastCalledWith(false));
+    click("See results");
+    click("Back to Library");
+  } else {
+    click("Leave round");
+    expect(close).not.toHaveBeenCalled();
+    saved();
+  }
+  await waitFor(() => expect(close).toHaveBeenCalledOnce());
+  expect(writing).toHaveBeenLastCalledWith(false);
+});

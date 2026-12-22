@@ -1612,7 +1612,7 @@
       "cards": "kart",
       "progressHelp": "Alıştırma oturumundaki ilerlemenizi gösterir. Düz çizgi düz bir hat, Dalga kıvrımlı bir hat kullanır. En fazla 30 kartlık oturumlarda her nokta bir kartı temsil eder. Kart sayısı 30’u aşarsa her ikisi de hareketli bir işaret bulunan kesintisiz çizgi kullanır. Kapalı seçeneği animasyonu gizler ve kart sayısını gösterir.",
       "countHelp": "Kart sınırı olan oturumlarda, tamamlanan kart sayısını ilerleme animasyonunun yanında gösterir. Sınırsız oturumlarda veya animasyon Kapalı olduğunda kart sayısı her zaman görünür.",
-      "sessionLength": "Varsayılan oturum uzunluğu",
+      "sessionLength": "Oturum uzunluğu",
       "sessionLengthHelp": "Yeni bir alıştırmadaki kart veya yeni bir oyun turundaki soru sayısı. Yeterli kart ya da soru yoksa sayı daha az olabilir. Kaydedilmiş ve devam eden oturumların uzunluğu değişmez."
     },
     "readingSettings": {
@@ -1720,7 +1720,15 @@
       "nextTwo": "{count} kart daha",
       "nextFew": "{count} kart daha",
       "nextMany": "{count} kart daha",
-      "nextOther": "{count} kart daha"
+      "nextOther": "{count} kart daha",
+      "newMeanings": {
+        "zero": "+{count} yeni",
+        "one": "+{count} yeni",
+        "two": "+{count} yeni",
+        "few": "+{count} yeni",
+        "many": "+{count} yeni",
+        "other": "+{count} yeni"
+      }
     },
     "sessionChrome": {
       "close": "Oturumu kapat",
@@ -2121,7 +2129,7 @@
     "libraryWordSelection": {
       "train": "Çalış",
       "setup": "Bu kelimelerle alıştırma oluştur",
-      "play": "Oyna"
+      "play": "Oyun"
     },
     "vocabularySelection": {
       "selection": "Kelimeleri seç",
@@ -2497,7 +2505,7 @@
       "search": "Konu ve koleksiyon ara",
       "empty": "Koleksiyon bulunamadı",
       "clear": "Aramayı temizle",
-      "open": "Kitaplıkta aç",
+      "open": "Kütüphanede göster",
       "available": "Kullanılabilir",
       "collections": "Koleksiyonlar",
       "meanings": "Anlamlar",

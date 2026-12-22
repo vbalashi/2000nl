@@ -24,7 +24,7 @@ import {recentLibraryScopeKey,type RecentLibraryScope} from "./recentLibraryScop
 import {materialKindSummary} from "@/components/practice/vocabulary/MaterialKindSelection";
 import {localizedSection} from "@/lib/i18n/catalog";
 import {WordsBulkDialog} from "./WordsBulkDialog";
-import { CollectionGamesEntry, LibraryGamesBar, SelectionGamesEntry } from "./LibraryGamesEntry";
+import { LibraryGamesBar, SelectionGamesEntry } from "./LibraryGamesEntry";
 import {emptyBulkArticleSelection,reconcileBulkArticleSelection,setBulkArticlesSelected} from "./bulkArticleSelection";
 import {ActionMenu} from "@/components/practice/ui/ActionMenu";
 import {LibrarySortControl} from "@/components/practice/library/LibrarySortControl";
@@ -52,7 +52,6 @@ import {SelectedCollectionSourceStatus,collectionSourceMessage,type CollectionSo
 import { EMPTY_LIBRARY_ENTRY_FILTERS } from "@/lib/platform/librarySearchScope";
 import { LIBRARY_PART_LABELS } from "@/components/practice/library/LibraryFilters";
 import theme from "@/components/practice/ui/practiceTheme.module.css";
-import launch from "@/components/practice/ui/launchAction.module.css";
 import workspace from "@/components/practice/library/libraryWorkspace.module.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -922,32 +921,27 @@ export function DictionarySearchTab({
   const quickSelection = useMemo(() => ({ ...bulkRequest, all: true, groups: [] }), [bulkRequest]);
   const wholeCollection = !narrowCollection && categoryMaterial?.kind === "collection" && viewedList?.id === categoryMaterial.id
     ? viewedList : null;
-  const playFilter = (restricted || categorySearchActive) && !!bulkTotal && bulkTotal <= 2500;
-  const offerGames = searchLanguage === "nl" && sourceResolved;
-  const chooseForGame = offerGames && gameSelectionReady && !bulkMode && !wholeCollection && !playFilter &&
-    groupResults.some(row => row.meaningCount > 0);
-  const gameAction = offerGames && (
-    bulkMode || (canBulk && !wholeCollection && playFilter) ?
-      <SelectionGamesEntry key={bulkScopeKey} userId={userId} locale={interfaceLanguage}
-        selection={bulkMode ? bulkRequest : quickSelection} label={bulkMode ? undefined : selectionCopy.play}
-        rows={groupResults} total={bulkTotal ?? null} ready={gameSelectionReady}/>
-    : wholeCollection && <CollectionGamesEntry locale={interfaceLanguage} collection={wholeCollection}
-        label={selectionCopy.play} disabled={!gameSelectionReady || !bulkTotal}/>
+  const gameAction = searchLanguage === "nl" && sourceResolved && canBulk && (
+    <SelectionGamesEntry key={bulkScopeKey} locale={interfaceLanguage}
+      selection={bulkMode ? bulkRequest : quickSelection} label={selectionCopy.play}
+      total={bulkTotal ?? null} ready={gameSelectionReady}/>
   );
+  const hasTrainingActions = trainSelection && sourceResolved && (!bulkMode || canBulk);
+  const emptySelection = bulkMode && (bulkAll ? (bulkTotal ?? 0) <= currentBulk.articleIds.size : !currentBulk.articleIds.size);
+  const trainingDisabled = !resultsReady || (canBulk && !bulkTotal) || emptySelection;
   function setupTraining(start = false) {
     closeCount();
-    if (!trainSelection || !sourceResolved) return;
+    if (!trainSelection || !sourceResolved || emptySelection) return;
     const selection = librarySelectionToTraining({
+      ...(bulkMode && bulkRequest.groups.length ? {articles:{all:bulkAll,groups:bulkRequest.groups}} : {}),
       languageCode: searchLanguage, filters: filtersApplied,
       dictionaryId: categoryMaterial ? null : dictionaryId, labelId: searchState.labelId, labelName: searchState.labelName,
       collection: categoryMaterial?.kind === "collection" ? {id:categoryMaterial.id,type:categoryMaterial.collectionType} : undefined,
       query, category: categorySearchActive ? searchState.searchCategory ?? "headwords" : undefined,
     });
-    const title = [resultScopeLabel, query.trim()].filter(Boolean).join(" · ").slice(0, 160);
+    const title = [resultScopeLabel, query.trim(), bulkMode ? bulkCountLabel : null].filter(Boolean).join(" · ").slice(0, 160);
     trainSelection(start ? { ...selection, start: {title} } : selection);
   }
-  const hasTrainingActions = !bulkMode && trainSelection && sourceResolved;
-  const trainingDisabled = !resultsReady || (canBulk && !bulkTotal);
   const results = (
     <div className={`flex min-h-0 min-w-0 flex-1 flex-col ${workspace.listPane}`}>
       <div
@@ -1019,7 +1013,7 @@ export function DictionarySearchTab({
 
           {!unresolvedSource && !categorySearchActive && hasCurrentResults && (!groupedSearchActive || groupTotal != null) && <button type="button" className={`${workspace.scope} ${workspace.countTrigger}`} aria-haspopup="menu" aria-expanded={Boolean(countAnchor)} onClick={event => {setBulkNotice(null);setCountAnchor(countAnchor ? null : event.currentTarget);}}>{bulkCountLabel ?? formatUiCount(interfaceLanguage, !groupedSearchActive ? wordTotal : (groupTotal ?? groupResults.length), getUiMessages(interfaceLanguage).librarySearch, "articleCount")}</button>}
           {!unresolvedSource && countAnchor && <ActionMenu anchor={countAnchor} title={categorySearchActive ? categoryCountText : formatLibraryCounts(interfaceLanguage,!groupedSearchActive ? wordTotal : (groupTotal ?? groupResults.length),groupedSearchActive ? meaningTotal : undefined)} language={interfaceLanguage} notice={categorySearchActive ? categoryCountText : formatLibraryCounts(interfaceLanguage,!groupedSearchActive ? wordTotal : (groupTotal ?? groupResults.length),groupedSearchActive ? meaningTotal : undefined)} onClose={closeCount} items={[
-            ...(trainSelection && !bulkMode ? [{id:"train",label:selectionCopy.setup,icon:<Play size={14}/>,onSelect:() => setupTraining()}] : []),
+            ...(hasTrainingActions ? [{id:"train",label:selectionCopy.setup,disabled:emptySelection,icon:<Play size={14}/>,onSelect:() => setupTraining()}] : []),
             ...(canBulk && !bulkMode ? [{id:"select",label:bulkCopy.select,icon:<Check size={15}/>,onSelect:()=>{closeCount();setBulkMode(true);}}] : []),
             ...(canBulk && !bulkMode ? [{id:"all",label:formatUiMessage(bulkCopy.selectAll,{count:number(bulkTotal ?? 0)}),description:(bulkTotal ?? 0)>2500?bulkCopy.limit:undefined,icon:<Layers size={15}/>,disabled:!bulkTotal || bulkTotal>2500,onSelect:()=>{closeCount();setBulkMode(true);setBulkAll(true);setBulkSelection(emptyBulkArticleSelection(userId,bulkScopeKey));}}] : []),
             ...(canBulk && bulkMode ? [
@@ -1029,19 +1023,13 @@ export function DictionarySearchTab({
               {id:"cancel",label:bulkCopy.cancel,icon:<X size={15}/>,onSelect:()=>{closeCount();setBulkMode(false);setBulkAll(false);setBulkSelection(emptyBulkArticleSelection(userId,bulkScopeKey));}},
             ] : []),
           ]}/> }
-          {hasTrainingActions && <button type="button" className={workspace.setupSelection}
-            disabled={trainingDisabled} onClick={() => setupTraining()}>
-            <SlidersHorizontal size={15} aria-hidden="true"/>
-            {getInterfaceCatalog(interfaceLanguage).features.trainingSetupEmpty.setUp}
-          </button>}
           <span className="sr-only" role="status" aria-live="polite">{bulkNotice}</span>
         </div>
-        <LibraryGamesBar locale={interfaceLanguage} action={gameAction}
+        <LibraryGamesBar action={gameAction}
           train={hasTrainingActions && searchLanguage === language ? {
             label: selectionCopy.train, onClick: () => setupTraining(true), disabled: trainingDisabled,
-          } : undefined}
-          onSelect={chooseForGame ? () => { closeCount(); setBulkMode(true); } : undefined}>
-          <button type="button" className={launch.secondary} onClick={() => {
+          } : undefined}>
+          <button type="button" className={workspace.personalAdd} onClick={() => {
             openDraft({ sessionKey:crypto.randomUUID(), word:query.trim(), definition:"", partOfSpeech:null });
           }}>
             <Plus size={16} aria-hidden="true"/>{personalCopy.addWord}

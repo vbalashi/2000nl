@@ -21,6 +21,7 @@ type SessionProps = {
   text: typeof strings;
   onAnswer: (question: Item, grade: Rating) => void;
   onClose: () => void;
+  returnLabel?: string;
   onRetry: (items: Item[]) => void;
   onContinue?: () => void;
 };
@@ -68,7 +69,7 @@ export function GameSession(props: SessionProps) {
   );
 }
 
-function RoundContent({ round, language, text: t, onAnswer, onClose, onRetry, onContinue }: SessionProps) {
+function RoundContent({ round, language, text: t, onAnswer, onClose, onRetry, onContinue, returnLabel }: SessionProps) {
   const items = round.questions;
   const copy = language === "ru" ? ru : en;
   const offset = round.retry ? 0 : round.storyOffset ?? 0;
@@ -183,7 +184,7 @@ function RoundContent({ round, language, text: t, onAnswer, onClose, onRetry, on
               </button>
             )}
             <button className={s.link} onClick={onClose}>
-              {t.toGames}
+              {returnLabel ?? t.toGames}
             </button>
           </div>
         </section>

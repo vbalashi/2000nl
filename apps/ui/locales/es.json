@@ -1612,7 +1612,7 @@
       "cards": "tarjetas",
       "progressHelp": "Muestra tu progreso en una sesión de práctica. «Hilo» sigue una línea recta y «Onda» una curva. En sesiones de hasta 30 tarjetas, cada punto representa una tarjeta. A partir de 31, ambas opciones usan una línea continua con un marcador móvil. Si desactivas la animación, verás el número de tarjetas.",
       "countHelp": "Muestra cuántas tarjetas has completado junto a la animación en las sesiones con límite. El recuento siempre se ve en sesiones sin límite o con la animación desactivada.",
-      "sessionLength": "Longitud de sesión predeterminada",
+      "sessionLength": "Duración de la sesión",
       "sessionLengthHelp": "Número de tarjetas en una nueva sesión de práctica o de preguntas en una nueva ronda de juego. Si hay menos disponibles, la sesión será más corta. Las sesiones guardadas y en curso mantienen su longitud."
     },
     "readingSettings": {
@@ -1720,7 +1720,15 @@
       "nextTwo": "Continuar con {count} tarjetas",
       "nextFew": "Continuar con {count} tarjetas",
       "nextMany": "Continuar con {count} tarjetas",
-      "nextOther": "Continuar con {count} tarjetas"
+      "nextOther": "Continuar con {count} tarjetas",
+      "newMeanings": {
+        "zero": "+{count} nuevos",
+        "one": "+{count} nuevo",
+        "two": "+{count} nuevos",
+        "few": "+{count} nuevos",
+        "many": "+{count} nuevos",
+        "other": "+{count} nuevos"
+      }
     },
     "sessionChrome": {
       "close": "Cerrar sesión de práctica",
@@ -2121,7 +2129,7 @@
     "libraryWordSelection": {
       "train": "Practicar",
       "setup": "Configurar la práctica con estas palabras",
-      "play": "Jugar"
+      "play": "Juego"
     },
     "vocabularySelection": {
       "selection": "Elegir palabras",
@@ -2497,7 +2505,7 @@
       "search": "Buscar temas y colecciones",
       "empty": "No se encontraron colecciones",
       "clear": "Borrar búsqueda",
-      "open": "Abrir en la biblioteca",
+      "open": "Mostrar en la biblioteca",
       "available": "Disponibles",
       "collections": "Colecciones",
       "meanings": "Significados",

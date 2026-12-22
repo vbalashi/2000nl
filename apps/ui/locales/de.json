@@ -1612,7 +1612,7 @@
       "cards": "Karten",
       "progressHelp": "Zeigt deinen Fortschritt in der Lerneinheit. „Faden“ verläuft gerade, „Welle“ geschwungen. Bei bis zu 30 Karten steht jeder Punkt für eine Karte. Bei mehr Karten haben beide eine durchgehende Linie mit beweglicher Markierung. „Aus“ zeigt nur die Kartenzahl an.",
       "countHelp": "Zeigt bei begrenzten Einheiten die Zahl erledigter Karten neben der Animation. Bei unbegrenzten Einheiten oder ausgeschalteter Animation ist die Zahl immer sichtbar.",
-      "sessionLength": "Standardlänge pro Sitzung",
+      "sessionLength": "Sitzungslänge",
       "sessionLengthHelp": "Anzahl der Karten in einer neuen Übung oder der Fragen in einer neuen Spielrunde. Sind weniger verfügbar, fällt die Runde kürzer aus. Gespeicherte und laufende Sitzungen behalten ihre Länge."
     },
     "readingSettings": {
@@ -1720,7 +1720,15 @@
       "nextTwo": "Noch {count} Karten",
       "nextFew": "Noch {count} Karten",
       "nextMany": "Noch {count} Karten",
-      "nextOther": "Noch {count} Karten"
+      "nextOther": "Noch {count} Karten",
+      "newMeanings": {
+        "zero": "+{count} neu",
+        "one": "+{count} neu",
+        "two": "+{count} neu",
+        "few": "+{count} neu",
+        "many": "+{count} neu",
+        "other": "+{count} neu"
+      }
     },
     "sessionChrome": {
       "close": "Lerneinheit schließen",
@@ -2121,7 +2129,7 @@
     "libraryWordSelection": {
       "train": "Üben",
       "setup": "Übung mit diesen Wörtern einrichten",
-      "play": "Spielen"
+      "play": "Spiel"
     },
     "vocabularySelection": {
       "selection": "Wörter auswählen",
@@ -2497,7 +2505,7 @@
       "search": "Themen und Sammlungen suchen",
       "empty": "Keine Sammlungen gefunden",
       "clear": "Suche löschen",
-      "open": "In Bibliothek öffnen",
+      "open": "In der Bibliothek anzeigen",
       "available": "Verfügbar",
       "collections": "Sammlungen",
       "meanings": "Bedeutungen",

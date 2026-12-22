@@ -43,3 +43,13 @@ test("every selected game gets an independent question even if the first choice 
   expect(reserveGames([...queues].reverse(), key)).toEqual({ids: ["story", "alternative"], conflicts: []});
   expect(reserveGames([["verb"], ["story"]], key).conflicts).toEqual([1]);
 });
+
+test("pair bindings and pair skills fail closed if either selected endpoint is missing", () => {
+  const pair = {entryId: "sofa", partnerEntryId: "chair"};
+  for (const skill of ["synonym", "antonym"]) {
+    expect(matchesMeaning({skill}, pair, new Set(["sofa"]))).toBe(false);
+    expect(matchesMeaning({skill}, pair, new Set(["chair"]))).toBe(false);
+    expect(matchesMeaning({skill}, {entryId: "sofa"}, new Set(["sofa"]))).toBe(false);
+    expect(matchesMeaning({skill}, pair, new Set(["sofa", "chair"]))).toBe(true);
+  }
+});

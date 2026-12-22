@@ -2242,7 +2242,7 @@
   "features.editorialCatalog.search": {"source":"Search topics and collections","translationHash":"ea2223d35ec2f22cf5b5d4f22302a43eb93ee0d3e0ae867ecc71ba657fb9236c"},
   "features.editorialCatalog.empty": {"source":"No matching collections","translationHash":"59e43340afda0164b3d8410b11721c224da8082bbcad4ce59e5c5a6aad41135d"},
   "features.editorialCatalog.clear": {"source":"Clear search","translationHash":"5a3f99c5c09d607ba2e3bb612f27d84d1af25282079281397dcf55c3baba8bfb"},
-  "features.editorialCatalog.open": {"source":"Open in Library","translationHash":"47487e4d6ad64f9615f0e4aabf4115493a252e32fc5e35a519d6098fc258c522"},
+  "features.editorialCatalog.open": {"source":"Show in Library","translationHash":"1043c2818063603a78cc1c016f9e3c7161e026c427f80eb9f0850aa33c419c78"},
   "features.editorialCatalog.available": {"source":"Available","translationHash":"a6c27e4952d2338432cb698120fbf7e3aa7c40d579bced4c7fb19741b5edd26e"},
   "features.editorialCatalog.collections": {"source":"Collections","translationHash":"c0977fd7e739c7c5211c7331be20d12d83f93728d6f810625782b272099a4783"},
   "features.editorialCatalog.meanings": {"source":"Meanings","translationHash":"c936eaeda6018039ac27b1273358fcd58516dc374f2cf2632a1b7f8e4bb4b433"},
@@ -2452,10 +2452,16 @@
   "features.trainingCollections.cover.cardsLeft.few": {"source":"{count} cards left","translationHash":"1a7927fa87bdd9cdef6fb1c5b8c6c79d501d6c334699913132af8a8e6f7ee409"},
   "features.trainingCollections.cover.cardsLeft.many": {"source":"{count} cards left","translationHash":"1a7927fa87bdd9cdef6fb1c5b8c6c79d501d6c334699913132af8a8e6f7ee409"},
   "features.trainingCollections.cover.cardsLeft.other": {"source":"{count} cards left","translationHash":"1a7927fa87bdd9cdef6fb1c5b8c6c79d501d6c334699913132af8a8e6f7ee409"},
-  "features.interactionSettings.sessionLength": {"source":"Default session length","translationHash":"9548df82c6b1781febdbf9bf4c5d4ac084b470435ddbb85e4c673e08e690b043"},
+  "features.interactionSettings.sessionLength": {"source":"Default session length","translationHash":"f3ffad31962d7954e40703ee74084aabb56fee787a7c02c524fe4507d6b72535"},
   "features.interactionSettings.sessionLengthHelp": {"source":"Number of cards in a new training session or questions in a new game round. You may get fewer if there aren’t enough available. Saved and ongoing sessions keep their own length.","translationHash":"d23be83fd9292d8df0bc7f6b52d0cea0d5d37d09e9c751d250c0e77ce97a3329"},
-  "features.libraryWordSelection.play": {"source":"Play","translationHash":"18bb8686781f6b4e139f4da74b1f545844d5191e9b30582d2bac8577b9b3a320"},
+  "features.libraryWordSelection.play": {"source":"Game","translationHash":"934512c1d7e697977f7e1376c32b21594291eabeba27d97ae925c9529d997c99"},
   "features.wordProgress.map.toPick": {"source":"Back to pick “{name}”","translationHash":"d3f2b4922dbf109b4444ac4aefdca287d5fbddfdce94ee0d9f23e71b349cd5d3"},
   "features.trainingCollections.cover.startedProgress": {"source":"Started {started} of {total}","translationHash":"d297ae3953c4cb65e09389584d6c60f482b4f3c4e0dcd93198e8999aff8c7618"},
-  "features.editorialCatalog.saveTraining": {"source":"Save to Training","translationHash":"5c9e0ab3b526e41d2c622f35c00bc974dc37d0dcc06de8679330f2575a129dd0"}
+  "features.editorialCatalog.saveTraining": {"source":"Save to Training","translationHash":"5c9e0ab3b526e41d2c622f35c00bc974dc37d0dcc06de8679330f2575a129dd0"},
+  "features.trainingCompletion.newMeanings.zero": {"source":"+{count} new","translationHash":"e22d6bb8a3e7b53d5e72c33f03a3ab533a8c3fc47730805727739b7d43daecc0"},
+  "features.trainingCompletion.newMeanings.one": {"source":"+{count} new","translationHash":"e22d6bb8a3e7b53d5e72c33f03a3ab533a8c3fc47730805727739b7d43daecc0"},
+  "features.trainingCompletion.newMeanings.two": {"source":"+{count} new","translationHash":"e22d6bb8a3e7b53d5e72c33f03a3ab533a8c3fc47730805727739b7d43daecc0"},
+  "features.trainingCompletion.newMeanings.few": {"source":"+{count} new","translationHash":"e22d6bb8a3e7b53d5e72c33f03a3ab533a8c3fc47730805727739b7d43daecc0"},
+  "features.trainingCompletion.newMeanings.many": {"source":"+{count} new","translationHash":"e22d6bb8a3e7b53d5e72c33f03a3ab533a8c3fc47730805727739b7d43daecc0"},
+  "features.trainingCompletion.newMeanings.other": {"source":"+{count} new","translationHash":"e22d6bb8a3e7b53d5e72c33f03a3ab533a8c3fc47730805727739b7d43daecc0"}
 }

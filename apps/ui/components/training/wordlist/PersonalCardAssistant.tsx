@@ -1,4 +1,5 @@
 "use client";
+import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import { assistantSubtitleQuestionLimit, looksLikeSubtitles } from "@/lib/platform/subtitleImportLimits";
 import { CollectionAddition, type CollectionAdditionSubmission } from "./CollectionAddition";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -709,7 +710,7 @@ function Conversation({
           {globalChat?.onEditTraining && Boolean(turn.reply.trainings?.length) &&
             <div className={s.collectionMatches}>{turn.reply.trainings?.map((match, index, matches) => {
               const labels = catalog.ui.trainingOverview;
-              const size = match.sessionSize ?? 10;
+              const size = match.sessionSize ?? defaultSessionLength;
               const details = [labels.editTraining, languageAutonym(match.languageCode),
                 size === "all-due-today" ? labels.allDue : formatUiMessage(labels.sessionLimit, { count: readNumber.format(size) })];
               if (matches.length > 1) details.unshift(readNumber.format(index + 1));

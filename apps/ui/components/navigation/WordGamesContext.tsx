@@ -1,10 +1,11 @@
 "use client";
 
 import React from "react";
+import type { GameSelection } from "@/components/training/wordlist/libraryGameSelection";
 
 export type WordGamesSource =
   | { kind: "collection"; id: string; name: string }
-  | { kind: "selection"; articleIds: string[]; entryIds: string[]; words: string[] };
+  | { kind: "scope"; selection: GameSelection; total: number };
 
 export type RoundExitGuard = (leave: () => void) => void;
 

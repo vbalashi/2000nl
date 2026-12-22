@@ -1,24 +1,15 @@
 .actions {
   display: flex;
-  container-type: inline-size;
-  align-items: stretch;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  column-gap: clamp(12px, 5vw, 24px);
+  row-gap: 4px;
 }
-.actions.actions > button {
-  flex: 1 1 auto;
+.actions > button {
   min-width: 0;
-  padding-inline: 8px;
+  margin-block: 0;
   overflow-wrap: anywhere;
-  font-weight: 500;
 }
-@container (max-width: 375px) {
-  .actions.actions > button { padding-inline: 5px; gap: 4px; font-size: var(--practice-text-caption); }
-}
-.actions > button:not([data-train]) {
-  color: var(--practice-accent);
-  background: var(--practice-surface);
-  border: none;
-}
+.actions > button:disabled { opacity: .5; cursor: default; }
 .actions > button > svg { flex: none; }
 .actions > [role="alert"] { flex-basis: 100%; order: 1; color: var(--practice-text-muted); }

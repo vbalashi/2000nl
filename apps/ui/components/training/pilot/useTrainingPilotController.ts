@@ -1,3 +1,4 @@
+import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import { selectionDraft } from "@/lib/training/setups/selectionDraft";
 
 import { localizedField } from "@/lib/i18n/catalog";
@@ -321,11 +322,11 @@ export function useCommitTrainingPilotDraft({
               ...exerciseScope,
               direction: draft.modes.includes("definition-to-word") ? draft.modes.includes("word-to-definition") ? "mixed" : "reverse" : "direct",
               sessionSize: typeof draft.sessionSize === "number" ? draft.sessionSize
-                : options?.reviewTiming === "early" && draft.sessionSize === "all-due-today" ? "all-due-today" : 10,
+                : options?.reviewTiming === "early" && draft.sessionSize === "all-due-today" ? "all-due-today" : defaultSessionLength,
             });
             if (draft.family === "sentence") return startTranslationSession!({
               ...exerciseScope,
-              sessionSize: typeof draft.sessionSize === "number" ? draft.sessionSize : 10,
+              sessionSize: typeof draft.sessionSize === "number" ? draft.sessionSize : defaultSessionLength,
             });
             const modes: TrainingMode[] = draft.family === "word-in-context" ? ["definition-to-word"] : draft.modes;
             const selection: TrainingSessionPlanScope = {

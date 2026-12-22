@@ -27,6 +27,7 @@ import s from "./games.module.css";
 type MaterialPanel = {
   kind: "material";
   choosing: boolean;
+  scope?: boolean;
   position?: PickerPosition;
   direction?: "forward" | "back";
 };
@@ -58,7 +59,7 @@ export function GamesPreview({
   userId: string;
   onAnswer: (item: Item, grade: Rating, retry: boolean) => void;
   library?: GameLibrary;
-  initialSource?: { wordIds?: readonly string[]; collectionId?: string };
+  initialSource?: { scope?: boolean; collectionId?: string };
   onClose?: () => void;
   onPlayingChange?: (playing: boolean) => void;
   onOpenLibrary?: () => void;
@@ -69,13 +70,13 @@ export function GamesPreview({
 }) {
   const { preferences: { defaultSessionSize } } = useTrainingInteractions();
   const { packs, items } = content;
-  const [panel, setPanel] = useState<Panel | null>(initialSource ? { kind: "material", choosing: true } : null);
+  const [panel, setPanel] = useState<Panel | null>(initialSource ? { kind: "material", choosing: true, scope: initialSource.scope } : null);
   const [round, setRound] = useState<Round | null>(null);
   const [lastStory, setLastStory] = useState<{ id: string; initialSeen?: number }>();
   const [material, setMaterial] = useState<Material>(() => initialSource?.collectionId
     ? { ...initialMaterial, source: "collections", collections: [initialSource.collectionId] }
-    : initialSource?.wordIds
-      ? { ...initialMaterial, source: "words", words: initialSource.wordIds }
+    : initialSource?.scope
+      ? { ...initialMaterial, source: "words" }
       : initialMaterial);
   const [preferred, setPreferred] = useState<string[]>([]);
   // A dismissed setup can be resumed within this Games visit. No draft is written to storage.
@@ -91,12 +92,13 @@ export function GamesPreview({
     if (scroll.current) scroll.current.scrollTop = round ? 0 : catalogTop.current;
   }, [round]);
 
+  const scoped = panel?.kind === "material" && !!panel.scope;
   useEffect(() => {
-    if (panel?.kind !== "material" || !onRequestLibrary || material.source === "gameMaterial") return;
+    if (scoped || panel?.kind !== "material" || !onRequestLibrary || material.source === "gameMaterial") return;
     onRequestLibrary(material.source === "words"
       ? { kind: "words" }
       : { kind: "collections", ids: material.collections });
-  }, [material.source, material.collections, onRequestLibrary, panel?.kind]);
+  }, [material.source, material.collections, onRequestLibrary, panel?.kind, scoped]);
 
   const direction = panel?.kind === "material" ? panel.direction : undefined;
   useLayoutEffect(() => {
@@ -121,9 +123,11 @@ export function GamesPreview({
     .sort((a, b) => Number(a.day === today) - Number(b.day === today) ||
       Math.max(a.at, progress.replayed[a.id] ?? 0) - Math.max(b.at, progress.replayed[b.id] ?? 0));
 
-  const selectionMade = material.source === "words" ? material.words.length > 0 : material.collections.length > 0;
+  const selectionMade = scoped ? !!library?.scope
+    : material.source === "words" ? material.words.length > 0 : material.collections.length > 0;
   const preparingMaterial = panel?.kind === "material" && panel.choosing && !!library && selectionMade && !loadingLibrary;
-  const selectedEntries = preparingMaterial ? selectedEntryIds(library, material) : new Set<string>();
+  const selectedEntries = !preparingMaterial ? new Set<string>()
+    : scoped ? new Set(library?.scope?.entryIds) : selectedEntryIds(library, material);
   const gameOptions = preparingMaterial ? groups.flatMap((id) => {
     const ids = [...new Set(packs[id].flatMap((pack) => pack.items))].filter((questionId) => {
       const question = items[questionId];
@@ -194,6 +198,7 @@ export function GamesPreview({
     });
   }
   function closePanel() {
+    if (scoped && onClose) return onClose();
     setPanel(null);
     if (panel?.kind === "material") {
       drafts.current[material.source] = { choosing: panel.choosing, selected: preferred, position: pickerPosition.current };
@@ -210,7 +215,8 @@ export function GamesPreview({
   }
   function planMaterial() {
     if (!activeOptions.length) return { ids: [], conflicts: [] };
-    const limit = Math.max(defaultSessionSize, selected.length);
+    const limit = defaultSessionSize;
+    if (selected.length > limit) return { ids: [], conflicts: [] };
     const available = new Set(activeOptions.flatMap(({ ids }) => ids));
     const overdue = difficult.filter((entry) => entry.day < today && available.has(entry.id)).slice(0, 2);
     const ids: string[] = [];
@@ -276,7 +282,9 @@ export function GamesPreview({
             round={round}
             language={language}
             onAnswer={(item, grade) => onAnswer(item, grade, round.retry)}
+            returnLabel={initialSource?.scope ? t.returns.library : undefined}
             onClose={() => {
+              if (initialSource?.scope && onClose) return onClose();
               setRound(null);
               onPlayingChange?.(false);
               if (returnToMaterial.current) focusMaterial();
@@ -371,12 +379,13 @@ export function GamesPreview({
                   playable={playable}
                   options={gameOptions}
                   selected={selected}
+                  maxTypes={defaultSessionSize}
                   total={new Set(gameOptions.flatMap(({ ids }) => ids.map(id => items[id].key))).size}
                   roundSize={customIds.length}
                   conflict={conflicts.length ? t.conflictingGames + " — " + conflicts.map(groupName).join(", ") : undefined}
                   onChange={setPreferred}
                   onLibraryChanged={onLibraryChanged}
-                  onBack={() => setPanel({ ...panel, choosing: false, direction: "back" })}
+                  onBack={scoped ? closePanel : () => setPanel({ ...panel, choosing: false, direction: "back" })}
                   onStart={startMaterial}
                 />
               ) : (

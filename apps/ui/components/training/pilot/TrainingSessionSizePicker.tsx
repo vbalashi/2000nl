@@ -9,7 +9,7 @@ import { sessionLengths } from "@/lib/preferences/sessionLength";
 import type { TrainingSessionSize } from "@/lib/types";
 
 const BASE_STEPS: TrainingSessionSize[] = [
-  ...sessionLengths, 20, 30, 40, 50, "all-due-today",
+  ...sessionLengths, 30, 40, 50, "all-due-today",
 ];
 
 const nearestStepIndex = (steps: TrainingSessionSize[], value: number) => {

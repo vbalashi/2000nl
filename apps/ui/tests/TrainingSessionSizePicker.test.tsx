@@ -36,24 +36,24 @@ test("the last slider stop selects All due and shows its contextual help", () =>
   render(<ControlledPicker onChange={onChange} />);
   const slider = screen.getByRole("slider", { name: "Session size" });
 
-  expect(slider).toHaveAttribute("max", "7");
+  expect(slider).toHaveAttribute("max", "8");
   expect(screen.queryByRole("button", { name: "All due" })).not.toBeInTheDocument();
   expect(screen.queryByText(labels.allDueHelp)).not.toBeInTheDocument();
-  fireEvent.change(slider, { target: { value: "7" } });
+  fireEvent.change(slider, { target: { value: "8" } });
 
   expect(onChange).toHaveBeenLastCalledWith("all-due-today");
-  expect(slider).toHaveValue("7");
+  expect(slider).toHaveValue("8");
   expect(slider).toHaveAttribute("aria-valuetext", "All due");
   expect(screen.getByText(labels.allDueHelp)).toBeInTheDocument();
 
-  fireEvent.change(slider, { target: { value: "6" } });
+  fireEvent.change(slider, { target: { value: "7" } });
   expect(onChange).toHaveBeenLastCalledWith(50);
   expect(slider).toHaveAttribute("aria-valuetext", "50 exercises");
   expect(screen.queryByText(labels.allDueHelp)).not.toBeInTheDocument();
 });
 
 test.each([
-  [0, 5], [1, 10], [2, 15], [3, 20], [4, 30], [5, 40], [6, 50],
+  [0, 5], [1, 10], [2, 15], [3, 20], [4, 25], [5, 30], [6, 40], [7, 50],
 ])("slider stop %i selects %i exercises", (index, count) => {
   const onChange = vi.fn();
   render(<ControlledPicker initialValue="all-due-today" onChange={onChange} />);
@@ -69,14 +69,14 @@ test("a saved 100 remains selected and is never relabeled as All due", () => {
   render(<ControlledPicker initialValue={100} onChange={onChange} />);
   const slider = screen.getByRole("slider", { name: "Session size" });
 
-  expect(slider).toHaveAttribute("max", "8");
-  expect(slider).toHaveValue("7");
+  expect(slider).toHaveAttribute("max", "9");
+  expect(slider).toHaveValue("8");
   expect(slider).toHaveAttribute("aria-valuetext", "100 exercises");
   expect(screen.getByText("100 exercises")).toBeInTheDocument();
   expect(screen.queryByText(labels.allDueHelp)).not.toBeInTheDocument();
   expect(onChange).not.toHaveBeenCalled();
 
-  fireEvent.change(slider, { target: { value: "8" } });
+  fireEvent.change(slider, { target: { value: "9" } });
   expect(onChange).toHaveBeenCalledWith("all-due-today");
   expect(slider).toHaveAttribute("aria-valuetext", "All due");
 });
@@ -93,7 +93,7 @@ test("approved slider never inserts a paragraph when reaching the last stop",()=
 
 test("approved size scale labels every stop, including 40 and all available cards",()=>{
  render(<TrainingSessionSizePicker {...labels} approved allAvailableTick="All" value={40} onChange={vi.fn()}/>);
- expect(screen.getByRole("slider",{name:"Session size"})).toHaveValue("5");
+ expect(screen.getByRole("slider",{name:"Session size"})).toHaveValue("6");
  expect(screen.getByText("40")).toBeVisible();
  expect(screen.getByText("All")).toBeVisible();
 });

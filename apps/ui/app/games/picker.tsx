@@ -13,6 +13,7 @@ import ru from "./picker.ru.json";
 import s from "./picker.module.css";
 
 export type GameLibrary = {
+  scope?: import("@/components/training/wordlist/libraryGameSelection").GameScope;
   words: readonly {
     id: string;
     word: string;

@@ -647,6 +647,7 @@ function TrainingScreenContent({
   }
   const [materialSetupIntent, setMaterialSetupIntent] =
     useState<TrainingMaterialIntent | null>(null);
+  const [savedPickIntent, setSavedPickIntent] = useState<{userId:string; trainingId:string}>();
   const [savedTrainingEditIntent, setSavedTrainingEditIntent] = useState<SavedTrainingEditIntent | null>(null);
   const consumeSavedTrainingEditIntent = useCallback((intent: SavedTrainingEditIntent) => {
     setSavedTrainingEditIntent(current => current === intent ? null : current);
@@ -2785,6 +2786,8 @@ function TrainingScreenContent({
             startupPresentationManaged
             initialView={openTrainingEditor ? "setup" : "today"}
             materialIntent={sessionResumeScopeResolved ? materialSetupIntent : null}
+            savedPickIntent={savedPickIntent}
+            onSavedPickConsumed={() => setSavedPickIntent(undefined)}
             savedTrainingEditIntent={savedTrainingEditIntent}
             onSavedTrainingEditIntentConsumed={consumeSavedTrainingEditIntent}
             onMaterialIntentConsumed={() => setMaterialSetupIntent(null)}
@@ -3037,6 +3040,8 @@ function TrainingScreenContent({
       )}
       {practice && practiceDraft && <CollectionPracticeLaunch
         collection={practice} language={onboardingLang}
+        curated={practiceDraft.materialMode === "collection" && practiceDraft.listValue.startsWith("curated:")
+          ? {languageCode:practice.language, value:practiceDraft.listValue} : undefined}
         readiness={sessionResumeError || trainingSetupPrerequisites === "error" ? "error"
           : !sessionResumeResolved || trainingSetupPrerequisites !== "ready" || trainingPilot.scenarioLoading ||
             trainingPilot.startPending || navigationBlocked || navigationGuardBlocked || sessionAuthorityChecking ||
@@ -3062,7 +3067,20 @@ function TrainingScreenContent({
         }}
         onClose={() => setPracticeRequest(undefined)}
       />}
-      <PickSavingContext.Provider value={{account: trainingSetups, draftFor: pickDraft}}>
+      <PickSavingContext.Provider value={{
+        account: trainingSetups, draftFor: pickDraft,
+        blocked: destination !== "library" || navigationBlocked || navigationGuardBlocked || !sessionResumeResolved || trainingPilot.startPending,
+        onOpen: trainingId => {
+          // A saved Pick changes the highlighted setup only. Loading a new
+          // scope here would discard the resumable session before confirmation.
+          setMaterialSetupIntent(null);
+          setSavedTrainingEditIntent(null);
+          setOpenTrainingEditor(false);
+          setSavedPickIntent({ userId:user.id, trainingId });
+          returnToToday();
+          onRequestDestination("training");
+        },
+      }}>
       <LibraryDestination
         catalogRequest={catalogRequest}
         canPracticeFeatured={canPracticeFeatured}

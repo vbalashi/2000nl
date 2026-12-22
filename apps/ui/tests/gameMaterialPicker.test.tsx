@@ -214,7 +214,7 @@ test("materials and exercises share one panel, with separate resumable choices f
   expect(screen.getByRole("searchbox")).toHaveValue("bank");
 });
 
-test.each([[5,12,5],[10,12,10],[15,12,12],[15,3,3]] as const)(
+test.each([[5,12,5],[10,12,10],[15,18,15],[20,24,20],[25,32,25],[25,12,12],[15,3,3]] as const)(
   "a Library round of %i with %i available questions starts with %i", (length, count, expected) => {
     const ids = Array.from({length:count}, (_, index) => "question-" + index);
     const content = {
@@ -224,10 +224,57 @@ test.each([[5,12,5],[10,12,10],[15,12,12],[15,3,3]] as const)(
       packs:{articles:[{id:"a",title:"Articles",description:"",items:ids}]},
     };
     render(<TrainingInteractionPreferencesProvider userId="local" initial={{...defaultTrainingInteractions,defaultSessionSize:length}}>
-      <GamesPreview userId="local" library={library} content={content} text={en}
-        initialSource={{wordIds:["sofa"]}} progress={freshProgress()} onAnswer={vi.fn()} language="en" />
+      <GamesPreview userId="local" library={{ words: [], collections: [],
+          scope: { total: 12318, articleCount: 12318, meaningCount: 20882, entryIds: ["bench"] } }}
+        content={content} text={en} initialSource={{scope: true}} progress={freshProgress()} onAnswer={vi.fn()} language="en" />
     </TrainingInteractionPreferencesProvider>);
     fireEvent.click(button("Start · " + expected));
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuemax",String(expected));
   },
 );
+
+test.each([5, 20])("a scoped launch with %i articles but no complete pair never falls back to the full catalogue", size => {
+  const content = {
+    items: { pair: {id:"pair",key:"pair",word:"sofa",skill:"synonym",partner:"bank",
+      task:"Synonym",prompt:"___",answers:["bank"],explain:""} },
+    bindings: { pair: { entryId: "sofa", partnerEntryId: "bench" } },
+    packs: {synonyms:[{id:"s",title:"Synonyms",description:"",items:["pair"]}]},
+  };
+  const closeLibraryGame = vi.fn();
+  const request = vi.fn();
+  render(<GamesPreview userId="local" library={{ words: [], collections: [],
+      scope: { total: size, articleCount: size, meaningCount: size, entryIds: ["sofa"] } }}
+    content={content} text={en} initialSource={{scope:true}} progress={freshProgress()}
+    onAnswer={vi.fn()} onClose={closeLibraryGame} onRequestLibrary={request} language="en" />);
+  expect(screen.getByText(en.empty)).toBeVisible();
+  expect(button(en.start)).toBeDisabled();
+  expect(request).not.toHaveBeenCalled();
+  fireEvent.click(button(en.back));
+  expect(closeLibraryGame).toHaveBeenCalledOnce();
+});
+
+test("a five-question round keeps the requested length even with more exercise types available", () => {
+  const groups = ["articles", "verbs", "plural", "comparisons", "changes", "diminutive"] as const;
+  const content = {
+    items: Object.fromEntries(groups.map(id => [id, {id, key:id, word:"bank", skill:"article",
+      task:"Article", prompt:"___ bank", answers:["de"], explain:"de bank"}])),
+    bindings: Object.fromEntries(groups.map(id => [id, {entryId:"bench"}])),
+    packs: Object.fromEntries(groups.map(id => [id, [{id, title:id, description:"", items:[id]}]])),
+  };
+  render(<TrainingInteractionPreferencesProvider userId="local" initial={{...defaultTrainingInteractions, defaultSessionSize:5}}>
+    <GamesPreview userId="local" library={{words:[], collections:[],
+        scope:{total:1, articleCount:1, meaningCount:1, entryIds:["bench"]}}}
+      content={content} text={en} initialSource={{scope:true}} progress={freshProgress()} onAnswer={vi.fn()} language="en" />
+  </TrainingInteractionPreferencesProvider>);
+  for (const id of groups.slice(0, 5)) fireEvent.click(button(en.groups[id] + " 1"));
+  expect(button("Diminutives 1")).toBeDisabled();
+  expect(screen.getByText(/Choose up to 5 exercise types/)).toBeVisible();
+  expect(button("Start · 5")).toBeEnabled();
+  fireEvent.click(button("Verbs 1"));
+  expect(button("Diminutives 1")).toBeEnabled();
+  fireEvent.click(button("Diminutives 1"));
+  fireEvent.click(button("Mix all exercises 6"));
+  expect(button("Verbs 1")).toBeEnabled();
+  fireEvent.click(button("Start · 5"));
+  expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuemax", "5");
+});

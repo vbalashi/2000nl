@@ -1,4 +1,5 @@
 "use client";
+import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import { localizedSection, localizedField, getInterfaceCatalog } from "@/lib/i18n/catalog";
 
 import React, { useEffect, useState } from "react";
@@ -10,7 +11,7 @@ import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { formatUiCount, getUiMessages } from "@/lib/uiMessages";
 import styles from "./TrainingCompletion.module.css";
 export type TrainingCompletionActions = { returnLabel?: string; restartStatus?: "loading" | "empty"; wordResult?: React.ReactNode; onRestart?: () => void; onEdit?: () => void; pending?: boolean; startFailed?: boolean; sessionSize?: TrainingSessionSize };
-export function TrainingCompletion({ wordResult, returnLabel, restartStatus, interfaceLanguage, completedCount, onExit, onRestart, onEdit, pending=false, startFailed=false, activeMilliseconds, ownerId, sessionId, empty=false, emptyDetail, sessionSize=10 }: TrainingCompletionActions & { empty?:boolean; emptyDetail?:string; interfaceLanguage: OnboardingLanguage; completedCount: number; onExit: () => void; activeMilliseconds?: number | null; ownerId?: string; sessionId?: string | null }) {
+export function TrainingCompletion({ wordResult, returnLabel, restartStatus, interfaceLanguage, completedCount, onExit, onRestart, onEdit, pending=false, startFailed=false, activeMilliseconds, ownerId, sessionId, empty=false, emptyDetail, sessionSize=defaultSessionLength }: TrainingCompletionActions & { empty?:boolean; emptyDetail?:string; interfaceLanguage: OnboardingLanguage; completedCount: number; onExit: () => void; activeMilliseconds?: number | null; ownerId?: string; sessionId?: string | null }) {
  const {features} = getInterfaceCatalog(interfaceLanguage);
  const t = localizedSection("trainingCompletion")[interfaceLanguage];
  const [savedTime,setSavedTime] = useState<number | null>(null);

@@ -1,3 +1,4 @@
+import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import {libraryTrainingCriteria} from "@/lib/vocabulary/selection";
 import { dictionarySourceReference } from "@/lib/dictionary/sourceProfile";
 import { singleNounArticle } from "./nounArticles";
@@ -148,7 +149,7 @@ export type TrainingSessionSnapshot = TrainingSession & {
   members: TrainingSessionSnapshotMember[];
 };
 
-export const DEFAULT_TRAINING_SESSION_SIZE: TrainingSessionSize = 10;
+export const DEFAULT_TRAINING_SESSION_SIZE: TrainingSessionSize = defaultSessionLength;
 
 export const isTrainingFocusFilterActive = (
   filter?: TrainingFocusFilter | null,

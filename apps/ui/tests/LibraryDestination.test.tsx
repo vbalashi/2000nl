@@ -209,7 +209,7 @@ test("returning from training waits for Picks and opens the requested section on
   expect(screen.getByRole("button",{name:catalogCopy("en").tab})).toHaveAttribute("aria-current","page");
   expect(screen.getByRole("region",{name:section.name})).toBeVisible();
   expect(screen.getByTestId("library-search")).toHaveAttribute("data-active", "false");
-  fireEvent.click(screen.getByRole("button",{name:"Back"}));
+  fireEvent.click(screen.getByRole("button",{name:"Back · "+catalogCopy("en").tab}));
   rerender(view(false));
   rerender(view(true));
   expect(screen.queryByRole("region",{name:section.name})).toBeNull();

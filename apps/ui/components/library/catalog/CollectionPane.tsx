@@ -146,22 +146,23 @@ export function CollectionPane({
       else onBack?.();
     }}>
       <section className={s.pane} aria-label={collection.name} hidden={Boolean(selection && !mobile)}>
-        {onBack && <button className={s.back} type="button" ref={back} onClick={onBack}>
-          <ArrowLeft size={17} aria-hidden className="rtl:-scale-x-100"/>{organizationCopy(locale).back}
+        {onBack && <button className={s.back} type="button" ref={back} onClick={onBack}
+          aria-label={organizationCopy(locale).back + " · " + copy.tab}>
+          <ArrowLeft size={17} aria-hidden className="rtl:-scale-x-100"/>{copy.tab}
         </button>}
-        <div className={s.cover}>
+        <div className={s.cover} lang={locale}>
+          {art && url && failed !== url && <Image key={url} src={url} alt="" width={576} height={500}
+            unoptimized className={s.art} onError={hideFailedCover} />}
           <div className={s.title}>
-            <p>{badge}{topic && <> · {copy.topicLabel(topic)}</>}</p>
+            <p>{copy.tab} · {topic ? copy.topicLabel(topic) : badge}</p>
             <h2 lang={language} dir="auto">{collection.name}</h2>
             <button type="button" className={s.open} onClick={event => onOpen(event.currentTarget)}>
               {copy.open}<ChevronRight aria-hidden size={14} className="rtl:-scale-x-100" />
             </button>
           </div>
-          {art && url && failed !== url && <Image key={url} src={url} alt="" width={576} height={500}
-            unoptimized className={s.art} onError={hideFailedCover} />}
           {onPractice && <div className={s.actions}>
             <ActionButton variant="primary" onClick={onPractice}>
-              <Play size={15} aria-hidden fill="currentColor" />
+              <Play size={15} aria-hidden />
               {practiceLabel}<span className="sr-only"> {collection.name}</span>
             </ActionButton>
             {art && <SavePick collection={art} locale={locale} />}

@@ -17,17 +17,18 @@ const previous: SavedTraining = {
 };
 const document:TrainingSetupsDocument = {schemaVersion:1, mainTrainingId:previous.id, trainings:[previous]};
 
+const onOpen = vi.fn();
 function Cover() {
   const account = useAccountTrainingSetups("owner");
-  return <PickSavingContext.Provider value={{account, draftFor:() => draft}}>
+  return <PickSavingContext.Provider value={{account, onOpen, draftFor:() => draft}}>
     <SavePick collection={pick} locale="en"/>
   </PickSavingContext.Provider>;
 }
 
 const save = () => screen.getByRole("button", {name:"Save to Training"});
-const saved = () => screen.findByRole("button", {name:"Saved"});
 
 beforeEach(() => {
+  onOpen.mockReset();
   read.mockReset().mockResolvedValue({revision:7, document});
   write.mockReset();
 });
@@ -48,7 +49,10 @@ test("saves a Pick once using the current length and directions without replacin
     {id:expect.any(String), languageCode:pick.language, name:pick.title, draft}, previous,
   ]});
   await act(async () => finish({kind:"saved",snapshot:{revision:8, document:next}}));
-  fireEvent.click(await saved());
+  expect(onOpen).toHaveBeenCalledExactlyOnceWith(next.trainings[0].id);
+  fireEvent.click(save());
+  expect(onOpen).toHaveBeenCalledTimes(2);
+  expect(onOpen).toHaveBeenLastCalledWith(next.trainings[0].id);
   expect(write).toHaveBeenCalledOnce();
 });
 
@@ -58,7 +62,8 @@ test("a renamed and resized Pick saved elsewhere resolves the conflict without a
   render(<Cover />);
   await waitFor(() => expect(save()).toBeEnabled());
   fireEvent.click(save());
-  expect(await saved()).toBeDisabled();
+  await waitFor(() => expect(onOpen).toHaveBeenCalledExactlyOnceWith(elsewhere.id));
+  expect(save()).toBeEnabled();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(write).toHaveBeenCalledOnce();
 });
@@ -72,7 +77,29 @@ test("a filtered search does not mask a whole Pick, and failed saves can be retr
   await waitFor(() => expect(save()).toBeEnabled());
   fireEvent.click(save());
   expect(await screen.findByRole("alert")).toBeVisible();
+  expect(onOpen).not.toHaveBeenCalled();
   fireEvent.click(save());
-  expect(await saved()).toBeDisabled();
+  await waitFor(() => expect(onOpen).toHaveBeenCalledExactlyOnceWith(write.mock.calls[1][2].trainings[0].id));
   expect(write).toHaveBeenCalledTimes(2);
+});
+
+test("an unrelated conflict cannot open a training or take over a later account update", async () => {
+  write.mockResolvedValue({kind:"conflict",snapshot:{revision:8, document}});
+  render(<Cover />);
+  await waitFor(() => expect(save()).toBeEnabled());
+  fireEvent.click(save());
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(onOpen).not.toHaveBeenCalled();
+  expect(save()).toBeEnabled();
+});
+
+test("leaving the cover while a save is pending cannot redirect the next screen", async () => {
+  let finish!: (value:unknown) => void;
+  write.mockImplementation(() => new Promise(resolve => {finish=resolve;}));
+  const {unmount} = render(<Cover />);
+  await waitFor(() => expect(save()).toBeEnabled());
+  fireEvent.click(save());
+  unmount();
+  await act(async () => finish({kind:"saved",snapshot:{revision:8,document:write.mock.calls[0][2]}}));
+  expect(onOpen).not.toHaveBeenCalled();
 });

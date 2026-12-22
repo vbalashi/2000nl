@@ -163,3 +163,22 @@ test("a failed length change restores the last confirmed length without saving g
   expect(repository.saveSessionSize).toHaveBeenCalledWith("owner",15);
   expect(repository.save).not.toHaveBeenCalled();
 });
+
+test.each([5, 10, 15, 20, 25] as const)("saves and reloads a length of %i for the current account", async size => {
+  const reply = (value: unknown) => new Response(JSON.stringify(value), {status:200});
+  const fetch = vi.fn().mockResolvedValueOnce(reply({preferences:{onboardingCompleted:true}}))
+    .mockResolvedValueOnce(reply({user_id:"owner"}))
+    .mockResolvedValueOnce(reply({defaultSessionSize:size}));
+  vi.stubGlobal("fetch",fetch);
+  await trainingInteractionRepository.saveSessionSize!("owner", size);
+  expect(JSON.parse(fetch.mock.calls[1][1].body).preferences).toEqual({onboardingCompleted:true, defaultSessionSize:size});
+  expect((await trainingInteractionRepository.load("owner")).defaultSessionSize).toBe(size);
+});
+
+test.each([0,4,6,24,26,30,"10",null])("invalid length %s falls back to 15 and cannot be saved", async invalid => {
+  const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({defaultSessionSize:invalid}), {status:200}));
+  vi.stubGlobal("fetch",fetch);
+  expect((await trainingInteractionRepository.load("owner")).defaultSessionSize).toBe(15);
+  await expect(trainingInteractionRepository.saveSessionSize!("owner", invalid as never)).rejects.toThrow("invalid_session_size");
+  expect(fetch).toHaveBeenCalledOnce();
+});

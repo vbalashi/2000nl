@@ -294,7 +294,7 @@ export function TrainingSourcePicker({
                       ...((languageCode || criteria?.languageCode) ? {languageCode:languageCode || criteria?.languageCode} : {}),labelId:x.value,labelName:x.label},
                   };
                   // A different source keeps independent Library search criteria.
-                  const librarySelection=selection?.labelId?(criteria?.query||criteria?.languageCode?criteria:undefined):selection;
+                  const librarySelection=selection?.labelId||selection?.articles?(criteria?.query||criteria?.languageCode?criteria:undefined):selection;
                   if(x.kind==='collection')return {...current,materialMode:'collection',listValue:x.value,librarySelection:languageCode ? {...(librarySelection ?? {query:'',category:'headwords'}),languageCode} : librarySelection};
                   const ids=current.materialMode==='selected-dictionaries'?current.dictionaryIds??[]:[];
                   return {...current,materialMode:'selected-dictionaries',librarySelection,

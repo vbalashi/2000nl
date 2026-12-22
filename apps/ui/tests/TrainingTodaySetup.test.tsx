@@ -149,7 +149,7 @@ test("all available cards preserves the mix, and changing the mix preserves all 
   render(<TrainingTodaySetup {...baseProps} userId="all-due" trainingLanguageCode="nl" onStart={onStart} />);
   fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
   fireEvent.click(screen.getByRole("button", { name: /^Session / }));
-  fireEvent.change(screen.getByRole("slider", { name: "Session size" }), { target: { value: "7" } });
+  fireEvent.change(screen.getByRole("slider", { name: "Session size" }), { target: { value: "8" } });
   await calculateAndStart();
   expect(onStart).toHaveBeenLastCalledWith(expect.objectContaining({ cardFilter: "both", sessionSize: "all-due-today" }));
   await reopenCalculatedTraining();
@@ -330,7 +330,7 @@ test("an idiom recipe starts with its own family and finite size", async () => {
   fireEvent.click(screen.getByRole("button", { name: /^Exercises / }));
   fireEvent.click(screen.getByRole("button", { name: "Idioms" }));
   await calculateAndStart();
-  expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ family: "idiom", scenarioId: "idiom", sessionSize: 10 }));
+  expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ family: "idiom", scenarioId: "idiom", sessionSize: 15 }));
 });
 
 test("an idiom recipe keeps its family and selected modes after saving and reopening", async () => {
@@ -662,10 +662,13 @@ test("disabled dictionary hides its curated collection in a new training but kee
 
 test.each([
   { tier: "Free", allowed: ["nt2"] },
+  { tier: "Free with the Pick as its starter", allowed: ["demo"] },
   { tier: "Premium", allowed: ["nt2", "demo"] },
+  { tier: "Premium with the dictionary disabled", allowed: [] },
 ])("editorial Library handoff on $tier follows the enabled curated IDs, without starting or substituting a starter", async ({ allowed }) => {
   const { AccountMaterialProvider } = await import("@/components/practice/material/AccountMaterialProvider");
-  enabledCuratedIds.mockResolvedValueOnce(allowed);
+  let resolve!: (ids: string[]) => void;
+  enabledCuratedIds.mockReturnValueOnce(new Promise(done => {resolve = done;}));
   const repository = {
     load: async () => ({revision: 1, document: {schemaVersion: 1 as const, learningLanguages: [], disabledDictionaryIds: []}}),
     save: vi.fn(),
@@ -673,23 +676,40 @@ test.each([
   };
   const onStart = vi.fn();
   const selection = librarySelectionToTraining({
-    languageCode: "nl", collection: {type: "curated", id: "demo"}, query: "", filters: EMPTY_LIBRARY_ENTRY_FILTERS,
+    languageCode: "nl", collection: {type: "curated", id: "demo"}, query: "fiets", filters: EMPTY_LIBRARY_ENTRY_FILTERS,
   });
   render(<AccountMaterialProvider userId="catalog-reader" repository={repository}>
     <TrainingTodaySetup {...baseProps} userId="catalog-reader" trainingLanguageCode="nl"
       lists={[...baseProps.lists, {value: "curated:demo", label: "Demo 01"}]} onStart={onStart}
       materialIntent={{key: 1, userId: "catalog-reader", ...selection}}/>
   </AccountMaterialProvider>);
+  await waitFor(() => expect(enabledCuratedIds).toHaveBeenCalledOnce());
+  expect(screen.queryByText("Choose a dictionary or collection")).toBeNull();
+  expect(screen.queryByText("Selected material is unavailable. Choose another before starting.")).toBeNull();
+  expect(onStart).not.toHaveBeenCalled();
+  await act(async () => resolve(allowed));
   await waitFor(() => expect(availabilityRequests.mock.calls.at(-1)?.[0]).toMatchObject({
     enabled: allowed.includes("demo"),
-    recipe: {draft: {materialMode: "collection", listValue: "curated:demo"}},
+    recipe: {draft: selection.material},
   }));
+  expect(screen.getByRole("heading", {name: "Demo 01"})).toBeVisible();
   const launch = await screen.findByRole("button", {name: "Start training"});
   expect(onStart).not.toHaveBeenCalled();
   expect(repository.save).not.toHaveBeenCalled();
   if (!allowed.includes("demo")) {
     expect(launch).toBeDisabled();
+    expect(screen.queryByText("Choose a dictionary or collection")).toBeNull();
+    expect(screen.getByText("Selected material is unavailable. Choose another before starting.")).toBeVisible();
     expect(screen.queryByRole("button", {name: "Demo 01"})).not.toBeInTheDocument();
+    fireEvent.click(launch);
+    expect(onStart).not.toHaveBeenCalled();
+    if (allowed.includes("nt2")) {
+      fireEvent.click(screen.getByRole("button", {name:"NT2 2000"}));
+      await waitFor(() => expect(launch).toBeEnabled());
+      fireEvent.click(launch);
+      await waitFor(() => expect(onStart).toHaveBeenCalledOnce());
+      expect(onStart.mock.calls[0][0]).toMatchObject({listValue:"curated:nt2", librarySelection:{query:"fiets"}});
+    }
     return;
   }
   expect(launch).toBeEnabled();
@@ -923,7 +943,7 @@ test("Change mix opens Session, preserves saved settings until explicit save, an
  fireEvent.click(await screen.findByRole("button",{name:"Change mix"}));
  await screen.findByRole("heading",{name:"Session builder"});
  expect(screen.getByRole("button",{name:/^Session /})).toHaveAttribute("aria-expanded","true");
- expect(screen.getByRole("slider",{name:"Session size"})).toHaveValue("7");
+ expect(screen.getByRole("slider",{name:"Session size"})).toHaveValue("8");
  expect(screen.queryByLabelText("Available cards")).toBeNull();
  expect(availabilityRequests).toHaveBeenLastCalledWith(expect.objectContaining({enabled:true}));
  expect(screen.getByRole("button",{name:"Start training"})).toBeEnabled();
@@ -966,7 +986,7 @@ test.each([0,8])("builder starts its draft directly without implicitly saving (%
  render(<TrainingTodaySetup {...baseProps} userId="direct-draft" trainingLanguageCode="nl" onStart={onStart}/>);
  fireEvent.click(await screen.findByRole("button",{name:"Create training"}));
  fireEvent.click(screen.getByRole("button",{name:/^Session /}));
- fireEvent.change(screen.getByRole("slider",{name:"Session size"}),{target:{value:"5"}});
+ fireEvent.change(screen.getByRole("slider",{name:"Session size"}),{target:{value:"6"}});
  fireEvent.click(screen.getByRole("button",{name:"Start training"}));
  expect(onStart).toHaveBeenCalledOnce();expect(onStart.mock.calls[0][0]).toMatchObject({sessionSize:40});
  expect(accounts.get("direct-draft")).toBeUndefined();
@@ -1100,4 +1120,20 @@ test.each([5,10])("a saved length of %i survives a different default for an othe
   await screen.findByRole("heading", {name:saved.name, level:2});
   await calculateAndStart();
   await waitFor(() => expect(onStart).toHaveBeenCalledWith(saved.draft, saved.name, {trainingId:saved.id}));
+});
+
+test("a new account retains the explicit ten-card starter and creates a fresh training with fifteen", async () => {
+  const userId = "starter-length";
+  const starter = {id:"starter", name:"Dilum 100", languageCode:"nl", draft:{...initialDraft,sessionSize:10}};
+  accounts.set(userId,{revision:1,starterStatus:"complete",document:{schemaVersion:1,mainTrainingId:starter.id,trainings:[starter]}});
+  const onStart = vi.fn();
+  render(<TrainingTodaySetup {...baseProps} userId={userId} trainingLanguageCode="nl"
+    initialDraft={starter.draft} onStart={onStart}/>);
+  await screen.findByRole("heading",{name:starter.name,level:2});
+  await calculateAndStart();
+  await waitFor(()=>expect(onStart).toHaveBeenCalledWith(starter.draft,starter.name,{trainingId:starter.id}));
+  fireEvent.click(await screen.findByRole("button",{name:"Create training"}));
+  await calculateAndStart();
+  expect(onStart).toHaveBeenLastCalledWith(expect.objectContaining({sessionSize:15}));
+  expect(accounts.get(userId)?.document.trainings[0].draft.sessionSize).toBe(10);
 });

@@ -24,3 +24,12 @@ export async function gameCatalog(language: Language): Promise<Catalog> {
   catalogs.set(file, {mtime: mtimeMs, catalog});
   return catalog;
 }
+
+export async function gameBindings(): Promise<Record<string, import("./matchedEntries").QuestionBinding>> {
+  try {
+    return JSON.parse(await readFile(join(process.env.WORD_GAMES_DIR!, "bindings.json"), "utf8"));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw error;
+  }
+}

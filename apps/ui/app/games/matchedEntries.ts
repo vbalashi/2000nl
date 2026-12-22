@@ -34,7 +34,8 @@ export function selectedEntryIds(library: GameLibrary | undefined, material: Mat
 
 // A spelling is insufficient evidence, even for an article exercise.
 // A pair needs both meanings in the selected material.
-export function matchesMeaning(item: Pick<Item, "partner">, binding: QuestionBinding | undefined, entries: Set<string>) {
+export function matchesMeaning(item: Pick<Item, "partner"> & Partial<Pick<Item, "skill">>, binding: QuestionBinding | undefined, entries: Set<string>) {
   if (!binding || !entries.has(binding.entryId)) return false;
-  return !item.partner || (!!binding.partnerEntryId && entries.has(binding.partnerEntryId));
+  if (binding.partnerEntryId) return entries.has(binding.partnerEntryId);
+  return !item.partner && item.skill !== "synonym" && item.skill !== "antonym";
 }
