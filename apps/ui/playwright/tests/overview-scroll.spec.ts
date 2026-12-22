@@ -117,7 +117,7 @@ test("search stays accessible above the keyboard and filtering removes obsolete 
   expect(await view.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(390);
 });
 
-test("Games keeps Start visible, restores expanded exercises and removes scroll cues when everything fits", async ({page}) => {
+test("Games keeps all exercises available, preserves selection and removes scroll cues when everything fits", async ({page}) => {
   test.skip(!process.env.WORD_GAMES_DIR, "Games navigation needs the Games feature enabled");
   const groups = ["stories", "articles", "verbs", "plural", "antonyms", "synonyms", "comparisons", "changes", "repair"];
   const items = Object.fromEntries(groups.map(id => [id, {
@@ -142,9 +142,15 @@ test("Games keeps Start visible, restores expanded exercises and removes scroll 
   release();
   await page.setViewportSize({width: 412, height: 610});
   const start = page.getByRole("button", {name: "Start", exact: true});
-  await page.getByRole("button", {name: "All exercises", exact: true}).click();
+  await expect(page.locator("button[data-game]")).toHaveCount(groups.length - 1);
+  await expect(page.getByRole("button", {name: /^(All exercises|Show less)$/})).toHaveCount(0);
   const before = await start.boundingBox();
   const last = page.getByRole("button", {name: /Stories ·/});
+  const hasDivider = (button: Locator) => button.evaluate(el => getComputedStyle(el, "::after").content !== "none");
+  expect(await hasDivider(page.locator('[data-game="comparisons"]'))).toBe(true);
+  expect(await hasDivider(page.locator('[data-game="changes"]'))).toBe(false);
+  expect(await hasDivider(page.locator('[data-game="repair"]'))).toBe(false);
+  expect(await hasDivider(last)).toBe(false);
   await canSeeLastRow(view, last);
   expect(await start.boundingBox()).toEqual(before);
   const exercise = page.locator('[data-game="repair"]');

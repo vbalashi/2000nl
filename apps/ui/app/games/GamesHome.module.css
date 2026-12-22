@@ -21,7 +21,7 @@
   padding: 8px 9px; min-height: 59px; border-radius: var(--practice-action-radius);
 }
 .grid .mix { grid-column: 1/-1; margin-bottom: 3px; gap: 16px; }
-.mix span, .more, .rows button > span:last-child { color: var(--practice-selected-text); font-weight: 500; }
+.mix span, .rows button > span:last-child { color: var(--practice-selected-text); font-weight: 500; }
 .mix strong, .tile span, .rows button > span:first-of-type { min-width: 0; flex: 1; }
 .grid svg, .rows svg { flex: none; color: var(--practice-accent); }
 .grid button svg:last-child { color: var(--practice-selected-text); }
@@ -30,19 +30,20 @@
 .wrapper strong { display: block; font-weight: 500; }
 .wrapper small { display: block; margin-top: 3px; color: var(--practice-text-secondary); font-size: inherit; }
 .tile small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tile[aria-pressed=false]::after, .rows button::after {
+/* Only separate items with a following neighbour in the same column. */
+.tile[aria-pressed=false]:nth-last-child(n + 3)::after,
+.rows > button:not(:last-child)::after {
   content: ""; height: 1px; background: var(--practice-border);
   position: absolute; bottom: -1px; left: 40px; right: 8px;
 }
-.more { display: block; width: 100%; min-height: var(--practice-action-height); margin: 3px auto 0; }
-.rows { margin-top: 6px; }
+.rows { margin-top: 18px; }
 .rows button { width: 100%; min-height: 65px; gap: 13px; }
 .rows button small { font-size: var(--practice-text-small); }
 .footer { display: grid; padding: 8px 0 14px; gap: 7px; }
 .footer button[class] { min-height: 50px; font-size: var(--practice-text-body); font-weight: 500; }
 .note { text-align: center; color: var(--practice-text-secondary); text-wrap: pretty; }
 @media (hover: hover) {
-  .grid button[aria-pressed=false]:hover:not(:disabled), .more:hover, .rows button:hover { background: var(--practice-surface-hover); }
+  .grid button[aria-pressed=false]:hover:not(:disabled), .rows button:hover { background: var(--practice-surface-hover); }
 }
 @media (max-width: 380px) {
   .wrapper { padding-inline: 10px; }

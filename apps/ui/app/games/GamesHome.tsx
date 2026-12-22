@@ -42,17 +42,14 @@ type Props = {
   onStart: () => void;
   onBrowse: (page: "sets" | "stories" | "review" | "sources") => void;
   scrollRef: React.RefObject<HTMLDivElement>;
-  expanded: boolean;
-  onExpand: (value: boolean) => void;
 };
 
 export function GamesHome({ language, text: t, content, options, selected, limit, onSelect, progress,
-  questions, material, story, message, onReload, onStart, onBrowse, scrollRef, expanded, onExpand }: Props) {
+  questions, material, story, message, onReload, onStart, onBrowse, scrollRef }: Props) {
   const copy = gamesCopy(language);
   const picker = language === "ru" ? ru : en;
   const ids = options.map(option => option.id);
   const sorted = [...order.filter(id => ids.includes(id)), ...ids.filter(id => !order.includes(id))];
-  const visible = expanded ? sorted : sorted.filter((id, i) => i < 6 || selected.includes(id));
   const types = (id: string) => id === "articles" ? copy.articles : t.groups[id as keyof typeof t.groups] ?? id;
   const atLimit = selected.length >= limit && sorted.length > limit;
   const difficulty = Object.values(progress.difficult).filter(entry => content.items[entry.id]);
@@ -83,7 +80,7 @@ export function GamesHome({ language, text: t, content, options, selected, limit
             <strong>{picker.mix}</strong>
             {selected.length ? <span>{copy.select}</span> : <Check aria-hidden size={16} />}
           </button>
-          {visible.map(id => {
+          {sorted.map(id => {
             const option = options.find(row => row.id === id)!;
             const Icon = gameIcon(id);
             const checked = selected.includes(id);
@@ -101,8 +98,6 @@ export function GamesHome({ language, text: t, content, options, selected, limit
             );
           })}
         </section>
-        {sorted.length > 6 && <button className={s.more} type="button" aria-expanded={expanded}
-          onClick={() => onExpand(!expanded)}>{expanded ? copy.collapse : copy.all}</button>}
         {atLimit && <p className={s.note}>{picker.typeLimit.replace("{count}",String(limit))}</p>}
         <div className={s.rows}>
           <button type="button" onClick={() => onBrowse("sources")} data-material="change">

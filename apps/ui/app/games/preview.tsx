@@ -86,7 +86,6 @@ export function GamesPreview({
   const previous = useRef<GameSection | null>(null);
   const [outgoing, setOutgoing] = useState<GameSection | null>(null);
   const packTop = useRef(0);
-  const [expanded, setExpanded] = useState(false);
   const [group, setGroup] = useState("plural");
   const [home, setHome] = useState<{name: string; entries: Set<string>}>();
   const [homeTypes, setHomeTypes] = useState<string[]>([]);
@@ -380,7 +379,6 @@ export function GamesPreview({
         <div className={s.stack}>
           <div className={s.catalog} aria-hidden={!!browse} ref={node => { node?.toggleAttribute("inert", !!browse); }}>
             <GamesHome language={language} text={t} content={content} options={gameOptions}
-              expanded={expanded} onExpand={setExpanded}
               selected={selected} limit={defaultSessionSize} onSelect={setHomeTypes} progress={progress}
               questions={customIds} material={home?.name} story={story} scrollRef={scroll}
               message={homeLoading ? <WaitingStars /> : homeFailed ? t.libraryUnavailable : conflict}

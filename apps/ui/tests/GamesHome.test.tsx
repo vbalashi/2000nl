@@ -5,6 +5,7 @@ import { GamesPreview } from "@/app/games/preview";
 import { freshProgress, recordAnswer } from "@/app/games/progress";
 import { TrainingInteractionPreferencesProvider, defaultTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
 import en from "@/app/games/en.json";
+import ru from "@/app/games/ru.json";
 
 afterEach(cleanup);
 
@@ -35,6 +36,19 @@ test("the default mix uses five different spellings before repeating an article"
   expect(answer.mock.calls.map(([q])=>q.word)).toEqual(["a","b","c","d","e"]);
   click("Another round");
   expect(screen.getByTestId("game-card")).toBeVisible();
+});
+
+test.each(["en", "ru"] as const)("shows every available exercise immediately in %s", language => {
+  const groups = ["articles", "verbs", "plural", "antonyms", "synonyms", "comparisons", "changes", "repair"];
+  const packs = Object.fromEntries([...groups, "stories"].map(id => [id, [pack(id, ["a"])]]));
+  const {container} = render(<GamesPreview {...props} language={language} text={language === "ru" ? ru : en}
+    content={{...content, packs}} allEntries={["a"]} />);
+  const tiles = Array.from(container.querySelectorAll<HTMLButtonElement>("button[data-game]"));
+  expect(tiles.map(tile => tile.dataset.game)).toEqual(groups);
+  expect(screen.queryByRole("button", {name: /^(All exercises|Show less|Все упражнения|Свернуть)$/})).toBeNull();
+  fireEvent.click(tiles[7]);
+  expect(tiles[7]).toHaveAttribute("aria-pressed", "true");
+  expect(container.querySelectorAll("button[data-game]")).toHaveLength(groups.length);
 });
 
 test("pressing an exercise narrows the next round and preserves the choice on return", () => {
