@@ -1866,7 +1866,8 @@
       "wordFor": "Retrouvez le mot correspondant à",
       "wordInSentence": "Retrouvez le mot dans cette phrase",
       "wordFromMeaning": "Retrouvez le mot à partir de son sens",
-      "context": "Dans cette phrase"
+      "context": "Dans cette phrase",
+      "recallDutch": "Retrouvez le mot en néerlandais"
     },
     "sessionProgress": {
       "label": "Progression de la session"

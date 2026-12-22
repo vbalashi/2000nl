@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { Languages, MoreHorizontal, Quote, Volume2 } from "lucide-react";
+import { BookOpen, Languages, List, MoreHorizontal, Quote, Volume2 } from "lucide-react";
 import { getUiMessages } from "@/lib/uiMessages";
 import { localizedField } from "@/lib/i18n/catalog";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
@@ -9,8 +9,9 @@ import type { IllustrationScene } from "../../../../../packages/shared/types/pla
 import type { TrainingCardAnswer } from "@/lib/training/exerciseCardPresentation";
 import type { WordContextPrompt } from "@/lib/training/wordContextPrompt";
 import { useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
-import { TrainingCardIconButton, TrainingScrollCues, useTrainingReadingScroll } from "./TrainingCardTemplates";
+import { TrainingCardIconButton, TrainingPartOfSpeech, TrainingScrollCues, useTrainingReadingScroll } from "./TrainingCardTemplates";
 import { MeaningScene } from "./MeaningScene";
+import article from "@/components/practice/article/articleContent.module.css";
 import scroll from "./meaningCardScroll.module.css";
 import s from "./exerciseReading.module.css";
 
@@ -63,8 +64,12 @@ export function ExerciseReading({context, targets = [], reverse, model, scene, l
     targets[0].toLowerCase() !== word.toLowerCase() ? exactCue(context.text, targets[0]) : undefined;
   const showTarget = context && !cue && targets.length > 0;
   const hideTranslation = revealed && !translationVisible;
-  const label = context ? localizedField("sensePrompt", cue || !showTarget ? "wordInSentence" : "context")[language]
-    : getUiMessages(language).trainingHistory.exercises.idiom;
+  const copy = getUiMessages(language);
+  const idiom = copy.trainingHistory.exercises.idiom;
+  const definitionLabel = t("senseCard.sections.definition");
+  const instruction = contentLanguage?.split("-")[0] === "nl" && (showTarget || cue)
+    ? "recallDutch" : showTarget ? "wordFor" : "wordInSentence";
+  const label = context ? localizedField("sensePrompt", instruction)[language] : reverse ? definitionLabel : idiom;
   const original = context?.sourceText ?? example?.text;
   React.useLayoutEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
@@ -78,7 +83,10 @@ export function ExerciseReading({context, targets = [], reverse, model, scene, l
       data-exercise={context ? "translation" : "idiom"} data-revealed={revealed}>
       <div>
         <header className={s.toolbar}>
-          <div className={s.label}>{!context && <Quote size={16} aria-hidden/>}{label}</div>
+          <div className={`${article.fieldHeading} ${s.label}`}>
+            {!context && (reverse ? <BookOpen size={12} aria-hidden/> : <Quote size={12} aria-hidden/>)}
+            {label}
+          </div>
           {revealed && <div data-testid="training-answer-header-actions" className={s.tools}>
             {onAudio && <TrainingCardIconButton label={t("senseCard.audio.play")} shortcut="audio" pin="answerAudio"
                 disabled={busy} onClick={onAudio}><Volume2 size={19} aria-hidden/></TrainingCardIconButton>}
@@ -89,36 +97,39 @@ export function ExerciseReading({context, targets = [], reverse, model, scene, l
           </div>}
         </header>
         <div className={s.question} aria-hidden={context ? hideTranslation : undefined}>
-          <p data-testid={context || reverse ? "reverse-prompt" : undefined} lang={context ? translationLanguage : contentLanguage}
-            dir="auto" data-long={(prompt?.length ?? 0)>90}>{highlighted(prompt ?? "",cue)}</p>
+          {showTarget && <p data-testid={revealed ? "entry-translation" : "training-face-recall-target"}
+            dir="auto" lang={translationLanguage}>{targets.join(" · ")}</p>}
+          <p className={showTarget ? s.context : undefined} data-testid={context || reverse ? "reverse-prompt" : undefined} lang={context ? translationLanguage : contentLanguage}
+            dir="auto" data-long={!showTarget && (prompt?.length ?? 0)>90}>{highlighted(prompt ?? "",cue)}</p>
           {hint && !revealed && <p className={s.hint} lang={contentLanguage}>{hint}</p>}
         </div>
         <div className={s.middle}>
           <div>
-            {showTarget && <div className={s.target} aria-hidden={hideTranslation}>
-              <small>{localizedField("sensePrompt","wordFor")[language]}</small>
-              <p data-testid={revealed ? "entry-translation" : "training-face-recall-target"} dir="auto" lang={translationLanguage}>{targets.join(" · ")}</p>
-            </div>}
-            {context && model.partOfSpeech && <small data-testid="training-face-part-of-speech">{model.partOfSpeech}</small>}
-            {!context && <small>{reverse ? label : t("senseCard.sections.definition")}</small>}
+            {context && model.partOfSpeech && <TrainingPartOfSpeech value={model.partOfSpeech} className={s.pos}/>}
+            {!context && <h3 className={article.fieldHeading}>
+              {reverse ? <Quote size={12} aria-hidden/> : <BookOpen size={12} aria-hidden/>}
+              {reverse ? idiom : definitionLabel}
+            </h3>}
             {revealed ? <div className={s.answer}>
               {context || reverse ? <h2 lang={contentLanguage}>{model.article && <span>{model.article} </span>}{word}</h2>
                 : <p lang={contentLanguage}>{definition?.text}</p>}
               {!context && model.entryTranslation && <p className={s.translated} aria-hidden={!translationVisible} lang={translationLanguage}>{model.entryTranslation}</p>}
-
+              {!context && definition?.translation && <p className={s.translated} aria-hidden={!translationVisible}
+                lang={translationLanguage}>{definition.translation}</p>}
             </div> : <Mask lines={context ? 2 : 4}/>}
           </div>
           {scene && <div className={s.picture}>{revealed ? <MeaningScene key={scene.src} scene={scene}/> : <div aria-hidden className={s.placeholder}/>}</div>}
         </div>
         {original && <div className={s.example}>
-          {!context && <small>{t("senseCard.sections.examples")}</small>}
+          {!context && <h3 className={article.fieldHeading}><List size={12} aria-hidden/>{copy.article.example}</h3>}
           {revealed ? <div className={s.answer}>
             <p lang={contentLanguage}>{highlighted(original, context ? exactCue(original,word) : undefined)}</p>
             {!context && example?.translation && <p lang={translationLanguage} className={s.translated} aria-hidden={!translationVisible}>{example.translation}</p>}
           </div> : <Mask lines={3}/>}
         </div>}
-        {revealed && definition && <div className={s.explanation}>
-          {context && <p lang={contentLanguage}>{definition.text}</p>}
+        {context && revealed && definition && <div className={s.explanation}>
+          <h3 className={article.fieldHeading}><BookOpen size={12} aria-hidden/>{definitionLabel}</h3>
+          <p lang={contentLanguage}>{definition.text}</p>
           {definition.translation && <p className={s.translated} lang={translationLanguage} aria-hidden={!translationVisible}>{definition.translation}</p>}
         </div>}
       </div>

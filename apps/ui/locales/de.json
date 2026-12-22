@@ -1866,7 +1866,8 @@
       "wordFor": "Welches Wort passt zu",
       "wordInSentence": "Welches Wort gehört in diesen Satz?",
       "wordFromMeaning": "Welches Wort passt zu dieser Bedeutung?",
-      "context": "In diesem Satz"
+      "context": "In diesem Satz",
+      "recallDutch": "Wie heißt das auf Niederländisch?"
     },
     "sessionProgress": {
       "label": "Lernfortschritt der Einheit"

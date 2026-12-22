@@ -1866,7 +1866,8 @@
       "wordFor": "Recall the word for",
       "wordInSentence": "Recall the word in this sentence",
       "wordFromMeaning": "Recall the word from its meaning",
-      "context": "In this sentence"
+      "context": "In this sentence",
+      "recallDutch": "Recall in Dutch"
     },
     "sessionProgress": {
       "label": "Session progress"

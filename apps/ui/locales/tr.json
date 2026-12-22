@@ -1866,7 +1866,8 @@
       "wordFor": "Şu anlama gelen kelimeyi hatırlayın:",
       "wordInSentence": "Bu cümledeki kelimeyi hatırlayın",
       "wordFromMeaning": "Anlamından yola çıkarak kelimeyi hatırlayın",
-      "context": "Bu cümlede"
+      "context": "Bu cümlede",
+      "recallDutch": "Felemenkçesini hatırlayın"
     },
     "sessionProgress": {
       "label": "Oturum ilerlemesi"

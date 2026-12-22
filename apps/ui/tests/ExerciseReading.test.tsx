@@ -55,3 +55,21 @@ test("context highlights only unique literal targets and falls back when the phr
   for (const text of ["umbrella umbrella","umbrellas","umbrella-like","umbrella’s"]) expect(exactCue(text,"umbrella")).toBeUndefined();
   expect(exactCue("На этот раз вежливо.","вежливо")?.[1]).toBe("вежливо");
 });
+
+test("Dutch recall puts a separate target first, then the sentence, then the definition pair", () => {
+  const model = {headword:"vragen", partOfSpeech:"verb", definitions:[{...definition, children:[], translation:"To ask."}], examples:[], repeatCount:0};
+  const context = {text:"She asked a question.",sourceText:"Ze stelde een vraag.",recallTarget:"ask",contentNodeId:"one",sourceTextFingerprint:"one"};
+  const props = {...defaults,model,context,contentLanguage:"nl",translationVisible:true,targets:["ask"]};
+  const {rerender} = render(<ExerciseReading {...props} revealed={false}/>);
+  expect(screen.getByText("Recall in Dutch")).toBeVisible();
+  expect(screen.getByText("ask").compareDocumentPosition(screen.getByText(context.text)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.queryByText("vragen")).toBeNull();
+  expect(screen.queryByText("To ask.")).toBeNull();
+  rerender(<ExerciseReading {...props} revealed/>);
+  const title = screen.getByRole("heading",{name:"Definition"});
+  expect(title.parentElement).toHaveTextContent(definition.text);
+  expect(title.parentElement).toHaveTextContent("To ask.");
+  expect(title.parentElement).not.toHaveTextContent(context.sourceText);
+  rerender(<ExerciseReading {...props} contentLanguage="de" revealed={false}/>);
+  expect(screen.queryByText("Recall in Dutch")).toBeNull();
+});

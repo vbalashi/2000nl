@@ -1866,7 +1866,8 @@
       "wordFor": "ነዚ መግለጺ ዝሰማማዕ ቃል ኣዘክር",
       "wordInSentence": "ኣብዚ ሓረግ ዘሎ ቃል ኣዘክር",
       "wordFromMeaning": "ነቲ ቃል ካብ ትርጉሙ ኣዘክር",
-      "context": "ኣብዚ ሓረግ"
+      "context": "ኣብዚ ሓረግ",
+      "recallDutch": "ብቋንቋ ኔዘርላንድ ዘክር"
     },
     "sessionProgress": {
       "label": "ምዕባለ ክፍለ ልምምድ"

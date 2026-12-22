@@ -304,6 +304,17 @@ function trainingPartOfSpeechLabel(value: string) {
       : value;
 }
 
+export function TrainingPartOfSpeech({value, className = ""}: {value: string; className?: string}) {
+  return (
+    <span data-testid="training-face-part-of-speech" className={`${chrome.metadata} ${className}`}>
+      <span className={chrome.pos}>
+        <span aria-hidden="true" className={chrome.dot} />
+        {trainingPartOfSpeechLabel(value)}
+      </span>
+    </span>
+  );
+}
+
 export function TrainingCardFace({
   prompt,
   meaning,
@@ -353,15 +364,7 @@ export function TrainingCardFace({
       <div ref={fit.layout} className={approved.faceLayout}>
         <div className={approved.facePrelude}>
           {partOfSpeech ? (
-            <span
-              data-testid="training-face-part-of-speech"
-              className={`${chrome.metadata} self-start mb-auto`}
-            >
-              <span className={chrome.pos}>
-                <span aria-hidden="true" className={chrome.dot} />
-                {trainingPartOfSpeechLabel(partOfSpeech)}
-              </span>
-            </span>
+            <TrainingPartOfSpeech value={partOfSpeech} className="self-start mb-auto" />
           ) : null}
           {label ? (
             <span className={approved.faceInstruction}>

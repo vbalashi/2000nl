@@ -2472,5 +2472,6 @@
   "features.wordProgress.map.gamePractice.questions.two": {"source":"{count} questions","translationHash":"e8e4b5d3f81811dcb40a8116034c4c42eabdac681acc3c72b163f8bd3568a2d0"},
   "features.wordProgress.map.gamePractice.questions.few": {"source":"{count} questions","translationHash":"e8e4b5d3f81811dcb40a8116034c4c42eabdac681acc3c72b163f8bd3568a2d0"},
   "features.wordProgress.map.gamePractice.questions.many": {"source":"{count} questions","translationHash":"e8e4b5d3f81811dcb40a8116034c4c42eabdac681acc3c72b163f8bd3568a2d0"},
-  "features.wordProgress.map.gamePractice.questions.other": {"source":"{count} questions","translationHash":"e8e4b5d3f81811dcb40a8116034c4c42eabdac681acc3c72b163f8bd3568a2d0"}
+  "features.wordProgress.map.gamePractice.questions.other": {"source":"{count} questions","translationHash":"e8e4b5d3f81811dcb40a8116034c4c42eabdac681acc3c72b163f8bd3568a2d0"},
+  "features.sensePrompt.recallDutch": {"source":"Recall in Dutch","translationHash":"a747c8d089dcf6171ecfc5dd474cff47ef3cc18342c88775fa75ec4a1a08e7b5"}
 }

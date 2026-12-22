@@ -1866,7 +1866,8 @@
       "wordFor": "Recuerda la palabra que corresponde a",
       "wordInSentence": "Recuerda la palabra de esta frase",
       "wordFromMeaning": "Recuerda la palabra a partir de su significado",
-      "context": "En esta frase"
+      "context": "En esta frase",
+      "recallDutch": "Recuerda la palabra en neerlandés"
     },
     "sessionProgress": {
       "label": "Progreso de la sesión"

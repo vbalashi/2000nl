@@ -1866,7 +1866,8 @@
       "wordFor": "Herinner je het woord voor",
       "wordInSentence": "Herinner je het woord in deze zin",
       "wordFromMeaning": "Herinner je het woord bij de betekenis",
-      "context": "In deze zin"
+      "context": "In deze zin",
+      "recallDutch": "Hoe zeg je dit in het Nederlands?"
     },
     "sessionProgress": {
       "label": "Sessievoortgang"
