@@ -55,3 +55,17 @@ test("the scene route retries missing assets and caches published bytes", async 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("scene aliases are explicit, scoped, one-hop and subject to normal asset checks", () => {
+  const alternate = { ...entry, dictionary_slug: "secondary", raw: { _source: { source_entry_key: "alternate" } } };
+  const linked = { ...manifest, aliases: { secondary: { alternate: "sense-2" } } };
+  expect(sceneBinding(entry, linked)).toEqual(scene);
+  expect(sceneBinding(alternate, linked)).toEqual(scene);
+  expect(sceneBinding(alternate, manifest)).toBeUndefined();
+  expect(sceneBinding({ ...alternate, dictionary_slug: "personal" }, linked)).toBeUndefined();
+  expect(sceneBinding({ ...entry, dictionary_slug: "secondary" }, linked)).toBeUndefined();
+  expect(sceneBinding(alternate, { ...linked, bindings: {} })).toBeUndefined();
+  expect(sceneBinding(alternate, { ...linked, aliases: { secondary: { alternate: "other", other: "sense-2" } } })).toBeUndefined();
+  expect(sceneBinding(alternate, { ...linked, bindings: { "sense-2": { ...scene, provider: "word-atlas" } } })).toBeUndefined();
+  expect(sceneBinding(alternate, { ...linked, aliases: { secondary: Object.create({ alternate: "sense-2" }) } })).toBeUndefined();
+});
