@@ -61,8 +61,9 @@ export function GamesHome({ language, text: t, content, options, selected, limit
   const review = questions.filter(id => Object.hasOwn(progress.seen, id) && progress.difficult[content.items[id].key]).length;
   const familiar = questions.length - fresh - review;
   const details = [fresh && copy.fresh(fresh), review && copy.review(review), familiar && copy.seen(familiar)].filter(Boolean);
-  const summary = selected.length === 1 && fresh === questions.length
-    ? types(selected[0]) + " · " + copy.questions(questions.length) : details.join(" · ");
+  const summary = fresh === questions.length
+    ? [selected.length === 1 && types(selected[0]), copy.questions(questions.length)].filter(Boolean).join(" · ")
+    : details.join(" · ");
   const packs = content.packs;
   const sets = packs[selected[0]] ?? packs.plural ?? Object.entries(packs).find(([id, list]) => id !== "stories" && list.length)?.[1];
   const storyStats = story && packProgress(progress, story.items);
@@ -71,8 +72,7 @@ export function GamesHome({ language, text: t, content, options, selected, limit
   return (
     <div className={s.wrapper}>
       <OverviewScroll label={copy.title} scrollRef={scrollRef} hero={<header className={s.title}>
-          <h1>{copy.title}</h1>
-          <span>{picker.choose}</span>
+          <h1>{sorted.length > 1 ? copy.chooseExercises : t.exercises}</h1>
       </header>}>
         <section aria-label={t.exercises} className={s.grid}>
           <button type="button" className={s.mix} aria-pressed={!selected.length} onClick={() => onSelect([])}>
@@ -103,12 +103,12 @@ export function GamesHome({ language, text: t, content, options, selected, limit
           <button type="button" onClick={() => onBrowse("sources")} data-material="change">
             <LibraryBig size={20} aria-hidden />
             <span><strong>{copy.library}</strong><small>{material ?? copy.allWords}</small></span>
-            <span>{copy.change}</span>
+            <span className={s.rowAction}>{copy.change}</span>
           </button>
           {difficulty.length > 0 && <button type="button" onClick={() => onBrowse("review")}>
             <RotateCcw size={17} aria-hidden />
             <span><strong>{t.difficult}</strong><small>{prior ? copy.yesterday(difficulty.length) : copy.review(difficulty.length)}</small></span>
-            <span>{t.repair}</span>
+            <span className={s.rowAction}>{t.repair}</span>
           </button>}
           {!!sets?.length && <button type="button" data-section="sets" onClick={() => onBrowse("sets")}>
             <Folder size={19} aria-hidden />
@@ -123,9 +123,13 @@ export function GamesHome({ language, text: t, content, options, selected, limit
         </div>
       </OverviewScroll>
       <footer className={s.footer}>
+        <p role="status" className={s.note}>
+          {message ?? (questions.length
+            ? <><span>{summary}</span>{" · "}<span className="whitespace-nowrap">{copy.roundTime(questions.length)}</span></>
+            : t.empty)}
+        </p>
         <button type="button" className={launch.primary} onClick={onReload ?? onStart}
           disabled={!onReload && !questions.length}>{onReload ? copy.retry : t.start}</button>
-        <p role="status" className={s.note}>{message ?? (questions.length ? summary : t.empty)}</p>
       </footer>
     </div>
   );

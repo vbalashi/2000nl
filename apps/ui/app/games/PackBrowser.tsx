@@ -11,7 +11,7 @@ import { formatMessage, formatPluralMessage } from "@/lib/i18n/catalog";
 import { gameIcon } from "./gameIcons";
 import type { Catalog, Language, Pack } from "./model";
 import { nextRound, packProgress, type Progress } from "./progress";
-import { gamesCopy } from "./homeCopy";
+import { estimatedGameMinutes, gamesCopy } from "./homeCopy";
 import en from "./en.json";
 import ru from "./ru.json";
 import browserEn from "./packBrowser.en.json";
@@ -91,7 +91,7 @@ export function PackBrowser({ content, progress, language, size, stories, group,
       <p className={s.count}>
         {count(row)}
         {(!stories || length < total - seen) && <> · {formatMessage(copy.round, {count:length})}</>}
-        {stories && !complete && <> · {formatMessage(games.storyMinutes, {minutes:Math.ceil((total - seen) / 3)})}</>}
+        {stories && !complete && <> · {formatMessage(games.storyMinutes, {minutes:Math.ceil(estimatedGameMinutes(total - seen))})}</>}
       </p>
       {stories && <ProgressThread completed={seen} total={total} label={games.seen}
         animated={preferences.animation && preferences.progressAnimation !== "off"} />}

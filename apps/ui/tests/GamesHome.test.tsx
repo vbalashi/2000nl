@@ -43,6 +43,9 @@ test.each(["en", "ru"] as const)("shows every available exercise immediately in 
   const packs = Object.fromEntries([...groups, "stories"].map(id => [id, [pack(id, ["a"])]]));
   const {container} = render(<GamesPreview {...props} language={language} text={language === "ru" ? ru : en}
     content={{...content, packs}} allEntries={["a"]} />);
+  expect(screen.getByRole("heading", {level: 1})).toHaveTextContent(
+    language === "ru" ? "Выберите одно или несколько упражнений" : "Choose one or more exercises"
+  );
   const tiles = Array.from(container.querySelectorAll<HTMLButtonElement>("button[data-game]"));
   expect(tiles.map(tile => tile.dataset.game)).toEqual(groups);
   expect(screen.queryByRole("button", {name: /^(All exercises|Show less|Все упражнения|Свернуть)$/})).toBeNull();
@@ -51,16 +54,31 @@ test.each(["en", "ru"] as const)("shows every available exercise immediately in 
   expect(container.querySelectorAll("button[data-game]")).toHaveLength(groups.length);
 });
 
+test.each(["en", "ru"] as const)("previews the actual all-new round size and time before Start in %s", language => {
+  const pool = Array.from({length: 17}, (_, i) => question(String(i)));
+  const catalog = {
+    items: Object.fromEntries(pool.map(q => [q.id, q])),
+    bindings: Object.fromEntries(pool.map(q => [q.id, {entryId:q.word}])),
+    packs: {articles: [pack("a", pool.map(q => q.id))]},
+  };
+  const {container} = render(<TrainingInteractionPreferencesProvider userId="u" initial={{...defaultTrainingInteractions,defaultSessionSize:15}}>
+    <GamesPreview {...props} language={language} text={language === "ru" ? ru : en} content={catalog} allEntries={pool.map(q => q.word)} />
+  </TrainingInteractionPreferencesProvider>);
+  const summary = container.querySelector("footer [role=status]")!;
+  expect(summary).toHaveTextContent(language === "ru" ? "15 заданий · ~5 мин" : "15 questions · ~5 min");
+  expect(summary.nextElementSibling?.tagName).toBe("BUTTON");
+});
+
 test("pressing an exercise narrows the next round and preserves the choice on return", () => {
   render(<GamesPreview {...props} allEntries={["a","other"]} />);
   click(/Plurals/);
-  expect(screen.getByText("Plurals · 1 question")).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent("Plurals · 1 question · <1 min");
   click("Start");
   expect(screen.getByTestId("game-phrase")).toHaveTextContent("other");
   click("Leave round");
   expect(screen.getByRole("button", {name:/Plurals/})).toHaveAttribute("aria-pressed","true");
   click(/Articles/);
-  expect(screen.getByText("3 new")).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent("3 questions · ~1 min");
   click(/Mix all exercises/);
   expect(screen.getByRole("button", {name:/Plurals/})).toHaveAttribute("aria-pressed","false");
 });
@@ -100,7 +118,7 @@ test("a topic with no matches keeps a direct route back", () => {
 test("eligible previous mistakes appear in the preview without inflating the new count", () => {
   const progress = recordAnswer(freshProgress(),questions[0],"miss",false,"2001-01-01");
   render(<GamesPreview {...props} progress={progress} allEntries={["a","b"]} />);
-  expect(screen.getByText("2 new · 1 to review")).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent("2 new · 1 to review · ~1 min");
   click("Start");
   expect(screen.getByTestId("game-phrase")).toHaveTextContent("a");
 });
