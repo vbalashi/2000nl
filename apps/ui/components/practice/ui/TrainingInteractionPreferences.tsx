@@ -1,6 +1,7 @@
 "use client";
 import { useUserEventHints } from "@/lib/events/userEventHints";
 import React from "react";
+import { parseSessionLength } from "@/lib/preferences/sessionLength";
 import {defaultTrainingInteractions, type TrainingInteractions} from "@/lib/preferences/trainingInteractions";
 import {trainingInteractionRepository, type TrainingInteractionRepository} from "@/lib/preferences/trainingInteractionRepository";
 export {defaultTrainingInteractions, parseTrainingInteractions, type TrainingInteractions} from "@/lib/preferences/trainingInteractions";
@@ -14,15 +15,15 @@ const Context = React.createContext({
 });
 export const useTrainingInteractions=()=>React.useContext(Context);
 /** One account preference owner for every signed-in device. No browser storage. */
-export function TrainingInteractionPreferencesProvider({userId,children,initial,repository=trainingInteractionRepository}: {
- userId:string; children:React.ReactNode; initial?:TrainingInteractions; repository?:TrainingInteractionRepository;
+export function TrainingInteractionPreferencesProvider({userId,children,initial,startupSize,repository=trainingInteractionRepository}: {
+ userId:string; children:React.ReactNode; initial?:TrainingInteractions; startupSize?:unknown; repository?:TrainingInteractionRepository;
 }) {
- return <InteractionSession key={userId} userId={userId} initial={initial} repository={repository}>{children}</InteractionSession>;
+ return <InteractionSession key={userId} userId={userId} initial={initial} startupSize={startupSize} repository={repository}>{children}</InteractionSession>;
 }
-function InteractionSession({userId,children,initial,repository}: {
- userId:string; children:React.ReactNode; initial?:TrainingInteractions; repository:TrainingInteractionRepository;
+function InteractionSession({userId,children,initial,startupSize,repository}: {
+ userId:string; children:React.ReactNode; initial?:TrainingInteractions; startupSize?:unknown; repository:TrainingInteractionRepository;
 }) {
- const [preferences,setPreferences]=React.useState(initial??defaultTrainingInteractions);
+ const [preferences,setPreferences]=React.useState(() => initial ?? {...defaultTrainingInteractions, defaultSessionSize:parseSessionLength(startupSize)});
  const [loadStatus,setLoadStatus]=React.useState<Status>(initial?"ready":"loading");
  const [saveStatus,setSaveStatus]=React.useState<"idle"|"saving"|"error">("idle");
  const [attempt,setAttempt]=React.useState(0);
@@ -56,9 +57,17 @@ function InteractionSession({userId,children,initial,repository}: {
   setPreferences(value);setSaveStatus("saving");
   const operation=queue.current.then(async()=>{
    try {
-    await repository.save(userId,value);
-    confirmed.current=value;
-    if(alive.current&&version===revision.current)setSaveStatus("idle");
+    // Length lives in the shared preference document. Persist it independently
+    // of gesture columns, including when a previous queued write failed.
+    if (value.defaultSessionSize !== preferences.defaultSessionSize && repository.saveSessionSize) {
+     await repository.saveSessionSize(userId, value.defaultSessionSize);
+     confirmed.current = {...confirmed.current, defaultSessionSize: value.defaultSessionSize};
+    } else {
+     const next = repository.saveSessionSize ? {...value, defaultSessionSize: confirmed.current.defaultSessionSize} : value;
+     await repository.save(userId, next);
+     confirmed.current = next;
+    }
+    if(alive.current&&version===revision.current){setPreferences(confirmed.current);setSaveStatus("idle");}
    } catch {
     if(alive.current&&version===revision.current){setPreferences(confirmed.current);setSaveStatus("error");}
    } finally {pending.current--;flushHints();}

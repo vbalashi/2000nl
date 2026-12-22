@@ -1,4 +1,5 @@
 "use client";
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import {beginLibraryRefresh, beginProviderAction, type FinishProviderAction} from "@/lib/diagnostics/client";
 import { useLibraryCardRefresh } from "./useLibraryCardRefresh";
 import { useCardLoadDiagnostics } from "@/lib/diagnostics/useCardLoadDiagnostics";
@@ -1078,11 +1079,8 @@ function SenseCardV2Session({
       <div className="relative h-full min-h-0" aria-busy={waitingForArticle} data-testid={waitingForArticle ? "library-sense-card-loading" : undefined}>
         {backToArticle}
         {waitingForArticle ? loadingNoticeIdentity===detailIdentity && (
-          <div
-            role="status"
-            className="flex h-full items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 text-sm font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400"
-          >
-            {platformV2Message(interfaceLanguage, "senseCard.details.loading")}
+          <div className="p-5">
+            <ReadPlaceholder label={platformV2Message(interfaceLanguage, "senseCard.details.loading")} multiline/>
           </div>
         ) : (
           <div

@@ -170,3 +170,18 @@ test("reload and navigation only warn while the typed answer remains unchecked",
   expect(session.onAnswer).toHaveBeenCalledOnce();
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+
+test("keyboard play focuses the next empty text field immediately after checking and advancing", () => {
+  const session = props();
+  const first = round.questions[0];
+  render(<GameSession {...session} round={{...round, questions: [first, {...first, id: "another", key: "another"}]}} />);
+  const field = screen.getByRole("textbox");
+  expect(field).toHaveFocus();
+  type("broden");
+  fireEvent.keyDown(field, { key: "Enter" });
+  expect(screen.getByRole("button", {name: "Next"})).toHaveFocus();
+  click("Next");
+  expect(screen.getByRole("textbox")).toHaveFocus();
+  expect(screen.getByRole("textbox")).toHaveValue("");
+  expect(session.onAnswer).toHaveBeenCalledOnce();
+});

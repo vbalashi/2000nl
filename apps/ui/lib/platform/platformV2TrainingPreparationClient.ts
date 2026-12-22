@@ -32,6 +32,17 @@ export async function preparePlatformV2TrainingEntry(
   const startedAt = performance.now();
   const initialLookup = await prefetchPlatformV2TrainingEntry(input);
   if (initialLookup.state !== "ready") return initialLookup;
+  // Warm only the predicted meaning card. Its immutable scene shares the
+  // browser cache with <img> and never blocks the card, audio or translation.
+  const scene = initialLookup.entry.illustration;
+  if (scene && !input.signal?.aborted && input.cardTypeId !== "listen-recognize" &&
+      typeof Image !== "undefined" && scene.src.startsWith("/card-scenes/")) {
+    const image = new Image();
+    image.decoding = "async";
+    image.fetchPriority = "low";
+    image.src = scene.src;
+    void image.decode?.().catch(() => undefined);
+  }
   registerTrainingEntryTransition(
     initialLookup.entry.entryId,
     input.transitionId,

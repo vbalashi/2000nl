@@ -1,6 +1,8 @@
 "use client";
 
+import { WaitingStars } from "@/components/words/WaitingStars";
 import React from "react";
+import { formatLibraryCounts } from "@/lib/platform/libraryCountLabel";
 import { ArrowLeft, ArrowRight, Check, Folder, LibraryBig } from "lucide-react";
 import launch from "@/components/practice/ui/launchAction.module.css";
 import bulk from "@/components/training/wordlist/wordsBulk.module.css";
@@ -21,12 +23,14 @@ type Options = {
   options: readonly Option[];
   total: number;
   selected: readonly string[];
+  maxTypes?: number;
   onChange: (selection: string[]) => void;
 };
 
-export function PickerGames({ language, text: t, options, total, selected, onChange }: Options) {
+export function PickerGames({ language, text: t, options, total, selected, maxTypes, onChange }: Options) {
   const copy = language === "ru" ? ru : en;
   const ids = options.map(({ id }) => id);
+  const atLimit = maxTypes !== undefined && selected.length >= maxTypes && ids.length > maxTypes;
   const overlap = options.reduce((sum, option) => sum + option.count, 0) > total;
   const rows = ids.length > 1 ? [{ id: "mix", count: total }, ...options] : options;
   return (
@@ -35,6 +39,7 @@ export function PickerGames({ language, text: t, options, total, selected, onCha
         <span>{ids.length > 1 ? copy.choose : t.exercises}</span>
         <span>{t.total}</span>
       </div>
+      {atLimit && <p role="status" className={s.overlap}>{copy.typeLimit.replace("{count}", String(maxTypes))}</p>}
       {rows.map(({ id, count }) => {
         const Icon = gameIcon(id);
         const label = id === "mix" ? copy.mix : t.groups[id as keyof typeof t.groups] ?? id;
@@ -48,6 +53,7 @@ export function PickerGames({ language, text: t, options, total, selected, onCha
         if (ids.length === 1) return <div key={id} className={s.option}>{content}</div>;
         return (
           <button type="button" className={s.option} key={id} aria-pressed={checked}
+            disabled={atLimit && !checked && id !== "mix"}
             onClick={() => onChange(id === "mix" ? [] : toggleGameChoice(selected, id, ids))}>
             {content}
           </button>
@@ -91,7 +97,8 @@ export function ExercisePicker({ library, material, loading, playable, onBack, o
         <div className={s.source}>
           {words ? <LibraryBig size={17} aria-hidden="true" /> : <Folder size={17} aria-hidden="true" />}
           <div>
-            {!words ? collection?.name ?? copy.collection : !selection.length ? t.wordEntry :
+            {library?.scope ? formatLibraryCounts(language, library.scope.articleCount, library.scope.meaningCount) :
+              !words ? collection?.name ?? copy.collection : !selection.length ? t.wordEntry :
               compact ? t.selectedWords + " · " + selection.length :
                 names.size === 1 ? selection.map(row => (
                   <p key={row.id} lang="nl">{name(row)}<small>{row.translation}</small></p>
@@ -99,7 +106,7 @@ export function ExercisePicker({ library, material, loading, playable, onBack, o
           </div>
         </div>
         {loading || !library || missing || !games.options.length ? (
-          <p className={s.empty} role="status">{loading ? t.libraryLoading : !library ? t.libraryUnavailable
+          <p className={s.empty} role="status" aria-label={loading ? t.libraryLoading : undefined}>{loading ? <WaitingStars /> : !library ? t.libraryUnavailable
             : missing ? t.selectionUnavailable : t.empty}</p>
         ) : (
           <PickerGames {...games} />

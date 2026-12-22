@@ -474,7 +474,6 @@
       "mainTraining": "Ana alıştırma",
       "inProgress": "SÜRÜYOR",
       "edit": "“{name}” alıştırmasını düzenle",
-      "startNamed": "“{name}” alıştırmasını başlat",
       "done": "tamamlandı",
       "doneToday": "bugün tamamlandı",
       "meanings": "anlam",
@@ -1611,7 +1610,9 @@
       "preview": "Önizleme",
       "cards": "kart",
       "progressHelp": "Alıştırma oturumundaki ilerlemenizi gösterir. Düz çizgi düz bir hat, Dalga kıvrımlı bir hat kullanır. En fazla 30 kartlık oturumlarda her nokta bir kartı temsil eder. Kart sayısı 30’u aşarsa her ikisi de hareketli bir işaret bulunan kesintisiz çizgi kullanır. Kapalı seçeneği animasyonu gizler ve kart sayısını gösterir.",
-      "countHelp": "Kart sınırı olan oturumlarda, tamamlanan kart sayısını ilerleme animasyonunun yanında gösterir. Sınırsız oturumlarda veya animasyon Kapalı olduğunda kart sayısı her zaman görünür."
+      "countHelp": "Kart sınırı olan oturumlarda, tamamlanan kart sayısını ilerleme animasyonunun yanında gösterir. Sınırsız oturumlarda veya animasyon Kapalı olduğunda kart sayısı her zaman görünür.",
+      "sessionLength": "Oturum uzunluğu",
+      "sessionLengthHelp": "Yeni bir alıştırmadaki kart veya yeni bir oyun turundaki soru sayısı. Yeterli kart ya da soru yoksa sayı daha az olabilir. Kaydedilmiş ve devam eden oturumların uzunluğu değişmez."
     },
     "readingSettings": {
       "title": "Okuma metni",
@@ -1718,7 +1719,15 @@
       "nextTwo": "{count} kart daha",
       "nextFew": "{count} kart daha",
       "nextMany": "{count} kart daha",
-      "nextOther": "{count} kart daha"
+      "nextOther": "{count} kart daha",
+      "newMeanings": {
+        "zero": "+{count} yeni",
+        "one": "+{count} yeni",
+        "two": "+{count} yeni",
+        "few": "+{count} yeni",
+        "many": "+{count} yeni",
+        "other": "+{count} yeni"
+      }
     },
     "sessionChrome": {
       "close": "Oturumu kapat",
@@ -1857,7 +1866,8 @@
       "wordFor": "Şu anlama gelen kelimeyi hatırlayın:",
       "wordInSentence": "Bu cümledeki kelimeyi hatırlayın",
       "wordFromMeaning": "Anlamından yola çıkarak kelimeyi hatırlayın",
-      "context": "Bu cümlede"
+      "context": "Bu cümlede",
+      "recallDutch": "Felemenkçesini hatırlayın"
     },
     "sessionProgress": {
       "label": "Oturum ilerlemesi"
@@ -2072,7 +2082,8 @@
       "written": "Yazı dili sıklığı",
       "help": "Her kelimenin ne sıklıkta kullanıldığını bilmiyoruz. Sıklığa göre sıralarken bu bilgisi olmayan kelimeler en sonda, alfabetik sırayla gösterilir.",
       "spokenHelp": "Konuşmalarda daha sık kullanılan kelimeler önce gelir.",
-      "writtenHelp": "Metinlerde daha sık kullanılan kelimeler önce gelir."
+      "writtenHelp": "Metinlerde daha sık kullanılan kelimeler önce gelir.",
+      "recent": "Son değiştirilenler"
     },
     "frequencyRange": {
       "from": "Başlangıç",
@@ -2117,8 +2128,9 @@
       "sentenceOther": "Diğer kart durumları: {other}."
     },
     "libraryWordSelection": {
-      "train": "Bu kelimelerle çalış",
-      "setup": "Bu kelimelerle alıştırma oluştur"
+      "train": "Çalış",
+      "setup": "Bu kelimelerle alıştırma oluştur",
+      "play": "Oyun"
     },
     "vocabularySelection": {
       "selection": "Kelimeleri seç",
@@ -2302,7 +2314,7 @@
       "loadError": "Sözlük maddeleri yüklenemedi.",
       "retry": "Tekrar dene",
       "removeMeaning": "Anlamı kaldır",
-      "addWord": "Kendi kelimeni ekle",
+      "addWord": "Kelime ekle",
       "drafts": "Taslaklar",
       "editCard": "Kartı düzenle",
       "deleteDraft": "Taslağı sil",
@@ -2494,7 +2506,7 @@
       "search": "Konu ve koleksiyon ara",
       "empty": "Koleksiyon bulunamadı",
       "clear": "Aramayı temizle",
-      "open": "Koleksiyonu aç",
+      "open": "Kütüphanede göster",
       "available": "Kullanılabilir",
       "collections": "Koleksiyonlar",
       "meanings": "Anlamlar",
@@ -2513,7 +2525,8 @@
       "wordsNamed": "Tüm kelimeler · {title}",
       "practiceNamed": "Alıştırma · {title}",
       "allTopics": "Tüm konular",
-      "allLevels": "Tüm seviyeler"
+      "allLevels": "Tüm seviyeler",
+      "saveTraining": "Alıştırma’ya kaydet"
     },
     "dictionaryMorphology": {
       "shortSlots": {
@@ -2631,8 +2644,6 @@
         "complete": "Hedefe ulaşıldı",
         "launch": "Bu konuda alıştırma yap",
         "launchPersonal": "Bu koleksiyonla alıştırma yap",
-        "done": "Tamamlanan kartlar",
-        "short": "Oturum başına en fazla 5 kart",
         "progressHint": "Her iki yönü tekrarlarla öğrendiğinizde veya biliniyor olarak işaretlediğinizde yıldız altın rengine döner.",
         "saved": "İleri düğmesi seçiminizi kaydeder. Altın yıldız her iki yönü bildiğinizi gösterir.",
         "back": "Diğer konular",
@@ -2650,7 +2661,6 @@
         "levels": "Seviyeler kelime konularını tanımlar.",
         "progress": "İlerleme",
         "count": "{n} / {total}",
-        "paused": "Duraklatıldı: {name}",
         "refresh": "Kelimelerim · İlerlemeyi yenile",
         "score": "{goal} · {total} anlamın {known} tanesini her iki yönde biliyorum",
         "gain": "Bu oturum: {change}",
@@ -2671,7 +2681,28 @@
         "collectionSession": "Koleksiyon · {name}",
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
-        "illustrationChanges": "Görsel yeniden boyutlandırıldı ve kodlandı"
+        "illustrationChanges": "Görsel yeniden boyutlandırıldı ve kodlandı",
+        "toPick": "“{name}” seçkisine dön",
+        "gamePractice": {
+          "title": "Konuyla ilgili oyunlar",
+          "loading": "Oyunlar yükleniyor…",
+          "unavailable": "Oyunlar kullanılamıyor.",
+          "empty": "Bu konu için henüz oyun sorusu yok.",
+          "coverage": "{total} anlamın {covered} tanesiyle ilgili {questions}",
+          "play": "Oyna · {count}",
+          "note": "Oyundaki yanıtlar öğrenilen anlam sayısını değiştirmez.",
+          "wordsKnown": "Öğrenilen anlamlar",
+          "knownRule": "Her anlam, iki yönde de bildiğinde bir kez sayılır.",
+          "back": "Konulara dön",
+          "questions": {
+            "zero": "{count} soru",
+            "one": "{count} soru",
+            "two": "{count} soru",
+            "few": "{count} soru",
+            "many": "{count} soru",
+            "other": "{count} soru"
+          }
+        }
       }
     },
     "trainingCollections": {
@@ -2682,9 +2713,6 @@
         "bothDirections": "Kelime ↔ anlam",
         "personal": "Kişisel alıştırma",
         "editorial": "Editör koleksiyonu · {level}",
-        "paused": "“{name}” duraklatıldı",
-        "replace": "{progress} Yeni bir oturum başlatmak mevcut oturumun yerini alır. Yanıtlarınız kaydedilir.",
-        "continue": "Öğrenmeye devam et",
         "others": "Diğer alıştırmalar",
         "search": "Alıştırma ara",
         "searchHint": "Alıştırma adı veya kaynağı",
@@ -2739,7 +2767,8 @@
           "few": "{count} kart kaldı",
           "many": "{count} kart kaldı",
           "other": "{count} kart kaldı"
-        }
+        },
+        "startedProgress": "{started} / {total} başlandı"
       }
     }
   },

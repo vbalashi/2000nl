@@ -5,9 +5,10 @@ import { WordGamesContext } from "@/components/navigation/WordGamesContext";
 import { CollectionGamesEntry, SelectionGamesEntry } from "@/components/training/wordlist/LibraryGamesEntry";
 import type { GameSelection } from "@/components/training/wordlist/libraryGameSelection";
 import { DictionarySearchTab, createDictionarySearchTabState, type DictionarySearchTabState } from "@/components/training/wordlist/DictionarySearchTab";
-import { furnitureEntry, multiSenseBankGroup } from "./platformV2LibraryFixture";
+import { furnitureEntry, financeEntry, multiSenseBankGroup } from "./platformV2LibraryFixture";
 
 const { browse, search } = vi.hoisted(() => ({ browse: vi.fn(), search: vi.fn() }));
+vi.mock("@/lib/platform/platformV2Http", () => ({ authenticatedJsonHeaders: vi.fn().mockResolvedValue({}) }));
 vi.mock("@/lib/platform/platformV2LibraryClient", () => ({ fetchPlatformV2LibraryGroupPage: browse }));
 vi.mock("@/lib/platform/dictionaryCategorySearch", () => ({ fetchDictionaryCategoryPage: search }));
 vi.mock("@/components/practice/material/AccountMaterialProvider", () => ({
@@ -33,11 +34,9 @@ const base: GameSelection = {
   category: "browse", material: { kind: "collection", id: "c", collectionType: "user" },
   filters: { parts: ["verb"], article: null },
 };
-const first = { headwordGroupId: "a", headword: "op reis gaan", meaningCount: 1 };
-const second = { headwordGroupId: "b", headword: "reizen", meaningCount: 1 };
-const view = (selection: GameSelection, rows = [first], active = false) =>
+const view = (selection: GameSelection, total = 2, active = false) =>
   <WordGamesContext.Provider value={{ onOpen, active }}>
-    <SelectionGamesEntry userId="u" locale="ru" selection={selection} total={2} rows={rows} ready/>
+    <SelectionGamesEntry locale="ru" selection={selection} total={total} ready/>
   </WordGamesContext.Provider>;
 const play = () => fireEvent.click(screen.getByRole("button", { name: "Играть с выбранными" }));
 
@@ -68,64 +67,46 @@ test("mobile collection details dismiss the native modal and pass only the colle
   expect(browse).not.toHaveBeenCalled();
 });
 
-test("explicit selection survives paging and returning, keeping multiword titles and IDs aligned", async () => {
+test("the handoff retains explicit groups from earlier pages and the entire filter", () => {
   const { rerender } = render(view(base));
   const checked = { ...base, groups: ["b", "a"] };
-  rerender(view(checked, [second]));
+  rerender(view(checked));
   play();
-  await waitFor(() => expect(onOpen).toHaveBeenCalledWith({
-    kind: "selection", articleIds: ["b", "a"], words: ["reizen", "op reis gaan"],
-  }));
-  rerender(view(checked, [second], true));
-  rerender(view(checked, [second]));
+  expect(onOpen).toHaveBeenCalledWith({ kind: "scope", selection: checked, total: 2 });
+  rerender(view(checked, 2, true));
+  expect(screen.queryByRole("button")).toBeNull();
+  rerender(view(checked));
   play();
-  await waitFor(() => expect(onOpen).toHaveBeenCalledTimes(2));
+  expect(onOpen).toHaveBeenCalledTimes(2);
   expect(browse).not.toHaveBeenCalled();
   expect(search).not.toHaveBeenCalled();
 });
 
-test("select-all over a filtered collection uses all pages, excluding unchecked articles", async () => {
-  browse.mockResolvedValueOnce({ groups: [{ headwordGroupId: "a", header: { text: "op reis gaan" }, senseCount: 1 }], nextGroupCursor: "p2" })
-    .mockResolvedValueOnce({ groups: [{ headwordGroupId: "b", header: { text: "reizen" }, senseCount: 1 }], nextGroupCursor: null });
-  render(view({ ...base, all: true }));
+test.each([5, 20, 2500, 2501, 20882])("all %i articles use criteria without client-side pagination", total => {
+  const selection = { ...base, all: true, groups: [] };
+  render(view(selection, total));
   play();
-  await waitFor(() => expect(onOpen).toHaveBeenCalledWith({ kind: "selection", articleIds: ["b"], words: ["reizen"] }));
-  expect(browse).toHaveBeenLastCalledWith(expect.objectContaining({
-    expectedUserId: "u", contentLanguageCode: "nl", cursor: "p2",
-    libraryScope: { dictionaryIds: null, filters: base.filters, material: base.material },
-  }));
+  expect(onOpen).toHaveBeenCalledWith({ kind: "scope", selection, total });
+  expect(browse).not.toHaveBeenCalled();
 });
 
-test("select-all across search results deduplicates by ID, even across a cursor boundary", async () => {
-  const hit = { headwordGroupId: "a", entry: { headword: "reizen" } };
-  search.mockResolvedValueOnce({ items: [hit], page: { hasMore: true, nextCursor: "p2" } })
-    .mockResolvedValueOnce({ items: [hit, { ...hit, headwordGroupId: "b" }], page: { hasMore: false, nextCursor: null } });
-  render(view({ ...base, groups: [], all: true, query: " reiz ", category: "headwords" }));
+test("headword search retains its exclusions and filters without reading pages", () => {
+  const selection = { ...base, all: true, query: "reiz", category: "headwords" as const };
+  render(view(selection));
   play();
-  await waitFor(() => expect(onOpen).toHaveBeenCalledWith({ kind: "selection", articleIds: ["a", "b"], words: ["reizen", "reizen"] }));
-  expect(search).toHaveBeenLastCalledWith(expect.objectContaining({
-    userId: "u", query: "reiz", material: base.material, filters: base.filters,
-  }), "headwords", "p2");
+  expect(onOpen).toHaveBeenCalledWith({ kind: "scope", selection, total: 2 });
+  expect(search).not.toHaveBeenCalled();
 });
 
-test("a stale count cannot silently start a partial or unfiltered game", async () => {
-  browse.mockResolvedValue({ groups: [], nextGroupCursor: null });
-  render(view({ ...base, all: true }));
+test("an empty selection never falls back to all words", () => {
+  const { rerender } = render(view({ ...base, groups: [] }));
   play();
-  expect(await screen.findByRole("alert")).toBeTruthy();
+  rerender(view({ ...base, all: true }, 1));
+  play();
   expect(onOpen).not.toHaveBeenCalled();
 });
 
-test("changing the selection cancels a late result", async () => {
-  browse.mockImplementation(() => new Promise(() => {}));
-  const { rerender } = render(view({ ...base, all: true }));
-  play();
-  await waitFor(() => expect(browse).toHaveBeenCalledOnce());
-  rerender(view(base));
-  expect(browse.mock.calls[0][0].signal.aborted).toBe(true);
-  expect(onOpen).not.toHaveBeenCalled();
-});
-
+const onTrainSelection = vi.fn();
 function Library({ active = false, filtered = true, language = "nl" }: {
   active?: boolean;
   filtered?: boolean;
@@ -139,7 +120,7 @@ function Library({ active = false, filtered = true, language = "nl" }: {
   return <WordGamesContext.Provider value={{ onOpen, active }}>
     <DictionarySearchTab open userId="u" language={language} interfaceLanguage="en" translationLang={null}
       viewedListId={list.id} viewedListName={list.name} viewedList={list} userLists={[list]}
-      searchState={state} onSearchStateChange={setState} reloadLists={async () => {}} notifyListsUpdated={() => {}} />
+      onTrainSelection={onTrainSelection} searchState={state} onSearchStateChange={setState} reloadLists={async () => {}} notifyListsUpdated={() => {}} />
   </WordGamesContext.Provider>;
 }
 
@@ -150,45 +131,94 @@ function mockLibraryPage() {
   });
 }
 
-test("ordinary Dutch Library offers one visible shortcut to select, then play", async () => {
-  mockLibraryPage();
+test("Library plays the full dictionary without requiring manual selection or downloaded pages", async () => {
+  browse.mockResolvedValue({
+    groups:[multiSenseBankGroup], nextGroupCursor:"later", selectedTierComplete:true,
+    librarySearch:{totalGroups:20000, totalMeanings:20882, matchingEntryIds:[furnitureEntry.entryId]},
+  });
   render(<Library filtered={false}/>);
-  const choose = await screen.findByRole("button", { name: "Select for a game" });
-  expect(screen.queryByRole("button", { name: "Play with the whole collection" })).toBeNull();
-  fireEvent.click(choose);
-  expect(screen.queryByRole("button", { name: "Select for a game" })).toBeNull();
-  const play = screen.getByRole("button", { name: "Play with selected words" });
-  expect(play).toBeDisabled();
-  fireEvent.click(screen.getByTestId("library-headword-group-" + multiSenseBankGroup.headwordGroupId));
-  expect(play).toBeEnabled();
-  fireEvent.click(play);
-  await waitFor(() => expect(onOpen).toHaveBeenCalledWith({
-    kind: "selection", articleIds: [multiSenseBankGroup.headwordGroupId], words: ["bank"],
+  fireEvent.click(await screen.findByRole("button", {name:"Game"}));
+  expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({
+    kind:"scope", total:20000, selection:expect.objectContaining({all:true, groups:[], language:"nl"}),
   }));
+  expect(browse).toHaveBeenCalledOnce();
 });
 
 test("hide the game shortcut for other languages", async () => {
   mockLibraryPage();
-  render(<Library filtered={false} language={"de"}/>);
-  await screen.findByRole("button", { name: "1 article" });
-  expect(screen.queryByRole("button", { name: "Select for a game" })).toBeNull();
+  render(<Library filtered={false} language="de"/>);
+  await screen.findByRole("button", {name:"1 article"});
+  expect(screen.queryByRole("button", {name:"Game"})).toBeNull();
 });
 
-test("returning to the Library keeps the active collection, noun filter and checked article", async () => {
+test("Game and Train respect the active filter, explicit selection and count menu", async () => {
   mockLibraryPage();
-  const { rerender } = render(<Library active={false}/>);
-  fireEvent.click(await screen.findByRole("button", { name: "Play with the whole collection" }));
-  expect(onOpen).toHaveBeenCalledWith({ kind: "collection", ...collection });
-  fireEvent.click(await screen.findByRole("button", { name: "1 article" }));
-  expect(screen.queryByRole("button", { name: "Select for a game" })).toBeNull();
-  fireEvent.click(screen.getByRole("menuitem", { name: "Select articles" }));
-  fireEvent.click(screen.getByTestId("library-headword-group-" + multiSenseBankGroup.headwordGroupId));
-  fireEvent.click(screen.getByRole("button", { name: "Play with selected words" }));
-  await waitFor(() => expect(onOpen).toHaveBeenLastCalledWith({
-    kind: "selection", articleIds: [multiSenseBankGroup.headwordGroupId], words: ["bank"],
+  const {rerender}=render(<Library/>);
+  fireEvent.click(await screen.findByRole("button", {name:"Game"}));
+  const scope={kind:"scope", total:1, selection:expect.objectContaining({
+    all:true, groups:[], material:base.material, filters:expect.objectContaining({parts:["noun"]}),
+  })};
+  expect(onOpen).toHaveBeenCalledWith(expect.objectContaining(scope));
+  expect(browse).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", {name:"Train"}));
+  expect(onTrainSelection).toHaveBeenCalledWith(expect.objectContaining({
+    start:{title:collection.name}, languageCode:"nl", material:expect.objectContaining({materialMode:"collection", listValue:"user:c", partOfSpeech:["zn"]}),
   }));
+  expect(screen.queryByRole("button",{name:"Set up training"})).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name:"1 article"}));
+  fireEvent.click(screen.getByRole("menuitem", {name:"Set up training with these words"}));
+  const {start,...selection}=onTrainSelection.mock.calls[0][0];
+  expect(start).toBeTruthy();
+  expect(onTrainSelection).toHaveBeenLastCalledWith(selection);
+  fireEvent.click(screen.getByRole("button", {name:"1 article"}));
+  fireEvent.click(screen.getByRole("menuitem", {name:"Select articles"}));
+  expect(screen.getByRole("button",{name:"Train"})).toBeDisabled();
+  expect(screen.getByRole("button",{name:"Game"})).toBeDisabled();
+  fireEvent.click(screen.getByTestId("library-headword-group-"+multiSenseBankGroup.headwordGroupId));
+  const articles={all:false,groups:[multiSenseBankGroup.headwordGroupId]};
+  fireEvent.click(screen.getByRole("button", {name:"Game"}));
+  expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({
+    kind:"scope",total:1,selection:expect.objectContaining({...articles,material:base.material}),
+  }));
+  fireEvent.click(screen.getByRole("button",{name:"Train"}));
+  expect(onTrainSelection.mock.lastCall?.[0].material.librarySelection).toMatchObject({articles});
   rerender(<Library active/>);
-  rerender(<Library active={false}/>);
-  expect(screen.getByRole("button", { name: "Play with selected words" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: /Reizen.*noun/i })).toBeTruthy();
+  rerender(<Library/>);
+  expect(screen.getByRole("button", {name:"Game"})).toBeEnabled();
+  expect(screen.getByRole("button", {name:/Reizen.*noun/i})).toBeTruthy();
+});
+
+test("the authorized game index cannot add siblings that were not in the Library filter", async () => {
+  const { loadGameLibrary } = await import("@/app/games/library");
+  const { matchesMeaning } = await import("@/app/games/matchedEntries");
+  const source = { kind:"scope" as const, selection:{...base, groups:[multiSenseBankGroup.headwordGroupId]}, total:2 };
+  const scope={total:2,articleCount:1,meaningCount:1,entryIds:[financeEntry.entryId]};
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ok:true,json:async()=>scope}));
+  try {
+    const index = await loadGameLibrary("u", new AbortController().signal, {kind:"scope"}, source);
+    expect(index.words).toEqual([]);
+    const ids=new Set(index.scope?.entryIds);
+    expect(matchesMeaning({}, {entryId:financeEntry.entryId}, ids)).toBe(true);
+    expect(matchesMeaning({}, {entryId:furnitureEntry.entryId}, ids)).toBe(false);
+    expect(matchesMeaning({skill:"synonym"}, {entryId:financeEntry.entryId, partnerEntryId:furnitureEntry.entryId}, ids)).toBe(false);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+test("Game forwards the complete 19-article filter for server-side matching", async () => {
+  const groups = Array.from({length:19}, (_, index) => ({
+    ...multiSenseBankGroup, headwordGroupId:"article-"+index,
+    entries:[{...furnitureEntry,entryId:"match-"+index},{...financeEntry,entryId:"other-"+index}],
+  }));
+  const matchingEntryIds = groups.map(group => group.entries[0].entryId);
+  browse.mockResolvedValue({
+    groups, nextGroupCursor:null, selectedTierComplete:true,
+    librarySearch:{totalGroups:19, totalMeanings:19, matchingEntryIds},
+  });
+  render(<Library/>);
+  await screen.findByRole("button", {name:"19 articles"});
+  fireEvent.click(screen.getByRole("button", {name:"Game"}));
+  await waitFor(() => expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({
+    kind:"scope", total:19, selection:expect.objectContaining({all:true,groups:[],material:base.material,filters:expect.objectContaining({parts:["noun"]})}),
+  })));
+  expect(browse).toHaveBeenCalledOnce();
 });

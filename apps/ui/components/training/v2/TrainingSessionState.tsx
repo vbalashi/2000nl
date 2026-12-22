@@ -1,6 +1,7 @@
 "use client";
 import React from "react";
 import { FailureIcon } from "@/components/system/FailureIcon";
+import { TranslationPlaceholder } from "@/components/practice/article/TranslationFeedback";
 import { LoadingIndicator } from "@/components/system/LoadingIndicator";
 import approved from "../approvedTrainingCard.module.css";
 
@@ -50,7 +51,8 @@ export function TrainingCardLoadingState({ title, loading = true }: { title: str
 export function TrainingSessionState({
   title,
   detail,
-  loading = false,
+  translationPending = false,
+  loading = translationPending,
   continuingLoading = false,
   action,
   secondaryAction,
@@ -62,6 +64,7 @@ export function TrainingSessionState({
   title: string;
   detail?: string;
   loading?: boolean;
+  translationPending?: boolean;
   continuingLoading?: boolean;
   action?: { label: string; onClick: () => void; disabled?: boolean };
   secondaryAction?: { label: string; onClick: () => void; disabled?: boolean };
@@ -73,9 +76,9 @@ export function TrainingSessionState({
   return (
     <section className={approved.state} data-testid="training-session-state" data-state={loading ? "loading" : "terminal"} data-loading-continuation={continuingLoading || undefined} aria-busy={loading || undefined}>
       <div className={approved.stateReading} role="region" aria-label={title} tabIndex={0}>
-        <div className={`${approved.stateContent} ${failure ? approved.failureContent : ""}`} role={announcement}>
-          {loading ? <LoadingIndicator /> : failure ? <FailureIcon className={approved.failureIcon} /> : null}
-          {heading ? <h1>{title}</h1> : <p>{title}</p>}
+        <div className={`${approved.stateContent} ${translationPending ? "w-full max-w-md" : ""} ${failure ? approved.failureContent : ""}`} role={announcement}>
+          {translationPending ? <TranslationPlaceholder multiline/> : loading ? <LoadingIndicator /> : failure ? <FailureIcon className={approved.failureIcon} /> : null}
+          {loading ? <span className="sr-only">{title}</span> : heading ? <h1>{title}</h1> : <p>{title}</p>}
           {detail ? <p>{detail}</p> : null}
         </div>
       </div>

@@ -1,4 +1,5 @@
 "use client";
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import {useLanguageSourceKeys} from "@/lib/collections/useLanguageSourceKeys";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import {BrowseCollectionSources} from '@/components/library/sharing/BrowseCollectionSources';
@@ -147,7 +148,7 @@ export function AccountLibraryFilters({ value, query, locale, collection, collec
   const status = preview.key === key ? preview.status : "loading";
   const sourceNotice = material?.status !== "ready" ? (
     <p className={f.help} role={material?.status === "error" ? "alert" : "status"}>
-      {material?.status === "error" ? materialCopy.catalogError : <DelayedReadNotice>{materialCopy.loading}</DelayedReadNotice>}
+      {material?.status === "error" ? materialCopy.catalogError : <DelayedReadNotice><ReadPlaceholder label={materialCopy.loading} inline/></DelayedReadNotice>}
       {material?.status === "error" && (
         <button type="button" className={f.reset} onClick={() => material.reload()}>
           {materialCopy.retry}
@@ -156,7 +157,7 @@ export function AccountLibraryFilters({ value, query, locale, collection, collec
     </p>
   ) : null;
 
-  let countContent: React.ReactNode = <DelayedReadNotice>{materialCopy.loading}</DelayedReadNotice>;
+  let countContent: React.ReactNode = <DelayedReadNotice><ReadPlaceholder label={materialCopy.loading} inline/></DelayedReadNotice>;
   if (!ready) {
     if (material?.status === "error") countContent = materialCopy.catalogError;
     else if (material?.status === "ready") {
@@ -187,7 +188,7 @@ export function AccountLibraryFilters({ value, query, locale, collection, collec
     canApply={ready}
     countContent={countContent}
     sourceNotice={<>{sourceNotice}{account?.userId && material?.status === "ready" && sourceKeys.keys === undefined &&
-      <DelayedReadNotice><p className={f.help} role="status">{labelCopy.loading}</p></DelayedReadNotice>}
+      <DelayedReadNotice><ReadPlaceholder label={labelCopy.loading}/></DelayedReadNotice>}
       {account?.userId && sourceKeys.keys === null &&
       <p className={f.help} role="alert">{labelCopy.error} <button type="button" className={f.reset} onClick={sourceKeys.retry}>{labelCopy.retry}</button></p>}{labelsEnabled && labels.error ? <p className={f.help} role="alert">{labelCopy.error} <button type="button" className={f.reset} onClick={() => void labels.refresh()}>{labelCopy.retry}</button></p> : null}{sharedLabels.status==='error'&&<p className={f.help} role="alert">{labelCopy.sharingStatusError} <button type="button" onClick={()=>void sharedLabels.refresh()}>{labelCopy.retry}</button></p>}</>}
     showLabels={labelsEnabled||sharedLabelsEnabled}

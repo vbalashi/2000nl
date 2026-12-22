@@ -4,6 +4,7 @@
   "more": "Show more",
   "open": "Open Library",
   "skipped": "This set has no questions for",
+  "typeLimit": "Choose up to {count} exercise types for this round. Deselect one or increase the session length in Settings.",
   "mix": "Mix all exercises",
   "overlap": "Questions shared by several exercises count once.",
   "save": "Add to a collection",

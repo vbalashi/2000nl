@@ -1,3 +1,4 @@
+import { isEmptyTrainingPlan, type EmptyTrainingPlan } from "@/lib/training/emptyTrainingPlan";
 import { reserveExerciseSuccessor, submitTrainingExerciseRequest } from "./platformV2ExerciseTrainingClient";
 import { invalidateTrainingAvailability } from "../training/availability/cache";
 import { supabase } from "@/lib/supabaseClient";
@@ -66,7 +67,7 @@ export type StartPlatformV2IdiomTrainingSessionInput = {
 
 export async function startPlatformV2IdiomTrainingSession(
   input: StartPlatformV2IdiomTrainingSessionInput,
-): Promise<PlatformIdiomExerciseSessionV2> {
+): Promise<PlatformIdiomExerciseSessionV2 | EmptyTrainingPlan> {
   const { data, error } = await measureTrainingTransitionStage(
     input.requestId,
     "idiom.session-start",
@@ -87,6 +88,7 @@ export async function startPlatformV2IdiomTrainingSession(
     },
   );
   if (error) throw error;
+  if (isEmptyTrainingPlan(data)) return data;
   const session = parseSession(data);
   if (!session) throw new Error("invalid_platform_v2_idiom_session_response");
   return session;

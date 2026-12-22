@@ -56,7 +56,7 @@ test("all words hides frequency controls and preserves the meaning limit",()=>{
 test("the icon sort trigger names its selection and restores focus",()=>{
  const change=vi.fn();function Sort(){const [value,setValue]=useState<LibrarySort>("alphabetical");return <LibrarySortControl value={value} language="ru" onChange={next=>{change(next);setValue(next);}}/>;}
  render(<Sort/>);const trigger=screen.getByRole("button",{name:"Сортировка: По алфавиту"});expect(trigger).toHaveTextContent("");fireEvent.click(trigger);
- fireEvent.click(screen.getByRole("menuitem",{name:"По частоте в разговоре"}));expect(change).toHaveBeenCalledWith("spoken");
+ fireEvent.click(screen.getByRole("menuitemradio",{name:"По частоте в разговоре"}));expect(change).toHaveBeenCalledWith("spoken");
  expect(screen.getByRole("button",{name:"Сортировка: По частоте в разговоре"})).toHaveFocus();expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 });
 
@@ -137,4 +137,19 @@ test.each([['nl',true],['en',false],['fr',false]])('frequency help reflects the 
  const help=screen.getByRole('button',{name:'? Where they occur'});
  const popup=document.getElementById(help.getAttribute('aria-controls')!)!;
  expect(popup.textContent?.includes('CGN')).toBe(dutch);
+});
+
+test("recent changes are a selectable sort order with a fixed trailing check in every row", () => {
+ const onChange=vi.fn();
+ render(<LibrarySortControl value="recent" language="en" onChange={onChange}/>);
+ fireEvent.click(screen.getByRole("button",{name:"Sort: Recently changed"}));
+ const rows=screen.getAllByRole("menuitemradio");
+ expect(rows).toHaveLength(4);
+ expect(screen.getByRole("menuitemradio",{checked:true})).toHaveTextContent("Recently changed");
+ for(const row of rows) {
+   expect(row.firstElementChild?.tagName).toBe("SPAN");
+   expect(row.lastElementChild?.querySelector("svg")).toHaveAttribute("visibility", row.getAttribute("aria-checked")==="true"?"visible":"hidden");
+ }
+ fireEvent.click(screen.getByRole("menuitemradio",{name:"Recently changed"}));
+ expect(onChange).toHaveBeenCalledWith("recent");
 });

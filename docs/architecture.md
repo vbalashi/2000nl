@@ -14,6 +14,19 @@ the maintainers' full dictionaries or private translation prompts.
 **Optional services** provide AI translation and spoken audio. Their credentials
 and private resources stay on the server.
 
+For standalone idioms, set `DICTIONARY_IDIOMS_FILE` on the application server
+and translation worker to the same dictionary inventory. For portable editions,
+use a JSON object with `schemaVersion` 2, `language`, `identitySchemeVersion`,
+`purpose` (`idioms`) and `entries`. Each entry maps a stable source meaning key
+to the lowercase SHA-256 fingerprint of the normalized translation source.
+`DICTIONARY_RECALL_FILE` accepts the same envelope with purpose `recall` and
+the fingerprint of the reviewed headword and definition. Legacy flat maps
+keyed by database entry IDs only work on the original installation.
+Restart the readers after replacing these files.
+Only matching single-meaning entries with a definition request an idiom rendering
+of the headword. The provider may include a literal reading alongside the natural
+translation. Without the inventory, only embedded idioms request that reading.
+
 The [provider safety contract](provider-safety.md) describes shared generation
 admission, recoverable text leases, TTS deduplication and storage limits.
 

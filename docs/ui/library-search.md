@@ -111,6 +111,26 @@ that revision, so a changed resource rejects an old page cursor. The public
 migration is a fresh-install contract; managed upgrades use the private release
 process.
 
+## Practising Library results
+
+Train starts a meaning session in the current training language. The article
+counter also offers Set up training, which opens the editor and can handle
+a different Library language. Both use the applied source, vocabulary and
+query across pages. Checked articles narrow the scope. Selecting all articles
+and then unchecking individual rows excludes those articles from practice.
+Opening a setup or saving a Pick leaves the current session available to
+continue. Train requests a new session immediately. A failed or empty start
+leaves the previous queue intact.
+
+For Dutch games, Game opens the exercise picker for the checked articles or
+the full current Library filter. A single authenticated request to
+`POST /games/words` resolves that scope, including exclusions and matches on
+unloaded pages, and returns only matching meaning IDs from the game catalogue.
+The article limit for adding words to a collection does not apply to this
+read-only request. A sibling meaning cannot supply extra questions. Both
+meanings of a synonym or antonym pair must qualify. A small or empty set
+produces a shorter round or an empty state without expanding the scope.
+
 ## Selecting articles for a collection
 
 In ordinary Words browsing, the result counter opens actions for training and

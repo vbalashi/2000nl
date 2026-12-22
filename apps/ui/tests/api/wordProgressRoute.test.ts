@@ -353,3 +353,57 @@ test("rejects a mismatched schedule or malformed history rather than showing emp
   mockHistory([{ reviewed_at: reviewed, mode: "word-to-definition", grade: 0 }]);
   expect((await query(historyQuery)).status).toBe(503);
 });
+
+test("coverage counts started meanings once within the selected topic without reading details", async () => {
+  rpc.mockResolvedValue({data:[
+    row(21, [a, a, b], 1, 0), row(22, [a, own], 1, 1),
+    row(23, [a], 0, 3), row(24, [a], 2, 3), row(25, [a], 0, 0),
+    row(26, [b], 3, 3),
+  ]});
+  const response = await query("language=nl&view=coverage&topic=" + a);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toEqual({id:a, started:4, known:1, total:5});
+  expect(rpc).toHaveBeenCalledWith("get_word_progress_v1", expect.objectContaining({p_topic_id:null, p_entry_id:null}));
+  expect(await (await query("language=nl&view=coverage&topic=" + own)).json()).toEqual({id:own, started:1, known:0, total:1});
+  expect((await query("language=nl&view=coverage&topic=" + hidden)).status).toBe(404);
+});
+
+test("invalid or mixed coverage requests cannot fall back to a general goal", async () => {
+  for (const suffix of ["", "&topic=bad", "&topic="+a+"&entry="+id(11), "&topic="+a+"&goal=all"]) {
+    expect((await query("language=nl&view=coverage" + suffix)).status).toBe(400);
+  }
+  expect(rpc).not.toHaveBeenCalled();
+});
+
+test("topic outlines and color covers use the same public preview, never a translated title or list order", async () => {
+  previews.mockResolvedValue([{...covers[0],slug:"dilum-nl-cafe", version:"v1"}, ...covers.slice(1)]);
+  const topic = {id:a, slug:"dilum-nl-cafe", thumbnail:"/api/preview/art?slug=dilum-nl-cafe&v=v1"};
+  expect((await map()).topics[0]).toMatchObject(topic);
+  rpc.mockResolvedValue({data:[{...rows[0],word:"test",definition:"test"}],error:null});
+  const detail = await map("&topic=" + a);
+  expect(detail.topic).toMatchObject(topic);
+  expect(detail.entries?.[0].topics[0]).toMatchObject(topic);
+});
+
+test("the session gain is first-party, scoped only to a single run, and has no catalog fallback", async () => {
+  const request = (suffix = "") => GET(new NextRequest("http://localhost/api/training/word-progress?session=" + a + suffix));
+  for (const suffix of ["&session="+b, "&language=nl", "&owner="+b, "x"]) expect((await request(suffix)).status).toBe(400);
+  auth.mockResolvedValueOnce({principal:{authKind:"connected_client"}});
+  expect((await request()).status).toBe(403);
+  expect(rpc).not.toHaveBeenCalled();
+  for (const count of [3,0,null]) {
+    rpc.mockResolvedValueOnce({data:count,error:null});
+    const result = await request();
+    expect(result.headers.get("cache-control")).toBe("no-store");
+    expect(await result.json()).toEqual({sessionId:a, newMeanings:count});
+  }
+  expect(rpc).toHaveBeenLastCalledWith("get_training_session_new_meanings_v1", {p_session_id:a});
+  for (const data of [-1, 0.1, {}, "3"]) {
+    rpc.mockResolvedValueOnce({data,error:null});
+    expect((await request()).status).toBe(503);
+  }
+  rpc.mockResolvedValueOnce({error:{message:"private"}});
+  expect((await request()).status).toBe(503);
+  expect(previews).not.toHaveBeenCalled();
+});

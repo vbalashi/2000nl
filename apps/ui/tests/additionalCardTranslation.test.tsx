@@ -226,3 +226,20 @@ test.each([
  fireEvent.click(screen.getByRole("button",{name:"Translate"}));
  for(const row of rows) expect(row.closest('[aria-hidden="true"]')).not.toBeNull();
 });
+
+test("standalone literal belongs to its own language even when the primary has none", async () => {
+  const group = secondaryGroup();
+  const entry = group.entries[0] as PlatformSenseCardEntryV2;
+  entry.translation = { ...entry.translation!, text: "Скептически", literalText: "с крупинкой соли" };
+  lookup.mockResolvedValue(group);
+  const {container} = render(
+    <CardTranslationLanguagesProvider primary="en" secondary="ru">
+      <AdditionalCardTranslationProvider entryId={entry.entryId} visible>
+        <ArticleTranslation translationKey="entry" text="Skeptically" language="en" literalText={null} visible/>
+      </AdditionalCardTranslationProvider>
+    </CardTranslationLanguagesProvider>,
+  );
+  await screen.findByText(/с крупинкой соли/);
+  expect(container.querySelector('[data-translation-language="en"]')).not.toHaveTextContent("соли");
+  expect(container.querySelector('[data-translation-language="ru"]')).toHaveTextContent("Скептически (буквально: с крупинкой соли)");
+});

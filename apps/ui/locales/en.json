@@ -474,7 +474,6 @@
       "mainTraining": "Main training",
       "inProgress": "IN PROGRESS",
       "edit": "Edit {name}",
-      "startNamed": "Start {name}",
       "done": "done",
       "doneToday": "done today",
       "meanings": "meanings",
@@ -1611,7 +1610,9 @@
       "preview": "Preview",
       "cards": "cards",
       "progressHelp": "Shows your progress through a training session. Thread follows a straight line; Wave follows a curved line. In sessions of up to 30 cards, each dot represents one card. Above 30, both use a continuous line with a moving marker. Off hides the animation and shows the card count.",
-      "countHelp": "Adds the number of completed cards next to the progress animation in a limited session. The count is always visible in unlimited sessions or when progress animation is Off."
+      "countHelp": "Adds the number of completed cards next to the progress animation in a limited session. The count is always visible in unlimited sessions or when progress animation is Off.",
+      "sessionLength": "Default session length",
+      "sessionLengthHelp": "Number of cards in a new training session or questions in a new game round. You may get fewer if there aren’t enough available. Saved and ongoing sessions keep their own length."
     },
     "readingSettings": {
       "title": "Reading text",
@@ -1718,7 +1719,15 @@
       "nextTwo": "Another {count} cards",
       "nextFew": "Another {count} cards",
       "nextMany": "Another {count} cards",
-      "nextOther": "Another {count} cards"
+      "nextOther": "Another {count} cards",
+      "newMeanings": {
+        "zero": "+{count} new",
+        "one": "+{count} new",
+        "two": "+{count} new",
+        "few": "+{count} new",
+        "many": "+{count} new",
+        "other": "+{count} new"
+      }
     },
     "sessionChrome": {
       "close": "Close session",
@@ -1857,7 +1866,8 @@
       "wordFor": "Recall the word for",
       "wordInSentence": "Recall the word in this sentence",
       "wordFromMeaning": "Recall the word from its meaning",
-      "context": "In this sentence"
+      "context": "In this sentence",
+      "recallDutch": "Recall in Dutch"
     },
     "sessionProgress": {
       "label": "Session progress"
@@ -2072,7 +2082,8 @@
       "written": "Written frequency",
       "help": "We do not know how often every word is used. When sorting by frequency, words without this information come last, in alphabetical order.",
       "spokenHelp": "Words used more often in conversations come first.",
-      "writtenHelp": "Words used more often in texts come first."
+      "writtenHelp": "Words used more often in texts come first.",
+      "recent": "Recently changed"
     },
     "frequencyRange": {
       "from": "From",
@@ -2117,8 +2128,9 @@
       "sentenceOther": "Other card states: {other}."
     },
     "libraryWordSelection": {
-      "train": "Train these words",
-      "setup": "Set up training with these words"
+      "train": "Train",
+      "setup": "Set up training with these words",
+      "play": "Game"
     },
     "vocabularySelection": {
       "selection": "Choose words",
@@ -2303,7 +2315,7 @@
       "loadError": "Could not load articles.",
       "retry": "Try again",
       "removeMeaning": "Remove meaning",
-      "addWord": "Add your own word",
+      "addWord": "Add word",
       "drafts": "Drafts",
       "editCard": "Edit card",
       "deleteDraft": "Delete draft",
@@ -2494,7 +2506,7 @@
       "search": "Search topics and collections",
       "empty": "No matching collections",
       "clear": "Clear search",
-      "open": "Open collection",
+      "open": "Show in Library",
       "available": "Available",
       "collections": "Collections",
       "meanings": "Meanings",
@@ -2513,7 +2525,8 @@
       "wordsNamed": "All words · {title}",
       "practiceNamed": "Practice · {title}",
       "allTopics": "All topics",
-      "allLevels": "All levels"
+      "allLevels": "All levels",
+      "saveTraining": "Save to Training"
     },
     "dictionaryMorphology": {
       "shortSlots": {
@@ -2631,8 +2644,6 @@
         "complete": "Goal reached",
         "launch": "Practise this topic",
         "launchPersonal": "Practise this collection",
-        "done": "Cards completed",
-        "short": "Up to 5 cards per session",
         "progressHint": "The star turns gold when you learn both directions through reviews or mark them both as known.",
         "saved": "Next saves your choice. A gold star means you know both directions.",
         "back": "Other topics",
@@ -2650,7 +2661,6 @@
         "levels": "Levels describe the word topics.",
         "progress": "Progress",
         "count": "{n} of {total}",
-        "paused": "Paused: {name}",
         "refresh": "My Words · Refresh progress",
         "score": "{goal} · Know {known} of {total} in both directions",
         "gain": "This session: {change}",
@@ -2671,7 +2681,28 @@
         "collectionSession": "Collection · {name}",
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
-        "illustrationChanges": "Resized and re-encoded"
+        "illustrationChanges": "Resized and re-encoded",
+        "toPick": "Back to pick “{name}”",
+        "gamePractice": {
+          "title": "Game practice",
+          "loading": "Loading game practice…",
+          "unavailable": "Game practice is unavailable.",
+          "empty": "No game questions for this topic yet.",
+          "coverage": "{questions} covering {covered} of {total} meanings",
+          "play": "Play {count}",
+          "note": "Game answers don’t change your word count.",
+          "wordsKnown": "Words known",
+          "knownRule": "Each meaning counts once when you know it in both directions.",
+          "back": "Back to topics",
+          "questions": {
+            "zero": "{count} questions",
+            "one": "{count} question",
+            "two": "{count} questions",
+            "few": "{count} questions",
+            "many": "{count} questions",
+            "other": "{count} questions"
+          }
+        }
       }
     },
     "trainingCollections": {
@@ -2682,9 +2713,6 @@
         "bothDirections": "Word ↔ meaning",
         "personal": "Personal training",
         "editorial": "Editorial collection · {level}",
-        "paused": "“{name}” is paused",
-        "replace": "{progress} Starting a new session replaces the current one. Your answers are saved.",
-        "continue": "Continue learning",
         "others": "Other trainings",
         "search": "Search trainings",
         "searchHint": "Training name or source",
@@ -2739,7 +2767,8 @@
           "few": "{count} cards left",
           "many": "{count} cards left",
           "other": "{count} cards left"
-        }
+        },
+        "startedProgress": "Started {started} of {total}"
       }
     }
   },

@@ -1,4 +1,5 @@
 "use client";
+import { ReadPlaceholder, PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import {ReceivedGroupTree} from './ReceivedGroupTree';
 import {ReceivedGroupScopes} from './ReceivedGroupScopes';
@@ -214,7 +215,7 @@ export function PersonalCollections({active, userId, language, locale, collectio
     </div>
   </div>;
   if (!active && !snapshot) return null;
-  if (!snapshot && !labels.error) return <DelayedReadNotice><div className={s.state} role="status">{t.loading}</div></DelayedReadNotice>;
+  if (!snapshot && !labels.error) return <DelayedReadNotice><div className={s.state}><ReadPlaceholder label={t.loading}/></div></DelayedReadNotice>;
   if (!snapshot) return <div className={s.state} role={labels.error ? "alert" : "status"}>{labels.error ? message(labels.error) : t.loading}{labels.error && <button onClick={()=>void labels.refresh()}>{t.retry}</button>}</div>;
   return <div ref={organizerRoot} className={`${s.organizer} ${hasOpenDetails?s.withDetails:""}`} data-testid="personal-collections">
     <aside className={s.sidebar}>{scopePicker}</aside>
@@ -227,7 +228,7 @@ export function PersonalCollections({active, userId, language, locale, collectio
       {publicationEnabled&&catalog.status==='error'&&<p role="alert">{t.unavailable} <button onClick={()=>void catalog.refresh()}>{t.retry}</button></p>}
       <div className={s.results} aria-busy={labels.loading||publicationEnabled&&catalog.status==='loading'}>
         {!visibleEditorial && !rows.length && (publicationEnabled && catalog.status === "loading"
-          ? active && <DelayedReadNotice><p role="status">{t.loading}</p></DelayedReadNotice>
+          ? active && <DelayedReadNotice><ReadPlaceholder label={t.loading}/></DelayedReadNotice>
           : (!publicationEnabled || catalog.status === "ready") && <p className={s.state}>{query.trim() || effectiveScope !== "all" ? t.noResults : t.empty}</p>)}
         {visibleEditorial && <article className={s.collection}>
           <CollectionAccessIcon label={t.collections} />
@@ -243,7 +244,7 @@ export function PersonalCollections({active, userId, language, locale, collectio
         {selectedReceived&&catalog.groupTree
           ? <ReceivedGroupTree key={`${userId}:${selectedReceived.id}`} tree={catalog.groupTree} rootId={selectedReceived.id} rows={visibleRows} locale={locale} renderCollection={renderCollection}/>
           : ungroupedRows.map(renderCollection)}
-        {publicationEnabled?catalog.nextCursor&&<button className={s.loadMore} disabled={catalog.loadingMore} onClick={()=>void catalog.loadMore()}>{catalog.loadingMore?t.loading:t.moreResults}</button>:rows.length>pageSize&&<button className={s.loadMore} onClick={()=>setPageSize(value=>value+20)}>{t.moreResults} · {Math.min(pageSize,rows.length)} / {rows.length}</button>}
+        {publicationEnabled?catalog.nextCursor&&<button className={s.loadMore} disabled={catalog.loadingMore} onClick={()=>void catalog.loadMore()}><PendingLabel pending={catalog.loadingMore}>{t.moreResults}</PendingLabel></button>:rows.length>pageSize&&<button className={s.loadMore} onClick={()=>setPageSize(value=>value+20)}>{t.moreResults} · {Math.min(pageSize,rows.length)} / {rows.length}</button>}
       </div>
     </section>
     {editorialDetails && <CollectionDetailsSurface name={t.collections} onClose={() => setDetails(null)}>
@@ -292,7 +293,7 @@ export function PersonalCollections({active, userId, language, locale, collectio
         {(editor.kind === "delete-label" || editor.kind === "delete-collection") && <><p>{editor.kind === "delete-label" ? editor.label.name : editor.collection.name}</p><p>{editor.kind === "delete-label" ? t.deleteLabel : t.deleteCollection}</p></>}
         {(saveError || labels.error) && <p role="alert">{message(saveError ?? labels.error!)}{saveError === "uncertain" && <button type="button" onClick={()=>{void onReload();void labels.refresh();}}>{t.retry}</button>}</p>}
         {groupSharingEnabled&&editor.kind==='delete-collection'&&deletion.state.status==='failed'&&<p role="alert">{deletion.state.error==='collection_audience_changed'?t.conflict:t.failed}</p>}
-        {editor.kind.startsWith('delete')?<footer><button type="button" disabled={saving||creatingLabel} onClick={closeEditor}>{t.cancel}</button><button type="submit" disabled={saving || creatingLabel || saveError === "uncertain" || ((editor.kind === "label" || editor.kind === "collection") && !name.trim())}>{saving ? t.saving : editor.kind.startsWith("delete") ? t.remove : t.save}</button></footer>:<footer><ActionButton type="button" disabled={saving||creatingLabel} onClick={closeEditor}>{t.cancel}</ActionButton><ActionButton variant="primary" type="submit" disabled={saving || creatingLabel || saveError === "uncertain" || ((editor.kind === "label" || editor.kind === "collection") && !name.trim())}>{saving ? t.saving : editor.kind.startsWith("delete") ? t.remove : t.save}</ActionButton></footer>}
+        {editor.kind.startsWith('delete')?<footer><button type="button" disabled={saving||creatingLabel} onClick={closeEditor}>{t.cancel}</button><button type="submit" disabled={saving || creatingLabel || saveError === "uncertain" || ((editor.kind === "label" || editor.kind === "collection") && !name.trim())}><PendingLabel pending={saving}>{editor.kind.startsWith("delete") ? t.remove : t.save}</PendingLabel></button></footer>:<footer><ActionButton type="button" disabled={saving||creatingLabel} onClick={closeEditor}>{t.cancel}</ActionButton><ActionButton variant="primary" type="submit" disabled={saving || creatingLabel || saveError === "uncertain" || ((editor.kind === "label" || editor.kind === "collection") && !name.trim())}><PendingLabel pending={saving}>{editor.kind.startsWith("delete") ? t.remove : t.save}</PendingLabel></ActionButton></footer>}
       </form>
     </DialogSurface>}
     {groupSharingEnabled&&editor?.kind==='delete-collection'&&<CollectionCompositionConfirmation controller={deletion} collectionName={editor.collection.name} locale={locale}/>}

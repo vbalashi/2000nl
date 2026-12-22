@@ -1,5 +1,5 @@
-import { useCallback } from "react";
-import { parseMaterialProgress } from "@/lib/training/activity/material";
+import type { TrainingSetupDraft } from "@/lib/training/setups/types";
+import { useTrainingCoverageState } from "@/lib/training/activity/useTrainingCoverage";
 import { parseActivityCalendar, type ActivityCalendar } from "@/lib/training/activity/model";
 import { coverageDate, dayTotal } from "@/lib/training/activity/summary";
 import { useAccountRead } from "@/lib/training/activity/useAccountRead";
@@ -19,19 +19,12 @@ export function recentPace(calendar: ActivityCalendar) {
   return answers >= 5 ? milliseconds / answers : undefined;
 }
 
-export function useCollectionStats(owner: string | undefined, language: string, id: string | undefined, count: number, resume = false) {
-  const enabled = Boolean(owner && id);
-  const measurePace = enabled || Boolean(owner && resume);
+export function useCollectionStats(owner: string | undefined, language: string, draft: TrainingSetupDraft, onMap: boolean) {
+  const coverage = useTrainingCoverageState(owner, language, draft, onMap);
   const query = new URLSearchParams({language}).toString();
-  const parse = useCallback((body: unknown) => parseMaterialProgress(body, language), [language]);
-  const progress = useAccountRead(`/api/training/material-progress?${query}`, owner ?? "", parse, enabled, 0);
-  const activity = useAccountRead(`/api/training/activity?${query}`, owner ?? "", parseCalendar, measurePace, 0);
-  if (!measurePace) return {};
-  const material = enabled && progress.status === "ready" && !progress.refreshFailed
-    ? progress.value.materials.find(m => m.kind === "collection" && m.listType === "curated" && m.id === id && m.total === count)
-    : undefined;
+  const activity = useAccountRead(`/api/training/activity?${query}`, owner ?? "", parseCalendar, Boolean(owner), 0);
   return {
-    started: material?.started,
+    coverage,
     pace: activity.status === "ready" && !activity.refreshFailed ? recentPace(activity.value) : undefined,
   };
 }

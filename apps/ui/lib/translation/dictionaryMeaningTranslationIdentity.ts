@@ -1,3 +1,4 @@
+import { isStandaloneIdiom } from "./standaloneIdiom";
 import type { DictionaryLookupPayload } from "../platform/lookupService";
 import {
   contentFingerprint,
@@ -26,6 +27,7 @@ export async function dictionaryMeaningTranslationIdentity(input: {
   const sourceContentRevision = contentFingerprint(sourceContent);
   const request = (fullSourceDictionaryTranslationEnabled()?buildDictionaryMeaningTranslationInventory:buildDictionaryMeaningTranslationRequest)({
     entryId: input.wordEntryId,
+    standaloneIdiom: isStandaloneIdiom(input.wordEntryId, sourceContentRevision, input.word),
     sourceContentFingerprint: sourceContentRevision,
     sourceLanguageCode:
       typeof input.word.language_code === "string"

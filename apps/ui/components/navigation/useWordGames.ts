@@ -2,10 +2,15 @@
 
 import {GamesEnabled} from "./WordGamesContext";
 import {useContext, useCallback, useEffect, useRef, useState} from "react";
-import type {RoundExitGuard, WordGamesSource, WordGamesAccess} from "./WordGamesContext";
+import type {GameSection, RoundExitGuard, WordGamesSource, WordGamesAccess} from "./WordGamesContext";
 import {appDestinationUrl, parseAppDestination, type AppDestination} from "./appDestination";
 
-type Entry = {destination: AppDestination; userId: string; source?: WordGamesSource};
+type Entry = {destination: AppDestination; userId: string; source?: WordGamesSource; section?: GameSection};
+
+function pushSection(section: GameSection) {
+  // Retain the shell position so Back traverses Games before the underlying tab.
+  window.history.pushState({...window.history.state, gamesSection: section}, "", location.href);
+}
 
 function pushGames(destination: AppDestination) {
   // Keep the underlying destination mounted, including any Library selection.
@@ -46,7 +51,18 @@ export function useWordGames(userId: string, destination: AppDestination, naviga
     const restore = () => {
       if (location.hash === "#games") {
         const origin = parseAppDestination(new URL(location.href).searchParams.get("destination"));
-        setEntry({destination: origin, userId});
+        const page = window.history.state?.gamesSection;
+        const section = page === "sets" || page === "stories" ? page : undefined;
+        if (active && entry.section && !section && (pending || exitGuard.current)) {
+          pushSection(entry.section);
+          if (!pending) exitGuard.current?.(() => {
+            exitGuard.current = null;
+            window.history.back();
+          });
+          return;
+        }
+        closing.current = false;
+        setEntry({destination: origin, userId, section});
       } else if (active) {
         if (pending) pushGames(destination);
         else if (!closing.current && exitGuard.current) {
@@ -64,10 +80,23 @@ export function useWordGames(userId: string, destination: AppDestination, naviga
     return () => window.removeEventListener("popstate", restore);
   }, [enabled, active, userId, destination, entry, pending, dismiss]);
 
+  function navigateSection(section: GameSection | null) {
+    if (!active || closing.current || pending || entry.source) return;
+    if (section) {
+      if (entry.section) return;
+      pushSection(section);
+      setEntry({...entry, section});
+    } else if (entry.section) {
+      closing.current = true;
+      window.history.back();
+    }
+  }
+
   function open(source?: WordGamesSource) {
     if (pending || closing.current) return;
     if (active) {
       // A repeated tab press returns to the catalog, without abandoning a live round.
+      if (!playing && entry.section) return navigateSection(null);
       if (!playing) {
         setEntry({destination, userId});
         setVisit(value => value + 1);
@@ -82,11 +111,12 @@ export function useWordGames(userId: string, destination: AppDestination, naviga
     if (pending || closing.current) return;
     closing.current = true;
     if (window.history.state?.wordGames && location.hash === "#games") {
-      window.history.back();
+      window.history.go(entry?.section ? -2 : -1);
     } else {
       const url = new URL(appDestinationUrl(location.href, destination), location.origin);
       url.hash = "";
-      window.history.replaceState(window.history.state, "", url.href);
+      const {gamesSection: _section, ...state} = window.history.state ?? {};
+      window.history.replaceState(state, "", url.href);
       dismiss();
     }
   }
@@ -98,12 +128,12 @@ export function useWordGames(userId: string, destination: AppDestination, naviga
   function navigateFromGames(next: AppDestination) {
     if (active) {
       if (next === destination) return close();
-      const {wordGames: _marker, ...rest} = window.history.state ?? {};
+      const {wordGames: _marker, gamesSection: _section, ...rest} = window.history.state ?? {};
       window.history.replaceState(rest, "", location.pathname + location.search);
       dismiss();
     }
     navigate(next);
   }
-  const access: WordGamesAccess | null = enabled ? {active, onOpen: open, guardRoundExit} : null;
+  const access: WordGamesAccess | null = enabled ? {active, onOpen: open, guardRoundExit, section: entry?.section, navigateSection} : null;
   return {access, active, playing, setPlaying, pending, setPending, visit, close, go, source: entry?.source};
 }

@@ -2,6 +2,7 @@
 
 import React, { lazy, Suspense, useId, useRef, useState } from "react";
 import { Check, ChevronDown, ArrowLeft, X } from "lucide-react";
+import { PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { ActionMenu } from "@/components/practice/ui/ActionMenu";
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
@@ -40,7 +41,9 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onInterf
   const [translation, setTranslation] = useState(() => initialTranslation ?? (translationLanguage && translationLanguage !== "off" ? translationLanguage : language));
   const [picker, setPicker] = useState<"learning" | "translation">();
   const [anchor, setAnchor] = useState<HTMLButtonElement>();
-  const [saving, setSaving] = useState(false), [failed, setFailed] = useState(false);
+  const [pendingTour, setPendingTour] = useState<boolean | null>(null);
+  const saving = pendingTour !== null;
+  const [failed, setFailed] = useState(false);
   const [interfacePending, setInterfacePending] = useState(false), [interfaceFailed, setInterfaceFailed] = useState(false);
   const submitting = useRef(false);
   const selectedLearning = learning || options.find(item => !item.paused)?.code || options[0]?.code || "";
@@ -49,10 +52,10 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onInterf
   const descriptions = [tour.interfaceBody, copy.settingsHint, tour.secondaryMention, copy.offerBody];
   const submit = async (startTour: boolean) => {
     if (submitting.current || !selectedLearning || !translation) return;
-    submitting.current = true; setSaving(true); setFailed(false);
+    submitting.current = true; setPendingTour(startTour); setFailed(false);
     try { await onConfirm([selectedLearning], offered ? [] : [selectedLearning], { translation, startTour }); }
     catch { setFailed(true); }
-    finally { submitting.current = false; setSaving(false); }
+    finally { submitting.current = false; setPendingTour(null); }
   };
   return <DialogSurface className={`${theme.theme} ${styles.dialog}`} data-colour-mode="app" lang={language}
     aria-labelledby={title} aria-describedby={description} data-training-hotkeys-suspended="true" onDismiss={() => {}}>
@@ -87,8 +90,8 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onInterf
         <ActionButton className={styles.wizardNext} variant="primary" disabled={saving || languageSaving || interfacePending || interfaceFailed || Boolean(retryLanguageSave) || (step === 1 && !selectedLearning)} onClick={() => setStep(step + 1)}>{buttons.next}</ActionButton>
       </footer> : <footer className={styles.wizardOffer}>
         <div className={styles.wizardOfferChoices}>
-          <ActionButton className={styles.outlinedChoice} disabled={saving} onClick={() => void submit(false)}>{copy.offerNo}</ActionButton>
-          <ActionButton variant="primary" disabled={saving} onClick={() => void submit(true)}>{saving ? copy.saving : copy.offerYes}</ActionButton>
+          <ActionButton className={styles.outlinedChoice} disabled={saving} onClick={() => void submit(false)}><PendingLabel pending={pendingTour === false}>{copy.offerNo}</PendingLabel></ActionButton>
+          <ActionButton variant="primary" disabled={saving} onClick={() => void submit(true)}><PendingLabel pending={pendingTour === true}>{copy.offerYes}</PendingLabel></ActionButton>
         </div>
 
       </footer>}

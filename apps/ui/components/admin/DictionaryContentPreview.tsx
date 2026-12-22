@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import React, { useState } from "react";
 import type { AdminDictionaryContentEntry, AdminDictionaryContentPage } from "@/lib/admin/dictionaryRepository";
 
@@ -38,7 +39,7 @@ export function DictionaryContentPreview({ dictionaryId }: { dictionaryId: strin
         <h2 className="text-base font-semibold">Содержимое словаря</h2>
         <p className="mt-1 max-w-2xl text-sm text-slate-600">Просмотр открывается отдельно и записывается в журнал. Включает личные словари.</p>
       </div>
-      {!page && <button type="button" disabled={busy} onClick={() => void load(1)} className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-medium hover:bg-slate-50 disabled:opacity-60">{busy ? "Загрузка…" : "Просмотреть содержимое"}</button>}
+      {!page && <button type="button" disabled={busy} onClick={() => void load(1)} className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-medium hover:bg-slate-50 disabled:opacity-60"><PendingLabel pending={busy}>Просмотреть содержимое</PendingLabel></button>}
     </div>
 
     {error && <p role="alert" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{error === "forbidden" ? "Нет разрешения на просмотр содержимого словаря." : "Не удалось загрузить содержимое."}</p>}

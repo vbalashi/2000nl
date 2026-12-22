@@ -31,6 +31,7 @@ export function dictionaryMeaningTranslatedPaths(
   return [
     ["headword"],
     ...request.content.map((item) => {
+      if (item.fieldId === "headword:idiom") return ["headwordIdiom", "text"];
       if (item.fieldId.startsWith("lexical:")) return ["lexical", item.fieldId];
       const scoped = item.fieldId.match(/^meaning:(\d+):(.+)$/);
       const meaningIndex = scoped ? Number(scoped[1]) : 0;

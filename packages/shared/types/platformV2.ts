@@ -75,6 +75,8 @@ export type PlatformContentNodeV2 = {
   kind: PlatformContentNodeKindV2;
   order: number;
   text: string;
+  /** Reviewed prompt for the reverse training face only. The original text stays intact. */
+  definitionRecallText?: string;
   /** Original personal note fields sharing this single translation binding. */
   noteParagraphs?: string[];
   sourceTextFingerprint: string;
@@ -87,6 +89,7 @@ export type PlatformEntryTranslationStateV2 = {
   targetLanguageCode: string;
   status: "ready" | "pending" | "failed" | "not-available";
   text?: string;
+  literalText?: string;
   alternativeTexts?: string[];
   baseText?: string | null;
   note?: string | null;
@@ -549,6 +552,8 @@ export type PlatformSenseCardEntryV2 = {
   reportContentRevision: string | null;
   summaryContentNodeId: string | null;
   contentNodes: PlatformContentNodeV2[];
+  /** Normalized dictionary source used for translations, distinct from the card revision. */
+  translationSourceFingerprint?: string;
   translation: PlatformEntryTranslationStateV2 | null;
   capabilities: PlatformSenseCardCapabilityV2[];
   wordDetails?: PlatformWordDetailsV2;

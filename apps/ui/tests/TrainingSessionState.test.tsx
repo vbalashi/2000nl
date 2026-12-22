@@ -16,7 +16,7 @@ test("terminal state preserves the owner's return action", () => {
 });
 test("loading does not expose a premature return action or heading", () => {
   render(<TrainingSessionState loading title="Preparing" />);
-  expect(screen.getByRole("status")).toHaveTextContent("Preparing");
+  expect(screen.getByText("Preparing")).toHaveClass("sr-only");
   expect(screen.queryByRole("heading")).toBeNull(); expect(screen.queryByRole("button")).toBeNull();
 });
 test("card transitions only announce loading after half a second", () => {

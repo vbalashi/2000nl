@@ -474,7 +474,6 @@
       "mainTraining": "ቀንዲ ልምምድ",
       "inProgress": "ይቕጽል ኣሎ",
       "edit": "{name} ኣርም",
-      "startNamed": "{name} ጀምር",
       "done": "ተወዲኡ",
       "doneToday": "ሎሚ ተወዲኡ",
       "meanings": "ትርጉማት",
@@ -1611,7 +1610,9 @@
       "preview": "ቅድመ ትርኢት",
       "cards": "ካርድታት",
       "progressHelp": "ኣብ ልምምድ ዘለካ ምዕባለ የርኢ። «ፈትሊ» ቀጥታ፣ «ማዕበል» ከኣ ጥውይ ዝበለ መስመር ይኽተል። ክሳብ 30 ካርድታት ነፍሲ ወከፍ ነጥቢ ንሓደ ካርድ ይውክል። ካብ 30 ንላዕሊ፣ ክልቲኦም ቀጻሊ መስመርን ተንቀሳቓሲ መርኣያን ይጥቀሙ። እንተ ኣጥፊእካዮ ብዝሒ ካርድታት ጥራይ ይረአ።",
-      "countHelp": "ብዝሒ ዝተወድኡ ካርድታት ኣብ ጎድኒ መርኣያ ምዕባለ ይውስኽ። ብዝሒ ካርድታት ደረት እንተ ዘይብሉ ወይ መርኣያ ምዕባለ እንተ ጠፊኡ፣ እቲ ብዝሒ ኩሉ ግዜ ይረአ።"
+      "countHelp": "ብዝሒ ዝተወድኡ ካርድታት ኣብ ጎድኒ መርኣያ ምዕባለ ይውስኽ። ብዝሒ ካርድታት ደረት እንተ ዘይብሉ ወይ መርኣያ ምዕባለ እንተ ጠፊኡ፣ እቲ ብዝሒ ኩሉ ግዜ ይረአ።",
+      "sessionLength": "ንውሓት ክፍለ ግዜ",
+      "sessionLengthHelp": "ብዝሒ ካርድታት ኣብ ሓድሽ ልምምድ ወይ ሕቶታት ኣብ ሓድሽ ዙር ጸወታ። እኹል ካርድታት ወይ ሕቶታት እንተዘየልዮም፣ ብዝሖም ኪውሕድ ይኽእል። ንውሓት ዝተዓቀቡን ኣብ ምክያድ ዘለዉን ክፍለ ግዜታት ኣይቅየርን።"
     },
     "readingSettings": {
       "title": "ንባብ",
@@ -1718,7 +1719,15 @@
       "nextTwo": "ተወሳኺ {count} ካርድታት",
       "nextFew": "ተወሳኺ {count} ካርድታት",
       "nextMany": "ተወሳኺ {count} ካርድታት",
-      "nextOther": "ተወሳኺ {count} ካርድታት"
+      "nextOther": "ተወሳኺ {count} ካርድታት",
+      "newMeanings": {
+        "zero": "+{count} ሓደስቲ",
+        "one": "+{count} ሓድሽ",
+        "two": "+{count} ሓደስቲ",
+        "few": "+{count} ሓደስቲ",
+        "many": "+{count} ሓደስቲ",
+        "other": "+{count} ሓደስቲ"
+      }
     },
     "sessionChrome": {
       "close": "ክፍለ ልምምድ ዕጾ",
@@ -1857,7 +1866,8 @@
       "wordFor": "ነዚ መግለጺ ዝሰማማዕ ቃል ኣዘክር",
       "wordInSentence": "ኣብዚ ሓረግ ዘሎ ቃል ኣዘክር",
       "wordFromMeaning": "ነቲ ቃል ካብ ትርጉሙ ኣዘክር",
-      "context": "ኣብዚ ሓረግ"
+      "context": "ኣብዚ ሓረግ",
+      "recallDutch": "ብቋንቋ ኔዘርላንድ ዘክር"
     },
     "sessionProgress": {
       "label": "ምዕባለ ክፍለ ልምምድ"
@@ -2072,7 +2082,8 @@
       "written": "ኣብ ጽሑፍ ዘለዎ ተደጋጋምነት",
       "help": "ኩሉ ቃል ክንደይ ከም እንጥቀመሉ ኣይንፈልጥን። ብተደጋጋምነት ክትሰርዕ ከለኻ፣ እዚ ሓበሬታ ዘይብሎም ቃላት ኣብ መወዳእታ ብቕደም ተኸተል ፊደላት ይቕመጡ።",
       "spokenHelp": "ኣብ ዕላል ብብዝሒ እንጥቀመሎም ቃላት ቀዳምነት ይረኽቡ።",
-      "writtenHelp": "ኣብ ጽሑፍ ብብዝሒ እንጥቀመሎም ቃላት ቀዳምነት ይረኽቡ።"
+      "writtenHelp": "ኣብ ጽሑፍ ብብዝሒ እንጥቀመሎም ቃላት ቀዳምነት ይረኽቡ።",
+      "recent": "ኣብ ቀረባ ዝተቐየሩ"
     },
     "frequencyRange": {
       "from": "ካብ",
@@ -2117,8 +2128,9 @@
       "sentenceOther": "ካልእ ኩነታት ካርድታት፦ {other}።"
     },
     "libraryWordSelection": {
-      "train": "ነዞም ቃላት ተለማመድ",
-      "setup": "በዞም ቃላት ልምምድ ኣዳሉ"
+      "train": "ተለማመድ",
+      "setup": "በዞም ቃላት ልምምድ ኣዳሉ",
+      "play": "ጸወታ"
     },
     "vocabularySelection": {
       "selection": "ቃላት ምረጽ",
@@ -2302,7 +2314,7 @@
       "loadError": "መዝገባት ኪጽዓኑ ኣይከኣሉን።",
       "retry": "ደጊምካ ፈትን",
       "removeMeaning": "ትርጉም ኣልዕል",
-      "addWord": "ቃልካ ወስኽ",
+      "addWord": "ቃል ወስኽ",
       "drafts": "ንድፍታት",
       "editCard": "ካርድ ኣስተኻኽል",
       "deleteDraft": "ንድፊ ሰርዝ",
@@ -2494,7 +2506,7 @@
       "search": "ኣርእስታትን እኩባትን ድለ",
       "empty": "ዝተረኽበ እኩብ የለን",
       "clear": "ምድላይ ኣጽሪ",
-      "open": "እኩብ ክፈት",
+      "open": "ኣብ ቤተ መጻሕፍቲ ኣርኢ",
       "available": "ዝርከብ",
       "collections": "እኩባት",
       "meanings": "ትርጉማት",
@@ -2513,7 +2525,8 @@
       "wordsNamed": "ኩሎም ቃላት · {title}",
       "practiceNamed": "ልምምድ · {title}",
       "allTopics": "ኩሎም ኣርእስቲታት",
-      "allLevels": "ኩሎም ደረጃታት"
+      "allLevels": "ኩሎም ደረጃታት",
+      "saveTraining": "ኣብ ልምምድ ዓቅብ"
     },
     "dictionaryMorphology": {
       "shortSlots": {
@@ -2631,8 +2644,6 @@
         "complete": "ዕላማ ተበጺሑ",
         "launch": "ነዚ ኣርእስቲ ተለማመድ",
         "launchPersonal": "ነዚ እኩባት ተለማመድ",
-        "done": "ዝተዛዘሙ ካርድታት",
-        "short": "ኣብ ሓደ ክፍለ ግዜ ክሳብ 5 ካርድታት",
         "progressHint": "ብድግግሞሽ ክልቲኡ ኣንፈት ምስ ተማሃርካ ወይ ከም ዝፍለጥ ምስ ምልክት ገበርካሉ፣ እቲ ኮኾብ ወርቃዊ ይኸውን።",
         "saved": "ቀጽል ዝብል መጠወቒ ምርጫኻ ይዕቅብ። ወርቃዊ ኮኾብ ክልቲኡ ኣንፈት ከም እትፈልጥ የመልክት።",
         "back": "ካልኦት ኣርእስቲታት",
@@ -2650,7 +2661,6 @@
         "levels": "ደረጃታት ንኣርእስቲታት ናይቶም ቃላት ይገልጹ።",
         "progress": "ምዕባለ",
         "count": "{n} ካብ {total}",
-        "paused": "ጠጠው ኢሉ፦ {name}",
         "refresh": "ቃላተይ · ምዕባለ ኣሐድስ",
         "score": "{goal} · {known} ካብ {total} ብኽልቲኡ ኣንፈት እፈልጥ",
         "gain": "ኣብዚ ክፍለ ግዜ፦ {change}",
@@ -2671,7 +2681,28 @@
         "collectionSession": "እኩባት · {name}",
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
-        "illustrationChanges": "መጠን ምስሊ ተቐይሩ፣ ዳግማይ ብኮድ ተቐይሩ"
+        "illustrationChanges": "መጠን ምስሊ ተቐይሩ፣ ዳግማይ ብኮድ ተቐይሩ",
+        "toPick": "ናብ ምርጫ «{name}» ተመለስ",
+        "gamePractice": {
+          "title": "ጸወታታት ናይዚ ኣርእስቲ",
+          "loading": "ጸወታታት ይጽዓኑ ኣለዉ…",
+          "unavailable": "ጸወታታት ኣይርከቡን።",
+          "empty": "ንዚ ኣርእስቲ ገና ሕቶታት ጸወታ የለዉን።",
+          "coverage": "{questions} ን {covered} ካብ {total} ትርጉማት",
+          "play": "ተጻወት · {count}",
+          "note": "መልስታት ጸወታ ብዝሒ ዝተማሃርካዮም ትርጉማት ኣይቅይሩን።",
+          "wordsKnown": "ዝተማሃርካዮም ትርጉማት",
+          "knownRule": "ንነፍሲ ወከፍ ትርጉም ብኽልቲኡ ኣንፈት ምስ ፈለጥካዮ ሓደ ግዜ ይቑጸር።",
+          "back": "ናብ ኣርእስትታት ተመለስ",
+          "questions": {
+            "zero": "{count} ሕቶታት",
+            "one": "{count} ሕቶ",
+            "two": "{count} ሕቶታት",
+            "few": "{count} ሕቶታት",
+            "many": "{count} ሕቶታት",
+            "other": "{count} ሕቶታት"
+          }
+        }
       }
     },
     "trainingCollections": {
@@ -2682,9 +2713,6 @@
         "bothDirections": "ቃል ↔ ትርጉም",
         "personal": "ውልቃዊ ልምምድ",
         "editorial": "ብኣሰናዳእቲ ዝተዳለወ እኩባት · {level}",
-        "paused": "«{name}» ጠጠው ኢሉ",
-        "replace": "{progress} ሓድሽ ክፍለ ግዜ ነቲ ሕጂ ዘሎ ይትክኦ። መልስታትካ ይዕቀቡ።",
-        "continue": "ምምሃር ቀጽል",
         "others": "ካልኦት ልምምዳት",
         "search": "ልምምዳት ድለ",
         "searchHint": "ስም ወይ ምንጪ ልምምድ",
@@ -2739,7 +2767,8 @@
           "few": "{count} ካርድታት ተሪፎም",
           "many": "{count} ካርድታት ተሪፎም",
           "other": "{count} ካርድታት ተሪፎም"
-        }
+        },
+        "startedProgress": "ካብ {total}፣ {started} ምምሃር ጀሚርካ"
       }
     }
   },

@@ -1,4 +1,5 @@
 'use client';
+import { PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import {SharedPublicationRow} from './SharedPublicationRow';
 import React,{useEffect,useRef,useState} from 'react';
 import {MoreHorizontal,Copy,Check} from 'lucide-react';
@@ -73,6 +74,6 @@ function LeaveSharedLabel({userId,row,locale,onClose,onDone}:{userId:string;row:
   <h2>{t.leave}</h2><p>{row.name}</p><p>{group.leaveNotice}</p>
   {status==='uncertain'&&<p role="alert">{t.uncertain}</p>}
   {(status==='storage-error'||receipt?.status==='rejected')&&<p role="alert">{common.failed}</p>}
-  <footer><button disabled={status==='saving'} onClick={onClose}>{common.cancel}</button>{status==='uncertain'?<><button onClick={()=>void operation.reconcile()}>{t.check}</button><button onClick={()=>void operation.retry()}>{t.retry}</button></>:<button disabled={status==='saving'} onClick={()=>void operation.execute({operationId:crypto.randomUUID(),action:'unsubscribe',labelId:row.labelId})}>{status==='saving'?common.saving:t.leave}</button>}</footer>
+  <footer><button disabled={status==='saving'} onClick={onClose}>{common.cancel}</button>{status==='uncertain'?<><button onClick={()=>void operation.reconcile()}>{t.check}</button><button onClick={()=>void operation.retry()}>{t.retry}</button></>:<button disabled={status==='saving'} onClick={()=>void operation.execute({operationId:crypto.randomUUID(),action:'unsubscribe',labelId:row.labelId})}><PendingLabel pending={status==='saving'}>{t.leave}</PendingLabel></button>}</footer>
  </div></DialogSurface>;
 }

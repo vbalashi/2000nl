@@ -339,27 +339,9 @@
   min-block-size: 0;
   overflow: clip;
 }
-.history .preparing {
-  width: fit-content;
-  color: var(--practice-text-muted);
-}
 @media (prefers-reduced-motion: no-preference) {
-  .history .preparing {
-    background-image: linear-gradient(110deg,
-      var(--practice-text-muted) 35%,
-      color-mix(in srgb, var(--practice-text-muted) 55%, var(--practice-canvas)) 50%,
-      var(--practice-text-muted) 65%);
-    background-size: 240% 100%;
-    background-clip: text;
-    color: transparent;
-    animation: preparing 1.8s linear infinite;
-  }
   .noteReveal { animation: note-in 360ms cubic-bezier(0.25, 0.65, 0.3, 1) both; }
   .newAnswer { animation: answer-in 300ms ease-out; }
-  @keyframes preparing {
-    from { background-position: 100% 0; }
-    to { background-position: 0 0; }
-  }
   @keyframes note-in {
     from { grid-template-rows: 0fr; opacity: 0; }
     to { grid-template-rows: 1fr; opacity: 1; }
@@ -367,9 +349,6 @@
   @keyframes answer-in {
     from { opacity: 0; transform: translateY(3px); }
   }
-}
-@media (forced-colors: active) {
-  .history .preparing { animation: none; background: none; color: CanvasText; }
 }
 .exampleCard {
   display: grid;

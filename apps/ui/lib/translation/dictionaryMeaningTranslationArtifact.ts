@@ -14,6 +14,11 @@ export function buildDictionaryMeaningTranslationArtifact(
     meanings: [{}],
   };
   for (const sourceField of result.contentTranslations) {
+    if (sourceField.fieldId === "headword:idiom") {
+      overlay.headwordIdiom = { text: sourceField.text,
+        ...(sourceField.literalText ? { literalText: sourceField.literalText } : {}) };
+      continue;
+    }
     if (sourceField.fieldId.startsWith("lexical:")) {
       (overlay.lexical ??= {})[sourceField.fieldId] = sourceField.text;
       continue;

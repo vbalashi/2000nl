@@ -1,4 +1,6 @@
 "use client";
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
+import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import { assistantSubtitleQuestionLimit, looksLikeSubtitles } from "@/lib/platform/subtitleImportLimits";
 import { CollectionAddition, type CollectionAdditionSubmission } from "./CollectionAddition";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -630,7 +632,7 @@ function Conversation({
           <details className={s.subtitleMessage}><summary>{catalog.features.personalAssistant.subtitleTitle}</summary>
             <p className={s.bubble}>{turn.question}</p></details> : <p className={s.bubble}>{turn.question}</p>}</div>}
       {globalChat && last && pending && !turn.reply && !turn.error &&
-        <p role="status" className={s.preparing}>{t.waiting}</p>}
+        <ReadPlaceholder label={t.waiting}/>}
       {turn.reply && (
         <>
           {(turn.reply.mode === "preview" || turn.reply.mode === "dictionary") && (
@@ -709,7 +711,7 @@ function Conversation({
           {globalChat?.onEditTraining && Boolean(turn.reply.trainings?.length) &&
             <div className={s.collectionMatches}>{turn.reply.trainings?.map((match, index, matches) => {
               const labels = catalog.ui.trainingOverview;
-              const size = match.sessionSize ?? 10;
+              const size = match.sessionSize ?? defaultSessionLength;
               const details = [labels.editTraining, languageAutonym(match.languageCode),
                 size === "all-due-today" ? labels.allDue : formatUiMessage(labels.sessionLimit, { count: readNumber.format(size) })];
               if (matches.length > 1) details.unshift(readNumber.format(index + 1));
@@ -932,7 +934,7 @@ function Conversation({
         </div>
       </header>
       <p className={s.context} role={globalChat ? "status" : undefined}>
-        {screen?.pendingMeaning ? catalog.senseCard.details.loading : globalChat ? contextLabel : discovery ? [word,discovery.scope].filter(Boolean).join(" · ") : <>{word || t.word} · {t.sense} {ordinal} · {definition || t.noDef}</>}
+        {screen?.pendingMeaning ? <ReadPlaceholder label={catalog.senseCard.details.loading} inline/> : globalChat ? contextLabel : discovery ? [word,discovery.scope].filter(Boolean).join(" · ") : <>{word || t.word} · {t.sense} {ordinal} · {definition || t.noDef}</>}
       </p>
       {!globalChat && !discovery && <details className={s.articleContext}>
         <summary>
@@ -1002,7 +1004,7 @@ function Conversation({
               </details>
             )}
             {renderedTurns.slice(searchTurnCount)}
-            {!globalChat && pending && <p role="status">{t.waiting}</p>}
+            {!globalChat && pending && <ReadPlaceholder label={t.waiting}/>}
           </div>
         </div>
         {edges.bottom && (

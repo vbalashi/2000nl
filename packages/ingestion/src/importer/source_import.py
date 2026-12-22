@@ -649,6 +649,9 @@ def import_source_manifest(
             identity_scheme_version=manifest.identity_scheme_version,
             manifest_sha256=manifest.manifest_sha256,
         )
+    # Mixed manifests own the entire form index. Entries without an explicit
+    # list use the same derived forms on first import, replay and refresh.
+    manage_all_forms = refresh_plan is not None or has_explicit_forms
     stats = SourceImportStats(total_files=len(manifest.artifacts))
     stats.stage_metrics["manifest_seconds"] = time.monotonic() - started
     connection = psycopg2.connect(database_url)
@@ -656,7 +659,7 @@ def import_source_manifest(
     with connection as conn:
         with conn.cursor() as cursor:
             _verify_source_schema(cursor)
-            if refresh_plan is not None or has_explicit_forms:
+            if manage_all_forms:
                 cursor.execute(
                     "select to_regprocedure('private.retire_bound_source_entries_v1(uuid,text,uuid,text,jsonb)')"
                 )
@@ -683,7 +686,7 @@ def import_source_manifest(
                 if _completed_manifest_is_noop(
                     cursor, dictionary_id=existing_dictionary[0], manifest=manifest,
                     language_code=language_code,
-                    verify_all_forms=refresh_plan is not None,
+                    verify_all_forms=manage_all_forms,
                 ):
                     if refresh_plan is not None:
                         if previous_manifest != manifest.manifest_sha256:
@@ -1084,7 +1087,7 @@ def import_source_manifest(
 
             search_entry_ids = _write_search_forms(
                 cursor, dictionary_id=dictionary_id, language_code=language_code,
-                resolved=resolved, previous_rows=source_rows, rebuild_all=refresh_plan is not None,
+                resolved=resolved, previous_rows=source_rows, rebuild_all=manage_all_forms,
             )
             if refresh_search_documents or refresh_plan is not None:
                 search_entry_ids.update(row["id"] for _, row, _ in resolved)

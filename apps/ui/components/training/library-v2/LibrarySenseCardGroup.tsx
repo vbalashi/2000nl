@@ -1,4 +1,5 @@
 "use client";
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import type { OwnNote } from "@/lib/collections/sharing/noteContract";
 import type { WordListSummary, EntryLearningListMembership } from "@/lib/types";
 import {AdditionalCardTranslationProvider,useAdditionalTranslationLanguage} from "@/components/practice/article/AdditionalCardTranslation";
@@ -10,7 +11,7 @@ import { useWordDetailsClose } from "../WordDetailsHeader";
 
 import { SheetDragRegion } from "@/components/practice/ui/SheetDragRegion";
 import React from "react";
-import { BookOpen, X, Check, Circle, LoaderCircle, CircleHelp } from "lucide-react";
+import { BookOpen, X, Check, Circle, CircleHelp } from "lucide-react";
 import type { CurrentTrainingCardContext } from "@/lib/platform/trainingCurrentCardClient";
 import {OwnNoteEditor} from '@/components/library/notes/OwnNoteEditor';
 import { MeaningScene } from "@/components/training/v2/MeaningScene";
@@ -671,7 +672,7 @@ function MeaningCardBody({
   const collectionMarker = !currentCollection ? null : {
     label: t(included === true ? "senseCard.collections.inCurrent" : included === false ? "senseCard.collections.notInCurrent" :
       currentCollection.membershipState === "loading" ? "senseCard.collections.checkingCurrent" : "senseCard.collections.unknownCurrent"),
-    Icon: included === true ? Check : included === false ? Circle : currentCollection.membershipState === "loading" ? LoaderCircle : CircleHelp,
+    Icon: included === true ? Check : included === false ? Circle : CircleHelp,
   };
   const exposure = <LearningStateBadge label={statusLabel ?? fallbackStatusLabel} tone="light" />;
   const hasVisibleLeadTranslation =
@@ -694,7 +695,7 @@ function MeaningCardBody({
     >
       {collectionMarker && currentCollection ? <span className={surfaces.frameMembership}
         title={t("senseCard.collections.currentContext", { name: currentCollection.name })}>
-        <collectionMarker.Icon size={13} aria-hidden="true"/>{collectionMarker.label}
+        {currentCollection.membershipState === "loading" ? <ReadPlaceholder inline label={collectionMarker.label}/> : <><collectionMarker.Icon size={13} aria-hidden="true"/>{collectionMarker.label}</>}
       </span> : null}
       <span className={surfaces.frameExposure}>{canLearn
         ? <button type="button" data-testid="meaning-learning-progress-trigger" className={surfaces.statusAction} aria-haspopup="dialog" onClick={event=>{event.stopPropagation();setProgressOpen(true);}}>{exposure}</button>
@@ -742,7 +743,7 @@ function MeaningCardBody({
               {unitHeadword && unitHeadword !== headword && <p className={reading.usagePattern} lang={contentLanguage} dir="auto">
                 {unitHeadword}
               </p>}
-              <ArticleTranslation translationKey="entry" text={[meaning.entryTranslation,...meaning.entryTranslationAlternatives].filter(Boolean).join(" · ")} visible={state.translationVisible} pending={translationState === "pending"} failed={translationState === "failed"} onRetry={onRetryTranslation} interfaceLanguage={interfaceLanguage} emphasis language={translationLanguage}/>
+              <ArticleTranslation translationKey="entry" literalText={meaning.entryLiteralTranslation ?? null} text={[meaning.entryTranslation,...meaning.entryTranslationAlternatives].filter(Boolean).join(" · ")} visible={state.translationVisible} pending={translationState === "pending"} failed={translationState === "failed"} onRetry={onRetryTranslation} interfaceLanguage={interfaceLanguage} emphasis language={translationLanguage}/>
               <p className={reading.definitionText} lang={contentLanguage}>{meaning.definition?.text??"—"}</p>
               <MatchedForm interfaceLanguage={interfaceLanguage} evidence={meaning.matchEvidence} />
               <ArticleTranslation translationKey={meaning.definition?.contentNodeId} sourceTextFingerprint={meaning.definition?.sourceTextFingerprint} text={meaning.definition?.translation} pending={Boolean(meaning.definition) && translationState === "pending"} failed={Boolean(meaning.definition) && translationState === "failed"} onRetry={onRetryTranslation} interfaceLanguage={interfaceLanguage} multiline visible={state.translationVisible} language={translationLanguage}/>

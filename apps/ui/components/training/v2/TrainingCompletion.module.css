@@ -10,3 +10,12 @@
 .home { color:var(--practice-text-secondary); margin-top:8px; }
 .primary:disabled,.secondary:disabled,.home:disabled { cursor:default; opacity:.5; }
 .primary:focus-visible,.secondary:focus-visible,.home:focus-visible { outline:2px solid var(--practice-focus); outline-offset:3px; }
+.onSchedule { display:grid;place-items:center;min-height:46px;color:var(--practice-text-secondary);font-size:var(--practice-text-small); }
+.panel[data-source-result] .check { width:52px;height:52px;margin-bottom:16px; }
+.panel[data-source-result] .check svg { width:26px;height:26px; }
+.panel[data-source-result] .title { font-size:var(--practice-text-number); }
+.panel[data-source-result] .summary { margin:8px 0 28px; font-size:var(--practice-text-body-lg); }
+.panel[data-source-result] .primary { width:100%; gap:10px; background:var(--practice-accent);color:var(--practice-on-accent); }
+.panel[data-source-result] .primary:enabled:hover { background:var(--practice-accent-hover); }
+.panel[data-source-result] .secondary { margin-top:6px; }
+.panel[data-source-result] .home { margin-top:0;overflow-wrap:anywhere;max-width:100%; }

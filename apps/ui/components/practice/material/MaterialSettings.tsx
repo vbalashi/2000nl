@@ -1,4 +1,5 @@
 "use client";
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import React from "react";
 import {AddAction} from "../ui/AddAction";
@@ -48,7 +49,7 @@ function MaterialFeedback({ language }: { language: OnboardingLanguage }) {
               : null;
   return message ? (
     <div
-      className={account.status === "ready" && account.saveStatus === "saving" ? s.srOnly : s.materialFeedback}
+      className={account.status === "loading" || (account.status === "ready" && account.saveStatus === "saving") ? s.srOnly : s.materialFeedback}
       role={
         account.status === "error" || account.saveStatus === "error"
           ? "alert"
@@ -165,7 +166,7 @@ export function LearningMaterialSettings({
       {picker && (
         <React.Suspense
           fallback={
-            <DelayedReadNotice><p role="status" className={s.hint}>
+            <DelayedReadNotice><p role="status" className={s.srOnly}>
               {getUiMessages(language).languagePicker.loading}
             </p></DelayedReadNotice>
           }
@@ -221,13 +222,13 @@ function DictionaryMaterialInventory({
       <MaterialFeedback language={language} />
       {inventory.status !== "ready" ? (
         <div
-          role={inventory.status === "error" ? "alert" : "status"}
+          role={inventory.status === "error" ? "alert" : undefined}
           className={s.materialFeedback}
         >
           <span>
             {inventory.status === "error"
               ? messages.catalogError
-              : <DelayedReadNotice>{messages.loading}</DelayedReadNotice>}
+              : <DelayedReadNotice><ReadPlaceholder label={messages.loading} inline/></DelayedReadNotice>}
           </span>
           {inventory.status === "error" && (
             <button

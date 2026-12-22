@@ -7,7 +7,7 @@ import type { MessageCatalog } from "@/lib/i18n/catalog";
 type GoalCopy = MessageCatalog["features"]["wordProgress"]["goals"];
 
 type Cover = Pick<Preview, "listId" | "title" | "subtitle" | "level"> & Partial<Pick<Preview, "slug" | "version">>;
-type Scope = { language: string; locale: string; goal: string | null; map: boolean; history: boolean; topic: string | null; entry: string | null };
+type Scope = { language: string; locale: string; goal: string | null; map: boolean; coverage: boolean; history: boolean; topic: string | null; entry: string | null };
 type Meaning = WordPoint & { lists: string[]; word?: string; definition?: string };
 type Topic = { info: WordTopic; level?: string; rows: Meaning[] };
 type Goal = { info: WordGoal; topics: Topic[]; rows: Meaning[] };
@@ -31,11 +31,11 @@ export function wordProgressScope(params: URLSearchParams): Scope | null {
     || !/^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/.test(locale)
     || !language || !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(language)
     || (goal !== null && !/^[a-zA-Z0-9_-]{1,48}$/.test(goal))
-    || (view !== null && view !== "map" && !(view === "history" && entry))
-    || (topic !== null && (!uuid(topic) || (!entry && view !== "map")))
+    || (view !== null && view !== "map" && !(view === "coverage" && topic && !entry && !goal) && !(view === "history" && entry))
+    || (topic !== null && (!uuid(topic) || (!entry && view !== "map" && view !== "coverage")))
     || (entry !== null && !uuid(entry))) return null;
 
-  return { language, locale, goal, map: view === "map", history: view === "history", topic, entry };
+  return { language, locale, goal, map: view === "map", coverage: view === "coverage", history: view === "history", topic, entry };
 }
 
 // Only the authenticated RPC determines membership. A preview supplies presentation
@@ -47,7 +47,7 @@ function indexMeanings(data: unknown, covers: Cover[]) {
   for (const { listId: id, title, subtitle, level, slug, version } of covers) {
     const thumbnail = slug && version ? previewArtUrl({ slug, version }) : undefined;
     topics.set(id, {
-      info: { id, title, subtitle, ...(thumbnail ? { thumbnail } : {}), personal: false, total: 0, known: 0 },
+      info: { id, title, subtitle, ...(slug ? { slug } : {}), ...(thumbnail ? { thumbnail } : {}), personal: false, total: 0, known: 0 },
       level, rows: [],
     });
   }
@@ -86,14 +86,24 @@ function indexMeanings(data: unknown, covers: Cover[]) {
     const themes: WordEntry["topics"] = [];
     const collections: string[] = [];
     for (const id of row.lists) {
-      const { personal, title, thumbnail } = topics.get(id)!.info;
+      const { personal, title, slug, thumbnail } = topics.get(id)!.info;
       if (personal) collections.push(title);
-      else themes.push({ id, title, ...(thumbnail ? { thumbnail } : {}) });
+      else themes.push({ id, title, ...(slug ? { slug } : {}), ...(thumbnail ? { thumbnail } : {}) });
     }
     return { ...point(row), word: row.word, definition: row.definition, topics: themes,
       ...(collections.length ? { collections } : {}) };
   }
   return { meanings, detail, topics: [...topics.values()].filter(topic => topic.rows.length > 0) };
+}
+
+/** Count each authorized meaning once, whether one or both directions were
+ * studied or manually marked known. The map's stricter star count stays separate. */
+export function topicCoverage(data: unknown, covers: Cover[], topicId: string) {
+  const topic = indexMeanings(data, covers).topics.find(item => item.info.id === topicId);
+  if (!topic) return null;
+  const { id, known, total } = topic.info;
+  const started = topic.rows.filter(row => row.direct > 0 || row.reverse > 0).length;
+  return { id, started, known, total };
 }
 
 function countMeanings(topics: Topic[]) {

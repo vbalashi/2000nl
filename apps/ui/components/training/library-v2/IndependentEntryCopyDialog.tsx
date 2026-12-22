@@ -1,4 +1,5 @@
 "use client";
+import { PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import React from "react";
 import { BookOpen } from "lucide-react";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
@@ -187,11 +188,6 @@ export function IndependentEntryCopyDialog({
         {preview?.sourceDictionaryName ?? dictionaryName} → {copy.destination}
       </p>
       {!completed ? <p className={s.body}>{copy.notice}</p> : null}
-      {pending ? (
-        <p className={s.body} role="status">
-          {command.current ? copy.pending : copy.loading}
-        </p>
-      ) : null}
       {result && !completed ? (
         <p className={s.body} role="alert">
           {result.status === "changed"
@@ -236,7 +232,7 @@ export function IndependentEntryCopyDialog({
             disabled={pending}
             onClick={() => void check()}
           >
-            {copy.check}
+            <PendingLabel pending={pending}>{copy.check}</PendingLabel>
           </button>
         ) : result?.status === "changed" ? (
           <button
@@ -261,7 +257,7 @@ export function IndependentEntryCopyDialog({
             disabled={pending || !preview}
             onClick={() => void submit()}
           >
-            {copy.confirm}
+            <PendingLabel pending={pending}>{copy.confirm}</PendingLabel>
           </button>
         )}
       </div>

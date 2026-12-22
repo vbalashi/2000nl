@@ -4,7 +4,7 @@ export type TrainingCardPrompt =
   | { kind: "expression"; text: string; plainText?: string; article?: string }
   | { kind: "explanation"; text: string };
 
-import type {PlatformEntryNoteMaterialV2,PlatformWordDetailsV2} from "../../../../packages/shared/types/platformV2";
+import type {IllustrationScene,PlatformEntryNoteMaterialV2,PlatformWordDetailsV2} from "../../../../packages/shared/types/platformV2";
 
 export type TrainingCardAnswer = {
   meaning?: {ordinal:number;total:number};
@@ -16,6 +16,7 @@ export type TrainingCardAnswer = {
   partOfSpeech?: string;
   coreVocabularyLabel?: "2K";
   entryTranslation?: string;
+  entryLiteralTranslation?: string;
   entryTranslationAlternatives?: string[];
   repeatCount: number;
   definitions: PlatformV2SenseContentNode[];
@@ -23,6 +24,7 @@ export type TrainingCardAnswer = {
 };
 
 export type TrainingExercisePresentation = {
+  standaloneIdiom?: { scene?: IllustrationScene; reverse: boolean };
   label: string;
   /** Presentation identity of the same question on the answer, never inferred from text. */
   promptTarget: { contentNodeId: string; kind: "text" | "translation" };

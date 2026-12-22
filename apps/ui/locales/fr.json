@@ -474,7 +474,6 @@
       "mainTraining": "Entraînement principal",
       "inProgress": "EN COURS",
       "edit": "Modifier {name}",
-      "startNamed": "Commencer {name}",
       "done": "Terminées",
       "doneToday": "terminées aujourd’hui",
       "meanings": "sens",
@@ -1611,7 +1610,9 @@
       "preview": "Aperçu",
       "cards": "cartes",
       "progressHelp": "Affiche votre progression pendant une session. « Fil » suit une ligne droite et « Vague », une courbe. Jusqu’à 30 cartes, chaque point représente une carte. Au-delà, les deux modes utilisent une ligne continue et un repère mobile. En mode désactivé, seul le nombre de cartes s’affiche.",
-      "countHelp": "Ajoute le nombre de cartes terminées à côté de l’animation dans une session limitée. Ce nombre reste toujours visible dans les sessions sans limite ou si l’animation est désactivée."
+      "countHelp": "Ajoute le nombre de cartes terminées à côté de l’animation dans une session limitée. Ce nombre reste toujours visible dans les sessions sans limite ou si l’animation est désactivée.",
+      "sessionLength": "Taille de la session",
+      "sessionLengthHelp": "Nombre de cartes dans un nouvel entraînement ou de questions dans une nouvelle manche. S’il y en a moins de disponibles, la session sera plus courte. Les sessions enregistrées et en cours gardent leur taille."
     },
     "readingSettings": {
       "title": "Texte de lecture",
@@ -1718,7 +1719,15 @@
       "nextTwo": "Encore {count} cartes",
       "nextFew": "Encore {count} cartes",
       "nextMany": "Encore {count} cartes",
-      "nextOther": "Encore {count} cartes"
+      "nextOther": "Encore {count} cartes",
+      "newMeanings": {
+        "zero": "+{count} nouveaux",
+        "one": "+{count} nouveau",
+        "two": "+{count} nouveaux",
+        "few": "+{count} nouveaux",
+        "many": "+{count} nouveaux",
+        "other": "+{count} nouveaux"
+      }
     },
     "sessionChrome": {
       "close": "Fermer la session",
@@ -1857,7 +1866,8 @@
       "wordFor": "Retrouvez le mot correspondant à",
       "wordInSentence": "Retrouvez le mot dans cette phrase",
       "wordFromMeaning": "Retrouvez le mot à partir de son sens",
-      "context": "Dans cette phrase"
+      "context": "Dans cette phrase",
+      "recallDutch": "Retrouvez le mot en néerlandais"
     },
     "sessionProgress": {
       "label": "Progression de la session"
@@ -2072,7 +2082,8 @@
       "written": "Fréquence à l’écrit",
       "help": "La fréquence de certains mots est inconnue. Dans un tri par fréquence, ces mots apparaissent à la fin, par ordre alphabétique.",
       "spokenHelp": "Les mots les plus courants dans les conversations apparaissent en premier.",
-      "writtenHelp": "Les mots les plus courants dans les textes apparaissent en premier."
+      "writtenHelp": "Les mots les plus courants dans les textes apparaissent en premier.",
+      "recent": "Modifications récentes"
     },
     "frequencyRange": {
       "from": "De",
@@ -2117,8 +2128,9 @@
       "sentenceOther": "Autres statuts des cartes : {other}."
     },
     "libraryWordSelection": {
-      "train": "S’entraîner sur ces mots",
-      "setup": "Préparer un entraînement avec ces mots"
+      "train": "S’entraîner",
+      "setup": "Préparer un entraînement avec ces mots",
+      "play": "Jeu"
     },
     "vocabularySelection": {
       "selection": "Choisir les mots",
@@ -2302,7 +2314,7 @@
       "loadError": "Impossible de charger les articles.",
       "retry": "Réessayer",
       "removeMeaning": "Retirer le sens",
-      "addWord": "Ajouter votre propre mot",
+      "addWord": "Ajouter un mot",
       "drafts": "Brouillons",
       "editCard": "Modifier la carte",
       "deleteDraft": "Supprimer le brouillon",
@@ -2494,7 +2506,7 @@
       "search": "Rechercher des thèmes et des collections",
       "empty": "Aucune collection trouvée",
       "clear": "Effacer la recherche",
-      "open": "Ouvrir la collection",
+      "open": "Afficher dans la bibliothèque",
       "available": "Disponibles",
       "collections": "Collections",
       "meanings": "Sens",
@@ -2513,7 +2525,8 @@
       "wordsNamed": "Tous les mots · {title}",
       "practiceNamed": "S’entraîner · {title}",
       "allTopics": "Tous les thèmes",
-      "allLevels": "Tous les niveaux"
+      "allLevels": "Tous les niveaux",
+      "saveTraining": "Ajouter à « Entraînement »"
     },
     "dictionaryMorphology": {
       "shortSlots": {
@@ -2631,8 +2644,6 @@
         "complete": "Objectif atteint",
         "launch": "Travailler ce thème",
         "launchPersonal": "Travailler cette collection",
-        "done": "Cartes terminées",
-        "short": "Jusqu’à 5 cartes par session",
         "progressHint": "L’étoile devient dorée lorsque tu apprends les deux sens en révisant ou que tu les marques tous deux comme connus.",
         "saved": "Le bouton Suivant enregistre ton choix. Une étoile dorée indique que tu connais les deux sens.",
         "back": "Autres thèmes",
@@ -2650,7 +2661,6 @@
         "levels": "Les niveaux s’appliquent aux thèmes.",
         "progress": "Progression",
         "count": "{n} sur {total}",
-        "paused": "En pause : {name}",
         "refresh": "Mes mots · Actualiser la progression",
         "score": "{goal} · {known} sur {total} connus dans les deux sens",
         "gain": "Cette session : {change}",
@@ -2671,7 +2681,28 @@
         "collectionSession": "Collection · {name}",
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
-        "illustrationChanges": "Image redimensionnée et réencodée"
+        "illustrationChanges": "Image redimensionnée et réencodée",
+        "toPick": "Revenir à la sélection « {name} »",
+        "gamePractice": {
+          "title": "Jeux sur ce thème",
+          "loading": "Chargement des jeux…",
+          "unavailable": "Les jeux sont indisponibles.",
+          "empty": "Aucune question de jeu pour ce thème pour l’instant.",
+          "coverage": "{questions} sur {covered} sens parmi {total}",
+          "play": "Jouer · {count}",
+          "note": "Les réponses aux jeux ne changent pas le nombre de sens appris.",
+          "wordsKnown": "Sens appris",
+          "knownRule": "Chaque sens compte une fois quand vous le connaissez dans les deux sens.",
+          "back": "Retour aux thèmes",
+          "questions": {
+            "zero": "{count} questions",
+            "one": "{count} question",
+            "two": "{count} questions",
+            "few": "{count} questions",
+            "many": "{count} questions",
+            "other": "{count} questions"
+          }
+        }
       }
     },
     "trainingCollections": {
@@ -2682,9 +2713,6 @@
         "bothDirections": "Mot ↔ sens",
         "personal": "Entraînement personnel",
         "editorial": "Collection éditoriale · {level}",
-        "paused": "« {name} » est en pause",
-        "replace": "{progress} Démarrer une nouvelle session remplace la session en cours. Tes réponses sont enregistrées.",
-        "continue": "Continuer à apprendre",
         "others": "Autres entraînements",
         "search": "Rechercher des entraînements",
         "searchHint": "Nom ou source de l’entraînement",
@@ -2739,7 +2767,8 @@
           "few": "Encore {count} cartes",
           "many": "Encore {count} cartes",
           "other": "Encore {count} cartes"
-        }
+        },
+        "startedProgress": "En cours : {started} sur {total}"
       }
     }
   },

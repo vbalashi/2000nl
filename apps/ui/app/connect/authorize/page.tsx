@@ -1,4 +1,5 @@
 "use client";
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { isAudioFilmsWebClient } from "@/lib/connect/audioFilmsClient";
 import { TermsGate } from "@/components/legal/ManagedTerms";
 import { InterfaceCatalogBoundary } from "@/components/system/InterfaceCatalogBoundary";
@@ -199,7 +200,7 @@ function ConnectAuthorizePageContent() {
   if (metadataState.status === "loading" || authState.status === "loading") {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background-light px-4 text-slate-900 dark:bg-background-dark dark:text-white">
-        <p role="status" className="text-sm font-semibold text-slate-500 dark:text-slate-300">{copy.loading}</p>
+        <ReadPlaceholder label={copy.loading} inline/>
       </main>
     );
   }

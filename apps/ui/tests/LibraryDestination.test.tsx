@@ -157,7 +157,7 @@ test("the matching editorial list opens training or the original word list witho
   expect(screen.getByRole("button",{name:/Все слова.*Op school/})).toHaveFocus();
   rerender(view(0));
   expect(screen.queryByRole("button",{name:/Тренироваться.*Op school/})).toBeNull();
-  expect(screen.getByRole("button",{name:/Открыть подборку.*Op school.*Доступно 0/})).toBeVisible();
+  expect(screen.getByRole("button",{name:/Op school.*Доступно 0/})).toBeVisible();
 });
 
 test("the home shortcut opens the catalog once and a later normal visit respects the chosen tab", () => {
@@ -195,4 +195,23 @@ test("the current training opens the exact curated list in Words", () => {
   render(<LibraryDestination {...props} open catalogRequest={request} lists={[{...list,id:"other"},list]}/>);
   expect(screen.getByRole("button",{name:"Words"})).toHaveAttribute("aria-current","page");
   expect(screen.getByTestId("library-search")).toHaveAttribute("data-filter",list.id);
+});
+
+test("returning from training waits for Picks and opens the requested section only once", () => {
+  const request = {ownerId:props.userId, language:"nl", pickId:"section"};
+  const list = {id:"sample", name:"A sample", type:"curated" as const, language_code:"nl", description:"A2 · Demo"};
+  const section = {...list, id:request.pickId, name:"My section", description:"KNM · 1"};
+  const view = (open:boolean) => (
+    <LibraryDestination {...props} open={open} catalogRequest={request} lists={[list, section]}/>
+  );
+  const {rerender} = render(<LibraryDestination {...props} open catalogRequest={request} />);
+  rerender(view(true));
+  expect(screen.getByRole("button",{name:catalogCopy("en").tab})).toHaveAttribute("aria-current","page");
+  expect(screen.getByRole("region",{name:section.name})).toBeVisible();
+  expect(screen.getByTestId("library-search")).toHaveAttribute("data-active", "false");
+  fireEvent.click(screen.getByRole("button",{name:"Back · "+catalogCopy("en").tab}));
+  rerender(view(false));
+  rerender(view(true));
+  expect(screen.queryByRole("region",{name:section.name})).toBeNull();
+  expect(screen.getByRole("button",{name:catalogCopy("en").knm})).toHaveAttribute("aria-pressed","true");
 });

@@ -155,7 +155,7 @@ for (const width of [1240, 390]) {
       await panel.getByRole("button", { name: "bank", exact: true }).nth(index).click();
       if (checkPending) {
         try {
-          await expect(panel.getByRole("status").filter({ hasText: /loading/i })).toBeVisible();
+          await expect(panel.getByRole("status", {name: /loading/i})).toBeVisible();
           await composer.fill("What is the translation here?");
           await expect(panel.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
           await composer.press("Enter");
@@ -299,18 +299,16 @@ for (const width of [1240, 390]) {
     await ask("Can you find another word?");
     expect(questions.at(-1)?.screenContext).toBeUndefined();
     await ask("Explain in detail");
-    const waiting = panel.getByRole("log").getByRole("status").filter({ hasText: /^Thinking/ });
+    const waiting = panel.getByRole("log").getByRole("status", {name: /^Thinking/});
     await expect(waiting).toHaveCount(1);
-    const indicator = await waiting.evaluate(node => {
-      const style = getComputedStyle(node);
-      return { fill: style.backgroundColor, clip: style.backgroundClip, animation: style.animationName };
-    });
-    expect(indicator.fill).toBe("rgba(0, 0, 0, 0)");
+    await expect(waiting).toHaveText("");
+    const shimmer = waiting.locator('[aria-hidden="true"]');
+    await expect(shimmer).toBeVisible();
+    await expect(shimmer).toHaveCSS("background-image", /linear-gradient/);
     if (width > 700) {
-      expect(indicator.clip).toBe("text");
-      expect(indicator.animation).not.toBe("none");
+      await expect(shimmer).not.toHaveCSS("animation-name", "none");
     } else {
-      expect(indicator.animation).toBe("none");
+      await expect(shimmer).toHaveCSS("animation-name", "none");
     }
     finishReply?.();
     await expect(waiting).toHaveCount(0);

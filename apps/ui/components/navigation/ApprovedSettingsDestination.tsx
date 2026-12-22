@@ -120,12 +120,12 @@ export function ApprovedSettingsDestination(props: SettingsDestinationProps) {
                   </SegmentedControl>
                 </SettingsRow>
               </SettingsPanel>
-              {secondaryPickerOpen && !translationOff && <React.Suspense fallback={<DelayedReadNotice><p role="status">{getUiMessages(props.interfaceLanguage).languagePicker.loading}</p></DelayedReadNotice>}><TranslationLanguagePicker title={copy.secondaryTranslationLanguage} language={props.interfaceLanguage} selectedCode={secondaryOff ? null : props.secondaryTranslationLanguage} onChoose={item => {setRememberedSecondary(item.code);props.onSecondaryTranslationLanguageChange?.(item.code);}} onClose={() => setSecondaryPickerOpen(false)}/></React.Suspense>}
+              {secondaryPickerOpen && !translationOff && <React.Suspense fallback={<DelayedReadNotice><p className="sr-only" role="status">{getUiMessages(props.interfaceLanguage).languagePicker.loading}</p></DelayedReadNotice>}><TranslationLanguagePicker title={copy.secondaryTranslationLanguage} language={props.interfaceLanguage} selectedCode={secondaryOff ? null : props.secondaryTranslationLanguage} onChoose={item => {setRememberedSecondary(item.code);props.onSecondaryTranslationLanguageChange?.(item.code);}} onClose={() => setSecondaryPickerOpen(false)}/></React.Suspense>}
               <LearningMaterialSettings language={props.interfaceLanguage} />
               {pickerOpen && (
                 <React.Suspense
                   fallback={
-                    <DelayedReadNotice><p role="status">
+                    <DelayedReadNotice><p className="sr-only" role="status">
                       {
                         getUiMessages(props.interfaceLanguage).languagePicker
                           .loading

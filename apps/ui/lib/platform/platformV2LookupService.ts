@@ -1,3 +1,4 @@
+import { definitionRecallText } from "./definitionRecall";
 import { readTrainingScenes, sceneBinding } from "./trainingScenes";
 import { asRecord } from "./platformApiContracts";
 import { getEntryAudioLanguage } from "../audio/entryAudioLanguage";
@@ -628,14 +629,21 @@ export async function performPlatformV2Lookup(
       (articleScenes || trainingScene)
       ? await readTrainingScenes()
       : null;
-    if (scenes) {
+    if (scenes || trainingScene) {
       const sourceById = new Map(entries.map(entry => [entry.id, entry]));
       for (const group of projection.groups) {
         for (const item of group.entries) {
           if (item.kind !== "sense-card" || item.referenceOnly ||
               (trainingScene && item.entryId !== request.entryId)) continue;
           const source = sourceById.get(item.entryId);
-          const scene = source && sceneBinding(source, scenes);
+          if (trainingScene && source) {
+            for (const node of item.contentNodes) {
+              if (node.kind !== "definition") continue;
+              const cue = definitionRecallText(item.entryId, source.headword, node.text, source);
+              if (cue) node.definitionRecallText = cue;
+            }
+          }
+          const scene = scenes && source && sceneBinding(source, scenes);
           if (scene) item.illustration = scene;
         }
       }

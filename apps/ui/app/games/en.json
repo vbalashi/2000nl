@@ -88,7 +88,8 @@
   "hardToday": "Added today",
   "hardEarlier": "Ready to review",
   "returns": {
-    "library": "Back to Library"
+    "library": "Back to Library",
+    "progress": "Back to topic"
   },
   "selectionUnavailable": "Some of the selected material is currently unavailable.",
   "libraryMatching": "Only questions linked to the selected meanings are included.",

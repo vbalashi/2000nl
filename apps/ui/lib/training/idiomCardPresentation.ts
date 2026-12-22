@@ -5,7 +5,7 @@ import {
   projectPlatformV2SenseContent,
 } from "@/lib/platform/projections/platformV2SenseContent";
 import type { TrainingExercisePresentation } from "./exerciseCardPresentation";
-import type { IdiomExerciseContent } from "./idiomExerciseContent";
+import { idiomText, type IdiomExerciseContent } from "./idiomExerciseContent";
 import { idiomHeadwordTranslation } from "./idiomHeadwordTranslation";
 
 /** Only the resolved target and its owned children enter the shared templates. */
@@ -26,7 +26,7 @@ export function buildIdiomCardPresentation({
   const { rootNodes } = projectPlatformV2SenseContent({
     capabilities: [],
     contentNodes: [
-      content.expression,
+      ...content.standalone ? [] : [content.expression],
       content.explanation,
       ...content.examples,
     ].map((node) => ({
@@ -38,14 +38,15 @@ export function buildIdiomCardPresentation({
   });
   return {
     promptTarget: { contentNodeId: direction === "direct" ? content.expression.contentNodeId : content.explanation.contentNodeId, kind: "text" },
+    ...(content.standalone ? { standaloneIdiom: { scene: content.entry.illustration, reverse: direction === "reverse" } } : {}),
     label: direction === "direct"
       ? localizedField("idiomPrompt", "meaning")[interfaceLanguage]
       : localizedField("idiomPrompt", "expression")[interfaceLanguage],
     prompt:
       direction === "direct"
-        ? { kind: "expression", text: content.expression.text }
+        ? { kind: "expression", text: idiomText(content) }
         : { kind: "explanation", text: content.explanation.text },
-    hint: content.headword.trim()
+    hint: !content.standalone && content.headword.trim()
       ? {
           text: content.headword,
           label: localizedField("idiomPrompt", "headword")[
@@ -66,11 +67,12 @@ export function buildIdiomCardPresentation({
         ) ?? undefined,
       ...(headwordTranslation ? {
         entryTranslation: headwordTranslation.text,
+        entryLiteralTranslation: headwordTranslation.literalText,
         entryTranslationAlternatives: headwordTranslation.alternatives,
       } : {}),
       repeatCount,
-      definitions: [],
-      examples: rootNodes,
+      definitions: content.standalone ? rootNodes.filter(n => n.kind === "definition") : [],
+      examples: content.standalone ? rootNodes.filter(n => n.kind === "example") : rootNodes,
     },
   };
 }

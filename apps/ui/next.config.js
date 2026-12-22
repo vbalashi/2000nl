@@ -57,6 +57,8 @@ rolloutEnv.PLATFORM_V2_TRANSLATION_EXERCISES_ENABLED =
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Keep the mobile navigation unobstructed in local QA previews.
+  ...(process.env.QA_SOURCE_MODE === "preview" ? { devIndicators: false } : {}),
   images: { localPatterns: [{ pathname: "/api/preview/art" }] },
   async rewrites() { return [{source:'/admin/reports',destination:'/admin/reports/index.html'}]; },
   async headers() { return [{source:'/admin/reports/:path*',headers:[

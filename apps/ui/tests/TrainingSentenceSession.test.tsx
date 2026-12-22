@@ -178,7 +178,8 @@ test("pending preparation is announced as waiting and automatically recovers the
   vi.mocked(fetchNextPlatformV2TranslationTrainingSessionExercise).mockResolvedValue(candidate);
   vi.mocked(loadSentenceExerciseContent).mockResolvedValueOnce({ state: "translation-pending" }).mockResolvedValueOnce({ state: "ready", content } as never);
   render(<TrainingSentenceSession userId="user-1" session={session} contentLanguageCode="nl" translationTargetLanguageCode="ru" interfaceLanguage="en" onExit={vi.fn()} />);
-  expect(await screen.findByText("Translation is being prepared…")).toBeVisible();
+  expect(await screen.findByText("Translation is being prepared…")).toHaveClass("sr-only");
+  expect(screen.getByTestId("training-session-state").querySelector("[data-translation-loading]")).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   await act(async () => publishDictionaryTranslationReady({ entryId: candidate.entryId, targetLanguageCode: "ru" }));
   await waitFor(() => expect(screen.getByText("Переведённый пример.")).toBeVisible());

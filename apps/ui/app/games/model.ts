@@ -11,8 +11,12 @@ export interface Item {
   answers: string[];
   input?: boolean;
   retry?: { prompt: string; cue?: string };
+  /** In the changes pack, the explanation works for both prompts. */
+  retryFeedbackCompatible?: boolean;
   explain: string;
   feedback?: Record<string, string>;
+  /** Exact Dutch fragments in the localized explanation and feedback. */
+  nlPhrases?: string[];
   partner?: string;
 }
 
@@ -23,10 +27,13 @@ export type Round = {
   title: string;
   questions: Item[];
   alternate: boolean;
+  /** Material questions that start on the second phrase, fixed at launch. */
+  alternateIds?: ReadonlySet<string>;
   retry: boolean;
   pack?: Pack;
   nextStory?: Pack;
   storyOffset?: number;
+  nextReplayOffset?: number;
   storyTotal?: number;
 };
 
@@ -42,6 +49,11 @@ export function questionText(item: Item, alternate: boolean) {
   const { prompt, cue } = alternate && item.retry ? item.retry : item;
   const [before, after] = prompt.split("___");
   return { before, after, cue };
+}
+
+export function roundQuestionText(item: Item, round: Round) {
+  // A results-screen correction flips the phrase each question actually used.
+  return questionText(item, round.alternateIds?.has(item.id) ? !round.alternate : round.alternate);
 }
 
 // Shuffle exactly once on launch. A re-render or a hint must not move any choices.

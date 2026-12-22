@@ -391,13 +391,14 @@ describe("TrainingSenseCardStage", () => {
     expect(open).toHaveBeenCalledOnce();
   });
 
-  test.each(["listen-recognize", "word-to-definition", "definition-to-word"] as const)("retains the upper opener when there is no full article (%s)", (mode) => {
+  test.each(["listen-recognize", "word-to-definition", "definition-to-word"] as const)("uses the full article for context recall and the upper opener for other modes (%s)", (mode) => {
     const model = buildTrainingSenseCardModel({ group: singleSenseGroup, entry: singleSenseEntry, interfaceLanguage: "en" });
     const open = vi.fn();
     render(<TrainingSenseCardStage model={model} mode={mode} contextPrompt={mode !== "listen-recognize" ? {recallTarget:"bank",text:"A bench",sourceText:"Een bank",contentNodeId:"context",sourceTextFingerprint:"test"} : undefined} interfaceLanguage="en" onOpenDetails={open} onAction={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
-    expect(screen.queryByRole("button", { name: "Full article" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Word details" }));
+    const recall = mode === "definition-to-word";
+    expect(screen.queryByRole("button", { name: recall ? "Word details" : "Full article" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: recall ? "Full article" : "Word details" }));
     expect(open).toHaveBeenCalledOnce();
   });
 
@@ -1152,4 +1153,21 @@ test("definition touch changes language without rating and ignores vertical or c
  touch("touchStart",60,100);touch("touchMove",140,100);touch("touchCancel",140,100);
  expect(screen.getByRole("button",{name:/· en$/})).toHaveAttribute("aria-pressed","true");
  expect(onAction).not.toHaveBeenCalled();
+});
+
+test.each([false,true])("reverse recall omits the answer only until reveal (bilingual %s)", bilingual => {
+  const model=buildTrainingSenseCardModel({group:singleSenseGroup,entry:singleSenseEntry,interfaceLanguage:"en"});
+  const prompt = model.definitions[0];
+  const text = "Een zin met het antwoord.";
+  const cue = "Een zin met het …";
+  model.definitions = [{...prompt, text, definitionRecallText:cue, translation:bilingual ? "A sentence with the answer." : undefined}];
+  render(<TrainingSenseCardStage model={model} mode="definition-to-word" interfaceLanguage="en"
+    contentLanguage="nl" translationLanguage="en" onAction={vi.fn()}/>);
+  const face = screen.getByTestId("reverse-prompt");
+  expect(face).toHaveTextContent(cue);
+  expect(face).not.toHaveTextContent(text);
+  fireEvent.click(screen.getByRole("button",{name:"Show answer"}));
+  expect(screen.getByTestId("training-answer-scroll")).toHaveTextContent(text);
+  expect(screen.getByTestId("training-answer-scroll")).not.toHaveTextContent(cue);
+  expect(model.definitions[0].text).toBe(text);
 });

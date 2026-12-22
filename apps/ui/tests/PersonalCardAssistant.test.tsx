@@ -362,7 +362,7 @@ it("keeps a follow-up unsent until the newly selected meaning is ready", async (
   const view = render(<PersonalCardAssistant {...common} globalChat={chat}/>);
   const composer = screen.getByRole("textbox", {name:"Message to the assistant"});
   fireEvent.change(composer, {target:{value:"How do I use this word?"}});
-  expect(screen.getByText("Loading details…")).toBeVisible();
+  expect(screen.getByRole("status",{name:"Loading details…"})).toBeVisible();
   expect(screen.getByRole("button", {name:"Send"})).toBeDisabled();
   fireEvent.keyDown(composer, {key:"Enter"});
   fireEvent.submit(composer.closest("form")!);

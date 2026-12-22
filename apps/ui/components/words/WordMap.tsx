@@ -1,8 +1,11 @@
 "use client";
 
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Play, RotateCw, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, LibraryBig, Play, RotateCw, X } from "lucide-react";
+import { formatPluralMessage } from "@/lib/i18n/catalog";
 import Image from "next/image";
+import { CollectionOutline } from "@/components/library/catalog/CollectionOutline";
 import { SettingsHelp } from "@/components/practice/settings/SettingsHelp";
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
 import { SegmentedControl } from "@/components/practice/ui/SegmentedControl";
@@ -35,7 +38,7 @@ export function WordGlimpse({ goal, onOpen, onRetry }: WordGlimpseProps) {
       </svg>
       <span className={s.label}>
         <strong>{copy.title}</strong>
-        <span>{goal ? copy.goalLabel(goal.label) : onRetry ? copy.retry : copy.loadingMap}</span>
+        <span>{goal ? copy.goalLabel(goal.label) : onRetry ? copy.retry : <ReadPlaceholder label={copy.loadingMap} inline/>}</span>
       </span>
       {goal && <>
         <span className={s.gauge}><strong>{copy.known} {copy.count(goal.known, goal.total)}</strong><Track known={goal.known} total={goal.total} /></span>
@@ -74,7 +77,7 @@ function MeaningSources({ topics, collections = [] }: WordEntry) {
       {topics.length > 0 && <div>
         <span>{topics.length === 1 ? copy.inSelection : copy.inSelections}</span>
         <ul>{topics.map(topic => <li key={topic.id}>
-          <TopicThumbnail src={topic.thumbnail} /><bdi>{topic.title}</bdi>
+          <TopicOutline slug={topic.slug} /><bdi>{topic.title}</bdi>
         </li>)}</ul>
       </div>}
       {collections.length > 0 && <div>
@@ -193,6 +196,10 @@ function EntryList({ entries, onOpen, language }: { language: string; entries: W
   </>;
 }
 
+function TopicOutline({ slug }: { slug?: string }) {
+  return <span className={s.outline}><CollectionOutline slug={slug} /></span>;
+}
+
 function TopicThumbnail({ src }: { src?: string }) {
   const [failedSrc, setFailedSrc] = useState<string>();
   if (!src || src === failedSrc) return null;
@@ -207,12 +214,12 @@ function KnownCount({ copy, known, total }: { copy: Copy; known: number; total: 
   </>;
 }
 
-function TopicRow({ copy, topic, onOpen, showKind, deferArt }: { copy: Copy;
-  topic: WordTopic; onOpen: () => void; showKind: boolean; deferArt: boolean;
+function TopicRow({ copy, topic, onOpen, showKind }: { copy: Copy;
+  topic: WordTopic; onOpen: () => void; showKind: boolean;
 }) {
   return (
     <button type="button" className={s.row} data-topic={topic.id} onClick={onOpen}>
-      {!topic.personal && (deferArt ? <span className={s.thumb} aria-hidden /> : <TopicThumbnail src={topic.thumbnail} />)}
+      {!topic.personal && <TopicOutline slug={topic.slug} />}
       <span className={s.topic}>
         <span>{topic.title}</span>
         {topic.personal && showKind && <small>{copy.personal}</small>}
@@ -241,7 +248,7 @@ function LevelGroup({ copy, level, expanded, onToggle, children }: { copy: Copy;
   </div>;
 }
 
-function TopicAction({ paused, launching, launchError, onLaunch, onFindWords, notice, disabled, onTopic, page: { topic, goal, topics } }: WordMapProps) {
+function TopicAction({ launching, launchError, onLaunch, onFindWords, notice, disabled, page: { topic, topics } }: WordMapProps) {
   const copy = useWordMapCopy();
   if (!topic) return null;
   const catalog = copy.catalog;
@@ -250,17 +257,13 @@ function TopicAction({ paused, launching, launchError, onLaunch, onFindWords, no
   const label = launching ? setup.starting : topic.known === topic.total ? catalog.common.retry : topic.personal ? copy.launchPersonal : copy.launch;
   return (
     <div className={s.actions}>
-      {paused && <p>{copy.paused(paused.name)}<br/>{copy.done} {paused.total === null ? paused.completed : copy.count(paused.completed, paused.total)}</p>}
       {!notice && launchError && <p role="alert">{launchError}</p>}
       {notice ? <>
         <p role="status">{notice}</p>
-        {offerSearch
-          ? <button type="button" className={s.quiet} onClick={onFindWords}>{copy.findWords}</button>
-          : <button type="button" className={s.quiet} onClick={() => onTopic(null)}>{goal.key === "personal" ? copy.backPersonal : copy.back}</button>}
+        {offerSearch && <button type="button" className={s.quiet} onClick={onFindWords}>{copy.findWords}</button>}
       </> : <button type="button" className={s.launch} aria-busy={launching} disabled={disabled} onClick={onLaunch}>
         <Play size={16} fill="currentColor" aria-hidden />{label}
       </button>}
-      {!paused && !notice && <p>{copy.short}</p>}
     </div>
   );
 }
@@ -304,10 +307,6 @@ export function WordMap(props: WordMapProps) {
   }, [id, scope]);
   const shown = id ?? (!props.loading && leaving?.scope === scope ? leaving.id : undefined);
   const visibleEntry = shown && points.some(p => p.id === shown) ? shown : undefined;
-  // A deep link should not first fetch a screenful of artwork behind the modal.
-  // Once the list has been seen, keep its existing images mounted on star clicks.
-  const [deferArt, setDeferArt] = useState(Boolean(visibleEntry));
-  useEffect(() => { if (!visibleEntry) setDeferArt(false); }, [visibleEntry]);
   const lastEntry = useRef(shown);
   useEffect(() => {
     if (lastEntry.current && !shown && document.activeElement === document.body) {
@@ -343,7 +342,7 @@ export function WordMap(props: WordMapProps) {
     }
   }
   function renderTopic(item: WordTopic) {
-    return <TopicRow copy={copy} key={item.id} topic={item} showKind={!personal && !grouped} deferArt={deferArt}
+    return <TopicRow copy={copy} key={item.id} topic={item} showKind={!personal && !grouped}
       onOpen={() => { rememberPosition(); onTopic(item.id); }} />;
   }
   function changeGrouping(value: boolean) {
@@ -369,7 +368,27 @@ export function WordMap(props: WordMapProps) {
             {topic && <h1 tabIndex={-1} ref={heading}>
               {!topic.personal && <TopicThumbnail src={topic.thumbnail} />}{topic.title}
             </h1>}
-            <div className={s.summary}>
+            {topic ? <>
+              <div className={s.topicScore} ref={scoreRef} tabIndex={-1}>
+                <div role="status" aria-atomic="true">
+                  <span>{personal ? copy.known : copy.gamePractice.wordsKnown}</span>{" "}
+                  <strong>{copy.count(count, total)}</strong>
+                </div>
+                <p>{copy.gamePractice.knownRule}</p>
+                {total > 0 && count === total && <p>{complete}</p>}
+                <TopicAction {...props} />
+              </div>
+              {props.onOpenTopicLibrary && <button type="button" className={s.topicLibrary} onClick={props.onOpenTopicLibrary}>
+                <LibraryBig size={18} aria-hidden />
+                <span>{copy.catalog.features.editorialCatalog.open}</span>
+                <small>{formatPluralMessage(copy.locale, total, copy.catalog.features.trainingCollections.meanings)}</small>
+                <ChevronRight size={16} aria-hidden />
+              </button>}
+              {props.topicGames}
+              <button type="button" className={s.topicBack} onClick={() => onTopic(null)}>
+                {personal ? copy.backPersonal : props.notice ? copy.back : copy.gamePractice.back}
+              </button>
+            </> : <div className={s.summary}>
               <div className={s.score} ref={scoreRef} tabIndex={-1} role="status" aria-atomic="true">
                 <span>
                   <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
@@ -385,10 +404,9 @@ export function WordMap(props: WordMapProps) {
                 </span>
               </div>
               <SettingsHelp label={copy.about} text={[copy.directions, copy.started, copy.overlaps, ...(personal ? [] : [copy.levels])]} />
-            </div>
-            {total > 0 && count === total && <p>{complete}</p>}
+            </div>}
+            {!topic && total > 0 && count === total && <p>{complete}</p>}
             <Sky points={points} topic={topic?.id} contour={page.contour} onOpen={select} />
-            {topic && <TopicAction {...props} />}
           </section>
           <section className={s.side}>
             {topic ? <h2 className="sr-only">{copy.catalog.senseCard.sections.meanings}</h2> :

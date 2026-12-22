@@ -3,7 +3,7 @@ import type { Item } from "./model";
 
 export type QuestionBinding = { entryId: string; partnerEntryId?: string };
 
-// Use the full set of applicable questions, not just the next five prompts.
+// Use the full set of applicable questions, not just the upcoming round.
 export function playableWordIds(library: GameLibrary, questions: string[], bindings?: Record<string, QuestionBinding>) {
   const covered = new Set<string>();
   for (const id of questions) {
@@ -33,8 +33,16 @@ export function selectedEntryIds(library: GameLibrary | undefined, material: Mat
 }
 
 // A spelling is insufficient evidence, even for an article exercise.
-// A pair needs both meanings in the selected material.
-export function matchesMeaning(item: Pick<Item, "partner">, binding: QuestionBinding | undefined, entries: Set<string>) {
+// Both meanings must be available. In learning mode either may be the anchor.
+export function matchesMeaning(
+  item: Pick<Item, "partner"> & Partial<Pick<Item, "skill">>,
+  binding: QuestionBinding | undefined,
+  entries: ReadonlySet<string>,
+  learning?: ReadonlySet<string>,
+) {
   if (!binding || !entries.has(binding.entryId)) return false;
-  return !item.partner || (!!binding.partnerEntryId && entries.has(binding.partnerEntryId));
+  const partner = binding.partnerEntryId;
+  if (partner) return entries.has(partner) && (!learning || learning.has(binding.entryId) || learning.has(partner));
+  return !item.partner && item.skill !== "synonym" && item.skill !== "antonym" &&
+    (!learning || learning.has(binding.entryId));
 }

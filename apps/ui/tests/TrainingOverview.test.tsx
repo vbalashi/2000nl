@@ -22,8 +22,8 @@ test('saved training names load by click and keyboard without editing or launchi
  await user.click(screen.getByRole('button',{name:'Load Idioms'}));expect(c.onSelect).toHaveBeenLastCalledWith('b');
 });
 test('an unfinished session overrides the main routine and resumes its identity',()=>{const c=setup({status:'ready',trainings:items,mainId:'a',resume:{sessionId:'session-b',trainingId:'b',completed:3,total:10}});fireEvent.click(screen.getByRole('button',{name:'Continue training'}));expect(c.onResume).toHaveBeenCalledWith('session-b');expect(c.onLaunch).not.toHaveBeenCalled();expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow','3');});
-test('unknown activity is omitted rather than presented as zero',()=>{setup({status:'ready',trainings:items,mainId:'b'});expect(screen.queryByText('done today')).toBeNull();expect(screen.queryByText('meanings')).toBeNull();expect(screen.getByText('Still new').nextElementSibling).toHaveTextContent('—');});
-test('loading, failure and empty are distinct actionable states',async()=>{setup({status:'loading'});expect(screen.queryByRole('status')).toBeNull();expect(await screen.findByRole('status')).toHaveTextContent('Loading');expect(screen.queryByRole('button')).toBeNull();cleanup();let c=setup({status:'error',message:'Could not load training.'});fireEvent.click(screen.getByRole('button',{name:'Try again'}));expect(c.onRetry).toHaveBeenCalled();cleanup();c=setup({status:'ready',trainings:[],mainId:null});fireEvent.click(screen.getAllByRole('button',{name:'Create training'})[0]);expect(c.onCreate).toHaveBeenCalled();});
+test('unknown activity is omitted rather than presented as zero',()=>{setup({status:'ready',trainings:items,mainId:'b'});expect(screen.queryByText('done today')).toBeNull();expect(screen.queryByText('meanings')).toBeNull();expect(screen.queryByText(/0 cards|Still new/)).toBeNull();});
+test('loading, failure and empty are distinct actionable states',async()=>{setup({status:'loading'});expect(screen.queryByRole('status')).toBeNull();expect(await screen.findByRole('status')).toHaveAccessibleName(/Loading/);expect(screen.getByRole('status')).toHaveTextContent(/^$/);expect(screen.queryByRole('button')).toBeNull();cleanup();let c=setup({status:'error',message:'Could not load training.'});fireEvent.click(screen.getByRole('button',{name:'Try again'}));expect(c.onRetry).toHaveBeenCalled();cleanup();c=setup({status:'ready',trainings:[],mainId:null});fireEvent.click(screen.getAllByRole('button',{name:'Create training'})[0]);expect(c.onCreate).toHaveBeenCalled();});
 test('unavailable training cannot start and explains why',()=>{setup({status:'ready',mainId:'a',trainings:[{...items[0],canLaunch:false,unavailableReason:'Source unavailable.'}]});expect(screen.getByRole('button',{name:'Start training'})).toBeDisabled();expect(screen.getByRole('status')).toHaveTextContent('Source unavailable.');});
 test('a deleted main identity does not hide other saved training',()=>{setup({status:'ready',mainId:'deleted',trainings:[items[1]]});expect(screen.getByRole('button',{name:'Load Idioms'})).toBeEnabled();});
 
@@ -72,8 +72,60 @@ test('exhausted early-review hero offers adjustment without another empty Start'
 });
 
 test('saved Load selects identity without launching',()=>{const c=setup();fireEvent.click(screen.getByRole('button',{name:'Load Idioms'}));expect(c.onSelect).toHaveBeenCalledWith('b');expect(c.onLaunch).not.toHaveBeenCalled();});
-test('ready availability renders three distinct counters and zero stays zero',()=>{setup({status:'ready',trainings:items,mainId:'a',availability:{trainingId:'a',status:'ready',dueToday:0,totalReviews:45,stillNew:7}});expect(screen.getByText('Due now').nextElementSibling).toHaveTextContent('0');expect(screen.getByText('Total reviews').nextElementSibling).toHaveTextContent('45');expect(screen.getByText('Still new').nextElementSibling).toHaveTextContent('7');});
-test('pending availability pulses without manufacturing zero counts',()=>{setup({status:'ready',trainings:items,mainId:'a',availability:{trainingId:'a',status:'loading',dueToday:null,totalReviews:null,stillNew:null}});expect(document.querySelector('dl')).toHaveAttribute('aria-busy','true');expect(screen.queryByText('0')).toBeNull();});
+test("personal training shows only the selected source's progress and expected work",()=>{
+ const training={...items[0],name:"Translation",materialTitle:"Van Dale",cardFilter:"both" as const,sessionSize:13,pace:64615};
+ setup({status:'ready',trainings:[training],mainId:'a',availability:{trainingId:'a',status:'ready',dueToday:1,totalReviews:1,stillNew:18,totalMeanings:19,totalCards:19}});
+ const hero=within(screen.getByRole('region',{name:'Main training'}));
+ expect(hero.getByText('Tr').parentElement).toHaveAttribute('aria-hidden','true');
+ expect(hero.getByText('Started 1 of 19')).toBeVisible();
+ expect(hero.getByText('13 cards')).toBeVisible();
+ expect(hero.getByText('~14 min')).toBeVisible();
+ expect(hero.queryByText(/Due now|Total reviews|Still new|Van Dale|Personal training|Next session/)).toBeNull();
+ expect(hero.queryByRole('progressbar')).toBeNull();
+});
+test("context progress includes learned cards before the first scheduled review",()=>{
+ const training={...items[0],name:"Translation",family:"word-in-context" as const};
+ setup({status:'ready',trainings:[training],mainId:'a',availability:{trainingId:'a',status:'ready',dueToday:0,totalReviews:0,stillNew:9,totalMeanings:19,totalCards:19}});
+ expect(screen.getByText('Started 10 of 19')).toBeVisible();
+});
+test("a training without eligible meanings has no progress fraction",()=>{
+ setup({status:'ready',trainings:items,mainId:'a',availability:{trainingId:'a',status:'ready',dueToday:0,totalReviews:0,stillNew:0,totalMeanings:0,totalCards:0}});
+ expect(screen.queryByText("Started 0 of 0")).toBeNull();
+});
+test("a second direction cannot be counted as a second meaning",()=>{
+ setup({status:'ready',trainings:items,mainId:'a',availability:{trainingId:'a',status:'ready',dueToday:2,totalReviews:2,stillNew:36,totalMeanings:19,totalCards:38}});
+ expect(screen.getByText('19 meanings')).toBeVisible();
+ expect(screen.queryByText(/Started/)).toBeNull();
+});
+test("the activity slot survives a delayed read, retry and loaded result",()=>{
+ const retry=vi.fn();
+ const props={onAvailabilityRetry:retry,onBrowseEditorial:vi.fn(),onLaunch:vi.fn(),onResume:vi.fn(),onEdit:vi.fn(),onCreate:vi.fn(),onRetry:vi.fn()};
+ const state={status:'ready' as const,trainings:[{...items[0],cardFilter:'both' as const}],mainId:'a'};
+ const pending={trainingId:'a',status:'loading' as const,dueToday:null,totalReviews:null,stillNew:null};
+ const view=render(<TrainingOverview {...props} state={{...state,availability:pending}}/>);
+ const slot=screen.getByRole('status',{name:'Calculating…'}).parentElement!;
+ expect(screen.queryByText('Calculating…')).toBeNull();
+ expect(slot).toHaveAttribute('aria-busy','true');
+ expect(screen.queryByText('0')).toBeNull();
+ expect(screen.getByRole('button',{name:'Picks'})).toBeVisible();
+ view.rerender(<TrainingOverview {...props} state={{...state,availability:{...pending,status:'error'}}}/>);
+ fireEvent.click(within(slot).getByRole('button',{name:'Try again'}));
+ expect(retry).toHaveBeenCalledOnce();
+ view.rerender(<TrainingOverview {...props} state={{...state,availability:{...pending,status:'ready',dueToday:1,totalReviews:1,stillNew:4}}}/>);
+ expect(slot).toHaveTextContent('5 cards');
+ expect(slot).toHaveAttribute('aria-busy','false');
+});
+test.each([0,1,19])("an illustrated Pick shows cumulative progress %i and falls back without losing its source", started=>{
+ const browse=vi.fn();
+ const item={...items[0],name:"Het weer",coverage:{status:"ready" as const,started,total:19},collection:{listId:"topic",artUrl:"/sample.svg",count:19,level:"A2"}};
+ render(<TrainingOverview state={{status:"ready",mainId:item.id,trainings:[item]}} onBrowseEditorial={browse} onResume={vi.fn()} onLaunch={vi.fn()} onCreate={vi.fn()} onEdit={vi.fn()} onRetry={vi.fn()}/>);
+ const hero=screen.getByRole('region',{name:'Main training'});
+ fireEvent.error(hero.querySelector("img")!);
+ expect(within(hero).getByText("HW")).toBeVisible();
+ fireEvent.click(within(hero).getByRole("button",{name:"Started "+started+" of 19"}));
+ expect(browse).toHaveBeenCalledWith("topic");
+ expect(within(hero).queryByRole("progressbar")).toBeNull();
+});
 test('stale availability from another selection is never shown',()=>{setup({status:'ready',trainings:items,mainId:'b',availability:{trainingId:'a',status:'ready',dueToday:999,totalReviews:999,stillNew:999}});expect(screen.queryByText('999')).toBeNull();});
 test('all100recipes remain selectable in an independent list',()=>{const all=Array.from({length:100},(_,i)=>({...items[0],id:`saved-${i}`,name:`Saved ${i}`}));setup({status:'ready',trainings:all,mainId:'saved-0'});expect(screen.getAllByRole('button',{name:/^Load Saved /})).toHaveLength(100);expect(screen.getByRole('region',{name:'Saved Trainings'})).toBeVisible();});
 test('no saved recipes shows short create guidance, not fake rows',()=>{setup({status:'ready',trainings:[{...items[0],saved:false}],mainId:'a'});expect(screen.getByText(/No saved trainings yet/)).toBeVisible();expect(screen.queryByRole('button',{name:/^Load /})).toBeNull();});
@@ -84,13 +136,13 @@ test('new-only selection ignores review availability when deciding whether to st
 
 test('authoritative empty plan overrides stale positive availability without expanding hero',()=>{render(<TrainingOverview state={{status:'ready',trainings:[{...items[0],cardFilter:'review'}],mainId:'a',availability:{trainingId:'a',status:'ready',dueToday:4,totalReviews:12,stillNew:3},emptyTraining:{trainingId:'a',message:'No cards due now.',canReviewAhead:true}}} onEarlyReview={vi.fn()} onLaunch={vi.fn()} onResume={vi.fn()} onEdit={vi.fn()} onCreate={vi.fn()} onRetry={vi.fn()}/>);expect(screen.getByRole('button',{name:'Review ahead'})).toBeEnabled();expect(screen.queryByRole('button',{name:'Start training'})).toBeNull();expect(screen.getByRole('status')).toHaveTextContent('No cards due now.');});
 
-test('resumed hero retains the accepted name and source while Saved shows the edited recipe',()=>{
+test('resumed hero retains only the accepted name while Saved shows the edited recipe',()=>{
  const saved={...items[0],name:'Edited recipe',sourceLabel:'Collection',description:'Words · Reverse'};
  const training={...items[0],name:'Accepted session',sourceLabel:'Dictionary',description:'Words · Direct'};
  setup({status:'ready',trainings:[saved],mainId:'a',resume:{sessionId:'accepted',trainingId:'a',completed:1,total:5,training}});
  const hero=within(screen.getByRole('region',{name:'Current training'}));
  expect(hero.getByRole('heading',{name:'Accepted session',level:2})).toBeVisible();
- expect(hero.getByText('Dutch · Dictionary')).toBeVisible();
+ expect(hero.queryByText('Dutch · Dictionary')).toBeNull();
  expect(hero.queryByText(/Direct|Reverse/)).toBeNull();
  expect(screen.getByRole('heading',{name:'Edited recipe',level:3})).toBeVisible();
 });
@@ -186,11 +238,11 @@ test('an empty routine keeps its primary slot disabled and editing stays in the 
  fireEvent.click(screen.getAllByRole('button',{name:'Edit Words'})[0]);expect(edit).toHaveBeenCalledWith('a');
 });
 
-test('overview uses the same direction icons in the hero and saved row',()=>{
+test('only the detailed saved row shows direction icons',()=>{
  const training={...items[0],description:'Words · Direct · New',summary:'Dutch · Words · Direct · New',directionLabel:'Direct',directionModes:['word-to-definition' as const]};
  setup({status:'ready',trainings:[training],mainId:training.id});
- expect(document.querySelectorAll('svg.lucide-arrow-right')).toHaveLength(2);
- expect(screen.getByLabelText('Words · Direct · New')).toBeInTheDocument();
+ expect(document.querySelectorAll('svg.lucide-arrow-right')).toHaveLength(1);
+ expect(screen.queryByLabelText('Words · Direct · New')).toBeNull();
  expect(screen.getByLabelText('Dutch · Words · Direct · New')).toBeInTheDocument();
 });
 
@@ -198,8 +250,8 @@ test.each([['spoken','Spoken','message-circle'],['written','Written','file-text'
  const text=`Words · ${frequencyLabel} Top 100`;
  const training={...items[0],description:text,summary:`Dutch · ${text}`,frequencyProfile,frequencyLabel};
  setup({status:'ready',trainings:[training],mainId:training.id});
- expect(document.querySelectorAll(`svg.lucide-${icon}`)).toHaveLength(2);
- expect(screen.getByLabelText(text)).toBeInTheDocument();
+ expect(document.querySelectorAll(`svg.lucide-${icon}`)).toHaveLength(1);
+ expect(screen.queryByLabelText(text)).toBeNull();
  expect(screen.getByLabelText(`Dutch · ${text}`)).toBeInTheDocument();
 });
 
@@ -207,24 +259,24 @@ test('meaning and session limits use distinct icons and retain their labels',()=
  const text='Words · First 4 meanings · Up to 10';
  const training={...items[0],description:text,summary:`Dutch · ${text}`,meaningLabel:'First 4 meanings',meaningLimit:4,sessionLimitLabel:'Up to 10',sessionLimitValue:10};
  setup({status:'ready',trainings:[training],mainId:training.id});
- expect(document.querySelectorAll('svg.lucide-list-ordered')).toHaveLength(2);
- expect(document.querySelectorAll('svg.lucide-layers-2')).toHaveLength(2);
- expect(screen.getByLabelText(text)).toBeInTheDocument();
+ expect(document.querySelectorAll('svg.lucide-list-ordered')).toHaveLength(1);
+ expect(document.querySelectorAll('svg.lucide-layers-2')).toHaveLength(1);
+ expect(screen.queryByLabelText(text)).toBeNull();
 });
 
 test('overview shows the new-to-review ratio with the session icons',()=>{
  const training={...items[0],description:'Words · New + reviews',summary:'Dutch · Words · New + reviews',mixSelectionLabel:'New + reviews',mixAccessibleLabel:'1 new : 3 reviews',mixFilter:'both' as const,mixRatio:3,accessibleDescription:'Words · 1 new : 3 reviews'};
  setup({status:'ready',trainings:[training],mainId:training.id});
- expect(document.querySelectorAll('svg.lucide-scale')).toHaveLength(2);
+ expect(document.querySelectorAll('svg.lucide-scale')).toHaveLength(1);
  expect(document.querySelector('svg.lucide-scale')?.parentElement).toHaveTextContent('1 : 3');
- expect(screen.getByLabelText('Words · 1 new : 3 reviews')).toBeInTheDocument();
+ expect(screen.queryByLabelText('Words · 1 new : 3 reviews')).toBeNull();
 });
 
 test.each([['dictionary','Dictionary','book-open'],['collection','Collection','layers'],['shared','Shared','share-2']] as const)('shows %s icon beside the language',(sourceKind,sourceLabel,icon)=>{
  const training={...items[0],sourceKind,sourceLabel,summary:'Dutch · Words',accessibleSummary:`Dutch · ${sourceLabel} · Words`};
  setup({status:'ready',trainings:[training],mainId:training.id});
- expect(screen.getByRole('img',{name:sourceLabel}).querySelector(`svg.lucide-${icon}`)).not.toBeNull();
- expect(document.querySelectorAll(`svg.lucide-${icon}`)).toHaveLength(2);
+ expect(screen.queryByRole('img',{name:sourceLabel})).toBeNull();
+ expect(document.querySelectorAll(`svg.lucide-${icon}`)).toHaveLength(1);
  expect(screen.getByLabelText(`Dutch · ${sourceLabel} · Words`)).toBeInTheDocument();
 });
 
@@ -250,7 +302,8 @@ test('the compact list selects alternatives and keeps edit on the main training'
  expect(screen.queryByRole("button",{name:"Words"})).toBeNull();
  const featuredButton=screen.getByRole("button",{name:"Idioms"});
  expect(featuredButton).toHaveAccessibleDescription("Редакционная подборка · A2");
- expect(document.querySelector('img[src$="/sample.svg"]')).not.toBeNull();
+ expect(document.querySelector('img[src$="/sample.svg"]')).toBeNull();
+ expect(screen.getByRole("region",{name:"Другие тренировки"}).querySelector('svg.lucide-book-open')).not.toBeNull();
  expect(screen.getByRole("button",{name:"Custom"})).toHaveAccessibleDescription("Личная тренировка · Dutch");
  fireEvent.click(featuredButton);
  expect(onSelect).toHaveBeenCalledWith("b");
@@ -274,34 +327,50 @@ test.each([0,1])("the collection overview keeps both discovery actions with %i p
  expect(screen.queryByText("Другие тренировки")).toBeNull();
 });
 
-test('a renamed or customised plan on the same collection stays personal in the alternatives',async()=>{
+test('renaming or changing a saved Pick keeps its editorial source in the alternatives',async()=>{
  const {AccountTrainingOverview}=await import('@/components/training/pilot/AccountTrainingOverview');
  const {CollectionPreviewProvider}=await import('@/lib/collectionPreview');
  const {emptyTrainingSetups}=await import('@/lib/training/setups/model');
- const preview={title:'Op school',listId:'school',language:'nl' as const,level:'A2',count:12,slug:'school',version:'a'};
+ const preview={title:'Op school',listId:'school',language:'nl' as const,level:'A2',count:12,slug:'dilum-nl-knm-8',version:'a'};
  const active={...preview,title:'In de stad',listId:'city',slug:'city',version:'b',count:14};
  const recipe=editorialRecipe(preview);
+ const {parseTrainingSetupsDocument}=await import('@/lib/training/setups/model');
+ const dictionaryIds=['00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002'];
  const trainings=[
    {...editorialRecipe(active),id:'active'},
    {...recipe,id:'original'},
    {...recipe,id:'renamed',name:'Study plan'},
    {...recipe,id:'custom',draft:{...recipe.draft,sessionSize:10 as const}},
+   {...recipe,id:'personal',name:'Private',draft:{...recipe.draft,listValue:'user:school'}},
+   {...recipe,id:'mixed',name:'Mixed',draft:{...recipe.draft,materialMode:'selected-dictionaries' as const,
+     dictionaryIds}},
  ];
  const snapshot=emptyTrainingSetups();
- snapshot.document={...snapshot.document,trainings,mainTrainingId:'active'};
- render(<CollectionPreviewProvider value={[preview,active]}><AccountTrainingOverview selectedTrainingId="active" interfaceLanguage="ru" languageCode="nl"
-   languageOptions={[{value:'nl',label:'Dutch'}]} lists={[{value:'curated:school',label:'Op school'},{value:'curated:city',label:'In de stad'}]} dictionaries={[]}
+ snapshot.document=parseTrainingSetupsDocument(JSON.parse(JSON.stringify({...snapshot.document,trainings,mainTrainingId:'active'})))!;
+ const renderOverview=(resuming:boolean)=><CollectionPreviewProvider value={[preview,active]}>
+   <AccountTrainingOverview selectedTrainingId="active"
+   ownedSession={resuming?{id:"run",trainingId:"custom",completed:2,total:10,draft:snapshot.document.trainings.find(t=>t.id==="custom")!.draft}:undefined}
+   activeSessionLabel={resuming?"Morning practice":undefined} interfaceLanguage="ru" languageCode="nl"
+   languageOptions={[{value:'nl',label:'Dutch'}]} lists={[{value:'user:school',label:'Private'},{value:'curated:school',label:'Op school'},{value:'curated:city',label:'In de stad'}]} dictionaries={dictionaryIds.map(value=>({value,label:value}))}
    scenarios={[{value:'understanding',label:'Words',modes:['word-to-definition','definition-to-word']}]}
    snapshot={snapshot} accountStatus="ready" initialDraft={recipe.draft} pending={false} ready continueDisabled={false}
    materialUnavailable="Unavailable" partialMaterialNotice="Partial" setupUnavailable="Unavailable" translationUnavailable="Unavailable"
    translationLanguage="en" onSelect={vi.fn()} onCreate={vi.fn()} onDefaultLaunch={vi.fn()} onContinue={vi.fn()} onRetry={vi.fn()}/>
- </CollectionPreviewProvider>);
- expect(screen.getByRole('button',{name:'Study plan'})).toHaveAccessibleDescription(/Личная тренировка · Op school/);
- expect(screen.getByRole('button',{name:'Op school',description:/Личная тренировка/})).toBeEnabled();
- expect(screen.getByRole('button',{name:'Op school',description:/Редакционная подборка/})).toBeEnabled();
+ </CollectionPreviewProvider>;
+ const view=render(renderOverview(false));
+ expect(screen.getByRole('button',{name:'Study plan'})).toHaveAccessibleDescription(/Редакционная подборка/);
+ expect(screen.getAllByRole('button',{name:'Op school',description:/Редакционная подборка/})).toHaveLength(2);
+ for(const name of ['Private','Mixed']) {
+   const row=screen.getByRole('button',{name});
+   expect(row).toHaveAccessibleDescription(/Личная тренировка/);
+   expect(row.querySelector('img')).toBeNull();
+ }
  expect(document.querySelector(`[data-recipe="selected"] img[src$="${previewArtUrl(active)}"]`)).not.toBeNull();
- expect(document.querySelector(`img[src$="${previewArtUrl(preview)}"]`)).not.toBeNull();
- expect(document.querySelectorAll('img')).toHaveLength(2);
+ expect(document.querySelectorAll('svg.lucide-school[fill="none"]')).toHaveLength(3);
+ expect(document.querySelectorAll('img')).toHaveLength(1);
+ view.rerender(renderOverview(true));
+ expect(screen.getByRole('heading',{name:'Morning practice'})).toBeVisible();
+ expect(document.querySelector(`[data-resuming="true"] img[src$="${previewArtUrl(preview)}"]`)).not.toBeNull();
 });
 
 test('compact personal overview puts the word score after Start and leaves material recovery first',()=>{
@@ -316,8 +385,8 @@ test('compact personal overview puts the word score after Start and leaves mater
  const words=screen.getByRole("button",{name:"Мои слова"});
  expect(start.compareDocumentPosition(words)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
  expect(words.compareDocumentPosition(screen.getByRole("button",{name:"Подборки"}))&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
- expect(screen.getByText("Коллекция · На работе")).toBeVisible();
- expect(screen.getByText(/Слово → значение · До 20 карточек/)).toBeVisible();
+ expect(screen.queryByText("Коллекция · На работе")).toBeNull();
+ expect(screen.queryByText(/Слово → значение · До 20 карточек/)).toBeNull();
  expect(document.querySelector('svg.lucide-layers, svg.lucide-arrow-right')).toBeNull();
  fireEvent.click(words);expect(open).toHaveBeenCalledOnce();expect(onLaunch).not.toHaveBeenCalled();
  fireEvent.click(start);expect(onLaunch).toHaveBeenCalledWith("a");
@@ -326,47 +395,55 @@ test('compact personal overview puts the word score after Start and leaves mater
  expect(screen.getByText("Нет доступа")).toBeVisible();
 });
 
-test('personal variants retain their source and colour on the cover while small editorial images stay monochrome',()=>{
- const original={...items[0],name:"Nederlands",editorial:true,collection:{level:"A1",count:12,artUrl:"/sample.svg",started:3}};
+test('renamed variants show only name, progress and colour on the cover while saved Picks use the shared outline',()=>{
+ const original={...items[0],name:"Nederlands",editorial:true,collection:{slug:"dilum-nl-trein",level:"A1",count:12,artUrl:"/sample.svg",started:3}};
  const personal={...original,id:"copy",name:"По утрам",editorial:false,materialTitle:original.name};
  const other={...items[1],name:"Новая тема",materialTitle:"Материалы курса"};
  render(<TrainingOverview interfaceLanguage="ru" compactRows
   state={{status:"ready",mainId:personal.id,trainings:[original,personal,other]}}
   onLaunch={vi.fn()} onResume={vi.fn()} onEdit={vi.fn()} onCreate={vi.fn()} onRetry={vi.fn()}/>);
  const cover=screen.getByRole("region",{name:"Основная тренировка"});
- expect(within(cover).getByText("Личная тренировка · Nederlands")).toBeVisible();
- const tiny=screen.getByRole("region",{name:"Другие тренировки"}).querySelector('img');
- expect(tiny).not.toBeNull();
- expect(cover.querySelector("img")?.className).not.toBe(tiny?.className);
+ expect(within(cover).queryByText("Личная тренировка · Nederlands")).toBeNull();
+ expect(within(cover).getByText("Начато 3 из 12")).toBeVisible();
+ const list=screen.getByRole("region",{name:"Другие тренировки"});
+ expect(list.querySelector("img")).toBeNull();
+ expect(list.querySelector('svg[viewBox="0 0 32 32"][fill="none"]')).not.toBeNull();
+ expect(cover.querySelector('img[src$="/sample.svg"]')).not.toBeNull();
  expect(screen.getByRole("button",{name:"Новая тема"})).toHaveAccessibleDescription("Личная тренировка · Материалы курса");
  expect(screen.getByText("НТ")).toHaveAttribute("aria-hidden","true");
 });
 
-test('choosing a different saved training while paused leaves the current queue intact until an explicit start',()=>{
- vi.spyOn(HTMLDialogElement.prototype,"showModal").mockImplementation(function(this:HTMLDialogElement){this.open=true;});
- vi.spyOn(HTMLDialogElement.prototype,"close").mockImplementation(function(this:HTMLDialogElement){this.open=false;});
- try{
-  const onSelect=vi.fn(),onLaunch=vi.fn(),onResume=vi.fn(),onEdit=vi.fn();
-  render(<TrainingOverview interfaceLanguage="ru" compactRows
-    state={{status:"ready",mainId:"a",trainings:items,resume:{sessionId:"session-a",trainingId:"a",completed:3,total:10}}}
-    onSelect={onSelect} onLaunch={onLaunch} onResume={onResume} onEdit={onEdit} onCreate={vi.fn()} onRetry={vi.fn()}/>);
-  const other=screen.getByRole("button",{name:"Idioms"});
-  fireEvent.click(other);
-  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:"Изменить «Idioms»"}));
-  expect(onEdit).toHaveBeenCalledWith("b");
-  expect(screen.queryByRole("dialog")).toBeNull();
-  fireEvent.click(other);
-  const prompt=screen.getByRole("dialog",{name:"На паузе «Words»"});
-  expect(prompt).toHaveTextContent("Пройдено 3 карточки из 10");
-  fireEvent.click(within(prompt).getByRole("button",{name:"Отмена"}));
-  expect(onSelect).not.toHaveBeenCalled();expect(onLaunch).not.toHaveBeenCalled();expect(onResume).not.toHaveBeenCalled();
-  fireEvent.click(other);
-  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:"Продолжить тренировку"}));
-  expect(onResume).toHaveBeenCalledWith("session-a");expect(onLaunch).not.toHaveBeenCalled();
-  fireEvent.click(other);
-  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:"Начать «Idioms»"}));
-  expect(onSelect).not.toHaveBeenCalled();expect(onLaunch).toHaveBeenCalledWith("b");
- }finally{cleanup();vi.restoreAllMocks();}
+test("selecting a different row does not start, resume or ask for confirmation",()=>{
+ const onSelect=vi.fn(),onLaunch=vi.fn(),onResume=vi.fn(),onEdit=vi.fn();
+ render(<TrainingOverview interfaceLanguage="ru" compactRows
+   state={{status:"ready",mainId:"a",trainings:items,resume:{sessionId:"session-a",trainingId:"a",completed:3,total:10}}}
+   onSelect={onSelect} onLaunch={onLaunch} onResume={onResume} onEdit={onEdit} onCreate={vi.fn()} onRetry={vi.fn()}/>);
+ const other=screen.getByRole("button",{name:"Idioms"});
+ expect(other).not.toHaveAttribute("aria-haspopup");
+ fireEvent.click(other);
+ expect(onSelect).toHaveBeenCalledExactlyOnceWith("b");
+ expect(screen.queryByRole("dialog")).toBeNull();
+ expect(onLaunch).not.toHaveBeenCalled();
+ expect(onResume).not.toHaveBeenCalled();
+ expect(onEdit).not.toHaveBeenCalled();
+});
+
+test.each([false,true])("the selected Pick starts directly while the old session stays in the list, early review %s", early => {
+ const onLaunch=vi.fn(), onEarlyReview=vi.fn(), onResume=vi.fn();
+ render(<TrainingOverview interfaceLanguage="en" compactRows
+   state={{status:"ready",mainId:"b",preferSelected:true,trainings:items,
+     resume:{sessionId:"session-a",trainingId:"a",completed:3,total:10,training:items[0]},
+     availability:{trainingId:"b",status:"ready",dueToday:early?0:3,totalReviews:5,stillNew:0}}}
+   onLaunch={onLaunch} onEarlyReview={onEarlyReview} onResume={onResume} onEdit={vi.fn()} onCreate={vi.fn()} onRetry={vi.fn()}/>);
+ const hero=within(screen.getByRole("region",{name:"Main training"}));
+ expect(hero.getByRole("heading",{name:"Idioms"})).toBeVisible();
+ expect(hero.queryByText(/Words|Continue training/)).toBeNull();
+ expect(screen.getByRole("button",{name:"Words"})).toBeVisible();
+ fireEvent.click(hero.getByRole("button",{name:early?"Review ahead":"Start training"}));
+ expect(screen.queryByRole("dialog")).toBeNull();
+ expect(early?onEarlyReview:onLaunch).toHaveBeenCalledExactlyOnceWith("b");
+ expect(early?onLaunch:onEarlyReview).not.toHaveBeenCalled();
+ expect(onResume).not.toHaveBeenCalled();
 });
 
 test('a personal plan with no matching cards offers the library and editor without inferring an empty collection',()=>{
@@ -399,7 +476,7 @@ test('the account overview resolves real list and dictionary labels and ignores 
    materialUnavailable="Нет доступа" partialMaterialNotice="Partial" setupUnavailable="Unavailable" translationUnavailable="Unavailable"
    translationLanguage="en" onSelect={vi.fn()} onCreate={vi.fn()} onDefaultLaunch={vi.fn()} onContinue={vi.fn()} onRetry={vi.fn()}/>
  </CollectionPreviewProvider>);
- expect(screen.getByText('Коллекция · Уроки')).toBeVisible();
+ expect(screen.queryByText('Коллекция · Уроки')).toBeNull();
  expect(screen.getByRole('button',{name:'Повторение'})).toHaveAccessibleDescription('Общая коллекция · Из класса');
  expect(screen.getByRole('button',{name:'Словари курса'})).toHaveAccessibleDescription('Личная тренировка · One, Two');
  expect(screen.getByRole('button',{name:'Example'})).toHaveAccessibleDescription(/Нет доступа/);
@@ -483,12 +560,36 @@ test.each([15, 16, 20])('a resumed %i-card run shows one thread and an estimate 
       resume:{sessionId:'run',trainingId:item.id,completed:total-8,total,pace:20000} }} />);
   const hero = within(screen.getByRole('region',{name:'Current training'}));
   expect(hero.getByText('8 cards left')).toBeVisible();
-  expect(hero.getByText('about 3 min')).toBeVisible();
+  expect(hero.getByText('~3 min')).toBeVisible();
   const thread=hero.getByRole('progressbar');
   expect(thread.querySelectorAll('[data-completed]')).toHaveLength(total===15 ? 15 : 0);
   expect(thread).toHaveAttribute('aria-valuenow',String(total-8));
   expect(hero.queryByText(/Meanings started|Personal training|Word ↔ meaning/)).toBeNull();
-  fireEvent.click(hero.getByRole('button',{name:/22 meanings/}));
+  fireEvent.click(hero.getByRole('button',{name:'Started 2 of 22'}));
   expect(open).toHaveBeenCalledWith('picks-list');
   expect(resume).not.toHaveBeenCalled();
+});
+
+test('resumed coverage follows the accepted recipe even if the preset ID is unchanged',()=>{
+ const resume={sessionId:"run",trainingId:"a",completed:2,total:5};
+ const translation={...items[0],name:"Translation",draftKey:"accepted",family:"word-in-context" as const};
+ const props={onResume:vi.fn(),onLaunch:vi.fn(),onRetry:vi.fn(),onCreate:vi.fn(),onEdit:vi.fn()};
+ const state={status:"ready" as const,mainId:"a",resume:{...resume,training:translation},
+  availability:{trainingId:"a",status:"ready" as const,dueToday:1,totalReviews:1,stillNew:18,totalMeanings:19,totalCards:19}};
+ const view=render(<TrainingOverview {...props} state={{...state,trainings:[{...translation,draftKey:"edited"}]}}/>);
+ expect(screen.queryByText("Started 1 of 19")).toBeNull();
+ expect(screen.getByText("3 cards left")).toBeVisible();
+ view.rerender(<TrainingOverview {...props} state={{...state,trainings:[translation]}}/>);
+ expect(screen.getByText("Started 1 of 19")).toBeVisible();
+ expect(screen.getByText("3 cards left")).toBeVisible();
+});
+
+test('coverage failure can be retried independently and never substitutes eligible reviews',()=>{
+ const retry=vi.fn();
+ const training={...items[0],cardFilter:"both" as const,coverage:{status:"error" as const,retry}};
+ setup({status:'ready',trainings:[training],mainId:'a',availability:{trainingId:'a',status:'ready',dueToday:1,totalReviews:1,stillNew:18,totalMeanings:19,totalCards:19}});
+ expect(screen.queryByText(/Started/)).toBeNull();
+ fireEvent.click(screen.getByRole("button",{name:/Could not refresh progress.*Try again/}));
+ expect(retry).toHaveBeenCalledOnce();
+ expect(screen.getByText("19 cards")).toBeVisible();
 });

@@ -55,12 +55,19 @@ describe("game preview progress", () => {
     expect(recordAnswer(progress, item, status, true, laterDay)).toBe(progress);
   });
 
+  test("new rounds use the shared default or explicit length and stop at the available questions", () => {
+    const ids = Array.from({length: 17}, (_, i) => String(i));
+    expect(nextRound(freshProgress(), ids)).toEqual(ids.slice(0, 15));
+    expect(nextRound(freshProgress(), ids, 10)).toEqual(ids.slice(0, 10));
+    expect(nextRound(freshProgress(), ids.slice(0, 3), 15)).toEqual(ids.slice(0, 3));
+  });
+
   test("new items come first, then ordered replay cycles with a short tail", () => {
     const ids = ["a", "b", "c", "d", "e", "f", "g", "a"];
     let progress = freshProgress();
     for (let pass = 0; pass < 3; pass++) {
       for (const expected of [ids.slice(0, 5), ["f", "g"]]) {
-        expect(nextRound(progress, ids)).toEqual(expected);
+        expect(nextRound(progress, ids, 5)).toEqual(expected);
         for (const id of expected) {
           progress = recordAnswer(progress, { id, key: id }, "yes", false, firstDay);
         }

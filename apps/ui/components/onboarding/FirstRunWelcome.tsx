@@ -1,5 +1,6 @@
 "use client";
 
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import React, { useId } from "react";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
@@ -37,7 +38,7 @@ export function FirstRunWelcome({ language, material, onContinue, onManageLangua
       <div className={styles.content}>
         <header className={styles.header}>
           <h2 id={title}>{copy.welcomeTitle}</h2>
-          <p id={description} aria-live="polite">{material === "loading" ? messages.materialPreferences.loading :
+          <p id={description} aria-live="polite">{material === "loading" ? <ReadPlaceholder label={messages.materialPreferences.loading} multiline/> :
             material === "error" ? messages.materialPreferences.loadError :
             material === "empty" ? copy.noStarterBody : copy.welcomeBody}</p>
         </header>

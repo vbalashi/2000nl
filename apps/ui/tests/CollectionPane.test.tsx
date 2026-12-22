@@ -2,6 +2,7 @@ import { within, act, fireEvent, render, screen, waitFor } from "@testing-librar
 import { afterEach, expect, test, vi } from "vitest";
 import { EditorialCatalog } from "@/components/library/catalog/EditorialCatalog";
 import { catalogCopy } from "@/components/library/catalog/copy";
+import { localizedField } from "@/lib/i18n/catalog";
 import { getUiMessages } from "@/lib/uiMessages";
 import { CollectionPreviewProvider } from "@/lib/collectionPreview";
 import { fetchPlatformV2LibraryGroupPage, type PlatformV2LibraryGroupPage } from "@/lib/platform/platformV2LibraryClient";
@@ -23,7 +24,7 @@ function page(word: string, nextGroupCursor: string | null = null): PlatformV2Li
     librarySearch:{totalGroups:2, matchingEntryIds:["entry-bank-finance"]},
   };
 }
-function setup(locale: "ru" | "en" = "en") {
+function setup(locale: "ru" | "en" | "nl" = "en") {
   let resize: (width: number) => void = () => {};
   vi.stubGlobal("ResizeObserver", class {
     constructor(callback: (entries: unknown[]) => void) {
@@ -85,7 +86,7 @@ test("late rows cannot overwrite the next selection, a failed request can retry,
   expect(open).not.toHaveBeenCalled();
   resize(390);
   expect(screen.getByText("current")).toBeVisible();
-  fireEvent.click(screen.getByRole("button",{name:"Back"}));
+  fireEvent.click(screen.getByRole("button",{name:"Back · "+catalogCopy("en").tab}));
   const opener = screen.getByRole("button",{name:/Two/});
   fireEvent.click(opener);
   expect(open).not.toHaveBeenCalled();
@@ -94,11 +95,33 @@ test("late rows cannot overwrite the next selection, a failed request can retry,
 });
 
 
-test("the cover uses the existing practice action without opening Words", () => {
-  const {open, practice} = setup("ru");
-  const cover = screen.getByRole("region", {name:"One"});
-  expect(practice).not.toHaveBeenCalled();
-  fireEvent.click(within(cover).getByRole("button", {name:/One/}));
+test.each(["en","ru","nl"] as const)("the %s cover exposes a single labeled training action at both widths while words load", locale => {
+  const {open, practice, resize} = setup(locale);
+  const label = localizedField("libraryWordSelection", "train")[locale];
+  const train = () => within(screen.getByRole("region", {name:"One"}))
+    .getByRole("button", {name:label + " One"});
+  expect(train()).toHaveTextContent(label);
+  expect(train().querySelector(".lucide-play")).toBeInTheDocument();
+  fireEvent.click(train());
   expect(practice).toHaveBeenCalledWith(preview);
+  resize(380);
+  fireEvent.click(screen.getByRole("button",{name:/One$/, description:/A1/}));
+  expect(train()).toBeVisible();
+  fireEvent.click(train());
+  expect(practice).toHaveBeenCalledTimes(2);
   expect(open).not.toHaveBeenCalled();
+});
+
+test("an explicit return finds a Pick in a collapsed group even when a different search is active", () => {
+  const groups = [lists[0], {...lists[1],description:"A2 · Wonen en huishouden"}];
+  const view = (pickRequest?: {pickId:string}) => <EditorialCatalog lists={groups} language="nl" locale="en"
+    previewUserId="owner" onOpen={vi.fn()} pickRequest={pickRequest} />;
+  const {rerender} = render(view());
+  fireEvent.change(screen.getByRole("searchbox"), {target:{value:"A1"}});
+  expect(screen.queryByRole("button",{name:/Two/})).toBeNull();
+  rerender(view({pickId:"Two"}));
+  expect(screen.getByRole("region",{name:"Two"})).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"Back · "+catalogCopy("en").tab}));
+  expect(screen.getByRole("button",{name:/Two/})).toBeVisible();
+  expect(screen.getByRole("searchbox")).toHaveValue("");
 });

@@ -1,6 +1,7 @@
 "use client";
 
 // Normal Library search categories; scope and authoritative article metadata stay shared.
+import { ReadPlaceholder, PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import {formatLibraryCounts} from "@/lib/platform/libraryCountLabel";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -211,11 +212,11 @@ export function LibraryCategoryResults({ emptyResult, hasMatchingDraft = false, 
     ? formatUiCount(locale,current.page.wordGroupCount,getUiMessages(locale).librarySearch,"articleCount") : countLabel;
   return <div className={styles.results}>
     {tabsHost ? createPortal(tabs, tabsHost) : tabs}
-    {countHost && createPortal(<span className={styles.count} role="status" data-count-detail={!enabled || loading || failed ? "" : countLabel}>{!enabled || failed ? "" : showLoading ? <DelayedReadNotice>{copy.busy}</DelayedReadNotice> : compactCount}</span>, countHost)}
+    {countHost && createPortal(<span className={styles.count} role="status" data-count-detail={!enabled || loading || failed ? "" : countLabel}>{!enabled || failed || showLoading ? "" : compactCount}</span>, countHost)}
     <div id="library-search-results" aria-busy={loading && !failed} aria-label={copy.labels[active]}>
       {!enabled ? null : !query.trim() ? <p className={styles.empty}>{copy.prompt}</p> : <>
         {failed && <p role="alert" className={styles.empty}>{isAccessError(current?.error) ? getUiMessages(locale).library.materialUnavailable : copy.error} <button type="button" onClick={() => current?.error ? setRevision(value => value + 1) : setHydrationRevision(value => value + 1)}>{copy.retry}</button></p>}
-        {showLoading && !failed && <DelayedReadNotice><p role="status" className={styles.empty}>{copy.busy}</p></DelayedReadNotice>}
+        {showLoading && !failed && <DelayedReadNotice><ReadPlaceholder label={copy.busy} multiline/></DelayedReadNotice>}
         {isWords ? wordState?.results.length ? <LibraryHeadwordGroupResultsList pinnedEntryIds={pinnedEntryIds} results={wordState.results} appearance={appearance} interfaceLanguage={locale} selectedHeadwordGroupId={selectedGroupId} bulkSelected={active==='headwords'?bulkSelected:undefined} bulkAll={bulkAll} bulkExcludedCount={bulkExcludedCount} onBulkSelect={active==='headwords'?onBulkSelect:undefined} onSelect={result => {
           if (onSelectGroup) onSelectGroup(result);
           else onSelect({ entry: { id: result.selectedEntryId, headword: result.headword, languageCode } });
@@ -228,7 +229,7 @@ export function LibraryCategoryResults({ emptyResult, hasMatchingDraft = false, 
         {moreAvailable && <div className={styles.more}>
           {current?.moreError && <p role="alert">{copy.moreError}</p>}
           <button type="button" className={workspace.button} disabled={moreLoading} onClick={() => setMoreRequest({scopeKey,category:active,page:current!.page!})}>
-            {moreLoading ? copy.loadingMore : current?.moreError ? copy.retry : formatUiMessage(copy.more,{count:isWords ? WORD_SEARCH_PAGE_SIZE : CONTEXT_SEARCH_PAGE_SIZE})}
+            <PendingLabel pending={moreLoading}>{current?.moreError ? copy.retry : formatUiMessage(copy.more,{count:isWords ? WORD_SEARCH_PAGE_SIZE : CONTEXT_SEARCH_PAGE_SIZE})}</PendingLabel>
           </button>
         </div>}
         {(current?.page?.unavailableEntryCount ?? 0)>0 && <p className={styles.empty} role="status">{getUiMessages(locale).library.unavailableCollectionSource}</p>}

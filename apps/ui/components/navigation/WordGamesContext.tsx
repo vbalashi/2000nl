@@ -1,14 +1,20 @@
 "use client";
 
 import React from "react";
+import type { GameSelection } from "@/components/training/wordlist/libraryGameSelection";
 
 export type WordGamesSource =
   | { kind: "collection"; id: string; name: string }
-  | { kind: "selection"; articleIds: string[]; words: string[] };
+  | { kind: "scope"; selection: GameSelection; total: number }
+  | { kind: "topic"; name: string; ids: string[] };
 
 export type RoundExitGuard = (leave: () => void) => void;
 
+export type GameSection = "stories" | "sets";
+
 export type WordGamesAccess = {
+  section?: GameSection;
+  navigateSection?: (section: GameSection | null) => void;
   onOpen: (source?: WordGamesSource) => void;
   active: boolean;
   guardRoundExit?: (guard: RoundExitGuard) => () => void;

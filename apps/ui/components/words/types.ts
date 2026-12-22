@@ -3,7 +3,7 @@ export type WordPoint = { id: string; direct: DirectionState; reverse: Direction
 export type WordEntry = WordPoint & {
   word: string;
   definition: string;
-  topics: Pick<WordTopic, "id" | "title" | "thumbnail">[];
+  topics: Pick<WordTopic, "id" | "title" | "thumbnail" | "slug">[];
   collections?: string[];
   hasIllustration?: boolean;
   illustration?: string;
@@ -21,7 +21,7 @@ export type WordHistory = {
 };
 export type WordGoal = { key: string; label: string; section: string; known: number; total: number };
 export type WordLevel = { key: string; label: string; known: number; total: number; topicIds: string[] };
-export type WordTopic = { id: string; title: string; subtitle?: string; thumbnail?: string; personal: boolean; known: number; total: number };
+export type WordTopic = { id: string; title: string; subtitle?: string; slug?: string; thumbnail?: string; personal: boolean; known: number; total: number };
 export type WordSummary = { goal: WordGoal; version: string };
 export type WordPage = WordSummary & {
   goals: WordGoal[];
@@ -43,7 +43,8 @@ export type WordMapProps = {
   onTopic: (id: string | null) => void;
   onLaunch: () => void;
   onFindWords?: () => void;
-  paused?: { sessionId?: string; name: string; completed: number; total: number | null; canContinue?: boolean; retryCard?: () => Promise<unknown> | void };
+  onOpenTopicLibrary?: () => void;
+  topicGames?: React.ReactNode;
   loading?: boolean;
   launching?: boolean;
   launchError?: string;

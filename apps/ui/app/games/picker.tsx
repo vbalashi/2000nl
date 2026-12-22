@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitingStars } from "@/components/words/WaitingStars";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronRight, Folder } from "lucide-react";
 import { LibraryResultList, LibraryResultRow } from "@/components/practice/library/LibraryResultList";
@@ -13,6 +14,7 @@ import ru from "./picker.ru.json";
 import s from "./picker.module.css";
 
 export type GameLibrary = {
+  scope?: import("@/components/training/wordlist/libraryGameSelection").GameScope;
   words: readonly {
     id: string;
     word: string;
@@ -97,7 +99,7 @@ export function MaterialPicker({ library, loading, material, position, onChange,
 
   if (loading || empty) return (
     <div className={s.empty}>
-      <p role="status">{loading ? t.libraryLoading : !library ? t.libraryUnavailable : words ? t.wordsEmpty : t.collectionsEmpty}</p>
+      <p role="status" aria-label={loading ? t.libraryLoading : undefined}>{loading ? <WaitingStars /> : !library ? t.libraryUnavailable : words ? t.wordsEmpty : t.collectionsEmpty}</p>
       {!loading && onOpenLibrary && <button className={s.link} type="button" onClick={onOpenLibrary}>{copy.open}</button>}
     </div>
   );

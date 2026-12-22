@@ -18,3 +18,7 @@
 @media(prefers-reduced-motion:reduce) { .shimmer {animation:none} }
 
 .inline { display:inline-flex; width:5em; margin:0 .3em; vertical-align:middle; padding:0; }
+
+@media (forced-colors:active) {
+  .shimmer { animation:none; background:none; outline:1px solid CanvasText; outline-offset:-1px; }
+}

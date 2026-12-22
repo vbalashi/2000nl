@@ -1,5 +1,6 @@
 "use client";
 
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import React, { useEffect, useState } from "react";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
@@ -33,7 +34,7 @@ export function SupportFeedbackHistory({ language, userId }: { language: Onboard
     return () => controller.abort();
   }, [attempt, page, userId]);
 
-  if (!current) return <p role="status">{copy.historyLoading}</p>;
+  if (!current) return <ReadPlaceholder label={copy.historyLoading} multiline/>;
   if (!current.data) return <>
     <p role="alert">{copy.historyFailed}</p>
     <ActionButton onClick={() => setAttempt(value => value + 1)}>{copy.historyRetry}</ActionButton>

@@ -142,7 +142,7 @@ export function TrainingSentenceSession(props: Props) {
       {candidate && !loading && currentCard.failed ? <TrainingSessionState failure title={t.failed}
         action={{ label: t.retry, onClick: currentCard.retry }} /> : null}
       <TrainingCardLoadingState key={identity} loading={waitingForCard} title={t.loading} />
-      {!loading && translationPending ? <TrainingSessionState title={translationPendingCopy[interfaceLanguage]} action={{label:t.retry,onClick:()=>void runtime.retry()}} secondaryAction={{label:getUiMessages(interfaceLanguage).trainingSession.back,onClick:onExit}} /> : null}
+      {!loading && translationPending ? <TrainingSessionState translationPending title={translationPendingCopy[interfaceLanguage]} action={{label:t.retry,onClick:()=>void runtime.retry()}} secondaryAction={{label:getUiMessages(interfaceLanguage).trainingSession.back,onClick:onExit}} /> : null}
       {preparationFailed ? <TrainingSessionState failure title={t.failed} announcement="alert"
         action={{label:t.retry,onClick:()=>void runtime.retry(true)}} /> : null}
       {!loading && terminal ? terminal === "complete" ? <TrainingCompletion sessionSize={props.sessionSize} ownerId={userId} sessionId={session.sessionId} interfaceLanguage={interfaceLanguage} completedCount={completed} onExit={onExit} onRestart={props.onRestart} onEdit={props.onEdit} pending={props.pending} startFailed={props.startFailed} /> : <TrainingSessionState title={t.empty} action={{label:getUiMessages(interfaceLanguage).trainingSession.back,onClick:onExit}} /> : null}

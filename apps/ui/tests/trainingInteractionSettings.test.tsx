@@ -96,3 +96,28 @@ test('retired question setting has no toggle or preview',()=>{
  expect(screen.queryByTestId('training-question-reminder')).toBeNull();
  expect(save).not.toHaveBeenCalled();
 });
+
+test("session length uses fifteen by default and offers both shorter and longer rounds", () => {
+ render(<TrainingInteractionSettings language="en"/>);
+ expect(screen.getByRole("button",{name:"15"})).toHaveAttribute("aria-pressed","true");
+ fireEvent.click(screen.getByRole("button",{name:"15"}));
+ expect(save).not.toHaveBeenCalled();
+ for (const size of [5,10,20,25]) {
+  fireEvent.click(screen.getByRole("button",{name:String(size)}));
+  expect(save).toHaveBeenLastCalledWith({...defaultTrainingInteractions,defaultSessionSize:size});
+ }
+});
+
+test("the session length group has one selected value and explains both activities", () => {
+  render(<TrainingInteractionSettings language="en"/>);
+  const group = screen.getByRole("group",{name:"Default session length"});
+  expect([...group.querySelectorAll("button")].map(button => button.textContent)).toEqual(["5","10","15","20","25"]);
+  expect(group.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
+  const trigger = screen.getByRole("button",{name:"? Default session length"});
+  fireEvent.click(trigger);
+  expect(trigger).toHaveAttribute("aria-expanded","true");
+  const help = document.getElementById(trigger.getAttribute("aria-controls")!)!;
+  expect(help).toHaveTextContent(/cards.*questions/i);
+  fireEvent.keyDown(trigger,{key:"Escape"});
+  expect(trigger).toHaveAttribute("aria-expanded","false");
+});

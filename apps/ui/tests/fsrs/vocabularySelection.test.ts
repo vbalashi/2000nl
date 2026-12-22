@@ -63,6 +63,27 @@ describe.skipIf(!url)("real vocabulary selection",()=>{
   expect(plan.plannedTotal).toBe(0);
   expect((await c.query("select count(*)::int n from user_card_status where user_id=$1",[user])).rows[0].n).toBe(before);
  }));
+ test("checked articles and exclusions intersect with the Library filter in counts and the actual queue",()=>withTransaction(pool,async c=>{
+  const {user,entries,filter}=await fixture(c);
+  // Make both sibling meanings due, so the new-card sibling spacing rule does not hide one.
+  await c.query(`insert into user_card_status(user_id,entry_id,card_type_id,fsrs_enabled,in_learning,fsrs_reps,last_reviewed_at,next_review_at)
+    select $1,unnest($2::uuid[]),'word-to-definition',true,true,2,now()-interval '2 days',now()-interval '1 day'`,
+    [user,Object.values(entries).flat()]);
+  const noun=entries["vocabfiets:zn"][0];
+  const group=(await c.query("select private.training_headword_group_v1($1) id",[noun])).rows[0].id;
+  expect(group).toBeTruthy();
+  const recipe=(all:boolean,groups:string[],query="")=>({
+   ...filter, partOfSpeech:["zn"], librarySelection:{query,languageCode:"nl",category:"headwords",articles:{all,groups}},
+  });
+  const count=async(scope:unknown)=>(await c.query("select read_training_recipe_availability_v1($1,ARRAY['word-to-definition'],null,'curated',$2,'meaning') r",[user,scope])).rows[0].r.totalMeanings;
+  expect(await count(recipe(false,[group]))).toBe(2);
+  expect(await count(recipe(true,[group]))).toBe(0);
+  expect(await count(recipe(false,[randomUUID()]))).toBe(0);
+  expect(await count(recipe(false,[group],"vocabuitdrukking"))).toBe(0);
+  const plan=(await c.query("select start_training_session($1,ARRAY['word-to-definition'],null,'curated','review',$2,'15',$3,2) r",[user,recipe(false,[group]),randomUUID()])).rows[0].r;
+  const members=(await c.query("select entry_id from training_session_members where session_id=$1",[plan.sessionId])).rows;
+  expect(new Set(members.map(m=>m.entry_id))).toEqual(new Set(entries["vocabfiets:zn"].slice(0,2)));
+ }));
  test("Library query/label criteria apply beyond the first page and remain source scoped",()=>withTransaction(pool,async c=>{
   const {user,dictionary,entries,filter}=await fixture(c);
   const scope={...filter,librarySelection:{query:'vocabfiets',category:'headwords'}};

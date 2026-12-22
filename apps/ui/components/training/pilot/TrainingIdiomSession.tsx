@@ -15,7 +15,7 @@ import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import type {
   PlatformIdiomExerciseSessionV2,
 } from "../../../../../packages/shared/types/platformV2";
-import type { IdiomExerciseContent } from "@/lib/training/idiomExerciseContent";
+import { idiomText, type IdiomExerciseContent } from "@/lib/training/idiomExerciseContent";
 
 import { TrainingCompletion, type TrainingCompletionActions } from "../v2/TrainingCompletion";
 import { TrainingCardLoadingState, TrainingSessionState } from "../v2/TrainingSessionState";
@@ -109,8 +109,8 @@ export function TrainingIdiomSession({
     userId, group: content.group, entry: content.entry, sessionId: session.sessionId,
     presentationIdentity: JSON.stringify([session.sessionId, session.runGeneration, candidate.targetId, candidate.direction]),
     pendingMeaning: !currentCard.ready,
-    exercise: candidate.direction === "direct" ? {prompt:content.expression.text,answer:content.explanation.text}
-      : {prompt:content.explanation.text,answer:content.expression.text}, cardSide: revealed ? "back" : "front", currentCard: currentCard.context } : null, onCurrentCardContextChange);
+    exercise: candidate.direction === "direct" ? {prompt:idiomText(content),answer:content.explanation.text}
+      : {prompt:content.explanation.text,answer:idiomText(content)}, cardSide: revealed ? "back" : "front", currentCard: currentCard.context } : null, onCurrentCardContextChange);
   React.useLayoutEffect(()=>{currentReadRef.current = currentCard.context && candidate ? {targetId:candidate.targetId,context:currentCard.context} : null;},[candidate,currentCard.context]);
   const additionalTranslationLanguage = useAdditionalTranslationLanguage();
   useLatchedTranslationBuffer({ ownerId: userId, sessionId: session.sessionId, generation: session.runGeneration, currentEntryId: candidate?.entryId, currentOrdinal: session.members.find(member => member.targetId === candidate?.targetId)?.ordinal, targetLanguageCode: translationTargetLanguageCode, additionalTargetLanguageCode: additionalTranslationLanguage, members: session.members });
@@ -173,7 +173,7 @@ export function TrainingIdiomSession({
         action={{label:t.retry,onClick:()=>void runtime.retry()}} /> : null}
       {!loading && terminal ? <TrainingCompletion sessionSize={sessionSize} empty={terminal==="empty"} emptyDetail={cardFilter==="review" && session.plannedTotal===0?localizedField("idiomSession", "noDue")[interfaceLanguage]:undefined} ownerId={userId} sessionId={session.sessionId} interfaceLanguage={interfaceLanguage} completedCount={completedCount} onExit={onExit} onRestart={onRestart} onEdit={onEdit} pending={pending} startFailed={startFailed} /> : null}
       {!loading && !terminal && currentCard.displayReady && candidate && content ? (
-        choiceOpen ? <TrainingExerciseKnownChoice key={choiceIdentity!} targetId={candidate.targetId} entryId={candidate.entryId} sessionId={session.sessionId} family="idiom" direction={candidate.direction} prompt={content.expression.text} answer={content.explanation.text} language={interfaceLanguage} contentLanguage={contentLanguageCode} originSide={revealed?"answer":"face"} disabled={interactionDisabled||submitting} onBack={()=>setChoiceIdentity(null)} onStarting={runtime.prepareExternalAcceptance} onAccepted={runtime.acceptAndAdvance} onSuperseded={runtime.replaceSession}/> : <TrainingIdiomCard
+        choiceOpen ? <TrainingExerciseKnownChoice key={choiceIdentity!} targetId={candidate.targetId} entryId={candidate.entryId} sessionId={session.sessionId} family="idiom" direction={candidate.direction} prompt={idiomText(content)} answer={content.explanation.text} language={interfaceLanguage} contentLanguage={contentLanguageCode} originSide={revealed?"answer":"face"} disabled={interactionDisabled||submitting} onBack={()=>setChoiceIdentity(null)} onStarting={runtime.prepareExternalAcceptance} onAccepted={runtime.acceptAndAdvance} onSuperseded={runtime.replaceSession}/> : <TrainingIdiomCard
           presentationActive={presentationActive}
           currentCard={currentCard.context}
           key={`${session.sessionId}:${candidate.targetKey}:${translationTargetLanguageCode ?? "off"}`}

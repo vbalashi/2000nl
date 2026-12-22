@@ -2,11 +2,13 @@
 
 import React, { useId, useState } from "react";
 import { ChevronDown, RotateCcw } from "lucide-react";
+import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import { SegmentedControl } from "@/components/practice/ui/SegmentedControl";
 import launch from "@/components/practice/ui/launchAction.module.css";
 import type strings from "./en.json";
 import { questionText, type Item, type Language } from "./model";
 import type { Progress } from "./progress";
+import { dutchPhrases } from "./dutchPhrases";
 import { instruction, solution, sourcePhrase } from "./question";
 import en from "./session.en.json";
 import ru from "./session.ru.json";
@@ -14,7 +16,6 @@ import s from "./games.module.css";
 
 type Entry = Progress["difficult"][string];
 type Filter = "all" | Entry["status"];
-export const reviewLimit = 5;
 
 function ReviewQuestion({ item, status, language, text: t }: {
   item: Item;
@@ -48,12 +49,13 @@ function ReviewQuestion({ item, status, language, text: t }: {
       <p className={s.reviewPrompt} id={phraseId} lang="nl" aria-live="polite">
         {before}<strong>{shown ? solution(item, "", before, after) : "…"}</strong>{after}
       </p>
-      {shown && <p className={s.explanation}>{item.explain}</p>}
+      {shown && <p className={s.explanation}>{dutchPhrases(item.explain, item.nlPhrases)}</p>}
     </li>
   );
 }
 
-export function ReviewList({ entries, items, language, text: t, onReview }: {
+export function ReviewList({ entries, items, language, text: t, onReview, limit = defaultSessionLength }: {
+  limit?: number;
   entries: Entry[];
   items: Record<string, Item>;
   language: Language;
@@ -84,7 +86,7 @@ export function ReviewList({ entries, items, language, text: t, onReview }: {
       <p className={s.note}>{t.hardNote}</p>
       <button type="button" className={launch.secondary} onClick={() => onReview(visible)}>
         <RotateCcw size={16} aria-hidden="true" />
-        {t.repair} · {Math.min(visible.length, reviewLimit)}
+        {t.repair} · {Math.min(visible.length, limit)}
       </button>
     </>
   );

@@ -510,9 +510,36 @@ test.each(["audio", "translation"] as const)("failed %s stays inside the shared 
   fireEvent.click(await screen.findByRole("button", { name: "Show answer" }));
   fireEvent.click(screen.getByRole("button", { name: t(action === "audio" ? "senseCard.audio.play" : "senseCard.translation.request") }));
   const alert = await screen.findByRole("alert");
-  expect(alert.parentElement).toBe(screen.getByTestId("training-exercise-card"));
-  expect(alert).toHaveClass("shrink-0");
+  if (action === "audio") {
+    expect(alert.parentElement).toBe(screen.getByTestId("training-exercise-card"));
+    expect(alert).toHaveClass("shrink-0");
+  } else {
+    expect(alert.closest("[data-translation-language]")).toHaveAttribute("data-translation-language","ru");
+    expect(alert.querySelector("button")).toBeEnabled();
+  }
   expect(screen.getByRole("button", { name: "Good" })).toBeEnabled();
+});
+
+test.each(["direct","reverse"] as const)("standalone %s loads translations inside the answer without a notice", async direction => {
+  const definition = {...content.expression,kind:"definition",text:"Iets niet meer willen."};
+  const example = {...definition,contentNodeId:"example",kind:"example",text:"Nu ben ik er klaar mee."};
+  vi.mocked(fetchNextPlatformV2IdiomTrainingSessionExercise).mockResolvedValue({...candidate,direction});
+  vi.mocked(loadIdiomExerciseContent).mockResolvedValue({state:"ready",content:{
+    ...content,standalone:true,expression:definition,explanation:definition,examples:[example],
+    entry:{...content.entry,contentNodes:[definition,example]},
+  }} as never);
+  const {container} = render(<TrainingIdiomSession userId="user-1" session={{...session,direction}}
+    contentLanguageCode="nl" translationTargetLanguageCode="ru" interfaceLanguage="en" onExit={vi.fn()}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Show answer"}));
+  expect(requestPlatformV2Translation).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:t("senseCard.translation.request")}));
+  await waitFor(()=>expect(container.querySelectorAll("[data-translation-loading]")).toHaveLength(3));
+  expect(container).not.toHaveTextContent("Translation is being prepared");
+  expect(screen.getByTestId("training-answer-scroll").querySelectorAll("[data-translation-loading]")).toHaveLength(3);
+  expect(screen.getByRole("button",{name:"Good"})).toBeEnabled();
+  fireEvent.click(screen.getByRole("button",{name:t("senseCard.translation.request")}));
+  for (const field of container.querySelectorAll("[data-translation-loading]")) expect(field.closest('[aria-hidden="true"] > div')).not.toBeNull();
+  expect(requestPlatformV2Translation).toHaveBeenCalledOnce();
 });
 
 test("authoritative counters refresh after a grade while the session uses approved chrome", async () => {
@@ -593,7 +620,7 @@ test('empty idiom plan uses shared terminal actions without suggesting another e
  render(<TrainingIdiomSession userId="user-1" session={{...session,requestedTotal:5,plannedNew:0,plannedReview:0,plannedTotal:0}} contentLanguageCode="nl" translationTargetLanguageCode={null} interfaceLanguage="en" onExit={home} onEdit={edit} onRestart={restart}/>);
  expect(await screen.findByText('No cards available for this training right now')).toBeVisible();
  expect(screen.getByTestId('training-completion')).toBeInTheDocument();
- expect(screen.queryByText('Session complete')).toBeNull();expect(screen.queryByRole('button',{name:'Another 10 cards'})).toBeNull();
+ expect(screen.queryByText('Session complete')).toBeNull();expect(screen.queryByRole('button',{name:'Another 15 cards'})).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:'Modify training'}));fireEvent.click(screen.getByRole('button',{name:'Back to home'}));expect(edit).toHaveBeenCalledOnce();expect(home).toHaveBeenCalledOnce();expect(restart).not.toHaveBeenCalled();
 });
 test('partially consumed idiom plan exhausted by unavailable remaining members shows honest completion count',async()=>{
@@ -607,7 +634,7 @@ test('review-only three completed then zero plan explains due availability witho
  const {rerender}=render(view('review-three',3,3));expect(await screen.findByText('3 cards')).toBeVisible();
  vi.mocked(fetchNextPlatformV2IdiomTrainingSessionExercise).mockResolvedValue({status:'exhausted',completedActions:0,requestedTotal:5} as never);
  rerender(view('review-zero',0,0));expect(await screen.findByText('No idioms are due now. Include new cards in training settings to start learning more.')).toBeVisible();
- expect(screen.queryByRole('button',{name:'Another 10 cards'})).toBeNull();expect(screen.queryByText('0 cards')).toBeNull();expect(performPlatformV2IdiomExerciseAction).not.toHaveBeenCalled();
+ expect(screen.queryByRole('button',{name:'Another 15 cards'})).toBeNull();expect(screen.queryByText('0 cards')).toBeNull();expect(performPlatformV2IdiomExerciseAction).not.toHaveBeenCalled();
 });
 
 test('unavailable planned review members use generic empty copy rather than falsely asserting no idioms due',async()=>{

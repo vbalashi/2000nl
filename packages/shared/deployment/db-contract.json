@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "contractId": "2000nl-db-447",
+  "contractId": "2000nl-db-455",
   "rollout": {
     "status": "hold",
-    "requiredMigrationId": 447
+    "requiredMigrationId": 455
   },
   "baseline": {
     "migrationId": 287,
@@ -766,11 +766,51 @@
       "migrationId": 447,
       "file": "db/migrations/447_progress_catalog.sql",
       "sha256": "aa648c4fc2802f9a69c5ce5df5ac464d14404dac0d7573dac14f97a4da5c8746"
+    },
+    {
+      "migrationId": 448,
+      "file": "db/migrations/448_game_scope.sql",
+      "sha256": "e000f13f8f245e2ce3a7f8a6e1c8871a3ad0e63c3445f099dbc9d659d27bc4bb"
+    },
+    {
+      "migrationId": 449,
+      "file": "db/migrations/449_training_selected_articles.sql",
+      "sha256": "5d6d60def99400563aef8b675974f269ab81bfee6428402aaeddf1426f094e85"
+    },
+    {
+      "migrationId": 450,
+      "file": "db/migrations/450_session_new_meanings.sql",
+      "sha256": "cd4fe9f466ed67ee23c371895102ee9603577ea4cb4e3dcfee526b34fee0a78e"
+    },
+    {
+      "migrationId": 451,
+      "file": "db/migrations/451_empty_meaning_start.sql",
+      "sha256": "0dab4bcdf39249028476fa1806efef0ed85ec54ea5b6fd8c8bae6938ee77ea83"
+    },
+    {
+      "migrationId": 452,
+      "file": "db/migrations/452_empty_exercise_start.sql",
+      "sha256": "90e7612c38310326256077481a5330b385e389f13ca22172fc7379092f694333"
+    },
+    {
+      "migrationId": 453,
+      "file": "db/migrations/453_game_learning.sql",
+      "sha256": "eceee8ad79ae58c485de250543b6f651e9fac62d910f3e1923a33eedfb7f252e"
+    },
+    {
+      "migrationId": 454,
+      "file": "db/migrations/454_library_recent.sql",
+      "sha256": "054fecceb7a52a4bc451877838e71e036b3b4774ca8ef61304c319c3136177bb"
+    },
+    {
+      "migrationId": 455,
+      "file": "db/migrations/455_standalone_idioms.sql",
+      "sha256": "8acf6f091c4d64184512771782b572c022d9ba579a5b4bd89813a2d113f3a5cd"
     }
   ],
-  "postflightProbe": "db/deploy-contract/postflight-447.sql",
+  "postflightProbe": "db/deploy-contract/postflight-455.sql",
   "readOnlyPostflightProbe": {
-    "file": "db/deploy-contract/read-only-postflight-447.sql",
-    "sha256": "cfc493b6bbaec222ab134794095b44fedc65c513b262b6cecd122934b8fdacd5"
+    "file": "db/deploy-contract/read-only-postflight-455.sql",
+    "sha256": "6f4df001d2f6c5d2359d42522b10de03b67043df26abc7659902d7c8df84ba01"
   }
 }

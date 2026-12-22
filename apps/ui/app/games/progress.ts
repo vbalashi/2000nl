@@ -1,3 +1,5 @@
+import { defaultSessionLength } from "@/lib/preferences/sessionLength";
+
 type Difficulty = { id: string; day: string; at: number; status: "miss" | "hint" };
 export type Progress = {
   seen: Record<string, boolean>;
@@ -10,8 +12,7 @@ export function freshProgress(): Progress {
   return { seen: {}, difficult: {}, replayed: {}, turn: 0 };
 }
 
-export function dayKey(): string {
-  const d = new Date();
+export function dayKey(d = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
@@ -54,7 +55,7 @@ export function packProgress(progress: Progress, ids: readonly string[]) {
   return { seen, correct, total: unique.size };
 }
 
-export function nextRound(progress: Progress, ids: readonly string[], limit = 5): string[] {
+export function nextRound(progress: Progress, ids: readonly string[], limit: number = defaultSessionLength): string[] {
   const unique = [...new Set(ids)];
   const size = Math.max(0, Math.floor(limit));
   const pending = unique.filter((id) => !Object.hasOwn(progress.seen, id));

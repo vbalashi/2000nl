@@ -1119,7 +1119,7 @@ describe("LibrarySenseCardV2Session", () => {
       expect(frame?.text).not.toMatch(/bank|Loading details/i);
     }
     expect(screen.getByTestId("library-sense-card-loading")).toHaveAttribute("aria-busy","true");
-    expect(await screen.findByText(/Loading details/)).toBeVisible();
+    expect(await screen.findByRole("status",{name:/Loading details/})).toBeVisible();
 
     await act(async () => {
       canalRequest.resolve(

@@ -15,7 +15,7 @@ function hasStandaloneMeaning(entry: PlatformSenseCardEntryV2) {
 export function idiomHeadwordTranslation(
   content: IdiomExerciseContent,
   targetLanguageCode: string | null,
-): { text: string; alternatives: string[] } | null {
+): { text: string; alternatives: string[]; literalText?: string } | null {
   if (!targetLanguageCode) return null;
   const partOfSpeech = (entry: PlatformSenseCardEntryV2) =>
     (entry.partOfSpeech ?? content.group.header.partOfSpeech)?.termId;
@@ -34,12 +34,16 @@ export function idiomHeadwordTranslation(
   if (
     !isExactRenderableEntryTranslationV1(translation, {
       entryId: entry.entryId,
-      sourceContentFingerprint: entry.contentRevision,
+      sourceContentFingerprint: entry.translationSourceFingerprint ?? entry.contentRevision,
     }) ||
     translation.targetLanguageCode !== targetLanguageCode
   ) return null;
   // baseText is explicitly context-free. Alternatives belong to primaryText
   // and must not be attached to a different base rendering.
+  if (content.standalone) {
+    return { text: translation.text, alternatives: translation.alternativeTexts ?? [],
+      ...(translation.literalText ? { literalText: translation.literalText } : {}) };
+  }
   const baseText = translation.baseText?.trim();
   return {
     text: baseText || translation.text,

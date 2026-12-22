@@ -1,14 +1,15 @@
 .actions {
-  display: grid;
-  grid-template-columns: minmax(0, auto) minmax(0, auto);
-  justify-content: start;
+  display: flex;
   align-items: center;
-  column-gap: clamp(8px, 3vw, 20px);
+  flex-wrap: wrap;
+  column-gap: clamp(12px, 5vw, 24px);
+  row-gap: 4px;
 }
-.actions > button { min-width: 0; margin-bottom: 0; text-align: start; }
+.actions > button {
+  min-width: 0;
+  margin-block: 0;
+  overflow-wrap: anywhere;
+}
+.actions > button:disabled { opacity: .5; cursor: default; }
 .actions > button > svg { flex: none; }
-.actions > button:disabled { cursor: default; opacity: .55; }
-.actions > [role="alert"] { grid-column: 1 / -1; color: var(--practice-text-muted); }
-@media (max-width: 350px) {
-  .actions > button { font-size: var(--practice-text-label); gap: 4px; }
-}
+.actions > [role="alert"] { flex-basis: 100%; order: 1; color: var(--practice-text-muted); }

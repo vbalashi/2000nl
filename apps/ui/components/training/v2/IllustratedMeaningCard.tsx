@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { BookOpen, ChevronRight, Lightbulb } from "lucide-react";
+import { Lightbulb } from "lucide-react";
 import article from "@/components/practice/article/articleContent.module.css";
 import { ArticleContentNode, ArticleMeaningDetails } from "@/components/practice/article/ArticleContent";
 import { ProductionArticleReading } from "@/components/practice/article/ProductionArticleReading";
@@ -20,7 +20,7 @@ import { SenseCardScrollFade } from "../SenseCardChrome";
 import { MeaningCardHeader } from "./MeaningCardHeader";
 import scroll from "./meaningCardScroll.module.css";
 import { FittingExamples } from "./FittingExamples";
-import { useTrainingShortcut } from "../TrainingShortcutContext";
+import { FullArticleButton } from "./FullArticleButton";
 import { MeaningScene } from "./MeaningScene";
 import styles from "./illustration.module.css";
 
@@ -57,7 +57,6 @@ export function IllustratedMeaningCard({
   const [translated, setTranslated] = useDefinitionLanguage();
   const { scrollRef, scrollState, updateScrollState } = useTrainingReadingScroll();
   const articleButton = React.useRef<HTMLButtonElement>(null);
-  const detailsShortcut = useTrainingShortcut("details");
   const { preferences } = useTrainingInteractions();
   const continuation = React.useRef(false);
   React.useEffect(() => {
@@ -73,6 +72,8 @@ export function IllustratedMeaningCard({
     const smooth = preferences.animation && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     reading.scrollBy({top: (reading.clientHeight - inset) * 0.8, behavior: smooth ? "smooth" : "auto"});
   };
+  const displayPrompt = reverse && !answerVisible && prompt?.kind === "definition" && prompt.definitionRecallText
+    ? {...prompt, text: prompt.definitionRecallText} : prompt;
   const localDefinition = prompt?.translation?.trim();
   const canSwitch = Boolean(localDefinition && translationLanguage && contentLanguage && translationLanguage !== contentLanguage);
   const useLocal = translated && canSwitch;
@@ -123,14 +124,14 @@ export function IllustratedMeaningCard({
         detailsButtonLabel={fullArticleAvailable ? t("features.dictionaryMorphology.fullArticle") : undefined}
       />
       <ProductionArticleReading>
-        {prompt && <div className={styles.content} aria-hidden={!showMeaning}
+        {displayPrompt && <div className={styles.content} aria-hidden={!showMeaning}
           data-testid={reverse && !answerVisible ? "reverse-prompt" : undefined}
           ref={node => { if (node) node.inert = !showMeaning; }}>
-          {canSwitch && contentLanguage && translationLanguage ? <BilingualDefinition node={prompt} interfaceLanguage={interfaceLanguage}
+          {canSwitch && contentLanguage && translationLanguage ? <BilingualDefinition node={displayPrompt} interfaceLanguage={interfaceLanguage}
             contentLanguage={contentLanguage} translationLanguage={translationLanguage} translated={useLocal}
             onChange={setTranslated} enabled={showMeaning && !busy} motion={preferences.animation}/> :
           <ArticleContentNode lead sourceOnly interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage}
-            node={{...prompt, children: [], translation: undefined}}/>}
+            node={{...displayPrompt, children: [], translation: undefined}}/>}
           {scene && <MeaningScene key={scene.src} scene={scene}/>}
         </div>}
         {example && !reverse && inlineDetails && (
@@ -166,9 +167,7 @@ export function IllustratedMeaningCard({
             onFollowRelation={onFollowLexicalRelation}/>
         </>}
         {showFullArticle && onOpenDetails && (
-          <button data-onboarding="details" data-details-article ref={articleButton} type="button" className={styles.fullArticle} aria-keyshortcuts={!busy ? detailsShortcut.aria : undefined} disabled={busy} onClick={event => { event.currentTarget.focus({preventScroll: true}); onOpenDetails(); }}>
-            <BookOpen size={18} aria-hidden/>{t("features.dictionaryMorphology.fullArticle")}{detailsShortcut.badge}<ChevronRight size={16} aria-hidden/>
-          </button>
+          <FullArticleButton buttonRef={articleButton} language={interfaceLanguage} busy={busy} onOpen={onOpenDetails}/>
         )}
       </ProductionArticleReading>
     </div>

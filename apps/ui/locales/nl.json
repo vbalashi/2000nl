@@ -474,7 +474,6 @@
       "mainTraining": "Hoofdtraining",
       "inProgress": "BEZIG",
       "edit": "{name} aanpassen",
-      "startNamed": "{name} starten",
       "done": "gedaan",
       "doneToday": "vandaag gedaan",
       "meanings": "betekenissen",
@@ -1611,7 +1610,9 @@
       "preview": "Voorbeeld",
       "cards": "kaarten",
       "progressHelp": "Toont je voortgang door een oefensessie. Draad volgt een rechte lijn; Golf volgt een gebogen lijn. In sessies met maximaal 30 kaarten staat elke stip voor één kaart. Boven 30 gebruiken beide een doorlopende lijn met een bewegende markering. Uit verbergt de animatie en toont het aantal kaarten.",
-      "countHelp": "Toont het aantal voltooide kaarten naast de voortgangsanimatie in een beperkte sessie. Het aantal is altijd zichtbaar in onbeperkte sessies of als de voortgangsanimatie uit staat."
+      "countHelp": "Toont het aantal voltooide kaarten naast de voortgangsanimatie in een beperkte sessie. Het aantal is altijd zichtbaar in onbeperkte sessies of als de voortgangsanimatie uit staat.",
+      "sessionLength": "Sessielengte",
+      "sessionLengthHelp": "Aantal kaarten in een nieuwe training of vragen in een nieuwe spelronde. Als er minder beschikbaar zijn, wordt de sessie korter. Opgeslagen en lopende sessies behouden hun eigen lengte."
     },
     "readingSettings": {
       "title": "Leestekst",
@@ -1718,7 +1719,15 @@
       "nextTwo": "Nog {count} kaarten",
       "nextFew": "Nog {count} kaarten",
       "nextMany": "Nog {count} kaarten",
-      "nextOther": "Nog {count} kaarten"
+      "nextOther": "Nog {count} kaarten",
+      "newMeanings": {
+        "zero": "+{count} nieuw",
+        "one": "+{count} nieuw",
+        "two": "+{count} nieuw",
+        "few": "+{count} nieuw",
+        "many": "+{count} nieuw",
+        "other": "+{count} nieuw"
+      }
     },
     "sessionChrome": {
       "close": "Sessie sluiten",
@@ -1857,7 +1866,8 @@
       "wordFor": "Herinner je het woord voor",
       "wordInSentence": "Herinner je het woord in deze zin",
       "wordFromMeaning": "Herinner je het woord bij de betekenis",
-      "context": "In deze zin"
+      "context": "In deze zin",
+      "recallDutch": "Hoe zeg je dit in het Nederlands?"
     },
     "sessionProgress": {
       "label": "Sessievoortgang"
@@ -2072,7 +2082,8 @@
       "written": "Frequentie in teksten",
       "help": "Niet van elk woord weten we hoe vaak het voorkomt. Bij sorteren op frequentie komen woorden zonder deze gegevens onderaan, op alfabet.",
       "spokenHelp": "Woorden die vaker voorkomen in gesprekken staan bovenaan.",
-      "writtenHelp": "Woorden die vaker voorkomen in teksten staan bovenaan."
+      "writtenHelp": "Woorden die vaker voorkomen in teksten staan bovenaan.",
+      "recent": "Onlangs gewijzigd"
     },
     "frequencyRange": {
       "from": "Van",
@@ -2117,8 +2128,9 @@
       "sentenceOther": "Kaarten met een andere status: {other}."
     },
     "libraryWordSelection": {
-      "train": "Deze woorden oefenen",
-      "setup": "Training instellen met deze woorden"
+      "train": "Oefenen",
+      "setup": "Training instellen met deze woorden",
+      "play": "Spel"
     },
     "vocabularySelection": {
       "selection": "Woorden kiezen",
@@ -2303,7 +2315,7 @@
       "loadError": "Laden is mislukt.",
       "retry": "Opnieuw proberen",
       "removeMeaning": "Betekenis verwijderen",
-      "addWord": "Eigen woord toevoegen",
+      "addWord": "Woord toevoegen",
       "drafts": "Concepten",
       "editCard": "Kaart bewerken",
       "deleteDraft": "Concept verwijderen",
@@ -2494,7 +2506,7 @@
       "search": "Zoek thema’s en collecties",
       "empty": "Geen collecties gevonden",
       "clear": "Zoekopdracht wissen",
-      "open": "Collectie openen",
+      "open": "Toon in bibliotheek",
       "available": "Beschikbaar",
       "collections": "Collecties",
       "meanings": "Betekenissen",
@@ -2513,7 +2525,8 @@
       "wordsNamed": "Alle woorden · {title}",
       "practiceNamed": "Oefenen · {title}",
       "allTopics": "Alle onderwerpen",
-      "allLevels": "Alle niveaus"
+      "allLevels": "Alle niveaus",
+      "saveTraining": "Opslaan in Training"
     },
     "dictionaryMorphology": {
       "shortSlots": {
@@ -2631,8 +2644,6 @@
         "complete": "Doel bereikt",
         "launch": "Dit thema oefenen",
         "launchPersonal": "Deze collectie oefenen",
-        "done": "Afgeronde kaarten",
-        "short": "Maximaal 5 kaarten per sessie",
         "progressHint": "De ster wordt goud als je beide richtingen hebt geleerd door te herhalen of ze allebei als bekend hebt gemarkeerd.",
         "saved": "Met Volgende sla je je keuze op. Een gouden ster betekent dat je beide richtingen kent.",
         "back": "Andere thema’s",
@@ -2650,7 +2661,6 @@
         "levels": "De niveaus horen bij de woordthema’s.",
         "progress": "Voortgang",
         "count": "{n} van {total}",
-        "paused": "Gepauzeerd: {name}",
         "refresh": "Mijn woorden · Voortgang vernieuwen",
         "score": "{goal} · Ik ken {known} van {total} in beide richtingen",
         "gain": "Deze sessie: {change}",
@@ -2671,7 +2681,28 @@
         "collectionSession": "Collectie · {name}",
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
-        "illustrationChanges": "Afbeelding verkleind en opnieuw gecodeerd"
+        "illustrationChanges": "Afbeelding verkleind en opnieuw gecodeerd",
+        "toPick": "Terug naar selectie ‘{name}’",
+        "gamePractice": {
+          "title": "Spelletjes bij dit onderwerp",
+          "loading": "Spelletjes worden geladen…",
+          "unavailable": "De spelletjes zijn niet beschikbaar.",
+          "empty": "Er zijn nog geen spelvragen voor dit onderwerp.",
+          "coverage": "{questions} over {covered} van de {total} betekenissen",
+          "play": "Spelen · {count}",
+          "note": "Spelantwoorden veranderen het aantal geleerde betekenissen niet.",
+          "wordsKnown": "Geleerde betekenissen",
+          "knownRule": "Elke betekenis telt één keer zodra je die in beide richtingen kent.",
+          "back": "Terug naar onderwerpen",
+          "questions": {
+            "zero": "{count} vragen",
+            "one": "{count} vraag",
+            "two": "{count} vragen",
+            "few": "{count} vragen",
+            "many": "{count} vragen",
+            "other": "{count} vragen"
+          }
+        }
       }
     },
     "trainingCollections": {
@@ -2682,9 +2713,6 @@
         "bothDirections": "Woord ↔ betekenis",
         "personal": "Persoonlijke oefening",
         "editorial": "Redactionele collectie · {level}",
-        "paused": "‘{name}’ is gepauzeerd",
-        "replace": "{progress} Een nieuwe sessie vervangt de huidige. Je antwoorden blijven bewaard.",
-        "continue": "Verder leren",
         "others": "Andere oefeningen",
         "search": "Oefeningen zoeken",
         "searchHint": "Naam of bron van de oefening",
@@ -2739,7 +2767,8 @@
           "few": "Nog {count} kaarten",
           "many": "Nog {count} kaarten",
           "other": "Nog {count} kaarten"
-        }
+        },
+        "startedProgress": "{started} van {total} in studie"
       }
     }
   },

@@ -1,3 +1,6 @@
+import type { TrainingSetupDraft } from "@/lib/training/setups/types";
+import { vocabularySelectionActive } from "@/lib/vocabulary/selection";
+
 export type MaterialProgress = {
   kind: "all" | "dictionary" | "collection";
   id: string | null;
@@ -15,6 +18,20 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const count = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
 export const materialKey = (m: Pick<MaterialProgress, "kind" | "id" | "listType">) => m.kind === "all" ? "all" : `${m.kind}:${m.listType ?? ""}:${m.id}`;
+
+/** Whole-source coverage is meaningful only if one material row describes the
+ * selected meanings. Session length, direction and review mix do not narrow it. */
+export function trainingMaterialKey(draft: TrainingSetupDraft): string | undefined {
+  if ((draft.family ?? "meaning") !== "meaning" || draft.librarySelection?.articles || draft.librarySelection?.labelId ||
+    draft.librarySelection?.query.trim() || draft.dateWindow !== "all" || draft.sourceValue !== "all" ||
+    draft.partOfSpeech?.length || draft.nounArticles?.length || vocabularySelectionActive(draft.vocabulary)) return;
+  if (draft.materialMode === "all-dictionaries") return "all";
+  if (draft.materialMode === "selected-dictionaries") {
+    if (draft.dictionaryIds?.length === 1) return materialKey({kind:"dictionary", listType:null, id:draft.dictionaryIds[0]});
+    return;
+  }
+  if (/^(user|curated):[^:]+$/.test(draft.listValue)) return "collection:" + draft.listValue;
+}
 
 /** Server material rows; All comes first and named rows carry canonical identities. */
 export function parseMaterialProgress(value: unknown, languageCode: string): MaterialProgressPage | null {

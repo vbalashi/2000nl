@@ -83,7 +83,7 @@ describe("trainingService next-word selection", () => {
       p_list_type: "user",
       p_card_filter: "both",
       p_new_review_ratio: 2,
-      p_session_size: 10,
+      p_session_size: 15,
       p_training_filter: {},
     });
   });

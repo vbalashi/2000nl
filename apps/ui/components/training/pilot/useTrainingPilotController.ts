@@ -1,3 +1,6 @@
+import type { EmptyTrainingPlan } from "@/lib/training/emptyTrainingPlan";
+import { defaultSessionLength } from "@/lib/preferences/sessionLength";
+import { selectionDraft } from "@/lib/training/setups/selectionDraft";
 
 import { localizedField } from "@/lib/i18n/catalog";
 import { sourceWordSelection } from "@/lib/training/sourceWordSelection";
@@ -97,9 +100,10 @@ type CommitPilotDraftParams = {
   }) => Promise<LoadNextTrainingTurnResult>;
   startIdiomSession?: (
     input: StartPlatformV2IdiomTrainingSessionInput,
-  ) => Promise<PlatformIdiomExerciseSessionV2>;
+  ) => Promise<PlatformIdiomExerciseSessionV2 | EmptyTrainingPlan>;
   startTranslationSession?: typeof startPlatformV2TranslationTrainingSession;
   reportError: (error: string | null) => void;
+  reportCardError?: (error: string) => void;
   onPlanReady?: (plan: TrainingSessionPlan) => void;
   onStarting?:()=>void;
   onEmptyPlan?: (draft:TrainingSetupDraft,options?:TrainingStartOptions)=>void;
@@ -150,6 +154,7 @@ export function useCommitTrainingPilotDraft({
   startIdiomSession,
   startTranslationSession,
   reportError,
+  reportCardError,
   onPlanReady,
   onSessionReady,
   onEmptyPlan,
@@ -310,7 +315,7 @@ export function useCommitTrainingPilotDraft({
             };
           }
           const { requestId, expectedRunGeneration } = startRequestRef.current;
-          const sendStart = (signal?: AbortSignal): Promise<TrainingPilotSession | null> => {
+          const sendStart = (signal?: AbortSignal): Promise<TrainingPilotSession | EmptyTrainingPlan | null> => {
             const exerciseScope: Omit<StartPlatformV2IdiomTrainingSessionInput, "direction" | "sessionSize"> = {
               userId, requestId, expectedRunGeneration, listId: scope.listId, listType: scope.listType ?? "curated",
               cardFilter: draft.cardFilter, trainingFilter: focusFilter, newReviewRatio: draft.newReviewRatio,
@@ -320,11 +325,11 @@ export function useCommitTrainingPilotDraft({
               ...exerciseScope,
               direction: draft.modes.includes("definition-to-word") ? draft.modes.includes("word-to-definition") ? "mixed" : "reverse" : "direct",
               sessionSize: typeof draft.sessionSize === "number" ? draft.sessionSize
-                : options?.reviewTiming === "early" && draft.sessionSize === "all-due-today" ? "all-due-today" : 10,
+                : options?.reviewTiming === "early" && draft.sessionSize === "all-due-today" ? "all-due-today" : defaultSessionLength,
             });
             if (draft.family === "sentence") return startTranslationSession!({
               ...exerciseScope,
-              sessionSize: typeof draft.sessionSize === "number" ? draft.sessionSize : 10,
+              sessionSize: typeof draft.sessionSize === "number" ? draft.sessionSize : defaultSessionLength,
             });
             const modes: TrainingMode[] = draft.family === "word-in-context" ? ["definition-to-word"] : draft.modes;
             const selection: TrainingSessionPlanScope = {
@@ -380,7 +385,7 @@ export function useCommitTrainingPilotDraft({
         return false;
       }
       startRequestRef.current = null;
-      if(session.plannedTotal===0){reportError(null);finishStart("empty-plan");onEmptyPlan?.(draft,options);return false;}
+      if(session.runStatus==="empty" || session.plannedTotal===0){reportError(null);finishStart("empty-plan");onEmptyPlan?.(draft,options);return false;}
       onSessionReady?.(session, {
         resumeTopicFromSessionId: options?.resumeTopicFromSessionId,
         trainingId: options?.trainingId,
@@ -417,7 +422,7 @@ export function useCommitTrainingPilotDraft({
         if(operation.isCurrent())loadStats(scope);
       }
       if(!operation.isCurrent())return false;
-      if (isTrainingLoadFailure(loadResult)) reportError(loadResult === "card-lookup-error" ? "platform_v2_lookup_failed" : "training_load_failed");
+      if (isTrainingLoadFailure(loadResult)) (reportCardError ?? reportError)(loadResult === "card-lookup-error" ? "platform_v2_lookup_failed" : "training_load_failed");
       if (loadResult !== "loaded") finishStart(loadResult);
       return loadResult === "loaded";
     },
@@ -434,6 +439,7 @@ export function useCommitTrainingPilotDraft({
       onEmptyPlan,
       onStarting,
       reportError,
+      reportCardError,
       resetQueue,
       resolveList,
       ensureFreshCatalogForStart,
@@ -527,36 +533,10 @@ export function useTrainingPilotController({
     hasAvailableLists: listOptions.length > 0 || dictionaryOptions.length > 0,
   });
 
-  const initialDraft: TrainingSetupDraft = {
-    family: exerciseFamily,
-    // The ordinary scope remains persisted as `understanding` while an idiom
-    // run is active. The setup draft must still point at the idiom scenario so
-    // presets round-trip through validation and can be started again.
-    scenarioId: exerciseFamily === "idiom" ? "idiom" : exerciseFamily === "sentence" ? "sentences" : activeScenario,
-    modes: enabledModes,
-    cardFilter,
-    listValue: activeListValue,
-    materialMode: focusFilter.dictionaryScope?.mode === "all"
-      ? "all-dictionaries"
-      : focusFilter.dictionaryScope?.mode === "selected"
-        ? "selected-dictionaries"
-        : "collection",
-    dictionaryIds: focusFilter.dictionaryScope?.dictionaryIds ?? [],
-    newReviewRatio,
-    sessionSize,
-    dateWindow: focusFilter.dateWindow,
-    daysAgo: focusFilter.daysAgo,
-    sourceValue: focusFilter.sourceId
-      ? `source:${focusFilter.sourceId}`
-      : focusFilter.sourceKind === "youtube"
-        ? "kind:youtube"
-        : "all",
-    ...(focusFilter.sourceWordStatus ? { sourceWordStatus: focusFilter.sourceWordStatus } : {}),
-    ...(focusFilter.vocabulary?{vocabulary:focusFilter.vocabulary}:{}),
-    ...(focusFilter.librarySelection?{librarySelection:focusFilter.librarySelection}:{}),
-    partOfSpeech: focusFilter.partOfSpeech ?? [],
-    nounArticles: focusFilter.nounArticles ?? [],
-  };
+  const initialDraft = selectionDraft({
+    family: exerciseFamily, scenarioId: activeScenario, modes: enabledModes, cardFilter,
+    listValue: activeListValue, newReviewRatio, sessionSize, focusFilter,
+  });
 
   const scenarioOptions = useMemo<TrainingSetupOption[]>(() => {
     if (!scenariosResolved) return [];

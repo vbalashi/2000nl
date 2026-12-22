@@ -1,15 +1,15 @@
 "use client";
 
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import Image from "next/image";
-import { ArrowLeft, Play } from "lucide-react";
+import { ArrowLeft, ChevronRight, Play } from "lucide-react";
 import { LibraryWordDetail } from "@/components/training/library-v2/LibraryWordDetail";
 import { WordDetailsCloseProvider } from "@/components/training/WordDetailsHeader";
 import { WordDetailDrawer } from "@/components/training/wordlist/WordDetailDrawer";
 import { useLibraryMobile } from "@/components/training/wordlist/useLibraryMobile";
-import { IconAction } from "@/components/practice/ui/IconAction";
 import { organizationCopy } from "@/components/library/organization/copy";
-import { formatMessage } from "@/lib/i18n/catalog";
+import { localizedField } from "@/lib/i18n/catalog";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { LibraryHeadwordGroupResultsList } from "@/components/training/wordlist/LibraryHeadwordGroupResultsList";
 import { buildLibraryHeadwordGroupResults, type LibraryHeadwordGroupResult } from "@/components/training/wordlist/libraryHeadwordGroupResults";
@@ -19,6 +19,7 @@ import { getUiMessages } from "@/lib/uiMessages";
 import { previewArtUrl } from "@/lib/preview";
 import { EMPTY_LIBRARY_ENTRY_FILTERS } from "@/lib/platform/librarySearchScope";
 import { fetchPlatformV2LibraryGroupPage, type PlatformV2LibraryGroupPage } from "@/lib/platform/platformV2LibraryClient";
+import { SavePick } from "./SavePick";
 import { catalogCopy } from "./copy";
 import type { CatalogEntry } from "./model";
 import s from "./collectionPane.module.css";
@@ -127,7 +128,7 @@ export function CollectionPane({
     ...articleActions, userLists:articleActions?.userLists ?? [], userId, initialGroup:row?.group,
     contentLanguageCode:language, interfaceLanguage:locale, currentCollection:collection,
   };
-  const practiceLabel = formatMessage(copy.practiceNamed, {title:collection.name});
+  const practiceLabel = localizedField("libraryWordSelection", "train")[locale];
   const closeWord = useCallback(() => {
     setSelected(null);
     const button = previousFocus.current;
@@ -146,22 +147,27 @@ export function CollectionPane({
       else onBack?.();
     }}>
       <section className={s.pane} aria-label={collection.name} hidden={Boolean(selection && !mobile)}>
-        {onBack && <button className={s.back} type="button" ref={back} onClick={onBack}>
-          <ArrowLeft size={17} aria-hidden className="rtl:-scale-x-100"/>{organizationCopy(locale).back}
+        {onBack && <button className={s.back} type="button" ref={back} onClick={onBack}
+          aria-label={organizationCopy(locale).back + " · " + copy.tab}>
+          <ArrowLeft size={17} aria-hidden className="rtl:-scale-x-100"/>{copy.tab}
         </button>}
-        <div className={s.cover}>
-          <div className={s.title}>
-            <p>{badge}{topic && <> · {copy.topicLabel(topic)}</>}</p>
-            <h2 lang={language} dir="auto">{collection.name}</h2>
-            <div className={s.actions}>
-              <ActionButton variant="primary" onClick={event => onOpen(event.currentTarget)}>{copy.open}</ActionButton>
-              {onPractice && <IconAction label={practiceLabel} title={practiceLabel} onClick={onPractice}>
-                <Play size={16} aria-hidden fill="currentColor" />
-              </IconAction>}
-            </div>
-          </div>
+        <div className={s.cover} lang={locale}>
           {art && url && failed !== url && <Image key={url} src={url} alt="" width={576} height={500}
             unoptimized className={s.art} onError={hideFailedCover} />}
+          <div className={s.title}>
+            <p>{copy.tab} · {topic ? copy.topicLabel(topic) : badge}</p>
+            <h2 lang={language} dir="auto">{collection.name}</h2>
+            <button type="button" className={s.open} onClick={event => onOpen(event.currentTarget)}>
+              {copy.open}<ChevronRight aria-hidden size={14} className="rtl:-scale-x-100" />
+            </button>
+          </div>
+          {onPractice && <div className={s.actions}>
+            <ActionButton variant="primary" onClick={onPractice}>
+              <Play size={15} aria-hidden />
+              {practiceLabel}<span className="sr-only"> {collection.name}</span>
+            </ActionButton>
+            {art && <SavePick collection={art} locale={locale} />}
+          </div>}
         </div>
         {read.unavailable && <p role="status">{library.unavailableCollectionSource}</p>}
         {read.rows.length > 0 && <LibraryHeadwordGroupResultsList appearance="plain" interfaceLanguage={locale}
@@ -170,7 +176,7 @@ export function CollectionPane({
             previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
             setSelected(result.headwordGroupId);
           }} />}
-        {read.status === "loading" && <p role="status">{librarySearch.loadingMore}</p>}
+        {read.status === "loading" && <ReadPlaceholder label={librarySearch.loadingMore}/>}
         {read.status === "ready" && !read.rows.length && <p role="status">{library.emptyCollection}</p>}
         {(read.status === "error" || read.status === "inaccessible") && <div role="alert">
           <p>{read.status === "error" ? librarySearch.error : library.materialUnavailable}</p>

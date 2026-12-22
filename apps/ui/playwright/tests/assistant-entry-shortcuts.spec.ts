@@ -56,7 +56,7 @@ for (const width of [390, 1240]) {
     expect(questions[1].history.map(turn => turn.text)).toContain("Answer 1");
     await close.click();
     await search.fill("");
-    await page.getByRole("button", { name: "Add your own word", exact: true }).click();
+    await page.getByRole("button", { name: "Add word", exact: true }).click();
     expect(questions).toHaveLength(2);
     await page.getByRole("button", { name: "Edit word", exact: true }).click();
     const word = page.getByRole("textbox", { name: "Edit word", exact: true });

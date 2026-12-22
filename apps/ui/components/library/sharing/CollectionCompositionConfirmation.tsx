@@ -1,4 +1,5 @@
 'use client';
+import { ReadPlaceholder, PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import React from 'react';
 import {DialogSurface} from '@/components/practice/ui/DialogSurface';
 import {localizedSection,formatMessage} from '@/lib/i18n/catalog';
@@ -24,8 +25,7 @@ export function CollectionCompositionConfirmation({controller,collectionName,loc
   <h2>{t.compositionTitle}</h2><p>{collectionName}</p>
   {uncertain?<p role="alert">{t.saveUncertain}</p>:<><p>{action==='delete'?t.compositionDelete:action==='remove'?t.compositionRemove:t.compositionAdd}</p><p>{formatMessage(t.compositionReaders,{count:audience.length.toLocaleString(locale)})}</p><p className={s.muted}>{formatMessage(t.compositionPaths,{direct:paths.filter(path=>path.kind==='collection').length.toLocaleString(locale),groups:paths.filter(path=>path.kind==='label').length.toLocaleString(locale)})}</p></>}
   {state.error&&<p role="alert">{common.failed}</p>}
-  {busy&&<p role="status">{state.status==='checking'?common.loading:common.saving}</p>}
-  <footer><button disabled={busy} onClick={controller.cancel}>{common.cancel}</button>{uncertain&&<button disabled={busy} onClick={()=>void controller.check()}>{sharing.check}</button>}<button disabled={busy} onClick={()=>void controller.confirm()}>{uncertain?t.retrySave:sharing.confirm}</button></footer>
+  <footer><button disabled={busy} onClick={controller.cancel}>{common.cancel}</button>{uncertain&&<button disabled={busy} onClick={()=>void controller.check()}><PendingLabel pending={state.status==='checking'}>{sharing.check}</PendingLabel></button>}<button disabled={busy} onClick={()=>void controller.confirm()}><PendingLabel pending={state.status==='confirming'}>{uncertain?t.retrySave:sharing.confirm}</PendingLabel></button></footer>
  </div></DialogSurface>;
 }
 
@@ -36,7 +36,7 @@ export function CollectionAdditionRecovery({controller,locale,className=""}:{con
  const common=organizationCopy(locale),sharing=localizedSection('collectionSharing')[locale];
  const checking=state.status==='checking';
  return <div className={`space-y-2 text-sm text-[var(--practice-text-muted)] ${className}`}>
-  {checking?<p role="status">{common.loading}</p>:<p role="alert">{getUiMessages(locale).collectionComposition.pending}</p>}
+  {checking?<ReadPlaceholder label={common.loading}/>:<p role="alert">{getUiMessages(locale).collectionComposition.pending}</p>}
   <div className="flex flex-wrap gap-3">
    <button type="button" className="underline" disabled={checking} onClick={()=>void controller.check()}>{sharing.check}</button>
    <button type="button" className="underline" disabled={checking} onClick={()=>void controller.confirm()}>{common.retry}</button>

@@ -80,7 +80,7 @@ export function buildDictionaryMeaningTranslationInventory(params: Omit<Paramete
   const word=asRecord(params.word),raw=asRecord(word.raw);
   const meanings=asArray(raw.meanings);
   for(let index=1;index<meanings.length;index++){
-    const additional=buildDictionaryMeaningTranslationRequest({...params,fullSource:true,word:{...word,raw:{...raw,meanings:[meanings[index]]}}});
+    const additional=buildDictionaryMeaningTranslationRequest({...params,standaloneIdiom:false,fullSource:true,word:{...word,raw:{...raw,meanings:[meanings[index]]}}});
     inventory.content.push(...additional.content.map(field=>({...field,fieldId:`meaning:${index}:${field.fieldId}`})));
   }
   if (meanings.length === 1) inventory.content.push(...lexicalTranslationFields(raw));
@@ -94,6 +94,7 @@ export function buildDictionaryMeaningTranslationRequest(params: {
   sourceLanguageCode: string;
   targetLanguageCode: string;
   word: unknown;
+  standaloneIdiom?: boolean;
   /** Inventory mode: never silently omit or truncate source content. */
   fullSource?: boolean;
 }): DictionaryMeaningTranslationRequestV1 {
@@ -205,6 +206,11 @@ export function buildDictionaryMeaningTranslationRequest(params: {
   // Ordinary reverse training freezes a standalone example before translation.
   // Reserve these prompts before optional idiom examples can exhaust the budget.
   push("definition", "definition", meaning.definition ?? meaning.text);
+  // Use the existing idiom provider contract without creating a second
+  // dictionary node or changing the identity of the recall target.
+  if (params.standaloneIdiom && meanings.length === 1 && content[0]?.role === "definition") {
+    push("headword:idiom", "idiom", headword);
+  }
   push("usage-pattern", "usage-pattern", meaning.context);
   const hasStandaloneMeaning = content.some(item => item.role === "definition" || item.role === "usage-pattern");
   const pushStandaloneExamples = () => {

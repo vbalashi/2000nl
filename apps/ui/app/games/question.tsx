@@ -1,10 +1,17 @@
 import React from "react";
+import s from "./session.module.css";
 import { normalizeAnswer, type Item, type questionText } from "./model";
 
 export function instruction(q: Item, tasks: Record<string, string>) {
   const task = Object.hasOwn(tasks, q.skill) ? tasks[q.skill] : q.task;
-  const [start, end] = task.split("{word}");
-  return end === undefined ? task : <>{start}<strong lang="nl">{q.word}</strong>{end}</>;
+  // Only the localized instruction specifies which words to emphasize, never the answer.
+  return task.split(/(\{word\}|\{nl:[^{}]+\})/u).map((part, index) =>
+    index % 2 === 0 ? part : (
+      <strong key={index} lang="nl" className={`${s.dutch} ${s.instructionTerm}`}>
+        {part === "{word}" ? q.word : part.slice(4, -1)}
+      </strong>
+    )
+  );
 }
 
 export function sourcePhrase(skill: string, { cue, before, after }: ReturnType<typeof questionText>) {

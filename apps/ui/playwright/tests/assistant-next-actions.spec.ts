@@ -36,7 +36,7 @@ test("An ambiguous card request can be clarified, then completed with an automat
     settingsOverrides: { preferences: { onboardingCompleted: true, onboardingLanguage: "en" } },
   });
   await page.getByRole("button", { name: "Library", exact: true }).click();
-  await page.getByRole("button", { name: "Add your own word", exact: true }).click();
+  await page.getByRole("button", { name: "Add word", exact: true }).click();
   await page.getByRole("button", { name: "Edit word", exact: true }).click();
   const word = page.getByRole("textbox", { name: "Edit word", exact: true });
   await word.fill("bank");

@@ -1,3 +1,5 @@
+import { isEmptyTrainingPlan, type EmptyTrainingPlan } from "@/lib/training/emptyTrainingPlan";
+import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import {libraryTrainingCriteria} from "@/lib/vocabulary/selection";
 import { dictionarySourceReference } from "@/lib/dictionary/sourceProfile";
 import { singleNounArticle } from "./nounArticles";
@@ -148,7 +150,7 @@ export type TrainingSessionSnapshot = TrainingSession & {
   members: TrainingSessionSnapshotMember[];
 };
 
-export const DEFAULT_TRAINING_SESSION_SIZE: TrainingSessionSize = 10;
+export const DEFAULT_TRAINING_SESSION_SIZE: TrainingSessionSize = defaultSessionLength;
 
 export const isTrainingFocusFilterActive = (
   filter?: TrainingFocusFilter | null,
@@ -415,7 +417,7 @@ export async function startTrainingSession(
   requestId: string,
   expectedRunGeneration: number,
   signal?: AbortSignal,
-): Promise<TrainingSession | null> {
+): Promise<TrainingSession | EmptyTrainingPlan | null> {
   const scope = trainingSessionPlanScopePayload(userId, modes, input, true);
   const request = supabase.rpc("start_training_session", {
     p_user_id: scope.p_user_id,
@@ -444,7 +446,7 @@ export async function startTrainingSession(
       ? "training_session_start_timeout"
       : "training_session_start_failed");
   }
-  return mapTrainingSession(data);
+  return isEmptyTrainingPlan(data) ? data : mapTrainingSession(data);
 }
 
 export async function fetchTrainingSessionSnapshot(

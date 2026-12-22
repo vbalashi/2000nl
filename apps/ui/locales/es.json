@@ -474,7 +474,6 @@
       "mainTraining": "Práctica principal",
       "inProgress": "EN CURSO",
       "edit": "Editar {name}",
-      "startNamed": "Iniciar {name}",
       "done": "completadas",
       "doneToday": "completadas hoy",
       "meanings": "significados",
@@ -1611,7 +1610,9 @@
       "preview": "Vista previa",
       "cards": "tarjetas",
       "progressHelp": "Muestra tu progreso en una sesión de práctica. «Hilo» sigue una línea recta y «Onda» una curva. En sesiones de hasta 30 tarjetas, cada punto representa una tarjeta. A partir de 31, ambas opciones usan una línea continua con un marcador móvil. Si desactivas la animación, verás el número de tarjetas.",
-      "countHelp": "Muestra cuántas tarjetas has completado junto a la animación en las sesiones con límite. El recuento siempre se ve en sesiones sin límite o con la animación desactivada."
+      "countHelp": "Muestra cuántas tarjetas has completado junto a la animación en las sesiones con límite. El recuento siempre se ve en sesiones sin límite o con la animación desactivada.",
+      "sessionLength": "Duración de la sesión",
+      "sessionLengthHelp": "Número de tarjetas en una nueva sesión de práctica o de preguntas en una nueva ronda de juego. Si hay menos disponibles, la sesión será más corta. Las sesiones guardadas y en curso mantienen su longitud."
     },
     "readingSettings": {
       "title": "Texto de lectura",
@@ -1718,7 +1719,15 @@
       "nextTwo": "Continuar con {count} tarjetas",
       "nextFew": "Continuar con {count} tarjetas",
       "nextMany": "Continuar con {count} tarjetas",
-      "nextOther": "Continuar con {count} tarjetas"
+      "nextOther": "Continuar con {count} tarjetas",
+      "newMeanings": {
+        "zero": "+{count} nuevos",
+        "one": "+{count} nuevo",
+        "two": "+{count} nuevos",
+        "few": "+{count} nuevos",
+        "many": "+{count} nuevos",
+        "other": "+{count} nuevos"
+      }
     },
     "sessionChrome": {
       "close": "Cerrar sesión de práctica",
@@ -1857,7 +1866,8 @@
       "wordFor": "Recuerda la palabra que corresponde a",
       "wordInSentence": "Recuerda la palabra de esta frase",
       "wordFromMeaning": "Recuerda la palabra a partir de su significado",
-      "context": "En esta frase"
+      "context": "En esta frase",
+      "recallDutch": "Recuerda la palabra en neerlandés"
     },
     "sessionProgress": {
       "label": "Progreso de la sesión"
@@ -2072,7 +2082,8 @@
       "written": "Frecuencia escrita",
       "help": "La frecuencia de uso de algunas palabras se desconoce. Cuando ordenas por frecuencia, estas palabras aparecen al final, en orden alfabético.",
       "spokenHelp": "Las palabras más habituales en conversaciones aparecen primero.",
-      "writtenHelp": "Las palabras más habituales en textos aparecen primero."
+      "writtenHelp": "Las palabras más habituales en textos aparecen primero.",
+      "recent": "Cambios recientes"
     },
     "frequencyRange": {
       "from": "Desde",
@@ -2117,8 +2128,9 @@
       "sentenceOther": "Otros estados de las tarjetas: {other}."
     },
     "libraryWordSelection": {
-      "train": "Practicar estas palabras",
-      "setup": "Configurar la práctica con estas palabras"
+      "train": "Practicar",
+      "setup": "Configurar la práctica con estas palabras",
+      "play": "Juego"
     },
     "vocabularySelection": {
       "selection": "Elegir palabras",
@@ -2302,7 +2314,7 @@
       "loadError": "No se pudieron cargar las entradas.",
       "retry": "Volver a intentar",
       "removeMeaning": "Quitar significado",
-      "addWord": "Añadir una palabra propia",
+      "addWord": "Añadir palabra",
       "drafts": "Borradores",
       "editCard": "Editar tarjeta",
       "deleteDraft": "Eliminar borrador",
@@ -2494,7 +2506,7 @@
       "search": "Buscar temas y colecciones",
       "empty": "No se encontraron colecciones",
       "clear": "Borrar búsqueda",
-      "open": "Abrir colección",
+      "open": "Mostrar en la biblioteca",
       "available": "Disponibles",
       "collections": "Colecciones",
       "meanings": "Significados",
@@ -2513,7 +2525,8 @@
       "wordsNamed": "Todas las palabras · {title}",
       "practiceNamed": "Practicar · {title}",
       "allTopics": "Todos los temas",
-      "allLevels": "Todos los niveles"
+      "allLevels": "Todos los niveles",
+      "saveTraining": "Guardar en Práctica"
     },
     "dictionaryMorphology": {
       "shortSlots": {
@@ -2631,8 +2644,6 @@
         "complete": "Objetivo alcanzado",
         "launch": "Practicar este tema",
         "launchPersonal": "Practicar esta colección",
-        "done": "Tarjetas completadas",
-        "short": "Hasta 5 tarjetas por sesión",
         "progressHint": "La estrella se vuelve dorada cuando aprendes ambas direcciones con repasos o las marcas como conocidas.",
         "saved": "Siguiente guarda tu elección. Una estrella dorada indica que conoces ambas direcciones.",
         "back": "Otros temas",
@@ -2650,7 +2661,6 @@
         "levels": "Los niveles se aplican a los temas.",
         "progress": "Progreso",
         "count": "{n} de {total}",
-        "paused": "En pausa: {name}",
         "refresh": "Mis palabras · Actualizar el progreso",
         "score": "{goal} · {known} de {total} en ambas direcciones",
         "gain": "Esta sesión: {change}",
@@ -2671,7 +2681,28 @@
         "collectionSession": "Colección · {name}",
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
-        "illustrationChanges": "Imagen redimensionada y recodificada"
+        "illustrationChanges": "Imagen redimensionada y recodificada",
+        "toPick": "Volver a la selección «{name}»",
+        "gamePractice": {
+          "title": "Práctica con juegos",
+          "loading": "Cargando juegos…",
+          "unavailable": "Los juegos no están disponibles.",
+          "empty": "Aún no hay preguntas de juego para este tema.",
+          "coverage": "{questions} sobre {covered} de {total} acepciones",
+          "play": "Jugar · {count}",
+          "note": "Las respuestas del juego no cambian el número de acepciones aprendidas.",
+          "wordsKnown": "Acepciones aprendidas",
+          "knownRule": "Cada acepción cuenta una vez cuando la sabes en ambos sentidos.",
+          "back": "Volver a los temas",
+          "questions": {
+            "zero": "{count} preguntas",
+            "one": "{count} pregunta",
+            "two": "{count} preguntas",
+            "few": "{count} preguntas",
+            "many": "{count} preguntas",
+            "other": "{count} preguntas"
+          }
+        }
       }
     },
     "trainingCollections": {
@@ -2682,9 +2713,6 @@
         "bothDirections": "Palabra ↔ acepción",
         "personal": "Práctica personal",
         "editorial": "Colección editorial · {level}",
-        "paused": "«{name}» está en pausa",
-        "replace": "{progress} Si empiezas una sesión nueva, sustituirás la sesión actual. Tus respuestas se guardan.",
-        "continue": "Seguir aprendiendo",
         "others": "Otras prácticas",
         "search": "Buscar prácticas",
         "searchHint": "Nombre o fuente de la práctica",
@@ -2739,7 +2767,8 @@
           "few": "{count} tarjetas pendientes",
           "many": "{count} tarjetas pendientes",
           "other": "{count} tarjetas pendientes"
-        }
+        },
+        "startedProgress": "Empezadas: {started} de {total}"
       }
     }
   },

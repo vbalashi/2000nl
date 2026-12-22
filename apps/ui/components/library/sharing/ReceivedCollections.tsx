@@ -1,4 +1,5 @@
 'use client';
+import { ReadPlaceholder, PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import {SearchField} from "@/components/practice/ui/SearchField";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import {SharedPublicationRow} from './SharedPublicationRow';
@@ -54,9 +55,9 @@ export function ReceivedCollections({userId,active,locale,onOpen,onAdd,embedded=
   {pendingKey&&pendingKey===dismissed&&<button type="button" onClick={()=>setDismissed(null)}>{actions.check}</button>}
   {!selection&&<div className={s.filters}><SearchField><input ref={searchInput} aria-label={common.search} placeholder={common.search} maxLength={100} value={query} onChange={event=>setQuery(event.target.value)}/></SearchField>
    <CollectionSortControl locale={locale} value={sort} onChange={setSort}/></div>}
-  {catalog.status==='loading'?(active && !hasGroups && !catalog.collections.length && <DelayedReadNotice><div className={s.state} role="status">{common.loading}</div></DelayedReadNotice>):catalog.status==='error'?<div className={s.state}><p role="alert">{t.error}</p><button onClick={()=>void catalog.refresh()}>{common.retry}</button></div>:catalog.status==='ready'&&catalog.collections.length===0&&!hasGroups?<p className={s.state}>{query.trim()?common.noResults:t.empty}</p>:null}
+  {catalog.status==='loading'?(active && !hasGroups && !catalog.collections.length && <DelayedReadNotice><div className={s.state}><ReadPlaceholder label={common.loading}/></div></DelayedReadNotice>):catalog.status==='error'?<div className={s.state}><p role="alert">{t.error}</p><button onClick={()=>void catalog.refresh()}>{common.retry}</button></div>:catalog.status==='ready'&&catalog.collections.length===0&&!hasGroups?<p className={s.state}>{query.trim()?common.noResults:t.empty}</p>:null}
   <div className={s.results}>{catalog.collections.map(row=><SharedPublicationRow key={row.id} name={row.name} icon={<span title={t.shared}><FileText size={16}/></span>} onOpen={()=>setDetail({userId,id:row.id,row})} metadata={<>{formatUiCount(locale,row.itemCount,common,'meaning')}{row.groups.length>0&&<> · <Folder size={12} aria-label={localizedSection('labelSharing')[locale].groups}/>{row.groups.map(group=>group.name).join(', ')}</>}</>} menu={<IconAction label={`${common.more} · ${row.name}`} onClick={event=>setMenu({userId,row,anchor:event.currentTarget})}><MoreHorizontal size={16} strokeWidth={1.5}/></IconAction>}/>)}</div>
-  {catalog.nextCursor&&<button className={s.loadMore} disabled={catalog.loadingMore} onClick={()=>void catalog.loadMore()}>{catalog.loadingMore?common.loading:common.moreResults}</button>}
+  {catalog.nextCursor&&<button className={s.loadMore} disabled={catalog.loadingMore} onClick={()=>void catalog.loadMore()}><PendingLabel pending={catalog.loadingMore}>{common.moreResults}</PendingLabel></button>}
  {menu?.userId===userId&&<ActionMenu anchor={menu.anchor} title={common.more} language={locale} onClose={()=>setMenu(null)} items={[
    {id:'open',label:common.open,onSelect:()=>{onOpen(menu.row);setMenu(null);}},
    ...(menu.row.directSubscription?[

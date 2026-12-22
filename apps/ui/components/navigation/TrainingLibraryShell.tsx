@@ -70,7 +70,14 @@ export function TrainingLibraryShell({ user, startupSnapshot, invitationCode, on
     (nextDestination: AppDestination, nextProgress?: ProgressLocation, mode?: "replace") => {
       if (navigationBlocked || (nextDestination === destination && !nextProgress)) return;
       const nextUrl = appDestinationUrl(window.location.href, nextDestination, nextProgress);
-      if (new URL(nextUrl, window.location.href).href === window.location.href) return;
+      if (new URL(nextUrl, window.location.href).href === window.location.href) {
+        // A URL replacement without popstate can leave Library mounted even
+        // after a successful launch. Reconcile without adding a history entry.
+        currentUrlRef.current = window.location.href;
+        if (nextDestination === "statistics") setProgress(progressLocation(window.location.href));
+        setDestination(nextDestination);
+        return;
+      }
       const nested = destination === "statistics" && nextDestination === "statistics" &&
         nextProgress?.view === "words" && progress.view === "words";
       const closing = nested && closesWordRoute(progress, nextProgress);

@@ -1,4 +1,5 @@
 "use client";
+import { PendingLabel, ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import React from "react";
 import { LogOut } from "lucide-react";
@@ -73,7 +74,7 @@ export function TrainingKnownChoice({entryId, sessionId, direction, headword, de
       <KnownChoiceBody originSide={originSide} label={platformV2Message(language,"senseCard.training.content")}>
         <div className={s.content}>
         <LogOut size={40} strokeWidth={1.4} className={s.icon} aria-hidden="true"/>
-        {!progress&&!error?<DelayedReadNotice><p className={s.loading} role="status">{t.loading}</p></DelayedReadNotice>:null}
+        {!progress&&!error?<div className="w-full min-h-12"><DelayedReadNotice><ReadPlaceholder label={t.loading} multiline/></DelayedReadNotice></div>:null}
         {progress?<div className={s.cards}>{meaningDirections.map(d=>{
           const isKnown=known.includes(d),direct=d==="word-to-definition";
           const label=direct?t.direct:t.reverse;
@@ -91,7 +92,7 @@ export function TrainingKnownChoice({entryId, sessionId, direction, headword, de
     </TrainingCardShell>
     <footer data-testid="training-sense-card-dock" className={s.dock}>
       <div className={s.dockPrimary} style={{height:dockHeight}}>
-      <button type="button" ref={nextRef} className={`${approved.primary} ${s.next}`} disabled={!progress||busy||handedOff||disabled||error==="conflict"} onClick={()=>void submit()}>{busy?t.saving:t.next}</button></div>
+      <button type="button" ref={nextRef} className={`${approved.primary} ${s.next}`} disabled={!progress||busy||handedOff||disabled||error==="conflict"} onClick={()=>void submit()}><PendingLabel pending={busy}>{t.next}</PendingLabel></button></div>
       <button type="button" className={`${s.link} ${s.back}`} disabled={busy||disabled||frozenUncertain||accepted.current} onClick={onBack}>{t.back}</button>
     </footer>
   </section>;

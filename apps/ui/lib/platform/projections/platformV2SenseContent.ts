@@ -20,6 +20,7 @@ export type PlatformV2SenseContentNode = {
   kind: PlatformContentNodeKindV2;
   text: string;
   noteParagraphs?: string[];
+  definitionRecallText?: string;
   translation?: string;
   literalTranslation?: string;
   reportCapability?: PlatformV2NodeReportCapability;
@@ -57,6 +58,7 @@ export function projectPlatformV2SenseContent(
         parentContentNodeId: node.parentContentNodeId,
         kind: node.kind,
         text: node.text,
+        ...(node.definitionRecallText ? {definitionRecallText:node.definitionRecallText} : {}),
         ...(node.noteParagraphs ? {noteParagraphs:node.noteParagraphs} : {}),
         ...(translation ? { translation } : {}),
         ...(node.kind === "idiom" && translation && renderedTranslation?.literalText ? { literalTranslation: renderedTranslation.literalText } : {}),

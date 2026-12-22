@@ -1,0 +1,22 @@
+{
+  "title": "Games",
+  "chooseExercises": "Choose one or more exercises",
+  "library": "Library",
+  "allWords": "All words",
+  "learning": "Words and phrases I’m learning",
+  "emptyLearning": "No exercises yet for the words you’re learning. Choose another source.",
+  "change": "Change",
+  "select": "Select",
+  "articles": "Articles",
+  "story": "Stories · One scene at a time",
+  "retry": "Try again",
+  "again": "Another round",
+  "answers": "View answers",
+  "nextStory": "Start next story",
+  "cleared": "{count} cleared",
+  "remaining": "{count} to go",
+  "fresh": {"one":"{count} new","few":"{count} new","many":"{count} new","other":"{count} new"},
+  "review": "{count} to review",
+  "seen": "{count} seen before",
+  "yesterday": "{count} from yesterday"
+}

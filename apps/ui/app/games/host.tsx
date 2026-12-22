@@ -1,6 +1,8 @@
 "use client";
 
 import React, {useCallback, useEffect, useState} from "react";
+import {WaitingStars} from "@/components/words/WaitingStars";
+import s from "./games.module.css";
 import type {WordGamesSource} from "@/components/navigation/WordGamesContext";
 import {DialogSurface} from "@/components/practice/ui/DialogSurface";
 import dialog from "@/components/training/library-v2/AuthorEntryArchiveDialog.module.css";
@@ -20,7 +22,7 @@ type Props = {
   userId: string;
   language: Language;
   source?: WordGamesSource;
-  returnTo?: "library";
+  returnTo?: "library" | "progress";
   onClose: () => void;
   onPlayingChange: (playing: boolean) => void;
   onPendingChange?: (pending: boolean) => void;
@@ -34,10 +36,24 @@ export default function GameHost(props: Props) {
 
 function AccountGames({source, onPendingChange, reload, ...props}: Props & {reload: () => void}) {
   const {userId, language, onClose} = props;
-  const {progress, failedRead, failedWrite, answer, retryWrite, discardUnconfirmed} = useGameProgress(userId, onPendingChange);
+  const [pending, setPending] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const {progress, failedRead, failedWrite, answer, retryWrite, discardUnconfirmed} = useGameProgress(userId, writing => {
+    setPending(writing);
+    onPendingChange?.(writing);
+  });
+  // Navigation stays locked until a just-submitted answer is acknowledged or
+  // explicitly discarded. Preserve the request to return to the Library.
+  useEffect(() => {
+    if (leaving && !pending) onClose();
+  }, [leaving, pending, onClose]);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [failed, setFailed] = useState(false);
-  const [requested, setRequested] = useState<GameLibraryRequest>();
+  // Start a Library scope alongside the game catalogue and progress reads.
+  const [requested, setRequested] = useState<GameLibraryRequest | undefined>(
+    source?.kind === "scope" ? {kind: "scope"} : undefined,
+  );
+  const [allEntries, setAllEntries] = useState<string[] | null>();
   const [library, setLibrary] = useState<GameLibrary | null>();
   const [loadingLibrary, setLoadingLibrary] = useState(false);
   const requestLibrary = useCallback((request: GameLibraryRequest) => {
@@ -78,25 +94,50 @@ function AccountGames({source, onPendingChange, reload, ...props}: Props & {relo
     return () => controller.abort();
   }, [requested, source, userId]);
 
+  useEffect(() => {
+    if (source) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function read() {
+      const headers = await authenticatedJsonHeaders(userId);
+      const response = await fetch("/games/words?scope=all", {
+        headers, cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+      });
+      if (!response.ok) throw new Error("Library unavailable");
+      const ids = await response.json();
+      if (!Array.isArray(ids) || !ids.every(id => typeof id === "string")) throw new Error("Invalid scope");
+      if (!signal.aborted) setAllEntries(ids);
+    }
+    void read().catch(() => { if (!signal.aborted) setAllEntries(null); });
+    return () => controller.abort();
+  }, [source, userId]);
+
+  // Keep the catalogue and its available exercises in a single reveal.
+  // Never paint a partial menu while the Library intersection is in flight.
+  if (!failed && !failedRead && (!catalog || !progress || (!source && allEntries === undefined))) {
+    return <div role="status" aria-label={messages.loading} className={theme.theme + " " + s.waiting} data-colour-mode="app">
+      <WaitingStars />
+    </div>;
+  }
   if (!catalog || !progress) return (
     <div role="status" className={theme.theme + " mx-auto p-6"} data-colour-mode="app">
-      {failed || failedRead ? <>
-        <p>{messages.unavailable}</p>
-        <div className={dialog.actions}>
-          <button className={dialog.button} onClick={onClose}>{props.returnTo ? text.returns[props.returnTo] : messages.back}</button>
-          <button className={dialog.button + " " + dialog.primary} onClick={reload}>{messages.again}</button>
-        </div>
-      </> : messages.loading}
+      <p>{messages.unavailable}</p>
+      <div className={dialog.actions}>
+        <button className={dialog.button} onClick={onClose}>{props.returnTo ? text.returns[props.returnTo] : messages.back}</button>
+        <button className={dialog.button + " " + dialog.primary} onClick={reload}>{messages.again}</button>
+      </div>
     </div>
   );
   return <>
-    <GamesPreview {...props} text={text} content={catalog} progress={progress} onAnswer={answer}
+    {leaving ? <div role="status" className={theme.theme + " mx-auto p-6"}>{props.returnTo && text.returns[props.returnTo]}</div> :
+    <GamesPreview {...props} onClose={pending && source ? () => setLeaving(true) : onClose} text={text} content={catalog} progress={progress} onAnswer={answer}
       library={library ?? undefined} loadingLibrary={loadingLibrary || library === undefined}
       onRequestLibrary={requestLibrary}
       onLibraryChanged={() => { if (requested) requestLibrary({...requested}); }}
-      initialSource={source?.kind === "selection" ? {wordIds: source.articleIds} :
+      allEntries={allEntries} onReload={reload}
+      initialSource={source?.kind === "topic" ? {topic: source} : source?.kind === "scope" ? {scope: true} :
         source?.kind === "collection" ? {collectionId: source.id} : undefined}
-    />
+    />}
     {failedWrite && <DialogSurface className={dialog.dialog} lang={language}
       aria-labelledby="game-write-error" aria-describedby="game-write-description" onDismiss={() => void retryWrite()}>
       <h2 className={dialog.title} id="game-write-error">{messages.saveFailed}</h2>

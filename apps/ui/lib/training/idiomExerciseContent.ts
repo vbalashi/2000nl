@@ -5,12 +5,13 @@ import type {
   PlatformSenseCardEntryV2,
 } from "../../../../packages/shared/types/platformV2";
 
-type IdiomTarget = Pick<
+export type IdiomTarget = Pick<
   PlatformIdiomExerciseCandidateV2,
   "entryId" | "contentNodeId" | "sourceTextFingerprint"
->;
+> & Partial<Pick<PlatformIdiomExerciseCandidateV2, "expressionSourcePath" | "explanationSourcePath">>;
 
 export type IdiomExerciseContent = {
+  standalone?: boolean;
   group: PlatformHeadwordGroupV2;
   headword: string;
   headwordPronunciation?: string;
@@ -37,6 +38,21 @@ export function resolveIdiomExerciseContent(
   const expression = entry.contentNodes.find(
     (node) => node.contentNodeId === target.contentNodeId,
   );
+  // A classified standalone idiom uses its own definition as the stable
+  // review target. Never promote an ordinary definition based on its text.
+  if (target.expressionSourcePath === "headword") {
+    if (!expression || expression.kind !== "definition" || expression.parentContentNodeId !== null ||
+        expression.sourceTextFingerprint !== target.sourceTextFingerprint ||
+        !expression.text.trim() || !group.header.text.trim() ||
+        !target.explanationSourcePath?.match(/^raw[.]meanings\[\d+\][.]definition$/) ||
+        entry.contentNodes.filter(n => n.kind === "definition" && n.parentContentNodeId === null).length !== 1) return null;
+    return {
+      standalone: true, group, entry, headword: entry.wordDetails?.lexical?.unitHeadword ?? group.header.text, expression, explanation: expression,
+      examples: entry.contentNodes.filter(n => n.kind === "example" && n.text.trim() &&
+        (n.parentContentNodeId === null || n.parentContentNodeId === expression.contentNodeId))
+        .sort((a,b) => a.order - b.order),
+    };
+  }
   if (
     !expression ||
     expression.kind !== "idiom" ||
@@ -78,4 +94,9 @@ export function resolveIdiomExerciseContent(
     explanation: explanations[0],
     examples,
   };
+}
+
+
+export function idiomText(content: IdiomExerciseContent) {
+  return content.standalone ? content.headword : content.expression.text;
 }

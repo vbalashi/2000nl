@@ -147,9 +147,10 @@ test("a failed session RPC closes Start timing without changing its request UUID
   }));
 });
 
-test("a statement timeout stays actionable and retry keeps the server idempotency key", async () => {
+test("retry reuses the start key after timeout and retires it after a confirmed empty plan", async () => {
   updateActiveTrainingScope.mockReset().mockResolvedValue({ error: null });
-  startTrainingSession.mockReset().mockRejectedValue(new Error("training_session_start_timeout"));
+  startTrainingSession.mockReset().mockRejectedValueOnce(new Error("training_session_start_timeout"))
+    .mockResolvedValue({ runStatus: "empty", plannedTotal: 0 });
   const reportError = vi.fn();
   const { result } = renderHook(() => useCommitTrainingPilotDraft({
     userId: "user-1", languageCode: "nl", resolveList: () => null,
@@ -168,6 +169,10 @@ test("a statement timeout stays actionable and retry keeps the server idempotenc
   expect(startTrainingSession.mock.calls[0]?.[4]).toBe(0);
   expect(startTrainingSession.mock.calls[1]?.[4]).toBe(0);
   expect(readTrainingStartGeneration).toHaveBeenCalledOnce();
+  await act(async () => { expect(await result.current(selectedDraft)).toBe(false); });
+  expect(startTrainingSession.mock.calls[2]?.[3]).toEqual(expect.any(String));
+  expect(startTrainingSession.mock.calls[2]?.[3]).not.toBe(requestId);
+  expect(readTrainingStartGeneration).toHaveBeenCalledTimes(2);
 });
 
 test("a superseded Start takes a new generation and request ID on the next explicit Start", async () => {
@@ -616,9 +621,9 @@ test("paused sentence start rejects before changing scope or creating a session"
   expect(updateActiveTrainingScope).not.toHaveBeenCalled();
 });
 
-test('zero-card plan reports empty availability without accepting a session or loading a card',async()=>{
+test.each([{sessionId:'empty',runStatus:'active',plannedTotal:0},{runStatus:'empty',plannedTotal:0}])('zero-card plan reports empty availability without accepting a session or loading a card %j',async response=>{
  updateActiveTrainingScope.mockResolvedValue({error:null});
- startTrainingSession.mockResolvedValue({sessionId:'empty',runStatus:'active',plannedTotal:0});
+ startTrainingSession.mockResolvedValue(response);
  const onEmptyPlan=vi.fn(),onSessionReady=vi.fn(),onPlanReady=vi.fn(),loadWord=vi.fn();
  const {result}=renderHook(()=>useCommitTrainingPilotDraft({userId:'u',languageCode:'nl',resolveList:()=>null,applyListLocally:vi.fn(),applyPreferences:vi.fn(),applyFocusFilter:vi.fn(),resetQueue:vi.fn(),loadStats:vi.fn(),loadWord,reportError:vi.fn(),onEmptyPlan,onSessionReady,onPlanReady}));
  const selected={...draft,materialMode:'all-dictionaries' as const,cardFilter:'review' as const};

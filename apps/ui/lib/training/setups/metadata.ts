@@ -1,3 +1,4 @@
+import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import { localizedSection } from "@/lib/i18n/catalog";
 import type {OnboardingLanguage} from '@/lib/onboardingI18n';
 import {formatUiCount,formatUiMessage,getUiMessages} from '@/lib/uiMessages';
@@ -20,7 +21,7 @@ export function trainingMetadata(draft:TrainingSetupDraft,language:OnboardingLan
  const direction=capability.direction?draft.modes.map(mode=>mode==='word-to-definition'?copy.direction.Direct:mode==='definition-to-word'?copy.direction.Reverse:null).filter(Boolean).join(' + '):null;
  const selection=selectionLabels[language][draft.cardFilter];
  const mixLabel=draft.cardFilter==='both'?formatUiCount(language,draft.newReviewRatio,getUiMessages(language).builder,'ratio'):selection;
- const size=draft.sessionSize??10;
+ const size=draft.sessionSize??defaultSessionLength;
  const count=size==='all-due-today'?copy.allDue:formatUiMessage(copy.sessionLimit,{count:size});
  const vocabulary=draft.vocabulary;
  const parts=localizedSection('vocabularyPartShort')[language];

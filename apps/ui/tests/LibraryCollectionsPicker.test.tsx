@@ -84,7 +84,7 @@ describe("membership read recovery", () => {
     if(state==="failed") {
       expect(screen.getByRole("alert")).toHaveTextContent("Collection membership could not be loaded");
       fireEvent.click(screen.getByRole("button",{name:"Reload membership"}));expect(retry).toHaveBeenCalledOnce();
-    } else expect(await screen.findByText("Loading collection membership…")).toBeInTheDocument();
+    } else expect(await screen.findByRole("status",{name:"Loading collection membership…"})).toBeInTheDocument();
     expect(create).not.toHaveBeenCalled();expect(toggle).not.toHaveBeenCalled();
   });
 });

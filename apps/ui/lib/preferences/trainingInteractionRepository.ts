@@ -1,9 +1,12 @@
+import { readPreferenceDocument, replacePreferenceDocument } from "./accountPreferenceDocument";
+import { parseSessionLength, type SessionLength } from "./sessionLength";
 import {supabase} from "@/lib/supabaseClient";
 import {withPreferenceDeadline} from "./requestDeadline";
 import {parseTrainingInteractions, type TrainingInteractions} from "./trainingInteractions";
 export interface TrainingInteractionRepository {
  load(userId:string):Promise<TrainingInteractions>;
  save(userId:string,value:TrainingInteractions):Promise<void>;
+ saveSessionSize?(userId:string,size:SessionLength):Promise<void>;
 }
 const countColumn = "training_always_show_card_count";
 const columns = {
@@ -19,12 +22,23 @@ function missingCountColumn(error: {code?:string;message?:string}|null): boolean
 export const trainingInteractionRepository:TrainingInteractionRepository = {
  async load(userId){
   const read=(withCount:boolean)=>withPreferenceDeadline(signal=>supabase.from("user_settings")
-   .select([...Object.values(columns),...(withCount?[countColumn]:[])].join(",")).eq("user_id",userId).abortSignal(signal).maybeSingle());
+   .select([...Object.values(columns),"defaultSessionSize:preferences->defaultSessionSize",...(withCount?[countColumn]:[])].join(",")).eq("user_id",userId).abortSignal(signal).maybeSingle());
   let {data,error}=await read(true);
   if(missingCountColumn(error)) ({data,error}=await read(false));
   if(error)throw new Error("training_interactions_load_failed");
   const record=data as unknown as Record<string,unknown>|null;
-  return parseTrainingInteractions({...Object.fromEntries(Object.entries(columns).map(([key,column])=>[key,record?.[column]])),alwaysShowCardCount:record?.[countColumn]});
+  return parseTrainingInteractions({...Object.fromEntries(Object.entries(columns).map(([key,column])=>[key,record?.[column]])),alwaysShowCardCount:record?.[countColumn],defaultSessionSize:record?.defaultSessionSize});
+ },
+ async saveSessionSize(userId, size) {
+  if (size !== parseSessionLength(size)) throw new Error("invalid_session_size");
+  await withPreferenceDeadline(async signal => {
+   for (let attempt = 0; attempt < 4; attempt++) {
+    const row = await readPreferenceDocument(userId, signal);
+    const preferences = { ...row?.preferences, defaultSessionSize: size };
+    if (await replacePreferenceDocument(userId, row, preferences, signal)) return;
+   }
+   throw new Error("session_size_changed_concurrently");
+  });
  },
  async save(userId,value){
   if(Object.keys(columns).some(key=>key === "progressAnimation" ? !["off","dots","wave"].includes(value.progressAnimation) : typeof value[key as keyof TrainingInteractions]!=="boolean") || typeof value.alwaysShowCardCount!=="boolean")throw new Error("invalid_training_interactions");
