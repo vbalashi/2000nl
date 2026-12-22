@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { initialMaterial, MaterialPicker, type GameLibrary, type Material } from "@/app/games/picker";
 import { ExercisePicker, PickerGames } from "@/app/games/exercisePicker";
 import { GamesPreview } from "@/app/games/preview";
-import { freshProgress } from "@/app/games/progress";
+import { freshProgress, recordAnswer } from "@/app/games/progress";
 import ru from "@/app/games/ru.json";
 import en from "@/app/games/en.json";
 
@@ -277,4 +277,110 @@ test("a five-question round keeps the requested length even with more exercise t
   expect(button("Verbs 1")).toBeEnabled();
   fireEvent.click(button("Start · 5"));
   expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuemax", "5");
+});
+
+const benchQuestion = {
+  id: "bench", key: "bench-article", word: "bank", skill: "article", task: "Article",
+  cue: "bench", prompt: "Daar staat ___ bank.", answers: ["de"], explain: "de bank",
+  retry: { cue: "seat", prompt: "Ik zit op ___ bank." },
+};
+const benchPack = { id: "benches", title: "Benches", description: "", items: [benchQuestion.id] };
+
+test("a Library mix freezes the first repeat per question and reverses each phrase on correction", () => {
+  const house = { ...benchQuestion, id: "house", key: "house-article", word: "huis",
+    cue: "house", prompt: "Dit is ___ huis.", answers: ["het"], explain: "het huis",
+    retry: { cue: "home", prompt: "Ik zie ___ huis." } };
+  const content = {
+    items: { bench: benchQuestion, house },
+    bindings: { bench: { entryId: "bench" }, house: { entryId: "home" } },
+    packs: { articles: [{ ...benchPack, items: ["bench", "house"] }] },
+  };
+  const answers = vi.fn();
+  function Host() {
+    const [progress, update] = useState(() => recordAnswer(freshProgress(), benchQuestion, "miss", false));
+    return <GamesPreview userId="local" library={{ words: [], collections: [],
+      scope: { total: 2, articleCount: 2, meaningCount: 2, entryIds: ["bench", "home"] } }}
+      content={content} text={en} language="en" progress={progress} initialSource={{ scope: true }}
+      onAnswer={(item, grade, retry) => {
+        answers(item.id, grade, retry);
+        update(current => recordAnswer(current, item, grade, retry));
+      }} />;
+  }
+  render(<Host />);
+  const click = (name: string) => fireEvent.click(button(name));
+  const phrase = () => screen.getByTestId("game-phrase");
+  click("Start · 2");
+  expect(phrase()).toHaveTextContent("Dit is");
+  expect(screen.getByText("house")).toBeVisible();
+  click("de");
+  click(en.next);
+  expect(phrase()).toHaveTextContent("Ik zit op");
+  expect(screen.getByText("seat")).toBeVisible();
+  click("het");
+  expect(phrase()).toHaveTextContent("Ik zit op de bank.");
+  click(en.result);
+  expect(screen.getByTestId("games-session")).toHaveTextContent("Dit is het huis.");
+  expect(screen.getByTestId("games-session")).toHaveTextContent("Ik zit op de bank.");
+  click(en.repeat + " · 2");
+  expect(phrase()).toHaveTextContent("Ik zie");
+  click("het");
+  click(en.next);
+  expect(phrase()).toHaveTextContent("Daar staat");
+  expect(screen.getByText("bench")).toBeVisible();
+  click("de");
+  click(en.result);
+  expect(screen.getByTestId("games-session")).toHaveTextContent("Ik zie het huis.");
+  expect(screen.getByTestId("games-session")).toHaveTextContent("Daar staat de bank.");
+  expect(answers.mock.calls).toEqual([
+    ["house", "miss", false], ["bench", "miss", false],
+    ["house", "yes", true], ["bench", "yes", true],
+  ]);
+});
+
+test.each([
+  ["articles", 0, undefined, "Daar staat"],
+  ["articles", 1, undefined, "Ik zit op"],
+  ["articles", 2, undefined, "Daar staat"],
+  ["changes", 1, undefined, "Daar staat"],
+  ["changes", 1, false, "Daar staat"],
+  ["changes", 1, true, "Ik zit op"],
+] as const)("collection %s after %i answers with compatible feedback %s", (group, count, compatible, expected) => {
+  let progress = freshProgress();
+  for (let i = 0; i < count; i++) progress = recordAnswer(progress, benchQuestion, "yes", false);
+  const content = {
+    items: { bench: { ...benchQuestion, retryFeedbackCompatible: compatible } },
+    bindings: { bench: { entryId: "bench" } }, packs: { [group]: [benchPack] },
+  };
+  render(<GamesPreview userId="local" library={library} content={content} text={en} language="en"
+    initialSource={{ collectionId: "home" }} progress={progress} onAnswer={vi.fn()} />);
+  fireEvent.click(button("Start · 1"));
+  expect(screen.getByTestId("game-phrase")).toHaveTextContent(expected);
+});
+
+test("a ready-made pack keeps its original wording even on the first repeat", () => {
+  const progress = recordAnswer(freshProgress(), benchQuestion, "yes", false);
+  render(<GamesPreview userId="local" content={{ items: { bench: benchQuestion }, packs: { articles: [benchPack] } }}
+    text={en} language="en" progress={progress} onAnswer={vi.fn()} />);
+  fireEvent.click(button(/Articles/));
+  expect(screen.getByTestId("game-phrase")).toHaveTextContent("Daar staat");
+});
+
+test("choosing individual words uses the alternate only if the question supplies one", () => {
+  const other = { ...benchQuestion, id: "other", key: "another", prompt: "Nog ___ bank.", retry: undefined };
+  const progress = recordAnswer(recordAnswer(freshProgress(), benchQuestion, "yes", false), other, "yes", false);
+  const content = {
+    items: { bench: benchQuestion, other },
+    bindings: { bench: { entryId: "bench" }, other: { entryId: "bench" } },
+    packs: { articles: [{ ...benchPack, items: ["bench", "other"] }] },
+  };
+  render(<GamesPreview userId="local" library={library} content={content} text={ru}
+    language="ru" progress={progress} onAnswer={vi.fn()} />);
+  fireEvent.click(button("Отдельные слова"));
+  fireEvent.click(button(/de bank.*Zitmeubel/));
+  fireEvent.click(button("Выбрать упражнения"));
+  fireEvent.click(button("Начать · 2"));
+  expect(screen.getByTestId("game-phrase")).toHaveTextContent("Ik zit op");
+  fireEvent.click(button("de"));
+  fireEvent.click(button(ru.next));
+  expect(screen.getByTestId("game-phrase")).toHaveTextContent("Nog");
 });

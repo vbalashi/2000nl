@@ -8,7 +8,7 @@ import { SessionHeader } from "@/components/training/v2/TrainingSessionChrome";
 import layout from "@/components/training/v2/TrainingSessionLayout.module.css";
 import dialog from "@/components/training/library-v2/AuthorEntryArchiveDialog.module.css";
 import launch from "@/components/practice/ui/launchAction.module.css";
-import { accepts, normalizeAnswer, questionText, type Item, type Language, type Rating, type Round } from "./model";
+import { accepts, normalizeAnswer, roundQuestionText, type Item, type Language, type Rating, type Round } from "./model";
 import { instruction, sourcePhrase, solution } from "./question";
 import type strings from "./en.json";
 import en from "./session.en.json";
@@ -145,7 +145,7 @@ function RoundContent({ round, language, text: t, onAnswer, onClose, onRetry, on
           </h2>
           <div className={s.results}>
             {items.map((q, i) => {
-              const { before, after } = questionText(q, round.alternate);
+              const { before, after } = roundQuestionText(q, round);
               const r = results[i];
               return (
                 <div className={s.resultRow} key={q.id}>
@@ -206,7 +206,7 @@ function RoundContent({ round, language, text: t, onAnswer, onClose, onRetry, on
               index={index}
               className={s.cue}
               render={(q) => {
-                const phrase = questionText(q, round.alternate);
+                const phrase = roundQuestionText(q, round);
                 return (
                   <span lang={phrase.cue && /[а-яё]/i.test(phrase.cue) ? language : "nl"}>
                     {sourcePhrase(q.skill, phrase)}
@@ -219,7 +219,7 @@ function RoundContent({ round, language, text: t, onAnswer, onClose, onRetry, on
               index={index}
               className={s.phrase}
               render={(q, active) => {
-                const { before, after } = questionText(q, round.alternate);
+                const { before, after } = roundQuestionText(q, round);
                 const show = active && !!answer;
                 const correct = solution(q, show ? answer.value : "", before, after);
                 return (

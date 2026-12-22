@@ -249,12 +249,19 @@ export function GamesPreview({
     return { ids, conflicts: [] };
   }
   function startMaterial() {
+    // The changes pack explains the original sentence verbatim in older catalogues.
+    const changes = activeOptions.find(option => option.id === "changes")?.ids;
+    const alternateIds = new Set(customIds.filter(id =>
+      items[id].retry && (!changes?.includes(id) || items[id].retryFeedbackCompatible === true) &&
+      Object.hasOwn(progress.seen, id) && !Object.hasOwn(progress.replayed, id)
+    ));
     delete drafts.current[material.source];
     const collection = material.source === "collections" && material.collections.length === 1
       ? library?.collections.find(({ id }) => id === material.collections[0])?.name : undefined;
     begin({
       title: collection ?? (selected.length === 1 ? groupName(selected[0]) : t.personalTitle),
       questions: customIds.map((id) => items[id]),
+      alternateIds,
       alternate: false,
       retry: false,
     });
