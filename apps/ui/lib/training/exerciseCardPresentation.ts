@@ -16,6 +16,7 @@ export type TrainingCardAnswer = {
   partOfSpeech?: string;
   coreVocabularyLabel?: "2K";
   entryTranslation?: string;
+  entryLiteralTranslation?: string;
   entryTranslationAlternatives?: string[];
   repeatCount: number;
   definitions: PlatformV2SenseContentNode[];

@@ -89,6 +89,7 @@ export type PlatformEntryTranslationStateV2 = {
   targetLanguageCode: string;
   status: "ready" | "pending" | "failed" | "not-available";
   text?: string;
+  literalText?: string;
   alternativeTexts?: string[];
   baseText?: string | null;
   note?: string | null;
@@ -551,6 +552,8 @@ export type PlatformSenseCardEntryV2 = {
   reportContentRevision: string | null;
   summaryContentNodeId: string | null;
   contentNodes: PlatformContentNodeV2[];
+  /** Normalized dictionary source used for translations, distinct from the card revision. */
+  translationSourceFingerprint?: string;
   translation: PlatformEntryTranslationStateV2 | null;
   capabilities: PlatformSenseCardCapabilityV2[];
   wordDetails?: PlatformWordDetailsV2;

@@ -67,6 +67,7 @@ export function buildIdiomCardPresentation({
         ) ?? undefined,
       ...(headwordTranslation ? {
         entryTranslation: headwordTranslation.text,
+        entryLiteralTranslation: headwordTranslation.literalText,
         entryTranslationAlternatives: headwordTranslation.alternatives,
       } : {}),
       repeatCount,

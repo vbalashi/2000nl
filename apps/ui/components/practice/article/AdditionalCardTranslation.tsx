@@ -71,7 +71,8 @@ export function additionalTranslationText(context:AdditionalTranslation|null,key
   if (key === "entry") {
     const translation = context.entry?.translation;
     return translation?.isFresh && translation.status === "ready" && translation.targetLanguageCode === context.language
-      ? [translation.text,...(translation.alternativeTexts ?? [])].filter(Boolean).join(" · ") : undefined;
+      ? literal ? translation.literalText : [translation.text,...(translation.alternativeTexts ?? [])].filter(Boolean).join(" · ")
+      : undefined;
   }
   const node = context.entry?.contentNodes.find(item => item.contentNodeId === key && (!sourceTextFingerprint || item.sourceTextFingerprint === sourceTextFingerprint));
   if (!node) return undefined;

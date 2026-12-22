@@ -99,3 +99,27 @@ test.each(["direct","reverse","context"] as const)("%s exposes the full article 
   rerender(<ExerciseReading {...props} revealed onDetails={undefined}/>);
   expect(article()).toBeNull();
 });
+
+test.each(["direct", "reverse"] as const)("standalone %s pairs the literal with the current language only after reveal", direction => {
+  const translated = { ...content, entry: { ...entry,
+    translationSourceFingerprint: "normalized-source",
+    translation: { ...singleSenseEntry.translation!, entryId: entry.entryId,
+      sourceContentFingerprint: "normalized-source", targetLanguageCode: "ru",
+      isFresh: true, status: "ready" as const, text: "Отнестись скептически",
+      baseText: "не тот перевод", literalText: "с крупинкой соли" },
+  }};
+  const presentation = (language: string) => buildIdiomCardPresentation({
+    content: translated, direction, interfaceLanguage: "en", translationTargetLanguageCode: language,
+  });
+  const view = presentation("ru");
+  const props = { ...defaults, ...view.standaloneIdiom, model: view.answer,
+    translationVisible: true, translationLanguage: "ru" };
+  const {container, rerender} = render(<ExerciseReading {...props} revealed={false}/>);
+  expect(container.querySelector("[data-literal-translation]")).toBeNull();
+  rerender(<ExerciseReading {...props} revealed/>);
+  expect(screen.getByText(/Отнестись скептически/)).toHaveTextContent("(буквально: с крупинкой соли)");
+  expect(screen.queryByText(/не тот перевод/)).toBeNull();
+  expect(presentation("en").answer.entryLiteralTranslation).toBeUndefined();
+  translated.entry.translationSourceFingerprint = "changed";
+  expect(presentation("ru").answer.entryLiteralTranslation).toBeUndefined();
+});

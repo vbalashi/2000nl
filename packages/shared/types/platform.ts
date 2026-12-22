@@ -349,6 +349,7 @@ export type PlatformTranslationApiRequest = {
 
 export type PlatformTranslationOverlay = {
   headword?: string;
+  headwordIdiom?: { text: string; literalText?: string };
   entryTranslation?: {
     primaryText: string;
     alternativeTexts: string[];

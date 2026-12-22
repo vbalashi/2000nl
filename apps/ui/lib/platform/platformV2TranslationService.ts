@@ -1,3 +1,4 @@
+import { isStandaloneIdiom } from "../translation/standaloneIdiom";
 import crypto from "node:crypto";
 import type {
   PlatformContentNodeTranslationV2,
@@ -112,6 +113,7 @@ export async function resolvePlatformV2Translations(
     const currentContentRevision = contentFingerprint(content);
     const meaningRequest = (fullSourceDictionaryTranslationEnabled()?buildDictionaryMeaningTranslationInventory:buildDictionaryMeaningTranslationRequest)({
       entryId: entry.id,
+      standaloneIdiom: isStandaloneIdiom(entry.id, currentContentRevision),
       sourceContentFingerprint: currentContentRevision,
       sourceLanguageCode: entry.language_code ?? "nl",
       targetLanguageCode,
@@ -154,6 +156,9 @@ export async function resolvePlatformV2Translations(
       row.status === "ready"
         ? translatedTextAtSourcePath(row.overlay, "raw.headword")
         : null;
+    const idiom = asRecord(row.overlay?.headwordIdiom);
+    const literal = entryText && meaningRequest.content.some(item => item.fieldId === "headword:idiom") &&
+      asString(idiom.text) ? asString(idiom.literalText) : null;
     const structuredEntry = asRecord(row.overlay?.entryTranslation);
     const alternativeTexts = asStringArray(structuredEntry.alternativeTexts);
     const baseText = asNullableString(structuredEntry.baseText);
@@ -174,6 +179,7 @@ export async function resolvePlatformV2Translations(
       targetLanguageCode,
       status,
       ...(entryText ? { text: entryText } : {}),
+      ...(literal ? { literalText: literal } : {}),
       ...(alternativeTexts ? { alternativeTexts } : {}),
       ...(structuredEntry.baseText !== undefined ? { baseText } : {}),
       ...(structuredEntry.note !== undefined ? { note } : {}),

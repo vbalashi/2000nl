@@ -62,6 +62,7 @@ export type LibrarySenseCardModel = {
   definition: LibrarySenseContent | null;
   illustration?: PlatformSenseCardEntryV2["illustration"];
   entryTranslation: string | null;
+  entryLiteralTranslation?: string;
   entryTranslationAlternatives: string[];
   translationNeedsPreparation?: boolean;
   translationStatus: PlatformSenseCardEntryV2["translation"] extends infer _State
@@ -273,6 +274,8 @@ function buildMeaning(
       entry.translation?.status === "ready" && entry.translation.isFresh
         ? (entry.translation.text ?? null)
         : null,
+    entryLiteralTranslation: entry.translation?.status === "ready" && entry.translation.isFresh
+      ? entry.translation.literalText : undefined,
     entryTranslationAlternatives:
       entry.translation?.status === "ready" && entry.translation.isFresh
         ? (entry.translation.alternativeTexts ?? [])

@@ -79,7 +79,7 @@ export function ExerciseReading({context, targets = [], reverse, model, scene, l
     visible: translationVisible, pending: translationPending,
     onRetry: onRetryTranslation, interfaceLanguage: language, language: translationLanguage,
   };
-  const entryTranslation = <ArticleTranslation {...feedback} translationKey="entry" failed={translationFailed && failedField === "entry"}
+  const entryTranslation = <ArticleTranslation {...feedback} translationKey="entry" literalText={model.entryLiteralTranslation ?? null} failed={translationFailed && failedField === "entry"}
     text={[model.entryTranslation, ...(model.entryTranslationAlternatives ?? [])].filter(Boolean).join(" · ")}/>;
   const translation = (node: typeof definition) => node && (
     <ArticleTranslation {...feedback} translationKey={node.contentNodeId} failed={translationFailed && failedField === node}

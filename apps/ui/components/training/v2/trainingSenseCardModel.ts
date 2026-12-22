@@ -27,6 +27,7 @@ export type TrainingSenseCardModel = {
   partOfSpeech?: string;
   coreVocabularyLabel?: "2K";
   entryTranslation?: string;
+  entryLiteralTranslation?: string;
   entryTranslationAlternatives?: string[];
   requestTranslationCapability?: Extract<
     PlatformSenseCardCapabilityV2,
@@ -120,6 +121,8 @@ export function buildTrainingSenseCardModel({
     ...(partOfSpeech ? { partOfSpeech } : {}),
     ...(has2k ? { coreVocabularyLabel: "2K" as const } : {}),
     ...(entryTranslation ? { entryTranslation } : {}),
+    entryLiteralTranslation: entry.translation?.status === "ready" && entry.translation.isFresh
+      ? entry.translation.literalText : undefined,
     entryTranslationAlternatives:
       entry.translation?.status === "ready" && entry.translation.isFresh
         ? (entry.translation.alternativeTexts ?? [])

@@ -345,6 +345,9 @@ function projectSenseCard(
       contentNodes[0]?.contentNodeId ??
       null,
     contentNodes,
+    ...(item.entrySourceContentFingerprint
+      ? { translationSourceFingerprint: item.entrySourceContentFingerprint }
+      : {}),
     translation: item.entryTranslation ?? null,
     capabilities: capabilitiesFor({
       card,

@@ -352,6 +352,7 @@ export type ScenarioStats = {
 export type TranslationOverlay = {
   lexical?: Record<string, string>;
   headword?: string;
+  headwordIdiom?: { text: string; literalText?: string };
   entryTranslation?: {
     primaryText: string;
     alternativeTexts: string[];

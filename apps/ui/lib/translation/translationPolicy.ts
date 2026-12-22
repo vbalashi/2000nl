@@ -13,6 +13,11 @@ export const IDIOM_ONLY_TRANSLATION_PIPELINE_VERSION =
 export function translationPipelineVersion(
   request: DictionaryMeaningTranslationRequestV1,
 ) {
+  if (request.content.some(field => field.fieldId === "headword:idiom")) {
+    return fullSourceDictionaryTranslationEnabled()
+      ? "dictionary_meaning_standalone_idiom_full_source_v1"
+      : "dictionary_meaning_standalone_idiom_full_budget_v1";
+  }
   if (!fullSourceDictionaryTranslationEnabled())
     return isIdiomOnlyDictionaryMeaningRequest(request)
       ? "dictionary_meaning_idiom_only_full_budget_v3"
