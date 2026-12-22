@@ -83,6 +83,11 @@ test("personal training shows only the selected source's progress and expected w
  expect(hero.queryByText(/Due now|Total reviews|Still new|Van Dale|Personal training|Next session/)).toBeNull();
  expect(hero.queryByRole('progressbar')).toBeNull();
 });
+test("context progress includes learned cards before the first scheduled review",()=>{
+ const training={...items[0],name:"Translation",family:"word-in-context" as const};
+ setup({status:'ready',trainings:[training],mainId:'a',availability:{trainingId:'a',status:'ready',dueToday:0,totalReviews:0,stillNew:9,totalMeanings:19,totalCards:19}});
+ expect(screen.getByText('Started 10 of 19')).toBeVisible();
+});
 test("a training without eligible meanings has no progress fraction",()=>{
  setup({status:'ready',trainings:items,mainId:'a',availability:{trainingId:'a',status:'ready',dueToday:0,totalReviews:0,stillNew:0,totalMeanings:0,totalCards:0}});
  expect(screen.queryByText("Started 0 of 0")).toBeNull();

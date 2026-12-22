@@ -1,4 +1,5 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { TrainingSourceResult } from "@/components/words/TrainingSourceResult";
+import { act, render, screen, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { authenticatedAccountRequest } from "@/lib/preferences/accountRequest";
 import { trainingMaterialKey } from "@/lib/training/activity/material";
@@ -7,6 +8,7 @@ import { selectionDraft } from "@/lib/training/setups/selectionDraft";
 import type { TrainingSetupDraft } from "@/lib/training/setups/types";
 import { topicDraft } from "@/components/words/progressClient";
 
+vi.mock("@/lib/i18n/useInterfaceLanguage", () => ({ useInterfaceLanguage: () => "en" }));
 vi.mock("@/lib/preferences/accountRequest", () => ({ authenticatedAccountRequest:vi.fn() }));
 const request = vi.mocked(authenticatedAccountRequest);
 const id = "77777777-7777-4777-8777-777777777777";
@@ -65,4 +67,17 @@ test("a single dictionary uses its own totals without borrowing the all-dictiona
   hook.rerender("other");
   expect(hook.result.current.status).toBe("unavailable");
   expect(request).toHaveBeenCalledExactlyOnceWith("/api/training/material-progress?language=nl","learner",expect.anything());
+});
+
+test("context completion reads the finished recipe and includes cards newly put into learning", async () => {
+  const personal: TrainingSetupDraft = {...draft, family:"word-in-context", modes:["definition-to-word"], listValue:"user:"+id};
+  request.mockResolvedValueOnce(Response.json({
+    totalMeanings:19, totalWords:19, totalCards:19, newCards:9, totalReviews:0, dueToday:0,
+    studyDay:"2026-12-22", timezone:"Europe/Amsterdam", asOf:"2026-12-22T13:00:00Z",
+  }));
+  render(<TrainingSourceResult owner="learner" language="nl" sessionId="finished" name="Translation" draft={personal} />);
+  expect(await screen.findByText("Started 10 of 19")).toBeVisible();
+  expect(request).toHaveBeenCalledExactlyOnceWith("/api/training/availability","learner",expect.objectContaining({
+    body:JSON.stringify({languageCode:"nl",draft:personal}),
+  }));
 });

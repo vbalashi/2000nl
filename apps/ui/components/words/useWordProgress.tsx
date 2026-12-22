@@ -140,8 +140,8 @@ export function useWordProgress(options: Options) {
     glimpse: !enabled ? null : summary ? <WordGlimpse goal={summary.goal} onOpen={open}/> :
       data.status === "loading" ? <WordGlimpse /> :
       data.status === "error" || (data.status === "ready" && data.refreshFailed) ? <WordGlimpse onRetry={() => retry(n => n+1)} /> : null,
-    result: enabled && finished && options.sessionDraft && trainingMaterialKey(options.sessionDraft)
-      ? <TrainingSourceResult key={sessionId} owner={owner} language={language} draft={options.sessionDraft}
+    result: enabled && finished && options.sessionDraft && (trainingMaterialKey(options.sessionDraft) || options.sessionDraft.family === "word-in-context")
+      ? <TrainingSourceResult key={sessionId} sessionId={sessionId} owner={owner} language={language} draft={options.sessionDraft}
           name={material ? material.label : options.sessionName ?? wordsCopy.title} />
       : null,
   };

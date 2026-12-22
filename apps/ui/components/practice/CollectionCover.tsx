@@ -1,5 +1,6 @@
 "use client";
 import React, { useState } from "react";
+import { contextProgress } from "@/lib/training/availability/contextProgress";
 import Image from "next/image";
 import { ChevronRight, Clock } from "lucide-react";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
@@ -60,6 +61,7 @@ function sourceProgress(item: TrainingOverviewItem, availability?: TrainingOverv
   if (item.coverage?.status === "loading" || item.coverage?.status === "error") return {};
   if (availability?.status === "ready" && availability.totalMeanings !== undefined) {
     const {totalMeanings:total, totalCards, totalReviews, stillNew} = availability;
+    if (item.family === "word-in-context") return contextProgress(total, totalCards, stillNew) ?? {total};
     const onePerMeaning = total === totalCards && totalReviews !== null && stillNew !== null &&
       totalReviews + stillNew === total;
     return {total, started: onePerMeaning ? totalReviews : undefined};
