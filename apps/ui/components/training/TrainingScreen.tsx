@@ -2794,7 +2794,7 @@ function TrainingScreenContent({
           <AccountTrainingTodaySetup
             account={trainingSetups}
             wordProgress={words.glimpse}
-            pauseOverviewReads={visibleDestination === "statistics" && words.map?.location.view === "words"}
+            pauseOverviewReads={visibleDestination === "statistics"}
             assistantFacts={assistantTrainingFacts}
             onStartupReady={handleHomeStartupReady}
             onEditorVisibilityChange={setOpenTrainingEditor}

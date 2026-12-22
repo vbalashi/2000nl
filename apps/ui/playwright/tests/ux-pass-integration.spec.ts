@@ -49,7 +49,6 @@ test("@pilot Library sheet keeps the dragged height and cycles preset heights on
 
 test("@pilot Statistics retains loaded Activity and material data across destination changes", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 610, height: 900 });
-  await setupAuthenticatedTrainingAttributionPage(page, 0, { visualProfile: "answer", devTestLogin: process.env.TRAINING_RELIABILITY_DEV_LOGIN === "true" });
   let activityReads = 0; let materialReads = 0;
   await page.route('**/api/training/activity?*', async route => {
     activityReads += 1;
@@ -62,19 +61,26 @@ test("@pilot Statistics retains loaded Activity and material data across destina
     if (materialReads > 1) await new Promise(resolve => setTimeout(resolve, 700));
     await route.fulfill({ json: { languageCode: 'nl', materials: [{ kind: 'all', total: 100, started: 17, due: 5 }] } });
   });
+  // The Training cover also reads these endpoints. Count both consumers and
+  // make sure switching from the word map to Statistics never wakes the hidden cover.
+  await setupAuthenticatedTrainingAttributionPage(page, 0, { visualProfile: "answer", devTestLogin: process.env.TRAINING_RELIABILITY_DEV_LOGIN === "true" });
+  const expectReads = async (count: number) => {
+    await expect.poll(() => [activityReads, materialReads]).toEqual([count, count]);
+  };
+  await expectReads(1);
   const tabs = page.locator('[data-app-mobile-navigation="tabs"]');
   await tabs.locator('[data-onboarding="nav-statistics"]').click();
   const statistics = page.getByRole("region", { name: /^(Progress|Voortgang|Прогресс)$/ })
     .getByRole("button", { name: /^(Statistics|Statistieken|Статистика)$/ });
   await statistics.click();
-  await expect.poll(() => activityReads).toBe(1); await expect.poll(() => materialReads).toBe(1);
+  await expectReads(2);
   await expect(page.locator('button[data-level]:visible').first()).toBeVisible();
   for (let visit = 0; visit < 3; visit++) {
     await tabs.locator('[data-onboarding="nav-training"]').click();
+    await expectReads(3 + 2 * visit);
     await tabs.locator('[data-onboarding="nav-statistics"]').click();
     await expect(page.locator('button[data-level]:visible').first()).toBeVisible();
-    await expect.poll(() => activityReads).toBe(visit + 2);
-    await expect.poll(() => materialReads).toBe(visit + 2);
+    await expectReads(4 + 2 * visit);
     await expect(page.locator('button[data-level]:visible').first()).toBeVisible();
   }
   await testInfo.attach('retention-evidence.json', { body: JSON.stringify({ source: 'real Statistics UI, mocked transport', visits: 4, activityReads, materialReads }), contentType: 'application/json' });

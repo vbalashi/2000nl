@@ -79,7 +79,9 @@ for (const action of ["restart", "edit"] as const) test(`@pilot finite completio
   }
   const completed = page.getByTestId("training-usable-candidates-exhausted");
   await expect(completed).toHaveAttribute("data-training-v2-state", "completed");
-  await expect(completed.getByRole("button")).toHaveCount(3);
+  await expect(completed.getByRole("button", {name: /Another 5 cards|Ещё 5 карточек|Nog 5 kaarten/i})).toBeVisible();
+  await expect(completed.getByRole("button", {name: /Modify training|Изменить тренировку|Training aanpassen/i})).toBeVisible();
+  await expect(completed.getByRole("button", {name: /Back to home|На главный экран|Terug naar start/i})).toBeVisible();
   await expect(page.getByTestId("app-header")).toBeHidden();
   expect((await page.locator("[data-training-session-main]").boundingBox())?.y).toBe(headerBefore?.y);
   await expect(completed).toContainText(/4 min 20 sec|4 мин 20 сек/);
@@ -154,7 +156,7 @@ for (const viewport of [
   await page.getByRole("button", {name:/^(Good|Хорошо|Goed)$/i}).click();
   const completion = page.getByTestId("training-completion");
   await expect(completion).toBeVisible();
-  const restart = completion.getByRole("button").first();
+  const restart = completion.getByRole("button", {name: /Another 15 cards|Ещё 15 карточек|Nog 15 kaarten/i});
   const completionButton = await restart.evaluate(el => {
     const style = getComputedStyle(el);
     return {fontFamily:style.fontFamily,fontSize:style.fontSize,fontWeight:style.fontWeight,lineHeight:style.lineHeight,borderRadius:style.borderRadius,minHeight:style.minHeight};

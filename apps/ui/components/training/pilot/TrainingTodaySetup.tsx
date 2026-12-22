@@ -427,6 +427,12 @@ export function AccountTrainingTodaySetup({
 
   const reloadTrainingSetups = account.reload;
   const trainingEditCopy = getInterfaceCatalog(interfaceLanguage).features.personalAssistant;
+  // Reload updates the parent and can recreate its language callbacks.
+  // Keep the request tied to the edit intent and use the latest committed options.
+  const editActions = useRef({selectTraining, readableLanguageOptions});
+  useLayoutEffect(() => {
+    editActions.current = {selectTraining, readableLanguageOptions};
+  }, [selectTraining, readableLanguageOptions]);
   useEffect(() => {
     if (!savedTrainingEditIntent) return;
     const finish = () => onSavedTrainingEditIntentConsumed?.(savedTrainingEditIntent);
@@ -441,14 +447,14 @@ export function AccountTrainingTodaySetup({
       } else {
         const training = snapshot.document.trainings.find(item => item.id === savedTrainingEditIntent.trainingId);
         if (!training) setPresetMessage(trainingEditCopy.trainingEditNoMatches);
-        else if (!readableLanguageOptions.some(option => option.value === training.languageCode)) setPresetMessage(t.materialUnavailable);
-        else selectTraining(training, "edit");
+        else if (!editActions.current.readableLanguageOptions.some(option => option.value === training.languageCode)) setPresetMessage(t.materialUnavailable);
+        else editActions.current.selectTraining(training, "edit");
       }
       finish();
     });
     return () => controller.abort();
   }, [savedTrainingEditIntent, onSavedTrainingEditIntentConsumed, userId, account.pending, trainingLanguageLoading,
-    draftOpen, reloadTrainingSetups, selectTraining, readableLanguageOptions, trainingEditCopy, accountCopy.loadFailed, t.materialUnavailable]);
+    draftOpen, reloadTrainingSetups, trainingEditCopy, accountCopy.loadFailed, t.materialUnavailable]);
 
   const openSetup = (size: TrainingSessionSize = defaultSessionSize) => {
     setEditorSection(undefined);
