@@ -127,6 +127,8 @@ export function IllustratedMeaningCard({
         {displayPrompt && <div className={styles.content} aria-hidden={!showMeaning}
           data-testid={reverse && !answerVisible ? "reverse-prompt" : undefined}
           ref={node => { if (node) node.inert = !showMeaning; }}>
+          {model.materialSource && <small data-testid="training-material-source"
+            className="block text-xs font-medium opacity-70">{model.materialSource}</small>}
           {canSwitch && contentLanguage && translationLanguage ? <BilingualDefinition node={displayPrompt} interfaceLanguage={interfaceLanguage}
             contentLanguage={contentLanguage} translationLanguage={translationLanguage} translated={useLocal}
             onChange={setTranslated} enabled={showMeaning && !busy} motion={preferences.animation}/> :

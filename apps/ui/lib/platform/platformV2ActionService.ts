@@ -86,6 +86,9 @@ export async function performPlatformV2Action(
     return { payload: { error: "invalid_action_call_path" }, status: 403 };
   }
 
+  if (request.target.displayedEntryId && callPath !== "training" && callPath !== "legacy_first_party") {
+    return { payload: { error: "invalid_displayed_entry_id" }, status: 400 };
+  }
   const undoTarget =
     request.actionId === "undo-known" ? request.target : null;
   const reviewResult =
@@ -96,6 +99,9 @@ export async function performPlatformV2Action(
     p_entry_id: request.target.entryId,
     p_card_type_id: request.target.cardTypeId,
     p_state_revision: request.target.stateRevision,
+    ...(request.target.displayedEntryId
+      ? { p_displayed_entry_id: request.target.displayedEntryId }
+      : {}),
     p_active_known_mark_id: undoTarget?.activeKnownMarkId ?? null,
     p_known_mark_revision: undoTarget?.knownMarkRevision ?? null,
     p_review_result: reviewResult,
@@ -105,7 +111,7 @@ export async function performPlatformV2Action(
     p_connected_client_id: auth.principal.connectedClientId,
     ...(callPath === "training"
       ? { p_training_session_id: request.trainingSessionId }
-      : callPath === "library"
+      : callPath === "library" || request.target.displayedEntryId
         ? { p_training_session_id: null }
         : {}),
   };

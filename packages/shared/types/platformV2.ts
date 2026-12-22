@@ -101,6 +101,8 @@ export type PlatformEntryTranslationStateV2 = {
 };
 
 export type PlatformSenseCardTargetV2 = {
+  /** Optional presentation only. The scheduled card always belongs to entryId. */
+  displayedEntryId?: string;
   kind: "sense-card";
   entryId: string;
   cardTypeId: CardTypeId;
@@ -530,6 +532,16 @@ export type IllustrationScene = {
 };
 
 export type PlatformSenseCardEntryV2 = {
+  /** Optional, separately authorized material for this training turn only. */
+  trainingDictionaryName?: string;
+  trainingPresentation?: {
+    entryId: string;
+    dictionaryId: string;
+    dictionaryName: string;
+    sourceVersion: number;
+    contentNodes: PlatformContentNodeV2[];
+    illustration?: IllustrationScene;
+  };
   illustration?: IllustrationScene;
   personalReferences?: {text:string; targetEntryId:string}[];
   noteMaterial?: PlatformEntryNoteMaterialV2[];

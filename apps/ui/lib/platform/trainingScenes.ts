@@ -31,7 +31,11 @@ export function sceneBinding(entry: DictionaryLookupPayload, manifest: Manifest)
     target = links[key];
   }
   if (typeof target !== "string" || !target || !manifest.bindings || !Object.hasOwn(manifest.bindings, target)) return;
-  const record = manifest.bindings[target] as Partial<IllustrationScene> | null;
+  return publishedScene(manifest.bindings[target]);
+}
+
+function publishedScene(value: unknown): IllustrationScene | undefined {
+  const record = value as Partial<IllustrationScene> | null;
   if (!record || typeof record.src !== "string" || !record.src.startsWith(SCENE_PATH_PREFIX) ||
       !TRAINING_SCENE_ASSET.test(record.src.slice(SCENE_PATH_PREFIX.length))) return;
   const { src, provider, status, credit, source, license, changes } = record;
@@ -42,6 +46,25 @@ export function sceneBinding(entry: DictionaryLookupPayload, manifest: Manifest)
       license !== "https://creativecommons.org/licenses/by/4.0/" ||
       typeof changes !== "string" || !changes.trim()) return;
   return { src, provider, status, credit, source, license, changes };
+}
+
+// Aliases only reuse an already published image. Neither aliases nor other
+// files placed alongside a manifest may add a public asset.
+const publishedAssets = new WeakMap<Manifest, Set<string>>();
+
+export async function isPublishedTrainingScene(asset: string) {
+  const manifest = await readTrainingScenes();
+  if (!manifest) return false;
+  let paths = publishedAssets.get(manifest);
+  if (!paths) {
+    paths = new Set<string>();
+    for (const binding of Object.values(manifest.bindings)) {
+      const scene = publishedScene(binding);
+      if (scene) paths.add(scene.src);
+    }
+    publishedAssets.set(manifest, paths);
+  }
+  return paths.has(SCENE_PATH_PREFIX + asset);
 }
 
 export async function readTrainingScenes(): Promise<Manifest | null> {

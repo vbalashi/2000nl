@@ -194,6 +194,14 @@ function entry(value: unknown): value is PlatformEntryPresentationV2 {
         item.actionId === "follow-cross-reference" && string(item.elementId) && string(item.messageKey));
   }
   if (value.kind !== "sense-card" || !string(value.entryId)) return false;
+  if (!optionalString(value.trainingDictionaryName)) return false;
+  const display = value.trainingPresentation;
+  if (display !== undefined && (!record(display) || !text(display.entryId) ||
+      display.entryId === value.entryId || !text(display.dictionaryId) || !text(display.dictionaryName) ||
+      !Number.isSafeInteger(display.sourceVersion) || Number(display.sourceVersion) < 1 ||
+      !arrayOf(display.contentNodes, contentNode) || !display.contentNodes.some(node => node.kind === "definition") ||
+      (display.illustration !== undefined && (!record(display.illustration) ||
+        !string(display.illustration.src) || !/^\/card-scenes\/[a-f0-9]{64}\.(webp|jpg|png)$/.test(display.illustration.src))))) return false;
   if (value.personalReferences !== undefined && (!Array.isArray(value.personalReferences) || value.personalReferences.length > 100 ||
     !value.personalReferences.every((ref:unknown)=>record(ref) && typeof ref.text === "string" && typeof ref.targetEntryId === "string"))) return false;
   if (value.authorActions !== undefined && (!record(value.authorActions) || typeof value.authorActions.canArchive!=="boolean" || (value.authorActions.canEditPersonal !== undefined && typeof value.authorActions.canEditPersonal !== "boolean"))) return false;

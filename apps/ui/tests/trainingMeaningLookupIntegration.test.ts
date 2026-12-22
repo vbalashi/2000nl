@@ -104,3 +104,76 @@ test.each((["first-fetch","prefetch"] as const).flatMap(path=>[
  }
  expect(rpc.mock.calls.some(([name])=>name==="read_current_training_entry_v1")).toBe(false);
 });
+
+test.each(["allowed", "revoked", "stale", "unlinked", "other-client", "denied", "primary"])(
+  "an exact training lookup projects only authorized material (%s)", async scenario => {
+    vi.stubEnv("PLATFORM_V2_ACTIONS_ENABLED","true");
+    const target = { ...entry(1,"curated","nl"), content_version: 3 };
+    const source = { ...entry(2,"curated","nl"), content_version: 4, dictionary_id: "alternate" };
+    source.dictionary = {...source.dictionary, id:"alternate", name:"Other", slug:"other"};
+    Object.assign(source.raw, { _source: {source_entry_key:"sample"} });
+    Object.assign(source.raw.meanings[0], {examples:["An alternate example."]});
+    source.platform_v2_identity.contentNodeBindings.push({
+      contentNodeId:"example",sourcePath:"raw.meanings[0].examples[0]",kind:"example",
+      parentContentNodeId:null,sourceTextFingerprint:"example-fingerprint",
+    });
+    resourceDir = await mkdtemp(join(tmpdir(), "training-linked-"));
+    vi.stubEnv("TRAINING_SCENES_MANIFEST", join(resourceDir, "manifest.json"));
+    await publishScenes(JSON.stringify({
+      ...JSON.parse(acceptedScenes()), aliases:{other:{sample:"demo-1"}},
+    }));
+    let checks = 0;
+    const mode = "word-to-definition";
+    const rpc = vi.fn(async (name:string, args:any) => {
+      if (name === "read_platform_v2_training_group") {
+        const second = args.p_entry_id === source.id;
+        if (second && scenario === "denied") return {data:{error:"entry_not_accessible"},error:null};
+        return {data:{items:[second ? source : target],page:{selectedTierComplete:true,nextGroupCursor:null}},error:null};
+      }
+      if (name === "get_platform_v2_card_states_for_entries") {
+        return {data:[{entry_id:target.id,card_type_id:mode,state_revision:"revision",in_learning:true}],error:null};
+      }
+      if (name === "training_presentation") {
+        checks++;
+        expect(args).toEqual({p_user_id:"viewer",p_card_type_id:mode,p_entry_id:target.id,p_state_revision:"revision"});
+        const data = scenario === "unlinked" || (scenario === "revoked" && checks > 1) ? null :
+          scenario === "primary" ? {entryId:target.id,dictionaryId:"dictionary",dictionaryName:"Demo",sourceVersion:3} :
+          {entryId:source.id,dictionaryId:"alternate",dictionaryName:"Other",sourceVersion:scenario === "stale" ? 5 : 4};
+        return {data,error:null};
+      }
+      return {data:[],error:null};
+    });
+    const supabase = {rpc};
+    const auth = {user:{id:"viewer"},principal:{authKind:scenario==="other-client"?"connected_client":"first_party",scopes:new Set(["platform:write"])},supabase};
+    const result = await performPlatformV2Lookup({kind:"authenticated",auth:auth as any, service:{supabase} as any},
+      {entryId:target.id,cardTypeId:mode,contentLanguageCode:"nl",translationTargetLanguageCode:null,intent:"training-review"});
+    if (scenario === "denied" || scenario === "stale") {
+      expect(result.status).toBe(503);
+      expect(result.payload).toEqual({error:"training_material_unavailable"});
+      return;
+    }
+    expect(result.status).toBe(200);
+    const {isPlatformLookupV2Response} = await import("../../../packages/shared/types/platformV2Runtime");
+    if (!isPlatformLookupV2Response(result.payload)) throw new Error("invalid response");
+    const group = result.payload.groups[0];
+    const item = group.entries[0];
+    if (item.kind !== "sense-card") throw new Error("missing sense-card");
+    const model = buildTrainingSenseCardModel({group,entry:item,interfaceLanguage:"en"});
+    expect(model.entryId).toBe(target.id);
+    expect(item.card?.stateRevision).toBe("revision");
+    expect(model.definitions[0].text).toBe(scenario === "allowed" ? "Visible definition 2" : "Visible definition 1");
+    if (scenario === "allowed") {
+      expect(model.materialSource).toBe("Other");
+      expect(model.examples[0].text).toBe("An alternate example.");
+      expect(model.illustration?.src).toBe(sceneSrc);
+      expect(model.reviewCapabilities[0]?.target).toMatchObject({entryId:target.id,displayedEntryId:source.id});
+      expect(checks).toBe(2);
+    } else {
+      expect(model.materialSource).toBe(scenario === "primary" ? "Demo" : undefined);
+      if (scenario === "primary") expect(model.reviewCapabilities[0].target.displayedEntryId).toBe(target.id);
+      expect(JSON.stringify(result.payload)).not.toContain(source.id);
+      expect(JSON.stringify(result.payload)).not.toContain(sceneSrc);
+      expect(JSON.stringify(result.payload)).not.toContain("alternate example");
+    }
+  },
+);

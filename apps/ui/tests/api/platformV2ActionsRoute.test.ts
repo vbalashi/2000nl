@@ -59,6 +59,39 @@ describe("/api/platform/v2/actions", () => {
     });
   });
 
+  test("keeps the canonical answer and binds the displayed entry only in training", async () => {
+    const { POST } = await import("@/app/api/platform/v2/actions/route");
+    const { buildPlatformV2TrainingActionRequest } = await import("@/lib/platform/platformV2TrainingActionClient");
+    const entryId = "00000000-0000-4000-8000-000000000003";
+    const displayedEntryId = "00000000-0000-4000-8000-000000000004";
+    const answer = buildPlatformV2TrainingActionRequest({
+      actionId: "review-card", reviewResult: "success", elementId: "review", messageKey: "success",
+      target: { kind: "sense-card", entryId, displayedEntryId,
+        stateRevision: "00000000-0000-4000-8000-000000000005", cardTypeId: "definition-to-word" },
+    }, "00000000-0000-4000-8000-000000000006", trainingSessionId);
+    for (const invalid of [
+      { ...answer, target: { ...answer.target, displayedEntryId: null } },
+      { ...answer, target: { ...answer.target, displayedEntryId: "invalid" } },
+    ]) {
+      expect((await POST(request(invalid))).status).toBe(400);
+    }
+    const library = await import("@/app/api/platform/v2/actions/library/route");
+    const withoutSession = { ...answer, trainingSessionId: undefined };
+    expect((await library.POST(libraryRequest(withoutSession))).status).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
+    rpc.mockResolvedValueOnce({ error: { message: "platform_card_state_conflict" } });
+    expect((await POST(request(withoutSession))).status).toBe(409);
+    expect(rpc).toHaveBeenCalledWith("perform_platform_v2_card_action_as_principal",
+      expect.objectContaining({ p_displayed_entry_id: displayedEntryId, p_training_session_id: null }));
+    rpc.mockResolvedValueOnce({ error: { message: "platform_card_state_conflict" } });
+    const res = await POST(request(answer));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "state_conflict" });
+    expect(rpc).toHaveBeenCalledWith("perform_platform_v2_card_action_as_principal",
+      expect.objectContaining({ p_entry_id: entryId, p_displayed_entry_id: displayedEntryId,
+        p_training_session_id: trainingSessionId, p_card_type_id: "definition-to-word" }));
+  });
+
   test("stays fail-closed until the V2 action boundary is enabled", async () => {
     delete process.env.PLATFORM_V2_ACTIONS_ENABLED;
     const { POST } = await import("@/app/api/platform/v2/actions/route");

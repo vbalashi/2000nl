@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { TRAINING_SCENE_ASSET } from "@/lib/platform/trainingScenes";
+import { isPublishedTrainingScene, TRAINING_SCENE_ASSET } from "@/lib/platform/trainingScenes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ass
   const { asset } = await params;
   const extension = TRAINING_SCENE_ASSET.exec(asset)?.[1];
   const manifestPath = process.env.TRAINING_SCENES_MANIFEST;
-  if (extension && manifestPath) {
+  if (extension && manifestPath && await isPublishedTrainingScene(asset)) {
     try {
       const bytes = await readFile(join(dirname(manifestPath), asset));
       return new Response(new Uint8Array(bytes), {

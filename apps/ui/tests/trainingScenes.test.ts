@@ -44,6 +44,12 @@ test("the scene route retries missing assets and caches published bytes", async 
   try {
     expect((await get(file)).headers.get("Cache-Control")).toBe("no-store");
     await writeFile(join(root, file), "image bytes");
+    expect((await get(file)).status).toBe(404);
+    await writeFile(join(root,"manifest.json"), JSON.stringify(manifest));
+    const other = "b".repeat(64) + ".webp";
+    await writeFile(join(root, other), "unpublished bytes");
+    expect((await get(other)).status).toBe(404);
+    expect((await get("manifest.json")).status).toBe(404);
     const result = await get(file);
     expect(result.status).toBe(200);
     expect(result.headers.get("Content-Type")).toBe("image/webp");
