@@ -102,3 +102,19 @@ test("the Games home uses only visible bound meanings, without fetching the arti
   rpc.mockReturnValueOnce({abortSignal: async () => ({data: {entryIds: []}})});
   expect(await (await GET(request())).json()).toEqual([]);
 });
+
+test("learning reads only accessible game candidates with a separate subset of started meanings", async () => {
+  const request = () => new NextRequest("http://localhost/games/words?scope=learning");
+  const data = {entryIds: [id, partner], learningIds: [partner]};
+  rpc.mockReturnValueOnce({abortSignal: async () => ({data})});
+  const response = await GET(request());
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toEqual(data);
+  expect(rpc).toHaveBeenCalledWith("word_games_learning_v1", {p_candidates: [id, partner]});
+  for (const bad of [result, {entryIds: [id], learningIds: [partner]}, {entryIds: ["unknown"], learningIds: []}]) {
+    rpc.mockReturnValueOnce({abortSignal: async () => ({data: bad})});
+    expect((await GET(request())).status).toBe(503);
+  }
+  rpc.mockReturnValueOnce({abortSignal: async () => ({data: {...data, learningIds: []}})});
+  expect(await (await GET(request())).json()).toEqual({...data, learningIds: []});
+});

@@ -7,7 +7,8 @@ import { TrainingInteractionPreferencesProvider, defaultTrainingInteractions } f
 import en from "@/app/games/en.json";
 import ru from "@/app/games/ru.json";
 
-afterEach(cleanup);
+vi.mock("@/lib/platform/platformV2Http", () => ({ authenticatedJsonHeaders: async () => ({}) }));
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 function question(id: string, word = id) {
   return {id, key: id, word, skill: "article", task: "Article", prompt: "___ " + word, answers: ["de"], explain: "de " + word};
@@ -121,4 +122,42 @@ test("eligible previous mistakes appear in the preview without inflating the new
   expect(screen.getByRole("status")).toHaveTextContent("2 new · 1 to review · ~1 min");
   click("Start");
   expect(screen.getByTestId("game-phrase")).toHaveTextContent("a");
+});
+
+test.each(["first", "second"])("a learning round keeps a pair with just the %s meaning started", async anchor => {
+  const pair = { ...question("pair", "groot"), skill: "antonym", partner: "klein", answers: ["klein"], options: ["klein","rood"] };
+  const catalog = {
+    ...content, items: {...content.items, pair},
+    bindings: {...content.bindings, pair: {entryId:"first", partnerEntryId:"second"}},
+    packs: {...content.packs, antonyms: [pack("ant", ["pair"])]},
+  };
+  const api = vi.fn(async () => Response.json({entryIds:["first","second","a"], learningIds:[anchor]}));
+  vi.stubGlobal("fetch", api);
+  const progress = recordAnswer(freshProgress(),questions[0],"miss",false,"2001-01-01");
+  render(<GamesPreview {...props} progress={progress} content={catalog} />);
+  expect(api).not.toHaveBeenCalled();
+  click(/Library.*Change/);
+  click(/Words and phrases/);
+  await screen.findByRole("button",{name:/Library.*phrases.*Change/});
+  expect(api).toHaveBeenCalledWith("/games/words?scope=learning",expect.objectContaining({cache:"no-store"}));
+  expect(screen.queryByRole("button",{name:/Articles|Mistakes and hints/})).toBeNull();
+  click(/Antonyms.*1 question/);
+  click("Start");
+  expect(screen.getByTestId("game-card")).toHaveTextContent("klein");
+});
+
+test("a failed learning request can be retried and an empty scope never silently starts All words", async () => {
+  const api = vi.fn().mockResolvedValueOnce(new Response(null,{status:503}))
+    .mockResolvedValueOnce(Response.json({entryIds:["a"], learningIds:[]}));
+  vi.stubGlobal("fetch",api);
+  render(<GamesPreview {...props} />);
+  click(/Library.*Change/);
+  click(/Words and phrases/);
+  expect(await screen.findByRole("alert")).toHaveTextContent(en.libraryUnavailable);
+  click(/Words and phrases/);
+  await screen.findByText(/No exercises yet/);
+  expect(screen.getByRole("button",{name:"Start"})).toBeDisabled();
+  click(/Library.*Change/);
+  click("All words");
+  expect(screen.getByRole("button",{name:"Start"})).toBeEnabled();
 });

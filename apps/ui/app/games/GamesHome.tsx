@@ -34,6 +34,7 @@ type Props = {
   limit: number;
   onSelect: (ids: string[]) => void;
   progress: Progress;
+  difficulty: Progress["difficult"][string][];
   questions: string[];
   material?: string;
   story?: Pack;
@@ -44,7 +45,7 @@ type Props = {
   scrollRef: React.RefObject<HTMLDivElement>;
 };
 
-export function GamesHome({ language, text: t, content, options, selected, limit, onSelect, progress,
+export function GamesHome({ language, text: t, content, options, selected, limit, onSelect, progress, difficulty,
   questions, material, story, message, onReload, onStart, onBrowse, scrollRef }: Props) {
   const copy = gamesCopy(language);
   const picker = language === "ru" ? ru : en;
@@ -52,7 +53,6 @@ export function GamesHome({ language, text: t, content, options, selected, limit
   const sorted = [...order.filter(id => ids.includes(id)), ...ids.filter(id => !order.includes(id))];
   const types = (id: string) => id === "articles" ? copy.articles : t.groups[id as keyof typeof t.groups] ?? id;
   const atLimit = selected.length >= limit && sorted.length > limit;
-  const difficulty = Object.values(progress.difficult).filter(entry => content.items[entry.id]);
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
   const yesterdayKey = dayKey(yesterday);

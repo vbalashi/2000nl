@@ -53,3 +53,20 @@ test("pair bindings and pair skills fail closed if either selected endpoint is m
     expect(matchesMeaning({skill}, pair, new Set(["sofa", "chair"]))).toBe(true);
   }
 });
+
+test.each(["antonym", "synonym"])("learning either side keeps a visible %s pair, without expanding other questions", skill => {
+  const visible = new Set(["first", "second", "other"]);
+  const pair = {entryId: "first", partnerEntryId: "second"};
+  for (const id of ["first", "second"]) {
+    const learning = new Set([id]);
+    expect(matchesMeaning({skill}, pair, visible, learning)).toBe(true);
+    expect(matchesMeaning({skill}, pair, learning)).toBe(false);
+    expect(matchesMeaning({skill}, pair, learning, learning)).toBe(false);
+    expect(matchesMeaning({skill}, {entryId: id}, visible, learning)).toBe(false);
+    expect(matchesMeaning({skill: "plural"}, {entryId: id}, visible, learning)).toBe(true);
+    expect(matchesMeaning({skill: "plural"}, {entryId: "other"}, visible, learning)).toBe(false);
+  }
+  expect(matchesMeaning({skill}, pair, visible, new Set(["other"]))).toBe(false);
+  expect(matchesMeaning({skill}, pair, visible, new Set())).toBe(false);
+  expect(matchesMeaning({skill}, pair, visible, visible)).toBe(true);
+});

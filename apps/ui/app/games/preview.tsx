@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Folder, LibraryBig, List } from "lucide-react";
 import { WordGamesContext, type GameSection } from "@/components/navigation/WordGamesContext";
 import { WaitingStars } from "@/components/words/WaitingStars";
+import { LearningSource } from "./LearningSource";
 import { GamesHome } from "./GamesHome";
 import { PackBrowser } from "./PackBrowser";
 import { gamesCopy } from "./homeCopy";
@@ -87,7 +88,7 @@ export function GamesPreview({
   const [outgoing, setOutgoing] = useState<GameSection | null>(null);
   const packTop = useRef(0);
   const [group, setGroup] = useState("plural");
-  const [home, setHome] = useState<{name: string; entries: Set<string>}>();
+  const [home, setHome] = useState<{name: string; entries: Set<string>; learning?: Set<string>}>();
   const [homeTypes, setHomeTypes] = useState<string[]>([]);
   const [panel, setPanel] = useState<Panel | null>(initialSource && !topic ? { kind: "material", choosing: true, scope: initialSource.scope } : null);
   const [round, setRound] = useState<Round | null>(null);
@@ -158,11 +159,6 @@ export function GamesPreview({
   const story = stories.find((pack) => pack.id === lastStory && stats(pack).seen < pack.items.length) ??
     firstPack(stories);
   const today = dayKey();
-  const difficult = Object.values(progress.difficult)
-    .filter((entry) => items[entry.id])
-    .sort((a, b) => Number(a.day === today) - Number(b.day === today) ||
-      Math.max(a.at, progress.replayed[a.id] ?? 0) - Math.max(b.at, progress.replayed[b.id] ?? 0));
-
   const selectionMade = scoped ? !!library?.scope
     : material.source === "words" ? material.words.length > 0 : material.collections.length > 0;
   const preparingMaterial = panel?.kind === "material" && panel.choosing && !!library && selectionMade && !loadingLibrary;
@@ -173,7 +169,13 @@ export function GamesPreview({
   const selectedEntries = !editing ? homeEntries
     : !preparingMaterial ? new Set<string>()
     : scoped ? new Set(library?.scope?.entryIds) : selectedEntryIds(library, material);
-  const gameOptions = (!editing && (homeLoading || homeFailed)) ? [] : materialOptions(content, selectedEntries);
+  const learning = editing ? undefined : home?.learning;
+  const gameOptions = (!editing && (homeLoading || homeFailed)) ? [] : materialOptions(content, selectedEntries, learning);
+  const reviewIds = learning && new Set(gameOptions.flatMap(option => option.ids));
+  const difficult = Object.values(progress.difficult)
+    .filter((entry) => items[entry.id] && (!reviewIds || reviewIds.has(entry.id)))
+    .sort((a, b) => Number(a.day === today) - Number(b.day === today) ||
+      Math.max(a.at, progress.replayed[a.id] ?? 0) - Math.max(b.at, progress.replayed[b.id] ?? 0));
   const selected = (editing ? preferred : homeTypes).filter(id => gameOptions.some(option => option.id === id));
   const activeOptions = selected.length ? gameOptions.filter(({ id }) => selected.includes(id)) : gameOptions;
   const playable = library && material.source === "words" && gameOptions.length && material.words.length > 1
@@ -379,9 +381,10 @@ export function GamesPreview({
         <div className={s.stack}>
           <div className={s.catalog} aria-hidden={!!browse} ref={node => { node?.toggleAttribute("inert", !!browse); }}>
             <GamesHome language={language} text={t} content={content} options={gameOptions}
-              selected={selected} limit={defaultSessionSize} onSelect={setHomeTypes} progress={progress}
+              selected={selected} limit={defaultSessionSize} onSelect={setHomeTypes} progress={progress} difficulty={difficult}
               questions={customIds} material={home?.name} story={story} scrollRef={scroll}
-              message={homeLoading ? <WaitingStars /> : homeFailed ? t.libraryUnavailable : conflict}
+              message={homeLoading ? <WaitingStars /> : homeFailed ? t.libraryUnavailable
+                : learning && !gameOptions.length ? copy.emptyLearning : conflict}
               onReload={homeFailed ? onReload : undefined} onStart={startMaterial}
               onBrowse={page => {
                 if (page === "sets" || page === "stories") {
@@ -461,6 +464,12 @@ export function GamesPreview({
                   <button className={s.row} type="button" onClick={() => { setHome(undefined); setPanel(null); }}>
                     <LibraryBig size={18} aria-hidden /> <span>{copy.allWords}</span>{!home && <Check size={16} aria-hidden />}
                   </button>
+                  <LearningSource userId={userId} label={copy.learning} selected={!!home?.learning}
+                    error={t.libraryUnavailable + " " + copy.retry}
+                    onSelect={scope => {
+                      setHome({name: copy.learning, ...scope});
+                      setPanel(null);
+                    }} />
                   <button className={s.row} type="button" onClick={() => openMaterial("collections")}>
                     <Folder size={18} aria-hidden /> <span>{t.collectionEntry}</span>
                   </button>

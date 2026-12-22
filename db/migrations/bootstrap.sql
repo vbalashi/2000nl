@@ -157,3 +157,4 @@
 \i db/migrations/450_session_new_meanings.sql
 \i db/migrations/451_empty_meaning_start.sql
 \i db/migrations/452_empty_exercise_start.sql
+\i db/migrations/453_game_learning.sql

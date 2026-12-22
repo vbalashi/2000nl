@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "contractId": "2000nl-db-452",
+  "contractId": "2000nl-db-453",
   "rollout": {
     "status": "hold",
-    "requiredMigrationId": 452
+    "requiredMigrationId": 453
   },
   "baseline": {
     "migrationId": 287,
@@ -791,11 +791,16 @@
       "migrationId": 452,
       "file": "db/migrations/452_empty_exercise_start.sql",
       "sha256": "90e7612c38310326256077481a5330b385e389f13ca22172fc7379092f694333"
+    },
+    {
+      "migrationId": 453,
+      "file": "db/migrations/453_game_learning.sql",
+      "sha256": "eceee8ad79ae58c485de250543b6f651e9fac62d910f3e1923a33eedfb7f252e"
     }
   ],
-  "postflightProbe": "db/deploy-contract/postflight-452.sql",
+  "postflightProbe": "db/deploy-contract/postflight-453.sql",
   "readOnlyPostflightProbe": {
-    "file": "db/deploy-contract/read-only-postflight-452.sql",
-    "sha256": "f6e33315046e335c186ca3d676b40292150b033f7e5c709b4f6764f4eb09af53"
+    "file": "db/deploy-contract/read-only-postflight-453.sql",
+    "sha256": "bf0e1db143e490e253469740eca99374a006f582f4d55d0aa84066caeb542b7a"
   }
 }

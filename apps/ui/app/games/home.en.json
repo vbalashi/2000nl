@@ -3,6 +3,8 @@
   "chooseExercises": "Choose one or more exercises",
   "library": "Library",
   "allWords": "All words",
+  "learning": "Words and phrases I’m learning",
+  "emptyLearning": "No exercises yet for the words you’re learning. Choose another source.",
   "change": "Change",
   "select": "Select",
   "articles": "Articles",

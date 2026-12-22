@@ -9,15 +9,25 @@ export async function GET(request: NextRequest) {
   const auth = await gameAccount(request);
   if (auth instanceof Response) return auth;
   try {
-    if (new URL(request.url).searchParams.get("scope") === "all") {
+    const scope = new URL(request.url).searchParams.get("scope");
+    if (scope === "all" || scope === "learning") {
       // Only IDs the learner can actually see, even if a dictionary is disabled.
       const candidates = await candidateIds();
-      const { data, error } = await auth.supabase.rpc("word_games_scope_v1", {
-        p_candidates: [...candidates], p_all: true, p_groups: [], p_query: "",
-        p_dictionaries: null, p_filters: { parts: [], article: null }, p_material: null,
-      }).abortSignal(AbortSignal.any([request.signal, AbortSignal.timeout(12000)]));
+      const query = scope === "learning"
+        ? auth.supabase.rpc("word_games_learning_v1", { p_candidates: [...candidates] })
+        : auth.supabase.rpc("word_games_scope_v1", {
+          p_candidates: [...candidates], p_all: true, p_groups: [], p_query: "",
+          p_dictionaries: null, p_filters: { parts: [], article: null }, p_material: null,
+        });
+      const { data, error } = await query.abortSignal(AbortSignal.any([request.signal, AbortSignal.timeout(12000)]));
       if (error || !Array.isArray(data?.entryIds) || !data.entryIds.every((id: string) => candidates.has(id)))
         return jsonNoStore({ error: "library_unavailable" }, 503);
+      if (scope === "learning") {
+        const visible = new Set(data.entryIds);
+        if (!Array.isArray(data.learningIds) || !data.learningIds.every((id: string) => visible.has(id)))
+          return jsonNoStore({ error: "library_unavailable" }, 503);
+        return jsonNoStore({ entryIds: data.entryIds, learningIds: data.learningIds });
+      }
       return jsonNoStore(data.entryIds);
     }
     const { data, error } = await auth.supabase.rpc("word_games_library_v1")
