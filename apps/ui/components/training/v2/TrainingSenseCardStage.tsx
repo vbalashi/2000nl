@@ -9,6 +9,7 @@ import { selectTrainingReversePrompt } from "@/lib/training/trainingReversePromp
 import {useAdditionalTranslationLanguage} from "@/components/practice/article/AdditionalCardTranslation";
 import React from "react";
 import {type TranslationPreparationState} from "@/components/practice/article/TranslationFeedback";
+import { ExerciseReading } from "./ExerciseReading";
 import { IllustratedMeaningCard } from "./IllustratedMeaningCard";
 import { Check, Volume2 } from "lucide-react";
 import { ratingHotkeys } from "../trainingHotkeys";
@@ -96,6 +97,7 @@ export function TrainingSenseCardStage({
     setHintVisible(!hintVisible);
   }, [hintVisible, onHintOpened]);
   const wordInContext = Boolean(contextPrompt);
+  const recall = contextPrompt && mode === "definition-to-word";
 
   const stageRef = React.useRef<HTMLElement>(null);
   const primaryAnswerActionRef = React.useRef<HTMLButtonElement>(null);
@@ -150,7 +152,7 @@ export function TrainingSenseCardStage({
   const contextTargets = contextTarget ? [contextTarget, ...(model.entryTranslationAlternatives ?? [])].map(value => value.trim()).filter((value,index,all) => value && all.indexOf(value) === index) : [];
   const listeningMode = mode === "listen-recognize";
   const { capture, moving } = useTrainingPromptReveal({ root: stageRef, revealed: answerVisible,
-    enabled: !listeningMode && !meaningCard, identity: model.entryId });
+    enabled: !listeningMode && !meaningCard && !recall, identity: model.entryId });
   const revealAnswer = React.useCallback(() => { capture(); onSideChange("answer"); }, [capture, onSideChange]);
   function revealWithShortcut() {
     shortcutRevealEntry.current = model.entryId;
@@ -246,7 +248,7 @@ export function TrainingSenseCardStage({
         {announcement}
       </span>
       <TrainingAnswerTranslationProvider currentCard={currentCard} entryId={model.entryId} contentLanguage={contentLanguage}>
-      <TrainingCardShell illustrated={meaningCard} answerVisible={answerVisible} contentLabel={t("senseCard.training.content")} scrollMoreLabel={t("senseCard.scroll.more")} onReachEnd={() => primaryAnswerActionRef.current?.focus()}>
+      <TrainingCardShell illustrated={meaningCard || recall} answerVisible={answerVisible} contentLabel={t("senseCard.training.content")} scrollMoreLabel={t("senseCard.scroll.more")} onReachEnd={() => primaryAnswerActionRef.current?.focus()}>
         {wordInContext && !answerVisible && mode === "word-to-definition" && (
           <div className="absolute right-[18px] top-[18px] z-20">
             <IconButton label={t("senseCard.audio.play")} shortcut="audio" pin="faceAudio"
@@ -255,7 +257,13 @@ export function TrainingSenseCardStage({
             </IconButton>
           </div>
         )}
-        {meaningCard ? (
+        {recall ? (
+          <ExerciseReading key={contextPrompt.contentNodeId} context={contextPrompt} targets={contextTargets} model={answerModel}
+            scene={model.illustration} language={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage}
+            revealed={answerVisible} hint={hintVisible ? hint?.text : undefined} busy={busy} translationVisible={translationVisible}
+            onTranslation={translationAvailable ? toggleTranslation : undefined}
+            onAudio={model.audioCapability && onPlayAudio ? () => onPlayAudio() : undefined} onDetails={onOpenDetails}/>
+        ) : meaningCard ? (
           <IllustratedMeaningCard
             key={JSON.stringify([model.entryId, mode])}
             model={model}

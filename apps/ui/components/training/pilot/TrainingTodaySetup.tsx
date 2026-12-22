@@ -692,6 +692,7 @@ export function AccountTrainingTodaySetup({
       ...current,
       family,
       scenarioId: scenario.value,
+      ...(family === "idiom" && !current.sourceWordStatus ? {sourceWordStatus: "all" as const} : {}),
       modes: family === "word-in-context" ? ["definition-to-word"] : defaultModesForScenario(scenario),
       ...(family !== "meaning" && current.sessionSize === "all-due-today"
         ? { sessionSize: defaultSessionSize }

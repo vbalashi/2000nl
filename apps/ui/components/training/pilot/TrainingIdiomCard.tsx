@@ -102,7 +102,8 @@ export function TrainingIdiomCard({
     entry: content.entry,
     currentCard,
     targetLanguageCode: translationTargetLanguageCode,
-    paused: busy || actionBusy,
+    // A standalone expression is already a complete exercise in the study language.
+    paused: busy || actionBusy || Boolean(content.standalone && !translationPending),
     refresh: async signal => {
       if(currentCard){
         const payload=await readCurrentTrainingCard(userId,{...currentCard,entryId:candidate.entryId,cardTypeId:"word-to-definition",contentLanguageCode,translationTargetLanguageCode},signal);
@@ -220,7 +221,7 @@ export function TrainingIdiomCard({
           <TrainingCardSecondaryActions reportAction={trainingCardReportAction({
             group: content.group, entry: content.entry, interfaceLanguage, disabled: busy || actionBusy,
             target: {
-              kind: "content-node", entryId: content.entry.entryId, nodeKind: "idiom",
+              kind: "content-node", entryId: content.entry.entryId, nodeKind: content.standalone ? "definition" : "idiom",
               contentNodeId: content.expression.contentNodeId,
               sourceTextFingerprint: content.expression.sourceTextFingerprint,
             },

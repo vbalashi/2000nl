@@ -1,5 +1,6 @@
 "use client";
 import type { CurrentTrainingCardContext } from "@/lib/platform/trainingCurrentCardClient";
+import { ExerciseReading } from "./ExerciseReading";
 import { TrainingAnswerTranslationProvider } from "./TrainingAnswerTranslation";
 import React from "react";
 import {useAdditionalTranslationLanguage} from "@/components/practice/article/AdditionalCardTranslation";
@@ -72,7 +73,7 @@ export function TrainingExerciseCard({
   const revealRef = React.useRef<HTMLButtonElement>(null);
   const firstGradeRef = React.useRef<HTMLButtonElement>(null);
   const { capture, moving } = useTrainingPromptReveal({ root: stageRef, revealed,
-    enabled: true, identity: presentation.promptTarget.contentNodeId });
+    enabled: !presentation.standaloneIdiom, identity: presentation.promptTarget.contentNodeId });
   const reveal = () => { capture(); onReveal(); };
   const actionBusy = busy || moving;
   const t = (key: string) => platformV2Message(interfaceLanguage, key);
@@ -150,8 +151,14 @@ export function TrainingExerciseCard({
     >
       {notice}
       <TrainingAnswerTranslationProvider currentCard={currentCard} entryId={entryId} contentLanguage={contentLanguage}>
-      <TrainingCardShell answerVisible={revealed} contentLabel={t("senseCard.training.content")} scrollMoreLabel={t("senseCard.scroll.more")} onReachEnd={() => firstGradeRef.current?.focus()}>
-        {revealed ? (
+      <TrainingCardShell illustrated={Boolean(presentation.standaloneIdiom)} answerVisible={revealed} contentLabel={t("senseCard.training.content")} scrollMoreLabel={t("senseCard.scroll.more")} onReachEnd={() => firstGradeRef.current?.focus()}>
+        {presentation.standaloneIdiom ? (
+          <ExerciseReading model={presentation.answer} scene={presentation.standaloneIdiom.scene}
+            reverse={presentation.standaloneIdiom.reverse} language={interfaceLanguage} contentLanguage={contentLanguage}
+            translationLanguage={translationLanguage} revealed={revealed} busy={actionBusy}
+            translationVisible={translationVisible} onTranslation={translationAvailable ? toggleTranslation : undefined}
+            onAudio={onPlayAudio ? () => onPlayAudio() : undefined} onDetails={onOpenDetails}/>
+        ) : revealed ? (
           <>
             <TrainingCardAnswerHeader
               interfaceLanguage={interfaceLanguage}

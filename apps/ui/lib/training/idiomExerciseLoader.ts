@@ -1,11 +1,10 @@
-import type { PlatformIdiomExerciseCandidateV2 } from "../../../../packages/shared/types/platformV2";
 import {
   fetchPlatformV2LibraryGroup,
   PlatformV2LibraryLookupError,
 } from "@/lib/platform/platformV2LibraryClient";
 import {
   resolveIdiomExerciseContent,
-  type IdiomExerciseContent,
+  type IdiomExerciseContent, type IdiomTarget,
 } from "./idiomExerciseContent";
 
 type IdiomExerciseLoadResult =
@@ -13,10 +12,7 @@ type IdiomExerciseLoadResult =
   | { state: "projection-missing" | "dictionary-access-revoked" | "entry-not-found" };
 
 export async function loadIdiomExerciseContent(input: {
-  candidate: Pick<
-    PlatformIdiomExerciseCandidateV2,
-    "entryId" | "contentNodeId" | "sourceTextFingerprint"
-  >;
+  candidate: IdiomTarget;
   contentLanguageCode: string;
   translationTargetLanguageCode: string | null;
   signal?: AbortSignal;
