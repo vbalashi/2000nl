@@ -159,3 +159,4 @@
 \i db/migrations/452_empty_exercise_start.sql
 \i db/migrations/453_game_learning.sql
 \i db/migrations/454_library_recent.sql
+\i db/migrations/455_standalone_idioms.sql
