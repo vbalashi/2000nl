@@ -3145,8 +3145,11 @@ test("pilot cannot start a scenario before backend capabilities resolve", async 
   render(<TrainingScreen user={user} trainingTodaySetupEnabled />);
   await screen.findByRole("heading",{name:/^(Training|Тренировка)$/});
   fireEvent.click(await screen.findByRole("button",{name:"Create training"}));
-  const pendingStart=await screen.findByRole("button",{name:/Loading Training|Training laden/});
+  const pendingStart = await screen.findByRole("button", { name: /^Start training$/ });
   expect(pendingStart).toBeDisabled();
+  updateActiveTrainingScope.mockClear();
+  fireEvent.click(pendingStart);
+  expect(updateActiveTrainingScope).not.toHaveBeenCalled();
   await act(async()=>resolveScenarios([{id:"understanding",enabled:true,nameNl:"Begrip",nameEn:"Understanding",description:null,cardModes:["word-to-definition"],graduationThreshold:0,sortOrder:0}]));
   expect(await screen.findByRole("button",{name:/Calculate training|Training berekenen|Рассчитать тренировку|Start training|Training starten/})).toBeEnabled();
 });
