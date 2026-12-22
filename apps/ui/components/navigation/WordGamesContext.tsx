@@ -10,7 +10,11 @@ export type WordGamesSource =
 
 export type RoundExitGuard = (leave: () => void) => void;
 
+export type GameSection = "stories" | "sets";
+
 export type WordGamesAccess = {
+  section?: GameSection;
+  navigateSection?: (section: GameSection | null) => void;
   onOpen: (source?: WordGamesSource) => void;
   active: boolean;
   guardRoundExit?: (guard: RoundExitGuard) => () => void;

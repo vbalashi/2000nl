@@ -22,6 +22,9 @@
   margin-block:clamp(10px,calc(7dvh - 38px),22px) 0;
 }
 .reading .scene img { width:100%; }
+/* Reserve the square from the first render. Fade the complete figure so
+   revealing the answer can independently change the image blur. */
+.reading .scene[data-decoded=false] { opacity:0; }
 .reading .context {
   display:grid;
   grid-template-columns:17px minmax(0,1fr);
@@ -43,6 +46,7 @@
 }
 .scene figcaption { color:var(--practice-text-muted); }
 @media (prefers-reduced-motion:no-preference) {
+  .reading[data-motion=enabled] .scene { transition:opacity 280ms ease-out; }
   .reading[data-motion=enabled] .content [data-kind=definition],
   .reading[data-motion=enabled] .scene img {
     transition:filter 460ms cubic-bezier(.35,0,.25,1), opacity 380ms ease-in-out;

@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitingStars } from "@/components/words/WaitingStars";
 import React from "react";
 import { formatLibraryCounts } from "@/lib/platform/libraryCountLabel";
 import { ArrowLeft, ArrowRight, Check, Folder, LibraryBig } from "lucide-react";
@@ -105,7 +106,7 @@ export function ExercisePicker({ library, material, loading, playable, onBack, o
           </div>
         </div>
         {loading || !library || missing || !games.options.length ? (
-          <p className={s.empty} role="status">{loading ? t.libraryLoading : !library ? t.libraryUnavailable
+          <p className={s.empty} role="status" aria-label={loading ? t.libraryLoading : undefined}>{loading ? <WaitingStars /> : !library ? t.libraryUnavailable
             : missing ? t.selectionUnavailable : t.empty}</p>
         ) : (
           <PickerGames {...games} />

@@ -126,3 +126,43 @@
   .reviewHeader .textButton { min-height: var(--practice-action-height); }
   .panelBody button.reviewFilter { min-height: 36px; }
 }
+
+.waiting { display:grid; flex:1; min-height:0; place-items:center; }
+@media (prefers-reduced-motion:no-preference) {
+  .surface[data-motion=enabled] { animation: revealGames 190ms ease-out; }
+  @keyframes revealGames { from { opacity:0; } }
+}
+
+/* Same two-pane motion as Library → Picks. The app header and tabs stay put. */
+.stack {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  width: min(100%, 660px);
+  margin-inline: auto;
+  overflow: clip;
+  --slide: 100%;
+}
+.stack:dir(rtl) { --slide: -100%; }
+.catalog, .section {
+  grid-area: 1 / 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.catalog[aria-hidden=true] { visibility: hidden; transform: translateX(calc(-1 * var(--slide))); }
+.section[aria-hidden=true] { visibility: hidden; }
+@media (prefers-reduced-motion:no-preference) {
+  .surface[data-motion=enabled] .catalog {
+    transition: transform 250ms cubic-bezier(.22,1,.36,1);
+  }
+  .surface[data-motion=enabled] .catalog[aria-hidden=true] { transition-property: transform, visibility; }
+  .surface[data-motion=enabled] .section { animation: enterSection 250ms cubic-bezier(.22,1,.36,1); }
+  .surface[data-motion=enabled] .section[aria-hidden=true] { animation-name: leaveSection; }
+  @keyframes enterSection { from { transform: translateX(var(--slide)); } }
+  @keyframes leaveSection {
+    from { visibility: visible; transform: translateX(0); }
+    to { visibility: visible; transform: translateX(var(--slide)); }
+  }
+}

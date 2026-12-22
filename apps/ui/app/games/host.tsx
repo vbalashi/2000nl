@@ -1,6 +1,8 @@
 "use client";
 
 import React, {useCallback, useEffect, useState} from "react";
+import {WaitingStars} from "@/components/words/WaitingStars";
+import s from "./games.module.css";
 import type {WordGamesSource} from "@/components/navigation/WordGamesContext";
 import {DialogSurface} from "@/components/practice/ui/DialogSurface";
 import dialog from "@/components/training/library-v2/AuthorEntryArchiveDialog.module.css";
@@ -110,15 +112,20 @@ function AccountGames({source, onPendingChange, reload, ...props}: Props & {relo
     return () => controller.abort();
   }, [source, userId]);
 
+  // Keep the catalogue and its available exercises in a single reveal.
+  // Never paint a partial menu while the Library intersection is in flight.
+  if (!failed && !failedRead && (!catalog || !progress || (!source && allEntries === undefined))) {
+    return <div role="status" aria-label={messages.loading} className={theme.theme + " " + s.waiting} data-colour-mode="app">
+      <WaitingStars />
+    </div>;
+  }
   if (!catalog || !progress) return (
     <div role="status" className={theme.theme + " mx-auto p-6"} data-colour-mode="app">
-      {failed || failedRead ? <>
-        <p>{messages.unavailable}</p>
-        <div className={dialog.actions}>
-          <button className={dialog.button} onClick={onClose}>{props.returnTo ? text.returns[props.returnTo] : messages.back}</button>
-          <button className={dialog.button + " " + dialog.primary} onClick={reload}>{messages.again}</button>
-        </div>
-      </> : messages.loading}
+      <p>{messages.unavailable}</p>
+      <div className={dialog.actions}>
+        <button className={dialog.button} onClick={onClose}>{props.returnTo ? text.returns[props.returnTo] : messages.back}</button>
+        <button className={dialog.button + " " + dialog.primary} onClick={reload}>{messages.again}</button>
+      </div>
     </div>
   );
   return <>

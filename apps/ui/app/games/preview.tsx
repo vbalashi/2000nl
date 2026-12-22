@@ -2,6 +2,8 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Folder, LibraryBig, List } from "lucide-react";
+import { WordGamesContext, type GameSection } from "@/components/navigation/WordGamesContext";
+import { WaitingStars } from "@/components/words/WaitingStars";
 import { GamesHome } from "./GamesHome";
 import { PackBrowser } from "./PackBrowser";
 import { gamesCopy } from "./homeCopy";
@@ -72,12 +74,18 @@ export function GamesPreview({
   loadingLibrary?: boolean;
   returnTo?: "library" | "progress";
 }) {
-  const { preferences: { defaultSessionSize } } = useTrainingInteractions();
+  const { preferences: { defaultSessionSize, animation } } = useTrainingInteractions();
   const { packs, items } = content;
   const copy = gamesCopy(language);
   const picker = language === "ru" ? pickerRu : pickerEn;
   const topic = initialSource?.topic;
-  const [browse, setBrowse] = useState<"sets" | "stories" | null>(null);
+  const navigation = React.useContext(WordGamesContext);
+  const [localSection, selectLocal] = useState<GameSection | null>(null);
+  const browse = navigation?.section ?? localSection;
+  const setBrowse = navigation?.navigateSection ?? selectLocal;
+  const previous = useRef<GameSection | null>(null);
+  const [outgoing, setOutgoing] = useState<GameSection | null>(null);
+  const packTop = useRef(0);
   const [expanded, setExpanded] = useState(false);
   const [group, setGroup] = useState("plural");
   const [home, setHome] = useState<{name: string; entries: Set<string>}>();
@@ -105,6 +113,28 @@ export function GamesPreview({
   useLayoutEffect(() => {
     if (scroll.current) scroll.current.scrollTop = round ? 0 : catalogTop.current;
   }, [round]);
+
+  useLayoutEffect(() => {
+    const from = previous.current;
+    if (from === browse) return;
+    previous.current = browse;
+    if (round) {
+      // Browser Back from a pack also leaves the running round. The shell
+      // already guards drafts and unacknowledged writes.
+      setRound(null);
+      onPlayingChange?.(false);
+    }
+    const animate = animation && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    // Keep the same list mounted until its reverse animation has finished.
+    if (!animate || round) setOutgoing(null);
+    else if (browse) setOutgoing(browse);
+    if (!browse && from) {
+      const frame = requestAnimationFrame(() => {
+        scroll.current?.querySelector<HTMLButtonElement>(`[data-section="${from}"]`)?.focus({preventScroll:true});
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [browse, animation, round, onPlayingChange]);
 
   const scoped = panel?.kind === "material" && !!panel.scope;
   useEffect(() => {
@@ -162,9 +192,7 @@ export function GamesPreview({
 
   function begin(next: Round) {
     if (!next.questions.length) return;
-    if (!round) {
-      catalogTop.current = scroll.current?.scrollTop ?? 0;
-    }
+    if (!round && !browse) catalogTop.current = scroll.current?.scrollTop ?? 0;
     if (!next.retry) {
       reviewKeys.current = next.questions.map(item => item.key).filter(key => Object.hasOwn(progress.difficult, key));
       personal.current = !!next.alternateIds;
@@ -307,6 +335,7 @@ export function GamesPreview({
   const conflict = conflicts.length ? t.conflictingGames + " — " + conflicts.map(groupName).join(", ") : undefined;
   const summaryNote = !activePack && reviewKeys.current.length
     ? [copy.cleared(cleared), copy.remaining(difficult.length)].join(" · ") : undefined;
+  const section = browse ?? outgoing;
   const another = !initialSource && personal.current && !!customIds.length;
   function returnHome() {
     setBrowse(null);
@@ -314,7 +343,7 @@ export function GamesPreview({
     onPlayingChange?.(false);
   }
   return (
-    <div className={theme.theme + " " + s.surface} lang={language} data-colour-mode="app">
+    <div className={theme.theme + " " + s.surface} lang={language} data-colour-mode="app" data-motion={animation ? "enabled" : undefined}>
       {/* Mount the catalog with its own padding before restoring its scroll position. */}
       {round ? (
         <div ref={scroll} className={s.scroll}>
@@ -342,28 +371,42 @@ export function GamesPreview({
             onContinue={next ? () => openPack(next) : canContinue ? () => openPack(activePack, round.title, round.nextReplayOffset) : another ? startMaterial : undefined}
           />
         </div>
-      ) : browse ? (
-        <PackBrowser content={content} progress={progress} language={language} size={defaultSessionSize}
-          stories={browse === "stories"} group={browse === "stories" ? story?.id ?? "" : group}
-          onGroup={setGroup} onOpen={pack => openPack(pack)} onBack={() => setBrowse(null)} />
       ) : initialSource ? (
         <div className={s.home}>
           {topic && !customIds.length && <p role="status">{t.empty}</p>}
           {topic && <button className={s.sectionBack} type="button" onClick={onClose}>{t.returns.progress}</button>}
         </div>
       ) : (
-        <GamesHome language={language} text={t} content={content} options={gameOptions}
-          expanded={expanded} onExpand={setExpanded}
-          selected={selected} limit={defaultSessionSize} onSelect={setHomeTypes} progress={progress}
-          questions={customIds} material={home?.name} story={story} scrollRef={scroll}
-          message={homeLoading ? t.libraryLoading : homeFailed ? t.libraryUnavailable : conflict}
-          onReload={homeFailed ? onReload : undefined} onStart={startMaterial}
-          onBrowse={page => {
-            if (page === "sets" || page === "stories") {
-              if (page === "sets") setGroup(selected[0] ?? "plural");
-              setBrowse(page);
-            } else setPanel({kind: page});
-          }} />
+        <div className={s.stack}>
+          <div className={s.catalog} aria-hidden={!!browse} ref={node => { node?.toggleAttribute("inert", !!browse); }}>
+            <GamesHome language={language} text={t} content={content} options={gameOptions}
+              expanded={expanded} onExpand={setExpanded}
+              selected={selected} limit={defaultSessionSize} onSelect={setHomeTypes} progress={progress}
+              questions={customIds} material={home?.name} story={story} scrollRef={scroll}
+              message={homeLoading ? <WaitingStars /> : homeFailed ? t.libraryUnavailable : conflict}
+              onReload={homeFailed ? onReload : undefined} onStart={startMaterial}
+              onBrowse={page => {
+                if (page === "sets" || page === "stories") {
+                  if (page === "sets") setGroup(selected[0] ?? "plural");
+                  catalogTop.current = scroll.current?.scrollTop ?? 0;
+                  packTop.current = 0;
+                  setBrowse(page);
+                } else setPanel({kind: page});
+              }} />
+          </div>
+          {section && (
+            <div className={s.section} key={section} aria-hidden={!browse}
+              ref={node => { node?.toggleAttribute("inert", !browse); }}
+              onAnimationEnd={event => {
+                if (!browse && event.target === event.currentTarget) setOutgoing(null);
+              }}>
+              <PackBrowser content={content} progress={progress} language={language} size={defaultSessionSize}
+                stories={section === "stories"} group={section === "stories" ? story?.id ?? "" : group}
+                initialTop={packTop.current} onScroll={top => { packTop.current = top; }}
+                onGroup={setGroup} onOpen={pack => openPack(pack)} onBack={() => setBrowse(null)} />
+            </div>
+          )}
+        </div>
       )}
       {panel && (
         <PracticePanel language={language} onClose={closePanel} title={panelTitle}>

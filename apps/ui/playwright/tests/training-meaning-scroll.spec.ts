@@ -4,20 +4,23 @@ import { assertTestFontsReady } from "../utils/assertTestFontsReady";
 
 const longDefinition = "Een lang zitmeubel met een rugleuning voor twee of meer personen. ".repeat(20);
 
-async function start(page: Page) {
+async function start(page: Page, waitForScene?: Promise<void>) {
   let playbackRequests = 0;
   await page.route("**/api/platform/v2/audio", route => {
     if (route.request().postDataJSON().prepareOnly) return route.fulfill({json: {status: "ready"}});
     playbackRequests++;
     return route.fulfill({contentType: "audio/mpeg", body: "ID3"});
   });
-  await page.route("**/example-scene.svg", route => route.fulfill({
-    contentType: "image/svg+xml",
-    body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320"><circle cx="160" cy="160" r="80"/></svg>',
-  }));
+  await page.route("**/example-scene.svg", async route => {
+    await waitForScene;
+    await route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320"><circle cx="160" cy="160" r="80"/></svg>',
+    });
+  });
   await setupAuthenticatedTrainingAttributionPage(page, 0, {
     visualProfile: "answer",
-    definitionText: longDefinition,
+    definitionText: waitForScene ? "Een zitmeubel." : longDefinition,
     settingsOverrides: {
       theme_preference: "system",
       training_audio_swipe_enabled: true,
@@ -36,6 +39,7 @@ async function start(page: Page) {
   await assertTestFontsReady(page);
   await page.getByRole("button", {name: "Start training", exact: true}).click();
   const stage = page.getByTestId("training-sense-card-stage");
+  if (waitForScene) return {stage, reading: stage.getByTestId("training-face-scroll"), audioRequests: () => playbackRequests};
   await stage.getByRole("button", {name: "Show answer"}).click();
   const reading = stage.getByTestId("training-answer-scroll");
   await expect(reading.locator("figure img")).toBeVisible();
@@ -190,4 +194,26 @@ test("short windows release the word before it can cover the article", async ({p
   await expect(stage.getByTestId("training-sense-card-dock")).toBeInViewport({ratio: 1});
   await clickAtCenter(page, reading.getByRole("button", {name: "Full article"}));
   await expect(page.getByRole("dialog", {name: "Word details"})).toBeVisible();
+});
+
+test("a delayed illustration keeps its slot and fades in blurred until the answer", async ({page}) => {
+  await page.setViewportSize({width: 412, height: 844});
+  await page.emulateMedia({reducedMotion: "no-preference"});
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  const {stage} = await start(page, waiting);
+  const scene = stage.locator("figure");
+  const image = scene.locator("img");
+  await expect(scene).toHaveAttribute("data-decoded", "false");
+  await expect(scene).toHaveCSS("opacity", "0");
+  await expect(scene).toHaveCSS("transition-property", "opacity");
+  const before = await image.boundingBox();
+  expect(before!.height).toBeGreaterThan(100);
+  release();
+  await expect(scene).toHaveAttribute("data-decoded", "true");
+  await expect(scene).toHaveCSS("opacity", "1");
+  await expect(image).toHaveCSS("filter", "blur(22px)");
+  expect(await image.boundingBox()).toEqual(before);
+  await stage.getByRole("button", {name: "Show answer"}).click();
+  await expect(image).toHaveCSS("filter", "none");
 });

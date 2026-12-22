@@ -6,9 +6,9 @@
   min-height: 0;
   min-width: 0;
   width: 100%;
-  max-width: 752px;
+  max-width: 660px;
   margin: 0 auto;
-  padding: 18px 18px 24px;
+  padding: 2px 18px 8px;
   box-sizing: border-box;
   overflow-wrap: anywhere;
   color: var(--practice-text);
@@ -121,19 +121,25 @@
 .options { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 14px 18px; }
 .options .row > span { min-height: 52px; }
 .back {
-  margin-top: 12px;
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 5px;
   min-height: var(--practice-action-height);
-  color: var(--practice-selected-text);
+  min-width: 44px;
+  margin-bottom: 6px;
+  border-radius: var(--practice-radius-control);
+  color: var(--practice-accent);
   font-weight: 500;
 }
 @media (hover: hover) {
   .row:hover, .tabs button:hover:not([aria-pressed=true],[data-selected]) { background: var(--practice-surface-hover); }
-  .back:hover { text-decoration: underline; }
+  .back:hover { color: var(--practice-accent-hover); }
 }
 @media (max-height: 720px), (max-width: 360px) {
-  .browser { --overview-gap: 16px; padding: 12px 14px 8px; }
+  .browser { --overview-gap: 16px; padding: 0 14px 6px; }
   .tabs { gap: 6px; margin-top: 12px; }
   .card { padding: 14px; }
   .count { margin-block: 12px; }
-  .back { margin-top: 4px; }
+  .back { margin-bottom: 2px; }
 }

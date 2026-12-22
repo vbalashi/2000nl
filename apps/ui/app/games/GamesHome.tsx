@@ -37,7 +37,7 @@ type Props = {
   questions: string[];
   material?: string;
   story?: Pack;
-  message?: string;
+  message?: React.ReactNode;
   onReload?: () => void;
   onStart: () => void;
   onBrowse: (page: "sets" | "stories" | "review" | "sources") => void;
@@ -115,12 +115,12 @@ export function GamesHome({ language, text: t, content, options, selected, limit
             <span><strong>{t.difficult}</strong><small>{prior ? copy.yesterday(difficulty.length) : copy.review(difficulty.length)}</small></span>
             <span>{t.repair}</span>
           </button>}
-          {!!sets?.length && <button type="button" onClick={() => onBrowse("sets")}>
+          {!!sets?.length && <button type="button" data-section="sets" onClick={() => onBrowse("sets")}>
             <Folder size={19} aria-hidden />
             <span><strong>{t.gameMaterial}</strong><small>{sets.slice(0, 2).map(p => p.title).join(" · ")}</small></span>
             <ChevronRight size={16} aria-hidden />
           </button>}
-          {story && <button type="button" onClick={() => onBrowse("stories")}>
+          {story && <button type="button" data-section="stories" onClick={() => onBrowse("stories")}>
             <BookOpen size={19} aria-hidden />
             <span><strong>{copy.story}</strong><small>{story.title} · {left ? remaining : t.storyComplete}</small></span>
             <ChevronRight size={16} aria-hidden />

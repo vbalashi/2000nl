@@ -644,6 +644,25 @@ describe("preparePlatformV2TrainingEntry", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  test("warms the next local scene without waiting for image decoding", async () => {
+    const src = "/card-scenes/" + "a".repeat(64) + ".webp";
+    const decode = vi.fn(() => new Promise<void>(() => {}));
+    const image = {decode, src: "", fetchPriority: ""};
+    vi.stubGlobal("Image", class { constructor() { return image; } });
+    vi.stubGlobal("Audio", class { preload = ""; load() {} });
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json({
+        contractVersion: "platform-lookup-v2", query: "hand",
+        request: {contentLanguageCode: "nl", translationTargetLanguageCode: "en", cardTypeId: input.cardTypeId, intent: "training-review"},
+        groups: [{...singleSenseGroup, entries: [{...singleSenseEntry, illustration: {src, provider: "owned", status: "accept"}}]}],
+        page: {selectedTierComplete: true, nextGroupCursor: null},
+      }))
+      .mockResolvedValueOnce(Response.json({asset: {url: "/api/platform/audio/asset/cached", cache: "hit"}})));
+    await expect(preparePlatformV2TrainingEntry(input)).resolves.toMatchObject({state: "ready", audio: "ready"});
+    expect(image).toMatchObject({src, fetchPriority: "low"});
+    expect(decode).toHaveBeenCalledOnce();
+  });
+
   test("keeps cached translation and audio on provider-free fast paths", async () => {
     vi.stubGlobal("Audio", class { preload = ""; load() {} });
     const fetchMock = vi

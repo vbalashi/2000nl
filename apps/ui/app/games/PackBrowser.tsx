@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useLayoutEffect, useRef, useState } from "react";
-import { BookOpen, Check, ChevronDown, ChevronRight } from "lucide-react";
+import { BookOpen, Check, ChevronLeft, ChevronDown, ChevronRight } from "lucide-react";
 import { OverviewScroll } from "@/components/practice/ui/OverviewScroll";
 import { ProgressThread } from "@/components/practice/ui/ProgressThread";
 import { useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
@@ -11,6 +11,7 @@ import { formatMessage, formatPluralMessage } from "@/lib/i18n/catalog";
 import { gameIcon } from "./gameIcons";
 import type { Catalog, Language, Pack } from "./model";
 import { nextRound, packProgress, type Progress } from "./progress";
+import { gamesCopy } from "./homeCopy";
 import en from "./en.json";
 import ru from "./ru.json";
 import browserEn from "./packBrowser.en.json";
@@ -27,18 +28,22 @@ type Props = {
   onGroup: (group: string) => void;
   onOpen: (pack: Pack) => void;
   onBack: () => void;
+  initialTop?: number;
+  onScroll?: (top: number) => void;
 };
 
-export function PackBrowser({ content, progress, language, size, stories, group, onGroup, onOpen, onBack }: Props) {
+export function PackBrowser({ content, progress, language, size, stories, group, onGroup, onOpen, onBack, initialTop = 0, onScroll }: Props) {
   const copy = language === "ru" ? browserRu : browserEn;
   const games = language === "ru" ? ru : en;
   const title = stories ? copy.stories : copy.title;
   const { preferences } = useTrainingInteractions();
   const [more, setMore] = useState(false);
   const scroll = useRef<HTMLDivElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
   const groups = [...new Set(["plural", "articles", ...Object.keys(content.packs)])]
     .filter(id => id !== "stories" && content.packs[id]?.some(pack => pack.items.length));
   const active = stories ? "stories" : groups.includes(group) ? group : groups[0];
+  const initialScroll = useRef({group: active, top: initialTop});
   const label = (id: string) => games.groups[id as keyof typeof games.groups] ?? id;
   const shortcut = (id: string) => id === "plural" || id === "articles" ? copy[id] : label(id);
   const extraSelected = groups.indexOf(active) >= 2;
@@ -52,8 +57,13 @@ export function PackBrowser({ content, progress, language, size, stories, group,
   const others = packs.filter(row => row !== featured);
 
   useLayoutEffect(() => {
-    if (scroll.current) scroll.current.scrollTop = 0;
+    if (active !== initialScroll.current.group) initialScroll.current = {group: active, top: 0};
+    if (scroll.current) scroll.current.scrollTop = initialScroll.current.top;
   }, [active]);
+
+  useLayoutEffect(() => {
+    back.current?.focus({ preventScroll: true });
+  }, []);
 
   function count({ seen, total }: typeof packs[number]) {
     if (seen === total) return stories ? games.storyComplete : games.done;
@@ -89,7 +99,18 @@ export function PackBrowser({ content, progress, language, size, stories, group,
     </section>;
   }
 
-  return <div className={s.browser} lang={language}>
+  return <div className={s.browser} lang={language}
+    onScrollCapture={event => {
+      if (event.target === scroll.current) onScroll?.(scroll.current.scrollTop);
+    }}
+    onKeyDown={event => {
+      if (event.key !== "Escape" || more || event.defaultPrevented) return;
+      event.stopPropagation();
+      onBack();
+    }}>
+    <button className={s.back} ref={back} type="button" onClick={onBack} aria-label={games.toGames}>
+      <ChevronLeft size={17} aria-hidden className="rtl:-scale-x-100" />{gamesCopy(language).title}
+    </button>
     <OverviewScroll label={title} scrollRef={scroll} hero={<header className={s.heading}>
       <h1>{title}</h1>
       <p>{stories ? copy.storySubtitle : copy.subtitle}</p>
@@ -118,7 +139,6 @@ export function PackBrowser({ content, progress, language, size, stories, group,
           })}
         </div>}
     </OverviewScroll>
-    <button className={s.back} type="button" onClick={onBack}>{games.toGames}</button>
     {more && <PracticePanel language={language} title={games.gameKinds} onClose={() => setMore(false)}>
       <div className={s.options}>
         {groups.map(id => {
