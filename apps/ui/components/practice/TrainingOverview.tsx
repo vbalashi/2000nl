@@ -155,7 +155,7 @@ export function TrainingOverview({state:incomingState,wordProgress,trainingLangu
    : item.id===resumable?.trainingId && item.id!==main?.id);
  const selectRow=(id:string)=>{
    if (launchPending) return;
-   if (home.current) home.current.scrollTop = 0;
+   if (compact && home.current) home.current.scrollTop = 0;
    setFilter({query:"",language:""});
    onSelect?.(id);
  };

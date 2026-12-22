@@ -8,8 +8,9 @@ for(const profile of [{name:'desktop',width:1280,height:900,language:'en',dark:f
  const longName="A very long practice title that stays on one line without moving the saved training list";
  const recipes=Array.from({length:100},(_,i)=>({id:`saved-${i}`,name:i===33?longName:`Practice ${i+1}`,languageCode:'nl',draft:{...draft,sourceValue:`source:57500000-0000-4000-8000-${String(i).padStart(12,'0')}`}}));
  await page.route('**/api/training/setups',route=>route.fulfill({json:{revision:1,document:{schemaVersion:1,mainTrainingId:'saved-0',trainings:recipes}}}));
- let reads=0;
- await page.route('**/api/training/availability',async route=>{reads++;if(reads>1)await new Promise(r=>setTimeout(r,600));await route.fulfill({json:{dueToday:0,totalReviews:142,newCards:286,studyDay:new Date().toISOString().slice(0,10),timezone:'Europe/Amsterdam',asOf:new Date().toISOString()}});});
+ let resumeCounts!: () => void;
+ const pendingCounts = new Promise<void>(resolve => { resumeCounts = resolve; });
+ await page.route('**/api/training/availability',async route=>{if(route.request().postData()?.includes('000000000033'))await pendingCounts;await route.fulfill({json:{dueToday:0,totalReviews:142,newCards:286,studyDay:new Date().toISOString().slice(0,10),timezone:'Europe/Amsterdam',asOf:new Date().toISOString()}});});
  await page.reload();
  const hero=page.getByRole('region',{name:profile.language==='ru'?'Основная тренировка':'Main training'});
  await expect(hero.getByRole('button',{name:profile.language==='ru'?'Повторить раньше срока':'Review ahead'})).toBeEnabled();
@@ -23,10 +24,14 @@ for(const profile of [{name:'desktop',width:1280,height:900,language:'en',dark:f
  await load.scrollIntoViewIfNeeded();const scrollBefore=await list.evaluate(el=>el.scrollTop);
  await load.click();
  await expect(hero.getByRole('heading',{name:longName})).toBeVisible();
- const activity=hero.getByText(profile.language==='ru'?'Рассчитываем…':'Calculating…');
+ const loading = hero.getByRole("status", {name:profile.language==="ru"?"Рассчитываем…":"Calculating…"});
+ const activity = loading.locator('..');
+ await expect(loading).toBeVisible();
  await expect(activity).toHaveAttribute('aria-busy','true');
  expect((await hero.boundingBox())!.height).toBe(before!.height);
  await page.screenshot({path:info.outputPath('loading.png'),fullPage:true});
+ resumeCounts();
+ await expect(loading).toHaveCount(0);
  await expect(hero.getByRole('button',{name:profile.language==='ru'?'Повторить раньше срока':'Review ahead'})).toBeEnabled();
  expect(await list.evaluate(el=>el.scrollTop)).toBe(scrollBefore);
  const after=await hero.boundingBox();expect(after!.y).toBe(before!.y);expect(after!.height).toBe(before!.height);

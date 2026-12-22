@@ -239,7 +239,8 @@ for (const locale of locales) {
       await page.keyboard.press("Escape");
       await captureViewport(page, info.outputPath(`${locale.code}-${viewport.width}-library.png`));
 
-      await page.getByRole("button", { name: copy.ui.navigation.training, exact: true }).click();
+      await page.getByRole("button", { name: copy.ui.navigation.training, exact: true })
+        .and(page.locator('[data-onboarding="nav-training"]')).click();
       const launch = page.locator('[data-onboarding="launch"]');
       await expectNamesFit(page, launch);
       await launch.click();

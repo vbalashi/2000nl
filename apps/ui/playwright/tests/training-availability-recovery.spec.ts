@@ -52,8 +52,9 @@ for(const sample of [
  await page.route('**/api/training/availability',async route=>{calls++;await route.fulfill({json:{dueToday:1,totalReviews:4,newCards:6,studyDay:sample.studyDay,timezone:'Europe/Amsterdam',asOf:sample.now}});});
  await page.goto('/');
  const main=page.getByRole('region',{name:'Main training'});
- const counts=main.getByRole('definition');
- await expect(counts).toHaveText(['1','4','6']);
+ // The cover reports session size. The editor below reports the source counts.
+ const sessionSize=main.getByText('5 cards',{exact:true});
+ await expect(sessionSize).toBeVisible();
  expect(calls).toBe(1);
  await main.getByRole('button',{name:'Edit Frequency test',exact:true}).click();
  const strip=page.getByRole('region',{name:'Available for training'});
@@ -70,6 +71,6 @@ for(const sample of [
  expect(calls).toBe(1);
  await page.getByRole('button',{name:'Back to Training',exact:true}).click();
  await expect(main.getByRole('heading',{name:'Renamed frequency',exact:true})).toBeVisible();
- await expect(counts).toHaveText(['1','4','6']);
+ await expect(sessionSize).toBeVisible();
  expect(calls).toBe(1);
 });
