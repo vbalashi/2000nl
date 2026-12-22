@@ -1154,3 +1154,20 @@ test("definition touch changes language without rating and ignores vertical or c
  expect(screen.getByRole("button",{name:/· en$/})).toHaveAttribute("aria-pressed","true");
  expect(onAction).not.toHaveBeenCalled();
 });
+
+test.each([false,true])("reverse recall omits the answer only until reveal (bilingual %s)", bilingual => {
+  const model=buildTrainingSenseCardModel({group:singleSenseGroup,entry:singleSenseEntry,interfaceLanguage:"en"});
+  const prompt = model.definitions[0];
+  const text = "Een zin met het antwoord.";
+  const cue = "Een zin met het …";
+  model.definitions = [{...prompt, text, definitionRecallText:cue, translation:bilingual ? "A sentence with the answer." : undefined}];
+  render(<TrainingSenseCardStage model={model} mode="definition-to-word" interfaceLanguage="en"
+    contentLanguage="nl" translationLanguage="en" onAction={vi.fn()}/>);
+  const face = screen.getByTestId("reverse-prompt");
+  expect(face).toHaveTextContent(cue);
+  expect(face).not.toHaveTextContent(text);
+  fireEvent.click(screen.getByRole("button",{name:"Show answer"}));
+  expect(screen.getByTestId("training-answer-scroll")).toHaveTextContent(text);
+  expect(screen.getByTestId("training-answer-scroll")).not.toHaveTextContent(cue);
+  expect(model.definitions[0].text).toBe(text);
+});

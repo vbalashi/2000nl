@@ -72,6 +72,8 @@ export function IllustratedMeaningCard({
     const smooth = preferences.animation && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     reading.scrollBy({top: (reading.clientHeight - inset) * 0.8, behavior: smooth ? "smooth" : "auto"});
   };
+  const displayPrompt = reverse && !answerVisible && prompt?.kind === "definition" && prompt.definitionRecallText
+    ? {...prompt, text: prompt.definitionRecallText} : prompt;
   const localDefinition = prompt?.translation?.trim();
   const canSwitch = Boolean(localDefinition && translationLanguage && contentLanguage && translationLanguage !== contentLanguage);
   const useLocal = translated && canSwitch;
@@ -122,14 +124,14 @@ export function IllustratedMeaningCard({
         detailsButtonLabel={fullArticleAvailable ? t("features.dictionaryMorphology.fullArticle") : undefined}
       />
       <ProductionArticleReading>
-        {prompt && <div className={styles.content} aria-hidden={!showMeaning}
+        {displayPrompt && <div className={styles.content} aria-hidden={!showMeaning}
           data-testid={reverse && !answerVisible ? "reverse-prompt" : undefined}
           ref={node => { if (node) node.inert = !showMeaning; }}>
-          {canSwitch && contentLanguage && translationLanguage ? <BilingualDefinition node={prompt} interfaceLanguage={interfaceLanguage}
+          {canSwitch && contentLanguage && translationLanguage ? <BilingualDefinition node={displayPrompt} interfaceLanguage={interfaceLanguage}
             contentLanguage={contentLanguage} translationLanguage={translationLanguage} translated={useLocal}
             onChange={setTranslated} enabled={showMeaning && !busy} motion={preferences.animation}/> :
           <ArticleContentNode lead sourceOnly interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage}
-            node={{...prompt, children: [], translation: undefined}}/>}
+            node={{...displayPrompt, children: [], translation: undefined}}/>}
           {scene && <MeaningScene key={scene.src} scene={scene}/>}
         </div>}
         {example && !reverse && inlineDetails && (
