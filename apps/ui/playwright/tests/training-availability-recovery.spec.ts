@@ -30,7 +30,7 @@ for(const profile of [{name:'desktop-light',width:1280,height:900,dark:false},{n
  await page.getByRole('button',{name:/^Filters/}).click();
  await page.getByRole('button',{name:'First meaning',exact:true}).click();
  const strip=page.getByRole('region',{name:'Available for training'});
- await expect(strip.getByRole('status')).toHaveText('Updating card counts…');
+ await expect(strip.getByRole('status')).toHaveAccessibleName('Updating card counts…');
  await strip.scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath('pending.png'),fullPage:true});
  fail();await expect(strip.getByRole('alert')).toContainText('Could not update the card counts.');
  expect(limitedCalls).toBe(1);

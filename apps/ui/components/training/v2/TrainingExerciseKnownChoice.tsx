@@ -1,4 +1,5 @@
 "use client";
+import { PendingLabel, ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import React from 'react';
 import {ArrowLeft,ArrowRight,LogOut} from 'lucide-react';
@@ -25,7 +26,7 @@ export function TrainingExerciseKnownChoice(p:Props){
  return <section className={trainingStageClassName()} data-side={p.originSide} aria-label={t.choiceLabel}>
   <TrainingCardShell answerVisible={p.originSide==='answer'} contentLabel={platformV2Message(p.language,'senseCard.training.content')} scrollMoreLabel={platformV2Message(p.language,'senseCard.scroll.more')}><div className={s.body}><div className={s.content}>
    <LogOut size={40} strokeWidth={1.4} className={s.icon} aria-hidden="true"/>
-   {!snapshot&&!error?<DelayedReadNotice><p className={s.loading} role="status">{t.loading}</p></DelayedReadNotice>:null}
+   {!snapshot&&!error?<div className="w-full min-h-12"><DelayedReadNotice><ReadPlaceholder label={t.loading} multiline/></DelayedReadNotice></div>:null}
    {snapshot?<div className={s.cards} data-single={directions.length===1}>{directions.map(d=>{
     const isKnown=known.includes(d),reverse=d==='reverse',label=directionLabel(d);
     return <TrainingKnownDirection key={d} label={label} initiallyKnown={Object.hasOwn(snapshot.marks,d)} known={isKnown}
@@ -37,6 +38,6 @@ export function TrainingExerciseKnownChoice(p:Props){
    })}</div>:null}
    {error?<p role="alert" className={s.error}>{t[error]}</p>:null}</div>
    </div></TrainingCardShell>
-  <footer data-testid="training-sense-card-dock" className={s.dock}><div className={s.dockPrimary} style={{height:76}}><button ref={next} type="button" className={`${approved.primary} ${s.next}`} disabled={!snapshot||busy||done||p.disabled||error==='conflict'} onClick={()=>void submit()}>{busy?t.saving:t.next}</button></div><button type="button" className={`${s.link} ${s.back}`} disabled={busy||p.disabled||(Boolean(frozen.current)&&error!=='conflict')||accepted.current} onClick={p.onBack}>{t.back}</button></footer>
+  <footer data-testid="training-sense-card-dock" className={s.dock}><div className={s.dockPrimary} style={{height:76}}><button ref={next} type="button" className={`${approved.primary} ${s.next}`} disabled={!snapshot||busy||done||p.disabled||error==='conflict'} onClick={()=>void submit()}><PendingLabel pending={busy}>{t.next}</PendingLabel></button></div><button type="button" className={`${s.link} ${s.back}`} disabled={busy||p.disabled||(Boolean(frozen.current)&&error!=='conflict')||accepted.current} onClick={p.onBack}>{t.back}</button></footer>
  </section>;
 }

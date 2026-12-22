@@ -510,9 +510,36 @@ test.each(["audio", "translation"] as const)("failed %s stays inside the shared 
   fireEvent.click(await screen.findByRole("button", { name: "Show answer" }));
   fireEvent.click(screen.getByRole("button", { name: t(action === "audio" ? "senseCard.audio.play" : "senseCard.translation.request") }));
   const alert = await screen.findByRole("alert");
-  expect(alert.parentElement).toBe(screen.getByTestId("training-exercise-card"));
-  expect(alert).toHaveClass("shrink-0");
+  if (action === "audio") {
+    expect(alert.parentElement).toBe(screen.getByTestId("training-exercise-card"));
+    expect(alert).toHaveClass("shrink-0");
+  } else {
+    expect(alert.closest("[data-translation-language]")).toHaveAttribute("data-translation-language","ru");
+    expect(alert.querySelector("button")).toBeEnabled();
+  }
   expect(screen.getByRole("button", { name: "Good" })).toBeEnabled();
+});
+
+test.each(["direct","reverse"] as const)("standalone %s loads translations inside the answer without a notice", async direction => {
+  const definition = {...content.expression,kind:"definition",text:"Iets niet meer willen."};
+  const example = {...definition,contentNodeId:"example",kind:"example",text:"Nu ben ik er klaar mee."};
+  vi.mocked(fetchNextPlatformV2IdiomTrainingSessionExercise).mockResolvedValue({...candidate,direction});
+  vi.mocked(loadIdiomExerciseContent).mockResolvedValue({state:"ready",content:{
+    ...content,standalone:true,expression:definition,explanation:definition,examples:[example],
+    entry:{...content.entry,contentNodes:[definition,example]},
+  }} as never);
+  const {container} = render(<TrainingIdiomSession userId="user-1" session={{...session,direction}}
+    contentLanguageCode="nl" translationTargetLanguageCode="ru" interfaceLanguage="en" onExit={vi.fn()}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Show answer"}));
+  expect(requestPlatformV2Translation).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:t("senseCard.translation.request")}));
+  await waitFor(()=>expect(container.querySelectorAll("[data-translation-loading]")).toHaveLength(3));
+  expect(container).not.toHaveTextContent("Translation is being prepared");
+  expect(screen.getByTestId("training-answer-scroll").querySelectorAll("[data-translation-loading]")).toHaveLength(3);
+  expect(screen.getByRole("button",{name:"Good"})).toBeEnabled();
+  fireEvent.click(screen.getByRole("button",{name:t("senseCard.translation.request")}));
+  for (const field of container.querySelectorAll("[data-translation-loading]")) expect(field.closest('[aria-hidden="true"] > div')).not.toBeNull();
+  expect(requestPlatformV2Translation).toHaveBeenCalledOnce();
 });
 
 test("authoritative counters refresh after a grade while the session uses approved chrome", async () => {

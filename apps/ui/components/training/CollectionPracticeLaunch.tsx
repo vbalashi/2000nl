@@ -1,5 +1,6 @@
 "use client";
 
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CollectionPreview } from "@/lib/collectionPreview";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
@@ -73,7 +74,7 @@ export function CollectionPracticeLaunch({
     onDismiss={busy ? () => {} : onClose}>
     <div className={s.switchTraining}>
       <h2>{collection.title}</h2>
-      <p role={error ? "alert" : "status"}>{error ?? copy.loading}</p>
+      {error ? <p role="alert">{error}</p> : <ReadPlaceholder label={copy.loading}/>}
       {recovering && <ActionButton variant="primary" onClick={check ? material.reload : onRetryRecovery}>{copy.retry}</ActionButton>}
       {!busy && <ActionButton onClick={onClose}>{builder.cancel}</ActionButton>}
     </div>

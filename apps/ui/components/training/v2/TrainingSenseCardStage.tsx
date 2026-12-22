@@ -259,6 +259,9 @@ export function TrainingSenseCardStage({
         )}
         {recall ? (
           <ExerciseReading key={contextPrompt.contentNodeId} context={contextPrompt} targets={contextTargets} model={answerModel}
+            translationPending={translationState === "pending"}
+            translationFailed={translationState === "failed"}
+            onRetryTranslation={onRetryTranslation}
             scene={model.illustration} language={interfaceLanguage} contentLanguage={contentLanguage} translationLanguage={translationLanguage}
             revealed={answerVisible} hint={hintVisible ? hint?.text : undefined} busy={busy} translationVisible={translationVisible}
             onTranslation={translationAvailable ? toggleTranslation : undefined}

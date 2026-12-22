@@ -1,4 +1,5 @@
 "use client";
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import React from "react";
 import {Pencil} from "lucide-react";
 import {SearchField} from "@/components/practice/ui/SearchField";
@@ -37,7 +38,7 @@ export function PersonalReferencePicker({text, languageCode, locale, label, onCh
       <span className={s.remove}>{remove}</span>
     </div>
     {open && query.trim() && <div className={s.choices} aria-live="polite">
-      {status==="loading"?copy.librarySearch.loadingMore:status==="failed"?copy.librarySearch.error:!hits.length?copy.librarySearch.empty:
+      {status==="loading"?<ReadPlaceholder label={copy.librarySearch.loadingMore}/>:status==="failed"?copy.librarySearch.error:!hits.length?copy.librarySearch.empty:
         hits.map(hit=><button key={hit.entry.id} type="button" onClick={()=>{
           onChoose(hit.entry.headword,hit.entry.id);setOpen(false);
         }}><strong>{hit.entry.headword}</strong><span>{[hit.entry.summaryDefinition,hit.dictionary?.name].filter(Boolean).join(" · ")}</span></button>)}

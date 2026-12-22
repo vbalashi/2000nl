@@ -1,4 +1,5 @@
 'use client';
+import { ReadPlaceholder, PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import { localizedSection } from "@/lib/i18n/catalog";
 
 import React,{useEffect,useRef,useState} from 'react';
@@ -24,5 +25,5 @@ export function CorruptLocalRecovery({scopeKey,storageKey,valid,verify,trigger,l
  if(suspended||!state||state.key!==scopeKey)return null;
  const t=copy[locale],common=organizationCopy(locale);
  const clear=()=>{if(state.status!=='ready'||current.current.scopeKey!==scopeKey)return;const okay=clearCorruptLocalRecord({getItem:key=>window.sessionStorage.getItem(key),removeItem:key=>window.sessionStorage.removeItem(key)},storageKey,state.snapshot,current.current.valid);if(okay){setState(null);current.current.onReset();}else setState({...state,status:'error'});};
- return <DialogSurface className={overlays.dialog} aria-label={t.title} onDismiss={onClose}><div className={`${s.editor} ${s.sharingAction}`}><h2>{t.title}</h2><p role={state.status==='error'?'alert':'status'}>{state.status==='error'?t.failed:state.status==='ready'?t.ready:t.checking}</p><footer><button onClick={onClose}>{common.close}</button>{state.status==='error'?<button onClick={()=>setRetry(value=>value+1)}>{t.retry}</button>:<button disabled={state.status!=='ready'} onClick={clear}>{state.status==='checking'?common.loading:t.clear}</button>}</footer></div></DialogSurface>;
+ return <DialogSurface className={overlays.dialog} aria-label={t.title} onDismiss={onClose}><div className={`${s.editor} ${s.sharingAction}`}><h2>{t.title}</h2><p role={state.status==='error'?'alert':'status'}>{state.status==='error'?t.failed:state.status==='ready'?t.ready:<ReadPlaceholder label={t.checking}/>}</p><footer><button onClick={onClose}>{common.close}</button>{state.status==='error'?<button onClick={()=>setRetry(value=>value+1)}>{t.retry}</button>:<button disabled={state.status!=='ready'} onClick={clear}><PendingLabel pending={state.status==='checking'}>{t.clear}</PendingLabel></button>}</footer></div></DialogSurface>;
 }

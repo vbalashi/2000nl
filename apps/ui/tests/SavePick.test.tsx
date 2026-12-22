@@ -40,7 +40,8 @@ test("saves a Pick once using the current length and directions without replacin
   expect(save()).toBeDisabled();
   await waitFor(() => expect(save()).toBeEnabled());
   fireEvent.click(save());
-  const pending = screen.getByRole("button",{name:"Saving…"});
+  const pending = save();
+  expect(pending.querySelector('[aria-busy="true"]')).toBeInTheDocument();
   expect(pending).toBeDisabled();
   fireEvent.click(pending);
   expect(write).toHaveBeenCalledOnce();

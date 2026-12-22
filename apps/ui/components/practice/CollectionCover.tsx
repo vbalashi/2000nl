@@ -1,4 +1,5 @@
 "use client";
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import React, { useState } from "react";
 import { contextProgress } from "@/lib/training/availability/contextProgress";
 import Image from "next/image";
@@ -97,13 +98,13 @@ export function CollectionCover({ language, item, availability, empty, resume, o
           {item.coverage?.status === "error"
             ? <button type="button" onClick={item.coverage.retry} title={features.wordProgress.map.refreshFailed}
                 aria-label={features.wordProgress.map.refreshFailed + " " + ui.trainingOverview.retry}>{ui.trainingOverview.retry}</button>
-            : progressPending && !calculating ? features.trainingSetup.calculating
+            : progressPending && !calculating ? <ReadPlaceholder label={features.trainingSetup.calculating} inline/>
             : listId && onBrowse && progress
               ? <button type="button" onClick={() => onBrowse(listId)}>{progress}<ChevronRight size={14} aria-hidden /></button>
               : progress}
         </div>
         <div className={styles.activity} aria-live="polite" aria-busy={calculating}>
-          {calculating ? features.trainingSetup.calculating
+          {calculating ? <ReadPlaceholder label={features.trainingSetup.calculating} inline/>
             : !resume && availability?.status === "error"
               ? <>{availability.message ?? ui.trainingOverview.availabilityFailed} {onRetry &&
                   <button type="button" onClick={onRetry}>{ui.trainingOverview.retry}</button>}</>

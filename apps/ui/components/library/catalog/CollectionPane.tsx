@@ -1,5 +1,6 @@
 "use client";
 
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import Image from "next/image";
 import { ArrowLeft, ChevronRight, Play } from "lucide-react";
@@ -175,7 +176,7 @@ export function CollectionPane({
             previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
             setSelected(result.headwordGroupId);
           }} />}
-        {read.status === "loading" && <p role="status">{librarySearch.loadingMore}</p>}
+        {read.status === "loading" && <ReadPlaceholder label={librarySearch.loadingMore}/>}
         {read.status === "ready" && !read.rows.length && <p role="status">{library.emptyCollection}</p>}
         {(read.status === "error" || read.status === "inaccessible") && <div role="alert">
           <p>{read.status === "error" ? librarySearch.error : library.materialUnavailable}</p>

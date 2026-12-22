@@ -1,4 +1,5 @@
 "use client";
+import { PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import React from "react";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
@@ -34,7 +35,7 @@ export function AuthorEntryArchiveDialog({entryId, headword, userId, language, o
     {error ? <p className={s.body} role="alert">{copy[error]}</p> : null}
     <div className={s.actions}>
       <button type="button" className={s.button} autoFocus disabled={pending} onClick={onCancel}>{copy.cancel}</button>
-      <button type="button" className={`${s.button} ${s.primary}`} disabled={pending} onClick={() => void submit()}>{pending ? copy.pending : copy.confirm}</button>
+      <button type="button" className={`${s.button} ${s.primary}`} disabled={pending} onClick={() => void submit()}><PendingLabel pending={pending}>{copy.confirm}</PendingLabel></button>
     </div>
   </DialogSurface>;
 }

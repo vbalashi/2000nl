@@ -1,6 +1,7 @@
 "use client";
 
 import { useContext, useEffect, useState } from "react";
+import { WaitingStars } from "./WaitingStars";
 import { gameIcon } from "@/app/games/gameIcons";
 import en from "@/app/games/en.json";
 import ru from "@/app/games/ru.json";
@@ -44,7 +45,7 @@ export function TopicGamePractice({owner, name, ids, defaultLength}: {
   const round = coverage && coverage !== "error" ? Math.min(coverage.questions, defaultLength) : 0;
   return <section className={s.gamePractice} aria-label={copy.title}>
     <h2>{copy.title}</h2>
-    {!coverage ? <p role="status">{copy.loading}</p>
+    {!coverage ? <p role="status" aria-label={copy.loading}><WaitingStars/></p>
       : coverage === "error" ? <div role="status">
         <p>{copy.unavailable}</p>
         <button type="button" className={s.quiet} onClick={() => { setCoverage(undefined); retry(n => n + 1); }}>{catalog.common.retry}</button>

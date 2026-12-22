@@ -1,4 +1,5 @@
 'use client';
+import { ReadPlaceholder, PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import {ActionButton} from '@/components/practice/ui/ActionButton';
 import { localizedSection } from "@/lib/i18n/catalog";
@@ -22,11 +23,11 @@ export function ReceivedCollectionLabels({userId,collectionId,name,locale,onClos
  const saving=editor.status==='saving'||creating;
  return <DialogSurface className={overlays.dialog} aria-label={t.assign} onDismiss={()=>{if(!saving)onClose();}}><form className={s.editor} onSubmit={event=>{event.preventDefault();if(!creating)void editor.save();}}>
   <header><h2>{formatMessage(t.labelsFor,{name})}</h2><button type="button" aria-label={t.close} disabled={saving} onClick={onClose}><X size={20}/></button></header>
-  {editor.status==='loading'?<DelayedReadNotice><p role="status">{t.loading}</p></DelayedReadNotice>:editor.status==='missing'?<p role="alert">{extra.missing}</p>:editor.status==='error'?<p role="alert">{t.unavailable} <button type="button" onClick={()=>void editor.reload()}>{t.retry}</button></p>:<>
+  {editor.status==='loading'?<DelayedReadNotice><ReadPlaceholder label={t.loading}/></DelayedReadNotice>:editor.status==='missing'?<p role="alert">{extra.missing}</p>:editor.status==='error'?<p role="alert">{t.unavailable} <button type="button" onClick={()=>void editor.reload()}>{t.retry}</button></p>:<>
    <LabelAssignmentPicker createAction={<InlineLabelCreate scope={collectionId} userId={userId} snapshot={editor.data?.catalog??null} locale={locale} disabled={saving||editor.status==='uncertain'} onBusyChange={setCreating} onCreated={editor.created}/>} name={name} snapshot={editor.data?.catalog??null} selected={editor.selected} disabled={saving||editor.status==='uncertain'} locale={locale} onToggle={id=>editor.toggle(id)}/>
    {editor.status==='conflict'&&<p role="alert">{t.conflict}</p>}
    {editor.status==='uncertain'&&<p role="alert">{t.uncertain} <button type="button" onClick={()=>void editor.check()}>{extra.check}</button></p>}
   </>}
-  <footer><ActionButton type="button" disabled={saving} onClick={onClose}>{t.cancel}</ActionButton><ActionButton variant="primary" type="submit" disabled={saving||!['ready','conflict'].includes(editor.status)}>{saving?t.saving:t.save}</ActionButton></footer>
+  <footer><ActionButton type="button" disabled={saving} onClick={onClose}>{t.cancel}</ActionButton><ActionButton variant="primary" type="submit" disabled={saving||!['ready','conflict'].includes(editor.status)}><PendingLabel pending={saving}>{t.save}</PendingLabel></ActionButton></footer>
  </form></DialogSurface>;
 }

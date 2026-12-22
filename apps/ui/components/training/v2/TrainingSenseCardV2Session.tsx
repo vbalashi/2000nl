@@ -883,7 +883,7 @@ export function TrainingSenseCardV2Session({
       : contextResult?.state === "translation-pending" ? contextCopy.pending : contextCopy.unavailable;
     return renderLayout(
       <div className="h-full min-h-0" data-testid="training-word-context-preparation">
-        <TrainingSessionState loading={contextResult?.state === "translation-pending"} heading={false} title={contextMessage} action={translationTargetLanguageCode
+        <TrainingSessionState translationPending={contextResult?.state === "translation-pending"} heading={false} title={contextMessage} action={translationTargetLanguageCode
           ? { label: platformV2Message(interfaceLanguage, "senseCard.training.retry"), onClick: () => setContextRetry(value => value + 1) }
           : undefined} />
       </div>,

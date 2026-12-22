@@ -1,6 +1,6 @@
 import React from "react";
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 import { ExerciseReading, exactCue } from "@/components/training/v2/ExerciseReading";
 import { buildIdiomCardPresentation } from "@/lib/training/idiomCardPresentation";
 import { resolveIdiomExerciseContent } from "@/lib/training/idiomExerciseContent";
@@ -72,4 +72,30 @@ test("Dutch recall puts a separate target first, then the sentence, then the def
   expect(title.parentElement).not.toHaveTextContent(context.sourceText);
   rerender(<ExerciseReading {...props} contentLanguage="de" revealed={false}/>);
   expect(screen.queryByText("Recall in Dutch")).toBeNull();
+});
+
+test.each(["direct","reverse","context"] as const)("%s exposes the full article only on the answer and pairs translated lines", mode => {
+  const view = buildIdiomCardPresentation({content, direction:mode === "reverse" ? "reverse" : "direct", interfaceLanguage:"en", translationTargetLanguageCode:null});
+  const onDetails = vi.fn();
+  const model = {...view.answer, entryTranslation:"Take with a grain of salt",
+    definitions:view.answer.definitions.map(node => ({...node,translation:"Take something less literally."})),
+    examples:view.answer.examples.map(node => ({...node,translation:"Take that story with a grain of salt."}))};
+  const context = mode === "context" ? {text:"Her umbrella is blue.",sourceText:"Haar paraplu is blauw.",recallTarget:"umbrella",contentNodeId:"one",sourceTextFingerprint:"one"} : undefined;
+  const props = {...defaults,model,onDetails,context,reverse:mode === "reverse",translationLanguage:"en"};
+  const {rerender} = render(<ExerciseReading {...props} revealed={false}/>);
+  const article = () => screen.queryByRole("button",{name:"Full article"});
+  expect(article()).toBeNull();
+  rerender(<ExerciseReading {...props} revealed/>);
+  expect(screen.getByText("Take something less literally.").closest("[aria-hidden]")).toHaveAttribute("aria-hidden","true");
+  fireEvent.click(article()!);
+  expect(onDetails).toHaveBeenCalledOnce();
+  rerender(<ExerciseReading {...props} revealed translationVisible busy/>);
+  expect(article()).toBeDisabled();
+  expect(screen.getByText("Take something less literally.").closest("[aria-hidden]")).toHaveAttribute("aria-hidden","false");
+  if (!context) {
+    const first = mode === "reverse" ? "Take something less literally." : model.entryTranslation;
+    expect(screen.getByText(first).compareDocumentPosition(screen.getByRole("heading",{level:3,name:mode === "reverse" ? "Idiom" : "Definition"})) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+  rerender(<ExerciseReading {...props} revealed onDetails={undefined}/>);
+  expect(article()).toBeNull();
 });

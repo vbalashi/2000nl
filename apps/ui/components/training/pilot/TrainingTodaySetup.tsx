@@ -1,4 +1,5 @@
 "use client";
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
 import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import { isStarterPendingForLanguage } from "@/lib/training/setups/model";
@@ -223,10 +224,10 @@ export function AccountTrainingTodaySetup({
   const materialCopy = getUiMessages(interfaceLanguage).materialPreferences;
   const materialNotice = material.status === "ready"
     ? !material.currentLanguageAllowed ? <p role="status">{copy[interfaceLanguage].materialUnavailable}</p> : null
-    : <p role={material.status === "error" ? "alert" : "status"}>
-      {material.status === "error" ? materialCopy.loadError : materialCopy.loading}
-      {material.status === "error" && <button type="button" onClick={material.reload}>{materialCopy.retry}</button>}
-    </p>;
+    : material.status === "error" ? <p role="alert">
+      {materialCopy.loadError}
+      <button type="button" onClick={material.reload}>{materialCopy.retry}</button>
+    </p> : <span className="sr-only" role="status">{materialCopy.loading}</span>;
   const t = copy[interfaceLanguage];
   const [editorSection,setEditorSection]=useState<"session"|undefined>();
   const [screen, setScreen] = useState<"today" | "setup">(initialView);
@@ -272,7 +273,7 @@ export function AccountTrainingTodaySetup({
   const currentReferenceMissing=collectionValue(currentRecipe).startsWith('user:')&&(!currentReferenceOption||currentReferenceOption.ownership==='received'||currentReferenceOption.disabled);
   const sourceReferenceBlocked=currentReferenceMissing&&collectionReferences.status!=='ready';
   const startBlocked=externalStartBlocked||material.status!=='ready'||sourceReferenceBlocked;
-  const sourceReferenceNotice=sourceReferenceBlocked?<p role={collectionReferences.status==='error'?'alert':'status'}>{collectionReferences.status==='error'?(localizedField("trainingSetup", "collectionError"))[interfaceLanguage]:t.loading}{collectionReferences.status==='error'&&<button type="button" onClick={()=>void collectionReferences.refresh()}>{(localizedField("trainingSetup", "retry"))[interfaceLanguage]}</button>}</p>:null;
+  const sourceReferenceNotice=sourceReferenceBlocked?<p className={collectionReferences.status==="error" ? undefined : "sr-only"} role={collectionReferences.status==='error'?'alert':'status'}>{collectionReferences.status==='error'?(localizedField("trainingSetup", "collectionError"))[interfaceLanguage]:t.loading}{collectionReferences.status==='error'&&<button type="button" onClick={()=>void collectionReferences.refresh()}>{(localizedField("trainingSetup", "retry"))[interfaceLanguage]}</button>}</p>:null;
   const failedStartContextMatches = Boolean(failedStart &&
     failedStart.ownerId === userId && failedStart.languageCode === trainingLanguageCode);
   useEffect(() => {
@@ -387,9 +388,9 @@ export function AccountTrainingTodaySetup({
   const readablePick = collectionValue(draft).startsWith("curated:")
     ? catalogLists.find(option => option.value === draft.listValue) : undefined;
   const selectedList = draft.librarySelection?.labelName ?? (draft.materialMode === "all-dictionaries"
-    ? dictionariesLoading ? t.loadingDictionaries : t.allDictionaries
+    ? t.allDictionaries
     : draft.materialMode === "selected-dictionaries"
-      ? dictionariesLoading ? t.loadingDictionaries : (draft.dictionaryIds ?? [])
+      ? dictionariesLoading ? undefined : (draft.dictionaryIds ?? [])
           .map((id) => dictionaries.find((source) => source.value === id)?.label)
           .filter(Boolean)
           .join(", ") || t.materialUnavailable
@@ -621,7 +622,7 @@ export function AccountTrainingTodaySetup({
   // Do not announce a missing source while the explicit Pick is still being checked.
   if (screen === "today" && materialIntent?.material.listValue?.startsWith("curated:") &&
       materialIntent.userId === userId && material.status !== "ready") {
-    return material.status === "loading" ? <DelayedReadNotice>{materialNotice}</DelayedReadNotice> : materialNotice;
+    return material.status === "loading" ? <DelayedReadNotice><ReadPlaceholder multiline label={materialCopy.loading}/></DelayedReadNotice> : materialNotice;
   }
 
   if (screen === "today" && status !== "ready" && !pausedId) {
@@ -676,7 +677,7 @@ export function AccountTrainingTodaySetup({
       {presetMessage&&<p role="status">{presetMessage}</p>}
       {(startError === "training_catalog_unconfirmed" || startError === "training_plan_unavailable") && failedStartContextMatches && <p role="alert">{t.materialUnavailable}</p>}
       {startErrorCopy && failedStart && failedStartContextMatches && <p role="alert">{startErrorCopy} <strong>{failedStart.sessionName || failedStart.scopeLabel}</strong>{!startPending && <button type="button" onClick={() => void requestStart(failedStart.draft, failedStart.sessionName, failedStart.options)}>{t.retryStart}</button>}</p>}
-      {sessionResumeStatus!=="ready"&&<p role={sessionResumeStatus==="error"?"alert":"status"}>{sessionResumeStatus==="pending"?t.resumePending:t.resumeError}{sessionResumeStatus==="error"&&<button onClick={onRetryResume}>{t.retryResume}</button>}</p>}
+      {sessionResumeStatus!=="ready"&&<p className={sessionResumeStatus==="error" ? undefined : "sr-only"} role={sessionResumeStatus==="error"?"alert":"status"}>{sessionResumeStatus==="pending"?t.resumePending:t.resumeError}{sessionResumeStatus==="error"&&<button onClick={onRetryResume}>{t.retryResume}</button>}</p>}
       {preparationNotice}
     </AccountTrainingOverview></TrainingScreenTransition>;
   }
@@ -767,7 +768,7 @@ export function AccountTrainingTodaySetup({
     onBeginSave={()=>setPresetMessage("")} onStart={startDraft} canSave={canSaveAccount}
     saveDisabled={sourceLoading||account.status!=="ready"||account.pending||!draftScenarioSupported||!draftMaterialAvailable||trainingLanguageLoading||Boolean(pendingLanguage)}
     startDisabled={sourceLoading||emptyFreeCollection||(isStarterPendingForLanguage(account.snapshot, trainingLanguageCode) && (!editingTraining || hasUnsavedTrainingChanges(editingTraining,{name:trainingName??selectedList??"",languageCode:trainingLanguageCode??"nl",draft})))||Boolean(queuedLanguageStart)||!canSaveAccount||account.status!=="ready"||account.pending||isTrainingSetupPaused(draft)||startPending||scenarioLoading||startBlocked||!material.currentLanguageAllowed||!draftScenarioSupported||!draftMaterialAvailable||trainingLanguageLoading||Boolean(pendingLanguage)}
-    saveLabel={editingPresetId?(localizedField("trainingSetup", "saveChanges"))[interfaceLanguage]:accountCopy.save} startLabel={sourceLoading?(localizedField("trainingSetup", "start"))[interfaceLanguage]:scenarioLoading?t.loading:!draftScenarioSupported?t.chooseGoal:!draftMaterialAvailable&&!sourceReferenceBlocked&&!collectionUnavailable&&!needsSource?t.materialUnavailable:(localizedField("trainingSetup", "start"))[interfaceLanguage]}
+    saveLabel={editingPresetId?(localizedField("trainingSetup", "saveChanges"))[interfaceLanguage]:accountCopy.save} startLabel={sourceLoading||scenarioLoading?(localizedField("trainingSetup", "start"))[interfaceLanguage]:!draftScenarioSupported?t.chooseGoal:!draftMaterialAvailable&&!sourceReferenceBlocked&&!collectionUnavailable&&!needsSource?t.materialUnavailable:(localizedField("trainingSetup", "start"))[interfaceLanguage]}
     saveNotice={presetMessage} notice={<>
       {status === "error" && <p role="alert">{localizedField("trainingSetup", "languageMaterialError")[interfaceLanguage]} <button type="button" onClick={onRetry}>{localizedField("trainingSetup", "retry")[interfaceLanguage]}</button></p>}
       {!sourceLoading && sourceReferenceNotice}

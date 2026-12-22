@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import {headwordWithArticle} from "@/lib/languages/nounArticle";
 import React from "react";
 import { useAssistantShortcut } from "@/components/navigation/AssistantShortcutContext";
@@ -868,7 +869,7 @@ export function PersonalDictionaryEntryDraft({
                     disabled={busy || !!conflict || (!!importConflict && sense.key === importedSenseKey) || (pending ? pending.senseKey !== sense.key : !ready(sense))}
                     onClick={event => void save(sense, event.currentTarget)}
                   >
-                    {busy ? copy.saving : copy.save}
+                    <PendingLabel pending={busy}>{copy.save}</PendingLabel>
                   </button>}
                   {(assistantAvailable || onExplorePremium) && <button
                     type="button"

@@ -1,5 +1,6 @@
 "use client";
 
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, History } from "lucide-react";
 import { formatMessage } from "@/lib/i18n/catalog";
@@ -108,7 +109,7 @@ export function EntryHistory({ id, load, closing }: {
       {open && (history ? <Timeline history={history} /> : failed ?
         <div className={s.failure}><span>{text.failed}</span>
           <button type="button" onClick={() => setFailed(false)}>{copy.retry}</button>
-        </div> : <p className={s.loading} role="status">{text.loading}</p>)}
+        </div> : <ReadPlaceholder label={text.loading} className={s.loading} multiline/>)}
     </div>
   </div>;
 }

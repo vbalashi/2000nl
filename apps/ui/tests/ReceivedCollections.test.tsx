@@ -26,7 +26,7 @@ test('search and sort are sent to the paginated query, rather than filtering one
  expect(screen.getByRole('button',{name:'Sort: Name'})).toHaveAttribute('aria-expanded','false');
 });
 test('pagination is explicit and single-flight state disables the next-page control',()=>{
- mock.hook.mockReturnValue({status:'ready',collections:[row],nextCursor:{},loadingMore:true});render(<ReceivedCollections {...props}/>);expect(screen.getByRole('button',{name:'Loading…'})).toBeDisabled();
+ mock.hook.mockReturnValue({status:'ready',collections:[row],nextCursor:{},loadingMore:true});render(<ReceivedCollections {...props}/>);expect(screen.getByRole('button',{name:'Show more'})).toBeDisabled();
 });
 test('failed load is not presented as an empty library',()=>{
  mock.hook.mockReturnValue({status:'error',collections:[],nextCursor:null,refresh:mock.refresh});render(<ReceivedCollections {...props}/>);expect(screen.getByRole('alert')).toHaveTextContent('Could not load shared collections');expect(screen.queryByText('No shared collections added')).not.toBeInTheDocument();

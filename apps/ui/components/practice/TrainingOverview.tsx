@@ -1,4 +1,5 @@
 "use client";
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import type {useTrainingCoverageState} from "@/lib/training/activity/useTrainingCoverage";
 import {CollectionCover, monogram} from "./CollectionCover";
@@ -124,7 +125,7 @@ export function TrainingOverview({state:incomingState,wordProgress,trainingLangu
  const navigation=getUiMessages(interfaceLanguage).navigation;
  const settings=getUiMessages(interfaceLanguage).settings;
  const home=useRef<HTMLDivElement>(null);
- if(state.status==="loading")return <div className={s.home} lang={interfaceLanguage} aria-busy="true"><h1 className={s.srOnly}>{navigation.training}</h1><DelayedReadNotice><p role="status">{copy.loading}</p></DelayedReadNotice></div>;
+ if(state.status==="loading")return <div className={s.home} lang={interfaceLanguage} aria-busy="true"><h1 className={s.srOnly}>{navigation.training}</h1><DelayedReadNotice><ReadPlaceholder label={copy.loading} multiline/></DelayedReadNotice></div>;
  if(state.status==="error")return <div className={s.home} lang={interfaceLanguage} aria-busy={launchPending}><h1>{navigation.training}</h1><p role="alert">{state.message}</p><button className={s.start} onClick={onRetry}>{copy.retry}</button></div>;
  const resumable=state.resume&&canContinueTrainingSession({completedActions:state.resume.completed,plannedTotal:state.resume.total})?state.resume:undefined;
  const pausedItem=resumable?.training??state.trainings.find(item=>item.id===resumable?.trainingId);

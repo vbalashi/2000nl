@@ -1,5 +1,6 @@
 "use client";
 import type { CurrentTrainingCardContext } from "@/lib/platform/trainingCurrentCardClient";
+import type { TranslationPreparationState } from "@/components/practice/article/TranslationFeedback";
 import { ExerciseReading } from "./ExerciseReading";
 import { TrainingAnswerTranslationProvider } from "./TrainingAnswerTranslation";
 import React from "react";
@@ -44,6 +45,7 @@ export function TrainingExerciseCard({
   onPlayAudio,
   onOpenDetails,
   onRequestTranslation,
+  translationState,
   secondaryActions,
   notice,
 }: {
@@ -61,7 +63,8 @@ export function TrainingExerciseCard({
   onGrade: (grade: Grade) => void;
   onPlayAudio?: TrainingAudioAction;
   onOpenDetails?: () => void;
-  onRequestTranslation?: () => Promise<void>;
+  onRequestTranslation?: () => void;
+  translationState?: TranslationPreparationState;
   secondaryActions?: React.ReactNode;
   notice?: React.ReactNode;
 }) {
@@ -80,23 +83,14 @@ export function TrainingExerciseCard({
   const additionalLanguage = useAdditionalTranslationLanguage();
   const hasTranslation = hasTrainingCardTranslation(presentation.answer);
   const translationAvailable = hasTranslation || Boolean(onRequestTranslation) || Boolean(additionalLanguage && entryId);
-  const showTranslation = async () => {
-    if (additionalLanguage && entryId) {
-      setTranslationVisible(true);
-      // One language must not hold the other behind its provider request.
-      if (onRequestTranslation) void onRequestTranslation().catch(() => {});
-      return;
-    }
-    if (onRequestTranslation) {
-      try {
-        await onRequestTranslation();
-        setTranslationVisible(true);
-      } catch {
-        /* The session action boundary owns error/retry UI. */
-      }
-      return;
-    }
+  const feedback = {
+    translationPending: translationState === "pending",
+    translationFailed: translationState === "failed",
+    onRetryTranslation: onRequestTranslation,
+  };
+  const showTranslation = () => {
     setTranslationVisible(true);
+    onRequestTranslation?.();
   };
   const toggleTranslation = () => {
     if (actionBusy) return;
@@ -153,14 +147,14 @@ export function TrainingExerciseCard({
       <TrainingAnswerTranslationProvider currentCard={currentCard} entryId={entryId} contentLanguage={contentLanguage}>
       <TrainingCardShell illustrated={Boolean(presentation.standaloneIdiom)} answerVisible={revealed} contentLabel={t("senseCard.training.content")} scrollMoreLabel={t("senseCard.scroll.more")} onReachEnd={() => firstGradeRef.current?.focus()}>
         {presentation.standaloneIdiom ? (
-          <ExerciseReading model={presentation.answer} scene={presentation.standaloneIdiom.scene}
+          <ExerciseReading {...feedback} model={presentation.answer} scene={presentation.standaloneIdiom.scene}
             reverse={presentation.standaloneIdiom.reverse} language={interfaceLanguage} contentLanguage={contentLanguage}
             translationLanguage={translationLanguage} revealed={revealed} busy={actionBusy}
             translationVisible={translationVisible} onTranslation={translationAvailable ? toggleTranslation : undefined}
             onAudio={onPlayAudio ? () => onPlayAudio() : undefined} onDetails={onOpenDetails}/>
         ) : revealed ? (
           <>
-            <TrainingCardAnswerHeader
+            <TrainingCardAnswerHeader {...feedback}
               interfaceLanguage={interfaceLanguage}
               model={presentation.answer}
               translationLanguage={translationLanguage}
@@ -174,7 +168,8 @@ export function TrainingExerciseCard({
               onPlayAudio={onPlayAudio}
               onOpenDetails={onOpenDetails}
             />
-            <TrainingCardAnswerBody
+            <TrainingCardAnswerBody {...feedback}
+              translationFailed={feedback.translationFailed && Boolean(presentation.answer.entryTranslation)}
               model={presentation.answer}
               contentLanguage={contentLanguage}
               translationLanguage={translationLanguage}

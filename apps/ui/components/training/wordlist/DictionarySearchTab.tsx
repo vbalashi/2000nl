@@ -1,4 +1,5 @@
 "use client";
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { searchResultArticle } from "@/lib/languages/nounArticle";
 import {
   LibraryAssistantMeaning,
@@ -1055,7 +1056,7 @@ export function DictionarySearchTab({
           <p role={material.status === "error" ? "alert" : "status"}>
             {material.status === "error"
               ? materialCopy.catalogError
-              : <DelayedReadNotice>{materialCopy.loading}</DelayedReadNotice>}
+              : <DelayedReadNotice><ReadPlaceholder label={materialCopy.loading} inline/></DelayedReadNotice>}
             {material.status === "error" && (
               <button type="button" onClick={material.reload}>
                 {materialCopy.retry}

@@ -1,5 +1,6 @@
 "use client";
 
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BILLING_SETTINGS_HREF } from "@/components/navigation/appDestination";
@@ -88,7 +89,7 @@ export function WebsiteCheckoutReturn({ checkoutOrigin, production, sandboxFulfi
     <div className={`${s.content} space-y-4`}>
       <h1 className="text-xl font-semibold">{copy.name}</h1>
       {!production && <p>{copy.sandboxEnabled}</p>}
-      <p role="status">{status}</p>
+      {state === "billingLoading" ? <ReadPlaceholder label={status}/> : <p role="status">{status}</p>}
       {(state === "pending" || state === "statusError") && <button type="button" className="underline"
         disabled={canceling} onClick={() => setAttempt(value => value + 1)}>{production ? copy.liveCheckPayment : copy.checkPayment}</button>}
       {state === "pending" && checkoutUrl && <p><a href={checkoutUrl}>{production ? copy.liveCheckout : copy.checkout}</a></p>}

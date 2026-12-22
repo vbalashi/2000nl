@@ -1,4 +1,5 @@
 "use client";
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import React from "react";
 import { X } from "lucide-react";
@@ -71,7 +72,7 @@ export function PersonalMoveDialog({
           </ActionButton>
         </p>
       ) : items === null ? (
-        <DelayedReadNotice><p role="status">{copy.loading}</p></DelayedReadNotice>
+        <DelayedReadNotice><ReadPlaceholder label={copy.loading}/></DelayedReadNotice>
       ) : items.length === 0 ? (
         <p>{copy.noTargets}</p>
       ) : (

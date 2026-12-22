@@ -12,7 +12,8 @@ test('same-scope refresh retains totals without flashing updating, but changed s
  expect(summary.querySelector('[aria-hidden="true"]')).toBeNull();
  expect(summary).toHaveTextContent('Found 5 words');
  rerender(<TrainingAvailabilityStrip state={{status:'loading'}} language="en"/>);
- expect(screen.getByRole('status')).toHaveTextContent('Updating card counts');
+ expect(screen.getByRole('status')).toHaveAccessibleName(/Updating card counts/);
+ expect(screen.queryByText(/Updating card counts/)).toBeNull();
  expect(summary.querySelector('[aria-hidden="true"]')).toHaveTextContent('Found 5 words');
 });
 test('shows card count even when equal to meanings and uses correct Russian plural forms',()=>{

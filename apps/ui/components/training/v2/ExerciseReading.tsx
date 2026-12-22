@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { BookOpen, Languages, List, MoreHorizontal, Quote, Volume2 } from "lucide-react";
+import { BookOpen, Languages, List, Quote, Volume2 } from "lucide-react";
 import { getUiMessages } from "@/lib/uiMessages";
 import { localizedField } from "@/lib/i18n/catalog";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
@@ -10,7 +10,10 @@ import type { TrainingCardAnswer } from "@/lib/training/exerciseCardPresentation
 import type { WordContextPrompt } from "@/lib/training/wordContextPrompt";
 import { useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
 import { TrainingCardIconButton, TrainingPartOfSpeech, TrainingScrollCues, useTrainingReadingScroll } from "./TrainingCardTemplates";
+import { FullArticleButton } from "./FullArticleButton";
 import { MeaningScene } from "./MeaningScene";
+import { ArticleTranslation } from "@/components/practice/article/ArticleContent";
+import { useAdditionalCardTranslation } from "@/components/practice/article/AdditionalCardTranslation";
 import article from "@/components/practice/article/articleContent.module.css";
 import scroll from "./meaningCardScroll.module.css";
 import s from "./exerciseReading.module.css";
@@ -28,6 +31,9 @@ type Props = {
   hint?: string;
   busy: boolean;
   translationVisible: boolean;
+  translationPending?: boolean;
+  translationFailed?: boolean;
+  onRetryTranslation?: () => void;
   onTranslation?: () => void;
   onAudio?: () => void;
   onDetails?: () => void;
@@ -52,7 +58,9 @@ function Mask({lines = 2}: {lines?: number}) {
 }
 
 export function ExerciseReading({context, targets = [], reverse, model, scene, language, contentLanguage, translationLanguage,
-  revealed, hint, busy, translationVisible, onTranslation, onAudio, onDetails}: Props) {
+  revealed, hint, busy, translationVisible, translationPending, translationFailed, onRetryTranslation,
+  onTranslation, onAudio, onDetails}: Props) {
+  const additional = useAdditionalCardTranslation();
   const {preferences} = useTrainingInteractions();
   const {scrollRef, scrollState, updateScrollState} = useTrainingReadingScroll();
   const t = (key: string) => platformV2Message(language, key);
@@ -64,6 +72,21 @@ export function ExerciseReading({context, targets = [], reverse, model, scene, l
     targets[0].toLowerCase() !== word.toLowerCase() ? exactCue(context.text, targets[0]) : undefined;
   const showTarget = context && !cue && targets.length > 0;
   const hideTranslation = revealed && !translationVisible;
+  // One request covers the whole entry. Offer a single retry at the first missing field.
+  const failedField = !context && !model.entryTranslation ? "entry"
+    : !definition?.translation ? definition : !context ? example : undefined;
+  const feedback = {
+    visible: translationVisible, pending: translationPending,
+    onRetry: onRetryTranslation, interfaceLanguage: language, language: translationLanguage,
+  };
+  const entryTranslation = <ArticleTranslation {...feedback} translationKey="entry" failed={translationFailed && failedField === "entry"}
+    text={[model.entryTranslation, ...(model.entryTranslationAlternatives ?? [])].filter(Boolean).join(" · ")}/>;
+  const translation = (node: typeof definition) => node && (
+    <ArticleTranslation {...feedback} translationKey={node.contentNodeId} failed={translationFailed && failedField === node}
+      sourceTextFingerprint={node.sourceTextFingerprint} text={node.translation}
+      literalText={node.kind === "idiom" ? node.literalTranslation ?? null : undefined}
+      multiline={node.kind === "definition"}/>
+  );
   const copy = getUiMessages(language);
   const idiom = copy.trainingHistory.exercises.idiom;
   const definitionLabel = t("senseCard.sections.definition");
@@ -91,17 +114,18 @@ export function ExerciseReading({context, targets = [], reverse, model, scene, l
             {onAudio && <TrainingCardIconButton label={t("senseCard.audio.play")} shortcut="audio" pin="answerAudio"
                 disabled={busy} onClick={onAudio}><Volume2 size={19} aria-hidden/></TrainingCardIconButton>}
             {onTranslation && <TrainingCardIconButton label={t("senseCard.translation.request")} shortcut="translation" pin="translation"
-              active={translationVisible} disabled={busy} onClick={onTranslation}><Languages size={19} aria-hidden/></TrainingCardIconButton>}
-            {onDetails && <TrainingCardIconButton label={t("senseCard.wordDetails.open")} shortcut="details" disabled={busy}
-              onClick={onDetails}><MoreHorizontal size={19} aria-hidden/></TrainingCardIconButton>}
+              active={translationVisible} pending={translationVisible && (translationPending || additional?.status === "pending")} disabled={busy} onClick={onTranslation}><Languages size={19} aria-hidden/></TrainingCardIconButton>}
           </div>}
         </header>
-        <div className={s.question} aria-hidden={context ? hideTranslation : undefined}>
-          {showTarget && <p data-testid={revealed ? "entry-translation" : "training-face-recall-target"}
-            dir="auto" lang={translationLanguage}>{targets.join(" · ")}</p>}
-          <p className={showTarget ? s.context : undefined} data-testid={context || reverse ? "reverse-prompt" : undefined} lang={context ? translationLanguage : contentLanguage}
-            dir="auto" data-long={!showTarget && (prompt?.length ?? 0)>90}>{highlighted(prompt ?? "",cue)}</p>
-          {hint && !revealed && <p className={s.hint} lang={contentLanguage}>{hint}</p>}
+        <div className={context ? s.expand : undefined} aria-hidden={context ? hideTranslation : undefined}>
+          <div className={s.question}>
+            {showTarget && <p data-testid={revealed ? "entry-translation" : "training-face-recall-target"}
+              dir="auto" lang={translationLanguage}>{targets.join(" · ")}</p>}
+            <p className={showTarget ? s.context : undefined} data-testid={context || reverse ? "reverse-prompt" : undefined} lang={context ? translationLanguage : contentLanguage}
+              dir="auto" data-long={!showTarget && (prompt?.length ?? 0)>90}>{highlighted(prompt ?? "",cue)}</p>
+            {hint && !revealed && <p className={s.hint} lang={contentLanguage}>{hint}</p>}
+            {!context && revealed && (reverse ? translation(definition) : entryTranslation)}
+          </div>
         </div>
         <div className={s.middle}>
           <div>
@@ -113,9 +137,10 @@ export function ExerciseReading({context, targets = [], reverse, model, scene, l
             {revealed ? <div className={s.answer}>
               {context || reverse ? <h2 lang={contentLanguage}>{model.article && <span>{model.article} </span>}{word}</h2>
                 : <p lang={contentLanguage}>{definition?.text}</p>}
-              {!context && model.entryTranslation && <p className={s.translated} aria-hidden={!translationVisible} lang={translationLanguage}>{model.entryTranslation}</p>}
-              {!context && definition?.translation && <p className={s.translated} aria-hidden={!translationVisible}
-                lang={translationLanguage}>{definition.translation}</p>}
+              {context ? (
+                // The primary translation is already the recall prompt above.
+                <ArticleTranslation translationKey="entry" visible={translationVisible} interfaceLanguage={language}/>
+              ) : reverse ? entryTranslation : translation(definition)}
             </div> : <Mask lines={context ? 2 : 4}/>}
           </div>
           {scene && <div className={s.picture}>{revealed ? <MeaningScene key={scene.src} scene={scene}/> : <div aria-hidden className={s.placeholder}/>}</div>}
@@ -124,14 +149,17 @@ export function ExerciseReading({context, targets = [], reverse, model, scene, l
           {!context && <h3 className={article.fieldHeading}><List size={12} aria-hidden/>{copy.article.example}</h3>}
           {revealed ? <div className={s.answer}>
             <p lang={contentLanguage}>{highlighted(original, context ? exactCue(original,word) : undefined)}</p>
-            {!context && example?.translation && <p lang={translationLanguage} className={s.translated} aria-hidden={!translationVisible}>{example.translation}</p>}
+            {context ? <ArticleTranslation translationKey={context.contentNodeId}
+              sourceTextFingerprint={context.sourceTextFingerprint} visible={translationVisible}
+              interfaceLanguage={language}/> : translation(example)}
           </div> : <Mask lines={3}/>}
         </div>}
         {context && revealed && definition && <div className={s.explanation}>
           <h3 className={article.fieldHeading}><BookOpen size={12} aria-hidden/>{definitionLabel}</h3>
           <p lang={contentLanguage}>{definition.text}</p>
-          {definition.translation && <p className={s.translated} lang={translationLanguage} aria-hidden={!translationVisible}>{definition.translation}</p>}
+          {translation(definition)}
         </div>}
+        {revealed && onDetails && <FullArticleButton language={language} busy={busy} onOpen={onDetails}/>}
       </div>
     </div>
     <TrainingScrollCues scroll={scrollState} label={t("senseCard.scroll.more")} onMore={() => {

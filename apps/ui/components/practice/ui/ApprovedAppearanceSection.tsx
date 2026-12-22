@@ -105,7 +105,7 @@ export function ApprovedAppearanceSection({
             />
           </div>
           {appearance.loadStatus === "loading" && (
-            <DelayedReadNotice><p role="status">{status.loading}</p></DelayedReadNotice>
+            <DelayedReadNotice><p className={layout.srOnly} role="status">{status.loading}</p></DelayedReadNotice>
           )}
           {appearance.loadStatus === "error" && (
             <div role="alert">

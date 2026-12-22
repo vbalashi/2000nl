@@ -1,5 +1,6 @@
 "use client";
 
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { formatUiMessage, getUiMessages } from "@/lib/uiMessages";
@@ -368,7 +369,8 @@ export function SandboxPlanCheckout({ language, freeAction, client, mode = "sand
         </>
       )}
       {rehearsal && <p className={s.notice}>{copy.sandboxEnabled}</p>}
-      <p className={s.notice} role="status">{notice}</p>
+      {!offer && !failed && !paymentStatus ? <ReadPlaceholder label={copy.loading}/> :
+        <p className={s.notice} role="status">{notice}</p>}
       {transaction && paymentStatus === "completed" && onContinueTraining && (
         <button ref={continueTrainingButton} type="button" className={s.primary} onClick={onContinueTraining}>
           {messages.trainingOverview.continue}

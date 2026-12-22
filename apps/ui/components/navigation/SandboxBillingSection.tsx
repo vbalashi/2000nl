@@ -1,5 +1,6 @@
 "use client";
 
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, CreditCard, ReceiptText, Sparkles, XCircle } from "lucide-react";
 import { fetchSandboxCatalog } from "@/lib/billing/fetchSandboxCatalog";
@@ -127,9 +128,10 @@ export function SandboxBillingSection({ language, userId, offerOpen, onExplorePl
   const summary = billing?.summary;
   if (!summary && !allowances) return (
     <section className={styles.billing} aria-label={settings.subscription}>
-      <p className={styles.message} role="status">
-        {!billing ? copy.billingLoading : billing.unavailable ? copy.billingStatusError : settings.subscriptionsUnavailable}
-      </p>
+      {!billing ? <ReadPlaceholder label={copy.billingLoading} multiline/> :
+        <p className={styles.message} role="status">
+          {billing.unavailable ? copy.billingStatusError : settings.subscriptionsUnavailable}
+        </p>}
     </section>
   );
 

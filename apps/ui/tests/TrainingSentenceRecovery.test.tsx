@@ -51,7 +51,8 @@ test("pending sentence does not rejoin or reload itself after initial reconcilia
   render(view()); await settle();
   for (let i = 0; i < 10; i++) { await act(async () => { await vi.advanceTimersByTimeAsync(5); }); await settle(); }
   expect(loadSentenceExerciseContent).toHaveBeenCalledTimes(2);
-  expect(screen.getByText("Translation is being prepared…")).toBeVisible();
+  expect(screen.getByText("Translation is being prepared…")).toHaveClass("sr-only");
+  expect(screen.getByTestId("training-session-state").querySelector("[data-translation-loading]")).not.toBeNull();
   expect(transport.joins).toHaveLength(1);
 });
 
@@ -170,7 +171,8 @@ test("an already-connected topic retained by another reader still reconciles onl
     await settle(); render(view()); await pending();
     for (let i = 0; i < 8; i++) await tick();
     expect(loadSentenceExerciseContent).toHaveBeenCalledTimes(2);
-    expect(screen.getByText("Translation is being prepared…")).toBeVisible();
+    expect(screen.getByText("Translation is being prepared…")).toHaveClass("sr-only");
+    expect(screen.getByTestId("training-session-state").querySelector("[data-translation-loading]")).not.toBeNull();
     expect(transport.joins).toHaveLength(1);
   } finally { cleanup(); stop(); }
 });

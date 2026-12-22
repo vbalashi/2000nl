@@ -1,5 +1,6 @@
 "use client";
 
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, LibraryBig, Play, RotateCw, X } from "lucide-react";
 import { formatPluralMessage } from "@/lib/i18n/catalog";
@@ -37,7 +38,7 @@ export function WordGlimpse({ goal, onOpen, onRetry }: WordGlimpseProps) {
       </svg>
       <span className={s.label}>
         <strong>{copy.title}</strong>
-        <span>{goal ? copy.goalLabel(goal.label) : onRetry ? copy.retry : copy.loadingMap}</span>
+        <span>{goal ? copy.goalLabel(goal.label) : onRetry ? copy.retry : <ReadPlaceholder label={copy.loadingMap} inline/>}</span>
       </span>
       {goal && <>
         <span className={s.gauge}><strong>{copy.known} {copy.count(goal.known, goal.total)}</strong><Track known={goal.known} total={goal.total} /></span>

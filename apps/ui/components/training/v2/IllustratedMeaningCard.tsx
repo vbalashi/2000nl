@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { BookOpen, ChevronRight, Lightbulb } from "lucide-react";
+import { Lightbulb } from "lucide-react";
 import article from "@/components/practice/article/articleContent.module.css";
 import { ArticleContentNode, ArticleMeaningDetails } from "@/components/practice/article/ArticleContent";
 import { ProductionArticleReading } from "@/components/practice/article/ProductionArticleReading";
@@ -20,7 +20,7 @@ import { SenseCardScrollFade } from "../SenseCardChrome";
 import { MeaningCardHeader } from "./MeaningCardHeader";
 import scroll from "./meaningCardScroll.module.css";
 import { FittingExamples } from "./FittingExamples";
-import { useTrainingShortcut } from "../TrainingShortcutContext";
+import { FullArticleButton } from "./FullArticleButton";
 import { MeaningScene } from "./MeaningScene";
 import styles from "./illustration.module.css";
 
@@ -57,7 +57,6 @@ export function IllustratedMeaningCard({
   const [translated, setTranslated] = useDefinitionLanguage();
   const { scrollRef, scrollState, updateScrollState } = useTrainingReadingScroll();
   const articleButton = React.useRef<HTMLButtonElement>(null);
-  const detailsShortcut = useTrainingShortcut("details");
   const { preferences } = useTrainingInteractions();
   const continuation = React.useRef(false);
   React.useEffect(() => {
@@ -166,9 +165,7 @@ export function IllustratedMeaningCard({
             onFollowRelation={onFollowLexicalRelation}/>
         </>}
         {showFullArticle && onOpenDetails && (
-          <button data-onboarding="details" data-details-article ref={articleButton} type="button" className={styles.fullArticle} aria-keyshortcuts={!busy ? detailsShortcut.aria : undefined} disabled={busy} onClick={event => { event.currentTarget.focus({preventScroll: true}); onOpenDetails(); }}>
-            <BookOpen size={18} aria-hidden/>{t("features.dictionaryMorphology.fullArticle")}{detailsShortcut.badge}<ChevronRight size={16} aria-hidden/>
-          </button>
+          <FullArticleButton buttonRef={articleButton} language={interfaceLanguage} busy={busy} onOpen={onOpenDetails}/>
         )}
       </ProductionArticleReading>
     </div>

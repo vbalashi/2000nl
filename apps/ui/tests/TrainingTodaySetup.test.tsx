@@ -454,7 +454,8 @@ test("changing builder language waits for its catalog and launches only English 
   expect(screen.queryByText("Selected material is unavailable. Choose another before starting.")).toBeNull();
   expect(screen.getByRole("button", { name: "Start training" })).toBeDisabled();
   const loading = await screen.findByRole("status");
-  expect(loading).toHaveTextContent(/loading/i);
+  expect(loading).toHaveAccessibleName(/loading/i);
+  expect(loading).toHaveTextContent("");
   expect(screen.getAllByRole("status")).toHaveLength(1);
   expect(screen.getByRole("button", { name: "Save training" })).toBeDisabled();
   expect(onStart).not.toHaveBeenCalled();

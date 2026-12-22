@@ -1,10 +1,8 @@
 "use client";
-import { observeManualTranslation } from "@/lib/diagnostics/manualTranslation";
 import { useTrainingAudioPlayback } from "../useTrainingAudioPlayback";
 import {useEntryNoteMaterial} from "../useEntryNoteMaterial";
 import { readCurrentTrainingCard, type CurrentTrainingCardContext } from "@/lib/platform/trainingCurrentCardClient";
 import { resolveIdiomExerciseContent } from "@/lib/training/idiomExerciseContent";
-import { translationPendingCopy } from "@/lib/training/translationPendingCopy";
 import React from "react";
 import { useTrainingAnswerTranslationPreparation } from "@/components/training/v2/TrainingAnswerTranslation";
 import { getUiMessages } from "@/lib/uiMessages";
@@ -17,7 +15,6 @@ import type { IdiomExerciseContent } from "@/lib/training/idiomExerciseContent";
 import { buildIdiomCardPresentation } from "@/lib/training/idiomCardPresentation";
 import { loadIdiomExerciseContent } from "@/lib/training/idiomExerciseLoader";
 import {
-  requestPlatformV2Translation,
   resolvePlatformV2Audio,
 } from "@/lib/platform/platformV2TrainingMediaClient";
 import { TrainingCardSecondaryActions, trainingCardReportAction } from "../v2/TrainingCardTemplates";
@@ -65,23 +62,14 @@ export function TrainingIdiomCard({
   }) => void;
 }) {
   const [content, setContent] = React.useState(initialContent);
-  const [actionBusy, setActionBusy] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
-  const [translationPending, setTranslationPending] = React.useState(false);
-  const pending = React.useRef<object | null>(null);
-  const scope = React.useRef(0);
+  const [translationRequested, setTranslationRequested] = React.useState(false);
   React.useEffect(() => {
-    scope.current += 1;
     setContent(initialContent);
-    setTranslationPending(false);
-    setActionBusy(false);
+    setTranslationRequested(false);
     setFailed(false);
-    pending.current = null;
-    return () => {
-      scope.current += 1;
-    };
   }, [initialContent, translationTargetLanguageCode]);
-  const noteMaterial=useEntryNoteMaterial({userId,entryId:content.entry.entryId,scope:JSON.stringify([candidate.targetId,currentCard?.sessionId,currentCard?.permitId]),active:presentationActive&&content.entry.noteMaterial!==undefined,busy:busy||actionBusy});
+  const noteMaterial=useEntryNoteMaterial({userId,entryId:content.entry.entryId,scope:JSON.stringify([candidate.targetId,currentCard?.sessionId,currentCard?.permitId]),active:presentationActive&&content.entry.noteMaterial!==undefined,busy});
   const presentation = React.useMemo(
     () =>
       buildIdiomCardPresentation({
@@ -103,52 +91,34 @@ export function TrainingIdiomCard({
     currentCard,
     targetLanguageCode: translationTargetLanguageCode,
     // A standalone expression is already a complete exercise in the study language.
-    paused: busy || actionBusy || Boolean(content.standalone && !translationPending),
+    paused: busy || Boolean(content.standalone && !translationRequested),
     refresh: async signal => {
       if(currentCard){
         const payload=await readCurrentTrainingCard(userId,{...currentCard,entryId:candidate.entryId,cardTypeId:"word-to-definition",contentLanguageCode,translationTargetLanguageCode},signal);
         if(signal.aborted)return null;
         const next=resolveIdiomExerciseContent(candidate,payload.groups[0]);
         if(!next)throw new Error("translation_content_unavailable");
-        setContent(next);setTranslationPending(false);return next.entry;
+        setContent(next);return next.entry;
       }
       const loaded = await loadIdiomExerciseContent({ candidate, contentLanguageCode, translationTargetLanguageCode, signal });
       if (signal.aborted) return null;
       if (loaded.state !== "ready") throw new Error("translation_content_unavailable");
       setContent(loaded.content);
-      setTranslationPending(false);
       return loaded.content.entry;
     },
-    onStatus: status => { setTranslationPending(status === "pending"); if (status === "failed") setFailed(true); },
   });
-  async function run<T>(
-    operation: () => Promise<T>,
-    accept: (value: T) => void,
-  ): Promise<void> {
-    if (pending.current || busy) throw new Error("card_action_busy");
-    const token = {};
-    pending.current = token;
-    const generation = scope.current;
-    setActionBusy(true);
-    setFailed(false);
-    try {
-      const value = await operation();
-      if (generation !== scope.current)
-        throw new Error("card_action_superseded");
-      accept(value);
-    } catch (error) {
-      if (generation === scope.current) setFailed(true);
-      throw error;
-    } finally {
-      if (pending.current === token) pending.current = null;
-      if (generation === scope.current) setActionBusy(false);
+  // Keep the same scoped reader, cancellation, polling and retry path as word cards.
+  const requestTranslation = () => {
+    if (translationPreparing.status === "failed" || (content.standalone && !translationRequested)) {
+      setTranslationRequested(true);
+      translationPreparing.retry();
     }
-  }
+  };
 
   const playAudio = useTrainingAudioPlayback({
     identity: JSON.stringify([userId, candidate.targetKey, currentCard?.sessionId, currentCard?.permitId, translationTargetLanguageCode]),
     active: presentationActive,
-    enabled: Boolean(content.group.header.audio && onPlayResolvedAudio) && !busy && !actionBusy,
+    enabled: Boolean(content.group.header.audio && onPlayResolvedAudio) && !busy,
     onStart: () => setFailed(false),
     resolve: signal => resolvePlatformV2Audio({
       cacheOwnerId: userId, capability: content.group.header.audio!,
@@ -170,7 +140,7 @@ export function TrainingIdiomCard({
         interfaceLanguage={interfaceLanguage}
         revealed={revealed}
         onReveal={onReveal}
-        busy={busy || actionBusy}
+        busy={busy}
         mediaIdentity={JSON.stringify([currentCard?.sessionId, candidate.targetKey])}
         mediaReady={mediaReady}
         onGrade={onGrade}
@@ -185,28 +155,8 @@ export function TrainingIdiomCard({
                 onOpenDetails({ group: content.group, entry: content.entry, ...(currentCard ? { currentCard } : {}) })
             : undefined
         }
-        onRequestTranslation={
-          translation?.actionId === "request-translation"
-            ? () =>
-                run(async () => {
-                  if (translationPreparing.current) return { pending: true, content: null };
-                  setTranslationPending(false);
-                  const status = await observeManualTranslation(() => requestPlatformV2Translation(translation, { force: true }));
-                  if (status === "pending") {
-                    return { pending: true, content: null };
-                  }
-                  if (status === "failed") throw new Error("translation_failed");
-                  const loaded = await loadIdiomExerciseContent({
-                    candidate,
-                    contentLanguageCode,
-                    translationTargetLanguageCode,
-                  });
-                  if (loaded.state !== "ready")
-                    throw new Error("translation_content_unavailable");
-                  return { pending: false, content: loaded.content };
-                }, (loaded) => { setTranslationPending(loaded.pending); if (loaded.content) setContent(loaded.content); })
-            : undefined
-        }
+        translationState={translationPreparing.status}
+        onRequestTranslation={translation ? requestTranslation : undefined}
         notice={
           failed ? (
             <p
@@ -215,11 +165,11 @@ export function TrainingIdiomCard({
             >
               {getUiMessages(interfaceLanguage).trainingSession.exclusion.failed}
             </p>
-          ) : translationPending ? <p role="status" className="shrink-0 text-sm">{translationPendingCopy[interfaceLanguage]}</p> : null
+          ) : null
         }
         secondaryActions={
           <TrainingCardSecondaryActions reportAction={trainingCardReportAction({
-            group: content.group, entry: content.entry, interfaceLanguage, disabled: busy || actionBusy,
+            group: content.group, entry: content.entry, interfaceLanguage, disabled: busy,
             target: {
               kind: "content-node", entryId: content.entry.entryId, nodeKind: content.standalone ? "definition" : "idiom",
               contentNodeId: content.expression.contentNodeId,
@@ -229,7 +179,7 @@ export function TrainingIdiomCard({
             {onExclude ? (
               <TrainingExcludeAction
                 language={interfaceLanguage}
-                disabled={busy || actionBusy}
+                disabled={busy}
                 onClick={onExclude}
                 onChooseKnown={onExclude}
               />

@@ -1,4 +1,5 @@
 "use client";
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import {ExerciseKnownChoices} from "./ExerciseKnownChoices";
 import { completeMeaningExclusionResume } from "../training/v2/trainingExclusionUndoStore";
@@ -124,7 +125,7 @@ export function MeaningLearningProgress({
         </button>
       </SheetDragRegion>
       <div className={s.body} tabIndex={0}>
-        {!progress && !failed && <DelayedReadNotice><p role="status">{t.loading}</p></DelayedReadNotice>}
+        {!progress && !failed && <DelayedReadNotice><ReadPlaceholder label={t.loading} multiline/></DelayedReadNotice>}
         {failed && (
           <p role="alert">
             {t.failed}{" "}

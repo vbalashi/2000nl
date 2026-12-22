@@ -1,5 +1,6 @@
 "use client";
 
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import React, { useEffect, useId, useState } from "react";
 import { X } from "lucide-react";
 import { languageDisplayName } from "@/lib/languages/languageDisplayName";
@@ -58,7 +59,7 @@ function LearningLanguagesHelpDialog({ language, onClose }: {
       </header>
       <p>{copy.body}</p>
       <h3>{copy.starters}</h3>
-      {codes === undefined && <p role="status">{messages.materialPreferences.loading}</p>}
+      {codes === undefined && <ReadPlaceholder label={messages.materialPreferences.loading} multiline/>}
       {codes === null && <div>
         <p role="alert">{messages.materialPreferences.loadError}</p>
         <ActionButton onClick={() => { setCodes(undefined); setAttempt(value => value + 1); }}>

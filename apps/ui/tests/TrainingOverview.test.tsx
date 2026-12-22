@@ -23,7 +23,7 @@ test('saved training names load by click and keyboard without editing or launchi
 });
 test('an unfinished session overrides the main routine and resumes its identity',()=>{const c=setup({status:'ready',trainings:items,mainId:'a',resume:{sessionId:'session-b',trainingId:'b',completed:3,total:10}});fireEvent.click(screen.getByRole('button',{name:'Continue training'}));expect(c.onResume).toHaveBeenCalledWith('session-b');expect(c.onLaunch).not.toHaveBeenCalled();expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow','3');});
 test('unknown activity is omitted rather than presented as zero',()=>{setup({status:'ready',trainings:items,mainId:'b'});expect(screen.queryByText('done today')).toBeNull();expect(screen.queryByText('meanings')).toBeNull();expect(screen.queryByText(/0 cards|Still new/)).toBeNull();});
-test('loading, failure and empty are distinct actionable states',async()=>{setup({status:'loading'});expect(screen.queryByRole('status')).toBeNull();expect(await screen.findByRole('status')).toHaveTextContent('Loading');expect(screen.queryByRole('button')).toBeNull();cleanup();let c=setup({status:'error',message:'Could not load training.'});fireEvent.click(screen.getByRole('button',{name:'Try again'}));expect(c.onRetry).toHaveBeenCalled();cleanup();c=setup({status:'ready',trainings:[],mainId:null});fireEvent.click(screen.getAllByRole('button',{name:'Create training'})[0]);expect(c.onCreate).toHaveBeenCalled();});
+test('loading, failure and empty are distinct actionable states',async()=>{setup({status:'loading'});expect(screen.queryByRole('status')).toBeNull();expect(await screen.findByRole('status')).toHaveAccessibleName(/Loading/);expect(screen.getByRole('status')).toHaveTextContent(/^$/);expect(screen.queryByRole('button')).toBeNull();cleanup();let c=setup({status:'error',message:'Could not load training.'});fireEvent.click(screen.getByRole('button',{name:'Try again'}));expect(c.onRetry).toHaveBeenCalled();cleanup();c=setup({status:'ready',trainings:[],mainId:null});fireEvent.click(screen.getAllByRole('button',{name:'Create training'})[0]);expect(c.onCreate).toHaveBeenCalled();});
 test('unavailable training cannot start and explains why',()=>{setup({status:'ready',mainId:'a',trainings:[{...items[0],canLaunch:false,unavailableReason:'Source unavailable.'}]});expect(screen.getByRole('button',{name:'Start training'})).toBeDisabled();expect(screen.getByRole('status')).toHaveTextContent('Source unavailable.');});
 test('a deleted main identity does not hide other saved training',()=>{setup({status:'ready',mainId:'deleted',trainings:[items[1]]});expect(screen.getByRole('button',{name:'Load Idioms'})).toBeEnabled();});
 
@@ -103,7 +103,8 @@ test("the activity slot survives a delayed read, retry and loaded result",()=>{
  const state={status:'ready' as const,trainings:[{...items[0],cardFilter:'both' as const}],mainId:'a'};
  const pending={trainingId:'a',status:'loading' as const,dueToday:null,totalReviews:null,stillNew:null};
  const view=render(<TrainingOverview {...props} state={{...state,availability:pending}}/>);
- const slot=screen.getByText('Calculating…');
+ const slot=screen.getByRole('status',{name:'Calculating…'}).parentElement!;
+ expect(screen.queryByText('Calculating…')).toBeNull();
  expect(slot).toHaveAttribute('aria-busy','true');
  expect(screen.queryByText('0')).toBeNull();
  expect(screen.getByRole('button',{name:'Picks'})).toBeVisible();

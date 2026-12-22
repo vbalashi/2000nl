@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import { createContext, useContext, useLayoutEffect, useState } from "react";
 import { Bookmark } from "lucide-react";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
@@ -23,7 +24,7 @@ export const PickSavingContext = createContext<PickSaving | null>(null);
 export function SavePick({ collection, locale }: { collection: CollectionPreview; locale: InterfaceLanguage }) {
   const saving = useContext(PickSavingContext);
   const [status, setStatus] = useState<"idle" | "saving" | "resolved" | "error">("idle");
-  const { materialPreferences, accountTrainingSetups } = getUiMessages(locale);
+  const { accountTrainingSetups } = getUiMessages(locale);
   const draft = saving?.draftFor(collection);
   // A deliberately renamed or resized Pick is already saved. A narrower
   // Library search inside that same collection is a separate training.
@@ -58,7 +59,7 @@ export function SavePick({ collection, locale }: { collection: CollectionPreview
         setStatus(result === "saved" || result === "conflict" ? "resolved" : "error");
       }}>
       <Bookmark size={15} aria-hidden />
-      <span aria-live="polite">{status === "saving" ? materialPreferences.saving : catalogCopy(locale).saveTraining}</span>
+      <span aria-live="polite"><PendingLabel pending={status === "saving"}>{catalogCopy(locale).saveTraining}</PendingLabel></span>
     </ActionButton>
     {status === "error" && !saved && <p role="alert">{accountTrainingSetups.saveFailed}</p>}
   </>;

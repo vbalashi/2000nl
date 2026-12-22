@@ -1,4 +1,5 @@
 
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { useCollectionPreviews } from "@/lib/collectionPreview";
 import { getUiMessages } from "@/lib/uiMessages";
 import {useLanguageSourceKeys} from "@/lib/collections/useLanguageSourceKeys";
@@ -164,7 +165,7 @@ export function TrainingSourcePicker({
   const editorialLabel = hasEditorial ? getUiMessages(locale).builderScope.collection : undefined;
   const loadingMessage = localizedField("sourcePicker", "loading")[locale];
   const summary = retained?.summary ?? (materialLoading
-    ? expanded ? null : <DelayedReadNotice>{loadingMessage}</DelayedReadNotice>
+    ? expanded ? null : <ReadPlaceholder inline label={loadingMessage}/>
     : sourceSummary);
   const ownLabelError = showOwnLabels && ownLabels.error;
   const sharedLabelError = showSharedLabels && sharedLabels.status === "error";
@@ -261,7 +262,7 @@ export function TrainingSourcePicker({
       <div className={s.source_window}>
       {edges.top&&<button type="button" className={`${s.edge} ${s.edgeTop}`} aria-label={scrollLabel[0]} onClick={()=>listRef.current?.scrollBy({top:-180,behavior:"smooth"})}><ChevronUp size={14}/></button>}
       <div ref={listRef} className={s.source_list} aria-busy={loading} style={loading && settledListHeight.current ? {minHeight: settledListHeight.current} : undefined} onScroll={updateEdges}>
-        {loading && expanded && !retained?.rows.length && <DelayedReadNotice><p role="status">{loadingMessage}</p></DelayedReadNotice>}
+        {loading && expanded && !retained?.rows.length && <ReadPlaceholder multiline label={loadingMessage}/>}
         {!loading&&showCollections&&remote.active&&remote.status==='error'&&<button type="button" onClick={()=>void remote.retry()}>{localizedField("sourcePicker", "retry")[locale]}</button>}
         {!loading && scoped && eligibility.keys === null && <button type="button" onClick={eligibility.retry}>{labelCopy.retry}</button>}
         {!loading&&ownLabelError&&<button type="button" onClick={()=>void ownLabels.refresh()}>{labelCopy.retry}</button>}
@@ -311,7 +312,7 @@ export function TrainingSourcePicker({
         {!loading&&showCollections&&remote.active&&remote.page.nextCursor&&<button type="button" disabled={remote.more} onClick={()=>void remote.loadMore()}>{localizedField("sourcePicker", "more")[locale]}</button>}
         {!loading && (!scoped || eligibility.keys) && !visible.length && !labelLoading && !ownLabelError && !sharedLabelError && !(showCollections&&remote.active&&(remote.status==='loading'||remote.status==='error'||remote.page.nextCursor)) && <p className={s.empty}>{labels[4]}</p>}
       </div>
-      {retained && retained.rows.length > 0 && <DelayedReadNotice><p role="status" className={s.loadingNotice}>{loadingMessage}</p></DelayedReadNotice>}
+      {retained && retained.rows.length > 0 && <DelayedReadNotice><ReadPlaceholder inline className={s.loadingNotice} label={loadingMessage}/></DelayedReadNotice>}
       {edges.bottom&&<button type="button" className={`${s.edge} ${s.edgeBottom}`} aria-label={scrollLabel[1]} onClick={()=>listRef.current?.scrollBy({top:180,behavior:"smooth"})}><ChevronDown size={14}/></button>}
       </div>
     </div>

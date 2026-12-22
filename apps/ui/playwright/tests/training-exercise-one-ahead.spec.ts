@@ -245,7 +245,7 @@ for (const [family, scenario] of [
             await expect.poll(() => outcomes).toEqual(["duplicate"]);
           } else if (pendingTranslation) {
             releaseFirst();
-            await expect(page.getByText("Translation is being prepared…", { exact: true })).toBeVisible();
+            await expect(page.getByRole("region", {name:"Translation is being prepared…"}).locator("[data-translation-loading]")).toBeVisible();
             expect(promoted).toBe(0);
             expect(outcomes).toEqual(["accepted"]);
           } else {

@@ -1,4 +1,5 @@
 "use client";
+import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import React, { useState } from "react";
 import { contextProgress } from "@/lib/training/availability/contextProgress";
 import { useTrainingAvailability } from "@/lib/training/availability/useTrainingAvailability";
@@ -86,7 +87,7 @@ function Result({owner, sessionId, language, draft, name, coverage}: SourceProps
                 <span>{badge}</span>
                 <span aria-hidden="true">+{new Intl.NumberFormat(locale).format(gain)}</span>
               </bdi>}</>
-          : coverage.status === "loading" ? catalog.features.trainingSetup.calculating
+          : coverage.status === "loading" ? <ReadPlaceholder label={catalog.features.trainingSetup.calculating} inline/>
           : coverage.status === "error" ? <button type="button" onClick={coverage.retry} aria-label={refreshFailed + " " + retry}>{retry}</button>
           : refreshFailed}
       </div>

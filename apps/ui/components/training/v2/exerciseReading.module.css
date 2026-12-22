@@ -5,16 +5,15 @@
   padding-top: var(--reading-padding);
   font: 400 var(--practice-text-title-sm)/1.32 var(--practice-font-reading);
 }
-.reading :is(p,h2) {margin:0}
-.reading p:is(:lang(ru),:lang(uk)) {font-family:var(--practice-font-definition-ru)}
+.reading :is(p,h2):where(:not([data-content-translation])) {margin:0}
+.reading p:not([data-content-translation]):is(:lang(ru),:lang(uk)) {font-family:var(--practice-font-definition-ru)}
 .toolbar,.tools {display:flex;align-items:center;gap:6px}
 .toolbar {justify-content:space-between;min-height:36px}
 .reading :is(h3,.label) {font-family:var(--practice-font-ui);line-height:1.35}
-/* Keep room for the audio, translation and details buttons before reveal. */
+/* Reserve room for answer controls on both sides. */
 .toolbar .label {max-width:calc(100% - 120px);overflow-wrap:anywhere;margin:0}
 .question {padding-block:var(--space);font:500 var(--practice-text-number)/1.18 var(--practice-font-reading);letter-spacing:-.02em}
 .reading[data-exercise=translation] {--space:clamp(16px, 3dvh, 24px)}
-.reading[data-exercise=translation] .question {padding-top:8px}
 @container (min-width:600px) {
   .reading {--sentence-size:calc(var(--practice-text-title-sm) * 1.15);--sentence-tracking:-.015em}
   .reading[data-exercise=idiom] {--space:32px}
@@ -23,14 +22,21 @@
 .question [data-long=true] {font-size:var(--practice-text-title);line-height:1.28}
 .reading .context {margin-top:12px;font:400 var(--sentence-size)/1.28 var(--practice-font-reading);letter-spacing:normal;color:var(--practice-text-secondary)}
 .reading .context,.reading[data-exercise=translation] .example {text-wrap:balance}
-.reading[data-exercise=translation] :is(.context,.example p):is(:lang(en),:lang(nl)) {letter-spacing:var(--sentence-tracking,normal)}
+.reading[data-exercise=translation] :is(.context,.example p:not([data-content-translation])):is(:lang(en),:lang(nl)) {letter-spacing:var(--sentence-tracking,normal)}
 .reading .hint {margin-top:14px;color:var(--practice-text-secondary);font-size:var(--practice-text-lead);letter-spacing:normal}
-.reading p.translated {margin-top:var(--practice-space-article-pair,6px);font:400 var(--practice-reading-small)/1.4 var(--practice-font-ui);color:var(--practice-text-muted)}
+.reading :is([data-content-translation], [data-translation-language]) {
+  letter-spacing:normal;
+  font:400 var(--practice-reading-small)/1.4 var(--practice-font-ui);
+}
 .reading mark {background:transparent;color:var(--practice-accent);font-weight:550}
 .question mark {text-decoration:underline;text-underline-offset:.12em;text-decoration-thickness:.05em}
-.reading :is(.question,.translated)[aria-hidden=true] {display:none}
+.expand {display:grid;grid-template-rows:1fr}
+.expand > div {min-height:0;overflow:hidden}
+.expand[aria-hidden=true] {grid-template-rows:0fr;opacity:0;visibility:hidden}
+.reading[data-exercise=translation] .expand > .question {padding:0}
+.reading[data-exercise=translation] .question > :first-child {margin-top:8px}
+.reading[data-exercise=translation] .middle {padding-top:var(--space)}
 .reading[data-exercise=translation] .example {font-size:var(--sentence-size);line-height:1.28}
-.question[aria-hidden=true] + .middle {padding-top:var(--space)}
 .middle {display:grid;align-items:center;gap:16px;padding-bottom:var(--space)}
 .middle:has(.picture) {grid-template-columns:minmax(0,1fr) min(42%, 22dvh, 180px)}
 .pos {margin-bottom:10px}
@@ -49,6 +55,12 @@
 .mask i:last-child {width:58%}
 .placeholder {aspect-ratio:1}
 @media (prefers-reduced-motion:no-preference) {
+ .reading[data-motion] .expand {
+   transition:grid-template-rows 260ms ease,opacity 200ms ease,visibility 260ms;
+ }
+ @starting-style {
+   .reading[data-motion] [aria-hidden=false]:has(> div > [data-translation-language]) {grid-template-rows:0fr;opacity:0}
+ }
  .reading[data-motion] .picture figure {transition:opacity 280ms ease-out}
  .reading[data-motion] .answer {animation:show 310ms ease-out}
  @keyframes show {from {opacity:0;filter:blur(4px)}}
