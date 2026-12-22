@@ -95,6 +95,8 @@ export function CollectionCover({ language, item, availability, empty, resume, o
       <div className={styles.details}>
         <h2 title={item.name} lang={item.name === item.materialTitle ? item.languageCode : undefined}>{item.name}</h2>
         <div className={styles.progress} aria-live="polite" aria-busy={progressPending}>
+          {!item.collection && !item.editorial && item.languageCode && item.language !== item.name &&
+            !progress && !progressPending && <span>{item.language}{item.coverage?.status === "error" && " · "}</span>}
           {item.coverage?.status === "error"
             ? <button type="button" onClick={item.coverage.retry} title={features.wordProgress.map.refreshFailed}
                 aria-label={features.wordProgress.map.refreshFailed + " " + ui.trainingOverview.retry}>{ui.trainingOverview.retry}</button>
