@@ -75,6 +75,8 @@ export type PlatformContentNodeV2 = {
   kind: PlatformContentNodeKindV2;
   order: number;
   text: string;
+  /** Reviewed prompt for the reverse training face only. The original text stays intact. */
+  definitionRecallText?: string;
   /** Original personal note fields sharing this single translation binding. */
   noteParagraphs?: string[];
   sourceTextFingerprint: string;
