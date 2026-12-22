@@ -3,6 +3,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Play, RotateCw, X } from "lucide-react";
 import Image from "next/image";
+import { CollectionOutline } from "@/components/library/catalog/CollectionOutline";
 import { SettingsHelp } from "@/components/practice/settings/SettingsHelp";
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
 import { SegmentedControl } from "@/components/practice/ui/SegmentedControl";
@@ -74,7 +75,7 @@ function MeaningSources({ topics, collections = [] }: WordEntry) {
       {topics.length > 0 && <div>
         <span>{topics.length === 1 ? copy.inSelection : copy.inSelections}</span>
         <ul>{topics.map(topic => <li key={topic.id}>
-          <TopicThumbnail src={topic.thumbnail} /><bdi>{topic.title}</bdi>
+          <TopicOutline slug={topic.slug} /><bdi>{topic.title}</bdi>
         </li>)}</ul>
       </div>}
       {collections.length > 0 && <div>
@@ -193,6 +194,10 @@ function EntryList({ entries, onOpen, language }: { language: string; entries: W
   </>;
 }
 
+function TopicOutline({ slug }: { slug?: string }) {
+  return <span className={s.outline}><CollectionOutline slug={slug} /></span>;
+}
+
 function TopicThumbnail({ src }: { src?: string }) {
   const [failedSrc, setFailedSrc] = useState<string>();
   if (!src || src === failedSrc) return null;
@@ -207,12 +212,12 @@ function KnownCount({ copy, known, total }: { copy: Copy; known: number; total: 
   </>;
 }
 
-function TopicRow({ copy, topic, onOpen, showKind, deferArt }: { copy: Copy;
-  topic: WordTopic; onOpen: () => void; showKind: boolean; deferArt: boolean;
+function TopicRow({ copy, topic, onOpen, showKind }: { copy: Copy;
+  topic: WordTopic; onOpen: () => void; showKind: boolean;
 }) {
   return (
     <button type="button" className={s.row} data-topic={topic.id} onClick={onOpen}>
-      {!topic.personal && (deferArt ? <span className={s.thumb} aria-hidden /> : <TopicThumbnail src={topic.thumbnail} />)}
+      {!topic.personal && <TopicOutline slug={topic.slug} />}
       <span className={s.topic}>
         <span>{topic.title}</span>
         {topic.personal && showKind && <small>{copy.personal}</small>}
@@ -304,10 +309,6 @@ export function WordMap(props: WordMapProps) {
   }, [id, scope]);
   const shown = id ?? (!props.loading && leaving?.scope === scope ? leaving.id : undefined);
   const visibleEntry = shown && points.some(p => p.id === shown) ? shown : undefined;
-  // A deep link should not first fetch a screenful of artwork behind the modal.
-  // Once the list has been seen, keep its existing images mounted on star clicks.
-  const [deferArt, setDeferArt] = useState(Boolean(visibleEntry));
-  useEffect(() => { if (!visibleEntry) setDeferArt(false); }, [visibleEntry]);
   const lastEntry = useRef(shown);
   useEffect(() => {
     if (lastEntry.current && !shown && document.activeElement === document.body) {
@@ -343,7 +344,7 @@ export function WordMap(props: WordMapProps) {
     }
   }
   function renderTopic(item: WordTopic) {
-    return <TopicRow copy={copy} key={item.id} topic={item} showKind={!personal && !grouped} deferArt={deferArt}
+    return <TopicRow copy={copy} key={item.id} topic={item} showKind={!personal && !grouped}
       onOpen={() => { rememberPosition(); onTopic(item.id); }} />;
   }
   function changeGrouping(value: boolean) {

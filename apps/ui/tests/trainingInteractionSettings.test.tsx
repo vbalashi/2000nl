@@ -96,3 +96,14 @@ test('retired question setting has no toggle or preview',()=>{
  expect(screen.queryByTestId('training-question-reminder')).toBeNull();
  expect(save).not.toHaveBeenCalled();
 });
+
+test("session length uses ten by default and offers both shorter and longer rounds", () => {
+ render(<TrainingInteractionSettings language="en"/>);
+ expect(screen.getByRole("button",{name:"10"})).toHaveAttribute("aria-pressed","true");
+ fireEvent.click(screen.getByRole("button",{name:"10"}));
+ expect(save).not.toHaveBeenCalled();
+ for (const size of [5,15]) {
+  fireEvent.click(screen.getByRole("button",{name:String(size)}));
+  expect(save).toHaveBeenLastCalledWith({...defaultTrainingInteractions,defaultSessionSize:size});
+ }
+});

@@ -2,14 +2,14 @@
 import { localizedSection, formatMessage } from "@/lib/i18n/catalog";
 
 import React from "react";
-import { TrainingCompletion } from "./TrainingCompletion";
+import { TrainingCompletion, type TrainingCompletionActions } from "./TrainingCompletion";
 import { getUiMessages } from "@/lib/uiMessages";
 import { TrainingSessionState } from "./TrainingSessionState";
 import type { TrainingSessionSize } from "@/lib/types";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
 
-type Props = {
+type Props = Pick<TrainingCompletionActions, "returnLabel" | "restartStatus"> & {
   wordProgressEnabled?: boolean;
   wordResult?: React.ReactNode;
   interfaceLanguage: OnboardingLanguage;
@@ -25,7 +25,7 @@ type Props = {
 };
 
 export function TrainingUsableCandidatesExhausted({
-  interfaceLanguage, ownerId, sessionId, wordProgressEnabled, wordResult,
+  interfaceLanguage, ownerId, sessionId, wordProgressEnabled, wordResult, returnLabel, restartStatus,
   onExit,
   completedCount = 0,
   plannedTotal = 0, sessionSize,
@@ -37,7 +37,7 @@ export function TrainingUsableCandidatesExhausted({
   const copy = localizedSection("trainingExhausted")[interfaceLanguage];
   // Marking the reverse direction as known may exhaust a short plan early.
   // The outcome must not depend on the asynchronous progress request.
-  if (completed || (wordProgressEnabled && completedCount > 0)) return <div className="h-full min-h-0" data-testid="training-usable-candidates-exhausted" data-training-v2-state={completed ? "completed" : "exhausted"}><TrainingCompletion wordResult={wordResult} sessionSize={sessionSize} ownerId={ownerId} sessionId={sessionId} interfaceLanguage={interfaceLanguage} completedCount={completedCount} onExit={onExit} onRestart={completed ? onRestart : undefined} onEdit={onEdit} pending={pending} startFailed={startFailed} /></div>;
+  if (completed || (wordProgressEnabled && completedCount > 0)) return <div className="h-full min-h-0" data-testid="training-usable-candidates-exhausted" data-training-v2-state={completed ? "completed" : "exhausted"}><TrainingCompletion wordResult={wordResult} returnLabel={returnLabel} restartStatus={restartStatus} sessionSize={sessionSize} ownerId={ownerId} sessionId={sessionId} interfaceLanguage={interfaceLanguage} completedCount={completedCount} onExit={onExit} onRestart={completed ? onRestart : undefined} onEdit={onEdit} pending={pending} startFailed={startFailed} /></div>;
   return (
     <div className="h-full min-h-0" data-testid="training-usable-candidates-exhausted" data-training-renderer="v2" data-training-v2-state={completed ? "completed" : "exhausted"}>
       <TrainingSessionState

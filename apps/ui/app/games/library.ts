@@ -58,7 +58,17 @@ export async function loadGameLibrary(
     }
     if (!response.ok) throw new Error("Game Library unavailable");
     const rows: GameLibrary["words"] = await response.json();
-    return { words: rows.map(row => ({ ...row, collectionEntries: {} })), collections: [] };
+    // The picker index authorizes articles with all readable senses. A Library
+    // filter may have selected just one of them. Never broaden it on re-read.
+    const selected = new Set(source?.kind === "selection" ? source.articleIds : []);
+    const allowed = new Set(source?.kind === "selection" ? source.entryIds : []);
+    return { words: rows.map(row => {
+      if (!selected.has(row.id)) return { ...row, collectionEntries: {} };
+      const entryIds = row.entryIds.filter(id => allowed.has(id));
+      return { ...row, collectionEntries: {}, entryIds,
+        // The index preview belongs to the first sense of the full article.
+        translation: entryIds[0] === row.entryIds[0] ? row.translation : undefined };
+    }), collections: [] };
   }
   const lists = await fetchAvailableLists(userId, "nl", signal);
   const collections = lists.filter((list) => list.type === "user" ||

@@ -34,7 +34,6 @@
   min-height: 0;
   height: 100%;
   overflow: auto;
-  scrollbar-width: none;
   font: 400 var(--practice-text-body)/1.5 var(--practice-font-ui);
   color: var(--practice-text);
   overflow-wrap: anywhere;
@@ -53,7 +52,8 @@
   list-style: none;
 }
 
-.catalog::-webkit-scrollbar { display:none; }
+.browser .catalog::-webkit-scrollbar { display:none; }
+.browser .catalog { scrollbar-width:none; }
 .header {
   display:flex;
   align-items:center;

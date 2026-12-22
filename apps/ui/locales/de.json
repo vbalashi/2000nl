@@ -1611,7 +1611,9 @@
       "preview": "Vorschau",
       "cards": "Karten",
       "progressHelp": "Zeigt deinen Fortschritt in der Lerneinheit. „Faden“ verläuft gerade, „Welle“ geschwungen. Bei bis zu 30 Karten steht jeder Punkt für eine Karte. Bei mehr Karten haben beide eine durchgehende Linie mit beweglicher Markierung. „Aus“ zeigt nur die Kartenzahl an.",
-      "countHelp": "Zeigt bei begrenzten Einheiten die Zahl erledigter Karten neben der Animation. Bei unbegrenzten Einheiten oder ausgeschalteter Animation ist die Zahl immer sichtbar."
+      "countHelp": "Zeigt bei begrenzten Einheiten die Zahl erledigter Karten neben der Animation. Bei unbegrenzten Einheiten oder ausgeschalteter Animation ist die Zahl immer sichtbar.",
+      "sessionLength": "Standardlänge pro Sitzung",
+      "sessionLengthHelp": "Anzahl der Karten in einer neuen Übung oder der Fragen in einer neuen Spielrunde. Sind weniger verfügbar, fällt die Runde kürzer aus. Gespeicherte und laufende Sitzungen behalten ihre Länge."
     },
     "readingSettings": {
       "title": "Lesetext",
@@ -2117,8 +2119,9 @@
       "sentenceOther": "Andere Lernstände: {other}."
     },
     "libraryWordSelection": {
-      "train": "Diese Wörter üben",
-      "setup": "Übung mit diesen Wörtern einrichten"
+      "train": "Üben",
+      "setup": "Übung mit diesen Wörtern einrichten",
+      "play": "Spielen"
     },
     "vocabularySelection": {
       "selection": "Wörter auswählen",
@@ -2302,7 +2305,7 @@
       "loadError": "Die Wörterbucheinträge konnten nicht geladen werden.",
       "retry": "Erneut versuchen",
       "removeMeaning": "Bedeutung entfernen",
-      "addWord": "Eigenes Wort hinzufügen",
+      "addWord": "Wort hinzufügen",
       "drafts": "Entwürfe",
       "editCard": "Karte bearbeiten",
       "deleteDraft": "Entwurf löschen",
@@ -2494,7 +2497,7 @@
       "search": "Themen und Sammlungen suchen",
       "empty": "Keine Sammlungen gefunden",
       "clear": "Suche löschen",
-      "open": "Sammlung öffnen",
+      "open": "In Bibliothek öffnen",
       "available": "Verfügbar",
       "collections": "Sammlungen",
       "meanings": "Bedeutungen",
@@ -2513,7 +2516,8 @@
       "wordsNamed": "Alle Wörter · {title}",
       "practiceNamed": "Üben · {title}",
       "allTopics": "Alle Themen",
-      "allLevels": "Alle Stufen"
+      "allLevels": "Alle Stufen",
+      "saveTraining": "Unter „Üben“ speichern"
     },
     "dictionaryMorphology": {
       "shortSlots": {
@@ -2671,7 +2675,8 @@
         "collectionSession": "Sammlung · {name}",
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
-        "illustrationChanges": "Größe angepasst und neu kodiert"
+        "illustrationChanges": "Größe angepasst und neu kodiert",
+        "toPick": "Zurück zur Auswahl „{name}“"
       }
     },
     "trainingCollections": {
@@ -2739,7 +2744,8 @@
           "few": "Noch {count} Karten",
           "many": "Noch {count} Karten",
           "other": "Noch {count} Karten"
-        }
+        },
+        "startedProgress": "{started} von {total} begonnen"
       }
     }
   },

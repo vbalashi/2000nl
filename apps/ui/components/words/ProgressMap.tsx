@@ -1,4 +1,5 @@
 "use client";
+import { useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
 import { useWordMapCopy } from "@/components/words/copy";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { ProgressLocation } from "@/components/navigation/appDestination";
@@ -38,6 +39,7 @@ export function ProgressMap(props: ProgressMapProps) {
 
 function AccountMap({owner, language, control, tabs}: ProgressMapProps) {
   const wordsCopy = useWordMapCopy();
+  const { preferences: { defaultSessionSize } } = useTrainingInteractions();
   const { location, navigate, confirmGoal, saveGoal, paused, blocked, onLaunch } = control;
   const goal = location.goal ?? (location.topic ? undefined : control.goal);
   const path = progressPath(language, goal, location.topic, undefined, "map", wordsCopy.locale);
@@ -70,7 +72,7 @@ function AccountMap({owner, language, control, tabs}: ProgressMapProps) {
   const topic = page?.topic;
   const availability = useTrainingAvailability({
     ownerId: owner,
-    recipe: topic ? {languageCode:language, draft:topicDraft(topic)} : null,
+    recipe: topic ? {languageCode:language, draft:topicDraft(topic, undefined, defaultSessionSize)} : null,
     refresh: page?.version,
   });
   const loadEntry = useCallback(async (id: string, signal?: AbortSignal) => {

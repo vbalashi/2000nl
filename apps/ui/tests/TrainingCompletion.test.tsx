@@ -51,3 +51,24 @@ test("shows seconds for a short session", () => {
   render(<TrainingCompletion interfaceLanguage="ru" completedCount={1} activeMilliseconds={12000} onExit={vi.fn()} />);
   expect(screen.getByText("1 карточка · 12 сек")).toBeVisible();
 });
+
+test("waiting for a next plan keeps a reserved action without permitting an early restart", () => {
+  const onRestart = vi.fn();
+  const props = { interfaceLanguage:"en" as const, completedCount:5, onRestart, onExit:vi.fn(), returnLabel:"Back to topic" };
+  const view = render(<TrainingCompletion {...props} restartStatus="loading" />);
+  const button = screen.getByRole("button", {name:"Another 10 cards", busy:true});
+  expect(button).toBeDisabled();
+  fireEvent.click(button);
+  expect(onRestart).not.toHaveBeenCalled();
+  view.rerender(<TrainingCompletion {...props}/>);
+  expect(screen.getByRole("button",{name:"Another 10 cards"})).toBe(button);
+  view.rerender(<TrainingCompletion {...props} restartStatus="empty"/>);
+  expect(screen.queryByRole("button", {name:"Another 10 cards"})).toBeNull();
+  expect(screen.getByText(/No cards left for today/)).toBeVisible();
+  expect(screen.getByRole("button", {name:"Back to topic"})).toBeEnabled();
+});
+
+test("whole minutes do not get an extra zero-second suffix", () => {
+  render(<TrainingCompletion interfaceLanguage="en" completedCount={5} activeMilliseconds={480000} onExit={vi.fn()} />);
+  expect(screen.getByText("5 cards · 8 min")).toBeVisible();
+});

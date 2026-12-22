@@ -1,7 +1,11 @@
 import type {TrainingSetupDraft} from "@/lib/training/setups/types";
 import type {LibraryEntryFilters} from "@/lib/platform/librarySearchScope";
 import {partCode} from "./partsOfSpeech";
-export type LibraryTrainingHandoff={languageCode:string;material:Pick<TrainingSetupDraft,"materialMode">&Partial<TrainingSetupDraft>};
+export type LibraryTrainingHandoff = {
+  languageCode: string;
+  material: Pick<TrainingSetupDraft, "materialMode"> & Partial<TrainingSetupDraft>;
+  start?: { title: string };
+};
 /** Copy criteria, never a result page or a mutable session. */
 export function librarySelectionToTraining(scope:{languageCode:string;filters:LibraryEntryFilters;dictionaryId?:string|null;labelId?:string|null;labelName?:string|null;collection?:{id:string;type:"user"|"curated"};query:string;category?:"headwords"|"examples"|"definitions"|"alphabetical"}):LibraryTrainingHandoff{
  const {filters}=scope;

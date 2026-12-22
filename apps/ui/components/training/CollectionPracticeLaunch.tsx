@@ -14,7 +14,7 @@ import s from "@/components/practice/trainingOverview.module.css";
 
 type Props = {
   language: OnboardingLanguage;
-  collection: CollectionPreview;
+  collection: Pick<CollectionPreview, "title">;
   readiness: "waiting" | "error" | "ready";
   available: boolean;
   paused?: PausedTraining;

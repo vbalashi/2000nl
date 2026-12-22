@@ -1,9 +1,12 @@
 "use client";
+import { PickSavingContext } from "@/components/library/catalog/SavePick";
+import { useAccountTrainingSetups } from "@/lib/training/setups/useAccountTrainingSetups";
 import { useTrainingAvailability } from "@/lib/training/availability/useTrainingAvailability";
 import { invalidateTrainingAvailability } from "@/lib/training/availability/cache";
+import { selectionDraft } from "@/lib/training/setups/selectionDraft";
 import { useWordProgress } from "@/components/words/useWordProgress";
 import { useWordMapCopy } from "@/components/words/copy";
-import { topicDraft } from "@/components/words/progressClient";
+import { topicDraft, meaningPracticeDraft } from "@/components/words/progressClient";
 import { isTrainingSetupDraftSupported, isTrainingSetupMaterialAvailable } from "@/lib/training/setups/availability";
 import { CollectionPracticeLaunch } from "./CollectionPracticeLaunch";
 import { collectionProgress } from "@/components/practice/CollectionCover";
@@ -46,7 +49,7 @@ import { AccountMaterialProvider, useAccountMaterial } from "@/components/practi
 import { AccountPresentationReady } from "@/components/practice/ui/AccountPresentationReady";
 import { AccountCardSpacingProvider } from "@/components/practice/ui/AccountCardSpacingProvider";
 import { AccountPracticeAppearanceProvider } from "@/components/practice/ui/AccountPracticeAppearanceProvider";
-import { TrainingInteractionPreferencesProvider } from "@/components/practice/ui/TrainingInteractionPreferences";
+import { TrainingInteractionPreferencesProvider, useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
 
 import React from "react";
 import { TrainingExclusionUndoNotice } from "./v2/TrainingExclusionUndoNotice";
@@ -161,7 +164,7 @@ import { ReadingPreferencesProvider } from "@/components/reading/ReadingPreferen
 import { TrainingHistoryDestination } from "@/components/navigation/TrainingHistoryDestination";
 import { StatisticsDestination } from "@/components/navigation/StatisticsDestination";
 import {
-  TrainingTodaySetup,
+  AccountTrainingTodaySetup,
   type SavedTrainingEditIntent,
   DEFAULT_SESSION_SIZE,
   type TrainingMaterialIntent,
@@ -224,7 +227,7 @@ const fallbackLanguageLabel = (code: string) =>
 export function TrainingScreen(props: Props) {
   return (
     <ReadingPreferencesProvider userId={props.user.id}>
-      <TrainingInteractionPreferencesProvider userId={props.user.id}><AccountPracticeAppearanceProvider userId={props.user.id}>
+      <TrainingInteractionPreferencesProvider userId={props.user.id} startupSize={props.startupSnapshot.preferences.preferences?.defaultSessionSize}><AccountPracticeAppearanceProvider userId={props.user.id}>
         <AccountCardSpacingProvider userId={props.user.id}><AccountPresentationReady language={props.startupSnapshot?.interfaceLanguage}><AccountMaterialProvider userId={props.user.id}>
           <GlobalAssistantContextProvider key={props.user.id}>
             <TrainingScreenContent {...props} />
@@ -256,7 +259,7 @@ function TrainingScreenContent({
   useEffect(() => startTrainingDiagnostics(user.id, () => authenticatedJsonHeaders(user.id)), [user.id]);
   const wordMapCopy = useWordMapCopy();
   const previewCollections = useCollectionPreviews();
-  const [catalogRequest, setCatalogRequest] = useState<{ownerId: string; language: string; tab?: "words"; listId?: string} | null>(null);
+  const [catalogRequest, setCatalogRequest] = useState<{ownerId: string; language: string; tab?: "words"; listId?: string; pickId?: string} | null>(null);
   const feedbackOrigin = useRef<string>();
   const [feedbackDraft, setFeedbackDraft] = useState<{ section: "feedback"; userId: string; text: string; origin: AppDestination }>();
   const previousDestination = useRef(destination);
@@ -312,8 +315,9 @@ function TrainingScreenContent({
     useState<PlatformIdiomExerciseSessionV2 | null>(null);
   const [sentenceSession, setSentenceSession] = useState<PlatformTranslationExerciseSessionV2 | null>(null);
   const { selection: runSelection, latch: latchRunSelection, release: releaseRunSelection, owns:ownsRunSelection } = useTrainingRunSelection();
-  const [setupSessionSize, setSessionSize] =
-    useState<TrainingSessionSize>(DEFAULT_SESSION_SIZE);
+  const { preferences: { defaultSessionSize } } = useTrainingInteractions();
+  const [explicitSessionSize, setSessionSize] = useState<TrainingSessionSize>();
+  const setupSessionSize = explicitSessionSize ?? defaultSessionSize;
   const [sessionPlannedTotal, setSessionPlannedTotal] = useState<number | null>(
     null,
   );
@@ -2328,7 +2332,11 @@ function TrainingScreenContent({
       v2SessionOwned || (Boolean(trainingSessionId) && usableCandidatesExhausted)) &&
     (!trainingTodaySetupEnabled || trainingPilot.surface === "session"),
   );
-  const restartDraft = { ...(completionDraftRef.current ?? { ...trainingPilot.initialDraft, family: activeExerciseFamily }), sessionSize };
+  // After a reload the original setup may have been edited or deleted. Use the
+  // validated run for its cover, completion counts and subsequent restart.
+  const restartDraft = completionDraftRef.current ? {...completionDraftRef.current, sessionSize} : runSelection
+    ? selectionDraft({...runSelection, listValue:activeListValue})
+    : {...trainingPilot.initialDraft, family:activeExerciseFamily, sessionSize};
   const restartCompletedSession = () => {
     void trainingPilot.startSession(restartDraft, displayedSessionName, {
       ...trainingExtensionOptions(trainingFocusFilter),
@@ -2342,7 +2350,8 @@ function TrainingScreenContent({
     (!trainingFocusFilter.dictionaryScope ? wordListLabel : undefined) ||
     getUiMessages(onboardingLang).trainingOverview.currentTraining;
   const exercise = activeExerciseFamily === "idiom" ? idiomSession : activeExerciseFamily === "sentence" ? sentenceSession : null;
-  const [practiceRequest, setPracticeRequest] = useState<{owner:string; collection:CollectionPreview}>();
+  type PracticeSource = CollectionPreview | { title: string; language: string; material: Partial<TrainingSetupDraft> };
+  const [practiceRequest, setPracticeRequest] = useState<{owner:string; collection:PracticeSource}>();
   const practice = destination === "library" && practiceRequest?.owner === user.id &&
     practiceRequest.collection.language === currentTrainingLanguage ? practiceRequest.collection : undefined;
   useEffect(() => {
@@ -2350,8 +2359,16 @@ function TrainingScreenContent({
   }, [practice, practiceRequest]);
   const canPracticeFeatured = (collection: CollectionPreview) =>
     listOptions.some(item => item.value === `curated:${collection.listId}` && !item.disabled);
-  const practiceDraft = practice && topicDraft({id:practice.listId, personal:false},
-    trainingPilot.scenarioOptions.find(option => option.value === "understanding")?.modes ?? []);
+  const practiceModes = trainingPilot.scenarioOptions.find(option => option.value === "understanding")?.modes ?? [];
+  // Training and Picks share one account revision. A paused run can leave
+  // the Training setup screen unmounted while the Library is open.
+  const trainingSetups = useAccountTrainingSetups(trainingTodaySetupEnabled &&
+    (trainingPilot.surface !== "session" || destination === "library") ? user.id : undefined);
+  const pickDraft = (collection: CollectionPreview) =>
+    topicDraft({id:collection.listId, personal:false}, practiceModes, defaultSessionSize);
+  const practiceDraft = practice && ("material" in practice
+    ? meaningPracticeDraft(practice.material, practiceModes, defaultSessionSize)
+    : pickDraft(practice));
   const startTopic = async (draft:TrainingSetupDraft, title:string): Promise<"started" | "empty" | "failed"> => {
     emptyWordPlan.current = false;
     const started = await trainingPilot.startSession(draft, title);
@@ -2363,7 +2380,12 @@ function TrainingScreenContent({
     enabled: true,
     owner: user.id, language: currentTrainingLanguage, destination, progress, onNavigate:onRequestDestination,
     sessionId: specializedSessionId ?? trainingSessionId,
+    sessionDraft: restartDraft, sessionName: displayedSessionName,
     lists: listOptions,
+    onReturnToPick: pickId => {
+      setCatalogRequest({ownerId:user.id, language:currentTrainingLanguage, pickId});
+      onRequestDestination("library");
+    },
     onFindWords: () => {
       setCatalogRequest({ownerId:user.id, language:currentTrainingLanguage, tab:"words"});
       onRequestDestination("library");
@@ -2381,11 +2403,11 @@ function TrainingScreenContent({
     blocked: !trainingTodaySetupEnabled || navigationBlocked || navigationGuardBlocked || !sessionResumeResolved || trainingPilot.startPending ||
       (hasResumableSession ? cardPreparationStatus !== "ready" && cardPreparationStatus !== "error" : trainingSetupPrerequisites !== "ready" || trainingPilot.scenarioLoading),
     canLaunch: topic => trainingSetupPrerequisites === "ready" && !trainingPilot.scenarioLoading &&
-      isTrainingSetupDraftSupported(topicDraft(topic), trainingPilot.scenarioOptions) &&
-      isTrainingSetupMaterialAvailable(topicDraft(topic), listOptions, dictionaryOptions),
+      isTrainingSetupDraftSupported(topicDraft(topic, undefined, defaultSessionSize), trainingPilot.scenarioOptions) &&
+      isTrainingSetupMaterialAvailable(topicDraft(topic, undefined, defaultSessionSize), listOptions, dictionaryOptions),
     resume: handleContinueTrainingSession,
     async launch(topic) {
-      return startTopic(topicDraft(topic), topic.personal ? wordMapCopy.collectionSession(topic.title) : topic.title);
+      return startTopic(topicDraft(topic, undefined, defaultSessionSize), topic.personal ? wordMapCopy.collectionSession(topic.title) : topic.title);
     },
   });
   // A finished short plan can also exhaust the collection. Check the same recipe
@@ -2396,8 +2418,9 @@ function TrainingScreenContent({
       activeExerciseFamily === "meaning" ? { languageCode: currentTrainingLanguage, draft: restartDraft } : null,
     refresh: trainingSessionId ?? undefined,
   });
-  const noNextPlan = nextPlan.status === "loading" || (nextPlan.status === "ready" && !nextPlan.refreshFailed &&
-    (nextPlan.refreshing || (!nextPlan.value.newCards && !nextPlan.value.dueToday)));
+  const checkingNextPlan = nextPlan.status === "loading" || (nextPlan.status === "ready" && nextPlan.refreshing);
+  const noNextPlan = nextPlan.status === "ready" && !nextPlan.refreshFailed && !nextPlan.refreshing &&
+    !nextPlan.value.newCards && !nextPlan.value.dueToday;
   const closeTrainingSession = () => {
     if (!words.returnToTopic()) trainingPilot.returnToToday();
   };
@@ -2752,7 +2775,8 @@ function TrainingScreenContent({
         }`}
       >
         {trainingTodaySetupEnabled && trainingPilot.surface !== "session" ? (
-          <TrainingTodaySetup
+          <AccountTrainingTodaySetup
+            account={trainingSetups}
             wordProgress={words.glimpse}
             pauseOverviewReads={visibleDestination === "statistics" && words.map?.location.view === "words"}
             assistantFacts={assistantTrainingFacts}
@@ -2815,7 +2839,7 @@ function TrainingScreenContent({
             replacementWarning={sessionReplacementWarning}
             hasOwnedSession={hasResumableSession}
             emptyTraining={emptyTraining}
-            ownedSession={activeExerciseFamily === "idiom" && idiomSession ? {trainingId:sessionTrainingId,draft:completionDraftRef.current??{...trainingPilot.initialDraft,family:activeExerciseFamily},reviewTiming:trainingFocusFilter.reviewTiming,id:idiomSession.sessionId,completed:idiomSession.completedActions,total:idiomSession.plannedTotal} : activeExerciseFamily === "sentence" && sentenceSession ? {trainingId:sessionTrainingId,draft:completionDraftRef.current??{...trainingPilot.initialDraft,family:activeExerciseFamily},reviewTiming:trainingFocusFilter.reviewTiming,id:sentenceSession.sessionId,completed:sentenceSession.completedActions,total:sentenceSession.plannedTotal} : trainingSessionId ? {trainingId:sessionTrainingId,draft:completionDraftRef.current??{...trainingPilot.initialDraft,family:activeExerciseFamily},reviewTiming:trainingFocusFilter.reviewTiming,id:trainingSessionId,completed:sessionCompletedActions,total:latchedSessionPlan?.plannedTotal??sessionPlannedTotal} : undefined}
+            ownedSession={activeExerciseFamily === "idiom" && idiomSession ? {trainingId:sessionTrainingId,draft:restartDraft,reviewTiming:trainingFocusFilter.reviewTiming,id:idiomSession.sessionId,completed:idiomSession.completedActions,total:idiomSession.plannedTotal} : activeExerciseFamily === "sentence" && sentenceSession ? {trainingId:sessionTrainingId,draft:restartDraft,reviewTiming:trainingFocusFilter.reviewTiming,id:sentenceSession.sessionId,completed:sentenceSession.completedActions,total:sentenceSession.plannedTotal} : trainingSessionId ? {trainingId:sessionTrainingId,draft:restartDraft,reviewTiming:trainingFocusFilter.reviewTiming,id:trainingSessionId,completed:sessionCompletedActions,total:latchedSessionPlan?.plannedTotal??sessionPlannedTotal} : undefined}
             activeSessionLabel={sessionDisplayName || (
               activeExerciseFamily === "idiom"
                 ? localizedField("trainingScreen", "idiomTraining")[onboardingLang]
@@ -2944,7 +2968,8 @@ function TrainingScreenContent({
                 pending={trainingPilot.startPending} startFailed={Boolean(trainingLoadError)}
                 completedCount={sessionCompletedActions}
                 plannedTotal={latchedSessionPlan?.plannedTotal ?? sessionPlannedTotal}
-                sessionSize={sessionSize} onRestart={noNextPlan ? undefined : restartCompletedSession}
+                sessionSize={sessionSize} onRestart={restartCompletedSession} returnLabel={words.returnLabel}
+                restartStatus={checkingNextPlan ? "loading" : noNextPlan ? "empty" : undefined}
                 onEdit={() => { setOpenTrainingEditor(true); trainingPilot.returnToToday(); }}
                 onExit={() => { setOpenTrainingEditor(false); closeTrainingSession(); }}
               />
@@ -3016,7 +3041,8 @@ function TrainingScreenContent({
           : !sessionResumeResolved || trainingSetupPrerequisites !== "ready" || trainingPilot.scenarioLoading ||
             trainingPilot.startPending || navigationBlocked || navigationGuardBlocked || sessionAuthorityChecking ||
             (hasResumableSession && cardPreparationStatus === "pending") ? "waiting" : "ready"}
-        available={practiceDraft.modes.length > 0 && canPracticeFeatured(practice)}
+        available={isTrainingSetupDraftSupported(practiceDraft, trainingPilot.scenarioOptions) &&
+          isTrainingSetupMaterialAvailable(practiceDraft, listOptions, dictionaryOptions)}
         paused={hasResumableSession ? {
           sessionId: specializedSessionId ?? trainingSessionId!,
           name: displayedSessionName,
@@ -3026,7 +3052,9 @@ function TrainingScreenContent({
         } : undefined}
         onRetryRecovery={() => void trainingPilot.retry()}
         onContinue={handleContinueTrainingSession}
-        onStart={() => startTopic(practiceDraft, practice.title)}
+        onStart={() => "listId" in practice
+          ? words.launchPick(practice.listId, () => startTopic(practiceDraft, practice.title))
+          : startTopic(practiceDraft, practice.title)}
         onStarted={() => {
           setPracticeRequest(undefined);
           setOpenTrainingEditor(false);
@@ -3034,6 +3062,7 @@ function TrainingScreenContent({
         }}
         onClose={() => setPracticeRequest(undefined)}
       />}
+      <PickSavingContext.Provider value={{account: trainingSetups, draftFor: pickDraft}}>
       <LibraryDestination
         catalogRequest={catalogRequest}
         canPracticeFeatured={canPracticeFeatured}
@@ -3053,7 +3082,16 @@ function TrainingScreenContent({
           premiumOpener.current = opener ?? null;
           setPremiumEntry("personalMeanings");
         }}
-        onTrainSelection={openMaterialSetup}
+        onTrainSelection={selection => {
+          if (!selection.start || !trainingTodaySetupEnabled || selection.languageCode !== currentTrainingLanguage) {
+            openMaterialSetup(selection);
+            return;
+          }
+          const {title} = selection.start;
+          setPracticeRequest(current => current ?? { owner: user.id, collection: {
+            title, language: selection.languageCode, material: selection.material,
+          } });
+        }}
         invitationCode={invitationCode}
         onInvitationConsumed={onInvitationConsumed}
         onboardingSearch={onboardingSearch}
@@ -3074,6 +3112,7 @@ function TrainingScreenContent({
           });
         }}
       />
+      </PickSavingContext.Provider>
       <StatisticsDestination
         map={words.map}
         userId={user.id}

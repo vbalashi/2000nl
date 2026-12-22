@@ -1,4 +1,6 @@
 "use client";
+import { useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
+import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import { isStarterPendingForLanguage } from "@/lib/training/setups/model";
 import { announceStarterLanguageSelection } from "@/lib/training/setups/starterSelection";
 import { languageAutonym } from "@/lib/languages/languageDisplayName";
@@ -47,7 +49,7 @@ export type TrainingPilotStatus =
 import type { TrainingSetupDraft } from "@/lib/training/setups/types";
 export type { TrainingSetupDraft } from "@/lib/training/setups/types";
 
-export const DEFAULT_SESSION_SIZE: TrainingSessionSize = 10;
+export const DEFAULT_SESSION_SIZE: TrainingSessionSize = defaultSessionLength;
 /** A material selection from another screen. Opens the builder without starting a run. */
 export type TrainingMaterialIntent = {
   key: number;
@@ -143,7 +145,13 @@ type Props = {
 
 const copy = localizedSection("trainingSetup") satisfies Record<OnboardingLanguage, Record<string, unknown>>;
 
-export function TrainingTodaySetup({
+export function TrainingTodaySetup(props: Props) {
+  const account = useAccountTrainingSetups(props.userId);
+  return <AccountTrainingTodaySetup {...props} account={account} />;
+}
+
+export function AccountTrainingTodaySetup({
+  account,
   wordProgress, pauseOverviewReads = false, onBrowseEditorial,
   userId,
   emptyTraining,
@@ -193,7 +201,7 @@ export function TrainingTodaySetup({
   onMaterialIntentConsumed,
   onStart,
   onRetry,
-}: Props) {
+}: Props & { account: ReturnType<typeof useAccountTrainingSetups> }) {
   const [replaceSessionId, setReplaceSessionId] = useState<string>();
   const replaceHeading = React.useId();
   const [editorLanguage,setEditorLanguage]=useState<{owner:string|undefined;code:string}|null>(null);
@@ -230,11 +238,11 @@ export function TrainingTodaySetup({
     ownerId?: string;
     languageCode?: string;
   } | null>(null);
+  const { preferences: { defaultSessionSize } } = useTrainingInteractions();
   const [draft, setDraft] = useState({
     ...initialDraft,
     sessionSize: initialDraft.sessionSize ?? DEFAULT_SESSION_SIZE,
   });
-  const account = useAccountTrainingSetups(userId);
   // Report actionable readiness, including errors; never hide recovery behind startup.
   const startupSettled = status !== "preparing" && status !== "loading" &&
     (status !== "ready" || (material.status !== "loading" && account.status !== "loading"));
@@ -282,6 +290,8 @@ export function TrainingTodaySetup({
   const emptyFreeCollection = excludedFromFree > 0 && availabilityResult.status === "ready"
     && availabilityResult.value.totalMeanings === 0;
   const availability = availabilityRecipe && availabilityResult.status !== "idle" ? {trainingId:selectedTrainingId??"current-setup",status:availabilityResult.status === "ready"?"ready" as const:availabilityResult.status === "error"?"error" as const:"loading" as const,
+    totalMeanings:availabilityResult.status === "ready"?availabilityResult.value.totalMeanings:undefined,
+    totalCards:availabilityResult.status === "ready"?availabilityResult.value.totalCards:undefined,
     dueToday:availabilityResult.status === "ready"?availabilityResult.value.dueToday:null,
     totalReviews:availabilityResult.status === "ready"?availabilityResult.value.totalReviews:null,
     stillNew:availabilityResult.status === "ready"?availabilityResult.value.newCards:null} : undefined;
@@ -302,12 +312,12 @@ export function TrainingTodaySetup({
 
   useEffect(() => {
     if (pendingLanguage === trainingLanguageCode && !trainingLanguageLoading && !scenarioLoading) {
-      setDraft({ ...initialDraft, sessionSize: initialDraft.sessionSize ?? DEFAULT_SESSION_SIZE,librarySelection:undefined });
+      setDraft(current => ({ ...initialDraft, sessionSize: screen === "setup" ? current.sessionSize : defaultSessionSize, librarySelection:undefined }));
       setEditingPresetId(null);
       setPresetMessage("");
       setPendingLanguage(null);
     }
-  }, [pendingLanguage, trainingLanguageCode, trainingLanguageLoading, scenarioLoading, initialDraft]);
+  }, [pendingLanguage, trainingLanguageCode, trainingLanguageLoading, scenarioLoading, initialDraft, defaultSessionSize, screen]);
 
   useEffect(() => {
     // While an explicit handoff is pending, its draft takes priority over background defaults.
@@ -402,7 +412,7 @@ export function TrainingTodaySetup({
   }, [savedTrainingEditIntent, onSavedTrainingEditIntentConsumed, userId, account.pending, trainingLanguageLoading,
     draftOpen, reloadTrainingSetups, selectTraining, readableLanguageOptions, trainingEditCopy, accountCopy.loadFailed, t.materialUnavailable]);
 
-  const openSetup = () => {
+  const openSetup = (size: TrainingSessionSize = defaultSessionSize) => {
     setEditorSection(undefined);
     setSelectedIntent(null);
     setTrainingName(null);
@@ -410,7 +420,7 @@ export function TrainingTodaySetup({
     setPresetMessage("");
     setDraft({
       ...initialDraft,
-      sessionSize: initialDraft.sessionSize ?? DEFAULT_SESSION_SIZE,
+      sessionSize: size,
     });
     setScreen("setup");
   };
@@ -536,9 +546,9 @@ export function TrainingTodaySetup({
     finish();
     setSelectedIntent(null); setTrainingName(null); setEditingPresetId(null); setPresetMessage("");
     const base=screen==="today"?(ownedSession?.draft??selectedTraining?.draft??initialDraft):draft;
-    setDraft({ ...base, sessionSize: base.sessionSize ?? DEFAULT_SESSION_SIZE, ...materialIntent.material });
+    setDraft({ ...base, sessionSize: screen === "today" ? defaultSessionSize : draft.sessionSize, ...materialIntent.material });
     setScreen("setup");
-  }, [materialIntent, onMaterialIntentConsumed, userId, material.status, trainingLanguageOptions, trainingLanguageCode, trainingLanguageLoading, pendingLanguage, onTrainingLanguageChange, initialDraft, t.materialUnavailable,hasOwnedSession,screen,ownedSession?.draft,selectedTraining?.draft,draft]);
+  }, [materialIntent, onMaterialIntentConsumed, userId, material.status, trainingLanguageOptions, trainingLanguageCode, trainingLanguageLoading, pendingLanguage, onTrainingLanguageChange, initialDraft, t.materialUnavailable,hasOwnedSession,screen,ownedSession?.draft,selectedTraining?.draft,draft,defaultSessionSize]);
 
   const recoveryOptions = onTrainingLanguageChange && accountMaterial?.status === "ready" ? {
     languages: trainingLanguageOptions.filter(option => option.value !== trainingLanguageCode &&
@@ -553,7 +563,7 @@ export function TrainingTodaySetup({
       return <TrainingSetupEmptyState
         interfaceLanguage={interfaceLanguage}
         status={status}
-        onSetUp={openSetup}
+        onSetUp={() => openSetup()}
         materialRecovery={noMaterial && onManageLanguages && onOpenLibrary
           ? { onManageLanguages, onOpenLibrary } : undefined}
         recoveryOptions={recoveryOptions}
@@ -577,7 +587,7 @@ export function TrainingTodaySetup({
       launchPending={startPending} pending={startPending||scenarioLoading||Boolean(selectedIntent)} ready={!startBlocked&&!trainingLanguageLoading}
       continueDisabled={continueDisabled} materialUnavailable={t.materialUnavailable} partialMaterialNotice={t.partialDictionaryAccess} setupUnavailable={t.chooseGoal}
       translationUnavailable={t.contextLanguageNeeded} translationLanguage={translationTargetLanguageCode}
-      onCreate={openSetup} onEditCurrentSession={()=>{openSetup();setEditorSection("session");}} onDefaultLaunch={()=>void requestStart(initialDraft)} onContinue={onContinue}
+      onCreate={() => openSetup()} onEditCurrentSession={()=>{openSetup(initialDraft.sessionSize);setEditorSection("session");}} onDefaultLaunch={()=>void requestStart(initialDraft)} onContinue={onContinue}
       onRetry={()=>void account.reload()} onSelect={(training,action)=>{
         if (!(action === "launch" ? trainingLanguageOptions : readableLanguageOptions).some(option=>option.value===training.languageCode)) { setPresetMessage(t.materialUnavailable); return; }
         selectTraining(training, action);
@@ -606,7 +616,7 @@ export function TrainingTodaySetup({
       scenarioId: scenario.value,
       modes: family === "word-in-context" ? ["definition-to-word"] : defaultModesForScenario(scenario),
       ...(family !== "meaning" && current.sessionSize === "all-due-today"
-        ? { sessionSize: DEFAULT_SESSION_SIZE }
+        ? { sessionSize: defaultSessionSize }
         : {}),
     }));
   };

@@ -1,3 +1,4 @@
+import { defaultSessionLength, type SessionLength } from "@/lib/preferences/sessionLength";
 import { authenticatedAccountRequest } from "@/lib/preferences/accountRequest";
 import type { WordEntry, WordHistory, WordPage, WordSummary, WordTopic } from "./types";
 import type { TrainingSetupDraft } from "@/lib/training/setups/types";
@@ -5,13 +6,24 @@ import type { TrainingSetupDraft } from "@/lib/training/setups/types";
 export function topicDraft(
   topic: Pick<WordTopic, "id" | "personal">,
   supportedModes?: TrainingSetupDraft["modes"],
+  sessionSize: SessionLength = defaultSessionLength,
+): TrainingSetupDraft {
+  return meaningPracticeDraft({
+    materialMode: "collection", listValue: (topic.personal ? "user:" : "curated:") + topic.id,
+  }, supportedModes, sessionSize);
+}
+
+export function meaningPracticeDraft(
+  material: Partial<TrainingSetupDraft>,
+  supportedModes: TrainingSetupDraft["modes"] | undefined,
+  sessionSize: SessionLength,
 ): TrainingSetupDraft {
   const directions: TrainingSetupDraft["modes"] = ["word-to-definition","definition-to-word"];
   return {
     family: "meaning", scenarioId: "understanding",
     modes: supportedModes ? directions.filter(mode => supportedModes.includes(mode)) : directions,
-    materialMode: "collection", listValue: (topic.personal ? "user:" : "curated:") + topic.id,
-    sessionSize: 5, cardFilter: "both", newReviewRatio: 2, dateWindow: "all", sourceValue: "all",
+    listValue: "", sessionSize, cardFilter: "both", newReviewRatio: 2, dateWindow: "all", sourceValue: "all",
+    ...material,
   };
 }
 
@@ -42,29 +54,23 @@ export function savePreference(key: string, value: string) {
   try { window.localStorage.setItem(key, value); } catch { /* Optional on this device. */ }
 }
 
-type Run = {
-  id: string;
-  before?: { key: string; version: string; known: number };
-  target?: { goal: string; topic: string };
-};
+export type RunTarget = { goal: string; topic: string } | { pick: string };
+type Run = { id: string; target?: RunTarget };
 
-// Retain just one comparable score and the return address across a reload.
-// These values never participate in scheduling or a membership decision.
+// Store only navigation context. Membership and coverage always come from a fresh read.
 export function readRun(key: string, sessionId?: string | null): Run | undefined {
   if (!sessionId) return;
   try {
     const run = JSON.parse(window.sessionStorage.getItem(key) ?? "null");
-    if (run?.id === sessionId) return run;
-  } catch { /* Fall back to the current score. */ }
+    if (run?.id !== sessionId) return;
+    const target = run.target;
+    if (typeof target?.pick === "string") return {id:sessionId, target:{pick:target.pick}};
+    if (typeof target?.goal === "string" && typeof target?.topic === "string")
+      return {id:sessionId, target:{goal:target.goal, topic:target.topic}};
+    return {id:sessionId};
+  } catch { /* Optional on this device. */ }
 }
 
 export function writeRun(key: string, run: Run) {
   try { window.sessionStorage.setItem(key, JSON.stringify(run)); } catch { /* Optional. */ }
-}
-
-export function scoreChange(run: Run | undefined, summary: WordSummary) {
-  const previous = run?.before;
-  if (!previous || previous.key !== summary.goal.key || previous.version !== summary.version ||
-    !Number.isSafeInteger(previous.known)) return;
-  return summary.goal.known - previous.known;
 }

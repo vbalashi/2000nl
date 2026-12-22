@@ -89,6 +89,7 @@
 }
 .storyActions { display: grid; align-self: end; gap: 5px; min-width: 0; }
 .storyStatus { font-size: var(--practice-text-body-lg); font-weight: 500; }
+.storyStatus:has(.duration) > span:first-child { font: 400 var(--practice-text-body)/1.5 var(--practice-font-ui); }
 .duration { font: 400 var(--practice-text-body)/1.45 var(--practice-font-ui); color: var(--practice-text-secondary); }
 .storyCard .storyActions > button {
   margin-top: 9px;

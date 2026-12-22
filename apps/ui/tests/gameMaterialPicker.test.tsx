@@ -1,3 +1,4 @@
+import { TrainingInteractionPreferencesProvider, defaultTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
 import React, { useState } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -212,3 +213,21 @@ test("materials and exercises share one panel, with separate resumable choices f
   fireEvent.click(button("Назад"));
   expect(screen.getByRole("searchbox")).toHaveValue("bank");
 });
+
+test.each([[5,12,5],[10,12,10],[15,12,12],[15,3,3]] as const)(
+  "a Library round of %i with %i available questions starts with %i", (length, count, expected) => {
+    const ids = Array.from({length:count}, (_, index) => "question-" + index);
+    const content = {
+      items: Object.fromEntries(ids.map(id => [id, {id,key:id,word:"bank",skill:"article",
+        task:"Article",prompt:"___ bank",answers:["de"],explain:"de bank"}])),
+      bindings: Object.fromEntries(ids.map(id => [id, {entryId:"bench"}])),
+      packs:{articles:[{id:"a",title:"Articles",description:"",items:ids}]},
+    };
+    render(<TrainingInteractionPreferencesProvider userId="local" initial={{...defaultTrainingInteractions,defaultSessionSize:length}}>
+      <GamesPreview userId="local" library={library} content={content} text={en}
+        initialSource={{wordIds:["sofa"]}} progress={freshProgress()} onAnswer={vi.fn()} language="en" />
+    </TrainingInteractionPreferencesProvider>);
+    fireEvent.click(button("Start · " + expected));
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuemax",String(expected));
+  },
+);

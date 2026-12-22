@@ -4,7 +4,7 @@ import React from "react";
 
 export type WordGamesSource =
   | { kind: "collection"; id: string; name: string }
-  | { kind: "selection"; articleIds: string[]; words: string[] };
+  | { kind: "selection"; articleIds: string[]; entryIds: string[]; words: string[] };
 
 export type RoundExitGuard = (leave: () => void) => void;
 

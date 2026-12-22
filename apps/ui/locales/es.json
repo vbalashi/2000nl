@@ -1611,7 +1611,9 @@
       "preview": "Vista previa",
       "cards": "tarjetas",
       "progressHelp": "Muestra tu progreso en una sesión de práctica. «Hilo» sigue una línea recta y «Onda» una curva. En sesiones de hasta 30 tarjetas, cada punto representa una tarjeta. A partir de 31, ambas opciones usan una línea continua con un marcador móvil. Si desactivas la animación, verás el número de tarjetas.",
-      "countHelp": "Muestra cuántas tarjetas has completado junto a la animación en las sesiones con límite. El recuento siempre se ve en sesiones sin límite o con la animación desactivada."
+      "countHelp": "Muestra cuántas tarjetas has completado junto a la animación en las sesiones con límite. El recuento siempre se ve en sesiones sin límite o con la animación desactivada.",
+      "sessionLength": "Longitud de sesión predeterminada",
+      "sessionLengthHelp": "Número de tarjetas en una nueva sesión de práctica o de preguntas en una nueva ronda de juego. Si hay menos disponibles, la sesión será más corta. Las sesiones guardadas y en curso mantienen su longitud."
     },
     "readingSettings": {
       "title": "Texto de lectura",
@@ -2117,8 +2119,9 @@
       "sentenceOther": "Otros estados de las tarjetas: {other}."
     },
     "libraryWordSelection": {
-      "train": "Practicar estas palabras",
-      "setup": "Configurar la práctica con estas palabras"
+      "train": "Practicar",
+      "setup": "Configurar la práctica con estas palabras",
+      "play": "Jugar"
     },
     "vocabularySelection": {
       "selection": "Elegir palabras",
@@ -2302,7 +2305,7 @@
       "loadError": "No se pudieron cargar las entradas.",
       "retry": "Volver a intentar",
       "removeMeaning": "Quitar significado",
-      "addWord": "Añadir una palabra propia",
+      "addWord": "Añadir palabra",
       "drafts": "Borradores",
       "editCard": "Editar tarjeta",
       "deleteDraft": "Eliminar borrador",
@@ -2494,7 +2497,7 @@
       "search": "Buscar temas y colecciones",
       "empty": "No se encontraron colecciones",
       "clear": "Borrar búsqueda",
-      "open": "Abrir colección",
+      "open": "Abrir en la biblioteca",
       "available": "Disponibles",
       "collections": "Colecciones",
       "meanings": "Significados",
@@ -2513,7 +2516,8 @@
       "wordsNamed": "Todas las palabras · {title}",
       "practiceNamed": "Practicar · {title}",
       "allTopics": "Todos los temas",
-      "allLevels": "Todos los niveles"
+      "allLevels": "Todos los niveles",
+      "saveTraining": "Guardar en Práctica"
     },
     "dictionaryMorphology": {
       "shortSlots": {
@@ -2671,7 +2675,8 @@
         "collectionSession": "Colección · {name}",
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
-        "illustrationChanges": "Imagen redimensionada y recodificada"
+        "illustrationChanges": "Imagen redimensionada y recodificada",
+        "toPick": "Volver a la selección «{name}»"
       }
     },
     "trainingCollections": {
@@ -2739,7 +2744,8 @@
           "few": "{count} tarjetas pendientes",
           "many": "{count} tarjetas pendientes",
           "other": "{count} tarjetas pendientes"
-        }
+        },
+        "startedProgress": "Empezadas: {started} de {total}"
       }
     }
   },

@@ -1,7 +1,8 @@
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { appDestinationUrl, progressLocation, type ProgressLocation } from "@/components/navigation/appDestination";
-import { progressPath, readRun, scoreChange, topicDraft, writeRun } from "@/components/words/progressClient";
+import { progressPath, readRun, topicDraft, writeRun } from "@/components/words/progressClient";
+import { TrainingCompletion } from "@/components/training/v2/TrainingCompletion";
 import { useWordProgress } from "@/components/words/useWordProgress";
 import type { WordPage } from "@/components/words/types";
 import { useRetainedAccountRead } from "@/lib/training/activity/useRetainedAccountRead";
@@ -16,7 +17,7 @@ const page: WordPage = { goal, version: "before", topics: [topic], topic, points
 const options = () => ({
   enabled: true, owner: "first", language: "nl", destination: "statistics" as const,
   progress: { view: "words" as const, goal: goal.key, topic: topic.id }, onNavigate: vi.fn(),
-  sessionId: "session", lists: [{value: "user:list", label: "Lijst"}],
+  sessionId: "session", sessionDraft:topicDraft(topic), sessionName:topic.title, lists: [{value: "user:list", label: "Lijst"}],
   inSession: false, finished: false, paused: undefined, blocked: false,
   launch: vi.fn(async () => "started" as const), exit: vi.fn(),
 });
@@ -44,23 +45,21 @@ test("word links preserve unrelated state, with a clean legacy statistics URL an
 
 test("a short session uses a live list of the right kind and both directions", () => {
   expect(topicDraft(topic)).toMatchObject({
-    modes:["word-to-definition","definition-to-word"], sessionSize:5,
+    modes:["word-to-definition","definition-to-word"], sessionSize:10,
     listValue:"user:list", scenarioId:"understanding", materialMode:"collection",
   });
   expect(topicDraft({...topic, personal:false}).listValue).toBe("curated:list");
   expect(topicDraft({id:"pick", personal:false}, ["word-to-definition"])).toMatchObject({
-    listValue:"curated:pick", modes:["word-to-definition"], sessionSize:5,
+    listValue:"curated:pick", modes:["word-to-definition"], sessionSize:10,
   });
+  expect(topicDraft(topic, undefined, 15).sessionSize).toBe(15);
   expect(topicDraft(topic, []).modes).toEqual([]);
 });
 
-test("only comparable snapshots from this run can produce a gain", () => {
-  writeRun("run", {id:"session", before:{key:"personal", known:1, version:"before"}});
-  const run = readRun("run", "session");
+test("return navigation is scoped to the run and stores no learning progress", () => {
+  writeRun("run", {id:"session", target:{goal:"personal", topic:"list"}});
+  expect(readRun("run", "session")).toEqual({id:"session", target:{goal:"personal", topic:"list"}});
   expect(readRun("run", "another")).toBeUndefined();
-  expect(scoreChange(run, page)).toBe(1);
-  expect(scoreChange(run, {...page, version:"after"})).toBeUndefined();
-  expect(scoreChange(run, {...page, goal:{...goal, key:"combined"}})).toBeUndefined();
   window.sessionStorage.setItem("run", "{");
   expect(readRun("run", "session")).toBeUndefined();
 });
@@ -127,23 +126,27 @@ test("returning from a linked topic preserves the goal until it is explicitly se
   expect(props.onNavigate).toHaveBeenCalledOnce();
 });
 
-test("reloading a paused session keeps its initial count and returns to the selected topic", async () => {
+test("reloading a paused session shows started meanings for the selected topic and returns to it", async () => {
   const props = options();
   const hook = renderHook(() => useWordProgress(props));
   props.launch.mockImplementationOnce(async () => { hook.result.current.onStart("session"); return "started"; });
   await act(async () => { await hook.result.current.map!.onLaunch(page); });
   expect(props.onNavigate).toHaveBeenCalledWith("training");
   hook.unmount();
-  const updated = {...page, goal:{...goal,known:3}};
-  vi.mocked(useRetainedAccountRead).mockReturnValue({status:"ready", value:updated, refreshing:false, refreshFailed:false});
+  vi.mocked(useRetainedAccountRead).mockImplementation(path => ({
+    status:"ready", value:path.includes("view=coverage") ? {id:topic.id, started:3, total:4, known:1} : page,
+    refreshing:false, refreshFailed:false,
+  }));
   const resumeAction = vi.fn().mockResolvedValue(true);
   const resume = renderHook(() => useWordProgress({...props, resume:resumeAction, paused:{name:"Other",completed:1,total:2}}));
   await act(async () => { await resume.result.current.map!.onResume!(); });
   expect(resumeAction).toHaveBeenCalledOnce();
   resume.unmount();
   const finished = renderHook(() => useWordProgress({...props,destination:"training",inSession:true,finished:true}));
-  render(<>{finished.result.current.result}</>);
-  expect(screen.getByText("За всё занятие +1")).toBeVisible();
+  render(<TrainingCompletion completedCount={5} interfaceLanguage="ru" wordResult={finished.result.current.result}
+    onExit={finished.result.current.returnToTopic} returnLabel={finished.result.current.returnLabel}/>);
+  expect(screen.getByText("Начато 3 из 4")).toBeVisible();
+  expect(screen.queryByText(/Мои коллекции/)).toBeNull();
   fireEvent.click(screen.getByText("К коллекции «Lijst»"));
   expect(props.exit).toHaveBeenCalledOnce();
   expect(props.onNavigate).toHaveBeenLastCalledWith("statistics", props.progress);
@@ -159,7 +162,9 @@ test("returns to the original topic when the completed session's score cannot be
   vi.mocked(useRetainedAccountRead).mockReturnValue({status:"error"});
   const finished = renderHook(() => useWordProgress({...props,destination:"training",inSession:true,finished:true}));
   expect(finished.result.current.fromTopic).toBe(true);
-  render(<>{finished.result.current.result}</>);
+  render(<TrainingCompletion completedCount={5} interfaceLanguage="ru" wordResult={finished.result.current.result}
+    onExit={finished.result.current.returnToTopic} returnLabel={finished.result.current.returnLabel}/>);
+  expect(screen.getByRole("button", {name:/Повторить/})).toBeVisible();
   fireEvent.click(screen.getByText("К коллекции «Lijst»"));
   expect(props.exit).toHaveBeenCalledOnce();
   expect(props.onNavigate).toHaveBeenLastCalledWith("statistics", props.progress);
@@ -201,4 +206,44 @@ test("starting a different topic records its own return target when replacing a 
   await act(async () => { await hook.result.current.map!.onLaunch(next); });
   expect(props.launch).toHaveBeenCalledWith(next.topic);
   expect(readRun("2000nl:words:first:nl:run", "new-session")?.target).toEqual({goal:goal.key,topic:"new"});
+});
+
+test("a direct Pick returns to its own catalog preview across restart, never the map", async () => {
+  const props = {...options(), sessionDraft:topicDraft({...topic, personal:false}),
+    lists:[{value:"curated:list",label:"Het weer"}], onReturnToPick:vi.fn()};
+  const hook = renderHook(() => useWordProgress(props));
+  await act(async () => {
+    await hook.result.current.launchPick("list", async () => {
+      hook.result.current.onStart("session");
+      return "started";
+    });
+  });
+  hook.unmount();
+  const finished = renderHook(() => useWordProgress({...props,destination:"training",inSession:true,finished:true}));
+  expect(finished.result.current.returnLabel).toBe("К подборке «Het weer»");
+  finished.result.current.onStart("another", "session");
+  const next = renderHook(() => useWordProgress({...props,sessionId:"another",destination:"training",inSession:true,finished:true}));
+  expect(next.result.current.returnToTopic()).toBe(true);
+  expect(props.onReturnToPick).toHaveBeenCalledExactlyOnceWith("list");
+  expect(props.onNavigate).not.toHaveBeenCalled();
+});
+
+test("a saved training reserves its source result while loading and never borrows a goal score", () => {
+  const props = {...options(), destination:"training" as const, inSession:true, finished:true};
+  vi.mocked(useRetainedAccountRead).mockReturnValue({status:"loading"});
+  const hook = renderHook(() => useWordProgress(props));
+  const result = () => <TrainingCompletion completedCount={5} interfaceLanguage="en" wordResult={hook.result.current.result}
+    onExit={props.exit} returnLabel={hook.result.current.returnLabel}/>;
+  const view = render(result());
+  const title = screen.getByText("Lijst");
+  expect(title).toBeVisible();
+  expect(view.container.querySelector('[aria-busy="true"]')).not.toBeNull();
+  vi.mocked(useRetainedAccountRead).mockReturnValue({status:"ready", value:{started:5,total:18},refreshFailed:false,refreshing:false});
+  hook.rerender();
+  view.rerender(result());
+  expect(screen.getByText("Lijst")).toBe(title);
+  expect(screen.getByText("Начато 5 из 18")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"Back to home"}));
+  expect(props.exit).toHaveBeenCalledOnce();
+  expect(props.onNavigate).not.toHaveBeenCalled();
 });

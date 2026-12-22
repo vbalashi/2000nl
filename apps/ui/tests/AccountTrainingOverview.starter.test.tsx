@@ -46,13 +46,17 @@ test.each([4, 5])('ordinary resume estimates time only with enough recent answer
   const count = age === 0 ? answers : age === 7 ? 10 : 0;
   return {date:shiftDate(today,-age),newCount:count,reviewCount:0,activeMilliseconds:count*(age ? 60000 : 18000)};
  });
- const request = vi.spyOn(account,'authenticatedAccountRequest').mockResolvedValue(
-  Response.json({today,days,timezone:'UTC',coverageStartedAt:'2026-08-01T00:00:00Z'}));
+ const request = vi.spyOn(account,'authenticatedAccountRequest').mockImplementation(async path =>
+  path.includes('material-progress') ? Response.json({languageCode:'nl',materials:[{kind:'all',total:19,started:1,due:2}]})
+    : Response.json({today,days,timezone:'UTC',coverageStartedAt:'2026-08-01T00:00:00Z'}));
  try {
   await act(async () => { show(emptyTrainingSetups(),true); });
-  expect(request).toHaveBeenCalledExactlyOnceWith('/api/training/activity?language=nl','test',expect.anything());
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(request).toHaveBeenCalledWith('/api/training/activity?language=nl','test',expect.anything());
+  expect(request).toHaveBeenCalledWith('/api/training/material-progress?language=nl','test',expect.anything());
+  expect(screen.getByText('Started 1 of 19')).toBeVisible();
   expect(screen.getByText('10 cards left')).toBeVisible();
-  if (answers === 5) expect(screen.getByText('about 3 min')).toBeVisible();
+  if (answers === 5) expect(screen.getByText('~3 min')).toBeVisible();
   else expect(screen.queryByText(/min/)).toBeNull();
  } finally {
   request.mockRestore();

@@ -1,7 +1,6 @@
 "use client";
 import {canContinueTrainingSession} from "@/lib/training/sessionLifecycle";
 import {previewArtUrl} from "@/lib/preview";
-import {hasUnsavedTrainingChanges} from "@/lib/training/setups/unsavedChanges";
 import {useCollectionStats} from "./useCollectionStats";
 import {useCollectionPreviews} from "@/lib/collectionPreview";
 import { isStarterPendingForLanguage } from "@/lib/training/setups/model";
@@ -52,7 +51,7 @@ export function AccountTrainingOverview(p:Props){
  const selectedId=p.selectedTrainingId!==undefined ? p.selectedTrainingId
    : resolveHighlightedTraining(trainings,selected.ownerId===p.ownerId?selected.id:null,p.snapshot.document.mainTrainingId);
  const previewFor = (draft:TrainingSetupDraft, code:string) =>
-   (draft.materialMode ?? "collection") === "collection"
+   (draft.materialMode ?? "collection") === "collection" && !draft.librarySelection?.labelId
      ? previews.find(entry => entry.language === code && draft.listValue === "curated:" + entry.listId)
      : undefined;
  const material=(draft:TrainingSetupDraft)=>{
@@ -70,9 +69,13 @@ export function AccountTrainingOverview(p:Props){
    completedActions:p.ownedSession.completed, plannedTotal:p.ownedSession.total,
  }) ? sessionTraining : trainings.find(t => t.id === selectedId) ?? defaultTraining;
  const active = previewFor(activeTraining.draft, activeTraining.languageCode);
- const resuming = activeTraining === sessionTraining;
- const stats = useCollectionStats(p.pauseOverviewReads || p.launchPending ? undefined : p.ownerId,
-   activeTraining.languageCode, resuming ? undefined : active?.listId, active?.count ?? 0, resuming);
+ const activeList = p.lists.find(option => option.value === activeTraining.draft.listValue);
+ const onMap = Boolean(active || (activeList?.value.startsWith("user:") && activeList.ownership !== "received"));
+ const readsPaused = p.pauseOverviewReads || p.launchPending || p.accountStatus !== "ready" ||
+   (p.sourcesSettled && activeTraining.languageCode === p.languageCode &&
+     !isTrainingSetupMaterialAvailable(activeTraining.draft, p.lists, p.dictionaries));
+ const stats = useCollectionStats(readsPaused ? undefined : p.ownerId,
+   activeTraining.languageCode, activeTraining.draft, onMap);
  const item=(training:SavedTraining):TrainingOverviewItem=>{
   const local=training.languageCode===p.languageCode;
   const languageAvailable=p.languageOptions.some(option=>option.value===training.languageCode);
@@ -91,21 +94,15 @@ export function AccountTrainingOverview(p:Props){
   const metadata=trainingMetadata(training.draft,p.interfaceLanguage,language(training.languageCode));
   const preview = p.sourcesSettled && (!languageAvailable || !materialAvailable) ? undefined : previewFor(training.draft, training.languageCode);
   const collection = preview
-    ? {listId:preview.listId, level:preview.level, count:preview.count, artUrl:p.pauseOverviewReads ? undefined : previewArtUrl(preview), ...(active === preview ? stats : {})}
+    ? {listId:preview.listId, level:preview.level, count:preview.count, artUrl:p.pauseOverviewReads ? undefined : previewArtUrl(preview)}
     : undefined;
-  // A personal recipe can use the same material. Only a matching recipe gets
-  // the editorial treatment, never a title match or an inferred list ID.
-  const editorial = Boolean(preview && !hasUnsavedTrainingChanges(training, {
-    name:preview.title, languageCode:preview.language,
-    draft:{family:"meaning", scenarioId:"understanding", modes:["word-to-definition","definition-to-word"],
-      materialMode:"collection", listValue:`curated:${preview.listId}`, sessionSize:5, cardFilter:"both",
-      newReviewRatio:2, dateWindow:"all", sourceValue:"all"},
-  }));
+  // Editorial identity belongs to the source, independently of saved or resumed settings.
+  const editorial = Boolean(preview);
   const materialTitle = preview?.title ?? (local && materialAvailable ? material(training.draft) : undefined);
   const vocabulary=training.draft.vocabulary;
   const frequencyRange=vocabulary?.mode==="frequency"
     ? [vocabulary.from,vocabulary.to].map(value=>value.toLocaleString(p.interfaceLanguage)).join("–") : undefined;
-  return {collection,editorial,materialTitle,frequencyRange,languageCode:training.languageCode,family:training.draft.family,sourceKind,sourceLabel,draftKey:JSON.stringify([training.languageCode,canonicalDraft(training.draft)]),id:training.id,name:training.name,language:language(training.languageCode),...metadata,accessibleSummary:[language(training.languageCode),sourceLabel,metadata.accessibleDescription].join(' · '),
+  return {...(training === activeTraining ? stats : {}),collection,editorial,materialTitle,frequencyRange,languageCode:training.languageCode,family:training.draft.family,sourceKind,sourceLabel,draftKey:JSON.stringify([training.languageCode,canonicalDraft(training.draft)]),id:training.id,name:training.name,language:language(training.languageCode),...metadata,accessibleSummary:[language(training.languageCode),sourceLabel,metadata.accessibleDescription].join(' · '),
    cardFilter:training.draft.cardFilter,completedToday:null,meaningCount:null,notice:partial?p.partialMaterialNotice:undefined,sessionSize:size==="all-due-today"?copy.allDue:size,
    canLaunch:!sentencePaused&&p.ready&&!p.pending&&languageAvailable&&materialAvailable&&supported&&translationAvailable,
    needsMaterial:p.sourcesSettled&&(!languageAvailable||!materialAvailable),

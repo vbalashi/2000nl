@@ -278,16 +278,17 @@ it("uses the supplied contour, sharing corners and keeping only real meanings cl
   expect(layout(points, 288, 128, "one")).not.toEqual(layout(points, 288, 128, "two"));
 });
 
-it("defers list thumbnails behind a linked entry and keeps the stars as a cancel button", async () => {
+it("uses the Picks outline without fetching cover images behind a linked entry and keeps the stars as a cancel button", async () => {
   const handlers = props();
   const onEntry = vi.fn();
   const loadEntry = vi.fn((_id: string, _signal?: AbortSignal) => new Promise<WordEntry>(() => {}));
-  const illustratedPage = { ...page, topics: [{ ...topics[0], thumbnail: "/api/training/word-progress/art?topic=a" }, topics[1]] };
+  const illustratedPage = { ...page, topics: [{ ...topics[0], slug:"dilum-nl-cafe", thumbnail:"/api/preview/art?slug=dilum-nl-cafe&v=v1" }, topics[1]] };
   const map = (selectedEntry?: string) =>
     <WordMap {...handlers} page={illustratedPage} onEntry={onEntry} selectedEntry={selectedEntry} loadEntry={loadEntry} />;
   const view = render(map("one"));
-  const thumb = () => view.container.querySelector("[data-topic] img");
-  expect(thumb()).toBeNull();
+  const icon = () => view.container.querySelector("[data-topic] .lucide-coffee");
+  expect(view.container.querySelector("[data-topic] img")).toBeNull();
+  expect(icon()).toHaveAttribute("aria-hidden", "true");
   const cancel = button("Закрыть");
   expect(cancel.querySelectorAll("svg path")).toHaveLength(3);
   expect(cancel.querySelector(".lucide-x")).toBeNull();
@@ -295,10 +296,10 @@ it("defers list thumbnails behind a linked entry and keeps the stars as a cancel
   expect(onEntry).toHaveBeenCalledWith(null);
   view.rerender(map());
   expect(loadEntry.mock.calls[0][1]?.aborted).toBe(true);
-  const loaded = thumb();
+  const loaded = icon();
   expect(loaded).toBeInTheDocument();
   view.rerender(map("two"));
-  expect(thumb()).toBe(loaded);
+  expect(icon()).toBe(loaded);
 });
 
 it("retains the meanings heading for screen readers without a visible list header", () => {
@@ -374,4 +375,24 @@ it("cancels a collapsed read and keeps retry and error handling inside the card"
   await user.click(button("Повторить"));
   expect(await screen.findByText("Оценок пока нет.")).toBeVisible();
   expect(screen.queryByText("Следующее повторение")).toBeNull();
+});
+
+it("uses outlines for topical and grouped lists and keeps the color cover on the detail page", async () => {
+  const topic = {...topics[0], slug:"dilum-nl-supermarkt", thumbnail:"/api/preview/art?slug=dilum-nl-supermarkt&v=v1"};
+  const personal = {...topics[1], personal:true};
+  const levels = [
+    {key:"A1", label:"A1", known:1, total:2, topicIds:[topic.id]},
+    {key:"A2", label:"A2", known:1, total:1, topicIds:[]},
+    {key:"personal", label:"Private", known:1, total:1, topicIds:[personal.id]},
+  ];
+  const view = render(<WordMap {...props()} page={{...page, levels, topics:[topic, personal]}}/>);
+  const icon = () => button(/Test A/).querySelector('svg[viewBox="0 0 32 32"]');
+  expect(icon()).toHaveAttribute("fill", "none");
+  expect(button(/Test B/).querySelector("img, .lucide-book-open")).toBeNull();
+  fireEvent.click(button("Уровни"));
+  fireEvent.click(button(/^A1/));
+  expect(icon()).toHaveAttribute("stroke", "currentColor");
+  expect(view.container.querySelector("[data-topic] img")).toBeNull();
+  view.rerender(<WordMap {...props()} page={{...detail, topic}}/>);
+  expect(screen.getByRole("heading",{name:topic.title}).querySelector("img")?.src).toContain(topic.thumbnail);
 });

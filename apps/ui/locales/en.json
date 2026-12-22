@@ -1611,7 +1611,9 @@
       "preview": "Preview",
       "cards": "cards",
       "progressHelp": "Shows your progress through a training session. Thread follows a straight line; Wave follows a curved line. In sessions of up to 30 cards, each dot represents one card. Above 30, both use a continuous line with a moving marker. Off hides the animation and shows the card count.",
-      "countHelp": "Adds the number of completed cards next to the progress animation in a limited session. The count is always visible in unlimited sessions or when progress animation is Off."
+      "countHelp": "Adds the number of completed cards next to the progress animation in a limited session. The count is always visible in unlimited sessions or when progress animation is Off.",
+      "sessionLength": "Default session length",
+      "sessionLengthHelp": "Number of cards in a new training session or questions in a new game round. You may get fewer if there aren’t enough available. Saved and ongoing sessions keep their own length."
     },
     "readingSettings": {
       "title": "Reading text",
@@ -2117,8 +2119,9 @@
       "sentenceOther": "Other card states: {other}."
     },
     "libraryWordSelection": {
-      "train": "Train these words",
-      "setup": "Set up training with these words"
+      "train": "Train",
+      "setup": "Set up training with these words",
+      "play": "Play"
     },
     "vocabularySelection": {
       "selection": "Choose words",
@@ -2303,7 +2306,7 @@
       "loadError": "Could not load articles.",
       "retry": "Try again",
       "removeMeaning": "Remove meaning",
-      "addWord": "Add your own word",
+      "addWord": "Add word",
       "drafts": "Drafts",
       "editCard": "Edit card",
       "deleteDraft": "Delete draft",
@@ -2494,7 +2497,7 @@
       "search": "Search topics and collections",
       "empty": "No matching collections",
       "clear": "Clear search",
-      "open": "Open collection",
+      "open": "Open in Library",
       "available": "Available",
       "collections": "Collections",
       "meanings": "Meanings",
@@ -2513,7 +2516,8 @@
       "wordsNamed": "All words · {title}",
       "practiceNamed": "Practice · {title}",
       "allTopics": "All topics",
-      "allLevels": "All levels"
+      "allLevels": "All levels",
+      "saveTraining": "Save to Training"
     },
     "dictionaryMorphology": {
       "shortSlots": {
@@ -2671,7 +2675,8 @@
         "collectionSession": "Collection · {name}",
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
-        "illustrationChanges": "Resized and re-encoded"
+        "illustrationChanges": "Resized and re-encoded",
+        "toPick": "Back to pick “{name}”"
       }
     },
     "trainingCollections": {
@@ -2739,7 +2744,8 @@
           "few": "{count} cards left",
           "many": "{count} cards left",
           "other": "{count} cards left"
-        }
+        },
+        "startedProgress": "Started {started} of {total}"
       }
     }
   },

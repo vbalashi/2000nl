@@ -1,16 +1,17 @@
 "use client";
-import { localizedSection, localizedField } from "@/lib/i18n/catalog";
+import { localizedSection, localizedField, getInterfaceCatalog } from "@/lib/i18n/catalog";
 
 import React, { useEffect, useState } from "react";
 import { authenticatedAccountRequest } from "@/lib/preferences/accountRequest";
 import { settleStudyTime } from "@/lib/training/studyTime/delivery";
-import { ArrowRight, Check, BookOpen } from "lucide-react";
+import { ArrowRight, Check, BookOpen, Play } from "lucide-react";
 import type { TrainingSessionSize } from "@/lib/types";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { formatUiCount, getUiMessages } from "@/lib/uiMessages";
 import styles from "./TrainingCompletion.module.css";
-export type TrainingCompletionActions = { wordResult?: React.ReactNode; onRestart?: () => void; onEdit?: () => void; pending?: boolean; startFailed?: boolean; sessionSize?: TrainingSessionSize };
-export function TrainingCompletion({ wordResult, interfaceLanguage, completedCount, onExit, onRestart, onEdit, pending=false, startFailed=false, activeMilliseconds, ownerId, sessionId, empty=false, emptyDetail, sessionSize=10 }: TrainingCompletionActions & { empty?:boolean; emptyDetail?:string; interfaceLanguage: OnboardingLanguage; completedCount: number; onExit: () => void; activeMilliseconds?: number | null; ownerId?: string; sessionId?: string | null }) {
+export type TrainingCompletionActions = { returnLabel?: string; restartStatus?: "loading" | "empty"; wordResult?: React.ReactNode; onRestart?: () => void; onEdit?: () => void; pending?: boolean; startFailed?: boolean; sessionSize?: TrainingSessionSize };
+export function TrainingCompletion({ wordResult, returnLabel, restartStatus, interfaceLanguage, completedCount, onExit, onRestart, onEdit, pending=false, startFailed=false, activeMilliseconds, ownerId, sessionId, empty=false, emptyDetail, sessionSize=10 }: TrainingCompletionActions & { empty?:boolean; emptyDetail?:string; interfaceLanguage: OnboardingLanguage; completedCount: number; onExit: () => void; activeMilliseconds?: number | null; ownerId?: string; sessionId?: string | null }) {
+ const {features} = getInterfaceCatalog(interfaceLanguage);
  const t = localizedSection("trainingCompletion")[interfaceLanguage];
  const [savedTime,setSavedTime] = useState<number | null>(null);
  useEffect(() => {
@@ -34,14 +35,24 @@ export function TrainingCompletion({ wordResult, interfaceLanguage, completedCou
  const emptyCopy=localizedField("trainingCompletion", "empty")[interfaceLanguage];
  const effectiveTime=activeMilliseconds ?? savedTime;
  const seconds=effectiveTime == null ? null : Math.floor(effectiveTime/1000);
- return <section className={styles.panel} data-testid="training-completion"><div className={styles.content}>
+ const duration = seconds === null ? "" : [
+   seconds >= 60 ? Math.floor(seconds/60) + " " + t.min : "",
+   seconds < 60 || seconds % 60 ? seconds % 60 + " " + t.sec : "",
+ ].filter(Boolean).join(" ");
+ return <section className={styles.panel} data-source-result={wordResult ? "" : undefined} data-testid="training-completion"><div className={styles.content}>
  <span className={styles.check} aria-hidden="true">{empty?<BookOpen size={36}/>:<Check size={36} />}</span>
  <h2 className={styles.title} role="status">{empty?emptyCopy.title:t.title}</h2>
- <p className={styles.summary}>{empty?(emptyDetail??emptyCopy.detail):<>{formatUiCount(interfaceLanguage, completedCount, getUiMessages(interfaceLanguage).statistics, "card")}{seconds !== null ? ` · ${seconds >= 60 ? Math.floor(seconds/60) + " " + t.min + " " : ""}${seconds%60} ${t.sec}` : ""}</>}</p>
+ <p className={styles.summary}>{empty?(emptyDetail??emptyCopy.detail):<>{formatUiCount(interfaceLanguage, completedCount, getUiMessages(interfaceLanguage).statistics, "card")}{duration && " · " + duration}</>}</p>
  {!empty && wordResult}
- {onRestart && !empty ? <button className={styles.primary} disabled={pending} onClick={onRestart}>{typeof sessionSize === "number" ? formatUiCount(interfaceLanguage, sessionSize, t, "next") : t.unlimited}<ArrowRight size={20} className="rtl:-scale-x-100" aria-hidden="true" /></button> : null}
+ {onRestart && !empty && (restartStatus === "empty"
+   ? <p className={styles.onSchedule}>{features.wordProgress.map.onSchedule}</p>
+   : <button className={styles.primary} aria-busy={restartStatus === "loading"} disabled={pending || restartStatus === "loading"} onClick={onRestart}>
+       {wordResult && <Play size={16} aria-hidden="true" />}
+       {typeof sessionSize === "number" ? formatUiCount(interfaceLanguage, sessionSize, t, "next") : t.unlimited}
+       {!wordResult && <ArrowRight size={20} className="rtl:-scale-x-100" aria-hidden="true" />}
+     </button>)}
  {startFailed && !pending && !empty ? <p role="alert">{localizedField("trainingCompletion", "restartError")[interfaceLanguage]}</p> : null}
  {onEdit ? <button className={empty?styles.primary:styles.secondary} disabled={pending} onClick={onEdit}>{t.edit}{empty?<ArrowRight size={20} className="rtl:-scale-x-100" aria-hidden="true"/>:null}</button> : null}
- <button className={styles.home} disabled={pending} onClick={onExit}>{t.home}</button>
+ <button className={styles.home} disabled={pending} onClick={onExit}>{returnLabel ?? t.home}</button>
  </div></section>;
 }

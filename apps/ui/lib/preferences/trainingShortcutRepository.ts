@@ -7,7 +7,7 @@ import {
   type TrainingBindings,
   type TrainingHotkeyId,
 } from "@/components/training/trainingHotkeys";
-import { supabase } from "@/lib/supabaseClient";
+import { readPreferenceDocument, replacePreferenceDocument } from "./accountPreferenceDocument";
 import { withPreferenceDeadline } from "./requestDeadline";
 
 const preferenceKey = "trainingShortcuts";
@@ -17,16 +17,9 @@ export type TrainingShortcutChange =
   | { reset: true }
   | { import: TrainingBindings };
 
-async function read(userId: string, signal: AbortSignal) {
-  const { data, error } = await supabase.from("user_settings")
-    .select("preferences").eq("user_id", userId).abortSignal(signal).maybeSingle();
-  if (error) throw error;
-  return data as { preferences: Record<string, unknown> | null } | null;
-}
-
 export const trainingShortcutRepository = {
   async load(userId: string) {
-    const row = await withPreferenceDeadline(signal => read(userId, signal));
+    const row = await withPreferenceDeadline(signal => readPreferenceDocument(userId, signal));
     const saved = row?.preferences?.[preferenceKey];
     return { bindings: normalizeTrainingBindings(saved), configured: saved !== undefined };
   },
@@ -39,7 +32,7 @@ export const trainingShortcutRepository = {
       // Only replace the JSON snapshot that was read. A concurrent language or
       // shortcut edit is read again and the same slot change is reapplied to it.
       for (let attempt = 0; attempt < 4; attempt++) {
-        const row = await read(userId, signal);
+        const row = await readPreferenceDocument(userId, signal);
         const previous = row?.preferences ?? null;
         const saved = previous?.[preferenceKey];
         const bindings = normalizeTrainingBindings(saved);
@@ -64,21 +57,7 @@ export const trainingShortcutRepository = {
         }
 
         const preferences = { ...previous, [preferenceKey]: next };
-        if (!row) {
-          const { error } = await supabase.from("user_settings")
-            .insert({ user_id: userId, preferences }).abortSignal(signal);
-          if (!error) return { bindings: next };
-          if (error.code !== "23505") throw error;
-          continue;
-        }
-
-        const update = supabase.from("user_settings").update({ preferences }).eq("user_id", userId);
-        const match = previous === null
-          ? update.is("preferences", null)
-          : update.eq("preferences", JSON.stringify(previous));
-        const { data, error } = await match.select("user_id").abortSignal(signal).maybeSingle();
-        if (error) throw error;
-        if (data) return { bindings: next };
+        if (await replacePreferenceDocument(userId, row, preferences, signal)) return { bindings: next };
       }
       throw new Error("training_shortcuts_changed_concurrently");
     });

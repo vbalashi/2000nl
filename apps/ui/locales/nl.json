@@ -1611,7 +1611,9 @@
       "preview": "Voorbeeld",
       "cards": "kaarten",
       "progressHelp": "Toont je voortgang door een oefensessie. Draad volgt een rechte lijn; Golf volgt een gebogen lijn. In sessies met maximaal 30 kaarten staat elke stip voor één kaart. Boven 30 gebruiken beide een doorlopende lijn met een bewegende markering. Uit verbergt de animatie en toont het aantal kaarten.",
-      "countHelp": "Toont het aantal voltooide kaarten naast de voortgangsanimatie in een beperkte sessie. Het aantal is altijd zichtbaar in onbeperkte sessies of als de voortgangsanimatie uit staat."
+      "countHelp": "Toont het aantal voltooide kaarten naast de voortgangsanimatie in een beperkte sessie. Het aantal is altijd zichtbaar in onbeperkte sessies of als de voortgangsanimatie uit staat.",
+      "sessionLength": "Standaard sessielengte",
+      "sessionLengthHelp": "Aantal kaarten in een nieuwe training of vragen in een nieuwe spelronde. Als er minder beschikbaar zijn, wordt de sessie korter. Opgeslagen en lopende sessies behouden hun eigen lengte."
     },
     "readingSettings": {
       "title": "Leestekst",
@@ -2117,8 +2119,9 @@
       "sentenceOther": "Kaarten met een andere status: {other}."
     },
     "libraryWordSelection": {
-      "train": "Deze woorden oefenen",
-      "setup": "Training instellen met deze woorden"
+      "train": "Oefenen",
+      "setup": "Training instellen met deze woorden",
+      "play": "Spelen"
     },
     "vocabularySelection": {
       "selection": "Woorden kiezen",
@@ -2303,7 +2306,7 @@
       "loadError": "Laden is mislukt.",
       "retry": "Opnieuw proberen",
       "removeMeaning": "Betekenis verwijderen",
-      "addWord": "Eigen woord toevoegen",
+      "addWord": "Woord toevoegen",
       "drafts": "Concepten",
       "editCard": "Kaart bewerken",
       "deleteDraft": "Concept verwijderen",
@@ -2494,7 +2497,7 @@
       "search": "Zoek thema’s en collecties",
       "empty": "Geen collecties gevonden",
       "clear": "Zoekopdracht wissen",
-      "open": "Collectie openen",
+      "open": "Openen in Bibliotheek",
       "available": "Beschikbaar",
       "collections": "Collecties",
       "meanings": "Betekenissen",
@@ -2513,7 +2516,8 @@
       "wordsNamed": "Alle woorden · {title}",
       "practiceNamed": "Oefenen · {title}",
       "allTopics": "Alle onderwerpen",
-      "allLevels": "Alle niveaus"
+      "allLevels": "Alle niveaus",
+      "saveTraining": "Opslaan in Training"
     },
     "dictionaryMorphology": {
       "shortSlots": {
@@ -2671,7 +2675,8 @@
         "collectionSession": "Collectie · {name}",
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
-        "illustrationChanges": "Afbeelding verkleind en opnieuw gecodeerd"
+        "illustrationChanges": "Afbeelding verkleind en opnieuw gecodeerd",
+        "toPick": "Terug naar selectie ‘{name}’"
       }
     },
     "trainingCollections": {
@@ -2739,7 +2744,8 @@
           "few": "Nog {count} kaarten",
           "many": "Nog {count} kaarten",
           "other": "Nog {count} kaarten"
-        }
+        },
+        "startedProgress": "{started} van {total} in studie"
       }
     }
   },

@@ -1611,7 +1611,9 @@
       "preview": "ቅድመ ትርኢት",
       "cards": "ካርድታት",
       "progressHelp": "ኣብ ልምምድ ዘለካ ምዕባለ የርኢ። «ፈትሊ» ቀጥታ፣ «ማዕበል» ከኣ ጥውይ ዝበለ መስመር ይኽተል። ክሳብ 30 ካርድታት ነፍሲ ወከፍ ነጥቢ ንሓደ ካርድ ይውክል። ካብ 30 ንላዕሊ፣ ክልቲኦም ቀጻሊ መስመርን ተንቀሳቓሲ መርኣያን ይጥቀሙ። እንተ ኣጥፊእካዮ ብዝሒ ካርድታት ጥራይ ይረአ።",
-      "countHelp": "ብዝሒ ዝተወድኡ ካርድታት ኣብ ጎድኒ መርኣያ ምዕባለ ይውስኽ። ብዝሒ ካርድታት ደረት እንተ ዘይብሉ ወይ መርኣያ ምዕባለ እንተ ጠፊኡ፣ እቲ ብዝሒ ኩሉ ግዜ ይረአ።"
+      "countHelp": "ብዝሒ ዝተወድኡ ካርድታት ኣብ ጎድኒ መርኣያ ምዕባለ ይውስኽ። ብዝሒ ካርድታት ደረት እንተ ዘይብሉ ወይ መርኣያ ምዕባለ እንተ ጠፊኡ፣ እቲ ብዝሒ ኩሉ ግዜ ይረአ።",
+      "sessionLength": "ነባሪ ንውሓት ክፍለ ግዜ",
+      "sessionLengthHelp": "ብዝሒ ካርድታት ኣብ ሓድሽ ልምምድ ወይ ሕቶታት ኣብ ሓድሽ ዙር ጸወታ። እኹል ካርድታት ወይ ሕቶታት እንተዘየልዮም፣ ብዝሖም ኪውሕድ ይኽእል። ንውሓት ዝተዓቀቡን ኣብ ምክያድ ዘለዉን ክፍለ ግዜታት ኣይቅየርን።"
     },
     "readingSettings": {
       "title": "ንባብ",
@@ -2117,8 +2119,9 @@
       "sentenceOther": "ካልእ ኩነታት ካርድታት፦ {other}።"
     },
     "libraryWordSelection": {
-      "train": "ነዞም ቃላት ተለማመድ",
-      "setup": "በዞም ቃላት ልምምድ ኣዳሉ"
+      "train": "ተለማመድ",
+      "setup": "በዞም ቃላት ልምምድ ኣዳሉ",
+      "play": "ተጻወት"
     },
     "vocabularySelection": {
       "selection": "ቃላት ምረጽ",
@@ -2302,7 +2305,7 @@
       "loadError": "መዝገባት ኪጽዓኑ ኣይከኣሉን።",
       "retry": "ደጊምካ ፈትን",
       "removeMeaning": "ትርጉም ኣልዕል",
-      "addWord": "ቃልካ ወስኽ",
+      "addWord": "ቃል ወስኽ",
       "drafts": "ንድፍታት",
       "editCard": "ካርድ ኣስተኻኽል",
       "deleteDraft": "ንድፊ ሰርዝ",
@@ -2494,7 +2497,7 @@
       "search": "ኣርእስታትን እኩባትን ድለ",
       "empty": "ዝተረኽበ እኩብ የለን",
       "clear": "ምድላይ ኣጽሪ",
-      "open": "እኩብ ክፈት",
+      "open": "ኣብ ቤተ መጻሕፍቲ ክፈት",
       "available": "ዝርከብ",
       "collections": "እኩባት",
       "meanings": "ትርጉማት",
@@ -2513,7 +2516,8 @@
       "wordsNamed": "ኩሎም ቃላት · {title}",
       "practiceNamed": "ልምምድ · {title}",
       "allTopics": "ኩሎም ኣርእስቲታት",
-      "allLevels": "ኩሎም ደረጃታት"
+      "allLevels": "ኩሎም ደረጃታት",
+      "saveTraining": "ኣብ ልምምድ ዓቅብ"
     },
     "dictionaryMorphology": {
       "shortSlots": {
@@ -2671,7 +2675,8 @@
         "collectionSession": "እኩባት · {name}",
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
-        "illustrationChanges": "መጠን ምስሊ ተቐይሩ፣ ዳግማይ ብኮድ ተቐይሩ"
+        "illustrationChanges": "መጠን ምስሊ ተቐይሩ፣ ዳግማይ ብኮድ ተቐይሩ",
+        "toPick": "ናብ ምርጫ «{name}» ተመለስ"
       }
     },
     "trainingCollections": {
@@ -2739,7 +2744,8 @@
           "few": "{count} ካርድታት ተሪፎም",
           "many": "{count} ካርድታት ተሪፎም",
           "other": "{count} ካርድታት ተሪፎም"
-        }
+        },
+        "startedProgress": "ካብ {total}፣ {started} ምምሃር ጀሚርካ"
       }
     }
   },

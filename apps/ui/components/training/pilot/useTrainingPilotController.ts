@@ -1,3 +1,4 @@
+import { selectionDraft } from "@/lib/training/setups/selectionDraft";
 
 import { localizedField } from "@/lib/i18n/catalog";
 import { sourceWordSelection } from "@/lib/training/sourceWordSelection";
@@ -527,36 +528,10 @@ export function useTrainingPilotController({
     hasAvailableLists: listOptions.length > 0 || dictionaryOptions.length > 0,
   });
 
-  const initialDraft: TrainingSetupDraft = {
-    family: exerciseFamily,
-    // The ordinary scope remains persisted as `understanding` while an idiom
-    // run is active. The setup draft must still point at the idiom scenario so
-    // presets round-trip through validation and can be started again.
-    scenarioId: exerciseFamily === "idiom" ? "idiom" : exerciseFamily === "sentence" ? "sentences" : activeScenario,
-    modes: enabledModes,
-    cardFilter,
-    listValue: activeListValue,
-    materialMode: focusFilter.dictionaryScope?.mode === "all"
-      ? "all-dictionaries"
-      : focusFilter.dictionaryScope?.mode === "selected"
-        ? "selected-dictionaries"
-        : "collection",
-    dictionaryIds: focusFilter.dictionaryScope?.dictionaryIds ?? [],
-    newReviewRatio,
-    sessionSize,
-    dateWindow: focusFilter.dateWindow,
-    daysAgo: focusFilter.daysAgo,
-    sourceValue: focusFilter.sourceId
-      ? `source:${focusFilter.sourceId}`
-      : focusFilter.sourceKind === "youtube"
-        ? "kind:youtube"
-        : "all",
-    ...(focusFilter.sourceWordStatus ? { sourceWordStatus: focusFilter.sourceWordStatus } : {}),
-    ...(focusFilter.vocabulary?{vocabulary:focusFilter.vocabulary}:{}),
-    ...(focusFilter.librarySelection?{librarySelection:focusFilter.librarySelection}:{}),
-    partOfSpeech: focusFilter.partOfSpeech ?? [],
-    nounArticles: focusFilter.nounArticles ?? [],
-  };
+  const initialDraft = selectionDraft({
+    family: exerciseFamily, scenarioId: activeScenario, modes: enabledModes, cardFilter,
+    listValue: activeListValue, newReviewRatio, sessionSize, focusFilter,
+  });
 
   const scenarioOptions = useMemo<TrainingSetupOption[]>(() => {
     if (!scenariosResolved) return [];

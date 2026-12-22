@@ -31,6 +31,7 @@ vi.mock("@/components/training/TrainingScreen", () => ({
         <p>training mount {mountNumber.current}</p>
         <p>destination {destination ?? "unknown"}</p>
         {progress.goal && <p>words goal {progress.goal}</p>}
+        <button onClick={() => onRequestDestination?.("training")}>Train</button>
         <button onClick={() => onRequestDestination?.("library")}>
           Library
         </button>
@@ -386,4 +387,16 @@ test("approved history returns to its Statistics origin without remounting Train
 test('an invitation enters the existing library shell without a secret URL parameter',()=>{
  render(<TrainingLibraryShell user={user} invitationCode={'A'.repeat(26)}/>);
  expect(screen.getByText('destination library')).toBeInTheDocument();expect(window.location.href).not.toContain('A'.repeat(26));
+});
+
+test("a successful launch leaves Library even if the URL was already restored", () => {
+  render(<TrainingLibraryShell user={user} />);
+  fireEvent.click(screen.getByRole("button", { name: "Library" }));
+  expect(screen.getByText("destination library")).toBeVisible();
+  window.history.replaceState(window.history.state, "", "/");
+  const entries = window.history.length;
+  fireEvent.click(screen.getByRole("button", { name: "Train" }));
+  expect(screen.getByText("destination training")).toBeVisible();
+  expect(window.history.length).toBe(entries);
+  expect(trainingMounts).toBe(1);
 });

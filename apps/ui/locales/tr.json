@@ -1611,7 +1611,9 @@
       "preview": "Önizleme",
       "cards": "kart",
       "progressHelp": "Alıştırma oturumundaki ilerlemenizi gösterir. Düz çizgi düz bir hat, Dalga kıvrımlı bir hat kullanır. En fazla 30 kartlık oturumlarda her nokta bir kartı temsil eder. Kart sayısı 30’u aşarsa her ikisi de hareketli bir işaret bulunan kesintisiz çizgi kullanır. Kapalı seçeneği animasyonu gizler ve kart sayısını gösterir.",
-      "countHelp": "Kart sınırı olan oturumlarda, tamamlanan kart sayısını ilerleme animasyonunun yanında gösterir. Sınırsız oturumlarda veya animasyon Kapalı olduğunda kart sayısı her zaman görünür."
+      "countHelp": "Kart sınırı olan oturumlarda, tamamlanan kart sayısını ilerleme animasyonunun yanında gösterir. Sınırsız oturumlarda veya animasyon Kapalı olduğunda kart sayısı her zaman görünür.",
+      "sessionLength": "Varsayılan oturum uzunluğu",
+      "sessionLengthHelp": "Yeni bir alıştırmadaki kart veya yeni bir oyun turundaki soru sayısı. Yeterli kart ya da soru yoksa sayı daha az olabilir. Kaydedilmiş ve devam eden oturumların uzunluğu değişmez."
     },
     "readingSettings": {
       "title": "Okuma metni",
@@ -2117,8 +2119,9 @@
       "sentenceOther": "Diğer kart durumları: {other}."
     },
     "libraryWordSelection": {
-      "train": "Bu kelimelerle çalış",
-      "setup": "Bu kelimelerle alıştırma oluştur"
+      "train": "Çalış",
+      "setup": "Bu kelimelerle alıştırma oluştur",
+      "play": "Oyna"
     },
     "vocabularySelection": {
       "selection": "Kelimeleri seç",
@@ -2302,7 +2305,7 @@
       "loadError": "Sözlük maddeleri yüklenemedi.",
       "retry": "Tekrar dene",
       "removeMeaning": "Anlamı kaldır",
-      "addWord": "Kendi kelimeni ekle",
+      "addWord": "Kelime ekle",
       "drafts": "Taslaklar",
       "editCard": "Kartı düzenle",
       "deleteDraft": "Taslağı sil",
@@ -2494,7 +2497,7 @@
       "search": "Konu ve koleksiyon ara",
       "empty": "Koleksiyon bulunamadı",
       "clear": "Aramayı temizle",
-      "open": "Koleksiyonu aç",
+      "open": "Kitaplıkta aç",
       "available": "Kullanılabilir",
       "collections": "Koleksiyonlar",
       "meanings": "Anlamlar",
@@ -2513,7 +2516,8 @@
       "wordsNamed": "Tüm kelimeler · {title}",
       "practiceNamed": "Alıştırma · {title}",
       "allTopics": "Tüm konular",
-      "allLevels": "Tüm seviyeler"
+      "allLevels": "Tüm seviyeler",
+      "saveTraining": "Alıştırma’ya kaydet"
     },
     "dictionaryMorphology": {
       "shortSlots": {
@@ -2671,7 +2675,8 @@
         "collectionSession": "Koleksiyon · {name}",
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
-        "illustrationChanges": "Görsel yeniden boyutlandırıldı ve kodlandı"
+        "illustrationChanges": "Görsel yeniden boyutlandırıldı ve kodlandı",
+        "toPick": "“{name}” seçkisine dön"
       }
     },
     "trainingCollections": {
@@ -2739,7 +2744,8 @@
           "few": "{count} kart kaldı",
           "many": "{count} kart kaldı",
           "other": "{count} kart kaldı"
-        }
+        },
+        "startedProgress": "{started} / {total} başlandı"
       }
     }
   },

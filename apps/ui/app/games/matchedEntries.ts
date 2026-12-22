@@ -3,7 +3,7 @@ import type { Item } from "./model";
 
 export type QuestionBinding = { entryId: string; partnerEntryId?: string };
 
-// Use the full set of applicable questions, not just the next five prompts.
+// Use the full set of applicable questions, not just the upcoming round.
 export function playableWordIds(library: GameLibrary, questions: string[], bindings?: Record<string, QuestionBinding>) {
   const covered = new Set<string>();
   for (const id of questions) {

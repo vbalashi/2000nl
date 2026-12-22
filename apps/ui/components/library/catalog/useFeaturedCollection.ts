@@ -21,9 +21,3 @@ export function useCollectionArtwork(lists: readonly WordListSummary[], language
     return matches;
   }, [lists, language, previews]);
 }
-
-// Russian editorial copy and its associated actions remain locale-specific.
-export function useFeaturedCollections(lists: readonly WordListSummary[], language: string, locale: string) {
-  const artwork = useCollectionArtwork(lists, language);
-  return useMemo(() => locale === "ru" ? artwork : new Map<string, CollectionPreview>(), [artwork, locale]);
-}

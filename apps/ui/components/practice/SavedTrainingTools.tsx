@@ -64,7 +64,7 @@ export function SavedTrainingTools({ language, filter, onChange, languages, canF
   onCreate: () => void;
   onBrowse?: () => void;
 }) {
-  const { overview:copy, catalog } = getInterfaceCatalog(language).features.trainingCollections;
+  const { trainingCollections: {overview:copy}, editorialCatalog } = getInterfaceCatalog(language).features;
   const multilingual = canFilter && languages.length > 1;
   const search = useListSearch({
     label:copy.search, placeholder:copy.searchHint, clear:copy.clearSearch, enabled:canFilter,
@@ -73,7 +73,7 @@ export function SavedTrainingTools({ language, filter, onChange, languages, canF
   return <div className={s.tools}>
     <div className={s.actions} data-multilingual={multilingual || undefined}>
       {onBrowse && <ActionButton onClick={onBrowse}>
-        <BookOpen size={16} aria-hidden />{catalog.title}
+        <BookOpen size={16} aria-hidden />{editorialCatalog.tab}
       </ActionButton>}
       <div className={s.filters}>
         {multilingual && <LanguageFilter language={language} languages={languages} value={filter.language}

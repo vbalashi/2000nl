@@ -1,5 +1,6 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { TrainingInteractionPreferencesProvider, defaultTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import {
   TrainingTodaySetup,
@@ -148,7 +149,7 @@ test("all available cards preserves the mix, and changing the mix preserves all 
   render(<TrainingTodaySetup {...baseProps} userId="all-due" trainingLanguageCode="nl" onStart={onStart} />);
   fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
   fireEvent.click(screen.getByRole("button", { name: /^Session / }));
-  fireEvent.change(screen.getByRole("slider", { name: "Session size" }), { target: { value: "6" } });
+  fireEvent.change(screen.getByRole("slider", { name: "Session size" }), { target: { value: "7" } });
   await calculateAndStart();
   expect(onStart).toHaveBeenLastCalledWith(expect.objectContaining({ cardFilter: "both", sessionSize: "all-due-today" }));
   await reopenCalculatedTraining();
@@ -922,7 +923,7 @@ test("Change mix opens Session, preserves saved settings until explicit save, an
  fireEvent.click(await screen.findByRole("button",{name:"Change mix"}));
  await screen.findByRole("heading",{name:"Session builder"});
  expect(screen.getByRole("button",{name:/^Session /})).toHaveAttribute("aria-expanded","true");
- expect(screen.getByRole("slider",{name:"Session size"})).toHaveValue("6");
+ expect(screen.getByRole("slider",{name:"Session size"})).toHaveValue("7");
  expect(screen.queryByLabelText("Available cards")).toBeNull();
  expect(availabilityRequests).toHaveBeenLastCalledWith(expect.objectContaining({enabled:true}));
  expect(screen.getByRole("button",{name:"Start training"})).toBeEnabled();
@@ -965,7 +966,7 @@ test.each([0,8])("builder starts its draft directly without implicitly saving (%
  render(<TrainingTodaySetup {...baseProps} userId="direct-draft" trainingLanguageCode="nl" onStart={onStart}/>);
  fireEvent.click(await screen.findByRole("button",{name:"Create training"}));
  fireEvent.click(screen.getByRole("button",{name:/^Session /}));
- fireEvent.change(screen.getByRole("slider",{name:"Session size"}),{target:{value:"4"}});
+ fireEvent.change(screen.getByRole("slider",{name:"Session size"}),{target:{value:"5"}});
  fireEvent.click(screen.getByRole("button",{name:"Start training"}));
  expect(onStart).toHaveBeenCalledOnce();expect(onStart.mock.calls[0][0]).toMatchObject({sessionSize:40});
  expect(accounts.get("direct-draft")).toBeUndefined();
@@ -1066,3 +1067,37 @@ test('curated material failure remains retryable while another catalog is loadin
   expect(onStart).not.toHaveBeenCalled();
   expect(repository.save).not.toHaveBeenCalled();
 }, 15_000);
+
+
+test("Create uses the account length, then a late refresh preserves a manual choice of five", async () => {
+  const onStart = vi.fn();
+  let resolve!: (value: typeof defaultTrainingInteractions) => void;
+  const repository = {load: () => new Promise<typeof defaultTrainingInteractions>(done => {resolve = done;}), save: vi.fn()};
+  render(<TrainingInteractionPreferencesProvider userId="late-length" startupSize={15} repository={repository}>
+    <TrainingTodaySetup {...baseProps} userId="late-length" trainingLanguageCode="nl"
+      initialDraft={{...initialDraft,sessionSize:10}} onStart={onStart} />
+  </TrainingInteractionPreferencesProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Session / }));
+  const size = screen.getByRole("slider", { name: "Session size" });
+  expect(size).toHaveAttribute("aria-valuetext", "15 cards");
+  fireEvent.change(size, {target:{value:"0"}});
+  await act(async () => resolve({...defaultTrainingInteractions, defaultSessionSize:10}));
+  expect(size).toHaveAttribute("aria-valuetext", "5 cards");
+  await calculateAndStart();
+  expect(onStart).toHaveBeenCalledWith(expect.objectContaining({sessionSize:5}));
+});
+
+test.each([5,10])("a saved length of %i survives a different default for an otherwise identical recipe", async sessionSize => {
+  const userId = "saved-length-" + sessionSize;
+  const saved = {id:"saved", name:"Practice", draft:{...initialDraft,sessionSize}};
+  seedAccount(userId, [saved]);
+  const onStart = vi.fn();
+  render(<TrainingInteractionPreferencesProvider userId={userId} initial={{...defaultTrainingInteractions,defaultSessionSize:15}}>
+    <TrainingTodaySetup {...baseProps} userId={userId} trainingLanguageCode="nl"
+      initialDraft={{...initialDraft,sessionSize:15}} onStart={onStart}/>
+  </TrainingInteractionPreferencesProvider>);
+  await screen.findByRole("heading", {name:saved.name, level:2});
+  await calculateAndStart();
+  await waitFor(() => expect(onStart).toHaveBeenCalledWith(saved.draft, saved.name, {trainingId:saved.id}));
+});

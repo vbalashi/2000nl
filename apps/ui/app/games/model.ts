@@ -27,6 +27,7 @@ export type Round = {
   pack?: Pack;
   nextStory?: Pack;
   storyOffset?: number;
+  nextReplayOffset?: number;
   storyTotal?: number;
 };
 

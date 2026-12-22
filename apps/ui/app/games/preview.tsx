@@ -19,7 +19,8 @@ import { prepareQuestion, type Catalog, type Item, type Language, type Pack, typ
 import { initialMaterial, MaterialPicker, type GameLibrary, type Material, type PickerPosition } from "./picker";
 import { reserveGames } from "./pickerPlan";
 import { dayKey, nextRound, packProgress, type Progress } from "./progress";
-import { ReviewList, reviewLimit } from "./review";
+import { useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
+import { ReviewList } from "./review";
 import { GameSession } from "./session";
 import s from "./games.module.css";
 
@@ -66,6 +67,7 @@ export function GamesPreview({
   loadingLibrary?: boolean;
   returnTo?: "library";
 }) {
+  const { preferences: { defaultSessionSize } } = useTrainingInteractions();
   const { packs, items } = content;
   const [panel, setPanel] = useState<Panel | null>(initialSource ? { kind: "material", choosing: true } : null);
   const [round, setRound] = useState<Round | null>(null);
@@ -155,14 +157,16 @@ export function GamesPreview({
     setRound({ ...next, questions: next.questions.map(prepareQuestion) });
     if (!round) onPlayingChange?.(true);
   }
-  function openPack(pack: Pack, title = pack.title) {
+  function openPack(pack: Pack, title = pack.title, replayStart = 0) {
     const position = stories.indexOf(pack);
     const isStory = position >= 0;
     const counts = isStory ? stats(pack) : undefined;
     const replay = counts && counts.seen === counts.total;
-    const ids = replay ? pack.items : nextRound(progress, pack.items);
+    const ids = replay ? pack.items.slice(replayStart, replayStart + defaultSessionSize)
+      : nextRound(progress, pack.items, defaultSessionSize);
     // A round can be shorter than the remaining story. Keep its absolute starting point.
-    const offset = replay ? 0 : counts?.seen;
+    const offset = replay ? replayStart : counts?.seen;
+    const end = (offset ?? 0) + ids.length;
     if (counts) setLastStory({ id: pack.id, initialSeen: counts.seen });
     begin({
       title,
@@ -170,7 +174,9 @@ export function GamesPreview({
       questions: ids.map((id) => items[id]).filter(Boolean),
       alternate: false,
       retry: false,
-      nextStory: counts && (replay || counts.seen + ids.length >= counts.total) ? stories[position + 1] : undefined,
+      nextStory: counts && end >= counts.total ? stories[position + 1] : undefined,
+      // First-pass progress is already complete during a replay.
+      nextReplayOffset: replay && end < counts.total ? end : undefined,
       storyOffset: offset,
       storyTotal: counts?.total,
     });
@@ -197,14 +203,14 @@ export function GamesPreview({
   function review(entries: typeof difficult) {
     begin({
       title: t.difficult,
-      questions: entries.slice(0, reviewLimit).map(({ id }) => items[id]),
+      questions: entries.slice(0, defaultSessionSize).map(({ id }) => items[id]),
       alternate: true,
       retry: false,
     });
   }
   function planMaterial() {
     if (!activeOptions.length) return { ids: [], conflicts: [] };
-    const limit = Math.max(5, selected.length);
+    const limit = Math.max(defaultSessionSize, selected.length);
     const available = new Set(activeOptions.flatMap(({ ids }) => ids));
     const overdue = difficult.filter((entry) => entry.day < today && available.has(entry.id)).slice(0, 2);
     const ids: string[] = [];
@@ -257,7 +263,7 @@ export function GamesPreview({
   const activePack = round?.pack;
   const next = round?.nextStory;
   const activeProgress = activePack && stats(activePack);
-  const canContinue = activePack && activeProgress && activeProgress.seen < activeProgress.total;
+  const canContinue = activePack && activeProgress && (activeProgress.seen < activeProgress.total || round?.nextReplayOffset !== undefined);
 
   return (
     <div className={theme.theme + " " + s.surface} lang={language} data-colour-mode="app">
@@ -276,7 +282,7 @@ export function GamesPreview({
               if (returnToMaterial.current) focusMaterial();
             }}
             onRetry={(questions) => begin({ ...round, questions, retry: true, alternate: !round.alternate })}
-            onContinue={next ? () => openPack(next) : canContinue ? () => openPack(activePack, round.title) : undefined}
+            onContinue={next ? () => openPack(next) : canContinue ? () => openPack(activePack, round.title, round.nextReplayOffset) : undefined}
           />
         </div>
       ) : (
@@ -314,7 +320,7 @@ export function GamesPreview({
                   </button>
                   <button type="button" className={s.textButton} onClick={() => review(difficult)}>
                     <RotateCcw size={16} aria-hidden="true" />
-                    {t.repair} · {Math.min(difficult.length, reviewLimit)}
+                    {t.repair} · {Math.min(difficult.length, defaultSessionSize)}
                   </button>
                 </div>
               </section>
@@ -397,7 +403,7 @@ export function GamesPreview({
           ) : (
             <div className={s.panelBody}>
               {panel.kind === "review" ? (
-                <ReviewList entries={difficult} items={items} language={language} text={t} onReview={review} />
+                <ReviewList limit={defaultSessionSize} entries={difficult} items={items} language={language} text={t} onReview={review} />
               ) : (
                 <div className={s.list}>
                   {panelPacks.map((pack) => {

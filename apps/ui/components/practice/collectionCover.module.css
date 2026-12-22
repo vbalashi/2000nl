@@ -1,33 +1,79 @@
 .cover {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--practice-space-content);
+  display: grid;
+  grid-template-columns: min(20%, 68px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
 }
-.intro {
+.art {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  min-width: 0;
+}
+.art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: var(--practice-radius-panel);
+}
+.art span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--practice-radius-panel);
+  font: 500 var(--practice-text-number)/1 var(--practice-font-reading);
+  color: var(--practice-selected-text);
+  background: var(--practice-selected);
+}
+.details { min-width: 0; overflow-wrap: anywhere; }
+.cover .details h2 { margin: 0 0 4px; }
+.cover > button {
+  align-self: start;
+  margin-block-start: -6px;
+  margin-inline-end: -8px;
+}
+.progress, .activity {
+  font: 400 var(--practice-text-body)/1.5 var(--practice-font-ui);
+  min-height: max(24px, 1.5em);
+  color: var(--practice-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.progress button, .activity button {
+  min-height: 24px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  text-align: start;
+  color: var(--practice-selected-text);
+  cursor: pointer;
+  font: inherit;
+}
+.progress button {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.progress svg { flex: none; }
+.progress svg:dir(rtl) { transform: scaleX(-1); }
+.activity button, .progress button:hover { text-decoration: underline; }
+.activity {
   display: flex;
-  flex: 1;
   align-items: center;
   justify-content: space-between;
-  gap: var(--practice-space-content);
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  color: var(--practice-text);
+  min-height: 24px;
 }
-.intro > div { min-width: 0; }
-.illustration {
-  flex: none;
-  width: min(33%, 160px);
-  height: auto;
-  object-fit: contain;
+.duration {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--practice-text-secondary);
 }
-@media (max-width: 360px), (max-height: 650px) {
-  .illustration { width: min(28%, 100px); }
-}
-.coverage {
-  display: grid;
-  gap: 5px;
-  min-width: min(38vw, 220px);
-}
-.coverage strong {
-  font-size: var(--practice-text-body);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
+.duration svg { flex: none; }
+@media (max-width: 360px) {
+  .cover { gap: 8px; grid-template-columns: 18% minmax(0, 1fr) auto; }
+  .art span { font-size: var(--practice-text-title-sm); }
 }

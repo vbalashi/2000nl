@@ -129,3 +129,37 @@ test('unrelated database errors do not trigger legacy fallback',async()=>{
  await expect(trainingInteractionRepository.load('owner')).rejects.toThrow('training_interactions_load_failed');
  expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+test("an account length update retries on a concurrent language change and preserves shortcuts", async () => {
+  const reply = (value: unknown) => new Response(JSON.stringify(value), {status:200});
+  const original = {onboardingLanguage:"en",trainingShortcuts:{answer:["Space",null]}};
+  const fresh = {...original, onboardingLanguage:"nl"};
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(reply({defaultSessionSize:5}))
+    .mockResolvedValueOnce(reply({preferences:original}))
+    .mockResolvedValueOnce(new Response(JSON.stringify({code:"PGRST116",details:"The result contains 0 rows"}), {status:406}))
+    .mockResolvedValueOnce(reply({preferences:fresh})).mockResolvedValueOnce(reply({user_id:"owner"}));
+  vi.stubGlobal("fetch",fetch);
+  expect((await trainingInteractionRepository.load("owner")).defaultSessionSize).toBe(5);
+  await trainingInteractionRepository.saveSessionSize!("owner", 15);
+  expect(fetch).toHaveBeenCalledTimes(5);
+  expect(JSON.parse(fetch.mock.calls[4][1].body)).toEqual({preferences:{...fresh,defaultSessionSize:15}});
+  const url = new URL(fetch.mock.calls[4][0]);
+  expect(url.searchParams.get("user_id")).toBe("eq.owner");
+  expect(url.searchParams.get("preferences")).toBe("eq." + JSON.stringify(fresh));
+});
+
+test("a failed length change restores the last confirmed length without saving gestures", async () => {
+  const repository = {load:vi.fn(),save:vi.fn(),saveSessionSize:vi.fn().mockRejectedValue(new Error())};
+  function Length(){
+    const {preferences, save, saveStatus} = useTrainingInteractions();
+    return <button onClick={()=>void save({...preferences,defaultSessionSize:15})}>{preferences.defaultSessionSize} {saveStatus}</button>;
+  }
+  render(<TrainingInteractionPreferencesProvider userId="owner" initial={{...defaultTrainingInteractions,defaultSessionSize:5}} repository={repository}>
+    <Length/>
+  </TrainingInteractionPreferencesProvider>);
+  fireEvent.click(screen.getByRole("button",{name:"5 idle"}));
+  await screen.findByRole("button",{name:"5 error"});
+  expect(repository.saveSessionSize).toHaveBeenCalledWith("owner",15);
+  expect(repository.save).not.toHaveBeenCalled();
+});

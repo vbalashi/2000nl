@@ -7,8 +7,27 @@
 }
 .frame[data-single] { grid-area:1/1; }
 .article { display:flex; flex-direction:column; height:100%; outline:none; }
-.back, .actions { display:flex; align-items:center; gap:6px; }
-.actions { flex-wrap:wrap; }
+.back, .open { display:flex; align-items:center; gap:6px; }
+.actions {
+  grid-column:1/-1;
+  display:grid;
+  grid-template-columns:fit-content(53%) minmax(0,1fr);
+  align-items:center;
+  justify-items:start;
+  gap:4px;
+}
+.actions p { grid-column:1/-1; font-size:var(--practice-text-small); color:var(--practice-text-muted); }
+.open {
+  min-height:44px;
+  max-width:100%;
+  margin-block:-6px;
+  text-align:start;
+  color:var(--practice-text-muted);
+  font:400 var(--practice-text-small)/1.4 var(--practice-font-ui);
+}
+.open svg, .actions svg { flex:none; }
+.open:hover { color:var(--practice-text); }
+.open:focus-visible { outline:2px solid var(--practice-focus); outline-offset:2px; }
 .back {
   position:sticky;
   top:0;
@@ -37,11 +56,17 @@
   overflow-wrap: anywhere;
   font: 400 var(--practice-text-body)/1.5 var(--practice-font-ui);
 }
+/* The single-column preview scrolls with the touch gesture. Preserve the
+   rail for mouse and keyboard users and in forced colors. */
+@media (pointer:coarse) and (forced-colors:none) {
+  .frame[data-single] .pane { scrollbar-width:none; }
+  .frame[data-single] .pane::-webkit-scrollbar { display:none; }
+}
 .pane p { margin: 0; }
 .cover {
-  display:flex;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
   align-items:center;
-  justify-content:space-between;
   gap:12px;
   padding:16px 18px;
   margin-bottom:8px;
@@ -60,9 +85,14 @@
   font:500 var(--practice-text-page)/1.1 var(--practice-font-reading);
   letter-spacing:-.02em;
 }
-.art { width:32%; max-width:142px; height:auto; flex:none; }
+.art { width:32cqi; max-width:142px; height:auto; flex:none; }
 .pane > p, .pane > [role=alert] { padding:12px 14px; color:var(--practice-text-muted); }
+@container (max-width:430px) {
+  .actions { min-height:48px; }
+  .frame .pane .cover .actions button { padding-inline:8px; }
+  .actions button span { text-align:start; }
+}
 @container (max-width:380px) {
   .cover { padding:12px; gap:6px; }
-  .art { width:27%; }
+  .art { width:27cqi; }
 }

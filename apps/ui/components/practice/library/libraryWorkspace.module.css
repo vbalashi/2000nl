@@ -288,6 +288,26 @@
   align-items: center;
   gap: 8px;
 }
+.scopeRow:has(.setupSelection) .scopeSummary { grid-column: 1 / -1; }
+.scopeRow:has(.setupSelection) > .scope { justify-self: start; text-align: start; }
+.setupSelection {
+  grid-column: 2;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  color: var(--practice-accent);
+  background: transparent;
+  cursor: pointer;
+  font: 500 var(--practice-text-small)/1.4 var(--practice-font-ui);
+}
+.setupSelection:disabled { opacity: .5; cursor: default; }
+.setupSelection > svg { flex: none; }
+.setupSelection:focus-visible { outline: 2px solid var(--practice-focus); outline-offset: 2px; }
 .scopeSummary {
   min-width: 0;
 }

@@ -111,6 +111,25 @@ that revision, so a changed resource rejects an old page cursor. The public
 migration is a fresh-install contract; managed upgrades use the private release
 process.
 
+## Practising Library results
+
+Train starts a meaning session in the current training language. Set up training
+opens the editor with the same applied criteria. It also handles a different
+Library language. Both preserve the original source, vocabulary and query
+criteria across pages. Replacing a paused session requires an explicit choice.
+
+For Dutch games, Play opens the game picker with the current collection or
+filtered article results. Words search can split one article across pages,
+so the full-filter action follows its cursors even after seeing every article.
+The game picker intersects matching meaning IDs with the current authorized
+index. An article's other meanings cannot supply extra questions. If a pair is
+required, both meanings must qualify.
+
+Filtered game selection supports up to 2,500 articles. Larger results and
+unrestricted dictionary browsing offer explicit article selection instead.
+During manual selection the training actions are hidden because they would
+apply to every matching article, including unchecked ones.
+
 ## Selecting articles for a collection
 
 In ordinary Words browsing, the result counter opens actions for training and

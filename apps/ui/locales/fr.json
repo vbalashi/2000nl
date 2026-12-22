@@ -1611,7 +1611,9 @@
       "preview": "Aperçu",
       "cards": "cartes",
       "progressHelp": "Affiche votre progression pendant une session. « Fil » suit une ligne droite et « Vague », une courbe. Jusqu’à 30 cartes, chaque point représente une carte. Au-delà, les deux modes utilisent une ligne continue et un repère mobile. En mode désactivé, seul le nombre de cartes s’affiche.",
-      "countHelp": "Ajoute le nombre de cartes terminées à côté de l’animation dans une session limitée. Ce nombre reste toujours visible dans les sessions sans limite ou si l’animation est désactivée."
+      "countHelp": "Ajoute le nombre de cartes terminées à côté de l’animation dans une session limitée. Ce nombre reste toujours visible dans les sessions sans limite ou si l’animation est désactivée.",
+      "sessionLength": "Taille de session par défaut",
+      "sessionLengthHelp": "Nombre de cartes dans un nouvel entraînement ou de questions dans une nouvelle manche. S’il y en a moins de disponibles, la session sera plus courte. Les sessions enregistrées et en cours gardent leur taille."
     },
     "readingSettings": {
       "title": "Texte de lecture",
@@ -2117,8 +2119,9 @@
       "sentenceOther": "Autres statuts des cartes : {other}."
     },
     "libraryWordSelection": {
-      "train": "S’entraîner sur ces mots",
-      "setup": "Préparer un entraînement avec ces mots"
+      "train": "S’entraîner",
+      "setup": "Préparer un entraînement avec ces mots",
+      "play": "Jouer"
     },
     "vocabularySelection": {
       "selection": "Choisir les mots",
@@ -2302,7 +2305,7 @@
       "loadError": "Impossible de charger les articles.",
       "retry": "Réessayer",
       "removeMeaning": "Retirer le sens",
-      "addWord": "Ajouter votre propre mot",
+      "addWord": "Ajouter un mot",
       "drafts": "Brouillons",
       "editCard": "Modifier la carte",
       "deleteDraft": "Supprimer le brouillon",
@@ -2494,7 +2497,7 @@
       "search": "Rechercher des thèmes et des collections",
       "empty": "Aucune collection trouvée",
       "clear": "Effacer la recherche",
-      "open": "Ouvrir la collection",
+      "open": "Ouvrir dans la bibliothèque",
       "available": "Disponibles",
       "collections": "Collections",
       "meanings": "Sens",
@@ -2513,7 +2516,8 @@
       "wordsNamed": "Tous les mots · {title}",
       "practiceNamed": "S’entraîner · {title}",
       "allTopics": "Tous les thèmes",
-      "allLevels": "Tous les niveaux"
+      "allLevels": "Tous les niveaux",
+      "saveTraining": "Ajouter à « Entraînement »"
     },
     "dictionaryMorphology": {
       "shortSlots": {
@@ -2671,7 +2675,8 @@
         "collectionSession": "Collection · {name}",
         "illustrationAuthor": "Word Atlas contributors（词光）",
         "illustrationLicense": "CC BY 4.0",
-        "illustrationChanges": "Image redimensionnée et réencodée"
+        "illustrationChanges": "Image redimensionnée et réencodée",
+        "toPick": "Revenir à la sélection « {name} »"
       }
     },
     "trainingCollections": {
@@ -2739,7 +2744,8 @@
           "few": "Encore {count} cartes",
           "many": "Encore {count} cartes",
           "other": "Encore {count} cartes"
-        }
+        },
+        "startedProgress": "En cours : {started} sur {total}"
       }
     }
   },

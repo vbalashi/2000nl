@@ -10,7 +10,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { BookOpen, Folders, List, Play, Share2 } from "lucide-react";
 import { EditorialCatalog, hasEditorialCollections } from "@/components/library/catalog/EditorialCatalog";
 import type { CollectionPreview } from "@/lib/collectionPreview";
-import { useFeaturedCollections } from "@/components/library/catalog/useFeaturedCollection";
+import { useCollectionArtwork } from "@/components/library/catalog/useFeaturedCollection";
 import { IconAction } from "@/components/practice/ui/IconAction";
 import { catalogCopy } from "@/components/library/catalog/copy";
 import type { CollectionSourceRead } from "@/components/library/sharing/SelectedCollectionSourceStatus";
@@ -65,7 +65,7 @@ type Props = {
   activeList: WordListSummary | null;
   onReloadLists: () => Promise<void>;
   onOpenListMembership?: (membership: EntryLearningListMembership) => void;
-  catalogRequest?: {ownerId: string; language: string; tab?: "words"; listId?: string} | null;
+  catalogRequest?: {ownerId: string; language: string; tab?: "words"; listId?: string; pickId?: string} | null;
   onPracticeFeatured?: (preview: CollectionPreview) => void;
   canPracticeFeatured?: (preview: CollectionPreview) => boolean;
   onTrainSelection?:(selection:import("@/lib/vocabulary/libraryTrainingHandoff").LibraryTrainingHandoff)=>void;
@@ -104,7 +104,7 @@ function LibraryDestinationSession({
   const sharingEnabled=process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED==='true';
   const [pendingCode,setPendingCode]=useState(sharingEnabled?invitationCode??null:null);
   const [catalogLabel,setCatalogLabel]=useState<CollectionCatalogScopeRequest>();
-  const featured = useFeaturedCollections(lists, language, interfaceLanguage).get(searchState.collectionId ?? "");
+  const featured = useCollectionArtwork(lists, language).get(searchState.collectionId ?? "");
   const editorialEnabled = hasEditorialCollections(lists, language);
   const [requestedTab, setDestination] = useState<LibraryTab>(pendingCode ? "shared" : "words");
   const destination = requestedTab === "editorial" && !editorialEnabled ? "words" : requestedTab;
@@ -213,11 +213,18 @@ function LibraryDestinationSession({
     });
     setDestination("words");
   }, [language]);
+  const [pickRequest, setPickRequest] = useState<{pickId: string; language: string}>();
   const handledCatalogRequest = React.useRef<Props["catalogRequest"]>(null);
   React.useLayoutEffect(() => {
     if (!open || !catalogRequest || handledCatalogRequest.current === catalogRequest) return;
+    if (catalogRequest.ownerId !== userId || catalogRequest.language !== language || pendingCode) {
+      handledCatalogRequest.current = catalogRequest;
+      return;
+    }
+    // A return from a restored session can arrive before the list catalog.
+    if (catalogRequest.pickId && !editorialEnabled) return;
     handledCatalogRequest.current = catalogRequest;
-    if (catalogRequest.ownerId !== userId || catalogRequest.language !== language || pendingCode) return;
+    setPickRequest(catalogRequest.pickId ? {pickId:catalogRequest.pickId, language} : undefined);
     if (catalogRequest.tab === "words") {
       setSearchState({...createDictionarySearchTabState(), languageCode:language});
       setDestination("words");
@@ -243,6 +250,7 @@ function LibraryDestinationSession({
   const catalog = catalogVisited && editorialEnabled && (
     <LibraryActiveTrainingEntry.Provider value={activeTrainingEntryId ?? null}>
       <EditorialCatalog previewUserId={previewUserId} canPracticeFeatured={canPracticeFeatured}
+        pickRequest={pickRequest?.language === language ? pickRequest : undefined}
         onPracticeFeatured={onPracticeFeatured} lists={lists} language={language} locale={interfaceLanguage}
         onOpen={openEditorial} translationLang={translationLang}
         articleActions={{userLists, onListsUpdated:onReloadLists, onOpenListMembership, onTrainWord}} />

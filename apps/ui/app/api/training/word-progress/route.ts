@@ -4,7 +4,7 @@ import { getRequestInterfaceSnapshot } from "@/lib/i18n/serverSnapshot";
 import { readPreviews } from "@/lib/previewServer";
 import { wordHistory } from "@/lib/training/wordHistory";
 import { withWordMapArt } from "@/lib/training/wordMapArt";
-import { wordProgress, wordProgressScope } from "@/lib/training/wordProgress";
+import { topicCoverage, wordProgress, wordProgressScope } from "@/lib/training/wordProgress";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,10 +25,14 @@ export async function GET(request: NextRequest) {
     const { data, error } = await auth.supabase.rpc("get_word_progress_v1", {
       p_language_code: scope.language,
       p_list_ids: covers.map(item => item.listId),
-      p_topic_id: scope.topic,
+      p_topic_id: scope.coverage ? null : scope.topic,
       p_entry_id: scope.entry,
     });
     if (error) return jsonNoStore({ error: "word_progress_unavailable" }, 503);
+    if (scope.coverage && scope.topic) {
+      const counts = topicCoverage(data, covers, scope.topic);
+      return counts ? jsonNoStore(counts) : empty();
+    }
     const catalog = Object.hasOwn(catalogs, scope.locale) ? catalogs[scope.locale] : catalogs.en;
     const result = wordProgress(data, covers, scope, catalog.features.wordProgress.goals);
     if (!result) return empty();
