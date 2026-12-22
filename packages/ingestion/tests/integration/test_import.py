@@ -1059,6 +1059,55 @@ def test_versioned_source_import_is_stable_and_fails_closed_on_drift(
         )
 
 
+def test_mixed_manifest_indexes_and_repairs_derived_forms(tmp_path: Path) -> None:
+    database_url = _require_local_test_database()
+    slug = f"mixed-{uuid4().hex}"
+    _write_manifest(tmp_path)
+    artifacts = [
+        {"filename": path.name, "payload": json.loads(path.read_text())[0]}
+        for path in sorted(tmp_path.glob("000*.json"))
+    ]
+    first, second = (item["payload"] for item in artifacts[:2])
+    first["lexical_v1"] = {
+        "reference_only": False, "search_forms": ["zitbanken"], "variants": [], "relations": [],
+    }
+    second["plural"] = "banken"
+    _write_manifest_artifacts(tmp_path, artifacts)
+
+    def run_import():
+        return import_entries(data_dir=tmp_path, database_url=database_url,
+                              dictionary_slug=slug, nt2_slug=slug)
+
+    def forms(cursor):
+        cursor.execute(
+            """
+            select binding.source_entry_key, array_agg(f.form order by f.form)
+            from public.word_forms f
+            join private.source_entry_bindings binding on binding.word_entry_id = f.word_id
+            join public.dictionaries d on d.id = f.dictionary_id
+            where d.slug = %s group by binding.source_entry_key
+            """, (slug,),
+        )
+        return dict(cursor.fetchall())
+
+    run_import()
+    with psycopg2.connect(database_url) as connection, connection.cursor() as cursor:
+        original = forms(cursor)
+        assert original[first["_source"]["source_entry_key"]] == ["bank", "zitbanken"]
+        assert original[second["_source"]["source_entry_key"]] == ["bank", "banken"]
+        cursor.execute(
+            "delete from public.word_forms where dictionary_id = "
+            "(select id from public.dictionaries where slug = %s) and form = 'banken'",
+            (slug,),
+        )
+        assert cursor.rowcount == 1
+
+    assert not run_import().no_op
+    with psycopg2.connect(database_url) as connection, connection.cursor() as cursor:
+        assert forms(cursor) == original
+    assert run_import().no_op
+
+
 def test_approved_refresh_keeps_identity_progress_and_exact_forms(tmp_path: Path) -> None:
     database_url = _require_local_test_database()
     slug = f"refresh-{uuid4().hex}"
