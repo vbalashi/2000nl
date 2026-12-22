@@ -5,7 +5,7 @@ export const LIBRARY_PARTS = VOCABULARY_PARTS.map(part=>part.id);
 export type LibraryPart = VocabularyPart;
 export type LibraryEntryFilters = {
   vocabulary?:VocabularySelection;
-  sort?:"alphabetical"|"spoken"|"written";
+  sort?:"alphabetical"|"recent"|"spoken"|"written";
   parts: LibraryPart[];
   article: "de" | "het" | null;
 };
@@ -41,7 +41,7 @@ export function parseLibraryEntryFilters(value: unknown): LibraryEntryFilters | 
     (article !== null && !parts.includes("noun")))
     return null;
   const vocabulary=record.vocabulary===undefined?undefined:parseVocabularySelection(record.vocabulary);
-  if(vocabulary===null||(record.sort!==undefined&&(typeof record.sort!=="string"||!["alphabetical","spoken","written"].includes(record.sort))))return null;
+  if(vocabulary===null||(record.sort!==undefined&&(typeof record.sort!=="string"||!["alphabetical","recent","spoken","written"].includes(record.sort))))return null;
   return { parts: [...new Set(parts as LibraryPart[])].sort(), article,...(vocabulary?{vocabulary}:{}),...(record.sort?{sort:record.sort as LibraryEntryFilters["sort"]}:{}) };
 }
 export function parseLibrarySearchScope(value: unknown): LibrarySearchScope | null {

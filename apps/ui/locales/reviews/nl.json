@@ -2475,5 +2475,6 @@
   "features.wordProgress.map.gamePractice.questions.few": {"source":"{count} questions","translationHash":"48a86ef3f5b24cd42f98e3c8005b791e62f49dc228abb132c25c4dab72930323"},
   "features.wordProgress.map.gamePractice.questions.many": {"source":"{count} questions","translationHash":"48a86ef3f5b24cd42f98e3c8005b791e62f49dc228abb132c25c4dab72930323"},
   "features.wordProgress.map.gamePractice.questions.other": {"source":"{count} questions","translationHash":"48a86ef3f5b24cd42f98e3c8005b791e62f49dc228abb132c25c4dab72930323"},
-  "features.sensePrompt.recallDutch": {"source":"Recall in Dutch","translationHash":"f1f1d389cca7655d7cab348e4445c1aa88004233721815dfee3b0883c1e44c00"}
+  "features.sensePrompt.recallDutch": {"source":"Recall in Dutch","translationHash":"f1f1d389cca7655d7cab348e4445c1aa88004233721815dfee3b0883c1e44c00"},
+  "features.librarySorting.recent": {"source":"Recently changed","translationHash":"ce99aa0cb7eb8649d8b4fa253b8e19d49d9310441c273c3092b7060c4aab0bcf"}
 }

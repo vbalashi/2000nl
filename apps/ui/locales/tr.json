@@ -2082,7 +2082,8 @@
       "written": "Yazı dili sıklığı",
       "help": "Her kelimenin ne sıklıkta kullanıldığını bilmiyoruz. Sıklığa göre sıralarken bu bilgisi olmayan kelimeler en sonda, alfabetik sırayla gösterilir.",
       "spokenHelp": "Konuşmalarda daha sık kullanılan kelimeler önce gelir.",
-      "writtenHelp": "Metinlerde daha sık kullanılan kelimeler önce gelir."
+      "writtenHelp": "Metinlerde daha sık kullanılan kelimeler önce gelir.",
+      "recent": "Son değiştirilenler"
     },
     "frequencyRange": {
       "from": "Başlangıç",

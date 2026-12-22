@@ -2082,7 +2082,8 @@
       "written": "Fréquence à l’écrit",
       "help": "La fréquence de certains mots est inconnue. Dans un tri par fréquence, ces mots apparaissent à la fin, par ordre alphabétique.",
       "spokenHelp": "Les mots les plus courants dans les conversations apparaissent en premier.",
-      "writtenHelp": "Les mots les plus courants dans les textes apparaissent en premier."
+      "writtenHelp": "Les mots les plus courants dans les textes apparaissent en premier.",
+      "recent": "Modifications récentes"
     },
     "frequencyRange": {
       "from": "De",

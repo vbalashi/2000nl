@@ -2082,7 +2082,8 @@
       "written": "Frecuencia escrita",
       "help": "La frecuencia de uso de algunas palabras se desconoce. Cuando ordenas por frecuencia, estas palabras aparecen al final, en orden alfabético.",
       "spokenHelp": "Las palabras más habituales en conversaciones aparecen primero.",
-      "writtenHelp": "Las palabras más habituales en textos aparecen primero."
+      "writtenHelp": "Las palabras más habituales en textos aparecen primero.",
+      "recent": "Cambios recientes"
     },
     "frequencyRange": {
       "from": "Desde",

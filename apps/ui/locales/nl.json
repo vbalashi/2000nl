@@ -2082,7 +2082,8 @@
       "written": "Frequentie in teksten",
       "help": "Niet van elk woord weten we hoe vaak het voorkomt. Bij sorteren op frequentie komen woorden zonder deze gegevens onderaan, op alfabet.",
       "spokenHelp": "Woorden die vaker voorkomen in gesprekken staan bovenaan.",
-      "writtenHelp": "Woorden die vaker voorkomen in teksten staan bovenaan."
+      "writtenHelp": "Woorden die vaker voorkomen in teksten staan bovenaan.",
+      "recent": "Onlangs gewijzigd"
     },
     "frequencyRange": {
       "from": "Van",

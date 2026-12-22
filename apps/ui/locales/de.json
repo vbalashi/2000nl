@@ -2082,7 +2082,8 @@
       "written": "Häufigkeit in Texten",
       "help": "Wir wissen nicht für jedes Wort, wie häufig es vorkommt. Beim Sortieren nach Häufigkeit erscheinen Wörter ohne diese Angabe zuletzt, in alphabetischer Reihenfolge.",
       "spokenHelp": "Häufiger gesprochene Wörter stehen zuerst.",
-      "writtenHelp": "Wörter, die in Texten häufiger vorkommen, stehen zuerst."
+      "writtenHelp": "Wörter, die in Texten häufiger vorkommen, stehen zuerst.",
+      "recent": "Zuletzt geändert"
     },
     "frequencyRange": {
       "from": "Von",

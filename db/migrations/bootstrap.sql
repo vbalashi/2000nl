@@ -158,3 +158,4 @@
 \i db/migrations/451_empty_meaning_start.sql
 \i db/migrations/452_empty_exercise_start.sql
 \i db/migrations/453_game_learning.sql
+\i db/migrations/454_library_recent.sql
