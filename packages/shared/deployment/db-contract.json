@@ -825,7 +825,7 @@
     {
       "migrationId": 459,
       "file": "db/migrations/459_linked_learning_sources.sql",
-      "sha256": "577ea64d42c4c603bcd1375642be72001d49228d9cb0b285bc1107948d35e3c1"
+      "sha256": "2ebfea8d42ab3e00ccbba8a89744d53ff3c5089fe990b437a9cc1389c9266c56"
     }
   ],
   "postflightProbe": "db/deploy-contract/postflight-459.sql",

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterAll, beforeAll, describe, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { randomUUID } from "node:crypto";
 import { Pool, type PoolClient } from "pg";
 import { ensureUserWithSettings, getDbUrl, runMigrations, withTransaction } from "./dbTestUtils";
@@ -27,6 +27,31 @@ describe.skipIf(!dbUrl)("linked review schedules", () => {
   const pool = new Pool({ connectionString: dbUrl });
   beforeAll(() => runMigrations(pool), 120_000);
   afterAll(() => pool.end());
+
+  test("unlinked archived or reference-only entries retain today history", async () => {
+    const user = randomUUID();
+    await withTransaction(pool, async client => {
+      await ensureUserWithSettings(client, user);
+      const dict = await dictionary(client, user, "history");
+      const word = await entry(client, dict, "history");
+      const { rows: [list] } = await client.query(`insert into user_word_lists(user_id,name,language_code,primary_language_code)
+        values($1,'history','nl','nl') returning id`, [user]);
+      await client.query("insert into user_word_list_items(list_id,word_id) values($1,$2)", [list.id, word]);
+      await client.query("insert into user_review_log(user_id,word_id,mode,grade,review_type) values($1,$2,'word-to-definition',1,'review')", [user, word]);
+      await card(client, user, word, "word-to-definition", "-1 hour");
+      const today = async () => (await client.query("select public.get_training_stats($1,ARRAY['word-to-definition'],$2,'user')->>'today' value", [user, list.id])).rows[0].value;
+      const learned = async () => (await client.query("select private.training_local_daily_stats_v1($1,ARRAY['word-to-definition'],$2,'user','UTC')->>'totalWordsLearned' value", [user, list.id])).rows[0].value;
+      expect(await today()).toBe("1");
+      expect(await learned()).toBe("1");
+      await client.query("update word_entries set raw=jsonb_set(raw,'{lexical_v1}', '{\"reference_only\":true}'::jsonb,true) where id=$1", [word]);
+      expect(await today()).toBe("1");
+      await client.query("set local session_replication_role=replica");
+      await client.query("update word_entries set archived_at=now() where id=$1", [word]);
+      await client.query("set local session_replication_role=origin");
+      expect(await today()).toBe("1");
+      expect(await learned()).toBe("1");
+    }, user);
+  });
 
   for (const probe of ["linked-learning-sources", "training-link-answers", "training-link-exclusions", "training-presentation"]) {
     test(probe, async () => {
