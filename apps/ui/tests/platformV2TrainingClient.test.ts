@@ -166,6 +166,16 @@ describe("performPlatformV2TrainingAction", () => {
     );
   });
 
+  test("does not resubmit or reconcile a rejected canonical presentation", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      Response.json({ error: "state_conflict" }, { status: 409 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(performPlatformV2TrainingAction(startLearningCapability()))
+      .rejects.toMatchObject({ message: "state_conflict", status: 409 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   test("uses the explicit Library route only through the Library action function", async () => {
     const capability = startLearningCapability();
     vi.spyOn(crypto, "randomUUID").mockReturnValue(
@@ -1386,6 +1396,7 @@ describe("fetchPlatformV2TrainingEntry", () => {
           contentLanguageCode: "nl",
           translationTargetLanguageCode: "en",
           intent: "training-review",
+          supportsTrainingPresentation: true,
         }),
       }),
     );

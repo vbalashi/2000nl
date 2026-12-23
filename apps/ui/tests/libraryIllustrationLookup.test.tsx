@@ -98,3 +98,24 @@ test("connected clients and missing scene manifests retain the text-only article
   expect(missing.status).toBe(200);
   expect(JSON.stringify(missing.payload)).not.toContain("illustration");
 });
+
+test("linked dictionaries reuse only the explicitly selected scene in review and library", async () => {
+  const { context } = await setup();
+  await writeFile(join(dir!, "manifest.json"), JSON.stringify({
+    dictionarySlug: "primary",
+    bindings: { first: scene("a"), second: scene("b") },
+    aliases: { demo: { "sense-1": "first", "sense-2": "second", "sense-3": "first" } },
+  }));
+  const training = await performPlatformV2Lookup(context, { ...request, intent: "training-review" });
+  const entries = (training.payload as any).groups[0].entries;
+  expect(entries.find((e: any) => e.entryId === "entry-1").illustration).toEqual(scene("a"));
+  expect(entries.find((e: any) => e.entryId === "entry-2")).not.toHaveProperty("illustration");
+  const article = await performPlatformV2Lookup(context, request);
+  const group = (article.payload as any).groups[0];
+  expect(group.entries.find((e: any) => e.entryId === "entry-3")).not.toHaveProperty("illustration");
+  render(<LibrarySenseCardGroup model={buildLibrarySenseCardGroupModel(group, "en")}
+    interfaceLanguage="en" onAction={vi.fn()} />);
+  const card = screen.getByTestId("library-sense-card-entry-2");
+  fireEvent.click(within(card).getByRole("button", { name: "Expand meaning" }));
+  expect(card.querySelector("img")?.getAttribute("src")).toBe(scene("b").src);
+});

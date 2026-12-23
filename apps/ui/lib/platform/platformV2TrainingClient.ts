@@ -129,6 +129,7 @@ export async function fetchPlatformV2TrainingEntry(
       contentLanguageCode: input.contentLanguageCode,
       translationTargetLanguageCode: input.translationTargetLanguageCode,
       intent: "training-review",
+      supportsTrainingPresentation: true,
     },
   });
   if (input.transitionId) {

@@ -44,6 +44,12 @@ test("the scene route retries missing assets and caches published bytes", async 
   try {
     expect((await get(file)).headers.get("Cache-Control")).toBe("no-store");
     await writeFile(join(root, file), "image bytes");
+    expect((await get(file)).status).toBe(404);
+    await writeFile(join(root,"manifest.json"), JSON.stringify(manifest));
+    const other = "b".repeat(64) + ".webp";
+    await writeFile(join(root, other), "unpublished bytes");
+    expect((await get(other)).status).toBe(404);
+    expect((await get("manifest.json")).status).toBe(404);
     const result = await get(file);
     expect(result.status).toBe(200);
     expect(result.headers.get("Content-Type")).toBe("image/webp");
@@ -54,4 +60,18 @@ test("the scene route retries missing assets and caches published bytes", async 
     vi.unstubAllEnvs();
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("scene aliases are explicit, scoped, one-hop and subject to normal asset checks", () => {
+  const alternate = { ...entry, dictionary_slug: "secondary", raw: { _source: { source_entry_key: "alternate" } } };
+  const linked = { ...manifest, aliases: { secondary: { alternate: "sense-2" } } };
+  expect(sceneBinding(entry, linked)).toEqual(scene);
+  expect(sceneBinding(alternate, linked)).toEqual(scene);
+  expect(sceneBinding(alternate, manifest)).toBeUndefined();
+  expect(sceneBinding({ ...alternate, dictionary_slug: "personal" }, linked)).toBeUndefined();
+  expect(sceneBinding({ ...entry, dictionary_slug: "secondary" }, linked)).toBeUndefined();
+  expect(sceneBinding(alternate, { ...linked, bindings: {} })).toBeUndefined();
+  expect(sceneBinding(alternate, { ...linked, aliases: { secondary: { alternate: "other", other: "sense-2" } } })).toBeUndefined();
+  expect(sceneBinding(alternate, { ...linked, bindings: { "sense-2": { ...scene, provider: "word-atlas" } } })).toBeUndefined();
+  expect(sceneBinding(alternate, { ...linked, aliases: { secondary: Object.create({ alternate: "sense-2" }) } })).toBeUndefined();
 });

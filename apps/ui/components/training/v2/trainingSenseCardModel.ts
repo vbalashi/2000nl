@@ -17,6 +17,7 @@ export type TrainingSenseCardContent = PlatformV2SenseContentNode;
 
 export type TrainingSenseCardModel = {
   entryId: string;
+  materialSource?: string;
   illustration?: PlatformSenseCardEntryV2["illustration"];
   meaning?: {ordinal:number;total:number};
   noteMaterial?: PlatformEntryNoteMaterialV2[];
@@ -75,7 +76,10 @@ export function buildTrainingSenseCardModel({
   entry: PlatformSenseCardEntryV2;
   interfaceLanguage: OnboardingLanguage;
 }): TrainingSenseCardModel {
-  const { rootNodes: rootContent, orderedNodes } = projectPlatformV2SenseContent(entry);
+  const display = entry.trainingPresentation;
+  const { rootNodes: rootContent, orderedNodes } = projectPlatformV2SenseContent(
+    display ? { contentNodes: display.contentNodes, capabilities: [] } : entry,
+  );
   const meaningExampleIds = new Set<string>();
   const collectMeaningExamples = (node: TrainingSenseCardContent) => {
     if (node.kind === "idiom" || node.kind === "idiom-explanation") return;
@@ -109,7 +113,9 @@ export function buildTrainingSenseCardModel({
 
   return {
     entryId: entry.entryId,
-    ...(entry.illustration ? { illustration: entry.illustration } : {}),
+    ...(entry.trainingDictionaryName ? { materialSource: entry.trainingDictionaryName } : {}),
+    ...(display ? { materialSource: display.dictionaryName, illustration: display.illustration } :
+      entry.illustration ? { illustration: entry.illustration } : {}),
     ...(entry.meaningCount != null && Number.isSafeInteger(entry.meaningCount) && entry.meaningCount > 1 && entry.meaningCount <= 50 &&
       entry.meaningOrdinal != null && Number.isSafeInteger(entry.meaningOrdinal) && entry.meaningOrdinal > 0 && entry.meaningOrdinal <= entry.meaningCount
       ? {meaning:{ordinal:entry.meaningOrdinal,total:entry.meaningCount}} : {}),

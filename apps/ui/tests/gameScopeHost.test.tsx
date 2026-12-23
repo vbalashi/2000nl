@@ -38,7 +38,11 @@ test.each([true, false])("a scoped round returns to Library after its first answ
     onPendingChange={writing} onOpenLibrary={vi.fn()} returnTo="library"
     source={{kind:"scope",total:12318,selection:{all:true,groups:[],language:"nl",query:"",category:"browse",
       dictionaryIds:null,filters:{parts:[],article:null}}}} />);
-  expect(await screen.findByText("12,318 articles · 20,882 meanings")).toBeVisible();
+  // The catalogue, progress and scoped word list resolve independently.
+  await waitFor(() => {
+    expect(screen.getByText("12,318 articles · 20,882 meanings")).toBeVisible();
+    expect(screen.getByRole("button", {name: "Start · 1"})).toBeEnabled();
+  });
   expect(api.mock.calls.filter(([url]) => url === "/games/words")).toHaveLength(1);
   const click = (name: string) => fireEvent.click(screen.getByRole("button", {name}));
   click("Start · 1");

@@ -88,7 +88,15 @@ export function parsePlatformV2ActionRequest(
   const sourceContext =
     (parsedSourceContext.value as PlatformActionV2Request["sourceContext"]) ??
     undefined;
+  const displayedEntryId = asUuid(target.displayedEntryId);
+  if (target.displayedEntryId !== undefined && (
+    !displayedEntryId || actionId === "undo-known" ||
+    auth.principal.authKind !== "first_party"
+  )) {
+    return { ok: false, error: "invalid_displayed_entry_id", status: 400 };
+  }
   const senseCardTarget = {
+    ...(displayedEntryId ? { displayedEntryId } : {}),
     kind: "sense-card" as const,
     entryId,
     cardTypeId,

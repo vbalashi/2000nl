@@ -44,6 +44,9 @@ export function parsePlatformV2LookupRequest(
     request: entryId
       ? {
           entryId,
+          ...(intent === "training-review" && body.supportsTrainingPresentation === true
+            ? { supportsTrainingPresentation: true as const }
+            : {}),
           cardTypeId,
           contentLanguageCode: optionalString(body.contentLanguageCode),
           translationTargetLanguageCode: optionalString(

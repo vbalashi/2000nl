@@ -1,3 +1,4 @@
+import { attachTrainingPresentation, TrainingMaterialUnavailable } from "./trainingPresentation";
 import { definitionRecallText } from "./definitionRecall";
 import { readTrainingScenes, sceneBinding } from "./trainingScenes";
 import { asRecord } from "./platformApiContracts";
@@ -645,6 +646,18 @@ export async function performPlatformV2Lookup(
           }
           const scene = scenes && source && sceneBinding(source, scenes);
           if (scene) item.illustration = scene;
+          // A cached client echoes action targets verbatim but renders canonical content.
+          // Only a renderer that opted in can acknowledge an alternate presentation.
+          if (request.entryId && request.supportsTrainingPresentation && trainingScene &&
+              includeLearningState && !permitOnly && context.kind === "authenticated") {
+            await attachTrainingPresentation(context.auth, item, group.dictionary.dictionaryId, async entryId => {
+              const result = await performPlatformV2Lookup(
+                { ...context, omitLearningState: true },
+                { ...request, entryId },
+              );
+              return result.status === 200 ? result.payload as PlatformLookupV2Response : null;
+            });
+          }
         }
       }
     }
@@ -657,6 +670,9 @@ export async function performPlatformV2Lookup(
       serverTiming: serverTiming(),
     };
   } catch (error) {
+    if (error instanceof TrainingMaterialUnavailable) {
+      return { payload: { error: "training_material_unavailable" }, status: 503, serverTiming: serverTiming() };
+    }
     if (error instanceof PlatformV2ProjectionError) {
       return {
         payload: {

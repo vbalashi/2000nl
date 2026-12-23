@@ -147,6 +147,8 @@ type TrainingV2SessionState =
 
 function clearLookupNoteMaterial(value:PlatformV2TrainingLookupResult|null):PlatformV2TrainingLookupResult|null{
  if(value?.state!=="ready")return value;
+ // Prepared access may already have expired when this card becomes visible.
+ if(value.entry.trainingPresentation)return null;
  const group=clearPlatformNoteMaterial(value.group);if(group===value.group)return value;
  const entry=group.entries.find(e=>e.kind==="sense-card"&&e.entryId===value.entry.entryId);
  return entry?.kind==="sense-card"?{...value,group,entry}:null;
@@ -387,7 +389,8 @@ export function TrainingSenseCardV2Session({
   }, [contextCard, contextResult, contextScope, load, wordInContext]);
 
   React.useEffect(() => {
-    if (reservedPresentation || contextCard) return;
+    const preparedLookup = contextCard?.lookup ?? reservedPresentation?.lookup;
+    if (preparedLookup && !preparedLookup.entry.trainingPresentation) return;
     const controller = new AbortController();
     setError(null);
     void load(controller.signal).catch((cause) => {
@@ -421,7 +424,25 @@ export function TrainingSenseCardV2Session({
   }, [error]);
 
   const result = lookup?.state === "ready" ? lookup : null;
-
+  const alternateVisible = React.useRef(false);
+  alternateVisible.current = Boolean(result?.entry.trainingPresentation);
+  const wasActive = React.useRef(presentationActive);
+  React.useLayoutEffect(() => {
+    const controller = new AbortController();
+    const recheck = () => {
+      if (document.visibilityState !== "visible" || !alternateVisible.current) return;
+      void load(controller.signal, { usePrefetch: false }).catch(() => {
+        if (!controller.signal.aborted) setLookup({ state: "lookup-http-error", status: 0 });
+      });
+    };
+    if (presentationActive && !wasActive.current) recheck();
+    wasActive.current = presentationActive;
+    document.addEventListener("visibilitychange", recheck);
+    return () => {
+      controller.abort();
+      document.removeEventListener("visibilitychange", recheck);
+    };
+  }, [load, presentationActive]);
 
   const noteMaterial=useEntryNoteMaterial({userId:cacheOwnerId,entryId:result?.entry.entryId,scope:actionScopeKey,active:presentationActive&&result?.entry.noteMaterial!==undefined,busy});
   const model = React.useMemo(
@@ -1012,7 +1033,7 @@ export function TrainingSenseCardV2Session({
               disabled={!currentCard.ready || busy || exclusion.busy || presentationDisabled || acceptedActionRecoveryPending}
               onClick={() => void exclusion.exclude()} />
           ) : undefined}
-          reportAction={trainingCardReportAction({
+          reportAction={result.entry.trainingPresentation ? undefined : trainingCardReportAction({
             group: result.group,
             entry: result.entry,
             target: wordInContext && contextResult?.state === "ready" ? {

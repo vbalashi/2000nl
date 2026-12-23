@@ -160,3 +160,6 @@
 \i db/migrations/453_game_learning.sql
 \i db/migrations/454_library_recent.sql
 \i db/migrations/455_standalone_idioms.sql
+\i db/migrations/456_training_links.sql
+\i db/migrations/457_training_link_exclusions.sql
+\i db/migrations/458_training_link_answers.sql

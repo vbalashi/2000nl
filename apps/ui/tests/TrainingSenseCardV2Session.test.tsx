@@ -449,6 +449,31 @@ describe("TrainingSenseCardV2Session", () => {
     dispatch.mockRestore();
   });
 
+  test("rechecks alternate material before first paint and again on return", async () => {
+    const entry = {...singleSenseEntry, trainingPresentation:{
+      entryId:"alternate-id", dictionaryId:"other", dictionaryName:"Alternate reader", sourceVersion:1,
+      contentNodes:singleSenseEntry.contentNodes.map(node=>({...node, translations:[], text:"Alternate " + node.kind})),
+    }};
+    const alternate = {state:"ready",group:{...singleSenseGroup,entries:[entry]},entry};
+    peekPrefetched.mockReturnValue(alternate);
+    let resolve!: (value:unknown)=>void;
+    fetchSingleSense.mockImplementationOnce(()=>new Promise(done=>{resolve=done;}));
+    const session = (active:boolean) => <TestTrainingSenseCardV2Session word={word} mode="word-to-definition"
+      presentationActive={active} contentLanguageCode="nl" translationTargetLanguageCode={null}
+      interfaceLanguage="en" onProgressActionAccepted={vi.fn()} />;
+    const view = render(session(true));
+    expect(screen.queryByText("Alternate reader")).not.toBeInTheDocument();
+    await act(async()=>resolve(alternate));
+    fireEvent.click(await screen.findByRole("button",{name:"Show answer"}));
+    expect(await screen.findByTestId("training-material-source")).toHaveTextContent("Alternate reader");
+    expect(screen.getByText("Alternate definition")).toBeVisible();
+    view.rerender(session(false));
+    view.rerender(session(true));
+    await waitFor(()=>expect(fetchSingleSense).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText("Alternate definition")).not.toBeInTheDocument();
+    expect(screen.queryByText("Alternate reader")).not.toBeInTheDocument();
+  });
+
   test("prefetched notes are hidden until live read and note hints preserve the revealed question",async()=>{
     const notes=(text:string)=>[{noteId:"teacher-note",ownerUserId:"teacher",text,revision:"1",isOwn:false}];
     const lookup=(text?:string)=>{const entry={...singleSenseEntry,noteMaterial:text?notes(text):[]};return {state:"ready" as const,group:{...singleSenseGroup,entries:[entry]},entry};};
