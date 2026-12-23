@@ -646,7 +646,10 @@ export async function performPlatformV2Lookup(
           }
           const scene = scenes && source && sceneBinding(source, scenes);
           if (scene) item.illustration = scene;
-          if (trainingScene && includeLearningState && !permitOnly && context.kind === "authenticated") {
+          // A cached client echoes action targets verbatim but renders canonical content.
+          // Only a renderer that opted in can acknowledge an alternate presentation.
+          if (request.entryId && request.supportsTrainingPresentation && trainingScene &&
+              includeLearningState && !permitOnly && context.kind === "authenticated") {
             await attachTrainingPresentation(context.auth, item, group.dictionary.dictionaryId, async entryId => {
               const result = await performPlatformV2Lookup(
                 { ...context, omitLearningState: true },

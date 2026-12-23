@@ -84,6 +84,14 @@ describe("/api/platform/v2/actions", () => {
     expect(rpc).toHaveBeenCalledWith("perform_platform_v2_card_action_as_principal",
       expect.objectContaining({ p_displayed_entry_id: displayedEntryId, p_training_session_id: null }));
     rpc.mockResolvedValueOnce({ error: { message: "platform_card_state_conflict" } });
+    const cachedAnswer = {
+      ...withoutSession, target: { ...answer.target, displayedEntryId: undefined },
+    };
+    expect((await POST(request(cachedAnswer))).status).toBe(409);
+    expect(rpc).toHaveBeenLastCalledWith("perform_platform_v2_card_action_as_principal",
+      expect.objectContaining({ p_entry_id: entryId, p_displayed_entry_id: entryId,
+        p_training_session_id: null }));
+    rpc.mockResolvedValueOnce({ error: { message: "platform_card_state_conflict" } });
     const res = await POST(request(answer));
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: "state_conflict" });
@@ -150,7 +158,10 @@ describe("/api/platform/v2/actions", () => {
     expect((await response.clone().json()).card.scheduler).toMatchObject({reviewCount:2,lastGrade:1,learningDueAt:"2026-10-03T10:00:00Z",lastReviewedAt:"2026-10-03T09:00:00Z",nextReviewAt:null});
     expect(rpc).toHaveBeenCalledWith(
       "perform_platform_v2_card_action_as_principal",
-      expect.not.objectContaining({ p_training_session_id: expect.anything() }),
+      expect.objectContaining({
+        p_training_session_id: null,
+        p_displayed_entry_id: "00000000-0000-4000-8000-000000000003",
+      }),
     );
   });
 
@@ -191,7 +202,10 @@ describe("/api/platform/v2/actions", () => {
     expect(response.status).toBe(200);
     expect(rpc).toHaveBeenCalledWith(
       "perform_platform_v2_card_action_as_principal",
-      expect.not.objectContaining({ p_training_session_id: expect.anything() }),
+      expect.objectContaining({
+        p_training_session_id: null,
+        p_displayed_entry_id: "00000000-0000-4000-8000-000000000003",
+      }),
     );
   });
 
@@ -235,6 +249,7 @@ describe("/api/platform/v2/actions", () => {
         p_training_session_id: null,
       }),
     );
+    expect(rpc.mock.calls[0][1]).not.toHaveProperty("p_displayed_entry_id");
   });
 
   test("accepts Mark Known through the exact revision-checked RPC", async () => {

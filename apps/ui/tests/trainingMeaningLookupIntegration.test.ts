@@ -2,6 +2,7 @@ import { mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {afterEach,expect,test,vi} from "vitest";
+import {parsePlatformV2LookupRequest} from "@/lib/platform/platformV2LookupRequest";
 import {performPlatformV2Lookup} from "@/lib/platform/platformV2LookupService";
 import {fetchPlatformV2TrainingEntry,prefetchPlatformV2TrainingEntry,consumePrefetchedPlatformV2TrainingEntry,clearPlatformV2TrainingClientCaches} from "@/lib/platform/platformV2TrainingClient";
 import {buildTrainingSenseCardModel} from "@/components/training/v2/trainingSenseCardModel";
@@ -58,6 +59,7 @@ test.each((["first-fetch","prefetch"] as const).flatMap(path=>[
  const supabase={rpc,from:()=>query};
  vi.stubGlobal("fetch",vi.fn(async(_url,init)=>{
   const request=JSON.parse(init.body);
+  expect(request.supportsTrainingPresentation).toBe(true);
   const response=await performPlatformV2Lookup({kind:"authenticated",auth:{user:{id:"viewer"},principal:{authKind:"first_party",scopes:new Set(["platform:write"])},supabase} as any,service:{supabase} as any},request);
   return Response.json(response.payload,{status:response.status});
  }));
@@ -105,7 +107,7 @@ test.each((["first-fetch","prefetch"] as const).flatMap(path=>[
  expect(rpc.mock.calls.some(([name])=>name==="read_current_training_entry_v1")).toBe(false);
 });
 
-test.each(["allowed", "revoked", "stale", "unlinked", "other-client", "denied", "primary"])(
+test.each(["allowed", "revoked", "stale", "unlinked", "other-client", "denied", "primary", "cached-ui", "invalid-opt-in"])(
   "an exact training lookup projects only authorized material (%s)", async scenario => {
     vi.stubEnv("PLATFORM_V2_ACTIONS_ENABLED","true");
     const target = { ...entry(1,"curated","nl"), content_version: 3 };
@@ -145,8 +147,16 @@ test.each(["allowed", "revoked", "stale", "unlinked", "other-client", "denied", 
     });
     const supabase = {rpc};
     const auth = {user:{id:"viewer"},principal:{authKind:scenario==="other-client"?"connected_client":"first_party",scopes:new Set(["platform:write"])},supabase};
+    const parsed = parsePlatformV2LookupRequest({
+      entryId: target.id, cardTypeId: mode, contentLanguageCode: "nl",
+      translationTargetLanguageCode: null, intent: "training-review",
+      ...(scenario === "cached-ui" ? {} : {
+        supportsTrainingPresentation: scenario === "invalid-opt-in" ? "true" : true,
+      }),
+    }, { allowAuthenticatedEntryId: true });
+    if (!parsed.ok) throw new Error(parsed.error);
     const result = await performPlatformV2Lookup({kind:"authenticated",auth:auth as any, service:{supabase} as any},
-      {entryId:target.id,cardTypeId:mode,contentLanguageCode:"nl",translationTargetLanguageCode:null,intent:"training-review"});
+      parsed.request);
     if (scenario === "denied" || scenario === "stale") {
       expect(result.status).toBe(503);
       expect(result.payload).toEqual({error:"training_material_unavailable"});
@@ -169,6 +179,10 @@ test.each(["allowed", "revoked", "stale", "unlinked", "other-client", "denied", 
       expect(model.reviewCapabilities[0]?.target).toMatchObject({entryId:target.id,displayedEntryId:source.id});
       expect(checks).toBe(2);
     } else {
+      if (scenario === "cached-ui" || scenario === "invalid-opt-in") {
+        expect(checks).toBe(0);
+        expect(model.reviewCapabilities[0].target).not.toHaveProperty("displayedEntryId");
+      }
       expect(model.materialSource).toBe(scenario === "primary" ? "Demo" : undefined);
       if (scenario === "primary") expect(model.reviewCapabilities[0].target.displayedEntryId).toBe(target.id);
       expect(JSON.stringify(result.payload)).not.toContain(source.id);

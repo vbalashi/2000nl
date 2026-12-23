@@ -93,15 +93,17 @@ export async function performPlatformV2Action(
     request.actionId === "undo-known" ? request.target : null;
   const reviewResult =
     request.actionId === "review-card" ? request.reviewResult : null;
+  // Cached first-party clients only render the canonical entry. An absent
+  // session must not bypass the display check via the connected-client RPC.
+  const displayedEntryId = request.target.displayedEntryId ??
+    (callPath === "legacy_first_party" ? request.target.entryId : undefined);
   const actionPayload = {
     p_user_id: auth.user.id,
     p_action_id: request.actionId,
     p_entry_id: request.target.entryId,
     p_card_type_id: request.target.cardTypeId,
     p_state_revision: request.target.stateRevision,
-    ...(request.target.displayedEntryId
-      ? { p_displayed_entry_id: request.target.displayedEntryId }
-      : {}),
+    ...(displayedEntryId ? { p_displayed_entry_id: displayedEntryId } : {}),
     p_active_known_mark_id: undoTarget?.activeKnownMarkId ?? null,
     p_known_mark_revision: undoTarget?.knownMarkRevision ?? null,
     p_review_result: reviewResult,
@@ -111,7 +113,7 @@ export async function performPlatformV2Action(
     p_connected_client_id: auth.principal.connectedClientId,
     ...(callPath === "training"
       ? { p_training_session_id: request.trainingSessionId }
-      : callPath === "library" || request.target.displayedEntryId
+      : callPath === "library" || callPath === "legacy_first_party"
         ? { p_training_session_id: null }
         : {}),
   };

@@ -622,6 +622,8 @@ export type PlatformLookupV2Request = PlatformLookupV2RequestBase &
         entryId: string;
         query?: never;
         intent: "training-review" | "dictionary-lookup";
+        /** Older renderers echo capability targets even when they only show canonical content. */
+        supportsTrainingPresentation?: true;
         cursor?: never;
       }
   );
