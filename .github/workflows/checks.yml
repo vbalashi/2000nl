@@ -44,7 +44,9 @@ jobs:
           esac
           echo "name=$profile" >> "$GITHUB_OUTPUT"
           echo "Check profile: $profile"
-  application:
+  application_checks:
+    outputs: &completion
+      receipt: ${{ steps.complete.outputs.receipt }}
     needs: profile
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
@@ -62,7 +64,7 @@ jobs:
           cache-dependency-path: apps/ui/package-lock.json
       - name: Test browser profile selection
         working-directory: .
-        run: node --test scripts/ci/browser-profile.test.mjs
+        run: node --test scripts/ci/*.test.mjs
       - name: Verify inherited database postflight checks
         if: env.CHECK_PROFILE != 'article-pair-spacing'
         working-directory: .
@@ -78,11 +80,53 @@ jobs:
       - if: env.CHECK_PROFILE != 'article-pair-spacing'
         run: npm run lint
       - if: env.CHECK_PROFILE != 'article-pair-spacing'
-        run: npm test
+        run: npm test -- --project '!ui'
       - name: Verify isolated SMTP delivery
         if: env.CHECK_PROFILE != 'article-pair-spacing'
         working-directory: .
         run: scripts/test-notification-smtp.sh
+      - id: complete
+        run: echo "receipt=$GITHUB_JOB/$CHECK_PROFILE/$GITHUB_SHA/$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+  ui_1:
+    needs: profile
+    if: &run_ui ${{ !cancelled() && (needs.profile.result != 'success' || needs.profile.outputs.name != 'article-pair-spacing') }}
+    runs-on: ubuntu-24.04
+    outputs: *completion
+    env: &profile_env
+      CHECK_PROFILE: ${{ needs.profile.result == 'success' && needs.profile.outputs.name || 'full' }}
+    steps: &ui_steps
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/ui/package-lock.json
+      - run: npm ci
+        working-directory: apps/ui
+      - run: npm test -- --project ui --shard="${GITHUB_JOB#ui_}/2"
+        working-directory: apps/ui
+      - id: complete
+        run: echo "receipt=$GITHUB_JOB/$CHECK_PROFILE/$GITHUB_SHA/$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+  ui_2:
+    needs: profile
+    if: *run_ui
+    runs-on: ubuntu-24.04
+    outputs: *completion
+    env: *profile_env
+    steps: *ui_steps
+  application:
+    needs: [profile, application_checks, ui_1, ui_2]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require every selected job on this revision and attempt
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: node scripts/ci/check-completion.cjs
   database:
     needs: profile
     # Release promotion requires an actual successful run on main.
@@ -115,22 +159,23 @@ jobs:
         working-directory: apps/ui
         env:
           FSRS_TEST_DB_URL: postgres://postgres:postgres@localhost:5432/fsrs_test
-  browser:
+  browser_webkit:
+    outputs: *completion
     needs: profile
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     env:
       CHECK_PROFILE: ${{ needs.profile.result == 'success' && needs.profile.outputs.name || 'full' }}
-    container:
+    container: &browser_container
       # Ubuntu 24.04 amd64 manifest of v1.57.0-noble, matching the UI lockfile.
       image: mcr.microsoft.com/playwright@sha256:8fb7af3bb488c51364d6554876a8eddf377736608327dbdf4177b4901faf7bc9
       options: --init --ipc=host
     timeout-minutes: 60
-    defaults:
+    defaults: &browser_defaults
       run:
         working-directory: apps/ui
         shell: bash
-    steps:
+    steps: &browser_steps
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -156,30 +201,79 @@ jobs:
             accessSync(browser.executablePath(), constants.X_OK);
           }
           NODE
-      - if: env.CHECK_PROFILE == 'release'
-        run: npx playwright test playwright/tests/release-updates.spec.ts
-      - name: Check Library and Training article spacing and live publication
-        if: env.CHECK_PROFILE != 'release'
-        run: |
-          spacing_dir=$(mktemp -d)
-          trap 'rm -rf -- "$spacing_dir"' EXIT
-          export ARTICLE_PAIR_SPACING_PATH="$spacing_dir/spacing.json"
-          export PLAYWRIGHT_ARTICLE_PAIR_SPACING_FILE="$ARTICLE_PAIR_SPACING_PATH"
-          npx playwright test playwright/tests/article-pair-spacing.spec.ts --workers=1
-      - if: env.CHECK_PROFILE != 'release' && env.CHECK_PROFILE != 'article-pair-spacing'
-        run: npm run test:e2e:received-groups
-      - if: env.CHECK_PROFILE != 'release' && env.CHECK_PROFILE != 'article-pair-spacing'
-        run: npm run test:e2e
-      - if: env.CHECK_PROFILE != 'release' && env.CHECK_PROFILE != 'article-pair-spacing'
-        run: npm run test:e2e:i18n
-      - if: env.CHECK_PROFILE != 'release' && env.CHECK_PROFILE != 'article-pair-spacing'
-        run: npm run test:e2e:training-reliability
+      - run: bash ../../scripts/ci/browser-lane.sh
+      - id: complete
+        run: echo "receipt=$GITHUB_JOB/$CHECK_PROFILE/$GITHUB_SHA/$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: browser-failure-diagnostics
-          path: apps/ui/test-results
+          name: browser-failure-diagnostics-${{ github.job }}-${{ github.run_attempt }}
+          path: |
+            apps/ui/browser-diagnostics
+            apps/ui/test-results
           retention-days: 7
+  browser_pilot:
+    needs: profile
+    if: &run_full ${{ !cancelled() && (needs.profile.result != 'success' || needs.profile.outputs.name == 'full') }}
+    runs-on: ubuntu-24.04
+    outputs: *completion
+    env: *profile_env
+    container: *browser_container
+    timeout-minutes: 60
+    defaults: *browser_defaults
+    steps: *browser_steps
+  browser_core_1:
+    needs: profile
+    if: *run_full
+    runs-on: ubuntu-24.04
+    outputs: *completion
+    env: *profile_env
+    container: *browser_container
+    timeout-minutes: 60
+    defaults: *browser_defaults
+    steps: *browser_steps
+  browser_core_2:
+    needs: profile
+    if: *run_full
+    runs-on: ubuntu-24.04
+    outputs: *completion
+    env: *profile_env
+    container: *browser_container
+    timeout-minutes: 60
+    defaults: *browser_defaults
+    steps: *browser_steps
+  browser_core_3:
+    needs: profile
+    if: *run_full
+    runs-on: ubuntu-24.04
+    outputs: *completion
+    env: *profile_env
+    container: *browser_container
+    timeout-minutes: 60
+    defaults: *browser_defaults
+    steps: *browser_steps
+  browser_assistant:
+    needs: profile
+    if: *run_full
+    runs-on: ubuntu-24.04
+    outputs: *completion
+    env: *profile_env
+    container: *browser_container
+    timeout-minutes: 60
+    defaults: *browser_defaults
+    steps: *browser_steps
+  browser:
+    needs: [profile, browser_webkit, browser_pilot, browser_core_1, browser_core_2, browser_core_3, browser_assistant]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require every selected job on this revision and attempt
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: node scripts/ci/check-completion.cjs
   importer:
     needs: profile
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.profile.result != 'success' || needs.profile.outputs.name != 'article-pair-spacing') }}

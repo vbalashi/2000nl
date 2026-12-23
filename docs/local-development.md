@@ -128,3 +128,30 @@ For application changes, see [contribution checks](../CONTRIBUTING.md). The
 [self-hosting overview](development.md) describes additional operator
 responsibilities. The public database baseline is for fresh installations,
 not an upgrade procedure for an existing managed database.
+
+## Fast browser feedback
+
+From a clean checkout with UI dependencies installed and no application secrets
+or local environment files, run the focused checks from `apps/ui`:
+
+```sh
+npx playwright install chromium webkit
+npm run test:pilot:quick -- --list
+PLAYWRIGHT_LOCAL_PORT=3194 npm run test:pilot:quick
+```
+
+Choose a free port (default 3100). These checks start their own development
+server with test credentials. Stop any Next process in the same checkout first,
+since both would write to `.next`. The WebKit Settings regression runs first,
+followed by the Chromium pilot integration tests even if WebKit fails.
+Diagnostics go to separate directories under `test-results`. Optimized tests
+still require port 3100.
+
+The full CI profile uses separate machines for three default Playwright shards,
+WebKit and training, pilot and runtime catalogs, and assistant and latency.
+The priority tests run before the rest of their respective suites. Each phase
+keeps its original browser, flags and retries. UI unit tests use two shards.
+The other Vitest projects stay together, and the database job runs separately
+with PostgreSQL. For a required check to pass, all selected jobs must finish
+successfully on the same commit and workflow attempt. **Re-run all jobs** when
+retrying a workflow. A partial retry cannot supply a complete set of results.
