@@ -163,3 +163,4 @@
 \i db/migrations/456_training_links.sql
 \i db/migrations/457_training_link_exclusions.sql
 \i db/migrations/458_training_link_answers.sql
+\i db/migrations/459_linked_learning_sources.sql

@@ -28,7 +28,7 @@ describe.skipIf(!dbUrl)("linked review schedules", () => {
   beforeAll(() => runMigrations(pool), 120_000);
   afterAll(() => pool.end());
 
-  for (const probe of ["training-link-answers", "training-link-exclusions", "training-presentation"]) {
+  for (const probe of ["linked-learning-sources", "training-link-answers", "training-link-exclusions", "training-presentation"]) {
     test(probe, async () => {
       const user = randomUUID();
       await withTransaction(pool, async client => {
@@ -38,11 +38,14 @@ describe.skipIf(!dbUrl)("linked review schedules", () => {
         const from = await entry(client, source, "original");
         const to = await entry(client, target, "linked");
         const other = await entry(client, source, "other");
-        for (const id of [from, to, other]) {
+        for (const id of probe === "linked-learning-sources" ? [other] : [from, to, other]) {
           await card(client, user, id, "word-to-definition", "-1 hour");
         }
         await client.query(`insert into private.training_links(user_id,source_entry_id,target_entry_id,run_id)
           values($1,$2,$3,gen_random_uuid())`, [user, from, to]);
+        if (probe === "linked-learning-sources") {
+          await client.query("update private.training_links set use_in_collections=true where user_id=$1", [user]);
+        }
         // Use the fixture transaction in place of the standalone psql wrapper.
         const sql = readFileSync(resolve("../../db/tests", probe + "-dev.sql"), "utf8");
         const body = sql.match(/^BEGIN;([\s\S]+)^ROLLBACK;\s*$/m);
