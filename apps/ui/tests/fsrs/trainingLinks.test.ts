@@ -53,6 +53,65 @@ describe.skipIf(!dbUrl)("linked review schedules", () => {
     }, user);
   });
 
+  test("simultaneous linked Library undo requests consume one mark and return one receipt", async () => {
+    const user = randomUUID();
+    const first = await pool.connect();
+    const retry = await pool.connect();
+    const dictionaries: string[] = [];
+    const words: string[] = [];
+    try {
+      await first.query("begin");
+      await ensureUserWithSettings(first, user);
+      for (const name of ["source", "target"]) {
+        const id = await dictionary(first, user, name);
+        dictionaries.push(id);
+        words.push(await entry(first, id, name));
+      }
+      const [source, target] = words;
+      await first.query(`insert into private.training_links(user_id,source_entry_id,target_entry_id,run_id,use_in_collections)
+        values($1,$2,$3,gen_random_uuid(),true)`, [user, source, target]);
+      await first.query("set local request.jwt.claim.role='service_role'");
+      const mark = (await first.query(`select perform_platform_v2_card_action_as_principal(
+        $1,'mark-known',$2,'word-to-definition','untracked',null,null,null,$3,null,'first_party',null,null::uuid
+      )->'card' card`, [user, source, randomUUID()])).rows[0].card;
+      await first.query("commit");
+      for (const client of [first, retry]) {
+        await client.query("begin");
+        await client.query("set local statement_timeout='5s'");
+        await client.query("set local request.jwt.claim.role='service_role'");
+        await client.query("set local role service_role");
+      }
+      const event = randomUUID();
+      const undo = (client: PoolClient) => client.query(`select perform_platform_v2_card_action_as_principal(
+        $1,'undo-known',$2,'word-to-definition',$3,$4,$5,null,$6,null,'first_party',null,null::uuid
+      ) result`, [user, source, mark.stateRevision, mark.knownMark.markId, mark.knownMark.revision, event]);
+      const accepted = (await undo(first)).rows[0].result;
+      expect(accepted.status).toBe("accepted");
+      const pid = (await retry.query("select pg_backend_pid() pid")).rows[0].pid;
+      const pending = undo(retry).then(result => result.rows[0].result, error => ({ error: error.message }));
+      let waiting = false;
+      for (let attempt = 0; attempt < 100 && !waiting; attempt++) {
+        waiting = (await first.query("select pg_backend_pid()=any(pg_blocking_pids($1)) waiting", [pid])).rows[0].waiting;
+        if (!waiting) await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      expect(waiting).toBe(true);
+      await first.query("commit");
+      expect(await pending).toEqual({ ...accepted, status: "duplicate" });
+      await retry.query("commit");
+      const { rows } = await pool.query(`select entry_id, undo_event_id from user_card_known_marks
+        where user_id=$1`, [user]);
+      expect(rows).toEqual([{ entry_id: target, undo_event_id: accepted.eventId }]);
+    } finally {
+      await first.query("rollback");
+      await retry.query("rollback");
+      first.release();
+      retry.release();
+      await pool.query("delete from auth.users where id=$1", [user]);
+      await pool.query("delete from word_entries where id=any($1::uuid[])", [words]);
+      await pool.query("delete from dictionaries where id=any($1::uuid[])", [dictionaries]);
+    }
+  });
+
   for (const probe of ["linked-learning-sources", "training-link-answers", "training-link-exclusions", "training-presentation"]) {
     test(probe, async () => {
       const user = randomUUID();
