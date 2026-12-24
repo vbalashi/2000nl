@@ -60,6 +60,10 @@ describe("bulk worker process", () => {
         paused = false;
       let done!: () => void;
       const finished = new Promise<void>((r) => (done = r));
+      let releaseProvider!: () => void;
+      const allAtProvider = new Promise<void>((resolve) => {
+        releaseProvider = resolve;
+      });
       let timer: ReturnType<typeof setTimeout> | undefined;
       const server = createServer(async (req, res) => {
         let raw = "";
@@ -92,7 +96,8 @@ describe("bulk worker process", () => {
         if (req.url?.includes("/chat/completions")) {
           active++;
           peak = Math.max(peak, active);
-          await new Promise((r) => setTimeout(r, 150));
+          if (active === concurrency) releaseProvider();
+          await allAtProvider;
           active--;
           return reply({
             choices: [

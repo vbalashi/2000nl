@@ -97,6 +97,10 @@ const db = getDbUrl();
         published = 0;
       let done!: () => void;
       const finished = new Promise<void>((r) => (done = r));
+      let releaseProvider!: () => void;
+      const allAtProvider = new Promise<void>((resolve) => {
+        releaseProvider = resolve;
+      });
       const apiPool = new Pool({
         connectionString: db,
         options: "-c role=service_role",
@@ -216,7 +220,8 @@ const db = getDbUrl();
           if (u.pathname.includes("/chat/completions")) {
             active++;
             peak = Math.max(peak, active);
-            await new Promise((r) => setTimeout(r, 2000));
+            if (active === 10) releaseProvider();
+            await allAtProvider;
             active--;
             return reply({
               choices: [
