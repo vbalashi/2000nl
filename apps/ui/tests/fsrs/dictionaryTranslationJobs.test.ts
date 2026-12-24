@@ -70,6 +70,20 @@ describeIfDb("durable dictionary translation jobs", () => {
     });
   });
 
+  test("configured cap expands foreground claims and malformed settings fall back to two", async () => {
+    await withTransaction(pool, async client => {
+      for (let i = 0; i < 11; i++) {
+        await enqueue(client, await insertWord(client, `concurrency-${randomUUID()}`), "one", 10);
+      }
+      await client.query("select set_config('dilum.dictionary_translation_concurrency', '21', true)");
+      for (let i = 0; i < 2; i++) expect(await claim(client)).toBeDefined();
+      expect(await claim(client)).toBeUndefined();
+      await client.query("select set_config('dilum.dictionary_translation_concurrency', '10', true)");
+      for (let i = 2; i < 10; i++) expect(await claim(client)).toBeDefined();
+      expect(await claim(client)).toBeUndefined();
+    });
+  });
+
   test("duplicate observations preserve attempt/backoff and foreground requests promote priority", async () => {
     await withTransaction(pool, async (client) => {
       const entry = await insertWord(client, `job-${randomUUID()}`);

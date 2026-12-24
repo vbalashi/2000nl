@@ -9,23 +9,22 @@ import { createTranslator, loadTranslationConfigFromEnv } from "../lib/translati
 import { checkDictionaryTranslationWorkerHealth, recordDictionaryTranslationWorkerHealth } from "../lib/translation/dictionaryTranslationWorkerHealth";
 
 let stopping = false;
-let wake: (() => void) | undefined;
+const pendingSleeps = new Set<() => void>();
 for (const signal of ["SIGTERM", "SIGINT"] as const)
   process.on(signal, () => {
     stopping = true;
-    wake?.();
+    for (const wake of pendingSleeps) wake();
   });
 function pause(ms: number) {
   return new Promise<void>((resolve) => {
-    const timer = setTimeout(() => {
-      wake = undefined;
-      resolve();
-    }, ms);
-    wake = () => {
+    const wake = () => {
       clearTimeout(timer);
-      wake = undefined;
+      pendingSleeps.delete(wake);
       resolve();
     };
+    const timer = setTimeout(wake, ms);
+    pendingSleeps.add(wake);
+    if (stopping) wake();
   });
 }
 async function main() {
@@ -37,6 +36,11 @@ async function main() {
   if (process.env.DICTIONARY_TRANSLATION_JOBS_ENABLED !== "true") {
     throw new Error("translation_worker_not_enabled");
   }
+  const configuredSlots = process.env.DICTIONARY_TRANSLATION_WORKER_CONCURRENCY ?? "2";
+  if (!/^([2-9]|1[0-9]|20)$/.test(configuredSlots)) {
+    throw new Error("translation_worker_invalid_concurrency");
+  }
+  const concurrency = Number(configuredSlots);
   const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key =
     process.env.SUPABASE_SECRET_KEY ??
@@ -56,6 +60,7 @@ async function main() {
     JSON.stringify({
       event: "translation_worker_started",
       commit: process.env.NEXT_PUBLIC_APP_COMMIT ?? null,
+      concurrency,
     }),
   );
   const runSlot = async () => {
@@ -91,7 +96,7 @@ async function main() {
   };
   // One speculative generation cannot block claiming the foreground job.
   // The DB remains the global authority across processes and deployments.
-  await Promise.all([runSlot(), runSlot()]);
+  await Promise.all(Array.from({ length: concurrency }, runSlot));
   console.log(JSON.stringify({ event: "translation_worker_stopped" }));
 }
 main().catch(() => {
