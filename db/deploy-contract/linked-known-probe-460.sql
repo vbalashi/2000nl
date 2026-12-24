@@ -22,4 +22,8 @@ BEGIN
       RAISE EXCEPTION 'Missing linked Known choice checks for %',writer;
     END IF;
   END LOOP;
+  body := pg_get_functiondef('private.perform_platform_v2_card_action_session_latch_v1(uuid,text,uuid,text,text,uuid,text,text,uuid,jsonb,text,text,uuid)'::regprocedure);
+  IF position($check$v_consumption->>'status'='duplicate' AND v_response->>'status'='accepted'$check$ IN body)=0 THEN
+    RAISE EXCEPTION 'Missing consumed member guard for new training actions';
+  END IF;
 END $$;

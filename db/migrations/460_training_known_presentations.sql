@@ -70,4 +70,23 @@ REVOKE ALL ON FUNCTION public.set_training_known_directions_as_principal_v1(uuid
   FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.set_training_known_directions_as_principal_v1(uuid,uuid,uuid,text,text[],text,uuid,uuid)
   TO service_role;
+
+-- An empty or sibling-only Known choice consumes the member without
+-- changing the displayed card's revision or writing a presentation.
+-- Only a replay of the original action may reuse a consumed member.
+DO $guard$
+DECLARE
+  writer constant regprocedure := 'private.perform_platform_v2_card_action_session_latch_v1(uuid,text,uuid,text,text,uuid,text,text,uuid,jsonb,text,text,uuid)'::regprocedure;
+  body text := pg_get_functiondef(writer);
+  boundary constant text := $s$IF v_consumption->>'status' NOT IN ($s$;
+BEGIN
+  IF cardinality(string_to_array(body,boundary)) <> 2 THEN
+    RAISE EXCEPTION 'Unexpected session consumption boundary';
+  END IF;
+  EXECUTE replace(body,boundary,$body$IF v_consumption->>'status'='duplicate' AND v_response->>'status'='accepted' THEN
+      RAISE EXCEPTION 'training_session_member_not_available';
+    END IF;
+    $body$ || boundary);
+END
+$guard$;
 COMMIT;

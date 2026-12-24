@@ -205,7 +205,15 @@ async function fixture(c:PoolClient){
     expect(references.collections).toHaveLength(100);expect(references.collections.every((row:{availableItemCount:number})=>row.availableItemCount===100)).toBe(true);
     samples.push({actor:actor===owner?'owner':'viewer',firstMs,secondMs,referenceMs,pageRows:25,referenceRows:100});
    }
-   await c.query('reset role');expect((await c.query("select prosrc from pg_proc where oid='private.training_collection_catalog_cohort_v1(uuid,text,text,uuid,text,integer,uuid[])'::regprocedure")).rows[0].prosrc).not.toContain('entry_access_v1(');
+   await c.query('reset role');
+   // Ordinary members use the batched dictionary check. Only a linked
+   // schedule needs a separate training entitlement for its target.
+   const {rows:[{prosrc}]}=await c.query<{prosrc:string}>(
+    "select prosrc from pg_proc where oid='private.training_collection_catalog_cohort_v1(uuid,text,text,uuid,text,integer,uuid[])'::regprocedure",
+   );
+   const linkedTargetGuard="(link.target_entry_id IS NULL OR private.entry_access_v1(p_user_id,link.target_entry_id,'train'))";
+   expect(prosrc).toContain(linkedTargetGuard);
+   expect(prosrc.replace(linkedTargetGuard,'')).not.toMatch(/\bentry_access_v1\s*\(/i);
   });}finally{for(const relation of ['word_entries','dictionaries','user_word_list_items','private.collection_sharing_roots','private.collection_sharing_subscriptions'])await pool.query('analyze '+relation);}
   if(process.env.TRAINING_CATALOG_SCALE_EVIDENCE_PATH)writeFileSync(process.env.TRAINING_CATALOG_SCALE_EVIDENCE_PATH,JSON.stringify({fixture:{entries:100000,collections:1000,membersPerCollection:100},samples},null,2));
  },180000);

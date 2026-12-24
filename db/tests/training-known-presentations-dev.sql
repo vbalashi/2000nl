@@ -28,6 +28,8 @@ DECLARE
   shown uuid;
   sid uuid;
   event uuid;
+  grade_event uuid;
+  state text;
   rev text;
   receipt jsonb;
   duplicate jsonb;
@@ -153,7 +155,34 @@ BEGIN
               ASSERT private.training_link_display_v1(f.uid,f.dst,dir)=shown;
             END IF;
           ELSE
+            -- Empty and sibling-only choices consume the turn without changing
+            -- this direction. A delayed grade can still have a valid revision.
             ASSERT private.training_link_display_v1(f.uid,f.dst,dir)=shown;
+            SELECT state_revision::text INTO STRICT state FROM public.user_card_status
+              WHERE user_id=f.uid AND entry_id=f.dst AND card_type_id=dir;
+            grade_event:=gen_random_uuid();
+            BEGIN
+              PERFORM public.perform_platform_v2_card_action_as_principal(f.uid,'review-card',
+                f.dst,dir,state,NULL,NULL,'success',grade_event,NULL,'first_party',NULL,sid,shown);
+              RAISE EXCEPTION 'Grade accepted after Known consumed the turn';
+            EXCEPTION WHEN raise_exception THEN ASSERT SQLERRM='training_session_member_not_available',SQLERRM; END;
+            ASSERT NOT EXISTS(SELECT FROM public.platform_v2_action_receipts
+              WHERE user_id=f.uid AND client_event_id=grade_event);
+            ASSERT NOT EXISTS(SELECT FROM public.user_review_log WHERE user_id=f.uid AND turn_id=grade_event);
+            ASSERT (SELECT state_revision::text FROM public.user_card_status
+              WHERE user_id=f.uid AND entry_id=f.dst AND card_type_id=dir)=state;
+            -- Another session can grade that article. A retry of its own
+            -- event still returns the receipt without recording another grade.
+            sid:=pg_temp.known_plan(f.uid,f.dst,dir);
+            grade_event:=gen_random_uuid();
+            receipt:=public.perform_platform_v2_card_action_as_principal(f.uid,'review-card',
+              f.dst,dir,state,NULL,NULL,'success',grade_event,NULL,'first_party',NULL,sid,shown);
+            duplicate:=public.perform_platform_v2_card_action_as_principal(f.uid,'review-card',
+              f.dst,dir,state,NULL,NULL,'success',grade_event,NULL,'first_party',NULL,sid,shown);
+            ASSERT receipt->>'status'='accepted' AND duplicate->>'status'='duplicate'
+              AND receipt->>'eventId'=duplicate->>'eventId';
+            ASSERT (SELECT count(*) FROM public.user_review_log WHERE user_id=f.uid AND turn_id=grade_event)=1;
+            ASSERT (SELECT count(*) FROM private.training_link_presentations WHERE session_id=sid)=1;
           END IF;
           RAISE SQLSTATE 'Z0001';
         EXCEPTION WHEN SQLSTATE 'Z0001' THEN n:=n+1; END;

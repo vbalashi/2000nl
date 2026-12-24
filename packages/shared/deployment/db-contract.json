@@ -830,7 +830,7 @@
     {
       "migrationId": 460,
       "file": "db/migrations/460_training_known_presentations.sql",
-      "sha256": "ec4f47acb4591d08dd4ef555f08362c247e4b45c7af10122985297267393b95f"
+      "sha256": "f399365719179c69070eda7d94770373178ce6706527de2318f764c5c6e615a1"
     }
   ],
   "postflightProbe": "db/deploy-contract/postflight-460.sql",
