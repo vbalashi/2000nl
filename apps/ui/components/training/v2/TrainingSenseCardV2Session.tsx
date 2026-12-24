@@ -433,10 +433,11 @@ export function TrainingSenseCardV2Session({
   const refreshDisplay = React.useCallback((signal?: AbortSignal) => {
     const pending = load(signal, { usePrefetch: false });
     const generation = loadGenerationRef.current;
-    void pending.catch(() => {
+    return pending.catch(() => {
       if (!signal?.aborted && generation === loadGenerationRef.current) {
         setLookup({ state: "lookup-http-error", status: 0 });
       }
+      return null;
     });
   }, [load]);
   const wasActive = React.useRef(presentationActive);
@@ -746,12 +747,24 @@ export function TrainingSenseCardV2Session({
           observedOutcome: classifyTrainingActionOutcome(code),
         });
       }
-      if (["state_conflict","card_is_known","platform_action_not_available"].includes(code)) {
-        const refreshed = await load(undefined, {
-          preserveCard: true,
-          usePrefetch: false,
-        }).catch(() => null);
-        if (!actionIsCurrent()) return "rejected";
+      if (code === "training_session_member_not_available") {
+        // Another client may already have consumed this turn without
+        // changing its revision. Retry selection, never this grade.
+        loadGenerationRef.current += 1;
+        setLookup({ state: "lookup-http-error", status: 409 });
+        return "rejected";
+      }
+      const linked = Boolean(result?.entry.trainingPresentation);
+      if (["state_conflict", "card_is_known", "platform_action_not_available"].includes(code) ||
+          (linked && ["action_not_available", "entry_not_accessible", "entry_not_found"].includes(code))) {
+        // A conflict can mean access to the displayed article was revoked.
+        // Hide it throughout revalidation, including when that read fails.
+        const refresh = linked
+          ? refreshDisplay()
+          : load(undefined, { preserveCard: true, usePrefetch: false }).catch(() => null);
+        const generation = loadGenerationRef.current;
+        const refreshed = await refresh;
+        if (!actionIsCurrent() || generation !== loadGenerationRef.current) return "rejected";
         setError(
           refreshed?.state === "ready"
             ? platformV2Message(

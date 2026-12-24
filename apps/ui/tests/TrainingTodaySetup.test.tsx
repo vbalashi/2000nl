@@ -824,6 +824,44 @@ test("empty-state recovery opens the builder with the selected word filter intac
 });
 
 
+test.each(["Words", "Translation"] as const)("selecting %s keeps the current draft's word directions", async (exercise) => {
+  const onStart = vi.fn();
+  render(<TrainingTodaySetup {...baseProps} userId="word-directions" trainingLanguageCode="nl"
+    translationTargetLanguageCode="ru" hasOwnedSession={false} onStart={onStart} />);
+  const choose = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+  fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
+  choose(/^Exercises /);
+  choose(/^Reverse /);
+  choose(exercise);
+  if (exercise === "Translation") choose("Words");
+  expect(screen.getByRole("button", { name: /^Reverse / })).toHaveAttribute("aria-pressed", "true");
+  await calculateAndStart();
+  expect(onStart).toHaveBeenCalledWith(expect.objectContaining({
+    modes: ["word-to-definition", "definition-to-word"],
+  }));
+});
+
+test("word directions do not leak from an abandoned draft into a saved Translation", async () => {
+  const userId = "translation-draft-isolation";
+  const saved = { ...initialDraft, family: "word-in-context", modes: ["definition-to-word"], sessionSize: 10 };
+  seedAccount(userId, [{ id: "translation", name: "Context session", draft: saved }]);
+  render(<TrainingTodaySetup {...baseProps} userId={userId} trainingLanguageCode="nl"
+    translationTargetLanguageCode="ru" hasOwnedSession={false} />);
+  const choose = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+  fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
+  choose(/^Exercises /);
+  choose(/^Reverse /);
+  choose(/^Direct /);
+  choose("Translation");
+  choose("Back to Training");
+  fireEvent.click((await screen.findAllByRole("button", { name: "Edit Context session" }))[0]);
+  fireEvent.click(await screen.findByRole("button", { name: /^Exercises / }));
+  choose("Words");
+  expect(screen.getByRole("button", { name: /^Direct / })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: /^Reverse / })).toHaveAttribute("aria-pressed", "false");
+  expect(accounts.get(userId)?.document.trainings[0].draft).toEqual(saved);
+});
+
 test("approved Translation is a single contextual reverse choice with a keyword answer", async () => {
  const onStart = vi.fn();
  render(<TrainingTodaySetup {...baseProps} onStart={onStart} userId="translation-choice" trainingLanguageCode="nl" translationTargetLanguageCode="ru" hasOwnedSession={false}
