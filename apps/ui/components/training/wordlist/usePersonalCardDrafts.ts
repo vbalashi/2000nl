@@ -1,6 +1,7 @@
 "use client";
 
 import {useEffect, useRef, useState} from "react";
+import type {QuestionDrafts} from "./PersonalCardAssistant";
 import type {PersonalEditorSnapshot} from "@/lib/training/personalArticleClient";
 import type {InitialPersonalSense, PendingPersonalSave, PersonalHeader} from "./PersonalDictionaryEntryDraft";
 
@@ -33,7 +34,13 @@ function keepDraft(draft: PersonalCardDraft) {
   return hasDraftChanges(draft) && !!(draft.word.trim() || draft.definition.trim() || draft.dirty || draft.partOfSpeech);
 }
 
-type Shelf = {scope:string; drafts:PersonalCardDraft[]; selected:string|null};
+type Shelf = {
+  scope: string;
+  drafts: PersonalCardDraft[];
+  selected: string | null;
+  // Questions belong to this mounted shelf only. Never serialize them with the card.
+  questions?: Map<string, QuestionDrafts>;
+};
 
 function persistNewDrafts(storageKey:string, drafts:PersonalCardDraft[]) {
   // Existing entries must be re-read under current authorization after a reload.
@@ -94,12 +101,14 @@ export function usePersonalCardDrafts(userId:string, language:string) {
 
   const drafts = shelf.scope===scope ? shelf.drafts : [];
   const active = drafts.find(d=>d.sessionKey===shelf.selected) ?? null;
+  const questionDrafts = active ? shelf.questions?.get(active.sessionKey) : undefined;
   function openMany(selected: PersonalCardDraft[]) {
     if (!selected.length) return;
     setShelf(current => {
       if (current.scope !== scope) return current;
       const requested = new Map(selected.map(draft => [draft.sessionKey, draft]));
-      const retained = current.drafts.filter(draft => requested.has(draft.sessionKey) || keepDraft(draft)).map(draft => {
+      const retained = current.drafts.filter(draft => requested.has(draft.sessionKey) || keepDraft(draft) ||
+        Array.from(current.questions?.get(draft.sessionKey)?.values() ?? []).some(question => question.draft.trim())).map(draft => {
         const target = requested.get(draft.sessionKey)?.importCollection;
         // A pre-import local draft can acquire a destination without replacing its edited content.
         if (target && !draft.importCollection && !draft.anchorEntryId && !draft.pending) return {...draft, importCollection:target};
@@ -111,7 +120,11 @@ export function usePersonalCardDrafts(userId:string, language:string) {
         existing.add(draft.sessionKey);
         return true;
       });
-      return { ...current, drafts: [...added, ...retained], selected: selected[0].sessionKey };
+      const questions = new Map(current.questions);
+      for (const key of questions.keys()) if (!existing.has(key)) questions.delete(key);
+      const key = selected[0].sessionKey;
+      if (!questions.has(key)) questions.set(key, new Map());
+      return { ...current, drafts: [...added, ...retained], selected: key, questions };
     });
   }
   function open(draft: PersonalCardDraft) {
@@ -131,7 +144,12 @@ export function usePersonalCardDrafts(userId:string, language:string) {
     update(key,patch);
   }
   function remove(key:string) {
-    setShelf(current=>current.scope!==scope ? current : {...current,drafts:current.drafts.filter(d=>d.sessionKey!==key),selected:current.selected===key ? null : current.selected});
+    setShelf(current => {
+      if (current.scope !== scope) return current;
+      const questions = new Map(current.questions);
+      questions.delete(key);
+      return {...current, questions, drafts:current.drafts.filter(d=>d.sessionKey!==key), selected:current.selected===key ? null : current.selected};
+    });
   }
-  return {ready:shelf.scope === scope, drafts, active, open, openMany, savedImport, markImportSaved, update, checkpoint, remove};
+  return {ready:shelf.scope === scope, drafts, active, questionDrafts, open, openMany, savedImport, markImportSaved, update, checkpoint, remove};
 }

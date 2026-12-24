@@ -17,6 +17,7 @@ export type WordGamesAccess = {
   navigateSection?: (section: GameSection | null) => void;
   onOpen: (source?: WordGamesSource) => void;
   active: boolean;
+  pending?: boolean;
   guardRoundExit?: (guard: RoundExitGuard) => () => void;
 };
 

@@ -1,4 +1,8 @@
 "use client";
+import { DialogSurface } from "@/components/practice/ui/DialogSurface";
+import overlays from "@/components/practice/library/libraryOverlays.module.css";
+import { localizedSection } from "@/lib/i18n/catalog";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import {ActionButton} from '@/components/practice/ui/ActionButton';
 import React,{useEffect,useRef,useState} from "react";
@@ -62,6 +66,32 @@ export function InlineLabelCreate({userId,scope,snapshot,locale,disabled,onCreat
   }catch(failure){if(!abort.signal.aborted)setError(failure instanceof Error&&failure.message==='conflict'?'conflict':'uncertain');}
   finally{lock.current=false;if(!abort.signal.aborted){setBusy(false);onBusyChange?.(false);}}
  };
+ const [confirmDiscard, setConfirmDiscard] = useState(false);
+ const prompt = localizedSection("personalNote")[locale];
+ const cancel = () => {
+   if (busy || lock.current) return;
+   setConfirmDiscard(false);
+   setOpen(false);
+   if (safeToForget.current && pending.current) {
+     if (pending.current.planId) clearLabelOrganizationJournal(labelSharingStore(), userId, pending.current.planId);
+     clearLabelCreate(labelSharingStore(), pending.current);
+     pending.current = null;
+     safeToForget.current = false;
+   }
+   if (!pending.current) setName('');
+ };
+ useBackLayer(open, () => {
+   if (busy || lock.current) return;
+   if (name && !pending.current) setConfirmDiscard(true);
+   else cancel();
+ }, 2);
  // Collapsing must never forget an operation whose response may have been lost.
- return <div className={s.inlineCreate}>{!open?<button type="button" disabled={disabled} onClick={()=>setOpen(true)}><Plus size={16} aria-hidden="true"/>{pending.current?t.retry:t.newLabel}</button>:<><label>{t.newLabel}<input autoFocus aria-label={t.name} maxLength={100} value={name} disabled={busy||Boolean(pending.current)} onChange={event=>setName(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();void create();}}}/></label><div><ActionButton type="button" disabled={busy} onClick={()=>{setOpen(false);if(safeToForget.current&&pending.current){if(pending.current.planId)clearLabelOrganizationJournal(labelSharingStore(),userId,pending.current.planId);clearLabelCreate(labelSharingStore(),pending.current);pending.current=null;safeToForget.current=false;}if(!pending.current)setName('');}}>{t.cancel}</ActionButton><ActionButton variant="primary" type="button" disabled={busy||!name.trim()} onClick={()=>void create()}><PendingLabel pending={busy}>{error?t.retry:t.save}</PendingLabel></ActionButton></div>{error&&<p role="alert">{t[error]}</p>}</>}</div>;
+ return <div className={s.inlineCreate}>
+ {confirmDiscard && <DialogSurface className={overlays.dialog} aria-label={prompt.discard} onDismiss={() => setConfirmDiscard(false)}>
+  <div className={s.editor}><h2>{prompt.discard}</h2>
+   <footer><ActionButton type="button" onClick={() => setConfirmDiscard(false)}>{prompt.keep}</ActionButton>
+    <ActionButton type="button" onClick={cancel}>{prompt.discardYes}</ActionButton></footer>
+  </div>
+ </DialogSurface>}
+ {!open?<button type="button" disabled={disabled} onClick={()=>setOpen(true)}><Plus size={16} aria-hidden="true"/>{pending.current?t.retry:t.newLabel}</button>:<><label>{t.newLabel}<input autoFocus aria-label={t.name} maxLength={100} value={name} disabled={busy||Boolean(pending.current)} onChange={event=>setName(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();void create();}}}/></label><div><ActionButton type="button" disabled={busy} onClick={cancel}>{t.cancel}</ActionButton><ActionButton variant="primary" type="button" disabled={busy||!name.trim()} onClick={()=>void create()}><PendingLabel pending={busy}>{error?t.retry:t.save}</PendingLabel></ActionButton></div>{error&&<p role="alert">{t[error]}</p>}</>}</div>;
 }

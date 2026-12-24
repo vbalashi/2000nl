@@ -153,6 +153,8 @@ test("Back can be cancelled or confirmed without adding another blocked history 
   expect(location.hash).toBe("#games");
   expect(result.current.active).toBe(true);
   expect(screen.getByRole("textbox")).toHaveValue("bro");
+  // Stay also removes the confirmation dialog from browser history.
+  await waitFor(() => expect(history.state?.__backLayer).toBeUndefined());
   history.back();
   fireEvent.click(await screen.findByRole("button", { name: "Leave" }));
   await waitFor(() => expect(result.current.active).toBe(false));

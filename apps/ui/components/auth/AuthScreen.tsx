@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { localizedSection, type MessageCatalog } from "@/lib/i18n/catalog";
 
 import { useInterfaceLanguage } from "@/lib/i18n/useInterfaceLanguage";
@@ -196,6 +197,11 @@ export function AuthScreen({ footer, connectRequest }: { footer?: ReactNode; con
       // ignore
     }
   };
+
+  useBackLayer(otpSent || showOtpEntry, () => {
+    if (otpSent) handleChangeEmail();
+    else setShowOtpEntry(false);
+  });
 
   const t = translations[lang];
   const handleOtpChange = (event: ChangeEvent<HTMLInputElement>) => {

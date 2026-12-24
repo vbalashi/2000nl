@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 
 import React from "react";
 import { Keyboard, Languages, Lightbulb, MoreHorizontal, Plus, RotateCcw, Search, Volume2, X, type LucideIcon } from "lucide-react";
@@ -114,6 +115,8 @@ export function TrainingShortcutSettings({ language }: { language: OnboardingLan
   const retry = getInterfaceCatalog(language).common.retry;
   const disabled = account?.loadStatus !== "ready";
   const clearCapture = () => { setCapture(undefined); setConflict(undefined); };
+
+  useBackLayer(Boolean(capture), clearCapture);
 
   function handleKey(event: React.KeyboardEvent, action: TrainingHotkeyId, slot: Slot) {
     if (capture?.action !== action || capture.slot !== slot || event.key === "Tab") return;

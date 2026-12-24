@@ -1,4 +1,5 @@
 'use client';
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { ReadPlaceholder, PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import {ActionButton} from '@/components/practice/ui/ActionButton';
@@ -23,6 +24,9 @@ export function InvitationPreview(props:InvitationProps){
 }
 export function InvitationPreviewView({userId,code,locale,onClose,onOpen,onConfirmed,controller}:InvitationProps&{controller:ReturnType<typeof useShareInvitation>}){
  const {state,accept,reconcile,retry,refresh}=controller;
+ useBackLayer(true, () => {
+   if (state.status !== "saving" && state.status !== "uncertain") onClose();
+ });
  useEffect(()=>{if(state.status==='accepted')onConfirmed?.();},[state.status,onConfirmed]);
  const t=copy[locale],common=organizationCopy(locale);
  return <section data-onboarding="invitation-preview" className={`${s.catalog} ${s.invitation}`} aria-busy={state.status==='loading'||state.status==='saving'}><CorruptLocalRecovery scopeKey={JSON.stringify([userId,code])} storageKey={'2000nl.pending-share-accept.v1.'+encodeURIComponent(userId)} valid={raw=>['saving','uncertain'].includes(state.status)||Boolean(readAcceptJournal(localRecordSnapshotStore(raw),userId))} verify={async signal=>{try{await previewCollectionShare(userId,code,signal);}catch(error){if(!(error instanceof Error)||error.message!=='share_preview_not_found')throw error;};}} trigger={state.status} locale={locale} onClose={onClose} onReset={()=>{void refresh();}}/>

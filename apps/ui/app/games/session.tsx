@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Lightbulb, RotateCcw, X } from "lucide-react";
 import { PackRecap, type PackSummary } from "./PackRecap";
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { WordGamesContext } from "@/components/navigation/WordGamesContext";
 import { SessionHeader } from "@/components/training/v2/TrainingSessionChrome";
 import layout from "@/components/training/v2/TrainingSessionLayout.module.css";
@@ -23,6 +24,7 @@ type SessionProps = {
   text: typeof strings;
   onAnswer: (question: Item, grade: Rating) => void;
   onClose: () => void;
+  localRound?: boolean;
   returnLabel?: string;
   summaryNote?: React.ReactNode;
   packSummary?: PackSummary;
@@ -144,7 +146,7 @@ function revealControl(body: HTMLElement, field: HTMLElement) {
   else if (bounds.top < top + 4) body.scrollTop += Math.floor(bounds.top - top - 4);
 }
 
-function RoundContent({ visibleHeight, packSummary, continueLabel, round, language, text: t, onAnswer, onClose, onRetry, onContinue, returnLabel, summaryNote }: SessionProps & { visibleHeight?: number }) {
+function RoundContent({ localRound, visibleHeight, packSummary, continueLabel, round, language, text: t, onAnswer, onClose, onRetry, onContinue, returnLabel, summaryNote }: SessionProps & { visibleHeight?: number }) {
   const items = round.questions;
   const copy = language === "ru" ? ru : en;
   const offset = round.retry ? 0 : round.storyOffset ?? 0;
@@ -154,7 +156,8 @@ function RoundContent({ visibleHeight, packSummary, continueLabel, round, langua
   const [draft, setDraft] = useState("");
   const [hint, setHint] = useState(false);
   const [confirm, setConfirm] = useState<(() => void) | null>(null);
-  const guardRoundExit = React.useContext(WordGamesContext)?.guardRoundExit;
+  const navigation = React.useContext(WordGamesContext);
+  const guardRoundExit = navigation?.guardRoundExit;
   const next = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const keyboardAdvance = useRef(false);
@@ -177,6 +180,10 @@ function RoundContent({ visibleHeight, packSummary, continueLabel, round, langua
   // Checked answers are already recorded by onAnswer. Only a live draft would be lost.
   const hasDraft = !!draft.trim() && !answer;
   const exit = () => (hasDraft ? setConfirm(() => onClose) : onClose());
+  // Contextual games already own a history entry that returns to their source.
+  useBackLayer(!!localRound, () => {
+    if (!navigation?.pending) exit();
+  });
   useEffect(() => {
     const body = questionBody.current;
     if (!body || answer) return;

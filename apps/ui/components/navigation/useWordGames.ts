@@ -1,5 +1,6 @@
 "use client";
 
+import {isBackLayerEvent, runAfterBackLayers} from "./useBackLayer";
 import {GamesEnabled} from "./WordGamesContext";
 import {useContext, useCallback, useEffect, useRef, useState} from "react";
 import type {GameSection, RoundExitGuard, WordGamesSource, WordGamesAccess} from "./WordGamesContext";
@@ -9,7 +10,8 @@ type Entry = {destination: AppDestination; userId: string; source?: WordGamesSou
 
 function pushSection(section: GameSection) {
   // Retain the shell position so Back traverses Games before the underlying tab.
-  window.history.pushState({...window.history.state, gamesSection: section}, "", location.href);
+  const {__backLayer: _layer, ...state} = window.history.state ?? {};
+  window.history.pushState({...state, gamesSection: section}, "", location.href);
 }
 
 function pushGames(destination: AppDestination) {
@@ -48,7 +50,8 @@ export function useWordGames(userId: string, destination: AppDestination, naviga
   useEffect(() => {
     if (!enabled) { if (entry) dismiss(); return; }
     if (entry && !active) { dismiss(); return; }
-    const restore = () => {
+    const restore = (event?: PopStateEvent) => {
+      if (event && isBackLayerEvent(event)) return;
       if (location.hash === "#games") {
         const origin = parseAppDestination(new URL(location.href).searchParams.get("destination"));
         const page = window.history.state?.gamesSection;
@@ -57,7 +60,7 @@ export function useWordGames(userId: string, destination: AppDestination, naviga
           pushSection(entry.section);
           if (!pending) exitGuard.current?.(() => {
             exitGuard.current = null;
-            window.history.back();
+            runAfterBackLayers(() => window.history.back());
           });
           return;
         }
@@ -70,7 +73,7 @@ export function useWordGames(userId: string, destination: AppDestination, naviga
           pushGames(destination);
           exitGuard.current(() => {
             closing.current = true;
-            window.history.back();
+            runAfterBackLayers(() => window.history.back());
           });
         } else dismiss();
       }
@@ -88,7 +91,7 @@ export function useWordGames(userId: string, destination: AppDestination, naviga
       setEntry({...entry, section});
     } else if (entry.section) {
       closing.current = true;
-      window.history.back();
+      runAfterBackLayers(() => window.history.back());
     }
   }
 
@@ -110,12 +113,15 @@ export function useWordGames(userId: string, destination: AppDestination, naviga
   function close() {
     if (pending || closing.current) return;
     closing.current = true;
+    runAfterBackLayers(closeGames);
+  }
+  function closeGames() {
     if (window.history.state?.wordGames && location.hash === "#games") {
       window.history.go(entry?.section ? -2 : -1);
     } else {
       const url = new URL(appDestinationUrl(location.href, destination), location.origin);
       url.hash = "";
-      const {gamesSection: _section, ...state} = window.history.state ?? {};
+      const {__backLayer: _layer, gamesSection: _section, ...state} = window.history.state ?? {};
       window.history.replaceState(state, "", url.href);
       dismiss();
     }
@@ -128,12 +134,15 @@ export function useWordGames(userId: string, destination: AppDestination, naviga
   function navigateFromGames(next: AppDestination) {
     if (active) {
       if (next === destination) return close();
-      const {wordGames: _marker, gamesSection: _section, ...rest} = window.history.state ?? {};
-      window.history.replaceState(rest, "", location.pathname + location.search);
-      dismiss();
+      return runAfterBackLayers(() => {
+        const {wordGames: _marker, gamesSection: _section, __backLayer: _layer, ...rest} = window.history.state ?? {};
+        window.history.replaceState(rest, "", location.pathname + location.search);
+        dismiss();
+        navigate(next);
+      });
     }
     navigate(next);
   }
-  const access: WordGamesAccess | null = enabled ? {active, onOpen: open, guardRoundExit, section: entry?.section, navigateSection} : null;
+  const access: WordGamesAccess | null = enabled ? {active, pending, onOpen: open, guardRoundExit, section: entry?.section, navigateSection} : null;
   return {access, active, playing, setPlaying, pending, setPending, visit, close, go, source: entry?.source};
 }

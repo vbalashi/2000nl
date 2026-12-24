@@ -2,6 +2,7 @@
 
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import overlay from "@/components/practice/library/libraryOverlays.module.css";
 import { formatUiCount, getUiMessages } from "@/lib/uiMessages";
 import { useWordMapCopy } from "./copy";
@@ -98,6 +99,8 @@ export function GoalPicker({ goal, goals, savedGoalKey = goal.key, onGoal }: {
     trigger.current?.focus({ preventScroll: true });
     setOpen(null);
   }
+
+  useBackLayer(Boolean(open), close);
 
   function navigate(event: React.KeyboardEvent<HTMLDivElement>) {
     if (event.key === "Escape" || (event.key === "Tab" && event.shiftKey)) {

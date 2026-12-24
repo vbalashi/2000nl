@@ -1,3 +1,4 @@
+import { goBackFrom } from "./support/trainingBack";
 import React from 'react';
 import {afterEach,beforeAll,expect,test,vi} from 'vitest';
 import {cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
@@ -11,6 +12,42 @@ function props(){return {
  interfaceLanguage:'en' as const,draft:{family:'meaning' as const,scenarioId:'understanding',modes:['word-to-definition' as const],cardFilter:'review' as const,listValue:'all',newReviewRatio:2,dateWindow:'all' as const,sourceValue:'all',sessionSize:5},
  languageCode:'nl',languageOptions:[],lists:[],dictionaries:[],sources:[],scenarios:[],languagePending:false,dictionariesLoading:false,translationLanguage:'ru',name:'Original',onNameChange:vi.fn(),onLanguageChange:vi.fn(),onDraftChange:vi.fn(),onSelectFamily:vi.fn(),onToggleMode:vi.fn(),onMixChange:vi.fn(),onBack:vi.fn(),onSave:vi.fn(async()=>true),onBeginSave:vi.fn(),onStart:vi.fn(),saveDisabled:false,startDisabled:false,saveLabel:'Update training',startLabel:'Start training',canSave:true,editing:true,onSaveAs:vi.fn(async(_name:string)=>true),onDelete:vi.fn(async()=>true),saveAsLabel:'Save as…',deleteLabel:'Delete training'
 };}
+test("browser Back cancels the saved training menu, copy and deletion without mutating the recipe", async () => {
+  const p = props();
+  render(<ApprovedTrainingBuilder {...p} />);
+  const menu = screen.getByLabelText("Save as…");
+  fireEvent.click(menu);
+  expect(menu.closest("details")).toHaveAttribute("open");
+  await goBackFrom(1);
+  expect(menu.closest("details")).not.toHaveAttribute("open");
+  expect(menu).toHaveFocus();
+
+  fireEvent.click(menu);
+  await waitFor(() => expect(history.state?.__backLayer).toBe(1));
+  fireEvent.click(screen.getByRole("button", {name: "Save as…"}));
+  const copy = screen.getByRole("dialog", {name: "Save as…"});
+  fireEvent.change(within(copy).getByRole("textbox"), {target: {value: "Copy"}});
+  await goBackFrom(1);
+  expect(screen.getByRole("dialog", {name: "Discard unsaved changes?"})).toBeVisible();
+  expect(screen.getByRole("button", {name: "Keep editing"})).toHaveFocus();
+  await goBackFrom(2);
+  expect(within(copy).getByRole("textbox")).toHaveValue("Copy");
+  await goBackFrom(1);
+  fireEvent.click(screen.getByRole("button", {name: "Discard"}));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(menu.closest("details")).not.toHaveAttribute("open");
+  await waitFor(() => expect(history.state?.__backLayer).toBeUndefined());
+
+  fireEvent.click(screen.getByRole("button", {name: "Delete training"}));
+  expect(screen.getByRole("dialog", {name: "Delete training?"})).toBeVisible();
+  await goBackFrom(1);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByText("Original")).toBeVisible();
+  for (const action of [p.onBack, p.onNameChange, p.onSaveAs, p.onDelete, p.onSave, p.onStart]) {
+    expect(action).not.toHaveBeenCalled();
+  }
+});
+
 test('existing name is inline; Update saves directly and Delete is one footer action',async()=>{
  const p=props();render(<ApprovedTrainingBuilder {...p}/>);
  fireEvent.click(screen.getByRole('button',{name:'Training name'}));

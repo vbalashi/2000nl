@@ -99,3 +99,18 @@ test("restores the original import key for a renamed draft and its pending reque
   expect(result.current.drafts[0]).toMatchObject({word:"edited",importCollection:{itemKey:"fiets"},
     pending:{request:{requestId:"previous",importCollection:{itemKey:"fiets"}}}});
 });
+
+test("unsent questions never follow a deleted draft or a different account", () => {
+  const view = renderHook(({user}) => usePersonalCardDrafts(user, "nl"), {initialProps: {user:"first"}});
+  const shelf = () => view.result.current;
+  const draft = {sessionKey:"same-key", word:"huis", definition:"", partOfSpeech:null};
+  act(() => shelf().open(draft));
+  shelf().questionDrafts!.set("sense", {draft:"private"});
+  act(() => shelf().remove(draft.sessionKey));
+  act(() => shelf().open(draft));
+  expect(shelf().questionDrafts?.size).toBe(0);
+  shelf().questionDrafts!.set("sense", {draft:"another question"});
+  view.rerender({user:"second"});
+  act(() => shelf().open(draft));
+  expect(shelf().questionDrafts?.size).toBe(0);
+});

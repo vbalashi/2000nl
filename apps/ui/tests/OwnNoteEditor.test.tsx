@@ -1,5 +1,5 @@
 import React from 'react';
-import {fireEvent,render,screen} from '@testing-library/react';
+import {fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {beforeEach,expect,test,vi} from 'vitest';
 const mock=vi.hoisted(()=>({hook:vi.fn(),save:vi.fn(),check:vi.fn(),draft:vi.fn(),reload:vi.fn()}));
 vi.mock('@/lib/collections/sharing/ownNoteClient',()=>({readOwnNote:vi.fn(async()=>({state:'ready',note:{entryId:'entry',revision:'0',notes:null}}))}));
@@ -66,4 +66,18 @@ test('when note writes are disabled the editor explains the rejection and keeps 
   expect(screen.queryByRole('button',{name:'Check result'})).toBeNull();
   fireEvent.click(screen.getByRole('button',{name:'Save'}));
   expect(mock.save).toHaveBeenCalledOnce();
+});
+
+test("Back asks before discarding a draft and another Back keeps editing", async () => {
+  await waitFor(() => expect(history.state?.__backLayer).toBeUndefined());
+  history.pushState({}, "", "/?destination=library");
+  render(<OwnNoteEditor {...props}/>);
+  await waitFor(() => expect(history.state?.__backLayer).toBe(1));
+  history.back();
+  expect(await screen.findByRole("button", {name:"Keep editing"})).toBeVisible();
+  history.back();
+  expect(await screen.findByRole("textbox")).toHaveValue("Draft");
+  expect(props.onClose).not.toHaveBeenCalled();
+  expect(mock.save).not.toHaveBeenCalled();
+  expect(location.search).toBe("?destination=library");
 });

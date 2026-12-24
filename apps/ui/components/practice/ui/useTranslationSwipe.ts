@@ -1,4 +1,5 @@
 "use client";
+import { startsAtNavigationEdge } from "@/components/training/navigationEdge";
 import {useEffect, type RefObject} from "react";
 import {useTrainingInteractions} from "./TrainingInteractionPreferences";
 
@@ -17,7 +18,7 @@ export function useCardVerticalSwipe({root,enabled,onToggle,audioEnabled=false,o
   let tracking=false;
   const begin=(event:TouchEvent) => {
    start=null;tracking=false;
-   if(event.touches.length!==1||!(event.target instanceof HTMLElement))return;
+   if(event.touches.length!==1||startsAtNavigationEdge(event.touches[0].clientX)||!(event.target instanceof HTMLElement))return;
    if(event.target.closest("button,a,input,textarea,select,[role='button'],[contenteditable='true']"))return;
    // Never steal reading scroll from a long answer, even when it is at its top.
    for(let node:HTMLElement|null=event.target;node && node!==shell;node=node.parentElement){

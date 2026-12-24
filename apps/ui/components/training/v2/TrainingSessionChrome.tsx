@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { localizedSection } from "@/lib/i18n/catalog";
 
 import React from "react";
@@ -44,6 +45,10 @@ export function TrainingSessionChrome({
   disabled = false,
   approvedPresentation = false,
 }: TrainingSessionChromeProps) {
+  // The session owns one step across card changes, including loading and completion.
+  useBackLayer(true, () => {
+    if (!disabled) onClose();
+  }, -2);
   return (
     <SessionHeader
       interfaceLanguage={interfaceLanguage}

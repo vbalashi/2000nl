@@ -143,7 +143,7 @@ function EntryDialog({ id, cached, loadEntry, loadHistory, close, closing, langu
   const waiting = entry === undefined;
   const title = entry === undefined ? copy.loading : entry === null ? copy.unavailable : entry.word;
   return (
-    <DialogSurface onDismiss={close} data-closing={closing || undefined} data-waiting={waiting || undefined}
+    <DialogSurface backLayer={false} onDismiss={close} data-closing={closing || undefined} data-waiting={waiting || undefined}
       className={`${s.dialog} scrollbar-hide`} aria-labelledby={titleId}>
       <header>
         <div className={s.meaningTitle}>

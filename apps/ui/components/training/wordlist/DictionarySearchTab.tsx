@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { searchResultArticle } from "@/lib/languages/nounArticle";
 import {
@@ -642,6 +643,13 @@ export function DictionarySearchTab({
     setBulkDialogScope(null);
     setBulkNotice(null);
   }, [userId, bulkScopeKey]);
+  useBackLayer(open && bulkMode, resetBulkSelection, -2);
+  useEffect(() => {
+    if (open) return;
+    setScopeAnchor(null);
+    setCountAnchor(null);
+    setFiltersOpen(false);
+  }, [open]);
   React.useLayoutEffect(() => {
     resetBulkSelection();
     if (browseReadDiscarded) setCountAnchor(null);
@@ -1021,7 +1029,7 @@ export function DictionarySearchTab({
               ...([{id:"page",label:pageSelected?bulkCopy.clearPage:bulkCopy.selectPage,description:currentBulk.articleIds.size>=200?bulkCopy.manualLimit:undefined,icon:<ListChecks size={15}/>,disabled:!pageIds.length || ((bulkAll ? pageSelected : !pageSelected) && new Set([...currentBulk.articleIds,...pageIds]).size>200),onSelect:()=>{closeCount();setSelected(pageIds,!pageSelected);}}]),
               {id:"all",label:formatUiMessage(bulkCopy.selectAll,{count:number(bulkTotal ?? 0)}),description:(bulkTotal ?? 0)>2500?bulkCopy.limit:undefined,icon:<Layers size={15}/>,disabled:(bulkAll && !currentBulk.articleIds.size) || !bulkTotal || bulkTotal>2500,onSelect:()=>{closeCount();setBulkAll(true);setBulkSelection(emptyBulkArticleSelection(userId,bulkScopeKey));}},
               {id:"add",label:bulkCopy.add,icon:<FolderPlus size={15}/>,disabled:bulkAll ? (bulkTotal ?? 0)<=currentBulk.articleIds.size : !currentBulk.articleIds.size,onSelect:()=>{closeCount();setBulkDialogScope(bulkScopeKey);}},
-              {id:"cancel",label:bulkCopy.cancel,icon:<X size={15}/>,onSelect:()=>{closeCount();setBulkMode(false);setBulkAll(false);setBulkSelection(emptyBulkArticleSelection(userId,bulkScopeKey));}},
+              {id:"cancel",label:bulkCopy.cancel,icon:<X size={15}/>,onSelect:()=>{closeCount();resetBulkSelection();}},
             ] : []),
           ]}/> }
           <span className="sr-only" role="status" aria-live="polite">{bulkNotice}</span>
@@ -1298,6 +1306,7 @@ export function DictionarySearchTab({
       onExplorePremium={allowed !== null ? onExplorePremium : undefined}
       onExplorePersonalMeanings={onExplorePersonalMeanings} allowances={allowances} onAllowancesChanged={refreshAllowances}
       key={personalDraft.sessionKey ?? "new"}
+      questionDrafts={draftShelf.questionDrafts}
       baseline={personalDraft.baseline} recovery={personalDraft.recovery} initialPending={personalDraft.pending}
       onSaveState={(state) => draftShelf.checkpoint(personalDraft.sessionKey,state)}
       anchorEntryId={personalDraft.anchorEntryId} focusedEntryId={personalDraft.focusedEntryId} initialSenses={personalDraft.initialSenses} initialPart={personalDraft.partOfSpeech} initialArticle={personalDraft.article} initialKind={personalDraft.kind}
@@ -1382,6 +1391,8 @@ export function DictionarySearchTab({
     if (next) setDraftsExpanded(true);
     updateSearchState({mobileDetailOpen:false, detailSelection:null, selectedHeadwordGroupId:null});
   }
+  useBackLayer(open && !localDiscovery && !presentation?.organizerOpen &&
+    Boolean(receiptContent) && (!mobile || mobileDetailOpen), closeSavedMeaning, -1);
   const savedMeaningAddition = receiptContent && <div ref={receiptFocus} tabIndex={-1}
     className="max-h-full overflow-auto" onKeyDown={event => {
       if (event.key === "Escape") { event.stopPropagation(); closeSavedMeaning(); }
@@ -1457,6 +1468,7 @@ export function DictionarySearchTab({
       {searchShortcut.render(discoveryPanel)}
       <div className={workspace.mobileDetail}>
         <WordDetailDrawer
+          backEnabled={open && mobile}
           selection={localDiscovery || savedMeaningAddition ? null : detailSelection}
           draft={mobile ? ((localDiscovery && discoveryPanel) || draftEditor || savedMeaningAddition) : undefined}
           assistantMode={localDiscovery || (personalEditing && assistantOpen)}

@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import {ActionButton} from '@/components/practice/ui/ActionButton';
 
 import React, { useEffect, useId, useRef, useState } from "react";
@@ -7,6 +8,8 @@ import { BookOpen, Check, Folder, Layers, Search, X } from "lucide-react";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { getUiMessages } from "@/lib/uiMessages";
 import { type LibraryEntryFilters } from "@/lib/platform/librarySearchScope";
+import { DelayedReadNotice } from "@/components/system/DelayedReadNotice";
+import { ReadPlaceholder } from "../ui/ReadPlaceholder";
 import { SearchField } from "../ui/SearchField";
 import { DialogSurface } from "../ui/DialogSurface";
 import { BuilderSection } from "../builder/BuilderSection";
@@ -53,12 +56,25 @@ export function LibraryFilters({ value, languageOptions, sourceOptions, locale, 
     setQuery("");
     searchButton.current?.focus({ preventScroll: true });
   };
+  useBackLayer(searchOpen && !presentation?.organizerOpen, closeSourceSearch, 2);
   const openSourceSearch = () => {
     // Keep focus in the tap event so mobile browsers can show the keyboard.
     flushSync(() => setSearchOpen(true));
     searchInput.current?.focus({ preventScroll: true });
   };
   const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!searchOpen) return;
+    // Keep synchronous tap focus for the mobile keyboard. If the browser lost
+    // it while revealing the inert field, retry once without stealing a new focus.
+    const frame = requestAnimationFrame(() => {
+      const current = document.activeElement;
+      if (current === searchButton.current || current === document.body || current === dialogRef.current) {
+        searchInput.current?.focus({preventScroll: true});
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [searchOpen]);
   const options = [{ id: null, label: copy.allSources }, ...sourceOptions.map(option => ({...option,id:option.id ? `dictionary:${option.id}` : null})), ...collectionOptions.map(option => ({...option,id:option.id ? `collection:${option.id}` : null})), ...labelOptions.map(option => ({...option,id:option.id ? `label:${option.id}` : null}))];
   const selectedSource = draft.labelId ? `label:${draft.labelId}` : draft.applyListFilter && draft.collectionId ? `collection:${draft.collectionId}` : draft.dictionaryId ? `dictionary:${draft.dictionaryId}` : null;
   const selectLanguage = (id: string) => {
@@ -138,7 +154,11 @@ export function LibraryFilters({ value, languageOptions, sourceOptions, locale, 
       </div>
     </div>
     <footer className={f.footer}>
-        <p className={f.count} role="status">{countContent}</p>
+        <p className={f.count}>
+          {countContent == null
+            ? <DelayedReadNotice><ReadPlaceholder label={messages.materialPreferences.loading} inline/></DelayedReadNotice>
+            : <span role="status">{countContent}</span>}
+        </p>
         <div className={f.actions}><button type="button" className={f.reset} onClick={() => { setDraft({ languageCode: draft.languageCode, dictionaryId: null, parts: [], article: null, ...(draft.sort?{sort:draft.sort}:{}) }); presentation?.onResetAdditionalFilters?.(); }}>{copy.resetFilters}</button><ActionButton onClick={close}>{builder.cancel}</ActionButton><ActionButton variant="primary" disabled={!canApply} onClick={() => { presentation?.onApplyAdditionalFilters?.(); onApply(effectiveDraft); }}>{copy.showResults}</ActionButton></div>
     </footer>
   </>;

@@ -61,3 +61,41 @@ test.each([true, false])("a scoped round returns to Library after its first answ
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
   expect(writing).toHaveBeenLastCalledWith(false);
 });
+
+test("Back on a failed answer waits for an explicit retry or discard", async () => {
+  const close = vi.fn();
+  const writing = vi.fn();
+  const attempts: string[] = [];
+  let online = false;
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url === "/games/content?lang=en") return Response.json({
+      items: { one: { id: "one", key: "key", word: "bank", skill: "article",
+        task: "Article", prompt: "___ bank", answers: ["de"], explain: "de bank" } },
+      bindings: { one: { entryId: "bench" } },
+      packs: { articles: [{ id: "a", title: "Articles", description: "", items: ["one"] }] },
+    });
+    if (url !== "/games/results") throw Error("Unexpected request");
+    if (init.method === "POST") {
+      attempts.push(JSON.parse(String(init.body)).attemptId);
+      if (!online) return new Response(null, {status: 503});
+    }
+    return Response.json(freshProgress());
+  });
+  render(<GameHost userId="u" language="en" onClose={close} onPlayingChange={vi.fn()}
+    onPendingChange={writing} onOpenLibrary={vi.fn()} returnTo="progress"
+    source={{kind:"topic",name:"Books",ids:["bench"]}} />);
+  fireEvent.click(await screen.findByRole("button", {name: "de"}));
+  const retry = await screen.findByRole("button", {name: "Try again"});
+  const count = attempts.length;
+  screen.getByRole("button", {name: "Leave without saving"}).focus();
+  online = true;
+  history.back();
+  await waitFor(() => expect(retry).toHaveFocus());
+  expect(attempts).toHaveLength(count);
+  expect(close).not.toHaveBeenCalled();
+  expect(writing).toHaveBeenLastCalledWith(true);
+  fireEvent.click(retry);
+  await waitFor(() => expect(writing).toHaveBeenLastCalledWith(false));
+  expect(attempts).toHaveLength(count + 1);
+  expect(new Set(attempts).size).toBe(1);
+});

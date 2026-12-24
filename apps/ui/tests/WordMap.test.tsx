@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { WordGlimpse, WordMap } from "@/components/words/WordMap";
@@ -26,6 +26,34 @@ const props = (): WordMapProps => ({
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
 describe("Word map", () => {
+  it.each([/Цель.*До A2/, /Как считается прогресс/])("Back dismisses %s and keeps the map and goal", async name => {
+    const handlers = props();
+    const map = "?destination=statistics&view=words&goal=uA2";
+    history.replaceState({}, "", "/?destination=statistics");
+    history.pushState({}, "", "/" + map);
+    render(<WordMap {...handlers} />);
+    const trigger = button(name);
+    await userEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+    history.back();
+    await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "false"));
+    expect(location.search).toBe(map);
+    if (trigger.getAttribute("aria-haspopup") === "menu") expect(trigger).toHaveFocus();
+    expect(handlers.onGoal).not.toHaveBeenCalled();
+  });
+
+  it("does not add a second Back step for a meaning already opened by URL", async () => {
+    const topic = "?destination=statistics&view=words&goal=uA2&topic=a";
+    history.pushState({}, "", "/" + topic);
+    history.pushState({}, "", "/" + topic + "&entry=one");
+    render(<WordMap {...props()} page={detail} onEntry={vi.fn()} selectedEntry="one" />);
+    expect(await screen.findByRole("dialog")).toBeVisible();
+
+    history.back();
+    await waitFor(() => expect(location.search).toBe(topic));
+  });
+
   it("opens the account's goal from a single summary button, with no start action", async () => {
     const onOpen = vi.fn();
     render(<WordGlimpse goal={{ ...goal, key: "uC1", label: "До C1", known: 0, total: 594 }} onOpen={onOpen} />);

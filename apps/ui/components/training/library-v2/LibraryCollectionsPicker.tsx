@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import feedback from "@/components/practice/article/translationFeedback.module.css";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
@@ -62,6 +63,7 @@ export function LibraryCollectionsPicker({
   } | null>(null);
   const [query, setQuery] = React.useState("");
   const [creating, setCreating] = React.useState(false);
+  useBackLayer(open && creating, () => setCreating(false), 2);
   const copy = getUiMessages(interfaceLanguage).collections;
   const [newListName, setNewListName] = React.useState("");
   const t = (key: string) => platformV2Message(interfaceLanguage, key);
@@ -174,7 +176,7 @@ export function LibraryCollectionsPicker({
               {definition}
             </p>
           </div>
-          <AddAction aria-label={copy.new} title={copy.new} disabled={editingBlocked} onClick={()=>{setNewListName("");setCreating(value=>!value);}}><span className="hidden min-[361px]:inline">{t("senseCard.collections.create")}</span></AddAction>
+          <AddAction aria-label={copy.new} title={copy.new} disabled={editingBlocked} onClick={()=>setCreating(value=>!value)}><span className="hidden min-[361px]:inline">{t("senseCard.collections.create")}</span></AddAction>
           <button
             type="button"
             aria-label={platformV2Message(interfaceLanguage, "common.close")}

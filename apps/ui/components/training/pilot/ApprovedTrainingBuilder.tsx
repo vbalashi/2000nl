@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import { localizedField, localizedSection } from "@/lib/i18n/catalog";
 
@@ -85,6 +86,7 @@ type Props = {
   onToggleMode: (mode: TrainingMode) => void;
   onMixChange: (index: number) => void;
   onBack: () => void;
+  confirmDiscard?: {keep: () => void; discard: () => void};
   onSave: (newName?: string) => Promise<boolean>;
   editing?: boolean;
   hasUnsavedChanges?: boolean;
@@ -171,6 +173,28 @@ export function ApprovedTrainingBuilder(p: Props) {
     [deleteOpen, setDeleteOpen] = useState(false),
     [dialogName, setDialogName] = useState(""),
     [saving, setSaving] = useState(false);
+  const [discardName, setDiscardName] = useState(false);
+  const originalDialogName = useRef("");
+  const openName = (copy: boolean) => {
+    originalDialogName.current = p.name;
+    setDialogName(p.name);
+    if (copy) setCopyOpen(true);
+    else setSaveOpen(true);
+  };
+  const closeName = () => {
+    setDiscardName(false);
+    setSaveOpen(false);
+    setCopyOpen(false);
+  };
+  const confirmation = discardName ? {keep: () => setDiscardName(false), discard: closeName} : p.confirmDiscard;
+  const discardCopy = localizedSection("personalNote")[p.interfaceLanguage];
+  const [saveMenuOpen, setSaveMenuOpen] = useState(false);
+  const saveMenuTrigger = useRef<HTMLElement>(null);
+  const closeSaveMenu = () => {
+    setSaveMenuOpen(false);
+    saveMenuTrigger.current?.focus({ preventScroll: true });
+  };
+  useBackLayer(saveMenuOpen, closeSaveMenu);
   const toggle = (key: string) => {
     setOpen((current) =>
       current.includes(key)
@@ -267,8 +291,7 @@ export function ApprovedTrainingBuilder(p: Props) {
     try {
       if (copyOpen ? await p.onSaveAs?.(dialogName.trim()) : await p.onSave(saveOpen ? dialogName : undefined)) {
         signalOnboarding("training-saved");
-        setSaveOpen(false);
-        setCopyOpen(false);
+        closeName();
       }
     } finally {
       setSaving(false);
@@ -607,7 +630,7 @@ export function ApprovedTrainingBuilder(p: Props) {
                   onClick={() => {
                     p.onBeginSave();
                     if (p.editing) void save();
-                    else { setDialogName(p.name); setSaveOpen(true); }
+                    else openName(false);
                   }}
                 >
                   {p.hasUnsavedChanges && <span className={s.unsavedDot} role="status" aria-label={(localizedField("trainingBuilderActions", "unsaved"))[p.interfaceLanguage]} title={(localizedField("trainingBuilderActions", "unsaved"))[p.interfaceLanguage]} />}
@@ -616,10 +639,10 @@ export function ApprovedTrainingBuilder(p: Props) {
                 </button>
                 {p.editing && p.onSaveAs && (
                   <details
+                    open={saveMenuOpen}
                     className={s.saveMenu}
                     onKeyDown={(event) => {
-                      if (event.key === "Escape")
-                        event.currentTarget.removeAttribute("open");
+                      if (event.key === "Escape") closeSaveMenu();
                     }}
                     onBlur={(event) => {
                       if (
@@ -627,14 +650,16 @@ export function ApprovedTrainingBuilder(p: Props) {
                           event.relatedTarget as Node | null,
                         )
                       )
-                        event.currentTarget.removeAttribute("open");
+                        setSaveMenuOpen(false);
                     }}
                   >
                     <summary
+                      ref={saveMenuTrigger}
                       aria-label={saveAsLabel}
                       aria-disabled={saving || p.saveDisabled}
                       onClick={(event) => {
-                        if (saving || p.saveDisabled) event.preventDefault();
+                        event.preventDefault();
+                        if (!saving && !p.saveDisabled) setSaveMenuOpen(open => !open);
                       }}
                     >
                       <ChevronDown size={16} />
@@ -643,13 +668,10 @@ export function ApprovedTrainingBuilder(p: Props) {
                       <button
                         type="button"
                         disabled={saving || p.saveDisabled}
-                        onClick={(event) => {
-                          const menu = event.currentTarget.closest("details");
-                          menu?.removeAttribute("open");
-                          menu?.querySelector("summary")?.focus();
+                        onClick={() => {
+                          closeSaveMenu();
                           p.onBeginSave();
-                          setDialogName(p.name);
-                          setCopyOpen(true);
+                          openName(true);
                         }}
                       >
                         {saveAsLabel}
@@ -709,10 +731,9 @@ export function ApprovedTrainingBuilder(p: Props) {
           className={s.dialog}
           aria-labelledby={`${uid}-save-title`}
           onDismiss={() => {
-            if (!saving) {
-              setSaveOpen(false);
-              setCopyOpen(false);
-            }
+            if (saving) return;
+            if (dialogName !== originalDialogName.current) setDiscardName(true);
+            else closeName();
           }}
         >
           <h2 id={`${uid}-save-title`}>
@@ -741,10 +762,7 @@ export function ApprovedTrainingBuilder(p: Props) {
               type="button"
               className={s.secondary}
               disabled={saving}
-              onClick={() => {
-                setSaveOpen(false);
-                setCopyOpen(false);
-              }}
+              onClick={closeName}
             >
               {b.cancel}
             </button>
@@ -757,6 +775,20 @@ export function ApprovedTrainingBuilder(p: Props) {
               data-onboarding="confirm-training-save" onClick={() => void save()}
             >
               {copyOpen ? saveAsLabel : p.saveLabel}
+            </button>
+          </div>
+        </DialogSurface>
+      )}
+      {confirmation && (
+        <DialogSurface className={s.dialog} lang={p.interfaceLanguage}
+          aria-labelledby={`${uid}-discard-title`} onDismiss={confirmation.keep}>
+          <h2 id={`${uid}-discard-title`}>{discardCopy.discard}</h2>
+          <div className={s.dialogActions}>
+            <button type="button" className={s.secondary} autoFocus onClick={confirmation.keep}>
+              {discardCopy.keep}
+            </button>
+            <button type="button" className={s.primary} onClick={confirmation.discard}>
+              {discardCopy.discardYes}
             </button>
           </div>
         </DialogSurface>
@@ -777,6 +809,7 @@ function TrainingName({
   disabled: boolean;
 }) {
   const [editing, setEditing] = useState(false);
+  useBackLayer(editing, () => setEditing(false));
   return (
     <div className={s.name}>
       {editing ? (

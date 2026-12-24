@@ -1,4 +1,5 @@
 "use client";
+import { startsAtNavigationEdge } from "@/components/training/navigationEdge";
 import React from "react";
 import {ArticleContentNode} from "@/components/practice/article/ArticleContent";
 import styles from "./bilingualDefinition.module.css";
@@ -32,7 +33,8 @@ export function BilingualDefinition({node, interfaceLanguage, contentLanguage, t
  },[node.text,node.translation,contentLanguage,translationLanguage]);
  const start:React.TouchEventHandler<HTMLDivElement>=event=>{
   gesture.current=null;if(!enabled||event.touches.length!==1||(event.target as Element).closest("button,a,input,select,textarea"))return;
-  const t=event.touches[0];gesture.current={x:t.clientX,y:t.clientY,dx:0};
+  const t=event.touches[0];if(startsAtNavigationEdge(t.clientX))return;
+  gesture.current={x:t.clientX,y:t.clientY,dx:0};
  };
  const move:React.TouchEventHandler<HTMLDivElement>=event=>{
   const g=gesture.current;if(!g||event.touches.length!==1){gesture.current=null;return}

@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render as renderView, screen, within } from "@testing-library/react";
+import { fireEvent, render as renderView, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { LibraryPresentationContext } from "@/components/practice/library/LibraryPresentationContext";
 import { LibraryFilters, type LibraryFilterDraft } from "@/components/practice/library/LibraryFilters";
@@ -182,4 +182,27 @@ test("source disclosure resets only search and Escape restores search focus",()=
  expect(screen.getByRole("button",{name:"Collections"})).toHaveAttribute("aria-pressed","true");
  expect(screen.getByRole("button",{name:"My lesson"})).toHaveAttribute("aria-pressed","true");
  expect(apply).not.toHaveBeenCalled();
+});
+
+test("Back dismisses the noun menu before the filters and never applies the draft", async () => {
+  const apply = vi.fn();
+  const url = "/?destination=library";
+  await waitFor(() => expect(history.state?.__backLayer).toBeUndefined());
+  history.pushState({}, "", url);
+  function Filters() {
+    const [open, setOpen] = React.useState(true);
+    return open ? <LibraryFilters {...props} onClose={() => setOpen(false)} onApply={apply}/> : null;
+  }
+  render(<Filters/>);
+  fireEvent.click(screen.getByRole("button", {name: "Noun subfilters"}));
+  expect(screen.getByRole("menu")).toBeInTheDocument();
+  await waitFor(() => expect(history.state?.__backLayer).toBe(2));
+  history.back();
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  expect(screen.getByRole("button", {name: "Nouns"})).toHaveAttribute("aria-pressed", "true");
+  history.back();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(document.documentElement.style.overflow).not.toBe("hidden");
+  expect(location.pathname + location.search).toBe(url);
+  expect(apply).not.toHaveBeenCalled();
 });

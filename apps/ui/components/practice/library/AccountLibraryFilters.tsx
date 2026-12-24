@@ -147,7 +147,7 @@ export function AccountLibraryFilters({ value, query, locale, collection, collec
 
   const status = preview.key === key ? preview.status : "loading";
   const sourceNotice = material?.status !== "ready" ? (
-    <p className={f.help} role={material?.status === "error" ? "alert" : "status"}>
+    <p className={f.help} role={material?.status === "error" ? "alert" : undefined}>
       {material?.status === "error" ? materialCopy.catalogError : <DelayedReadNotice><ReadPlaceholder label={materialCopy.loading} inline/></DelayedReadNotice>}
       {material?.status === "error" && (
         <button type="button" className={f.reset} onClick={() => material.reload()}>
@@ -157,7 +157,7 @@ export function AccountLibraryFilters({ value, query, locale, collection, collec
     </p>
   ) : null;
 
-  let countContent: React.ReactNode = <DelayedReadNotice><ReadPlaceholder label={materialCopy.loading} inline/></DelayedReadNotice>;
+  let countContent: React.ReactNode = null;
   if (!ready) {
     if (material?.status === "error") countContent = materialCopy.catalogError;
     else if (material?.status === "ready") {

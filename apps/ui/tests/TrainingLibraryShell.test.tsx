@@ -11,12 +11,14 @@ vi.mock("@/components/training/TrainingScreen", () => ({
     destination,
     progress,
     onRequestDestination,
+    onExitSettings,
     onReturnFromHistory,
     onNavigationBlockedChange,
   }: {
     destination?: AppDestination;
     progress: ProgressLocation;
     onRequestDestination?: (destination: AppDestination, progress?: ProgressLocation, mode?: "replace") => void;
+    onExitSettings?: () => void;
     onReturnFromHistory?: () => void;
     onNavigationBlockedChange?: (blocked: boolean) => void;
   }) => {
@@ -44,6 +46,7 @@ vi.mock("@/components/training/TrainingScreen", () => ({
         <button onClick={() => onRequestDestination?.("history")}>
           History
         </button>
+        <button onClick={onExitSettings}>Exit settings</button>
         <button onClick={() => onReturnFromHistory?.()}>
           Return from History
         </button>
@@ -344,7 +347,7 @@ test("a direct Training history URL survives shell hydration", () => {
   expect(window.location.search).toBe("?destination=history");
 });
 
-test("returning from History replaces its entry so Back cannot loop into History", async () => {
+test("returning from History consumes its entry so Back reaches the preceding document", async () => {
   window.history.replaceState(
     { origin: "before-training" },
     "",
@@ -356,7 +359,7 @@ test("returning from History replaces its entry so Back cannot loop into History
   fireEvent.click(screen.getByRole("button", { name: "History" }));
   expect(window.location.search).toBe("?destination=history");
 
-  fireEvent.click(screen.getByRole("button", { name: "Return from History" }));
+  await moveHistory(() => fireEvent.click(screen.getByRole("button", { name: "Return from History" })));
   expect(window.location.search).toBe("");
   expect(screen.getByText("destination training")).toBeInTheDocument();
 
@@ -366,18 +369,18 @@ test("returning from History replaces its entry so Back cannot loop into History
       window.history.back();
     });
   });
-  expect(window.location.search).not.toBe("?destination=history");
+  expect(window.location.search).toBe("?origin=before");
 });
 
 
-test("approved history returns to its Statistics origin without remounting Training", () => {
+test("approved history returns to its Statistics origin without remounting Training", async () => {
   try {
     window.history.replaceState({},"","/");
     render(<TrainingLibraryShell user={{id:"user-1"} as User} />);
     fireEvent.click(screen.getByRole("button",{name:"Statistics"}));
     fireEvent.click(screen.getByRole("button",{name:"History"}));
     expect(screen.getByText("destination history")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button",{name:"Return from History"}));
+    await moveHistory(() => fireEvent.click(screen.getByRole("button",{name:"Return from History"})));
     expect(screen.getByText("destination statistics")).toBeInTheDocument();
     expect(new URL(window.location.href).searchParams.get("destination")).toBe("statistics");
     expect(trainingMounts).toBe(1);
@@ -399,4 +402,21 @@ test("a successful launch leaves Library even if the URL was already restored", 
   expect(screen.getByText("destination training")).toBeVisible();
   expect(window.history.length).toBe(entries);
   expect(trainingMounts).toBe(1);
+});
+
+test("settings exit returns to its actual origin without duplicating it", async () => {
+  render(<TrainingLibraryShell user={user}/>);
+  fireEvent.click(screen.getByText("Library"));
+  fireEvent.click(screen.getByText("Settings"));
+  await moveHistory(() => fireEvent.click(screen.getByText("Exit settings")));
+  expect(screen.getByText("destination library")).toBeVisible();
+  await moveHistory(() => history.back());
+  expect(screen.getByText("destination training")).toBeVisible();
+});
+
+test("exit from direct settings link stays inside the app", () => {
+  history.replaceState({}, "", "/?destination=settings");
+  render(<TrainingLibraryShell user={user}/>);
+  fireEvent.click(screen.getByText("Exit settings"));
+  expect(screen.getByText("destination training")).toBeVisible();
 });

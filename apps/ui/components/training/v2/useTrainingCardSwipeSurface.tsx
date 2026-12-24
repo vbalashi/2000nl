@@ -1,5 +1,6 @@
 "use client";
 
+import { startsAtNavigationEdge } from "@/components/training/navigationEdge";
 import React from "react";
 import {useTrainingInteractions} from "@/components/practice/ui/TrainingInteractionPreferences";
 import type { TrainingSessionReadySurface } from "./TrainingSessionV2Layout";
@@ -72,12 +73,12 @@ export function useTrainingCardSwipeSurface<T>({
 
   const onTouchStart: React.TouchEventHandler<HTMLDivElement> = (event) => {
     const touch = event.touches[0];
-    if (event.target instanceof Element && event.target.closest("[data-definition-language-swipe]")) {
-      startRef.current = null;
-      trackingRef.current = false;
+    if (!enabled || busy || commitPendingRef.current) return;
+    if (event.touches.length !== 1 || startsAtNavigationEdge(touch.clientX) ||
+        (event.target instanceof Element && event.target.closest("[data-definition-language-swipe]"))) {
+      if (startRef.current) reset();
       return;
     }
-    if (!touch || !enabled || busy || commitPendingRef.current) return;
     startRef.current = { x: touch.clientX, y: touch.clientY };
     trackingRef.current = false;
     setAnimating(false);
@@ -105,6 +106,7 @@ export function useTrainingCardSwipeSurface<T>({
 
   const finish = React.useCallback(
     (cancelled: boolean) => {
+      if (!startRef.current) return;
       const cardWidth = cardRef.current?.offsetWidth ?? 0;
       const currentOffset = offsetRef.current;
       const choice = currentOffset >= 0 ? right : left;

@@ -1,4 +1,5 @@
 import React from 'react';
+import {BackLayerScope} from "@/components/navigation/useBackLayer";
 import {afterEach,expect,test,vi} from 'vitest';
 import {cleanup,fireEvent,render,screen} from '@testing-library/react';
 import {ActionMenu} from '@/components/practice/ui/ActionMenu';
@@ -31,4 +32,19 @@ test('an open menu preserves its popover and focus through capability and callba
  fireEvent(window,new Event('resize'));
  expect(latestClose).toHaveBeenCalledOnce();expect(firstClose).not.toHaveBeenCalled();
  view.unmount();expect(hide).toHaveBeenCalledOnce();anchor.remove();
+});
+
+test('hiding the owning tab removes its menu portal and clears the trigger', () => {
+  const anchor = document.createElement('button');
+  document.body.append(anchor);
+  const close = vi.fn();
+  const menu = (enabled: boolean) => <BackLayerScope enabled={enabled}>
+    <ActionMenu anchor={anchor} title="Actions" language="en" items={[]} onClose={close}/>
+  </BackLayerScope>;
+  const view = render(menu(true));
+  expect(screen.getByRole('menu')).toBeInTheDocument();
+  view.rerender(menu(false));
+  expect(document.querySelector('[role=menu]')).toBeNull();
+  expect(close).toHaveBeenCalledOnce();
+  anchor.remove();
 });

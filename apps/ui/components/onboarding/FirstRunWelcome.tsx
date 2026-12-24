@@ -32,7 +32,7 @@ export function FirstRunWelcome({ language, material, onContinue, onManageLangua
   const copy = tourCopy[language];
   const messages = getUiMessages(language);
   return (
-    <DialogSurface className={`${theme.theme} ${styles.dialog}`} data-colour-mode="app"
+    <DialogSurface backLayer={false} closedby="none" className={`${theme.theme} ${styles.dialog}`} data-colour-mode="app"
       lang={language} aria-labelledby={title} aria-describedby={description}
       data-training-hotkeys-suspended="true" onDismiss={() => {}}>
       <div className={styles.content}>

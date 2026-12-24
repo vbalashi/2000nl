@@ -38,3 +38,26 @@ test('concurrent assignment revision is not silently adopted by creation',async(
 test('confirmed legacy create followed by another edit can leave conflict without rebasing or blocking future creates',async()=>{
  const created=vi.fn();let id='';request.mockResolvedValueOnce(empty).mockImplementationOnce((_signal,input)=>{id=input.operation.id;return Promise.reject(new Error('lost'));});render(<InlineLabelCreate userId="owner" scope="lesson" snapshot={empty} locale="en" onCreated={created}/>);fireEvent.click(screen.getByRole('button',{name:'New label'}));fireEvent.change(screen.getByLabelText('Name'),{target:{value:'Original'}});fireEvent.click(screen.getByRole('button',{name:'Save'}));await screen.findByRole('alert');request.mockResolvedValueOnce({...empty,revision:5,labels:[{id,name:'Original'}]});fireEvent.click(screen.getByRole('button',{name:'Refresh'}));await waitFor(()=>expect(screen.getByRole('alert')).toHaveTextContent('changed'));expect(created).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'Cancel'}));fireEvent.click(screen.getByRole('button',{name:'New label'}));expect(screen.getByLabelText('Name')).toBeEnabled();expect(screen.getByLabelText('Name')).toHaveValue('');
 });
+
+test('Back protects a new label name without submitting the assignment or creating a label', async () => {
+  await waitFor(() => expect(history.state?.__backLayer).toBeFalsy());
+  const submitted = vi.fn(), created = vi.fn();
+  render(<form onSubmit={event => {event.preventDefault(); submitted();}}>
+    <InlineLabelCreate userId="owner" scope="lesson" snapshot={empty} locale="en" onCreated={created}/>
+  </form>);
+  fireEvent.click(screen.getByRole('button', {name: 'New label'}));
+  fireEvent.change(screen.getByLabelText('Name'), {target: {value: 'Draft label'}});
+  await waitFor(() => expect(history.state?.__backLayer).toBeTruthy());
+  history.back();
+  await screen.findByRole('button', {name: 'Keep editing'});
+  history.back();
+  await waitFor(() => expect(screen.queryByRole('button', {name: 'Discard'})).toBeNull());
+  expect(screen.getByLabelText('Name')).toHaveValue('Draft label');
+  history.back();
+  fireEvent.click(await screen.findByRole('button', {name: 'Discard'}));
+  expect(screen.getByRole('button', {name: 'New label'})).toBeVisible();
+  expect(request).not.toHaveBeenCalled();
+  expect(created).not.toHaveBeenCalled();
+  expect(submitted).not.toHaveBeenCalled();
+  await waitFor(() => expect(history.state?.__backLayer).toBeFalsy());
+});

@@ -91,7 +91,7 @@ function AccountChat({
           <div className={s.globalNote} tabIndex={-1}
             ref={noteBody}>
             <OwnNoteEditor key={entryId} userId={userId} entryId={entryId} locale={interfaceLanguage}
-              appendText={note.text} autoFocus={false}
+              active={active} appendText={note.text} autoFocus={false}
               onClose={() => setNote(null)}
               onSaved={receipt => {
                 context?.onNoteSaved?.(receipt);

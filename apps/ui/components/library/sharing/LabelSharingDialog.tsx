@@ -1,4 +1,5 @@
 'use client';
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import {ActionButton} from '@/components/practice/ui/ActionButton';
@@ -32,6 +33,7 @@ export function LabelSharingDialog({name,locale,controller,onClose}:{name:string
  useEffect(()=>setOrigin(window.location.origin),[]);
  const {status,data}=controller;
  const link=data?.invitationCode&&origin?shareInvitationUrl(data.invitationCode,origin):null;
+ useBackLayer(Boolean(confirmation && data) && status === "ready", () => setConfirmation(null), 2);
  const copy=async(value:string)=>{try{await navigator.clipboard.writeText(value);setNotice(t.copied);}catch{setNotice(t.copyFailed);}};
  return <DialogSurface className={overlays.dialog} aria-label={group.title} onDismiss={()=>{if(status!=='saving')onClose();}}>
   <div className={`${s.editor} ${s.sharingAction}`}>

@@ -1,4 +1,5 @@
 'use client';
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import React from 'react';
@@ -12,6 +13,9 @@ export function LabelInvitationPreviewView({locale,preview,status,accepted=false
  locale:OnboardingLanguage;preview:LabelSharePreview|null;status:'loading'|'ready'|'saving'|'uncertain'|'error'|'unavailable'|'rejected'|'storage-error';accepted?:boolean;
  onAdd:()=>void;onOpen:()=>void;onClose:()=>void;onRefresh:()=>void;onReconcile:()=>void;onRetry:()=>void;
 }){
+ useBackLayer(true, () => {
+   if (status !== "saving") onClose();
+ });
  const group=localizedSection('labelSharing')[locale],t=localizedSection('invitationPreview')[locale],common=organizationCopy(locale);
  return <section className={`${s.catalog} ${s.invitation}`}>
   {preview&&<><h2>{preview.name}</h2><p>{group.description}</p><p>{group.collections}: {preview.collectionCount.toLocaleString(locale)} · {t.view}</p></>}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Play, BookOpen, ShoppingBasket, HeartPulse, BriefcaseBusiness, House, Landmark, TrainFront, CookingPot, Users, Wallet, GraduationCap, MessagesSquare, Trees, Layers, type LucideIcon } from "lucide-react";
 import { CollectionOutline } from "./CollectionOutline";
@@ -173,6 +174,8 @@ function CatalogBrowser({ previewUserId, pickRequest, articleActions, translatio
   const current = choices.find(row => row.collection.id === selectedId) ?? (split ? choices[0] : undefined);
   const showingPreview = Boolean(previewUserId && current && !split);
 
+  useBackLayer(Boolean(previewUserId && !showingPreview && search.expanded), search.close);
+  useBackLayer(showingPreview, backToCatalog, -1);
   const handledPick = useRef<Props["pickRequest"]>();
   useLayoutEffect(() => {
     if (!pickRequest || handledPick.current === pickRequest) return;

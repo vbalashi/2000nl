@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { PendingLabel, ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import React from "react";
@@ -82,6 +83,10 @@ export function TrainingKnownChoice({entryId, displayedEntryId, suspended, onCon
   };
   // An uncertain write must be reconciled with the same intent, not silently cancelled.
   const frozenUncertain=Boolean(frozen.current)&&!accepted.current&&error!=="conflict";
+  const backDisabled = busy || disabled || frozenUncertain || accepted.current;
+  useBackLayer(true, () => {
+    if (!backDisabled && !running.current && !suspended) onBack();
+  });
   if (suspended) return null;
   return <section className={trainingStageClassName()} data-side={originSide} aria-label={t.choiceLabel} onFocusCapture={event=>{lastFocused.current=event.target as HTMLElement;}} onBlurCapture={event=>{
     if(event.relatedTarget instanceof Node&&!event.currentTarget.contains(event.relatedTarget))lastFocused.current=null;
@@ -111,7 +116,7 @@ export function TrainingKnownChoice({entryId, displayedEntryId, suspended, onCon
     <footer data-testid="training-sense-card-dock" className={s.dock}>
       <div className={s.dockPrimary} style={{height:dockHeight}}>
       <button type="button" ref={nextRef} className={`${approved.primary} ${s.next}`} disabled={!progress||busy||handedOff||disabled||error==="conflict"} onClick={()=>void submit()}><PendingLabel pending={busy}>{t.next}</PendingLabel></button></div>
-      <button type="button" className={`${s.link} ${s.back}`} disabled={busy||disabled||frozenUncertain||accepted.current} onClick={onBack}>{t.back}</button>
+      <button type="button" className={`${s.link} ${s.back}`} disabled={backDisabled} onClick={onBack}>{t.back}</button>
     </footer>
   </section>;
 }

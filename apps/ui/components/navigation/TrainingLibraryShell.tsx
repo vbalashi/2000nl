@@ -1,5 +1,6 @@
 "use client";
 
+import {isBackLayerEvent, runAfterBackLayers, useBackLayerHistory} from "./useBackLayer";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { TrainingScreen } from "@/components/training/TrainingScreen";
@@ -7,7 +8,6 @@ import type { TrainingStartupSnapshot } from "@/lib/training/trainingStartupSnap
 import {
   appDestinationUrl, progressLocation, type ProgressLocation,
   parseAppDestination,
-  TRAINING_HISTORY_DESTINATION,
   type AppDestination,
 } from "./appDestination";
 
@@ -54,6 +54,7 @@ type Props = {
 };
 
 export function TrainingLibraryShell({ user, startupSnapshot, invitationCode, onInvitationConsumed }: Props) {
+  useBackLayerHistory();
   const [destination, setDestination] = useState<AppDestination>(
     ()=>invitationCode?"library":destinationFromLocation(),
   );
@@ -61,12 +62,11 @@ export function TrainingLibraryShell({ user, startupSnapshot, invitationCode, on
     typeof window === "undefined" ? {view:"statistics"} : progressLocation(window.location.href));
   const [navigationBlocked, setNavigationBlocked] = useState(false);
   const historyPositionRef = useRef(0);
-  const historyOriginRef = useRef<AppDestination>("training");
   const currentUrlRef = useRef(
     typeof window === "undefined" ? "" : window.location.href,
   );
 
-  const requestDestination = useCallback(
+  const changeDestination = useCallback(
     (nextDestination: AppDestination, nextProgress?: ProgressLocation, mode?: "replace") => {
       if (navigationBlocked || (nextDestination === destination && !nextProgress)) return;
       const nextUrl = appDestinationUrl(window.location.href, nextDestination, nextProgress);
@@ -95,7 +95,6 @@ export function TrainingLibraryShell({ user, startupSnapshot, invitationCode, on
           __wordParent: mode === "replace" ? previous : undefined,
         }, "", nextUrl);
       } else {
-        if (nextDestination === TRAINING_HISTORY_DESTINATION) historyOriginRef.current = destination;
         const nextPosition = historyPositionRef.current + 1;
         const parent = nested && (nextProgress.entry || nextProgress.topic)
           ? window.location.href : undefined;
@@ -109,21 +108,21 @@ export function TrainingLibraryShell({ user, startupSnapshot, invitationCode, on
     [destination, navigationBlocked, progress],
   );
 
+  const requestDestination = useCallback((next: AppDestination, location?: ProgressLocation, mode?: "replace") => {
+    if (navigationBlocked || (next === destination && !location)) return;
+    runAfterBackLayers(() => changeDestination(next, location, mode));
+  }, [changeDestination, destination, navigationBlocked]);
+
   const lastInvitation=useRef<string|null>(null);
   useEffect(()=>{if(!invitationCode||lastInvitation.current===invitationCode||navigationBlocked)return;lastInvitation.current=invitationCode;requestDestination('library');},[invitationCode,navigationBlocked,requestDestination]);
 
-  const returnFromHistory = useCallback(() => {
-    if (destination !== TRAINING_HISTORY_DESTINATION) return;
-    const target = historyOriginRef.current;
-    const nextUrl = appDestinationUrl(window.location.href, target, target === "statistics" ? progress : undefined);
-    window.history.replaceState(
-      stateAtPosition(historyPositionRef.current),
-      "",
-      nextUrl,
-    );
-    currentUrlRef.current = nextUrl;
-    setDestination(target);
-  }, [destination, progress]);
+  const returnToOrigin = useCallback(() => {
+    if (navigationBlocked) return;
+    runAfterBackLayers(() => {
+      if (historyPositionRef.current > 0) window.history.back();
+      else changeDestination("training", undefined, "replace");
+    });
+  }, [changeDestination, navigationBlocked]);
 
   useEffect(() => {
     const existingPosition = historyPosition(window.history.state);
@@ -157,6 +156,7 @@ export function TrainingLibraryShell({ user, startupSnapshot, invitationCode, on
 
   useEffect(() => {
     const handlePopState = (event: PopStateEvent) => {
+      if (isBackLayerEvent(event)) return;
       const nextDestination = destinationFromLocation();
       const nextPosition = historyPosition(event.state);
       const movedAwayFromCurrentEntry =
@@ -200,7 +200,8 @@ export function TrainingLibraryShell({ user, startupSnapshot, invitationCode, on
       destination={destination}
       progress={progress}
       onRequestDestination={requestDestination}
-      onReturnFromHistory={returnFromHistory}
+      onReturnFromHistory={returnToOrigin}
+      onExitSettings={returnToOrigin}
       onNavigationBlockedChange={setNavigationBlocked}
       navigationGuardBlocked={navigationBlocked}
     />

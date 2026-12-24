@@ -1,4 +1,5 @@
 import React from "react";
+import { SettingsDestination } from "@/components/navigation/SettingsDestination";
 import {
   afterEach,
   beforeEach,
@@ -446,4 +447,30 @@ test("focus refresh keeps an already loaded launch control enabled; failure bloc
   fireEvent.focus(window);
   await act(async () => reject(new Error("offline")));
   expect(start).toBeDisabled();
+});
+
+test("leaving Settings while adding a language releases the modal and page scroll lock", async () => {
+  await import("@/components/practice/settings/LanguagePicker");
+  const repo = repository();
+  const settings = (open: boolean) => (
+    <AccountMaterialProvider userId="account-a" repository={repo}>
+      <SettingsDestination open={open} initialSection="languages" interfaceLanguage="en"
+        themePreference="system" translationLanguage="de" userEmail="test@example.test"
+        onThemeChange={vi.fn()} onInterfaceLanguageChange={vi.fn()}
+        onTranslationLanguageChange={vi.fn()} onSignOut={vi.fn()} onExit={vi.fn()} />
+    </AccountMaterialProvider>
+  );
+  const overflow = document.documentElement.style.overflow;
+  const host = render(settings(true));
+  const add = screen.getByRole("button", { name: "Add language" });
+  await waitFor(() => expect(add).toHaveAttribute("aria-disabled", "false"));
+  fireEvent.click(add);
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  expect(document.documentElement.style.overflow).toBe("hidden");
+  host.rerender(settings(false));
+  expect(document.querySelector("dialog[open]")).toBeNull();
+  expect(document.documentElement.style.overflow).toBe(overflow);
+  host.rerender(settings(true));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(repo.save).not.toHaveBeenCalled();
 });

@@ -1,4 +1,5 @@
 "use client";
+import { BackLayerScope } from "@/components/navigation/useBackLayer";
 import { PickSavingContext } from "@/components/library/catalog/SavePick";
 import { useAccountTrainingSetups } from "@/lib/training/setups/useAccountTrainingSetups";
 import { useTrainingAvailability } from "@/lib/training/availability/useTrainingAvailability";
@@ -208,6 +209,7 @@ type Props = {
   destination?: AppDestination;
   progress?: ProgressLocation;
   onRequestDestination: (destination: AppDestination, progress?: ProgressLocation, mode?: "replace") => void;
+  onExitSettings?: () => void;
   onReturnFromHistory?: () => void;
   onNavigationBlockedChange?: (blocked: boolean) => void;
   navigationGuardBlocked?: boolean;
@@ -249,6 +251,7 @@ function TrainingScreenContent({
   destination = "training",
   progress = {view:"statistics"},
   onRequestDestination,
+  onExitSettings,
   onReturnFromHistory,
   onNavigationBlockedChange,
   navigationGuardBlocked = false,
@@ -1471,6 +1474,10 @@ function TrainingScreenContent({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [gamesActive, assistantOpen, destination, detailsOpen, handleShowCurrentWordDetails, navigationBlocked, navigationGuardBlocked, openHotkeys, openSearch, shortcutBindings, showHotkeys]);
+
+  useEffect(() => {
+    if (!settingsActive) setOnboardingSection(undefined);
+  }, [settingsActive]);
 
   const openAppSettings = useCallback(() => {
     if (!navigationBlocked) {
@@ -2781,6 +2788,7 @@ function TrainingScreenContent({
         onPlayingChange={games.setPlaying}
         onOpenLibrary={() => games.go("library")}
       /></React.Suspense>}
+      <BackLayerScope enabled={!gamesActive && destination === "training"}>
       <div
         data-colour-mode={"app"}
         tabIndex={-1}
@@ -3062,6 +3070,7 @@ function TrainingScreenContent({
           ) : null}
         </TrainingDetailsDrawer>
       </div>
+      </BackLayerScope>
       {showHotkeys && (
         <HotkeyDialog
           interfaceLanguage={onboardingLang}
@@ -3102,6 +3111,7 @@ function TrainingScreenContent({
           onRequestDestination("training");
         },
       }}>
+      <BackLayerScope enabled={!gamesActive && destination === "library"}>
       <LibraryDestination
         catalogRequest={catalogRequest}
         canPracticeFeatured={canPracticeFeatured}
@@ -3153,7 +3163,9 @@ function TrainingScreenContent({
           });
         }}
       />
+      </BackLayerScope>
       </PickSavingContext.Provider>
+      <BackLayerScope enabled={!gamesActive && destination === "statistics"}>
       <StatisticsDestination
         map={words.map}
         userId={user.id}
@@ -3172,6 +3184,7 @@ function TrainingScreenContent({
         }}
         onHistory={openTrainingHistory}
       />
+      </BackLayerScope>
       <TrainingHistoryDestination
         onOpenMeaning={item=>{setHistoryMeaningIntent({ownerId:user.id,key:crypto.randomUUID(),entryId:item.entryId,headword:item.headword,contentLanguageCode:item.contentLanguageCode ?? currentTrainingLanguage});onRequestDestination("library");}}
         open={!gamesActive && destination === TRAINING_HISTORY_DESTINATION}
@@ -3181,6 +3194,7 @@ function TrainingScreenContent({
           onReturnFromHistory ?? (() => onRequestDestination("training"))
         }
       />
+      <BackLayerScope enabled={!gamesActive && settingsActive}>
       <SettingsDestination
         key={`settings-${billingDestination}-${onboardingNavigation}`}
         initialSection={billingDestination ? "billing" : onboardingSection}
@@ -3190,7 +3204,7 @@ function TrainingScreenContent({
           setPremiumEntry("settings");
         }}
         onboarding={{title:tourCopy[onboardingLang].tourName,content:<OnboardingSettings collections={process.env.NEXT_PUBLIC_COLLECTION_ORGANIZATION_ENABLED==='true'} sharing={process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED==='true'} onRestart={start => setRestartWizard({start,language:onboardingLang})}/>}}
-        onExit={() => onRequestDestination("training")}
+        onExit={onExitSettings ?? (() => onRequestDestination("training"))}
         open={!gamesActive && settingsActive}
         interfaceLanguage={onboardingLang}
         themePreference={themePreference}
@@ -3215,6 +3229,7 @@ function TrainingScreenContent({
         userId={user.id}
         onSignOut={handleSignOut}
       />
+      </BackLayerScope>
     </AppFrame>
     </WordGamesContext.Provider>
     </AssistantLauncherContext.Provider>

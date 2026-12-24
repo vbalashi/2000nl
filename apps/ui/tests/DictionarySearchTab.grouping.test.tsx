@@ -1373,3 +1373,53 @@ test('an unavailable material source never renders retained article rows',async(
  expect(screen.queryByRole('button',{name:/^1 article$/})).not.toBeInTheDocument();
  expect(screen.queryByRole('menuitem',{name:'Select articles'})).not.toBeInTheDocument();
 });
+
+test("mobile Back closes the article and keeps the selected search results", async () => {
+  await waitFor(() => expect(history.state?.__backLayer).toBeUndefined());
+  history.pushState({}, "", "/?destination=library");
+  const original = window.matchMedia;
+  const media = vi.spyOn(window, "matchMedia").mockImplementation(query =>
+    ({...original(query), matches: query === "(max-width: 700px)"}));
+  try {
+    fetchGroupPage.mockReset().mockResolvedValue({
+      groups: [firstGroup], selectedTierComplete: true, nextGroupCursor: null,
+    });
+    render(<Harness locale="en"/>);
+    const row = await screen.findByTestId("library-headword-group-group-goed-main");
+    fireEvent.click(row);
+    expect(await screen.findByTestId("library-detail-mobile")).toBeInTheDocument();
+    await waitFor(() => expect(history.state?.__backLayer).toBe(1));
+    history.back();
+    await waitFor(() => expect(screen.queryByTestId("library-detail-mobile")).toBeNull());
+    expect(screen.getByRole("textbox", {name: "Search words"})).toHaveValue("goed");
+    expect(row).toBeInTheDocument();
+    expect(location.search).toBe("?destination=library");
+  } finally {
+    media.mockRestore();
+  }
+});
+
+test("Back closes a bulk actions menu before cancelling selection", async () => {
+  await waitFor(() => expect(history.state?.__backLayer).toBeUndefined());
+  history.pushState({}, "", "/?destination=library");
+  const {AccountMaterialProvider} = await import("@/components/practice/material/AccountMaterialProvider");
+  readableSources.mockReset().mockResolvedValue([source(scopeB,"Enabled B")]);
+  fetchGroupPage.mockReset().mockResolvedValue({
+    groups:[firstGroup], selectedTierComplete:true, nextGroupCursor:null,
+    librarySearch:{totalGroups:1,totalMeanings:2,matchingEntryIds:["entry-goed-bn"]},
+  });
+  render(<AccountMaterialProvider userId="user-1" repository={materialRepository()}>
+    <Harness locale="en" initial={{query:""}}/>
+  </AccountMaterialProvider>);
+  fireEvent.click(await screen.findByRole("button", {name:"1 article"}));
+  fireEvent.click(screen.getByRole("menuitem", {name:"Select articles"}));
+  fireEvent.click(screen.getByTestId("library-headword-group-group-goed-main"));
+  fireEvent.click(screen.getByRole("button", {name:"Selected: 1"}));
+  await waitFor(() => expect(history.state?.__backLayer).toBe(2));
+  history.back();
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  expect(screen.getByRole("button", {name:"Selected: 1"})).toHaveFocus();
+  history.back();
+  expect(await screen.findByRole("button", {name:"1 article"})).toBeVisible();
+  expect(location.search).toBe("?destination=library");
+});

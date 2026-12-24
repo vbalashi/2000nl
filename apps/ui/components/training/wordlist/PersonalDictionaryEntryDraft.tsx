@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import {headwordWithArticle} from "@/lib/languages/nounArticle";
 import React from "react";
@@ -37,6 +38,7 @@ import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import {
   PersonalCardAssistant,
   type AssistantSession,
+  type QuestionDrafts,
   type AssistantSnapshot,
   type Suggestion,
 } from "./PersonalCardAssistant";
@@ -129,6 +131,7 @@ type Props = {
   saveArticle?: typeof savePersonalArticle;
   assistantHost?: HTMLElement | null;
   initialConversation?: AssistantSnapshot;
+  questionDrafts?: QuestionDrafts;
   onAssistantOpenChange?: (open: boolean) => void;
   onClose: () => void;
   onDeleteDraft?: () => void;
@@ -199,6 +202,7 @@ export function PersonalDictionaryEntryDraft({
   assistantHost,
   userId,
   initialConversation,
+  questionDrafts,
   onAssistantOpenChange,
 }: Props) {
   const copy = personalCardCopy(interfaceLanguage);
@@ -206,7 +210,7 @@ export function PersonalDictionaryEntryDraft({
   const remainingMeanings = allowances?.premium === false ? allowances.personalMeaningsRemaining : null;
   const dictionaryLabel = `${copy.source} · ${languageDisplayName(interfaceLanguage, languageCode)}`;
   const [senses, setSenses] = React.useState(() =>
-    (initialSenses?.length ? initialSenses : [{ definition }]).map(draftSense),
+    (initialSenses?.length ? initialSenses : [{ key: importedSenseKey, definition }]).map(draftSense),
   );
   const [part, setPart] = React.useState(initialPart ?? null);
   const [article, setArticle] = React.useState(initialArticle);
@@ -324,6 +328,14 @@ export function PersonalDictionaryEntryDraft({
     if (!shortcut.shared) onAssistantOpenChange?.(!!key);
     if (!key && !shortcut.shared) askButton.current?.focus({ preventScroll: true });
   }
+  function closeEditor() {
+    if (lock.current) return;
+    toggleAssistant(null);
+    onClose();
+  }
+  // An imported conversation can open at the same time as its editor.
+  useBackLayer(active && mobile, closeEditor, -2);
+
   async function save(sense: DraftSense, opener: HTMLButtonElement) {
     if (
       lock.current ||
@@ -594,6 +606,7 @@ export function PersonalDictionaryEntryDraft({
       <PersonalCardAssistant
         key={chosen.key}
         session={assistantSession}
+        questionDrafts={questionDrafts}
         article={{
           kind,
           nounArticle: article,
@@ -696,10 +709,7 @@ export function PersonalDictionaryEntryDraft({
                   className={deleteDraft && !mobile ? s.closeNextToDelete : surfaces.closeAction}>
                   <SenseCardHeaderAction
                     label={copy.close}
-                    onClick={() => {
-                      toggleAssistant(null);
-                      onClose();
-                    }}
+                    onClick={closeEditor}
                   >
                     <X size={18} />
                   </SenseCardHeaderAction>

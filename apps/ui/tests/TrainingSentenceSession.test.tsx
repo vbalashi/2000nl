@@ -1,3 +1,4 @@
+import { checkExerciseBack, goBackFrom } from "./support/trainingBack";
 import {fetchExerciseChoice,saveExerciseChoice} from "@/lib/platform/exerciseChoiceClient";
 vi.mock("@/lib/platform/exerciseChoiceClient",()=>({fetchExerciseChoice:vi.fn(),saveExerciseChoice:vi.fn()}));
 import {TrainingInteractionPreferencesProvider, defaultTrainingInteractions} from "@/components/practice/ui/TrainingInteractionPreferences";
@@ -67,6 +68,31 @@ beforeEach(() => {
   vi.mocked(readTranslationTrainingStats).mockResolvedValue({ contractVersion: "training-translation-stats-v1", newCardsToday: 1, reviewCardsDone: 0, reviewCardsDue: 0, totalCardsStarted: 1, totalCardsInScope: 1 });
   vi.mocked(performTrainingExclusion).mockResolvedValue({} as never);
   vi.mocked(prepareSentenceExerciseTranslation).mockResolvedValue({ state: "ready" });
+});
+
+test("browser Back in a translation cancels drafts on both sides before exiting", async () => {
+  const exit = vi.fn();
+  vi.mocked(loadSentenceExerciseContent).mockResolvedValue({state: "ready", content} as never);
+  render(<TrainingSentenceSession userId="user-1" session={session} contentLanguageCode="nl"
+    translationTargetLanguageCode="ru" interfaceLanguage="en" onExit={exit} />);
+  await checkExerciseBack(exit);
+  expect(saveExerciseChoice).not.toHaveBeenCalled();
+  expect(performPlatformV2TranslationExerciseAction).not.toHaveBeenCalled();
+});
+
+test("browser Back from a completed sentence session exits without restarting", async () => {
+  vi.mocked(fetchNextPlatformV2TranslationTrainingSessionExercise).mockResolvedValueOnce({
+    status: "completed", sessionId: session.sessionId, completedActions: 1, requestedTotal: 1,
+  });
+  const exit = vi.fn(), restart = vi.fn(), edit = vi.fn();
+  render(<TrainingSentenceSession userId="user-1" session={session} contentLanguageCode="nl"
+    translationTargetLanguageCode="ru" interfaceLanguage="en" onExit={exit} onRestart={restart} onEdit={edit} />);
+  await screen.findByText("Session complete");
+  await goBackFrom(1);
+  expect(exit).toHaveBeenCalledOnce();
+  expect(restart).not.toHaveBeenCalled();
+  expect(edit).not.toHaveBeenCalled();
+  expect(performPlatformV2TranslationExerciseAction).not.toHaveBeenCalled();
 });
 
 test.each([null, "en"])("prepares the next latched sentence with additional %s without advancing or grading", async (additional) => {

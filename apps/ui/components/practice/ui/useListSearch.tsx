@@ -57,5 +57,5 @@ export function useListSearch({ label, placeholder = label, clear, value, onChan
       </div>
     </div>
   );
-  return {toggle, field};
+  return {toggle, field, expanded: expanded && collapsible, close};
 }
