@@ -46,6 +46,10 @@ set another threshold, but never below 2 GiB. Registration requires `DICTIONARY_
 private manifest file and its SHA-256, with a starting offset and a chunk size
 no larger than 500. The supervisor uses an exclusive OS lock and a private,
 manifest-bound checkpoint directory to resume complete chunks after interruption.
+The lock is local to that directory, not global to a database run. An operator
+must use one fixed shared checkpoint directory for a run and prevent alternate
+directories or hosts from starting another supervisor for the same run. Managed
+host admission must enforce this before the held contract is released.
 The build places the one-shot tools in the app image, but does not run them. The operator owns target identity,
 image/prompt pins, health monitoring, private manifest storage and recovery.
 
