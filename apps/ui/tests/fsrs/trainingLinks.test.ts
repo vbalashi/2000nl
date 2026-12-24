@@ -112,7 +112,7 @@ describe.skipIf(!dbUrl)("linked review schedules", () => {
     }
   });
 
-  for (const probe of ["linked-learning-sources", "training-link-answers", "training-link-exclusions", "training-presentation"]) {
+  for (const probe of ["linked-learning-sources", "training-link-answers", "training-known-presentations", "training-link-exclusions", "training-presentation"]) {
     test(probe, async () => {
       const user = randomUUID();
       await withTransaction(pool, async client => {
@@ -124,6 +124,9 @@ describe.skipIf(!dbUrl)("linked review schedules", () => {
         const other = await entry(client, source, "other");
         for (const id of probe === "linked-learning-sources" ? [other] : [from, to, other]) {
           await card(client, user, id, "word-to-definition", "-1 hour");
+        }
+        if (probe === "training-known-presentations") {
+          await card(client, user, to, "definition-to-word", "-1 hour");
         }
         await client.query(`insert into private.training_links(user_id,source_entry_id,target_entry_id,run_id)
           values($1,$2,$3,gen_random_uuid())`, [user, from, to]);
