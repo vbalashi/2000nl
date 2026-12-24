@@ -85,6 +85,7 @@ export function GamesPreview({
   const browse = navigation?.section ?? localSection;
   const setBrowse = navigation?.navigateSection ?? selectLocal;
   const previous = useRef<GameSection | null>(null);
+  const returnSection = useRef<GameSection | null>(null);
   const [outgoing, setOutgoing] = useState<GameSection | null>(null);
   const packTop = useRef(0);
   const [group, setGroup] = useState("plural");
@@ -128,13 +129,16 @@ export function GamesPreview({
     // Keep the same list mounted until its reverse animation has finished.
     if (!animate || round) setOutgoing(null);
     else if (browse) setOutgoing(browse);
-    if (!browse && from) {
-      const frame = requestAnimationFrame(() => {
-        scroll.current?.querySelector<HTMLButtonElement>(`[data-section="${from}"]`)?.focus({preventScroll:true});
-      });
-      return () => cancelAnimationFrame(frame);
-    }
+    returnSection.current = browse ? null : from;
   }, [browse, animation, round, onPlayingChange]);
+
+  useLayoutEffect(() => {
+    // Back from a running pack remounts the catalog in a second commit.
+    if (round || browse || !returnSection.current) return;
+    const target = scroll.current?.querySelector<HTMLButtonElement>(`[data-section="${returnSection.current}"]`);
+    returnSection.current = null;
+    target?.focus({ preventScroll: true });
+  }, [round, browse]);
 
   const scoped = panel?.kind === "material" && !!panel.scope;
   useEffect(() => {

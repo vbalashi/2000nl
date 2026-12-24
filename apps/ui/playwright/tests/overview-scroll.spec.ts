@@ -176,6 +176,12 @@ test("Games keeps all exercises available, preserves selection and removes scrol
   await expect(back).toBeFocused();
   await back.click();
   await expect(last).toBeFocused();
+  await page.emulateMedia({reducedMotion: "reduce"});
+  await last.click();
+  await page.locator("button[data-pack]").first().click();
+  await expect(page.getByTestId("game-card")).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(last).toBeFocused();
   const sets = page.locator('[data-section="sets"]');
   await sets.click();
   await expect(back).toBeFocused();
@@ -183,8 +189,9 @@ test("Games keeps all exercises available, preserves selection and removes scrol
   await expect(sets).toBeFocused();
   await expect(view).toHaveCount(1);
   await expect(exercise).toHaveAttribute("aria-pressed", "true");
-  await page.emulateMedia({reducedMotion: "reduce"});
-  await page.setViewportSize({width: 819, height: 414});
+  // Narrow phones replace the landscape catalog with a portrait prompt.
+  const phone = await page.evaluate(() => Math.min(screen.width, screen.height) < 600 && matchMedia("(pointer: coarse)").matches);
+  await page.setViewportSize({width: phone ? 390 : 819, height: 414});
   await expect(page.locator('[data-scroll-affordance="bottom"]:visible')).toBeVisible();
   await canSeeLastRow(view, last);
   await expect(start).toBeInViewport({ratio: 1});
@@ -226,12 +233,64 @@ test("keyboard play reveals an offscreen choice before submitting it", async ({p
   await expect(choices.first()).toBeInViewport({ratio: 1});
   await page.keyboard.press("ArrowDown");
   await expect(choices.last()).toBeFocused();
+  await page.setViewportSize({width: 650, height: 320});
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.setViewportSize({width: 320, height: 400});
+  await expect(choices.last()).toBeFocused();
+  await expect(choices.last()).toBeInViewport({ratio: 1});
+  // A sliver of the button still hides the answer text.
+  await choices.last().evaluate(button => {
+    const body = button.closest('[data-testid="game-card-content"]')!;
+    body.scrollTop += button.getBoundingClientRect().top - body.getBoundingClientRect().bottom + 2;
+  });
   await page.keyboard.press("Enter");
+  await expect(next).toBeDisabled();
+  await expect(choices.last()).toBeInViewport({ratio: 1});
+  await page.keyboard.down("Enter");
+  await expect(next).toBeFocused();
+  // The key stays down while focus moves to the result action.
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
   await expect(next).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", {name: "Back to games"})).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.getByTestId("games-session").locator("button:focus")).toHaveCount(1);
+});
+
+test("holding Enter through a save failure keeps the attempt for an explicit retry", async ({page}) => {
+  await startLongGame(page, false);
+  const attempts: string[] = [];
+  await page.route("**/games/results", route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    attempts.push(route.request().postDataJSON().attemptId);
+    return attempts.length < 3 ? route.fulfill({status: 503, json: {}}) : route.fallback();
+  });
+  await page.locator("button[data-choice]:visible").first().scrollIntoViewIfNeeded();
+  await page.locator("button[data-choice]:visible").first().focus();
+  await page.keyboard.down("Enter");
+  const retry = page.getByRole("button", {name: "Try again"});
+  await expect(retry).toBeVisible();
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(retry).toBeFocused();
+  expect(attempts).toHaveLength(2);
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("game-next")).toBeFocused();
+  await expect.poll(() => attempts.length).toBe(3);
+  expect(attempts[0]).toBeTruthy();
+  expect(new Set(attempts).size).toBe(1);
+});
+
+test("a double tap on Show options cannot submit the replacement Skip action", async ({page, hasTouch}) => {
+  await startLongGame(page, true);
+  const hint = page.getByRole("button", {name: "Show options"});
+  const box = (await hint.boundingBox())!;
+  const pointer = hasTouch ? page.touchscreen.tap.bind(page.touchscreen) : page.mouse.click.bind(page.mouse);
+  await pointer(box.x + 12, box.y + box.height / 2);
+  await pointer(box.x + 12, box.y + box.height / 2);
+  await expect(page.getByTestId("game-next")).toBeDisabled();
+  await expect(page.locator("button[data-choice]:visible").first()).toBeFocused();
 });
 
 test("game actions stay visible while long content scrolls and keyboard choices advance", async ({page}) => {
@@ -300,6 +359,12 @@ test("game actions stay visible while long content scrolls and keyboard choices 
     visualViewport!.dispatchEvent(new Event("scroll"));
   });
   await field.fill("boeken");
+  await page.keyboard.press("Escape");
+  const stay = page.getByRole("button", {name: "Stay", exact: true});
+  await expect(stay).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("boeken");
   await expect.poll(async () => (await check.boundingBox())!.y + (await check.boundingBox())!.height).toBeLessThanOrEqual(500);
   const checkBefore = (await check.boundingBox())!;
   await page.mouse.move(checkBefore.x + checkBefore.width / 2, checkBefore.y + checkBefore.height / 2);
