@@ -80,6 +80,7 @@ export type TrainingSessionStartContext = {
 export type TrainingPilotSession = TrainingSession | PlatformIdiomExerciseSessionV2 | PlatformTranslationExerciseSessionV2;
 
 type CommitPilotDraftParams = {
+  initialWordModes?: string[];
   ensureFreshCatalogForStart?: () => Promise<boolean>;
   userId?: string;
   languageCode: string;
@@ -141,6 +142,7 @@ const isTrainingMode = (value: string): value is TrainingMode =>
   value === "listen-recognize";
 
 export function useCommitTrainingPilotDraft({
+  initialWordModes,
   userId,
   languageCode,
   resolveList,
@@ -262,7 +264,9 @@ export function useCommitTrainingPilotDraft({
           // ordinary scope valid while the draft carries the family boundary.
           activeScenario: draft.family === "meaning" ? draft.scenarioId : "understanding",
           cardFilter: draft.cardFilter,
-          modesEnabled: draft.modes,
+          // A first scope inherits word preferences. Null keeps an existing
+          // scope unchanged when translation forces reverse recall.
+          modesEnabled: draft.family === "word-in-context" ? initialWordModes ?? null : draft.modes,
           newReviewRatio: draft.newReviewRatio,
           ...(signal ? { signal } : {}),
         });
@@ -431,6 +435,7 @@ export function useCommitTrainingPilotDraft({
       applyFocusFilter,
       applyListLocally,
       applyPreferences,
+      initialWordModes,
       languageCode,
       loadStats,
       loadWord,
