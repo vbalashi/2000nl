@@ -132,8 +132,21 @@ export function AppFrame({
   const [keyboardOpen, setKeyboardOpen] = React.useState(false);
   const [landscapePhone, setLandscapePhone] = React.useState(false);
   const frameRef = React.useRef<HTMLDivElement>(null);
+  const gameFocus = React.useRef<HTMLElement | null>(null);
   React.useEffect(() => {
-    frameRef.current?.toggleAttribute("inert", blockedByOverlay || landscapePhone);
+    const frame = frameRef.current;
+    const focused = document.activeElement;
+    if (landscapePhone && focused instanceof HTMLElement && frame?.contains(focused) && focused.closest("[data-game-session]")) {
+      gameFocus.current = focused;
+    }
+    frame?.toggleAttribute("inert", blockedByOverlay || landscapePhone);
+    if (!landscapePhone) {
+      const previous = gameFocus.current;
+      gameFocus.current = null;
+      if (!blockedByOverlay && previous && frame?.contains(previous) && document.activeElement === document.body) {
+        previous.focus({ preventScroll: true });
+      }
+    }
   }, [blockedByOverlay, landscapePhone]);
   React.useEffect(() => {
     const orientation = screen.orientation;

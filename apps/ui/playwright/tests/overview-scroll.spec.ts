@@ -192,3 +192,127 @@ test("Games keeps all exercises available, preserves selection and removes scrol
   await expect(page.locator("[data-scroll-affordance]:visible")).toHaveCount(0);
   await expect(view).not.toHaveAttribute("tabindex", "0");
 });
+
+async function startLongGame(page: Page, input: boolean) {
+  test.skip(!process.env.WORD_GAMES_DIR, "Games navigation needs the Games feature enabled");
+  const items = Object.fromEntries(["first", "second"].map(id => [id, {
+    id, key: id, word: "boek", skill: "plural", task: "Plural", input,
+    prompt: `${"A long example with extra context. ".repeat(18)} ___`,
+    answers: ["boeken"], options: input ? ["boeken", "boeks", "boekes", "boekers"] : ["boeken", "boeks"], explain: "Explanation. ".repeat(35),
+  }]));
+  const packs = {plural: [{id: "plural", title: "Books", description: "", items: Object.keys(items)}]};
+  const bindings = Object.fromEntries(Object.keys(items).map(id => [id, {entryId: "book"}]));
+  await page.route("**/games/content?**", route => route.fulfill({json: {items, packs, bindings}}));
+  await page.route("**/games/words?scope=all", route => route.fulfill({json: ["book"]}));
+  await page.route("**/games/results", route => route.fulfill({json: freshProgress()}));
+  await overview(page);
+  await page.getByRole("button", {name: "Games", exact: true}).click();
+  await page.setViewportSize({width: 320, height: 400});
+  await page.getByRole("button", {name: "Start", exact: true}).click();
+  await expect(page.getByTestId("game-card-content")).toBeVisible();
+}
+
+test("keyboard play reveals an offscreen choice before submitting it", async ({page}) => {
+  await startLongGame(page, false);
+  const choices = page.locator("button[data-choice]:visible");
+  const next = page.getByTestId("game-next");
+  await choices.first().click();
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(choices.first()).toBeFocused();
+  await expect(page.locator("#task")).toBeInViewport({ratio: 1});
+  await page.keyboard.press("Enter");
+  await expect(next).toBeDisabled();
+  await expect(choices.first()).toBeInViewport({ratio: 1});
+  await page.keyboard.press("ArrowDown");
+  await expect(choices.last()).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", {name: "Back to games"})).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("games-session").locator("button:focus")).toHaveCount(1);
+});
+
+test("game actions stay visible while long content scrolls and keyboard choices advance", async ({page}) => {
+  await startLongGame(page, true);
+  const content = page.getByTestId("game-card-content");
+  const hint = page.getByRole("button", {name: "Show options"});
+  await expect(hint).toBeInViewport({ratio: 1});
+  await expect(page.locator("#task")).toBeInViewport({ratio: 1});
+  const before = await hint.boundingBox();
+  await content.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect.poll(() => content.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  expect((await hint.boundingBox())!.y).toBe(before!.y);
+  await hint.focus();
+  await page.keyboard.press("Enter");
+  const choices = page.locator("button[data-choice]:visible");
+  await expect(choices.first()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(choices.nth(2)).toBeFocused();
+  await page.keyboard.press("Enter");
+  const next = page.getByTestId("game-next");
+  await expect(next).toBeFocused();
+  await expect(next).toBeInViewport({ratio: 1});
+  const feedback = page.getByTestId("game-feedback");
+  await expect.poll(async () => {
+    const area = await content.boundingBox();
+    const explanation = await feedback.boundingBox();
+    return !!area && !!explanation && explanation.y >= area.y - 1 && explanation.y < area.y + area.height;
+  }).toBe(true);
+  await page.keyboard.press("Shift+Tab");
+  await expect(content).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect.poll(() => content.evaluate(el => el.scrollTop)).toBe(0);
+  await page.keyboard.press("End");
+  await expect.poll(() => content.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await page.keyboard.press("Tab");
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Enter");
+  const field = content.getByRole("textbox");
+  await expect(field).toBeFocused();
+  await expect(page.locator("#task")).toBeInViewport({ratio: 1});
+  await page.keyboard.press("Tab");
+  await expect(hint).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(field).toBeFocused();
+  // Some phone browsers shrink only the visual viewport when the keyboard opens.
+  await page.setViewportSize({width: 390, height: 844});
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport!, "height", {value: 500, configurable: true});
+    Object.defineProperty(visualViewport!, "offsetTop", {value: 0, configurable: true});
+    visualViewport!.dispatchEvent(new Event("resize"));
+  });
+  const check = page.getByRole("button", {name: "Check", exact: true});
+  await expect.poll(async () => (await check.boundingBox())!.y + (await check.boundingBox())!.height).toBeLessThanOrEqual(500);
+  await expect.poll(async () => {
+    const area = await content.boundingBox();
+    const input = await field.boundingBox();
+    return !!area && !!input && input.y >= area.y && input.y + input.height <= area.y + area.height;
+  }).toBe(true);
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport!, "offsetTop", {value: 120, configurable: true});
+    visualViewport!.dispatchEvent(new Event("scroll"));
+  });
+  await expect.poll(async () => (await check.boundingBox())!.y + (await check.boundingBox())!.height).toBeLessThanOrEqual(620);
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport!, "offsetTop", {value: 0, configurable: true});
+    visualViewport!.dispatchEvent(new Event("scroll"));
+  });
+  await field.fill("boeken");
+  await expect.poll(async () => (await check.boundingBox())!.y + (await check.boundingBox())!.height).toBeLessThanOrEqual(500);
+  const checkBefore = (await check.boundingBox())!;
+  await page.mouse.move(checkBefore.x + checkBefore.width / 2, checkBefore.y + checkBefore.height / 2);
+  await page.mouse.down();
+  await page.evaluate(async () => {
+    Object.defineProperty(visualViewport!, "height", {value: 844, configurable: true});
+    visualViewport!.dispatchEvent(new Event("resize"));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  await expect.poll(async () => (await check.boundingBox())!.y).toBe(checkBefore.y);
+  await page.mouse.up();
+  await expect.poll(async () => (await next.boundingBox())?.y).toBeGreaterThan(500);
+  await expect(page.getByTestId("game-next")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(content).toBeFocused();
+});

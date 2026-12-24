@@ -37,6 +37,7 @@ afterEach(() => {
   cleanup();
   history.replaceState(null, "", "/");
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 test("a round exposes only its title and a labelled ×, with the current bead and exact completed progress", () => {
@@ -184,4 +185,46 @@ test("keyboard play focuses the next empty text field immediately after checking
   expect(screen.getByRole("textbox")).toHaveFocus();
   expect(screen.getByRole("textbox")).toHaveValue("");
   expect(session.onAnswer).toHaveBeenCalledOnce();
+});
+
+test("keyboard play follows mixed input and choices on a touch device", () => {
+  vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true }));
+  const first = round.questions[0];
+  render(<GameSession {...props()} round={{ ...round, questions: [first, round.questions[1], { ...first, id: "third", key: "third" }] }} />);
+  const field = screen.getByRole("textbox");
+  expect(field).not.toHaveFocus();
+  field.focus();
+  type("broden");
+  fireEvent.keyDown(field, { key: "Enter" });
+  fireEvent.click(screen.getByRole("button", { name: "Next" }), { detail: 0 });
+  expect(screen.getByRole("button", { name: "de" })).toHaveFocus();
+  fireEvent.keyDown(screen.getByRole("button", { name: "de" }), { key: "ArrowRight" });
+  expect(screen.getByRole("button", { name: "het" })).toHaveFocus();
+  click("het");
+  fireEvent.click(screen.getByRole("button", { name: "Next" }), { detail: 0 });
+  expect(screen.getByRole("textbox")).toHaveFocus();
+});
+
+test("touch-only play does not open the keyboard on the next input", () => {
+  vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true }));
+  const first = round.questions[0];
+  render(<GameSession {...props()} round={{ ...round, questions: [first, { ...first, id: "second", key: "second" }] }} />);
+  const field = screen.getByRole("textbox");
+  field.focus();
+  fireEvent.keyDown(field, { key: "b" });
+  type("broden");
+  click("Check");
+  fireEvent.click(screen.getByRole("button", { name: "Next" }), { detail: 1 });
+  expect(screen.getByRole("textbox")).not.toHaveFocus();
+});
+
+test("showing options transfers keyboard focus to the choices", () => {
+  const first = { ...round.questions[0], options: ["broden", "broods"] };
+  render(<GameSession {...props()} round={{ ...round, questions: [first] }} />);
+  click("Show options");
+  expect(screen.getByRole("button", { name: "broden" })).toHaveFocus();
+  fireEvent.keyDown(screen.getByRole("button", { name: "broden" }), { key: "ArrowDown" });
+  expect(screen.getByRole("button", { name: "broods" })).toHaveFocus();
+  click("broods");
+  expect(screen.getByRole("button", { name: "See results" })).toHaveFocus();
 });

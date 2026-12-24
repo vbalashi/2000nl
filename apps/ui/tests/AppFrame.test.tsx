@@ -4,7 +4,7 @@ import { expect, test, vi } from "vitest";
 import { AssistantLauncherContext } from "@/components/navigation/AppUtilityNav";
 import { AppFrame } from "@/components/navigation/AppFrame";
 
-function renderFrame() {
+function renderFrame(children: React.ReactNode = <p>Destination content</p>) {
   return render(
     <AppFrame
       activeDestination="training"
@@ -14,7 +14,7 @@ function renderFrame() {
       onCycleTheme={vi.fn()}
       onOpenSettings={vi.fn()}
     >
-      <p>Destination content</p>
+      {children}
     </AppFrame>,
   );
 }
@@ -203,7 +203,9 @@ test("blocks landscape on a phone and restores the same content in portrait", ()
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true })));
   vi.stubGlobal("innerWidth", 402);
   vi.stubGlobal("innerHeight", 874);
-  const view = renderFrame();
+  const view = renderFrame(<div data-game-session="">Destination content<input /></div>);
+  const field = screen.getByRole("textbox");
+  field.focus();
   const frame = view.container.querySelector("[data-app-frame]")!;
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   vi.stubGlobal("innerWidth", 874);
@@ -213,12 +215,14 @@ test("blocks landscape on a phone and restores the same content in portrait", ()
   expect(screen.getByRole("alert")).toHaveTextContent("Turn your phone upright to continue.");
   expect(frame).toHaveAttribute("inert");
   expect(frame).toHaveAttribute("aria-hidden", "true");
+  field.blur(); // jsdom does not blur inert descendants automatically.
   vi.stubGlobal("innerWidth", 402);
   vi.stubGlobal("innerHeight", 874);
   Object.defineProperty(orientation, "type", { configurable: true, value: "portrait-primary" });
   act(() => orientation.dispatchEvent(new Event("change")));
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(frame).not.toHaveAttribute("inert");
+  expect(field).toHaveFocus();
   expect(screen.getByRole("main")).toHaveTextContent("Destination content");
   view.unmount();
   vi.unstubAllGlobals();

@@ -47,23 +47,23 @@ export function PackRecap({ summary, language, text: t, round, correct, onClose,
           animated={preferences.animation && preferences.progressAnimation !== "off"} />
       </div>
       <details>
-        <summary><ListChecks size={19} aria-hidden />{copy.answers}
+        <summary tabIndex={0}><ListChecks size={19} aria-hidden />{copy.answers}
           <ChevronDown size={16} aria-hidden /></summary>
         {children}
       </details>
       {next && onContinue && <>
         <h3>{t.continue}</h3>
-        <button type="button" className={s.packLink} onClick={onContinue}>
+        <button tabIndex={0} type="button" className={s.packLink} onClick={onContinue}>
           <BookOpen size={19} aria-hidden /><span>{next.title}<small>{copy.questions(next.items.length)}</small></span>
           <ChevronRight size={16} aria-hidden />
         </button>
       </>}
-      <button type="button" className={s.packLink} onClick={onClose}>
+      <button tabIndex={0} type="button" className={s.packLink} onClick={onClose}>
         <Icon size={19} aria-hidden />{story ? t.allStories : t.gameMaterial}<ChevronRight size={16} aria-hidden />
       </button>
       <div className={s.packActions}>
-        <button type="button" className={s.link} onClick={summary.onHome}>{t.toGames}</button>
-        {onContinue && <button type="button" className={launch.primary} onClick={onContinue}>
+        <button tabIndex={0} type="button" className={s.link} onClick={summary.onHome}>{t.toGames}</button>
+        {onContinue && <button tabIndex={0} type="button" className={launch.primary} onClick={onContinue}>
           {next ? copy.nextStory : t.nextRound}
         </button>}
       </div>

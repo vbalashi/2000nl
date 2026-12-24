@@ -67,14 +67,70 @@ function Region({
 }
 
 export function GameSession(props: SessionProps) {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [visibleHeight, setVisibleHeight] = useState<number>();
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const container = viewportRef.current;
+    let pressed: number | undefined;
+    let frame = 0;
+    const update = () => {
+      if (pressed !== undefined) return;
+      const reduced = container && viewport.scale === 1 && viewport.height < window.innerHeight - 100;
+      const height = reduced
+        ? Math.max(0, viewport.offsetTop + viewport.height - container.getBoundingClientRect().top)
+        : undefined;
+      setVisibleHeight(height);
+    };
+    // A blur may close the keyboard before a click lands. Keep the action
+    // under the pointer until release, even if the viewport has expanded.
+    const hold = (event: PointerEvent) => {
+      if (event.isPrimary && event.target instanceof Element && event.target.closest("[data-game-actions] button")) {
+        pressed = event.pointerId;
+      }
+    };
+    const release = (event: PointerEvent | FocusEvent) => {
+      if (pressed === undefined || ("pointerId" in event && event.pointerId !== pressed)) return;
+      pressed = undefined;
+      frame = requestAnimationFrame(update);
+    };
+    container?.addEventListener("pointerdown", hold);
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+    window.addEventListener("blur", release);
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    update();
+    return () => {
+      cancelAnimationFrame(frame);
+      container?.removeEventListener("pointerdown", hold);
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointercancel", release, true);
+      window.removeEventListener("blur", release);
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
   return (
-    <div className={`${layout.main} ${layout.mainApproved} h-full`}>
-      <RoundContent {...props} />
+    <div ref={viewportRef} className={`${layout.main} ${layout.mainApproved} h-full`} style={{maxHeight: visibleHeight, boxSizing: "border-box"}}>
+      <RoundContent {...props} visibleHeight={visibleHeight} />
     </div>
   );
 }
 
-function RoundContent({ packSummary, continueLabel, round, language, text: t, onAnswer, onClose, onRetry, onContinue, returnLabel, summaryNote }: SessionProps) {
+function revealControl(body: HTMLElement, field: HTMLElement) {
+  const area = body.getBoundingClientRect();
+  const bounds = field.getBoundingClientRect();
+  const top = Math.max(area.top, window.visualViewport?.offsetTop ?? 0);
+  // Leave room for focus outlines and integer scroll positions.
+  if (bounds.bottom > area.bottom - 4) body.scrollTop += Math.ceil(bounds.bottom - area.bottom + 4);
+  else if (bounds.top < top + 4) body.scrollTop += Math.floor(bounds.top - top - 4);
+}
+
+function RoundContent({ visibleHeight, packSummary, continueLabel, round, language, text: t, onAnswer, onClose, onRetry, onContinue, returnLabel, summaryNote }: SessionProps & { visibleHeight?: number }) {
   const items = round.questions;
   const copy = language === "ru" ? ru : en;
   const offset = round.retry ? 0 : round.storyOffset ?? 0;
@@ -90,6 +146,8 @@ function RoundContent({ packSummary, continueLabel, round, language, text: t, on
   const keyboardAdvance = useRef(false);
   const firstOption = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
+  const questionBody = useRef<HTMLDivElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
   const question = items[index];
   const position = offset + index;
   const answer = results[index];
@@ -99,6 +157,20 @@ function RoundContent({ packSummary, continueLabel, round, language, text: t, on
   // Checked answers are already recorded by onAnswer. Only a live draft would be lost.
   const hasDraft = !!draft.trim() && !answer;
   const exit = () => (hasDraft ? setConfirm(() => onClose) : onClose());
+  useEffect(() => {
+    const body = questionBody.current;
+    const field = input.current;
+    if (visibleHeight === undefined || !body || !field || answer || hint) return;
+    const reveal = () => {
+      if (field === document.activeElement) revealControl(body, field);
+    };
+    // WebKit can reflow the text and input after the viewport resize event.
+    const observer = new ResizeObserver(reveal);
+    observer.observe(body);
+    observer.observe(field);
+    for (const region of Array.from(body.children)) observer.observe(region);
+    return () => observer.disconnect();
+  }, [visibleHeight, index, answer, hint]);
   useEffect(() => {
     if (!hasDraft) return;
     const unregister = guardRoundExit?.(leave => setConfirm(() => leave));
@@ -110,13 +182,53 @@ function RoundContent({ packSummary, continueLabel, round, language, text: t, on
     };
   }, [hasDraft, guardRoundExit]);
   useEffect(() => {
-    if (answer) next.current?.focus({ preventScroll: true });
-    else if (hint) firstOption.current?.focus({ preventScroll: true });
+    if (answer) {
+      const body = questionBody.current;
+      const explanation = feedback.current;
+      if (body && explanation) {
+        const area = body.getBoundingClientRect();
+        const content = explanation.getBoundingClientRect();
+        if (content.top < area.top || content.bottom > area.bottom) {
+          body.scrollTop += Math.floor(content.top - area.top);
+        }
+      }
+      next.current?.focus({ preventScroll: true });
+    }
+    else if (hint) firstOption.current?.focus();
     // Keep hardware keyboard play continuous without popping up a touch keyboard on tap.
-    else if (input.current && (keyboardAdvance.current || !window.matchMedia?.("(pointer: coarse)").matches))
-      input.current.focus({ preventScroll: true });
+    else if (keyboardAdvance.current || !window.matchMedia?.("(pointer: coarse)").matches) {
+      const target = input.current ?? firstOption.current;
+      // Read the new question from the beginning. Reveal the field when typing starts.
+      if (target) target.focus({ preventScroll: true });
+      else card.current?.focus({ preventScroll: true });
+    }
     else card.current?.focus({ preventScroll: true });
   }, [answer, hint, index]);
+  function handleChoiceKey(event: React.KeyboardEvent<HTMLDivElement>) {
+    if ((event.key === "Enter" || event.key === " ") && event.target instanceof HTMLButtonElement) {
+      // The initial focus can be below a long prompt. Show the choice
+      // before letting a second key press submit it.
+      const body = questionBody.current;
+      if (!body) return;
+      const area = body.getBoundingClientRect();
+      const button = event.target.getBoundingClientRect();
+      if (area.height && (button.top >= area.bottom || button.bottom <= area.top)) {
+        event.preventDefault();
+        revealControl(body, event.target);
+      }
+      return;
+    }
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+    const current = buttons.indexOf(event.target as HTMLButtonElement);
+    if (current < 0 || buttons.length < 2) return;
+    event.preventDefault();
+    const columns = getComputedStyle(event.currentTarget).gridTemplateColumns.trim().split(/\s+/).length;
+    const vertical = event.key === "ArrowUp" || event.key === "ArrowDown";
+    const distance = vertical && columns < buttons.length ? columns : 1;
+    const step = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -distance : distance;
+    buttons[(current + step + buttons.length) % buttons.length]?.focus();
+  }
   function submit(value: string) {
     if (answer) return;
     const grade: Rating = !accepts(question, value) ? "miss" : hint ? "hint" : "yes";
@@ -159,12 +271,13 @@ function RoundContent({ packSummary, continueLabel, round, language, text: t, on
     </div>
   );
   if (!question && !round.retry && packSummary) {
-    return <div ref={card} tabIndex={-1} data-testid="games-session" className={s.packViewport}
+    return <div ref={card} tabIndex={-1} data-testid="games-session"
+      data-game-session="" className={s.packViewport}
       onKeyDown={event => { if (event.key === "Escape") onClose(); }}>
       <PackRecap summary={packSummary} text={t} language={language} round={round}
         correct={items.length - missed.length} onClose={onClose} onContinue={onContinue}>
         {answers}
-        {!!missed.length && <button type="button" className={launch.secondary} onClick={() => onRetry(missed)}>
+        {!!missed.length && <button tabIndex={0} type="button" className={launch.secondary} onClick={() => onRetry(missed)}>
           {t.repeat} · {missed.length}
         </button>}
       </PackRecap>
@@ -174,6 +287,7 @@ function RoundContent({ packSummary, continueLabel, round, language, text: t, on
     <div
       className={`${layout.stack} ${s.session}`}
       data-testid="games-session"
+      data-game-session=""
       ref={card}
       tabIndex={-1}
       onKeyDown={(e) => {
@@ -197,13 +311,14 @@ function RoundContent({ packSummary, continueLabel, round, language, text: t, on
           {answers}
           <div className={s.resultActions}>
             {!!missed.length && !round.retry && (
-              <button className={launch.primary} onClick={() => onRetry(missed)}>
+              <button tabIndex={0} className={launch.primary} onClick={() => onRetry(missed)}>
                 <RotateCcw size={16} />
                 {t.repeat} · {missed.length}
               </button>
             )}
             {onContinue && (
               <button
+                tabIndex={0}
                 className={!missed.length || round.retry ? launch.primary : launch.secondary}
                 onClick={onContinue}
               >
@@ -211,13 +326,15 @@ function RoundContent({ packSummary, continueLabel, round, language, text: t, on
                 <ArrowRight size={16} />
               </button>
             )}
-            <button className={s.link} onClick={onClose}>
+            <button tabIndex={0} className={s.link} onClick={onClose}>
               {returnLabel ?? t.toGames}
             </button>
           </div>
         </section>
       ) : (
         <section className={s.question} aria-labelledby="task" data-testid="game-card">
+          {/* A new scroll container cancels momentum from the previous explanation. */}
+          <div key={index} ref={questionBody} className={s.questionBody} data-testid="game-card-content" role="region" aria-labelledby="task" tabIndex={0}>
           <Region
             items={items}
             index={index}
@@ -296,9 +413,13 @@ function RoundContent({ packSummary, continueLabel, round, language, text: t, on
                             value={draft}
                             maxLength={96}
                             readOnly={!!answer}
+                            tabIndex={answer ? -1 : undefined}
                             placeholder={t.type}
                             data-state={grade}
-                            onChange={(event) => setDraft(event.target.value)}
+                            onChange={(event) => {
+                              if (questionBody.current) revealControl(questionBody.current, event.currentTarget);
+                              setDraft(event.target.value);
+                            }}
                             onKeyDown={(event) => {
                               if (
                                 event.key === "Enter" &&
@@ -322,6 +443,7 @@ function RoundContent({ packSummary, continueLabel, round, language, text: t, on
                       style={showChoices ? undefined : concealed}
                       className={s.choices + " " + (!showChoices ? s.measure : "")}
                       data-columns={large ? 1 : choices.length === 4 ? 2 : choices.length}
+                      onKeyDown={handleChoiceKey}
                     >
                       {choices.map((v, i) => {
                         const good = active && answer && accepts(q, v);
@@ -333,6 +455,7 @@ function RoundContent({ packSummary, continueLabel, round, language, text: t, on
                             lang="nl"
                             disabled={!active || !showChoices || !!answer}
                             data-choice=""
+                            tabIndex={0}
                             data-state={good ? "yes" : bad ? "miss" : undefined}
                             onClick={() => submit(v)}
                           >
@@ -351,7 +474,7 @@ function RoundContent({ packSummary, continueLabel, round, language, text: t, on
               );
             }}
           />
-          <div className={s.feedback} role="status" aria-live="polite" aria-atomic="true">
+          <div ref={feedback} className={s.feedback} data-testid="game-feedback" role="status" aria-live="polite" aria-atomic="true">
             <Region
               items={items}
               index={index}
@@ -390,7 +513,9 @@ function RoundContent({ packSummary, continueLabel, round, language, text: t, on
               )}
             />
           </div>
-          <div className={s.bar}>
+          </div>
+          {/* WebKit can skip native buttons on Tab unless tabindex is explicit. */}
+          <div className={s.bar} data-game-actions="">
             {grade === "hint" && (
               <span className={s.assisted} aria-hidden="true">
                 <Lightbulb size={16} />
@@ -398,24 +523,25 @@ function RoundContent({ packSummary, continueLabel, round, language, text: t, on
               </span>
             )}
             {!answer && canHint && (
-              <button className={s.link} onClick={() => setHint(true)}>
+              <button tabIndex={0} className={s.link} onClick={() => setHint(true)}>
                 <Lightbulb size={16} />
                 {t.hint}
               </button>
             )}
             {!answer && !canHint && (
-              <button className={s.link} onClick={() => submit("")}>
+              <button tabIndex={0} className={s.link} onClick={() => submit("")}>
                 {t.skip}
               </button>
             )}
             {!answer && activeInput && (
-              <button className={launch.primary} disabled={!draft.trim()} onClick={() => submit(draft)}>
+              <button tabIndex={0} className={launch.primary} disabled={!draft.trim()} onClick={() => submit(draft)}>
                 {t.check}
               </button>
             )}
             {(answer || !activeInput) && (
               <button
                 ref={next}
+                tabIndex={0}
                 className={launch.primary}
                 onClick={advance}
                 disabled={!answer}
@@ -439,10 +565,10 @@ function RoundContent({ packSummary, continueLabel, round, language, text: t, on
           <h2 className={dialog.title} id="exit-title">{copy.confirmExit}</h2>
           <p className={dialog.body} id="exit-body">{copy.discard}</p>
           <div className={dialog.actions}>
-            <button className={launch.primary} onClick={() => setConfirm(null)}>
+            <button tabIndex={0} className={launch.primary} onClick={() => setConfirm(null)}>
               {copy.stay}
             </button>
-            <button className={launch.secondary} onClick={() => confirm()}>
+            <button tabIndex={0} className={launch.secondary} onClick={() => confirm()}>
               {copy.leave}
             </button>
           </div>

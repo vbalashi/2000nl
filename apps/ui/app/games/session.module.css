@@ -1,6 +1,7 @@
 .session { min-width: 0; outline: none; }
 .bar, .resultRow, .link, .resultActions { display: flex; align-items: center; }
-.result, .question { overflow-y: auto; background: var(--practice-surface); border-radius: var(--practice-radius-panel); }
+.result, .question { background: var(--practice-surface); border-radius: var(--practice-radius-panel); }
+.result { overflow-y: auto; }
 .resultRow + .resultRow { border-top: 1px solid var(--practice-surface-subtle); }
 .dialog.dialog { width: min(390px, calc(100vw - 32px)); margin: auto; }
 .active { min-width: 0; }
@@ -9,8 +10,20 @@
   flex-direction: column;
   box-sizing: border-box;
   flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
   padding: clamp(20px,4vh,44px) clamp(20px,5vw,56px) 24px;
   max-height: max(580px,72dvh);
+  gap: 22px;
+}
+.questionBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 4px;
   gap: 22px;
 }
 .region, .blank, .controlStack { display: grid; min-width: 0; grid-template-columns: minmax(0,1fr); align-items: center; }
@@ -107,6 +120,7 @@
 @media (max-width:650px) {
   .instruction { font-size: var(--practice-text-body-lg); min-height: 2.7em; }
   .question { gap: 16px; padding: 24px 18px 16px; max-height: none; }
+  .questionBody { gap: 16px; }
   .reading { flex-grow: 0; min-height: clamp(110px,20dvh,175px); align-content: end; }
   .controls { margin-top: clamp(4px,2dvh,20px); min-height: 50px; }
   /* Off-screen option stacks must not push the explanation away from the active input. */
@@ -121,6 +135,7 @@
 }
 @media (max-height:720px) {
   .question { gap: 12px; padding-top: 15px; }
+  .questionBody { gap: 12px; }
   .cue { margin-bottom: 6px; }
   .reading { min-height: 110px; }
   .controls, .feedback { margin-top: 0; }
@@ -132,11 +147,13 @@
 }
 @media (max-height:720px) and (max-width:650px) {
   .question { gap: 10px; padding-block: 12px; }
+  .questionBody { gap: 10px; }
   .phrase { font-size: var(--practice-text-title); }
   .cue { font-size: var(--practice-text-lead); }
 }
 @media (max-height:630px) and (max-width:650px) {
   .question { gap: 6px; padding: 10px 12px 8px; }
+  .questionBody { gap: 6px; }
   .cue { font-size: var(--practice-text-body-lg); min-height: 22px; }
   .phrase { font-size: var(--practice-text-title-sm); }
   .reading { min-height: 92px; }
