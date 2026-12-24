@@ -333,6 +333,7 @@ export function TrainingSenseCardV2Session({
       const readCurrent = async (): Promise<PlatformV2TrainingLookupResult> => {
         if (!readPermit || readPermit.key !== JSON.stringify(lookupInput) || readPermit.context.sessionId !== trainingSessionId) return fetchPlatformV2TrainingEntry({ ...lookupInput, signal });
         const payload = await readCurrentTrainingCard(cacheOwnerId, { ...readPermit.context,
+          supportsTrainingPresentation: true,
           entryId: word.id, cardTypeId: mode, contentLanguageCode, translationTargetLanguageCode }, signal);
         const group = payload.groups.find(item => item.entries.some(entry => entry.kind === "sense-card" && entry.entryId === word.id));
         const entry = group?.entries.find(item => item.kind === "sense-card" && item.entryId === word.id);
@@ -388,8 +389,9 @@ export function TrainingSenseCardV2Session({
     return () => controller.abort();
   }, [contextCard, contextResult, contextScope, load, wordInContext]);
 
+  // Promotion changes the permit, not the material already checked for this turn.
+  const preparedLookup = contextCard?.lookup ?? reservedPresentation?.lookup;
   React.useEffect(() => {
-    const preparedLookup = contextCard?.lookup ?? reservedPresentation?.lookup;
     if (preparedLookup && !preparedLookup.entry.trainingPresentation) return;
     const controller = new AbortController();
     setError(null);
@@ -402,7 +404,7 @@ export function TrainingSenseCardV2Session({
       controller.abort();
       loadGenerationRef.current += 1;
     };
-  }, [contextCard, load, reservedPresentation]);
+  }, [load, preparedLookup]);
 
   React.useEffect(() => {
     if (lookup?.state !== "ready" || !lookup.group.header.audio) return;

@@ -2501,8 +2501,7 @@ function TrainingScreenContent({
           retryDisabled: actionLoading,
           onRetry: () => void retryAcceptedTransitionLoad(),
         }
-      : queuedGradeError
-        ? { kind: "status", message: platformV2Message(onboardingLang, "senseCard.training.actionFailed") }
+      // TrainingGradeDeliveryNotice owns rejected grades, including after navigation.
       : nextCardOverrideNotice
         ? { kind: "status", message: nextCardOverrideNotice }
         : null;

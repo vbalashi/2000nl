@@ -107,7 +107,7 @@ test.each((["first-fetch","prefetch"] as const).flatMap(path=>[
  expect(rpc.mock.calls.some(([name])=>name==="read_current_training_entry_v1")).toBe(false);
 });
 
-test.each(["allowed", "revoked", "stale", "unlinked", "other-client", "denied", "primary", "cached-ui", "invalid-opt-in"])(
+test.each(["allowed", "refresh", "refresh-archived", "refresh-exercise", "revoked", "stale", "unlinked", "other-client", "denied", "primary", "cached-ui", "invalid-opt-in"])(
   "an exact training lookup projects only authorized material (%s)", async scenario => {
     vi.stubEnv("PLATFORM_V2_ACTIONS_ENABLED","true");
     const target = { ...entry(1,"curated","nl"), content_version: 3 };
@@ -126,7 +126,18 @@ test.each(["allowed", "revoked", "stale", "unlinked", "other-client", "denied", 
     }));
     let checks = 0;
     const mode = "word-to-definition";
+    const permit = scenario.startsWith("refresh") ? {sessionId: "session", permitId: "permit"} : undefined;
     const rpc = vi.fn(async (name:string, args:any) => {
+      if (name === "read_current_training_entry_v1") {
+        expect(args).toEqual({p_user_id:"viewer",p_session_id:"session",p_permit_id:"permit"});
+        return {data:{items:[target],currentTarget:{...permit,entryId:target.id,cardTypeId:mode,
+          ...(scenario === "refresh-exercise" ? {targetId:"exercise"} : {})},page:{}},error:null};
+      }
+      if (name === "read_platform_v2_presentation_identity") {
+        return scenario === "refresh-archived"
+          ? {data:null,error:{message:"platform_v2_entry_not_accessible"}}
+          : {data:{entries:[target.platform_v2_identity]}, error:null};
+      }
       if (name === "read_platform_v2_training_group") {
         const second = args.p_entry_id === source.id;
         if (second && scenario === "denied") return {data:{error:"entry_not_accessible"},error:null};
@@ -156,7 +167,7 @@ test.each(["allowed", "revoked", "stale", "unlinked", "other-client", "denied", 
     }, { allowAuthenticatedEntryId: true });
     if (!parsed.ok) throw new Error(parsed.error);
     const result = await performPlatformV2Lookup({kind:"authenticated",auth:auth as any, service:{supabase} as any},
-      parsed.request);
+      parsed.request, undefined, permit);
     if (scenario === "denied" || scenario === "stale") {
       expect(result.status).toBe(503);
       expect(result.payload).toEqual({error:"training_material_unavailable"});
@@ -171,14 +182,16 @@ test.each(["allowed", "revoked", "stale", "unlinked", "other-client", "denied", 
     const model = buildTrainingSenseCardModel({group,entry:item,interfaceLanguage:"en"});
     expect(model.entryId).toBe(target.id);
     expect(item.card?.stateRevision).toBe("revision");
-    expect(model.definitions[0].text).toBe(scenario === "allowed" ? "Visible definition 2" : "Visible definition 1");
-    if (scenario === "allowed") {
+    const alternate = scenario === "allowed" || scenario === "refresh";
+    expect(model.definitions[0].text).toBe(alternate ? "Visible definition 2" : "Visible definition 1");
+    if (alternate) {
       expect(model.materialSource).toBe("Other");
       expect(model.examples[0].text).toBe("An alternate example.");
       expect(model.illustration?.src).toBe(sceneSrc);
       expect(model.reviewCapabilities[0]?.target).toMatchObject({entryId:target.id,displayedEntryId:source.id});
       expect(checks).toBe(2);
     } else {
+      if (permit) expect(checks).toBe(0);
       if (scenario === "cached-ui" || scenario === "invalid-opt-in") {
         expect(checks).toBe(0);
         expect(model.reviewCapabilities[0].target).not.toHaveProperty("displayedEntryId");

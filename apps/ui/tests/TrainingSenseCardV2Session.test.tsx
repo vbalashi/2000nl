@@ -449,6 +449,50 @@ describe("TrainingSenseCardV2Session", () => {
     dispatch.mockRestore();
   });
 
+  test("promoting a reserved linked card retains its displayed source for the first queued grade", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED", "true");
+    try {
+      const canonical = { ...singleSenseEntry, sourceVersion: 1 };
+      const entry = {
+        ...canonical,
+        capabilities: canonical.capabilities.map(action => action.actionId === "review-card"
+          ? { ...action, target: { ...action.target, displayedEntryId: "alternate-id" } }
+          : action),
+        trainingPresentation: {
+          entryId: "alternate-id", dictionaryId: "other", dictionaryName: "Alternate reader", sourceVersion: 1,
+          contentNodes: canonical.contentNodes.map(node => ({ ...node, translations: [], text: "Alternate " + node.kind })),
+        },
+      };
+      const lookup = { state: "ready" as const, group: { ...singleSenseGroup, entries: [entry] }, entry };
+      const permit = { permitId: "reserved", expiresAt: new Date(Date.now() + 60_000).toISOString(), runGeneration: 1 };
+      const reservation = {
+        userId: "test-user", sessionId: "linked-run", cardTypeId: "word-to-definition" as const, lookup, permit,
+        waitingForPreviousGrade: false, retryDelivery: vi.fn(),
+      };
+      fetchSingleSense.mockResolvedValue(lookup);
+      promoteCurrent.mockResolvedValue(permit);
+      readCurrent.mockReset();
+      const queue = vi.fn().mockResolvedValue(true);
+      const acknowledged = vi.fn();
+      const session = (promoted: boolean) => <TestTrainingSenseCardV2Session word={word} mode="word-to-definition"
+        trainingSessionId="linked-run" contentLanguageCode="nl" translationTargetLanguageCode={null}
+        interfaceLanguage="en" onProgressActionAccepted={vi.fn()} onQueueProgressAction={queue}
+        reservedPresentation={{ ...reservation, acknowledged: promoted }} onReservedCardAcknowledged={acknowledged} />;
+      const view = render(session(false));
+      await waitFor(() => expect(acknowledged).toHaveBeenCalledWith(permit.permitId));
+      await act(async () => view.rerender(session(true)));
+      expect(readCurrent).not.toHaveBeenCalled();
+      expect(fetchSingleSense).toHaveBeenCalledTimes(1);
+      fireEvent.click(await screen.findByRole("button", { name: "Show answer" }));
+      expect(screen.getByText("Alternate definition")).toBeVisible();
+      fireEvent.click(await screen.findByRole("button", { name: "Good" }));
+      await waitFor(() => expect(queue).toHaveBeenCalledTimes(1));
+      expect(queue.mock.calls[0][0].target).toMatchObject({ entryId: word.id, displayedEntryId: "alternate-id" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   test("rechecks alternate material before first paint and again on return", async () => {
     const entry = {...singleSenseEntry, trainingPresentation:{
       entryId:"alternate-id", dictionaryId:"other", dictionaryName:"Alternate reader", sourceVersion:1,
@@ -2763,6 +2807,48 @@ describe("TrainingSenseCardV2Session", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(platformV2Message("nl", "senseCard.audio.failed"));
     expect(screen.queryByText("audio_failed")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Afspelen" })).toBeVisible();
+  });
+
+  test("a conflict refresh uses the current permit and binds the next explicit grade to the displayed meaning", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED", "true");
+    try {
+      const entry = { ...singleSenseEntry, sourceVersion: 1 };
+      const alternate = {
+        ...entry,
+        capabilities: entry.capabilities.map(action => action.actionId === "review-card"
+          ? { ...action, target: { ...action.target, displayedEntryId: "alternate-id" } }
+          : action),
+        trainingPresentation: {
+          entryId: "alternate-id", dictionaryId: "other", dictionaryName: "Alternate reader", sourceVersion: 1,
+          contentNodes: entry.contentNodes.map(node => ({ ...node, translations: [], text: "Alternate " + node.kind })),
+        },
+      };
+      fetchSingleSense.mockResolvedValue({ state: "ready", group: singleSenseGroup, entry });
+      acknowledgeCurrent.mockReset().mockResolvedValue({
+        permitId: "75300000-0000-4000-8000-000000000001",
+        expiresAt: new Date(Date.now() + 60_000).toISOString(), runGeneration: 1,
+      });
+      readCurrent.mockReset().mockResolvedValue({ groups: [{ ...singleSenseGroup, entries: [alternate] }] });
+      performAction.mockRejectedValueOnce(new Error("state_conflict"));
+      const accepted = vi.fn();
+      render(<TestTrainingSenseCardV2Session word={word} mode="word-to-definition" trainingSessionId="linked-run"
+        contentLanguageCode="nl" translationTargetLanguageCode={null} interfaceLanguage="en"
+        onProgressActionAccepted={accepted} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Show answer" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Good" }));
+      await screen.findByText("Alternate definition");
+      expect(readCurrent).toHaveBeenCalledWith("test-user", expect.objectContaining({
+        sessionId: "linked-run", supportsTrainingPresentation: true,
+        permitId: "75300000-0000-4000-8000-000000000001",
+      }), undefined);
+      expect(accepted).not.toHaveBeenCalled();
+      expect(performAction).toHaveBeenCalledTimes(1);
+      fireEvent.click(await screen.findByRole("button", { name: "Good" }));
+      await waitFor(() => expect(accepted).toHaveBeenCalledTimes(1));
+      expect(performAction.mock.calls[1][0].target).toMatchObject({ entryId: word.id, displayedEntryId: "alternate-id" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   test("refreshes a genuinely newer remote state without advancing", async () => {

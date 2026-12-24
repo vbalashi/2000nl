@@ -30,6 +30,7 @@ export type CurrentTrainingCardRequest =
       cardTypeId: Parameters<typeof isPlatformCardTypeId>[0];
       contentLanguageCode: string;
       translationTargetLanguageCode: string | null;
+      supportsTrainingPresentation?: true;
     };
 export function parseCurrentTrainingCardRequest(
   value: unknown,
@@ -90,8 +91,10 @@ export function parseCurrentTrainingCardRequest(
             "permitId",
             "contentLanguageCode",
             "translationTargetLanguageCode",
+            "supportsTrainingPresentation",
           ].includes(k),
       ) ||
+      (r.supportsTrainingPresentation !== undefined && r.supportsTrainingPresentation !== true) ||
       !uuid(r.permitId) ||
       !isPlatformCardTypeId(r.cardTypeId) ||
       typeof r.contentLanguageCode !== "string" ||

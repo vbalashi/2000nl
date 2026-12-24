@@ -99,6 +99,7 @@ async function handlePOST(request: NextRequest) {
       entryId: input.entryId,
       cardTypeId: input.cardTypeId as CardTypeId,
       intent: "training-review",
+      ...(input.supportsTrainingPresentation ? { supportsTrainingPresentation: true } : {}),
       contentLanguageCode: input.contentLanguageCode,
       translationTargetLanguageCode: input.translationTargetLanguageCode,
     },

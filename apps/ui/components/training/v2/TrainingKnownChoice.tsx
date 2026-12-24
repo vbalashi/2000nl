@@ -48,6 +48,10 @@ export function TrainingKnownChoice({entryId, sessionId, direction, headword, de
     const controller=new AbortController();
     void fetchMeaningProgress(entryId,controller.signal).then(value=>{
       if(controller.signal.aborted)return;
+      if (unavailablePhase(value, direction)) {
+        setError("conflict");
+        return;
+      }
       setProgress(value);
       setKnown(meaningDirections.filter(d=>d===direction||isDirectionKnown(value,d)));
       nextRef.current?.focus({preventScroll:true});
@@ -78,7 +82,9 @@ export function TrainingKnownChoice({entryId, sessionId, direction, headword, de
         {progress?<div className={s.cards}>{meaningDirections.map(d=>{
           const isKnown=known.includes(d),direct=d==="word-to-definition";
           const label=direct?t.direct:t.reverse;
+          const unavailable = unavailablePhase(progress, d);
           return <TrainingKnownDirection key={d} label={label} initiallyKnown={isDirectionKnown(progress,d)} known={isKnown}
+            unavailableLabel={unavailable && platformV2Message(language, `senseCard.state.${unavailable}`)}
             knownLabel={t.known} learningLabel={t.learning} actionLabel={isKnown?t.returnToLearning:t.markKnown}
             disabled={busy||disabled||Boolean(frozen.current)}
             onToggle={()=>setKnown(current=>isKnown?current.filter(value=>value!==d):[...current,d])}>
@@ -98,8 +104,15 @@ export function TrainingKnownChoice({entryId, sessionId, direction, headword, de
   </section>;
 }
 
+function unavailablePhase(progress: MeaningLearningProgress, direction: MeaningDirection) {
+  const phase = progress.directions.find(state => state.cardTypeId === direction)?.phase;
+  return phase === "hidden" || phase === "frozen" ? phase : undefined;
+}
+
 function isDirectionKnown(progress: MeaningLearningProgress, direction: MeaningDirection) {
-  return Boolean(progress.exclusionId || progress.directions.find(state=>state.cardTypeId===direction)?.knownMarkId);
+  // The RPC replaces the entire set. Keep actual marks on unavailable directions unchanged.
+  const mark = progress.directions.find(state => state.cardTypeId === direction)?.knownMarkId;
+  return Boolean(mark || (progress.exclusionId && !unavailablePhase(progress, direction)));
 }
 
 function KnownChoiceBody({originSide,label,children}: {originSide:"face"|"answer"; label:string; children:React.ReactNode}) {

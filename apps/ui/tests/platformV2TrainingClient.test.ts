@@ -1053,6 +1053,28 @@ describe("fetchPlatformV2TrainingEntry", () => {
     expect(consumePrefetchedPlatformV2TrainingEntry(input)).toBeNull();
   });
 
+  test("a session conflict invalidates the prepared display without retrying the grade", async () => {
+    const capability = reviewCapability("hard");
+    const input = {
+      cacheOwnerId: "test-user", entryId: singleSenseEntry.entryId, cardTypeId: "word-to-definition" as const,
+      contentLanguageCode: "nl", translationTargetLanguageCode: "en",
+    };
+    const payload = {
+      contractVersion: "platform-lookup-v2", query: "hand",
+      request: { contentLanguageCode: "nl", translationTargetLanguageCode: "en", cardTypeId: input.cardTypeId, intent: "training-review" },
+      groups: [singleSenseGroup], page: { selectedTierComplete: true, nextGroupCursor: null },
+    };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json(payload))
+      .mockResolvedValueOnce(Response.json({ error: "state_conflict" }, { status: 409 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await prefetchPlatformV2TrainingEntry(input);
+    expect(peekPrefetchedPlatformV2TrainingEntry(input)).not.toBeNull();
+    await expect(performPlatformV2TrainingAction(capability, { trainingSessionId: "linked-run" })).rejects.toThrow("state_conflict");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(consumePrefetchedPlatformV2TrainingEntry(input)).toBeNull();
+  });
+
   test("a domain-wide learning hint discards every retained projection", async () => {
     const { publishPlatformV2CardStateChanged } = await import("@/lib/platform/platformV2CardStateChanges");
     const input = { cacheOwnerId:"test-user",entryId:singleSenseEntry.entryId,cardTypeId:"definition-to-word" as const,contentLanguageCode:"nl",translationTargetLanguageCode:"en" };

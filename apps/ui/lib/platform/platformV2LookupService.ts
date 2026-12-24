@@ -649,7 +649,7 @@ export async function performPlatformV2Lookup(
           // A cached client echoes action targets verbatim but renders canonical content.
           // Only a renderer that opted in can acknowledge an alternate presentation.
           if (request.entryId && request.supportsTrainingPresentation && trainingScene &&
-              includeLearningState && !permitOnly && context.kind === "authenticated") {
+              includeLearningState && matchingCardType && !permitOnly && context.kind === "authenticated") {
             await attachTrainingPresentation(context.auth, item, group.dictionary.dictionaryId, async entryId => {
               const result = await performPlatformV2Lookup(
                 { ...context, omitLearningState: true },

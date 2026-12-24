@@ -105,6 +105,7 @@ export async function readCurrentTrainingCard(
     cardTypeId: string;
     contentLanguageCode: string;
     translationTargetLanguageCode: string | null;
+    supportsTrainingPresentation?: true;
   },
   signal?: AbortSignal,
 ): Promise<PlatformLookupV2Response> {

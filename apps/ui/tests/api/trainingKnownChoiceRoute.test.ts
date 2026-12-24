@@ -23,3 +23,19 @@ test('refuses unauthenticated and connected clients',async()=>{
 test('reports bounded conflict codes without exposing raw database errors',async()=>{
  rpc.mockResolvedValue({data:null,error:{message:'meaning_progress_conflict private internal data'}});const result=await post(body);expect(result.status).toBe(409);expect(await result.json()).toEqual({error:'meaning_progress_conflict'});
 });
+
+test.each(["platform_action_not_available", "training_pair_excluded"])(
+  "reports %s as a state conflict for clients with stale choices",
+  async code => {
+    rpc.mockResolvedValue({ data: null, error: { message: code + " internal details" } });
+    const result = await post({ ...body, knownDirections: ["word-to-definition", "definition-to-word"] });
+    expect(result.status).toBe(409);
+    expect(await result.json()).toEqual({ error: code });
+  },
+);
+test("keeps an unknown RPC failure retryable", async () => {
+  rpc.mockResolvedValue({ data: null, error: { message: "unknown internal error" } });
+  const result = await post(body);
+  expect(result.status).toBe(503);
+  expect(await result.json()).toEqual({ error: "training_known_choice_failed" });
+});
