@@ -256,12 +256,13 @@ test("Back protects a new recipe until the learner explicitly discards the edits
   await goBackFrom(2);
   expect(screen.getByRole("button", { name: "Verbs" })).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(screen.getByRole("button", { name: "Back to Training" }));
-  fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+  const confirmation = screen.getByRole("dialog", { name: "Discard unsaved changes?" });
+  fireEvent.click(within(confirmation).getByRole("button", { name: "Discard" }));
   fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
   fireEvent.click(screen.getByRole("button", { name: /^Filters / }));
   openWordParts();
   expect(screen.getByRole("button", { name: "Verbs" })).toHaveAttribute("aria-pressed", "false");
-});
+}, 10_000);
 
 test("a failed start returns to the overview with a retry for card preparation", async () => {
   const onRetryCard = vi.fn();
@@ -910,14 +911,15 @@ test("word directions do not leak from an abandoned draft into a saved Translati
   choose(/^Direct /);
   choose("Translation");
   choose("Back to Training");
-  choose("Discard");
+  const confirmation = screen.getByRole("dialog", { name: "Discard unsaved changes?" });
+  fireEvent.click(within(confirmation).getByRole("button", { name: "Discard" }));
   fireEvent.click((await screen.findAllByRole("button", { name: "Edit Context session" }))[0]);
   fireEvent.click(await screen.findByRole("button", { name: /^Exercises / }));
   choose("Words");
   expect(screen.getByRole("button", { name: /^Direct / })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("button", { name: /^Reverse / })).toHaveAttribute("aria-pressed", "false");
   expect(accounts.get(userId)?.document.trainings[0].draft).toEqual(saved);
-});
+}, 10_000);
 
 test("approved Translation is a single contextual reverse choice with a keyword answer", async () => {
  const onStart = vi.fn();

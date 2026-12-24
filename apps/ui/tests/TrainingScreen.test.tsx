@@ -2020,7 +2020,11 @@ test("discarding an uncommitted list draft preserves the active stats request", 
     fireEvent.click(await source.findByRole("button", { name: /secondary list/i }));
     expect(requests).toHaveLength(0); // Draft edits do not start a stats read.
     fireEvent.click(screen.getByRole("button", { name: "Back to Training" }));
+    const confirmation = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+    expect(requests).toHaveLength(0);
+    fireEvent.click(within(confirmation).getByRole("button", { name: "Discard" }));
     await screen.findByRole("button", { name: "Create training" });
+    expect(requests).toHaveLength(0);
     await clickTrainingAction(await screen.findByRole("button", { name: /Calculate training|Training berekenen|Рассчитать тренировку|Start training|Training starten|Начать тренировку/ }));
     expect(await screen.findByRole("heading", { name: "huis" })).toBeInTheDocument();
     await waitFor(() => expect(requests).toHaveLength(1));

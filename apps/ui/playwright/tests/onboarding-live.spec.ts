@@ -304,7 +304,7 @@ for(const topic of ['languages','appearance','card'] as const)test(`live ${topic
  }
 });
 
-test('leaving a running collections tour for settings pauses it and resume returns to the target',async({page})=>{
+test('Back pauses a collections tour in place before returning to settings and resuming',async({page})=>{
  await page.setViewportSize({width:1024,height:768});
  await setupAuthenticatedTrainingAttributionPage(page,0,{devTestLogin:false,visualProfile:'answer',settingsOverrides:{preferences:{onboardingCompleted:true,onboardingLanguage:'en'}}});
  await page.locator('[data-tour="settings-button"]').click();
@@ -312,6 +312,11 @@ test('leaving a running collections tour for settings pauses it and resume retur
  await page.getByRole('button',{name:tourCopy.en.collectionsTopic,exact:true}).click();
  const guide=page.locator('[data-training-hotkeys-suspended="true"]');
  await expect(guide).toContainText('1 / 16');
+ const targetUrl=page.url();
+ await page.goBack();
+ await expect(guide).toHaveCount(0);
+ await expect(page).toHaveURL(targetUrl);
+ await expect(page.getByRole('button',{name:'Create training',exact:true})).toBeVisible();
  await page.goBack();
  await expect(page.getByRole('button',{name:tourCopy.en.resume,exact:true})).toBeVisible();
  await expect(guide).toHaveCount(0);

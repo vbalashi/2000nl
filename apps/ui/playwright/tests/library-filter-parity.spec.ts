@@ -7,9 +7,11 @@ for(const width of [320,390,1280])test(`Library compact filters preview, cancel 
  await setupAuthenticatedTrainingAttributionPage(page,0,{devTestLogin:false,visualProfile:'answer',settingsOverrides:{preferences:{onboardingLanguage:'en'}}});
  await page.route('**/rest/v1/rpc/get_available_dictionary_sources',route=>route.fulfill({json:[{id:'77700000-0000-4000-8000-000000000001',language_code:'nl',slug:'parity-fixture',name:'Fixture dictionary',kind:'curated',entry_count:100}]}));
  const requests:Record<string,any>[]=[];
+ let previewGate: Promise<void> | undefined;
  await page.route('**/api/library/collection-labels',route=>route.fulfill({json:{revision:0,labels:[],assignments:[]}}));
  await page.route('**/api/library/search',async route=>{
   const body=route.request().postDataJSON();requests.push(body);
+  if(body.countOnly && previewGate)await previewGate;
   await route.fulfill({json:{contractVersion:'platform-lookup-v2',query:body.query??'',request:{contentLanguageCode:body.contentLanguageCode,translationTargetLanguageCode:body.translationTargetLanguageCode,cardTypeId:body.cardTypeId,intent:body.intent},groups:[],page:{selectedTierComplete:true,nextGroupCursor:null},librarySearch:{totalGroups:73,totalMeanings:191,matchingEntryIds:[],unavailableEntryCount:0}}});
  });
  await page.reload();
@@ -67,7 +69,18 @@ for(const width of [320,390,1280])test(`Library compact filters preview, cancel 
  const dialog=await open();await expect(dialog.getByRole('button',{name:'All words',exact:true})).toHaveAttribute('aria-pressed','true');
  await choose();await dialog.getByRole('button',{name:'Show results',exact:true}).click();
  await expect.poll(()=>requests.filter(r=>!r.countOnly).at(-1)?.filters).toMatchObject({parts:['noun'],article:'het',vocabulary:{profile:'written',to:300,meanings:5}});
- await open();await expect(dialog.getByRole('button',{name:'Written',exact:true})).toHaveAttribute('aria-pressed','true');
+ // Hold the final preview until the delayed loading indicator is mounted.
+ // The progress indicator and the settled count must each expose one status.
+ let releasePreview!: () => void;
+ previewGate = new Promise<void>(resolve => { releasePreview = resolve; });
+ try {
+  await open();
+  await expect(dialog.getByRole('status',{name:'Loading material…'})).toBeVisible();
+  await expect(dialog.getByRole('status')).toHaveCount(1);
+ } finally {
+  releasePreview();
+ }
+ await expect(dialog.getByRole('button',{name:'Written',exact:true})).toHaveAttribute('aria-pressed','true');
  await expect(dialog.getByRole('button',{name:'First 5 meanings',exact:true})).toHaveAttribute('aria-pressed','true');
  await expect(dialog.getByRole('status')).toHaveText('73 articles · 191 meanings');
  await dialog.getByRole('button',{name:'First 5 meanings',exact:true}).scrollIntoViewIfNeeded();
