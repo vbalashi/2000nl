@@ -179,37 +179,28 @@ function RoundContent({ visibleHeight, packSummary, continueLabel, round, langua
   const exit = () => (hasDraft ? setConfirm(() => onClose) : onClose());
   useEffect(() => {
     const body = questionBody.current;
-    const field = input.current;
-    if (visibleHeight === undefined || !body || !field || answer || hint) return;
+    if (!body || answer) return;
     const reveal = () => {
-      if (field === document.activeElement) revealControl(body, field);
-    };
-    // WebKit can reflow the text and input after the viewport resize event.
-    const observer = new ResizeObserver(reveal);
-    observer.observe(body);
-    observer.observe(field);
-    for (const region of Array.from(body.children)) observer.observe(region);
-    return () => observer.disconnect();
-  }, [visibleHeight, index, answer, hint]);
-  useEffect(() => {
-    const body = questionBody.current;
-    if (!body || answer || activeInput) return;
-    const revealChoice = () => {
       const current = document.activeElement;
-      // Preserve the beginning of a new question until the player reaches the choices.
-      if ((hint || body.scrollTop > 0) && current instanceof HTMLButtonElement &&
-          current.hasAttribute("data-choice") && body.contains(current)) {
+      if (!(current instanceof HTMLElement) || !body.contains(current)) return;
+      // Preserve the beginning of a new question until the player reaches the controls.
+      if ((current === input.current && visibleHeight !== undefined) ||
+          (current.hasAttribute("data-choice") && (hint || body.scrollTop > 0))) {
         revealControl(body, current);
       }
     };
-    // A phone may restore focus after the last resize, when its portrait overlay closes.
-    body.addEventListener("focusin", revealChoice);
-    window.addEventListener("resize", revealChoice);
+    // WebKit can deliver resize before reflow. A phone may also restore
+    // focus after the last resize, when its portrait overlay closes.
+    const observer = new ResizeObserver(reveal);
+    observer.observe(body);
+    if (input.current) observer.observe(input.current);
+    for (const region of Array.from(body.children)) observer.observe(region);
+    body.addEventListener("focusin", reveal);
     return () => {
-      body.removeEventListener("focusin", revealChoice);
-      window.removeEventListener("resize", revealChoice);
+      observer.disconnect();
+      body.removeEventListener("focusin", reveal);
     };
-  }, [index, answer, activeInput, hint]);
+  }, [visibleHeight, index, answer, hint]);
   useEffect(() => {
     if (!hasDraft) return;
     const unregister = guardRoundExit?.(leave => setConfirm(() => leave));

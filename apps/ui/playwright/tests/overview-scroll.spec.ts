@@ -200,11 +200,11 @@ test("Games keeps all exercises available, preserves selection and removes scrol
   await expect(view).not.toHaveAttribute("tabindex", "0");
 });
 
-async function startLongGame(page: Page, input: boolean) {
+async function startLongGame(page: Page, input: boolean, repetitions = 18) {
   test.skip(!process.env.WORD_GAMES_DIR, "Games navigation needs the Games feature enabled");
   const items = Object.fromEntries(["first", "second"].map(id => [id, {
     id, key: id, word: "boek", skill: "plural", task: "Plural", input,
-    prompt: `${"A long example with extra context. ".repeat(18)} ___`,
+    prompt: `${"A long example with extra context. ".repeat(repetitions)} ___`,
     answers: ["boeken"], options: input ? ["boeken", "boeks", "boekes", "boekers"] : ["boeken", "boeks"], explain: "Explanation. ".repeat(35),
   }]));
   const packs = {plural: [{id: "plural", title: "Books", description: "", items: Object.keys(items)}]};
@@ -256,6 +256,20 @@ test("keyboard play reveals an offscreen choice before submitting it", async ({p
   await expect(page.getByRole("button", {name: "Back to games"})).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.getByTestId("games-session").locator("button:focus")).toHaveCount(1);
+});
+
+test("a tablet keeps a revealed choice visible after landscape reflow", async ({page}) => {
+  await startLongGame(page, false, 50);
+  await page.setViewportSize({width: 834, height: 1194});
+  const choices = page.locator("button[data-choice]:visible");
+  await choices.first().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(choices.last()).toBeFocused();
+  await expect(choices.last()).toBeInViewport({ratio: 1});
+  await page.setViewportSize({width: 1194, height: 834});
+  await expect.poll(() => page.getByTestId("game-card-content").evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan(800);
+  await expect(choices.last()).toBeInViewport({ratio: 1});
+  await expect(choices.last()).toBeFocused();
 });
 
 test("holding Enter through a save failure keeps the attempt for an explicit retry", async ({page}) => {
