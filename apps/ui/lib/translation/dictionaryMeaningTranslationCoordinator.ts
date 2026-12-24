@@ -173,15 +173,17 @@ export async function coordinateDictionaryMeaningTranslation(input: {
   } = input;
 
   let provider: TranslationProviderName;
-  let translator: ITranslator;
+  let generation:
+    | { translator: ITranslator }
+    | { unavailable: DictionaryMeaningTranslationCoordinatorResult };
   const config = loadTranslationConfigFromEnv({ purpose: "dictionary" });
   try {
     const resolved = createTranslator(config);
     provider = resolved.provider;
-    translator = resolved.translator;
+    generation = resolved;
   } catch (err: unknown) {
     const message = normalizeTranslationProviderError(err).message;
-    return coordinatorResult(
+    const unavailable = coordinatorResult(
       {
         error: message,
         ...(debug
@@ -204,6 +206,14 @@ export async function coordinateDictionaryMeaningTranslation(input: {
       },
       { status: 500 },
     );
+    // A read-only installation can serve verified artifacts from its configured
+    // provider. Never fall back to another provider or create a claim here.
+    if (force || config.apiKeys[config.provider] ||
+      (config.fallback && config.apiKeys[config.fallback])) {
+      return unavailable;
+    }
+    provider = config.provider;
+    generation = { unavailable };
   }
 
   const supabaseUrl =
@@ -252,6 +262,9 @@ export async function coordinateDictionaryMeaningTranslation(input: {
       .maybeSingle();
 
   const { data: existing, error: existingError } = await lookup();
+  if ("unavailable" in generation && (existingError || existing?.status !== "ready")) {
+    return generation.unavailable;
+  }
   if (existingError) {
     return coordinatorResult(
       {
@@ -273,13 +286,21 @@ export async function coordinateDictionaryMeaningTranslation(input: {
 
   // Cache readiness is checked against the actual requested source fields,
   // after computing the current source and policy identity below.
+  let identity;
+  try {
+    identity = await dictionaryMeaningTranslationIdentity({ wordEntryId, word, dbLang, provider });
+  } catch (error) {
+    // A missing prompt bundle also prevents verification on a read-only host.
+    if ("unavailable" in generation) return generation.unavailable;
+    throw error;
+  }
   const {
     request: meaningRequest,
     sourceContentRevision,
     providerRevision: selectedProviderRevision,
     policyVersion: currentTranslationPolicyVersion,
     fingerprint,
-  } = await dictionaryMeaningTranslationIdentity({wordEntryId,word,dbLang,provider});
+  } = identity;
   const overlayComplete = dictionaryMeaningTranslationCoverage(
     meaningRequest, sanitizeTranslationOverlay(existing?.overlay),
   ).requestComplete;
@@ -351,6 +372,9 @@ export async function coordinateDictionaryMeaningTranslation(input: {
       }
     );
   }
+
+  if ("unavailable" in generation) return generation.unavailable;
+  const { translator } = generation;
 
   // Ensure row exists; if it doesn't, create pending row (race guard via unique constraint).
   let claimUpdatedAt: string | null = null;

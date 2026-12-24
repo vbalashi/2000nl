@@ -137,6 +137,45 @@ describe("coordinator artifact readiness contract", () => {
     expect(translate).toHaveBeenCalledTimes(2);
     expect(row!.overlay.meanings[0].examples[0]).toBe("голубые глаза");
   });
+  test("without provider keys only a complete, current cache hit can be returned", async () => {
+    const { coordinateDictionaryMeaningTranslation: coordinate } = await import(
+      "@/lib/translation/dictionaryMeaningTranslationCoordinator"
+    );
+    const { loadTranslationConfigFromEnv } = await import("@/lib/translation/translationProvider");
+    const cached = await coordinate(input);
+    expect(cached.outcome).toBe("ready");
+    const readOnly = (force = false) => {
+      vi.mocked(loadTranslationConfigFromEnv).mockReturnValueOnce({ provider: "openai", apiKeys: {} });
+      createTranslator.mockImplementationOnce(() => { throw new Error("No supported translation providers available"); });
+      return coordinate({ ...input, force });
+    };
+    expect(await readOnly()).toMatchObject({ outcome: "ready", cacheStatus: "hit", payload: cached.payload });
+    const ready = structuredClone(row!);
+    expect((await readOnly(true)).outcome).toBe("error");
+    expect(row).toEqual(ready);
+    // The fingerprint cannot be verified without the configured prompt bundle.
+    vi.stubEnv("TRANSLATION_PROMPTS_JSON", "{}");
+    try {
+      expect((await readOnly()).outcome).toBe("error");
+      expect(row).toEqual(ready);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    for (const invalid of [
+      { ...ready, status: "pending" },
+      { ...ready, status: "failed" },
+      { ...ready, source_fingerprint: "stale" },
+      { ...ready, source_content_revision: "stale" },
+      { ...ready, translation_policy_version: "stale" },
+      { ...ready, overlay: { headword: "глаз" } },
+      null,
+    ]) {
+      row = invalid;
+      expect((await readOnly()).outcome).toBe("error");
+      expect(row).toBe(invalid);
+    }
+    expect(translate).toHaveBeenCalledTimes(1);
+  });
   test("complete idiom-only cache reads do not require a fabricated headword", async () => {
     const idiomWord = {
       ...word,
