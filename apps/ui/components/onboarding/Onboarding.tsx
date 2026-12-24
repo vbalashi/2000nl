@@ -1,4 +1,5 @@
 'use client';
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { localizedField, localizedSection } from "@/lib/i18n/catalog";
 
 import {Check} from 'lucide-react';
@@ -34,7 +35,16 @@ function useTour(userId:string,autoStart:boolean,language:OnboardingLanguage,por
  useEffect(()=>{if(!ready||!record)return;try{localStorage.setItem(tourStorageKey(userId),JSON.stringify(record));setSaveError(false);}catch{setSaveError(true);}},[record,ready,userId]);
  const start=useCallback((topic:TourTopic,remaining:TourTopic[]=[],skipLanguages=initialLanguagesChosen)=>{setCompletionError(false);const prev=recordRef.current;const next:TourRecord={version:1,topic,step:topic==='core'&&skipLanguages?2:0,skipLanguageSteps:topic==='core'&&skipLanguages,status:'paused',remaining,coreCompleted:prev?.coreCompleted??!autoStart,completedTopics:prev?.completedTopics??(prev?.status==='complete'?[prev.topic]:[])};requested.current=false;setRecord(next);setPending(next);},[autoStart,initialLanguagesChosen]);
  useEffect(()=>{if(ready&&!record&&autoStart&&!autoStarted.current){autoStarted.current=true;start('core');}},[ready,record,autoStart,start]);
- const suspend=useCallback(()=>{setPending(null);requested.current=false;window.dispatchEvent(new Event(ONBOARDING_PAUSE));setRecord(prev=>prev?{...prev,status:'paused',step:pausePoint(prev)}:prev);},[]);
+ const pauseInPlace=useCallback(()=>{
+  setPending(null);
+  requested.current=false;
+  setRecord(prev=>prev?{...prev,status:'paused',step:pausePoint(prev)}:prev);
+ },[]);
+ // Back pauses only the guide. The explicit Pause action also dismisses panels and opens Settings.
+ useBackLayer(record?.status==='running', () => {
+  if (!completionPending.current) pauseInPlace();
+ }, -1);
+ const suspend=useCallback(()=>{pauseInPlace();window.dispatchEvent(new Event(ONBOARDING_PAUSE));},[pauseInPlace]);
  const pause=useCallback(()=>{suspend();portRef.current.pause();},[suspend]);
  const skipInvitation = () => {
   const current = recordRef.current;

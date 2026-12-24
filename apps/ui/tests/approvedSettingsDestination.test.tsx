@@ -1,7 +1,9 @@
+import { runAfterBackLayers } from "@/components/navigation/useBackLayer";
 import { interfaceLanguages } from "@/lib/i18n/registry";
 import React from "react";
 import { afterEach, beforeAll, afterAll, expect, test, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -222,4 +224,65 @@ test("additional translation is disabled with primary Off and available after pr
  expect(p.onSecondaryTranslationLanguageChange).toHaveBeenLastCalledWith("en");
  fireEvent.click(screen.getByRole("button",{name:"Additional translation language"}));
  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+});
+
+test("leaving Settings removes the interface menu and does not reopen it on return", () => {
+  const p = props();
+  const view = render(<SettingsDestination {...p} />);
+  fireEvent.click(screen.getByLabelText("Interface language"));
+  expect(screen.getByRole("menu")).toBeInTheDocument();
+  view.rerender(<SettingsDestination {...p} open={false} />);
+  expect(document.querySelector('[role="menu"]')).toBeNull();
+  view.rerender(<SettingsDestination {...p} />);
+  expect(screen.getByLabelText("Interface language")).toHaveAttribute("aria-expanded", "false");
+});
+
+test("mobile feedback keeps an unfinished draft across Back and visiting another section, scoped to the account", () => {
+  vi.stubGlobal("matchMedia", (media: string) => ({ matches: media === "(max-width: 700px)" }));
+  const p = { ...props(), userId: "learner" };
+  const view = render(<SettingsDestination {...p} />);
+  const menu = within(screen.getByRole("navigation", { name: "Mobile settings sections" }));
+  const open = (name: string) => fireEvent.click(menu.getByRole("button", { name }));
+  const back = () => fireEvent.click(screen.getByRole("button", { name: "Back to settings" }));
+  open("Feedback");
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Not sent" } });
+  back();
+  open("Account");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  back();
+  open("Feedback");
+  expect(screen.getByRole("textbox")).toHaveValue("Not sent");
+  view.rerender(<SettingsDestination {...p} userId="someone-else" />);
+  expect(screen.getByRole("textbox")).toHaveValue("");
+});
+
+test("two history steps dismiss the language menu, then return to the mobile section list", async () => {
+  vi.stubGlobal("matchMedia", (media: string) => ({ matches: media === "(max-width: 700px)" }));
+  const p = props();
+  // Wait for the previous test's unmounted dialogs to leave browser history.
+  await new Promise<void>(resolve => runAfterBackLayers(resolve));
+  history.pushState({}, "", "/?destination=settings");
+  const back = async () => {
+    await act(async () => {
+      const popped = new Promise(resolve => window.addEventListener("popstate", resolve, { once: true }));
+      history.back();
+      await popped;
+    });
+  };
+  render(<SettingsDestination {...p} />);
+  const menu = within(screen.getByRole("navigation", { name: "Mobile settings sections" }));
+  const languages = menu.getByRole("button", { name: "Languages" });
+  fireEvent.click(languages);
+  await act(async () => {});
+  fireEvent.click(screen.getByLabelText("Interface language"));
+  expect(screen.getByRole("menu")).toBeInTheDocument();
+  await act(async () => {});
+  await back();
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(screen.getByLabelText("Interface language")).toBeInTheDocument();
+  await back();
+  await waitFor(() => expect(languages).toHaveFocus());
+  expect(screen.getByRole("button", { name: "Back to app" })).toBeInTheDocument();
+  expect(p.onExit).not.toHaveBeenCalled();
+  expect(location.search).toBe("?destination=settings");
 });

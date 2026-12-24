@@ -68,7 +68,7 @@ export function TrainingHistoryDestination({
 
   if (!open) return null;
   return <div className={theme.theme} data-colour-mode="app">
-    <PracticePanel title={text.title} language={interfaceLanguage} closeLabel={text.close} onClose={onReturnToTraining}>
+    <PracticePanel backLayer={false} title={text.title} language={interfaceLanguage} closeLabel={text.close} onClose={onReturnToTraining}>
       {visibleLoadState.status === "loading" ?
         <DelayedReadNotice><div className={activityStyle.state}><ReadPlaceholder label={text.loading} multiline/></div></DelayedReadNotice> : null}
       {(visibleLoadState.status === "error" || refreshFailed) ? <div className={`${activityStyle.state} ${stateStyle.error}`} role="alert">

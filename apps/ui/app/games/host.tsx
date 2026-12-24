@@ -140,9 +140,10 @@ function AccountGames({source, onPendingChange, reload, ...props}: Props & {relo
       initialSource={source?.kind === "topic" ? {topic: source} : source?.kind === "scope" ? {scope: true} :
         source?.kind === "collection" ? {collectionId: source.id} : undefined}
     />}
+    {/* A close request must neither resubmit nor discard an unconfirmed answer. */}
     {failedWrite && <DialogSurface className={dialog.dialog} lang={language}
       initialFocusRef={retryButton} onKeyDownCapture={preventRepeatedGameAction}
-      aria-labelledby="game-write-error" aria-describedby="game-write-description" onDismiss={() => void retryWrite()}>
+      aria-labelledby="game-write-error" aria-describedby="game-write-description" onDismiss={() => retryButton.current?.focus()}>
       <h2 className={dialog.title} id="game-write-error">{messages.saveFailed}</h2>
       <p className={dialog.body} id="game-write-description">{messages.offline}</p>
       <div className={dialog.actions}>

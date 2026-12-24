@@ -75,6 +75,9 @@ test("@pilot builder section changes and named save keep the app page alive", as
   await expect(page.getByRole("heading", { name: "Session builder" })).toBeVisible();
   const routeAtBuilder = page.url();
   const navigationStart = lifecycle.length;
+  // Same-document dialog entries also emit framenavigated. Check the original
+  // document identity, so even a reload at the exact same URL fails the test.
+  const builderDocument = await page.evaluateHandle(() => document);
 
   for (const sectionName of ["Source", "Exercises", "Filters", "Session"]) {
     const section = page.getByRole("button", { name: new RegExp(`^${sectionName} `) });
@@ -103,7 +106,11 @@ test("@pilot builder section changes and named save keep the app page alive", as
   expect(setupWrites).toEqual([{ method: "PUT", trainingCount: 1 }]);
   expect(page.url()).toBe(routeAtBuilder);
   expect(page.url()).toMatch(/^https?:\/\//);
-  expect(lifecycle.slice(navigationStart)).toEqual([]);
+  expect(await builderDocument.evaluate(original => original === document)).toBe(true);
+  await builderDocument.dispose();
+  for (const event of lifecycle.slice(navigationStart)) {
+    expect(event).toEqual({ type: "main-frame-navigation", url: routeAtBuilder });
+  }
   expect(lifecycle.some((event) => event.type === "popup" || event.type === "page-closed" || event.type === "page-crashed")).toBe(false);
   expect(pageErrors).toEqual([]);
   expect(failedRequests.filter((request) => request.includes("/api/training/setups") || request.includes("/api/training/availability"))).toEqual([]);

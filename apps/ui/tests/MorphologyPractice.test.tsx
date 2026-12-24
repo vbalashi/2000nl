@@ -1,7 +1,8 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { DialogSurface } from "@/components/practice/ui/DialogSurface";
 import { MorphologyPractice } from "@/components/practice/morphology/MorphologyPractice";
 import type { MorphologyPracticePrompt } from "@/lib/training/morphologyPractice";
 
@@ -24,6 +25,27 @@ const prompts: MorphologyPracticePrompt[] = [
 ];
 
 describe("MorphologyPractice", () => {
+  it("Back closes inline practice before its article and restores focus", async () => {
+    const user = userEvent.setup();
+    const dismiss = vi.fn();
+    function Article() {
+      const [open, setOpen] = React.useState(false);
+      return <DialogSurface onDismiss={dismiss} aria-label="Article">
+        <MorphologyPractice prompts={prompts} interfaceLanguage="en" languageCode="nl" inline={{open, setOpen}} />
+      </DialogSurface>;
+    }
+    render(<Article />);
+    const toggle = screen.getByRole("button", {name: "Practice forms"});
+    await user.click(toggle);
+    await user.type(screen.getByRole("textbox"), "kn");
+    history.back();
+    await waitFor(() => expect(toggle).toHaveFocus());
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(dismiss).not.toHaveBeenCalled();
+    history.back();
+    await waitFor(() => expect(dismiss).toHaveBeenCalledOnce());
+  });
+
   it("checks attempts, reveals an answer on request, and advances entirely in the card", async () => {
     const user = userEvent.setup();
     const onCardShortcut = vi.fn();

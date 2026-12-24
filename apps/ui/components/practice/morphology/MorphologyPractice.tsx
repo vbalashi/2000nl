@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import { X } from "lucide-react";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { formatMessage, getInterfaceCatalog } from "@/lib/i18n/catalog";
 import { interfaceFormattingLocale, type InterfaceLanguage } from "@/lib/i18n/registry";
@@ -33,6 +34,12 @@ function PracticeRun({inline, prompts, interfaceLanguage, languageCode}: Props) 
   const toggleId = useId();
   const copy = getInterfaceCatalog(interfaceLanguage).features.dictionaryMorphology;
 
+  function closePractice() {
+    setOpen(false);
+    document.getElementById(toggleId)?.focus();
+  }
+  useBackLayer(open, closePractice, 2);
+
   const toggle = {
     id: toggleId,
     "aria-expanded": open,
@@ -45,8 +52,7 @@ function PracticeRun({inline, prompts, interfaceLanguage, languageCode}: Props) 
       if (event.key === "Escape") {
         if (!open) return;
         event.preventDefault();
-        setOpen(false);
-        document.getElementById(toggleId)?.focus();
+        closePractice();
       }
       // Typing or activating a control here must not trigger training shortcuts.
       event.stopPropagation();

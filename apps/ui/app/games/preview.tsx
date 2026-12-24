@@ -2,6 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Folder, LibraryBig, List } from "lucide-react";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { WordGamesContext, type GameSection } from "@/components/navigation/WordGamesContext";
 import { WaitingStars } from "@/components/words/WaitingStars";
 import { LearningSource } from "./LearningSource";
@@ -120,8 +121,7 @@ export function GamesPreview({
     if (from === browse) return;
     previous.current = browse;
     if (round) {
-      // Browser Back from a pack also leaves the running round. The shell
-      // already guards drafts and unacknowledged writes.
+      // A jump across several history entries can also leave the whole section.
       setRound(null);
       onPlayingChange?.(false);
     }
@@ -141,6 +141,15 @@ export function GamesPreview({
   }, [round, browse]);
 
   const scoped = panel?.kind === "material" && !!panel.scope;
+  function showMaterial() {
+    if (panel?.kind === "material") setPanel({ ...panel, choosing: false, direction: "back" });
+  }
+  // These steps reuse the same panel, so its native dismiss only covers the root.
+  useBackLayer(!initialSource && panel?.kind === "material", () => {
+    saveMaterialDraft();
+    setPanel({ kind: "sources" });
+  }, 1);
+  useBackLayer(panel?.kind === "material" && panel.choosing && !scoped, showMaterial, 2);
   useEffect(() => {
     if (scoped || panel?.kind !== "material" || !onRequestLibrary || material.source === "gameMaterial") return;
     onRequestLibrary(material.source === "words"
@@ -240,7 +249,10 @@ export function GamesPreview({
   }
   function closePanel() {
     if (initialSource && onClose) return onClose();
+    saveMaterialDraft();
     setPanel(null);
+  }
+  function saveMaterialDraft() {
     if (panel?.kind === "material") {
       drafts.current[material.source] = { choosing: panel.choosing, selected: preferred, position: pickerPosition.current };
     }
@@ -354,6 +366,7 @@ export function GamesPreview({
         <div ref={scroll} className={s.scroll}>
           <GameSession
             key={number.current}
+            localRound={!initialSource}
             text={t}
             round={round}
             language={language}
@@ -435,7 +448,7 @@ export function GamesPreview({
                   conflict={conflict}
                   onChange={setPreferred}
                   onLibraryChanged={onLibraryChanged}
-                  onBack={scoped ? closePanel : () => setPanel({ ...panel, choosing: false, direction: "back" })}
+                  onBack={scoped ? closePanel : showMaterial}
                   onStart={startMaterial}
                 />
               ) : (

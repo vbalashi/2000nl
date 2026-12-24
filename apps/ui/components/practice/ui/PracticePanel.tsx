@@ -9,7 +9,7 @@ import {IconAction} from "./IconAction";
 import s from "./practicePanel.module.css";
 
 /** Shared secondary destination. Native modality preserves focus and blocks grading behind it. */
-export function PracticePanel({title,onClose,children,headless=false,onEntered,language,closeLabel}:{onEntered?:()=>void;language?:string;closeLabel?:string;title:string;headless?:boolean;onClose:()=>void;children:ReactNode|((dismiss:()=>void)=>ReactNode)}){
+export function PracticePanel({backLayer,title,onClose,children,headless=false,onEntered,language,closeLabel}:{backLayer?:boolean;onEntered?:()=>void;language?:string;closeLabel?:string;title:string;headless?:boolean;onClose:()=>void;children:ReactNode|((dismiss:()=>void)=>ReactNode)}){
  const detectedLanguage=useInterfaceLanguage();
  const panelLanguage=matchInterfaceLanguage(language)??detectedLanguage;
  const id=useId();
@@ -26,7 +26,7 @@ export function PracticePanel({title,onClose,children,headless=false,onEntered,l
   if(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches){onClose();return;}
   setClosing(true);timer.current=setTimeout(onClose,340);
  };
- return <DialogSurface className={s.panel} lang={language} onAnimationEnd={event=>{if(event.target===event.currentTarget&&!event.nativeEvent.pseudoElement)completeEntry();}} data-closing={closing||undefined} aria-labelledby={headless?undefined:id} aria-label={headless?title:undefined} onDismiss={dismiss}>
+ return <DialogSurface backLayer={backLayer} className={s.panel} lang={language} onAnimationEnd={event=>{if(event.target===event.currentTarget&&!event.nativeEvent.pseudoElement)completeEntry();}} data-closing={closing||undefined} aria-labelledby={headless?undefined:id} aria-label={headless?title:undefined} onDismiss={dismiss}>
   {!headless&&<header className={s.heading}><h2 id={id}>{title}</h2><IconAction label={closeLabel??formatUiMessage(getUiMessages(panelLanguage).common.closePanel,{title})} className={s.close} onClick={dismiss}><X size={19}/></IconAction></header>}
   <div className={s.body}>{typeof children==="function"?children(dismiss):children}</div>
  </DialogSurface>;

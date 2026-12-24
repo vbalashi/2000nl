@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import {ActionButton} from '@/components/practice/ui/ActionButton';
 import React from "react";
@@ -43,6 +44,7 @@ export function WordsBulkDialog({userId,language,lists,selection,onClose,onDone,
  const [error,setError]=React.useState<string|null>(null);
  const action=React.useRef(false);
  const generation=React.useRef(0);
+ useBackLayer(creating,()=>{if(!action.current)setCreating(false);},2);
  const titleId=React.useId();
  React.useEffect(()=>()=>{generation.current++;},[userId]);
  React.useEffect(()=>{

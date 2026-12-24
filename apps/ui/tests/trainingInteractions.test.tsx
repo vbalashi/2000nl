@@ -74,9 +74,12 @@ test('turning the gesture off hides syllables, re-enabling restores the remember
  await waitFor(()=>expect(repository.save).toHaveBeenCalledTimes(2));
 });
 function Swipe({onToggle,enabled=true}:{onToggle:()=>void;enabled?:boolean}){const root=React.useRef<HTMLDivElement>(null);useTranslationSwipe({root,enabled,onToggle});return <div ref={root}><article data-testid="training-sense-card-shell"><div data-testid="lower">Lower card</div><div data-testid="scroll" style={{overflowY:'auto'}}>Long answer</div><button>Translation</button></article></div>;}
-function stroke(node:HTMLElement,dx=0,dy=60){fireEvent.touchStart(node,{touches:[{clientX:100,clientY:200}]});fireEvent.touchMove(node,{touches:[{clientX:100+dx,clientY:200+dy}]});fireEvent.touchEnd(node,{touches:[],changedTouches:[{clientX:100+dx,clientY:200+dy}]});}
+function stroke(node:HTMLElement,dx=0,dy=60,x=100){fireEvent.touchStart(node,{touches:[{clientX:x,clientY:200}]});fireEvent.touchMove(node,{touches:[{clientX:x+dx,clientY:200+dy}]});fireEvent.touchEnd(node,{touches:[],changedTouches:[{clientX:x+dx,clientY:200+dy}]});}
 test('downward strokes work in the lower non-scrolling card, ignore scroll, sideways and interactive controls',()=>{
  const onToggle=vi.fn();render(<TrainingInteractionPreferencesProvider userId="test" initial={{...defaultTrainingInteractions,translationSwipe:true}}><Swipe onToggle={onToggle}/></TrainingInteractionPreferencesProvider>);
+ stroke(screen.getByTestId('lower'),0,60,8);
+ stroke(screen.getByTestId('lower'),0,60,window.innerWidth-8);
+ expect(onToggle).not.toHaveBeenCalled();
  stroke(screen.getByTestId('lower'));expect(onToggle).toHaveBeenCalledOnce();
  const scroll=screen.getByTestId('scroll');Object.defineProperties(scroll,{scrollHeight:{value:800},clientHeight:{value:300}});
  stroke(scroll);stroke(screen.getByTestId('lower'),80,20);stroke(screen.getByTestId('lower'),0,200);stroke(screen.getByRole('button',{name:'Translation'}));

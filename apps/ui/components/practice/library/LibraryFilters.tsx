@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import {ActionButton} from '@/components/practice/ui/ActionButton';
 
 import React, { useEffect, useId, useRef, useState } from "react";
@@ -53,6 +54,7 @@ export function LibraryFilters({ value, languageOptions, sourceOptions, locale, 
     setQuery("");
     searchButton.current?.focus({ preventScroll: true });
   };
+  useBackLayer(searchOpen && !presentation?.organizerOpen, closeSourceSearch, 2);
   const openSourceSearch = () => {
     // Keep focus in the tap event so mobile browsers can show the keyboard.
     flushSync(() => setSearchOpen(true));

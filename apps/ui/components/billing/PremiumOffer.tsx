@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
@@ -38,6 +39,7 @@ export function PremiumOffer({ language, checkoutClient, checkoutMode, previewCo
   const dismiss = () => {
     if (inApp && !dismissLock.current) entry.onDismiss();
   };
+  useBackLayer(inApp, dismiss);
   const canClose = entry.entry === "settings" || entry.entry === "assistant" || entry.entry === "dictation" || entry.entry === "personalMeanings" || entry.entry === "training";
 
   useEffect(() => {

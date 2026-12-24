@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 
 import React, { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { CircleCheck, ChevronDown, File, Image as ImageIcon, Info, Paperclip, X } from "lucide-react";
@@ -69,6 +70,10 @@ export function SupportFeedback({ language, userId, email, origin, visible, draf
   const composing = tab === "compose";
   const historyTab = useRef<HTMLButtonElement>(null);
   const composeTab = useRef<HTMLButtonElement>(null);
+  useBackLayer(visible && !composing, () => {
+    setTab("compose");
+    composeTab.current?.focus();
+  });
   const speech = getInterfaceCatalog(language).features.dictation;
   const [pickerAnchor, setPickerAnchor] = useState<HTMLButtonElement | null>(null);
   const filesInput = useRef<HTMLInputElement>(null);
@@ -109,6 +114,7 @@ export function SupportFeedback({ language, userId, email, origin, visible, draf
   const mic = useAzureDictation(text => setDescription(value => [value, text].filter(Boolean).join(" ").slice(0, descriptionLimit)), () => setDictationExhausted(true), userId);
   const cancelDictation = mic.cancel;
   useEffect(() => {
+    if (!visible) setTab("compose");
     if (!visible || !composing) {
       cancelDictation();
       setPickerAnchor(null);

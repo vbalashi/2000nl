@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 
 import React, { lazy, Suspense, useId, useRef, useState } from "react";
 import { Check, ChevronDown, ArrowLeft, X } from "lucide-react";
@@ -50,6 +51,16 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onInterf
   const offered = options.some(item => item.code === selectedLearning);
   const headings = [tour.interfaceTitle, copy.singleTitle, tour.translationTitle, copy.offerTitle];
   const descriptions = [tour.interfaceBody, copy.settingsHint, tour.secondaryMention, copy.offerBody];
+  const goBack = () => {
+    if (submitting.current || interfacePending) return;
+    if (anchor) setAnchor(undefined);
+    else if (picker) setPicker(undefined);
+    else if (step > 0) setStep(step - 1);
+    else onCancel?.();
+  };
+  const canGoBack = step > 0 || Boolean(onCancel);
+  useBackLayer(canGoBack, goBack);
+
   const submit = async (startTour: boolean) => {
     if (submitting.current || !selectedLearning || !translation) return;
     submitting.current = true; setPendingTour(startTour); setFailed(false);
@@ -57,10 +68,11 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onInterf
     catch { setFailed(true); }
     finally { submitting.current = false; setPendingTour(null); }
   };
-  return <DialogSurface className={`${theme.theme} ${styles.dialog}`} data-colour-mode="app" lang={language}
+  return <DialogSurface backLayer={false} closedby={canGoBack ? "closerequest" : "none"} onCancel={goBack}
+    className={`${theme.theme} ${styles.dialog}`} data-colour-mode="app" lang={language}
     aria-labelledby={title} aria-describedby={description} data-training-hotkeys-suspended="true" onDismiss={() => {}}>
     <div className={`${styles.content} ${styles.wizardContent}`}>
-      <div className={styles.topBack}>{step > 0 && <button type="button" className={styles.backButton} disabled={saving || interfacePending} onClick={() => setStep(step - 1)}><ArrowLeft size={18}/>{buttons.back}</button>}{onCancel && <button type="button" className={styles.cancelButton} disabled={saving || interfacePending} aria-label={getInterfaceCatalog(language).common.close} onClick={onCancel}><X size={18}/></button>}</div>
+      <div className={styles.topBack}>{step > 0 && <button type="button" className={styles.backButton} disabled={saving || interfacePending} onClick={goBack}><ArrowLeft size={18}/>{buttons.back}</button>}{onCancel && <button type="button" className={styles.cancelButton} disabled={saving || interfacePending} aria-label={getInterfaceCatalog(language).common.close} onClick={onCancel}><X size={18}/></button>}</div>
       <header className={`${styles.header} ${styles.wizardHeader}`}><h2 id={title}>{headings[step]}</h2><p id={description}>{descriptions[step]}</p></header>
       {step === 0 && <>
         <button type="button" className={styles.startMenu} disabled={saving || languageSaving || interfacePending} aria-haspopup="menu"

@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
 import { defaultSessionLength } from "@/lib/preferences/sessionLength";
@@ -627,6 +628,38 @@ export function AccountTrainingTodaySetup({
     setScreen("setup");
   }, [materialIntent, onMaterialIntentConsumed, userId, material.status, trainingLanguageOptions, trainingLanguageCode, trainingLanguageLoading, pendingLanguage, onTrainingLanguageChange, initialDraft, t.materialUnavailable,hasOwnedSession,screen,ownedSession?.draft,selectedTraining?.draft,draft,defaultSessionSize,replaceDraft]);
 
+  // New recipes have no stored version. Capture the values at entry, before
+  // account defaults or the editor language can change underneath the draft.
+  const openedRecipe = useRef<SavedTraining | null>(null);
+  const [discardEditor, setDiscardEditor] = useState(false);
+  useLayoutEffect(() => {
+    if (screen !== "setup" || editorOwner.current !== userId) {
+      openedRecipe.current = null;
+      setDiscardEditor(false);
+    } else if (!openedRecipe.current) {
+      openedRecipe.current = {
+        id: editingPresetId ?? "", name: trainingName ?? "",
+        languageCode: trainingLanguageCode ?? "nl", draft,
+      };
+    }
+  }, [screen, userId, editingPresetId, trainingName, trainingLanguageCode, draft]);
+  const closeEditor = () => {
+    if (account.pending || startPending) return;
+    setQueuedLanguageStart(null);
+    setEditorLanguage(null);
+    setPendingLanguage(null);
+    setScreen("today");
+  };
+  const requestCloseEditor = () => {
+    if (account.pending || startPending) return;
+    const changed = editingTraining ? unsavedChanges : hasUnsavedTrainingChanges(openedRecipe.current ?? undefined, {
+      name: trainingName ?? "", languageCode: pendingLanguage ?? trainingLanguageCode ?? "nl", draft,
+    });
+    if (changed) setDiscardEditor(true);
+    else closeEditor();
+  };
+  useBackLayer(screen === "setup", requestCloseEditor, -2);
+
   const recoveryOptions = onTrainingLanguageChange && accountMaterial?.status === "ready" ? {
     languages: trainingLanguageOptions.filter(option => option.value !== trainingLanguageCode &&
       accountMaterial.catalog.some(item => item.code === option.value && item.hasTrainingEligibleLists)),
@@ -782,7 +815,8 @@ export function AccountTrainingTodaySetup({
         setEditorLanguage({ owner: userId, code: language });
       } else onTrainingLanguageChange?.(language);
     }}
-    onDraftChange={setDraft} onSelectFamily={selectFamily} onToggleMode={toggleMode} onMixChange={changeMix} onBack={()=>{setQueuedLanguageStart(null);setEditorLanguage(null);setPendingLanguage(null);setScreen("today");}}
+    onDraftChange={setDraft} onSelectFamily={selectFamily} onToggleMode={toggleMode} onMixChange={changeMix} onBack={requestCloseEditor}
+    confirmDiscard={discardEditor ? {keep: () => setDiscardEditor(false), discard: closeEditor} : undefined}
     hasUnsavedChanges={unsavedChanges}
     editing={Boolean(editingPresetId)} onSave={savePreset} onSaveAs={savePreset}
     onDelete={editingTraining?async()=>{const removed=await accountAction(()=>account.remove(editingTraining.id));if(removed){setEditingPresetId(null);setEditorLanguage(null);setScreen("today");}return removed;}:undefined}

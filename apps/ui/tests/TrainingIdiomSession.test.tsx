@@ -1,3 +1,4 @@
+import { checkExerciseBack, goBackFrom } from "./support/trainingBack";
 import {fetchExerciseChoice,saveExerciseChoice} from "@/lib/platform/exerciseChoiceClient";
 vi.mock("@/lib/platform/exerciseChoiceClient",()=>({fetchExerciseChoice:vi.fn(),saveExerciseChoice:vi.fn()}));
 import {TrainingInteractionPreferencesProvider, defaultTrainingInteractions} from "@/components/practice/ui/TrainingInteractionPreferences";
@@ -150,6 +151,36 @@ beforeEach(() => {
   vi.mocked(requestPlatformV2Translation).mockReset().mockResolvedValue("pending");
   rememberExclusionUndo(null);
   vi.mocked(readIdiomTrainingStats).mockResolvedValue({contractVersion: "training-idiom-stats-v1", newCardsToday: 2, reviewCardsDone: 3, reviewCardsDue: 4, totalCardsStarted: 12, totalCardsInScope: 30});
+});
+
+test.each(["direct", "reverse"] as const)("browser Back in an active %s idiom cancels drafts on both sides before exiting", async direction => {
+  const current = {...candidate, direction, targetKey: `idiom:target-1:${direction}`};
+  vi.mocked(fetchExerciseChoice).mockResolvedValue({
+    targetId: current.targetId, entryId: current.entryId, family: "idiom", direction, marks: {}, revision: "revision",
+  });
+  vi.mocked(fetchNextPlatformV2IdiomTrainingSessionExercise).mockResolvedValueOnce(current);
+  const exit = vi.fn();
+  vi.mocked(loadIdiomExerciseContent).mockResolvedValue({state: "ready", content} as never);
+  render(<TrainingIdiomSession userId="user-1" session={{...session,direction}} contentLanguageCode="nl"
+    translationTargetLanguageCode={null} interfaceLanguage="en" onExit={exit} />);
+  await checkExerciseBack(exit);
+  expect(saveExerciseChoice).not.toHaveBeenCalled();
+  expect(performPlatformV2IdiomExerciseAction).not.toHaveBeenCalled();
+});
+
+test("browser Back from a completed idiom session exits without restarting", async () => {
+  vi.mocked(fetchNextPlatformV2IdiomTrainingSessionExercise).mockResolvedValueOnce({
+    status: "completed", sessionId: session.sessionId, completedActions: 1, requestedTotal: 1,
+  });
+  const exit = vi.fn(), restart = vi.fn(), edit = vi.fn();
+  render(<TrainingIdiomSession userId="user-1" session={session} contentLanguageCode="nl"
+    translationTargetLanguageCode={null} interfaceLanguage="en" onExit={exit} onRestart={restart} onEdit={edit} />);
+  await screen.findByText("Session complete");
+  await goBackFrom(1);
+  expect(exit).toHaveBeenCalledOnce();
+  expect(restart).not.toHaveBeenCalled();
+  expect(edit).not.toHaveBeenCalled();
+  expect(performPlatformV2IdiomExerciseAction).not.toHaveBeenCalled();
 });
 
 test("direct idiom reveals complete content and records the self-assessment", async () => {

@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer, useBackLayerVisible } from "@/components/navigation/useBackLayer";
 import {ONBOARDING_PAUSE} from "@/lib/onboarding/signals";
 
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
@@ -17,8 +18,7 @@ export type ActionMenuItem = {
   onSelect: () => void;
 };
 
-/** Anchored native popover stays above dialogs and inherits their theme. */
-export function ActionMenu({ anchor, title, language, items, onClose, notice, followAnchor = false }: {
+type ActionMenuProps = {
   anchor: HTMLButtonElement;
   title: string;
   notice?: string;
@@ -27,7 +27,21 @@ export function ActionMenu({ anchor, title, language, items, onClose, notice, fo
   language: string;
   items: ActionMenuItem[];
   onClose: () => void;
-}) {
+};
+
+export function ActionMenu(props: ActionMenuProps) {
+  const visible = useBackLayerVisible();
+  const {onClose} = props;
+  // A portal can outlive its tab. Release it and forget its anchor on hide.
+  useLayoutEffect(() => {
+    if (!visible) onClose();
+  }, [visible, onClose]);
+  return visible ? <VisibleActionMenu {...props}/> : null;
+}
+
+/** Anchored native popover stays above dialogs and inherits their theme. */
+function VisibleActionMenu({ anchor, title, language, items, onClose, notice, followAnchor = false }: ActionMenuProps) {
+  useBackLayer(true, onClose, 3);
   const descriptionId = useId();
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{top: number; left: number} | null>(null);

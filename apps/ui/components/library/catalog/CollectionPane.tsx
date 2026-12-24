@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import Image from "next/image";
@@ -134,6 +135,7 @@ export function CollectionPane({
     const button = previousFocus.current;
     requestAnimationFrame(() => button?.focus({preventScroll:true}));
   }, []);
+  useBackLayer(Boolean(selection && !mobile), closeWord);
   useEffect(() => {
     if (selected && !mobile) desktop.current?.focus({preventScroll:true});
   }, [selected, mobile]);

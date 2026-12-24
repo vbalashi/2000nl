@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import {ActionButton} from '@/components/practice/ui/ActionButton';
 import { CollectionGamesEntry } from "@/components/training/wordlist/LibraryGamesEntry";
 import {normalizeSourceUrl} from "@/lib/collections/details/sourceUrl";
@@ -29,7 +30,14 @@ export function CollectionDetailsPanel({details,publisher,labelNames,locale,isSh
  const raw=(key:Field)=>key==='name'?details.name:key==='description'?details.description:details.source?.[key];
  const canEdit=(key:Field)=>Boolean(onSave&&details.revision!==null&&(key==='name'||key==='description'?details.capabilities.canEditDetails:details.capabilities.canEditSource));
  const start=(key:Field)=>{if(!canEdit(key)||draft)return;setUrlIssue(false);const value=raw(key)??'';setDraft({key,value,original:value,revision:details.revision!});};
- const cancel=()=>{setUrlIssue(false);setDraft(null);};
+ const [confirmDiscard, setConfirmDiscard] = useState(false);
+ const prompt = localizedSection("personalNote")[locale];
+ const cancel=()=>{setConfirmDiscard(false);setUrlIssue(false);setDraft(null);};
+ useBackLayer(Boolean(draft), () => {
+   if (saving || saveLock.current || !draft) return;
+   if (draft.value !== draft.original) setConfirmDiscard(true);
+   else cancel();
+ });
  const commit=async(candidate:Draft|null=draft)=>{if(!candidate||!onSave||saving||saveLock.current)return false;if(candidate.value===candidate.original){cancel();return true;}
   const normalized=candidate.key==='url'?normalizeSourceUrl(candidate.value):null;
   if(normalized&&!normalized.ok){setUrlIssue(true);return false;}
@@ -45,7 +53,8 @@ export function CollectionDetailsPanel({details,publisher,labelNames,locale,isSh
   const choose=(value:string)=>{const next={...draft,value};setDraft(next);void commit(next);};
   const choices=key==='materialKind'?(["video","article","text","book","other"] as const).map(id=>({id,label:copy[id]})):key==='originKind'?(["youtube","web","local_file","manual","other"] as const).map(id=>({id,label:id==='local_file'?copy.localFile:copy[id]})):null;
   return <form className={`${s.detailsForm} ${s.inlineFieldForm}`} aria-label={label(key)} data-empty={draft.value===''} aria-busy={saving} onSubmit={submit} onBlur={event=>{
-   if(event.target instanceof Element&&event.target.closest('dialog')!==event.currentTarget.closest('dialog'))return;
+   // Opening the discard prompt moves focus out of the editor. This is not a save.
+   if(confirmDiscard || (event.target instanceof Element&&event.target.closest('dialog')!==event.currentTarget.closest('dialog')))return;
    const target=event.relatedTarget;
    // WebKit can move focus to the containing dialog before a tapped option receives its click.
    if((choices||key==='publishedOn')&&(!target||target===event.currentTarget.closest('dialog')))return;
@@ -66,6 +75,12 @@ export function CollectionDetailsPanel({details,publisher,labelNames,locale,isSh
  };
  const access=publisher?t.collections:isReceived?t.received:isShared?t.sharedByYou:t.private;
  return <section className={`${s.editor} ${s.collectionDetails}`}>
+  {confirmDiscard && <DialogSurface className={overlays.dialog} aria-label={prompt.discard} onDismiss={() => setConfirmDiscard(false)}>
+   <div className={s.editor}><h2>{prompt.discard}</h2>
+    <footer><ActionButton type="button" onClick={() => setConfirmDiscard(false)}>{prompt.keep}</ActionButton>
+     <ActionButton type="button" onClick={cancel}>{prompt.discardYes}</ActionButton></footer>
+   </div>
+  </DialogSurface>}
   <div className={s.detailHeading}><header><div className={s.detailTitle}><CollectionAccessIcon shared={isShared} received={isReceived} label={access}/>{draft?.key==='name'?editor('name'):<><h2>{details.name}</h2>{edit('name')}</>}</div><IconAction label={t.close} onClick={onClose}><X size={20}/></IconAction></header>
    <div className={s.detailSummary}>{publisher && <span>{formatMessage(t.byPublisher,{publisher})}</span>}{publisher && details.itemCount !== null && <span aria-hidden="true">·</span>}{details.itemCount!==null&&<span>{formatUiCount(locale,details.itemCount,t,"meaning")}</span>}{!publisher&&!details.capabilities.canEditDetails&&<>{details.itemCount!==null&&<span aria-hidden="true">·</span>}<span className={s.readOnlyBadge}><LockKeyhole size={13} aria-hidden="true"/>{copy.readOnlyLabel}<SettingsHelp label={copy.readOnlyLabel} text={copy.readOnly}/></span></>}</div>
   </div>

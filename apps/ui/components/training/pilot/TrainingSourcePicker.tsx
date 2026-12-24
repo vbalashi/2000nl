@@ -1,4 +1,5 @@
 
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { useCollectionPreviews } from "@/lib/collectionPreview";
 import { getUiMessages } from "@/lib/uiMessages";
@@ -97,6 +98,7 @@ export function TrainingSourcePicker({
     setQuery("");
     searchRef.current?.focus();
   };
+  useBackLayer(expanded && search, closeSearch);
   const showCollections=!showEditorial&&kind!=='dictionary'&&kind!=='label';
   const remote=useTrainingSourcePage(query,kind==='shared'?'received':kind==='collection'?'owned':'all',showCollections,languageCode);
   const {userId}=remote.scope??{userId:""};

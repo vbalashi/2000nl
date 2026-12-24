@@ -1,3 +1,4 @@
+import {goBackFrom} from "./support/trainingBack";
 import React from "react";
 import { TrainingInteractionPreferencesProvider, defaultTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -89,6 +90,56 @@ function openWordParts(){
  const section=screen.queryByRole("button",{name:/^Part of speech/});
  if(section?.getAttribute("aria-expanded")==="false")fireEvent.click(section);
 }
+
+test("Back dismisses the save prompt, then the editor, without starting or saving", async () => {
+  const onStart = vi.fn();
+  render(<TrainingTodaySetup {...baseProps} userId="back-editor" trainingLanguageCode="nl" onStart={onStart} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
+  const save = await screen.findByRole("button", { name: "Save training" });
+  await waitFor(() => expect(save).toBeEnabled());
+  fireEvent.click(save);
+  await waitFor(() => expect(history.state?.__backLayer).toBe(2));
+  expect(screen.getByRole("dialog")).toBeVisible();
+  history.back();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(save).toBeVisible();
+  history.back();
+  await screen.findByRole("button", { name: "Create training" });
+  expect(accounts.has("back-editor")).toBe(false);
+  expect(onStart).not.toHaveBeenCalled();
+});
+
+test("Back keeps the edited name of a saved training until explicit discard", async () => {
+  const owner = "protected-rename";
+  seedAccount(owner, [{id: "saved", name: "Original", draft: initialDraft}]);
+  render(<TrainingTodaySetup {...baseProps} userId={owner} trainingLanguageCode="nl" />);
+  fireEvent.click((await screen.findAllByRole("button", {name: "Edit Original"}))[0]);
+  fireEvent.click(await screen.findByRole("button", {name: "Training name"}));
+  fireEvent.change(screen.getByRole("textbox", {name: "Training name"}), {target: {value: "New name"}});
+  await goBackFrom(2);
+  await goBackFrom(1);
+  fireEvent.click(screen.getByRole("button", {name: "Keep editing"}));
+  expect(screen.getByRole("heading", {name: "New name"})).toBeVisible();
+  await goBackFrom(1);
+  fireEvent.click(screen.getByRole("button", {name: "Discard"}));
+  await screen.findByRole("button", {name: "Create training"});
+  expect(accounts.get(owner)?.document.trainings[0].name).toBe("Original");
+});
+
+test("Back keeps a new training name in the save dialog", async () => {
+  render(<TrainingTodaySetup {...baseProps} userId="new-name" trainingLanguageCode="nl" />);
+  fireEvent.click(await screen.findByRole("button", {name: "Create training"}));
+  const save = await screen.findByRole("button", {name: "Save training"});
+  await waitFor(() => expect(save).toBeEnabled());
+  fireEvent.click(save);
+  const input = screen.getByRole("textbox", {name: "Training name"});
+  fireEvent.change(input, {target: {value: "My words"}});
+  await goBackFrom(2);
+  expect(screen.getByRole("dialog", {name: "Discard unsaved changes?"})).toBeVisible();
+  await goBackFrom(3);
+  expect(input).toHaveValue("My words");
+  expect(accounts.has("new-name")).toBe(false);
+});
 
 test("the approved builder filters Dutch word families and passes them to Start", async () => {
   const onStart = vi.fn();
@@ -194,13 +245,18 @@ test("overview availability pauses for an in-flight Start and resumes on settle"
   expect(availabilityRequests).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: true }));
 });
 
-test("Back discards builder edits before another training is created", async () => {
+test("Back protects a new recipe until the learner explicitly discards the edits", async () => {
   render(<TrainingTodaySetup {...baseProps} userId="back-discards" trainingLanguageCode="nl" hasOwnedSession={false} />);
   fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
   fireEvent.click(screen.getByRole("button", { name: /^Filters / }));
   openWordParts();
   fireEvent.click(screen.getByRole("button", { name: "Verbs" }));
+  await goBackFrom(1);
+  expect(screen.getByRole("dialog", {name: "Discard unsaved changes?"})).toBeVisible();
+  await goBackFrom(2);
+  expect(screen.getByRole("button", { name: "Verbs" })).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(screen.getByRole("button", { name: "Back to Training" }));
+  fireEvent.click(screen.getByRole("button", { name: "Discard" }));
   fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
   fireEvent.click(screen.getByRole("button", { name: /^Filters / }));
   openWordParts();
@@ -854,6 +910,7 @@ test("word directions do not leak from an abandoned draft into a saved Translati
   choose(/^Direct /);
   choose("Translation");
   choose("Back to Training");
+  choose("Discard");
   fireEvent.click((await screen.findAllByRole("button", { name: "Edit Context session" }))[0]);
   fireEvent.click(await screen.findByRole("button", { name: /^Exercises / }));
   choose("Words");

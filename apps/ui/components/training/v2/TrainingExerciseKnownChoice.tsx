@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { PendingLabel, ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import React from 'react';
@@ -22,6 +23,10 @@ export function TrainingExerciseKnownChoice(p:Props){
  const next=React.useRef<HTMLButtonElement>(null);
  React.useEffect(()=>{mounted.current=true;void fetchExerciseChoice(p.targetId).then(value=>{if(!mounted.current)return;if(value.entryId!==p.entryId||value.family!==p.family||value.direction!==p.direction)throw new Error('mismatch');setSnapshot(value);setKnown([...new Set([...Object.keys(value.marks) as ExerciseDirection[],p.direction])]);next.current?.focus({preventScroll:true});}).catch(()=>{if(mounted.current)setError('loadFailed');});return()=>{mounted.current=false;};},[p.targetId,p.entryId,p.family,p.direction]);
  const submit=async()=>{if(running.current||done||!snapshot||p.disabled||error==='conflict')return;running.current=true;setBusy(true);setError(null);p.onStarting();frozen.current??={targetId:p.targetId,trainingSessionId:p.sessionId,knownDirections:known,revision:snapshot.revision,clientEventId:crypto.randomUUID()};try{if(!accepted.current){await saveExerciseChoice(frozen.current,p.entryId);accepted.current=true;}if(mounted.current){await p.onAccepted();if(mounted.current)setDone(true);}}catch(e){if(mounted.current){if(e instanceof Error&&e.message==='training_session_superseded')p.onSuperseded();else setError(e instanceof Error&&e.message==='training_known_choice_conflict'?'conflict':'failed');}}finally{running.current=false;if(mounted.current)setBusy(false);}};
+ const backDisabled = busy || p.disabled || (Boolean(frozen.current) && error !== 'conflict') || accepted.current;
+ useBackLayer(true, () => {
+   if (!backDisabled && !running.current) p.onBack();
+ });
  const directions:ExerciseDirection[]=p.family==='idiom'?['direct','reverse']:['recall'];
  return <section className={trainingStageClassName()} data-side={p.originSide} aria-label={t.choiceLabel}>
   <TrainingCardShell answerVisible={p.originSide==='answer'} contentLabel={platformV2Message(p.language,'senseCard.training.content')} scrollMoreLabel={platformV2Message(p.language,'senseCard.scroll.more')}><div className={s.body}><div className={s.content}>
@@ -38,6 +43,6 @@ export function TrainingExerciseKnownChoice(p:Props){
    })}</div>:null}
    {error?<p role="alert" className={s.error}>{t[error]}</p>:null}</div>
    </div></TrainingCardShell>
-  <footer data-testid="training-sense-card-dock" className={s.dock}><div className={s.dockPrimary} style={{height:76}}><button ref={next} type="button" className={`${approved.primary} ${s.next}`} disabled={!snapshot||busy||done||p.disabled||error==='conflict'} onClick={()=>void submit()}><PendingLabel pending={busy}>{t.next}</PendingLabel></button></div><button type="button" className={`${s.link} ${s.back}`} disabled={busy||p.disabled||(Boolean(frozen.current)&&error!=='conflict')||accepted.current} onClick={p.onBack}>{t.back}</button></footer>
+  <footer data-testid="training-sense-card-dock" className={s.dock}><div className={s.dockPrimary} style={{height:76}}><button ref={next} type="button" className={`${approved.primary} ${s.next}`} disabled={!snapshot||busy||done||p.disabled||error==='conflict'} onClick={()=>void submit()}><PendingLabel pending={busy}>{t.next}</PendingLabel></button></div><button type="button" className={`${s.link} ${s.back}`} disabled={backDisabled} onClick={p.onBack}>{t.back}</button></footer>
  </section>;
 }

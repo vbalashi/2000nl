@@ -59,7 +59,7 @@ export function ApprovedSettingsDestination(props: SettingsDestinationProps) {
   React.useEffect(() => { if (props.secondaryTranslationLanguage && props.secondaryTranslationLanguage !== "off") setRememberedSecondary(props.secondaryTranslationLanguage); }, [props.secondaryTranslationLanguage]);
   const secondaryOff = !props.translationLanguage || props.translationLanguage === "off" || !props.secondaryTranslationLanguage || props.secondaryTranslationLanguage === "off";
   React.useEffect(() => {
-    if (!props.open) { setPickerOpen(false); setSecondaryPickerOpen(false); }
+    if (!props.open) { setInterfaceAnchor(null); setPickerOpen(false); setSecondaryPickerOpen(false); }
   }, [props.open]);
   const [rememberedTranslation,setRememberedTranslation]=React.useState<string | null>(props.translationLanguage && props.translationLanguage!=="off" ? props.translationLanguage : null);
   React.useEffect(()=>{if(props.translationLanguage && props.translationLanguage!=="off")setRememberedTranslation(props.translationLanguage);},[props.translationLanguage]);
@@ -72,6 +72,7 @@ export function ApprovedSettingsDestination(props: SettingsDestinationProps) {
       items={[...sections]}
       onExit={props.onExit}
       initialSection={props.initialSection}
+      retainSection={props.userId ? "feedback" : undefined}
       sectionRequest={props.feedbackDraft}
       onSectionChange={props.onSectionChange}
     >

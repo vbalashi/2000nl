@@ -1,3 +1,4 @@
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import React from "react";
 import type { ReactNode } from "react";
 import {SheetDragProvider} from "@/components/practice/ui/SheetDragRegion";
@@ -27,6 +28,7 @@ type Props = {
   } | null;
   draft?: ReactNode;
   assistantMode?: boolean;
+  backEnabled?: boolean;
   initialGroup?: PlatformHeadwordGroupV2;
   open: boolean;
   onClose: () => void;
@@ -49,6 +51,7 @@ export function WordDetailDrawer({
   selection,
   draft,
   assistantMode = false,
+  backEnabled = true,
   initialGroup,
   open,
   onClose,
@@ -66,6 +69,8 @@ export function WordDetailDrawer({
   onTrainWord,
   onOpenListMembership,
 }: Props) {
+  // Draft editors and the assistant own their cancellation and recovery flows.
+  useBackLayer(backEnabled && open && Boolean(selection), onClose, -1);
   const [entered, setEntered] = React.useState(false);
   const resize = useLibrarySheetResize(open ? selection?.entryId ?? (draft ? "personal-entry-draft" : null) : null,onClose,assistantMode);
   const { expanded, ref } = resize;

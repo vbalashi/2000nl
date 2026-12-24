@@ -253,8 +253,8 @@ describe("TrainingSenseCardV2Session", () => {
       fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
       const wrapper = screen.getByTestId("training-card-swipe-wrapper");
       Object.defineProperty(wrapper, "offsetWidth", { configurable: true, value: 1000 });
-      fireEvent.touchStart(wrapper, { touches: [{ clientX: 0, clientY: 0 }] });
-      fireEvent.touchMove(wrapper, { touches: [{ clientX: 500, clientY: 0 }] });
+      fireEvent.touchStart(wrapper, { touches: [{ clientX: 64, clientY: 0 }] });
+      fireEvent.touchMove(wrapper, { touches: [{ clientX: 564, clientY: 0 }] });
       fireEvent.touchEnd(wrapper);
       expect(wrapper.style.transform).toContain("translateX(0px)");
       await act(async () => { await vi.advanceTimersByTimeAsync(0); });
@@ -890,8 +890,8 @@ describe("TrainingSenseCardV2Session", () => {
     await screen.findByRole("heading",{name:"hand"});
     fireEvent.click(screen.getByRole("button",{name:"Antwoord tonen"}));
     const wrapper=screen.getByTestId("training-card-swipe-wrapper");
-    fireEvent.touchStart(wrapper,{touches:[{clientX:0,clientY:0}]});
-    fireEvent.touchMove(wrapper,{touches:[{clientX:500,clientY:0}]});
+    fireEvent.touchStart(wrapper,{touches:[{clientX:64,clientY:0}]});
+    fireEvent.touchMove(wrapper,{touches:[{clientX:564,clientY:0}]});
     fireEvent.touchEnd(wrapper);
     expect(performAction).not.toHaveBeenCalled();
     expect(wrapper.style.transform).toContain("translateX(0px)");
@@ -927,20 +927,20 @@ describe("TrainingSenseCardV2Session", () => {
       expect(wrapper).toHaveClass("motion-reduce:transition-none");
 
       fireEvent.touchStart(wrapper, {
-        touches: [{ clientX: 0, clientY: 0 }],
+        touches: [{ clientX: 64, clientY: 0 }],
       });
       fireEvent.touchMove(wrapper, {
-        touches: [{ clientX: 500, clientY: 0 }],
+        touches: [{ clientX: 564, clientY: 0 }],
       });
       fireEvent.touchEnd(wrapper);
       expect(performAction).not.toHaveBeenCalled();
 
       fireEvent.click(screen.getByRole("button", { name: "Antwoord tonen" }));
       fireEvent.touchStart(wrapper, {
-        touches: [{ clientX: 0, clientY: 0 }],
+        touches: [{ clientX: 64, clientY: 0 }],
       });
       fireEvent.touchMove(wrapper, {
-        touches: [{ clientX: 200, clientY: 0 }],
+        touches: [{ clientX: 264, clientY: 0 }],
       });
       expect(wrapper.getAttribute("style")).toContain("translateX(200px)");
       fireEvent.touchCancel(wrapper);
@@ -948,10 +948,10 @@ describe("TrainingSenseCardV2Session", () => {
       expect(performAction).not.toHaveBeenCalled();
 
       fireEvent.touchStart(wrapper, {
-        touches: [{ clientX: 0, clientY: 0 }],
+        touches: [{ clientX: 64, clientY: 0 }],
       });
       fireEvent.touchMove(wrapper, {
-        touches: [{ clientX: 500, clientY: 0 }],
+        touches: [{ clientX: 564, clientY: 0 }],
       });
       fireEvent.touchEnd(wrapper);
 
@@ -1021,10 +1021,10 @@ describe("TrainingSenseCardV2Session", () => {
       const wrapper = screen.getByTestId("training-card-swipe-wrapper");
       const swipeRight = () => {
         fireEvent.touchStart(wrapper, {
-          touches: [{ clientX: 0, clientY: 0 }],
+          touches: [{ clientX: 64, clientY: 0 }],
         });
         fireEvent.touchMove(wrapper, {
-          touches: [{ clientX: 500, clientY: 0 }],
+          touches: [{ clientX: 564, clientY: 0 }],
         });
         fireEvent.touchEnd(wrapper);
       };
@@ -1086,10 +1086,10 @@ describe("TrainingSenseCardV2Session", () => {
       const wrapper = screen.getByTestId("training-card-swipe-wrapper");
       const swipeRight = () => {
         fireEvent.touchStart(wrapper, {
-          touches: [{ clientX: 0, clientY: 0 }],
+          touches: [{ clientX: 64, clientY: 0 }],
         });
         fireEvent.touchMove(wrapper, {
-          touches: [{ clientX: 500, clientY: 0 }],
+          touches: [{ clientX: 564, clientY: 0 }],
         });
         fireEvent.touchEnd(wrapper);
       };
@@ -1162,10 +1162,10 @@ describe("TrainingSenseCardV2Session", () => {
       fireEvent.click(screen.getByRole("button", { name: "Antwoord tonen" }));
       const wrapper = screen.getByTestId("training-card-swipe-wrapper");
       fireEvent.touchStart(wrapper, {
-        touches: [{ clientX: 0, clientY: 0 }],
+        touches: [{ clientX: 64, clientY: 0 }],
       });
       fireEvent.touchMove(wrapper, {
-        touches: [{ clientX: 500, clientY: 0 }],
+        touches: [{ clientX: 564, clientY: 0 }],
       });
       fireEvent.touchEnd(wrapper);
 
@@ -1215,10 +1215,10 @@ describe("TrainingSenseCardV2Session", () => {
       fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
       const wrapper = screen.getByTestId("training-card-swipe-wrapper");
       fireEvent.touchStart(wrapper, {
-        touches: [{ clientX: 0, clientY: 0 }],
+        touches: [{ clientX: 64, clientY: 0 }],
       });
       fireEvent.touchMove(wrapper, {
-        touches: [{ clientX: 500, clientY: 0 }],
+        touches: [{ clientX: 564, clientY: 0 }],
       });
       fireEvent.touchEnd(wrapper);
 
@@ -1231,10 +1231,10 @@ describe("TrainingSenseCardV2Session", () => {
       );
 
       fireEvent.touchStart(wrapper, {
-        touches: [{ clientX: 0, clientY: 0 }],
+        touches: [{ clientX: 64, clientY: 0 }],
       });
       fireEvent.touchMove(wrapper, {
-        touches: [{ clientX: 500, clientY: 0 }],
+        touches: [{ clientX: 564, clientY: 0 }],
       });
       fireEvent.touchEnd(wrapper);
       await new Promise((resolve) => setTimeout(resolve, 25));

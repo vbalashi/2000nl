@@ -196,3 +196,27 @@ test('a changed text field saves when touch blur has no related target',async()=
  await screen.findByText('Film title');
  expect(saves()).toEqual([{collectionId:id,expectedRevision:'0',patch:{source:{materialTitle:'Film title'}}}]);
 });
+
+test('Back on a changed description preserves text until the user discards it and never autosaves the prompt', async () => {
+  await waitFor(() => expect(history.state?.__backLayer).toBeFalsy());
+  render(<CollectionDetailsController {...props}/>);
+  await screen.findByText('Maker');
+  edit('Description');
+  const description = screen.getByRole('textbox', {name: 'Description'});
+  fireEvent.change(description, {target: {value: 'Draft description'}});
+  await waitFor(() => expect(history.state?.__backLayer).toBeTruthy());
+  history.back();
+  const keep = await screen.findByRole('button', {name: 'Keep editing'});
+  // Showing the confirmation can move focus away from the editor on a phone.
+  fireEvent.blur(description, {relatedTarget: keep});
+  expect(saves()).toEqual([]);
+  fireEvent.click(keep);
+  expect(screen.getByRole('textbox', {name: 'Description'})).toHaveValue('Draft description');
+  await waitFor(() => expect(history.state?.__backLayer).toBe(1));
+  history.back();
+  fireEvent.click(await screen.findByRole('button', {name: 'Discard'}));
+  expect(screen.getByText('A description')).toBeVisible();
+  expect(saves()).toEqual([]);
+  expect(props.onClose).not.toHaveBeenCalled();
+  await waitFor(() => expect(history.state?.__backLayer).toBeFalsy());
+});

@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { PremiumOffer } from "@/components/billing/PremiumOffer";
 import type { SandboxCheckoutClient } from "@/components/billing/SandboxPlanCheckout";
@@ -43,6 +43,14 @@ test("only a server-confirmed payment lets a new learner continue from inline ch
   expect(screen.queryByRole("button", { name: "Continue training" })).toBeNull();
   fireEvent.click(verify);
   await screen.findByText("Paddle has not confirmed the payment yet. Check again after checkout.");
+  await waitFor(() => expect(history.state?.__backLayer).toBeTruthy());
+  await act(async () => {
+    const changed = new Promise<void>(resolve => window.addEventListener("popstate", () => resolve(), { once: true }));
+    history.back();
+    await changed;
+  });
+  expect(onDismiss).not.toHaveBeenCalled();
+  expect(history.state?.__backLayer).toBeTruthy();
   fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
   expect(onDismiss).not.toHaveBeenCalled();
   expect(screen.queryByRole("button", { name: "Continue training" })).toBeNull();

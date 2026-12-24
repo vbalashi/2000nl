@@ -1,4 +1,5 @@
 'use client';
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { ReadPlaceholder, PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import { localizedSection } from "@/lib/i18n/catalog";
@@ -19,7 +20,7 @@ import s from '@/components/training/library-v2/AuthorEntryArchiveDialog.module.
 import n from './ownNoteEditor.module.css';
 const copy=localizedSection("personalNote");
 export const ownNoteEditorLabel=(locale:OnboardingLanguage)=>copy[locale].title;
-export function OwnNoteEditor({userId,entryId,locale,onClose,onSaved,appendText,autoFocus=true}:{userId:string;entryId:string;locale:OnboardingLanguage;onClose:()=>void;onSaved:(note:OwnNote)=>void;appendText?:string;autoFocus?:boolean}){
+export function OwnNoteEditor({userId,entryId,locale,onClose,onSaved,appendText,autoFocus=true,active=true}:{active?:boolean;userId:string;entryId:string;locale:OnboardingLanguage;onClose:()=>void;onSaved:(note:OwnNote)=>void;appendText?:string;autoFocus?:boolean}){
  const {state,setDraft,save,check,reload,valid,dirty,discard:discardDraft,repairLocal}=useOwnNoteEditor(userId,entryId);const t=copy[locale],common=organizationCopy(locale),title=useId();
  const [discard,setDiscard]=useState(false);const completed=useRef(false);
  useEffect(()=>{if(state.status==='saved'&&state.base&&!completed.current){completed.current=true;onSaved(state.base);}},[state.status,state.base,onSaved]);
@@ -34,8 +35,10 @@ export function OwnNoteEditor({userId,entryId,locale,onClose,onSaved,appendText,
  },[appendText,state.status,state.draft,setDraft]);
  const blocked=state.status==='saving';
  const close=()=>{if(blocked)return;if(state.status==='uncertain'){onClose();return;}if(dirty)setDiscard(true);else{discardDraft();onClose();}};
+ const back=()=>{if(discard)setDiscard(false);else close();};
+ useBackLayer(active,back);
  return <section data-own-note-editor className={reading.contentSection} aria-labelledby={title}
- onKeyDown={event=>{if(event.key==='Escape' && !event.nativeEvent.isComposing){event.stopPropagation();event.preventDefault();if(discard)setDiscard(false);else close();}}}><CorruptLocalRecovery scopeKey={JSON.stringify([userId,entryId])} storageKey={'2000nl.own-note-draft.v1.'+encodeURIComponent(userId)+'.'+entryId} valid={raw=>['saving','uncertain'].includes(state.status)||Boolean(readOwnNoteDraft(localRecordSnapshotStore(raw),userId,entryId))} verify={async signal=>{const result=await readOwnNote(userId,entryId,signal);if(result.state!=='ready')throw Error('note_check_unavailable');}} trigger={state.status+String(state.storageError)} locale={locale} suspended={discard} onClose={close} onReset={repairLocal}/>
+ onKeyDown={event=>{if(event.key==='Escape' && !event.nativeEvent.isComposing){event.stopPropagation();event.preventDefault();back();}}}><CorruptLocalRecovery scopeKey={JSON.stringify([userId,entryId])} storageKey={'2000nl.own-note-draft.v1.'+encodeURIComponent(userId)+'.'+entryId} valid={raw=>['saving','uncertain'].includes(state.status)||Boolean(readOwnNoteDraft(localRecordSnapshotStore(raw),userId,entryId))} verify={async signal=>{const result=await readOwnNote(userId,entryId,signal);if(result.state!=='ready')throw Error('note_check_unavailable');}} trigger={state.status+String(state.storageError)} locale={locale} suspended={discard} onClose={close} onReset={repairLocal}/>
  <h3 id={title}><StickyNote size={13} aria-hidden="true"/>{discard?t.discard:t.title}</h3><div className={reading.ownNoteRail}>{discard?<div className={n.actions}><button className={actions.quiet} onClick={()=>setDiscard(false)}>{t.keep}</button><button className={actions.quiet} onClick={()=>{discardDraft();onClose();}}>{t.discardYes}</button></div>:<>
  {state.status==='loading'?<DelayedReadNotice><ReadPlaceholder label={common.loading} multiline/></DelayedReadNotice>:state.status==='error'?<p role="alert" className={s.body}>{t.loadFailed}</p>:<>
  {state.status==='conflict'&&<><p role="alert" className={s.body}>{t.conflict}</p><label className={n.label}>{t.current}<div className={n.current}>{state.server?.notes??'—'}</div></label></>}

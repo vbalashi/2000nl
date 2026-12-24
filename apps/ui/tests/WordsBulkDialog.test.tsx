@@ -133,3 +133,26 @@ test('clears a hidden selected destination and ignores its late preparation resu
  expect(screen.queryByText('Articles: 2 · meanings: 3')).not.toBeInTheDocument();
  await act(async()=>{});
 });
+
+test("Back folds collection creation before closing the bulk picker without writing", async () => {
+  await waitFor(() => expect(history.state?.__backLayer).toBeUndefined());
+  history.pushState({}, "", "/?destination=library");
+  function Picker() {
+    const [open, setOpen] = React.useState(true);
+    return open ? <WordsBulkDialog userId="account" language="en" lists={[]} selection={selection}
+      onClose={() => setOpen(false)} onDone={vi.fn()}/> : null;
+  }
+  render(<Picker/>);
+  fireEvent.click(screen.getByRole("button", {name:"New collection"}));
+  const field = screen.getByRole("textbox", {name:"New collection name"});
+  fireEvent.change(field, {target:{value:"Draft name"}});
+  await waitFor(() => expect(history.state?.__backLayer).toBe(2));
+  history.back();
+  await waitFor(() => expect(field).not.toBeInTheDocument());
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  history.back();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(location.search).toBe("?destination=library");
+  expect(create).not.toHaveBeenCalled();
+  expect(receipt).not.toHaveBeenCalled();
+});

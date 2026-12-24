@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import {SegmentedControl} from "../ui/SegmentedControl";
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight, type LucideIcon } from "lucide-react";
@@ -22,10 +23,13 @@ export function SettingsLayout<Key extends string>({
   children,
   className = "",
   initialSection,
+  retainSection,
   sectionRequest,
   onSectionChange,
 }: {
   initialSection?: Key;
+  /** Keep an unfinished form alive once visited, even across section changes. */
+  retainSection?: Key;
   sectionRequest?: { section: Key };
   onSectionChange?: (section: Key) => void;
   active: boolean;
@@ -39,6 +43,10 @@ export function SettingsLayout<Key extends string>({
   const [section, setSection] = useState<Key>(initialSection ?? items[0].id),
     [mobileDetail, setMobileDetail] = useState(Boolean(initialSection));
   const [phone, setPhone] = useState(false);
+  const [retained, setRetained] = useState<Key>();
+  useEffect(() => {
+    if (section === retainSection) setRetained(section);
+  }, [section, retainSection]);
   useEffect(() => { if (initialSection) setSection(initialSection); }, [initialSection]);
   useEffect(() => {
     const query = window.matchMedia?.("(max-width: 700px)");
@@ -52,7 +60,7 @@ export function SettingsLayout<Key extends string>({
     heading = useRef<HTMLHeadingElement>(null),
     mobileButtons = useRef(new Map<Key, HTMLButtonElement>());
   useEffect(() => {
-    if (active) setMobileDetail(Boolean(initialSection));
+    setMobileDetail(Boolean(initialSection));
   }, [active, initialSection]);
   const previousView = useRef<{ section: Key; mobileDetail: boolean } | null>(null);
   const currentView = useRef({ section, mobileDetail });
@@ -70,7 +78,9 @@ export function SettingsLayout<Key extends string>({
       previousView.current = null;
     }
   }, [active, sectionRequest]);
+  const menuScroll = useRef(0);
   const navigate = (id: Key, mobile: boolean) => {
+    if (mobile) menuScroll.current = scroll.current?.scrollTop ?? 0;
     previousView.current = null;
     setSection(id);
     onSectionChange?.(id);
@@ -84,8 +94,13 @@ export function SettingsLayout<Key extends string>({
       return;
     }
     setMobileDetail(false);
-    requestAnimationFrame(() => mobileButtons.current.get(section)?.focus());
+    requestAnimationFrame(() => {
+      scroll.current?.scrollTo?.({top: menuScroll.current});
+      mobileButtons.current.get(section)?.focus({preventScroll:true});
+    });
   };
+  useBackLayer(active && phone && mobileDetail, back, -2);
+  const visible = active && (!phone || mobileDetail);
   return (
     <section
       ref={scroll}
@@ -144,9 +159,16 @@ export function SettingsLayout<Key extends string>({
               </button>
             ))}
           </nav>
-          <div className={s.content} key={section}>
-            {children(section, active && (!phone || mobileDetail))}
-          </div>
+          {retainSection && (section === retainSection || retained === retainSection) && (
+            <div className={s.content} key={retainSection} hidden={!visible || section !== retainSection}>
+              {children(retainSection, visible && section === retainSection)}
+            </div>
+          )}
+          {section !== retainSection && visible && (
+            <div className={s.content} key={section}>
+              {children(section, true)}
+            </div>
+          )}
         </div>
       </div>
     </section>

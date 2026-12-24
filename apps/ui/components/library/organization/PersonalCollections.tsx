@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { ReadPlaceholder, PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import {ReceivedGroupTree} from './ReceivedGroupTree';
@@ -64,6 +65,10 @@ export function PersonalCollections({active, userId, language, locale, collectio
   const [sort, setSort] = useState<CollectionSort>("recent");
   const [pageSize, setPageSize] = useState(20);
   const [scopeOpen, setScopeOpen] = useState(false);
+  useBackLayer(scopeOpen && labelSearchOpen, () => {
+    setLabelSearchOpen(false);
+    setLabelQuery("");
+  });
   const [sharing,setSharing]=useState<{ownerId:string;collection:WordListSummary}|null>(null);
   const [sharingLabel,setSharingLabel]=useState<{ownerId:string;label:CollectionLabel}|null>(null);
   const groupSharingEnabled=process.env.NEXT_PUBLIC_LABEL_SHARING_ENABLED==='true';

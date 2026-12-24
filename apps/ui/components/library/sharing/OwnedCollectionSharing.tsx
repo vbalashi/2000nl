@@ -1,4 +1,5 @@
 'use client';
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import {ActionButton} from '@/components/practice/ui/ActionButton';
@@ -47,6 +48,7 @@ export function OwnedCollectionSharingView({userId,collectionId,name,locale,onCl
  useEffect(()=>setOrigin(window.location.origin),[]);
  const t=copy[locale],common=organizationCopy(locale);
  const data=state.data,code=data?.invitationCode,link=code&&origin?shareInvitationUrl(code,origin):null;
+ useBackLayer(Boolean(confirmation && data) && (state.status === "ready" || state.status === "storage-error"), () => setConfirmation(null), 2);
  const copyText=async(value:string,kind:'link'|'code')=>{try{await navigator.clipboard.writeText(value);setNotice(t.copied);onCopied?.(kind);signalOnboarding(kind==='link'?'link-copied':'code-copied');}catch{setNotice(t.copyFailed);}};
  return <DialogSurface className={overlays.dialog} aria-label={t.title} onDismiss={()=>{if(state.status!=='saving')onClose();}}><div className={`${s.editor} ${s.sharingAction}`}><CorruptLocalRecovery scopeKey={JSON.stringify([userId,collectionId])} storageKey={'2000nl.pending-owner-share.v1.'+encodeURIComponent(userId)} valid={raw=>['saving','uncertain'].includes(state.status)||Boolean(readOwnerShareJournal(localRecordSnapshotStore(raw),userId))} verify={async signal=>{await readCollectionShareManagement(userId,collectionId,signal);}} trigger={state.status} locale={locale} onClose={onClose} onReset={()=>{void refresh();}}/><header><h2>{t.title}</h2>{data?.isOpen&&['ready','storage-error'].includes(state.status)&&!confirmation&&<ShareManagementMenu locale={locale} onAction={setConfirmation}/>}</header><p>{name}</p>
 

@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import { assistantSubtitleQuestionLimit, looksLikeSubtitles } from "@/lib/platform/subtitleImportLimits";
@@ -88,6 +89,7 @@ type Props = {
   userId?: string;
   article?: AssistantArticle;
   session?: AssistantSession;
+  questionDrafts?: QuestionDrafts;
   onClose: () => void;
   allowances?: AssistantAllowances | null;
   onAllowancesChanged?: () => void;
@@ -142,6 +144,7 @@ function reportBrowserFailure(headers: Headers, turn: Pick<Exchange, "attempt" |
 }
 export type AssistantSnapshot = {turns:Exchange[];draft:string;intent?:string;searchTurnCount?:number};
 export type AssistantSession = Map<string,AssistantSnapshot>;
+export type QuestionDrafts = Map<string, Pick<AssistantSnapshot, "draft" | "intent">>;
 function AssistantMessage({ message, terms, className }: { message: string; terms: string[]; className?: string }) {
   const keyTerms = [...new Set(terms)]
     .filter(Boolean)
@@ -169,6 +172,7 @@ function Conversation({
   userId,
   article,
   session,
+  questionDrafts,
   onClose,
   onApply,
   discovery,
@@ -178,6 +182,8 @@ function Conversation({
   onPremiumRequired,
   requestReply,
 }: Props) {
+  // The global conversation stays mounted while a shortcut owns the panel.
+  useBackLayer(globalChat?.active !== false, onClose, -1);
   const shortcutWindow = React.useContext(AssistantShortcutContext);
   const t = assistantLabels(interfaceLanguage);
   const recovery = searchRecoveryCopy(interfaceLanguage);
@@ -200,11 +206,12 @@ function Conversation({
   const openSource = globalChat?.onSelect ?? discovery?.onSelect;
   const isGlobal = Boolean(globalChat);
   const restored = discovery?.chat ?? session?.get(senseKey);
+  const question = questionDrafts?.get(senseKey) ?? restored;
   const free = allowances?.premium === false ? allowances : null;
   const discoveryPrompt = discovery?.startSearch && word ? recovery.prompt + " «" + word + "»" : null;
   const [turns, setTurns] = useState<Exchange[]>(restored?.turns ?? []),
-    [draft, setDraft] = useState(restored?.draft || (free ? discoveryPrompt ?? "" : "")),
-    [draftIntent, setDraftIntent] = useState(restored?.intent),
+    [draft, setDraft] = useState(question?.draft || (free ? discoveryPrompt ?? "" : "")),
+    [draftIntent, setDraftIntent] = useState(question?.intent),
     [pending, setPending] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [searchTurnCount] = useState(restored?.searchTurnCount ?? 0);
@@ -257,8 +264,9 @@ function Conversation({
           : ""),
     };
     session?.set(senseKey,snapshot);
+    questionDrafts?.set(senseKey, {draft: snapshot.draft, intent: snapshot.intent});
     if (searchStorageKey && searchChat) saveSearchChat(searchStorageKey,searchChat,snapshot);
-  }, [session, senseKey, turns, draft, draftIntent, searchTurnCount, searchStorageKey, searchChat]);
+  }, [session, questionDrafts, senseKey, turns, draft, draftIntent, searchTurnCount, searchStorageKey, searchChat]);
   const updateEdges = () => {
     const h = history.current;
     if (h)

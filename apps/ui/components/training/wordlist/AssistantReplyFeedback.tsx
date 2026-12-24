@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackLayer } from "@/components/navigation/useBackLayer";
 import React, { useEffect, useRef, useState } from "react";
 import { ThumbsDown, ThumbsUp } from "lucide-react";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
@@ -44,6 +45,12 @@ export function AssistantReplyFeedback({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const detailsForm = useRef<HTMLFormElement>(null);
+  function closeForm() {
+    if (busy) return;
+    mic.cancel();
+    setFormOpen(false);
+  }
+  useBackLayer(active && formOpen, closeForm);
 
   useEffect(() => {
     if (formOpen) detailsForm.current?.scrollIntoView?.({ block: "nearest" });
@@ -81,7 +88,6 @@ export function AssistantReplyFeedback({
   function rate(vote: AssistantFeedbackVote) {
     mic.cancel();
     setFormOpen(vote === "down");
-    if (!formOpen) setIncludeHistory(true);
     if (vote === savedVote) return;
     setComment("");
     void send(vote);
@@ -124,7 +130,7 @@ export function AssistantReplyFeedback({
               <span>{t.includeHistory}</span>
             </label>
             <div className={s.actions}>
-              <ActionButton onClick={() => { mic.cancel(); setFormOpen(false); }}>{catalog.common.close}</ActionButton>
+              <ActionButton onClick={closeForm}>{catalog.common.close}</ActionButton>
               <ActionButton type="submit" variant="primary" disabled={mic.status !== "idle"}>{t.submit}</ActionButton>
             </div>
           </fieldset>
