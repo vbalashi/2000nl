@@ -165,3 +165,4 @@
 \i db/migrations/458_training_link_answers.sql
 \i db/migrations/459_linked_learning_sources.sql
 \i db/migrations/460_training_known_presentations.sql
+\i db/migrations/461_dictionary_bulk_queue.sql
