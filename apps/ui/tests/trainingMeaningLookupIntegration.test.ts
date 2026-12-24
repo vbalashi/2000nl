@@ -107,7 +107,11 @@ test.each((["first-fetch","prefetch"] as const).flatMap(path=>[
  expect(rpc.mock.calls.some(([name])=>name==="read_current_training_entry_v1")).toBe(false);
 });
 
-test.each(["allowed", "refresh", "refresh-archived", "refresh-exercise", "revoked", "stale", "unlinked", "other-client", "denied", "primary", "cached-ui", "invalid-opt-in"])(
+test.each([
+  "allowed", "refresh", "refresh-reverse", "refresh-reverse-revoked", "refresh-reverse-primary-fallback",
+  "refresh-archived", "refresh-exercise", "revoked", "stale", "unlinked", "other-client", "denied",
+  "primary", "cached-ui", "invalid-opt-in",
+])(
   "an exact training lookup projects only authorized material (%s)", async scenario => {
     vi.stubEnv("PLATFORM_V2_ACTIONS_ENABLED","true");
     const target = { ...entry(1,"curated","nl"), content_version: 3 };
@@ -125,7 +129,8 @@ test.each(["allowed", "refresh", "refresh-archived", "refresh-exercise", "revoke
       ...JSON.parse(acceptedScenes()), aliases:{other:{sample:"demo-1"}},
     }));
     let checks = 0;
-    const mode = "word-to-definition";
+    const reverse = scenario.startsWith("refresh-reverse");
+    const mode = reverse ? "definition-to-word" : "word-to-definition";
     const permit = scenario.startsWith("refresh") ? {sessionId: "session", permitId: "permit"} : undefined;
     const rpc = vi.fn(async (name:string, args:any) => {
       if (name === "read_current_training_entry_v1") {
@@ -149,8 +154,10 @@ test.each(["allowed", "refresh", "refresh-archived", "refresh-exercise", "revoke
       if (name === "training_presentation") {
         checks++;
         expect(args).toEqual({p_user_id:"viewer",p_card_type_id:mode,p_entry_id:target.id,p_state_revision:"revision"});
-        const data = scenario === "unlinked" || (scenario === "revoked" && checks > 1) ? null :
-          scenario === "primary" ? {entryId:target.id,dictionaryId:"dictionary",dictionaryName:"Demo",sourceVersion:3} :
+        const revoked = scenario === "revoked" || scenario === "refresh-reverse-revoked";
+        const primary = scenario === "primary" || (scenario === "refresh-reverse-primary-fallback" && checks > 1);
+        const data = scenario === "unlinked" || (revoked && checks > 1) ? null :
+          primary ? {entryId:target.id,dictionaryId:"dictionary",dictionaryName:"Demo",sourceVersion:3} :
           {entryId:source.id,dictionaryId:"alternate",dictionaryName:"Other",sourceVersion:scenario === "stale" ? 5 : 4};
         return {data,error:null};
       }
@@ -182,22 +189,43 @@ test.each(["allowed", "refresh", "refresh-archived", "refresh-exercise", "revoke
     const model = buildTrainingSenseCardModel({group,entry:item,interfaceLanguage:"en"});
     expect(model.entryId).toBe(target.id);
     expect(item.card?.stateRevision).toBe("revision");
-    const alternate = scenario === "allowed" || scenario === "refresh";
+    if (reverse) {
+      expect(rpc.mock.calls.filter(([name, args]) =>
+        name === "read_current_training_entry_v1" || name === "training_presentation" ||
+        (name === "read_platform_v2_training_group" && args.p_entry_id === source.id),
+      ).map(([name]) => name)).toEqual([
+        "read_current_training_entry_v1",
+        "training_presentation",
+        "read_platform_v2_training_group",
+        "training_presentation",
+      ]);
+    }
+    const alternate = scenario === "allowed" || scenario === "refresh" || scenario === "refresh-reverse";
     expect(model.definitions[0].text).toBe(alternate ? "Visible definition 2" : "Visible definition 1");
     if (alternate) {
       expect(model.materialSource).toBe("Other");
       expect(model.examples[0].text).toBe("An alternate example.");
       expect(model.illustration?.src).toBe(sceneSrc);
-      expect(model.reviewCapabilities[0]?.target).toMatchObject({entryId:target.id,displayedEntryId:source.id});
+      expect(model.reviewCapabilities[0]?.target).toMatchObject({
+        entryId:target.id, cardTypeId:mode, displayedEntryId:source.id,
+      });
       expect(checks).toBe(2);
     } else {
-      if (permit) expect(checks).toBe(0);
+      if (permit && !reverse) expect(checks).toBe(0);
       if (scenario === "cached-ui" || scenario === "invalid-opt-in") {
         expect(checks).toBe(0);
         expect(model.reviewCapabilities[0].target).not.toHaveProperty("displayedEntryId");
       }
-      expect(model.materialSource).toBe(scenario === "primary" ? "Demo" : undefined);
-      if (scenario === "primary") expect(model.reviewCapabilities[0].target.displayedEntryId).toBe(target.id);
+      const primary = scenario === "primary" || scenario === "refresh-reverse-primary-fallback";
+      expect(model.materialSource).toBe(primary ? "Demo" : undefined);
+      if (primary) {
+        expect(model.reviewCapabilities[0]?.target).toMatchObject({
+          entryId:target.id, cardTypeId:mode, displayedEntryId:target.id,
+        });
+      } else if (reverse) {
+        expect(model.reviewCapabilities[0]?.target).toMatchObject({entryId:target.id, cardTypeId:mode});
+        expect(model.reviewCapabilities[0]?.target).not.toHaveProperty("displayedEntryId");
+      }
       expect(JSON.stringify(result.payload)).not.toContain(source.id);
       expect(JSON.stringify(result.payload)).not.toContain(sceneSrc);
       expect(JSON.stringify(result.payload)).not.toContain("alternate example");

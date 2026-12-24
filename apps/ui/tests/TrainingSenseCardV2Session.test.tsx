@@ -1,3 +1,5 @@
+const knownSave = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/platform/trainingKnownChoiceClient", () => ({ saveTrainingKnownChoice: knownSave }));
 const progressRead=vi.hoisted(()=>vi.fn());
 vi.mock("@/lib/platform/meaningProgressClient",()=>({fetchMeaningProgress:progressRead}));
 import { trainingLifecyclePresentationContract } from "./support/trainingLifecycleContract";
@@ -638,6 +640,120 @@ describe("TrainingSenseCardV2Session", () => {
     expect(screen.getByRole("group",{name:"Meaning → Word"})).toHaveTextContent("Already know");
     expect(screen.getByRole("group",{name:"Word → Meaning"})).toHaveTextContent("Still learning");
     fireEvent.click(screen.getByRole("button",{name:"Go back"}));expect(performAction).not.toHaveBeenCalled();
+  });
+
+  function prepareKnownAlternate() {
+    const entry = {
+      ...singleSenseEntry,
+      trainingPresentation: {
+        entryId: "alternate-id", dictionaryId: "other", dictionaryName: "Alternate reader", sourceVersion: 1,
+        contentNodes: singleSenseEntry.contentNodes.map(node => ({ ...node, translations: [], text: "Alternate " + node.kind })),
+      },
+    };
+    fetchSingleSense.mockResolvedValueOnce({ state: "ready", group: { ...singleSenseGroup, entries: [entry] }, entry });
+    progressRead.mockResolvedValue({
+      entryId: word.id, revision: "a".repeat(64), exclusionId: null,
+      directions: ["word-to-definition", "definition-to-word"].map(cardTypeId => ({ cardTypeId, knownMarkId: null })),
+    });
+  }
+
+  test("a Known conflict replaces a revoked display before returning to the card", async () => {
+    prepareKnownAlternate();
+    knownSave.mockReset().mockRejectedValueOnce(new Error("training_known_choice_conflict")).mockResolvedValue({});
+    const accepted = vi.fn();
+    render(<TestTrainingSenseCardV2Session word={word} mode="word-to-definition"
+      trainingSessionId="linked-run" contentLanguageCode="nl"
+      translationTargetLanguageCode={null} interfaceLanguage="en" onProgressActionAccepted={accepted} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Show answer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark as known" }));
+    await screen.findByRole("button", { name: "Return to learning" });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByRole("alert");
+    expect(screen.queryAllByText("Alternate definition")).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Go back" }));
+    expect(screen.queryByText("Alternate definition")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Mark as known" }));
+    await screen.findByRole("button", { name: "Return to learning" });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(accepted).toHaveBeenCalledOnce());
+    expect(knownSave.mock.calls[1][0].displayedEntryId).toBe(word.id);
+    expect(knownSave.mock.calls[1][0].clientEventId).not.toEqual(knownSave.mock.calls[0][0].clientEventId);
+  });
+
+  test.each(["word-to-definition", "definition-to-word"] as const)(
+    "Known binds the visible linked material to the %s turn without grading",
+    async mode => {
+      prepareKnownAlternate();
+      knownSave.mockReset().mockResolvedValue({});
+      const accepted = vi.fn();
+      render(<TestTrainingSenseCardV2Session word={word} mode={mode}
+        trainingSessionId="linked-run" contentLanguageCode="nl" translationTargetLanguageCode={null}
+        interfaceLanguage="en" onProgressActionAccepted={accepted} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Mark as known" }));
+      await screen.findByRole("button", { name: "Return to learning" });
+      expect(screen.getAllByText("Alternate definition")).toHaveLength(2);
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+      await waitFor(() => expect(accepted).toHaveBeenCalledOnce());
+      expect(knownSave).toHaveBeenCalledWith(expect.objectContaining({
+        entryId: word.id, displayedEntryId: "alternate-id", trainingSessionId: "linked-run",
+        currentDirection: mode, knownDirections: [mode],
+      }));
+      expect(performAction).not.toHaveBeenCalled();
+    },
+  );
+
+  test("network failure during a Known recheck retries this card without choosing another turn", async () => {
+    prepareKnownAlternate();
+    fetchSingleSense.mockRejectedValueOnce(new Error("offline"));
+    knownSave.mockReset().mockRejectedValueOnce(new Error("timeout")).mockResolvedValue({});
+    const accepted = vi.fn(), alternative = vi.fn(), failed = vi.fn();
+    const session = (active: boolean) => <TestTrainingSenseCardV2Session word={word} mode="word-to-definition"
+      trainingSessionId="linked-run" presentationActive={active} contentLanguageCode="nl"
+      translationTargetLanguageCode={null} interfaceLanguage="en" onProgressActionAccepted={accepted}
+      onRetryAlternative={alternative} onLoadFailure={failed} />;
+    const view = render(session(true));
+    fireEvent.click(await screen.findByRole("button", { name: "Mark as known" }));
+    await screen.findByRole("button", { name: "Return to learning" });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByRole("alert");
+    view.rerender(session(false));
+    view.rerender(session(true));
+    fireEvent.click(await screen.findByRole("button", { name: platformV2Message("en", "senseCard.training.retry") }));
+    expect(failed).not.toHaveBeenCalled();
+    expect(alternative).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+    await waitFor(() => expect(accepted).toHaveBeenCalledOnce());
+    expect(knownSave.mock.calls[1][0]).toEqual(knownSave.mock.calls[0][0]);
+  });
+
+  test("a source recheck hides revoked material but preserves an uncertain Known request", async () => {
+    prepareKnownAlternate();
+    knownSave.mockReset().mockRejectedValueOnce(new Error("timeout")).mockResolvedValue({});
+    const accepted = vi.fn();
+    const session = (active: boolean) => <TestTrainingSenseCardV2Session word={word} mode="word-to-definition"
+      trainingSessionId="linked-run" presentationActive={active} contentLanguageCode="nl"
+      translationTargetLanguageCode={null} interfaceLanguage="en" onProgressActionAccepted={accepted} />;
+    const view = render(session(true));
+    fireEvent.click(await screen.findByRole("button", { name: "Mark as known" }));
+    await screen.findByRole("button", { name: "Return to learning" });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByRole("alert");
+    expect(knownSave.mock.calls[0][0].displayedEntryId).toBe("alternate-id");
+    let finish!: (value: unknown) => void;
+    fetchSingleSense.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    view.rerender(session(false));
+    view.rerender(session(true));
+    await waitFor(() => expect(fetchSingleSense).toHaveBeenCalledTimes(2));
+    expect(screen.queryAllByText("Alternate definition")).toHaveLength(0);
+    view.rerender(session(false));
+    view.rerender(session(true));
+    await act(async () => finish({ state: "lookup-http-error", status: 0 }));
+    expect(fetchSingleSense).toHaveBeenCalledTimes(3);
+    expect(screen.queryAllByText("Alternate definition")).toHaveLength(0);
+    fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+    await waitFor(() => expect(accepted).toHaveBeenCalledOnce());
+    expect(knownSave.mock.calls[1][0]).toEqual(knownSave.mock.calls[0][0]);
   });
 
   test("known action stages directions and Back preserves the original card without a write", async () => {

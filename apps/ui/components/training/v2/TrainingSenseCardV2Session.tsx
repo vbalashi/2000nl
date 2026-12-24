@@ -317,7 +317,7 @@ export function TrainingSenseCardV2Session({
       const generation = (loadGenerationRef.current += 1);
       if (!options.preserveCard) setError(null);
       if (!options.preserveCard) {
-        const prefetched = peekPrefetchedPlatformV2TrainingEntry(lookupInput);
+        const prefetched = options.usePrefetch === false ? null : peekPrefetchedPlatformV2TrainingEntry(lookupInput);
         setLookup((current) =>
           clearLookupNoteMaterial(prefetched ??
           (current?.state === "ready" && current.entry.entryId === word.id
@@ -426,16 +426,25 @@ export function TrainingSenseCardV2Session({
   }, [error]);
 
   const result = lookup?.state === "ready" ? lookup : null;
-  const alternateVisible = React.useRef(false);
-  alternateVisible.current = Boolean(result?.entry.trainingPresentation);
+  // A recheck clears the visible alternate while access is pending. Remember
+  // which turn needs a new check if that read is interrupted by another exit.
+  const alternateScope = React.useRef<string | null>(null);
+  if (lookup !== null) alternateScope.current = result?.entry.trainingPresentation ? actionScopeKey : null;
+  const refreshDisplay = React.useCallback((signal?: AbortSignal) => {
+    const pending = load(signal, { usePrefetch: false });
+    const generation = loadGenerationRef.current;
+    void pending.catch(() => {
+      if (!signal?.aborted && generation === loadGenerationRef.current) {
+        setLookup({ state: "lookup-http-error", status: 0 });
+      }
+    });
+  }, [load]);
   const wasActive = React.useRef(presentationActive);
   React.useLayoutEffect(() => {
     const controller = new AbortController();
     const recheck = () => {
-      if (document.visibilityState !== "visible" || !alternateVisible.current) return;
-      void load(controller.signal, { usePrefetch: false }).catch(() => {
-        if (!controller.signal.aborted) setLookup({ state: "lookup-http-error", status: 0 });
-      });
+      if (!presentationActive || document.visibilityState !== "visible" || alternateScope.current !== actionScopeKey) return;
+      refreshDisplay(controller.signal);
     };
     if (presentationActive && !wasActive.current) recheck();
     wasActive.current = presentationActive;
@@ -444,7 +453,7 @@ export function TrainingSenseCardV2Session({
       controller.abort();
       document.removeEventListener("visibilitychange", recheck);
     };
-  }, [load, presentationActive]);
+  }, [refreshDisplay, presentationActive, actionScopeKey]);
 
   const noteMaterial=useEntryNoteMaterial({userId:cacheOwnerId,entryId:result?.entry.entryId,scope:actionScopeKey,active:presentationActive&&result?.entry.noteMaterial!==undefined,busy});
   const model = React.useMemo(
@@ -543,15 +552,18 @@ export function TrainingSenseCardV2Session({
     setAcceptedActionRecoveryPending(false);
   }, [cacheOwnerId, nextTransitionId, word.id]);
 
+  // A transient read failure must not hand an uncertain write to a new turn.
+  const retryKnownDisplay = knownChoiceOpen && lookup?.state === "lookup-http-error" &&
+    (lookup.status === 0 || lookup.status === 408 || lookup.status === 429 || lookup.status >= 500);
   React.useEffect(() => {
     if (wordInContext && contextResult?.state === "source-unavailable") {
       onLoadFailure?.("projection-missing");
       return;
     }
     if (wordInContext && contextResult?.state !== "ready") return;
-    if (currentCard.failed || sessionState === "loading" || sessionState === "ready") return;
+    if (currentCard.failed || retryKnownDisplay || sessionState === "loading" || sessionState === "ready") return;
     onLoadFailure?.(sessionState);
-  }, [contextResult, onLoadFailure, sessionState, wordInContext, currentCard.failed]);
+  }, [contextResult, onLoadFailure, sessionState, wordInContext, currentCard.failed, retryKnownDisplay]);
 
   React.useEffect(() => {
     if (!handlePresentation) return;
@@ -882,7 +894,7 @@ export function TrainingSenseCardV2Session({
     !exclusion.failed && !acceptedActionRecoveryPending;
   const presentationDisabled = interactionDisabled && !quietAuthorityRead;
   const gradeDeliveryStalled = retryPendingContextGrade && delayedGradeScope === actionScopeKey;
-  const renderLayout = (content: React.ReactNode) => (
+  const renderLayout = (content: React.ReactNode, showCard = false) => (
     <TrainingSessionSurface
       phase={gradeDeliveryStalled ? "failure" : showSlowTransition && sessionState === "ready"
         ? "loading" : resolveTrainingSessionLayoutPhase(sessionState)}
@@ -894,7 +906,31 @@ export function TrainingSenseCardV2Session({
       readySurface={swipeSurface}
     >
       {cardAnnouncementRegion}
-      {content}
+      {/* A source recheck must hide the article without discarding a submitted
+          choice. Retries still own the original event ID and displayed material. */}
+      {knownChoiceOpen && ordinaryRecall && trainingSessionId ? (
+        <div className="contents" data-testid={showCard ? "training-sense-card-v2" : undefined}
+          data-training-renderer="v2" data-training-v2-state={showCard ? "ready" : undefined}>
+          <TrainingKnownChoice
+            key={knownChoiceIdentity}
+            entryId={word.id} sessionId={trainingSessionId} direction={mode}
+            displayedEntryId={result?.entry.trainingPresentation?.entryId ?? result?.entry.entryId}
+            suspended={!showCard}
+            headword={model?.plainHeadword ?? model?.headword ?? ""}
+            definition={meaningPrompt ?? model?.definitions[0]?.text ?? ""}
+            language={interfaceLanguage} contentLanguage={contentLanguageCode}
+            disabled={interactionDisabled} dockHeight={knownChoiceDockHeight} originSide={cardSide}
+            onBack={() => {
+              setKnownChoiceReturnIdentity(knownChoiceIdentity);
+              setKnownChoiceIdentity(null);
+            }}
+            onPendingChange={onProgressActionPendingChange} onStarting={onProgressActionStarting}
+            onConflict={refreshDisplay}
+            onAccepted={async () => { await onProgressActionAccepted({ actionId: "set-known-directions" }); }}
+          />
+          {!showCard ? content : null}
+        </div>
+      ) : content}
     </TrainingSessionSurface>
   );
 
@@ -951,6 +987,7 @@ export function TrainingSenseCardV2Session({
           onExit={onExit}
           onRetry={currentCard.missingTarget ? undefined : () => {
             if (currentCard.failed) { currentCard.retry(); return; }
+            if (retryKnownDisplay) { refreshDisplay(); return; }
             if (onRetryAlternative) {
               void onRetryAlternative(failureState);
               return;
@@ -974,14 +1011,7 @@ export function TrainingSenseCardV2Session({
         {exclusion.failed ? <p role="alert" className="text-sm text-rose-600">
           {trainingExclusionCopy[interfaceLanguage].failed}
         </p> : null}
-        {knownChoiceOpen && ordinaryRecall && trainingSessionId ? <TrainingKnownChoice
-          key={JSON.stringify([cacheOwnerId,trainingSessionId,cardIdentity])}
-          entryId={word.id} sessionId={trainingSessionId} direction={mode}
-          headword={model.plainHeadword ?? model.headword} definition={selectTrainingReversePrompt([...model.definitions,...model.examples])?.text ?? model.definitions[0]?.text ?? ""}
-          language={interfaceLanguage} contentLanguage={contentLanguageCode} disabled={interactionDisabled} dockHeight={knownChoiceDockHeight} originSide={cardSide}
-          onBack={()=>{setKnownChoiceReturnIdentity(JSON.stringify([cacheOwnerId,trainingSessionId,cardIdentity]));setKnownChoiceIdentity(null);}} onPendingChange={onProgressActionPendingChange} onStarting={onProgressActionStarting}
-          onAccepted={async()=>{await onProgressActionAccepted({actionId:"set-known-directions"});}}
-        /> : <TrainingSenseCardStage
+        <TrainingSenseCardStage
           currentCard={currentCard.context}
           contentLanguage={contentLanguageCode}
           translationLanguage={translationTargetLanguageCode && translationTargetLanguageCode !== "off" ? translationTargetLanguageCode : undefined}
@@ -1050,7 +1080,7 @@ export function TrainingSenseCardV2Session({
           side={cardSide}
           onSideChange={side=>{setKnownChoiceReturnIdentity(null);setCardSide(side);}}
           onAction={(capability) => void handleAction(capability)}
-        />}
+        />
         <SessionError
           error={error}
           tone={noticeTone}
@@ -1058,6 +1088,7 @@ export function TrainingSenseCardV2Session({
           onDismiss={() => setError(null)}
         />
       </div>,
+      true,
   );
 }
 
