@@ -39,7 +39,7 @@ ENV NEXT_PUBLIC_LABEL_SHARING_ENABLED=$NEXT_PUBLIC_LABEL_SHARING_ENABLED
 COPY --from=deps /workspace/apps/ui/node_modules ./node_modules
 COPY apps/ui/ ./
 COPY packages/shared/ /workspace/packages/shared/
-RUN npm run build && npm run build:translation-worker && npm run build:product-analytics-worker
+RUN npm run build && npm run build:translation-worker && npm run build:dictionary-bulk-tools && npm run build:product-analytics-worker
 
 # Production image: Next standalone output
 FROM node:22-bookworm-slim AS runner
@@ -88,6 +88,9 @@ COPY --from=builder /workspace/apps/ui/public ./public
 COPY --from=builder /workspace/apps/ui/.next/standalone ./
 COPY --from=builder /workspace/apps/ui/.next/static ./.next/static
 COPY --from=builder /workspace/apps/ui/.next/dictionary-translation-worker.cjs ./dictionary-translation-worker.cjs
+COPY --from=builder /workspace/apps/ui/.next/dictionary-bulk-worker.cjs ./dictionary-bulk-worker.cjs
+COPY --from=builder /workspace/apps/ui/.next/dictionary-bulk-register.cjs ./dictionary-bulk-register.cjs
+COPY --from=builder /workspace/apps/ui/.next/dictionary-bulk-control.cjs ./dictionary-bulk-control.cjs
 COPY --from=builder /workspace/apps/ui/.next/product-analytics-staging.cjs ./scripts/product-analytics-staging.cjs
 COPY --from=builder /workspace/apps/ui/scripts/posthog-staging-smoke.mjs ./scripts/posthog-staging-smoke.mjs
 # Translation prompts use dynamic runtime filenames and are not discovered by

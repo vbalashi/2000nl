@@ -43,7 +43,8 @@
     "i18n:add": "node scripts/interface-localization.mjs add",
     "i18n:publish": "node scripts/interface-catalog-snapshot.mjs",
     "test:e2e:i18n": "PLAYWRIGHT_RUNTIME_CATALOGS=true PLAYWRIGHT_OPTIMIZED=true playwright test --grep @runtime-catalog --workers=1",
-    "test:e2e:received-groups": "APP_ROLLOUT_PROFILE=pilot NEXT_PUBLIC_COLLECTION_SHARING_ENABLED=true NEXT_PUBLIC_LABEL_SHARING_ENABLED=true playwright test --grep @received-group-catalog --workers=1"
+    "test:e2e:received-groups": "APP_ROLLOUT_PROFILE=pilot NEXT_PUBLIC_COLLECTION_SHARING_ENABLED=true NEXT_PUBLIC_LABEL_SHARING_ENABLED=true playwright test --grep @received-group-catalog --workers=1",
+    "build:dictionary-bulk-tools": "node scripts/build-dictionary-bulk-tools.mjs"
   },
   "dependencies": {
     "@google-cloud/text-to-speech": "^6.4.0",
