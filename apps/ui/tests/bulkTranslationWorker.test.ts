@@ -14,6 +14,7 @@ describe("bulk translation worker", () => {
       signal: new AbortController().signal,
       claim: async () => id++,
       status: async () => "running",
+      idle: async () => "running",
       guard: async () => true,
       execute,
       pause,
@@ -32,6 +33,7 @@ describe("bulk translation worker", () => {
       signal: new AbortController().signal,
       claim: async () => null,
       status: async () => "paused",
+      idle: async () => "paused",
       guard: async () => true,
       execute,
       pause,
@@ -50,6 +52,7 @@ describe("bulk translation worker", () => {
         signal: c.signal,
         claim: async () => null,
         status: async () => "paused",
+        idle: async () => "paused",
         guard: async () => true,
         execute: async () => "ready",
         pause: async () => false,
@@ -67,6 +70,7 @@ describe("bulk translation worker", () => {
       claim,
       guard,
       status: async () => "running",
+      idle: async () => "running",
       execute: async () => "ready",
       pause,
       wait: async () => {},
@@ -83,10 +87,27 @@ describe("bulk translation worker", () => {
       claim: async () => null,
       guard: async () => false,
       status: async () => "paused",
+      idle: async () => "paused",
       execute: async () => "ready",
       pause: async () => true,
       wait: async () => {},
     });
     expect(result).toBe("paused");
+  });
+  test("a drained chunk pauses itself before exiting", async () => {
+    const pause = vi.fn(async () => true);
+    const result = await runBulkTranslationWorker({
+      concurrency: 10,
+      signal: new AbortController().signal,
+      claim: async () => null,
+      guard: async () => true,
+      status: async () => "running",
+      idle: async () => "drained",
+      execute: async () => "ready",
+      pause,
+      wait: async () => {},
+    });
+    expect(result).toBe("paused");
+    expect(pause).toHaveBeenCalledTimes(1);
   });
 });

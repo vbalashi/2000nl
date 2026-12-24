@@ -7,6 +7,7 @@ await build({
     path.join(root, "scripts/dictionary-bulk-worker.ts"),
     path.join(root, "scripts/dictionary-bulk-register.ts"),
     path.join(root, "scripts/dictionary-bulk-control.ts"),
+    path.join(root, "scripts/dictionary-bulk-supervisor.ts"),
   ],
   outdir: path.join(root, ".next"),
   entryNames: "[name]",

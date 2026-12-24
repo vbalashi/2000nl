@@ -8,6 +8,7 @@ CREATE TABLE private.dictionary_bulk_runs (
   dictionary_id uuid NOT NULL REFERENCES public.dictionaries(id),
   target_languages text[] NOT NULL CHECK (cardinality(target_languages) BETWEEN 1 AND 10),
   provider text NOT NULL CHECK (provider IN ('openai','deepl','gemini')),
+  manifest_sha256 text NOT NULL CHECK (manifest_sha256 ~ '^[0-9a-f]{64}$'),
   max_inflight integer NOT NULL CHECK (max_inflight BETWEEN 10 AND 20),
   state text NOT NULL CHECK (state IN ('paused','running','finished')),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -21,21 +22,23 @@ CREATE TABLE private.dictionary_bulk_jobs (
   registered_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   observed_cache_updated_at timestamptz NOT NULL
 );
+CREATE INDEX dictionary_bulk_jobs_by_run ON private.dictionary_bulk_jobs(run_id,job_id);
 ALTER TABLE private.dictionary_bulk_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.dictionary_bulk_jobs ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.dictionary_bulk_runs, private.dictionary_bulk_jobs FROM PUBLIC, anon, authenticated, service_role;
 
-CREATE FUNCTION public.dictionary_bulk_create_v1(p_run uuid, p_dictionary uuid, p_languages text[], p_provider text, p_limit integer)
+CREATE FUNCTION public.dictionary_bulk_create_v1(p_run uuid, p_dictionary uuid, p_languages text[], p_provider text, p_limit integer, p_manifest_sha256 text)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, private, pg_temp AS $$
 BEGIN
   IF p_run IS NULL OR p_dictionary IS NULL OR p_languages IS NULL OR cardinality(p_languages) NOT BETWEEN 1 AND 10
      OR EXISTS (SELECT 1 FROM unnest(p_languages) l WHERE l IS NULL OR l !~ '^[a-z]{2,3}(-[a-z0-9]{2,8}){0,3}$')
-     OR p_provider NOT IN ('openai','deepl','gemini') OR p_limit NOT BETWEEN 10 AND 20 THEN
+     OR p_provider NOT IN ('openai','deepl','gemini') OR p_limit NOT BETWEEN 10 AND 20
+     OR p_manifest_sha256 IS NULL OR p_manifest_sha256 !~ '^[0-9a-f]{64}$' THEN
     RAISE EXCEPTION 'invalid_bulk_run';
   END IF;
   PERFORM pg_advisory_xact_lock(674,1);
-  INSERT INTO private.dictionary_bulk_runs (id,dictionary_id,target_languages,provider,max_inflight,state)
-    VALUES (p_run,p_dictionary,p_languages,p_provider,p_limit,'paused');
+  INSERT INTO private.dictionary_bulk_runs (id,dictionary_id,target_languages,provider,max_inflight,manifest_sha256,state)
+    VALUES (p_run,p_dictionary,p_languages,p_provider,p_limit,p_manifest_sha256,'paused');
 END $$;
 
 CREATE FUNCTION public.dictionary_bulk_set_state_v1(p_run uuid, p_state text)
@@ -82,7 +85,8 @@ $$;
 
 CREATE FUNCTION public.dictionary_bulk_counts_v1(p_run uuid)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, private, pg_temp AS $$
-  SELECT jsonb_build_object('state',r.state,'queued',count(j.id) FILTER (WHERE j.status='queued'),
+  SELECT jsonb_build_object('state',r.state,'dictionary_id',r.dictionary_id,'provider',r.provider,
+    'target_languages',r.target_languages,'max_inflight',r.max_inflight,'manifest_sha256',r.manifest_sha256,'queued',count(j.id) FILTER (WHERE j.status='queued'),
     'running',count(j.id) FILTER (WHERE j.status='running'),
     'ready',count(j.id) FILTER (WHERE j.status='ready'),
     'failed',count(j.id) FILTER (WHERE j.status='failed'),
@@ -114,6 +118,10 @@ BEGIN
   -- Never supersede a concurrently requested user job, regardless of priority.
   IF EXISTS (SELECT 1 FROM public.dictionary_translation_jobs WHERE word_entry_id=p_entry AND target_lang=p_lang
     AND provider=r.provider AND status IN ('queued','running')) THEN RETURN 'job_exists'; END IF;
+  -- Keep the shared queue small so ordinary background claims do not scan the
+  -- entire corpus. Registration and claim are serialized by the same lock.
+  IF (SELECT count(*) FROM private.dictionary_bulk_jobs b JOIN public.dictionary_translation_jobs active ON active.id=b.job_id
+      WHERE b.run_id=p_run AND active.status IN ('queued','running')) >= 1000 THEN RETURN 'queue_full'; END IF;
   IF EXISTS (SELECT 1 FROM public.dictionary_translation_jobs previous JOIN private.dictionary_bulk_jobs b ON b.job_id=previous.id
       WHERE previous.word_entry_id=p_entry AND previous.target_lang=p_lang AND previous.provider=r.provider
         AND previous.source_fingerprint=p_fingerprint AND previous.source_content_revision=p_content_revision
@@ -127,6 +135,23 @@ BEGIN
     WHERE private.dictionary_bulk_jobs.run_id=excluded.run_id;
   IF NOT EXISTS (SELECT 1 FROM private.dictionary_bulk_jobs WHERE run_id=p_run AND job_id=j.id) THEN RETURN 'other_run'; END IF;
   RETURN 'registered';
+END $$;
+
+-- Narrow helpers preserve the existing invoker boundary of ordinary queue RPCs.
+CREATE FUNCTION public.dictionary_bulk_job_is_active_v1(p_job uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, private, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM private.dictionary_bulk_jobs b JOIN private.dictionary_bulk_runs r ON r.id=b.run_id
+    WHERE b.job_id=p_job AND r.state<>'finished')
+$$;
+CREATE FUNCTION public.dictionary_bulk_cache_unchanged_v1(p_job uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, private, pg_temp AS $$
+BEGIN
+  IF NOT public.dictionary_bulk_job_is_active_v1(p_job) THEN RETURN true; END IF;
+  PERFORM 1 FROM public.word_entry_translations t JOIN public.dictionary_translation_jobs j
+    ON t.word_entry_id=j.word_entry_id AND t.target_lang=j.target_lang AND t.provider=j.provider
+    JOIN private.dictionary_bulk_jobs b ON b.job_id=j.id
+    WHERE j.id=p_job AND t.updated_at=b.observed_cache_updated_at FOR UPDATE OF t;
+  RETURN FOUND;
 END $$;
 
 -- All claim paths serialize on the same lock, preserving lease reclamation and
@@ -145,23 +170,23 @@ BEGIN
 END $claim_guard$;
 
 CREATE OR REPLACE FUNCTION public.claim_dictionary_translation_job_v1() RETURNS SETOF public.dictionary_translation_jobs
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, private, pg_temp AS $$
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_temp AS $$
 DECLARE v_now timestamptz;
 BEGIN
-  PERFORM pg_advisory_xact_lock(674,1);
+  PERFORM pg_advisory_xact_lock(674, 1);
   v_now := clock_timestamp();
   UPDATE public.dictionary_translation_jobs SET status=CASE WHEN attempt>=3 THEN 'failed' ELSE 'queued' END,
     available_at=v_now+interval '5 seconds',lease_token=NULL,lease_expires_at=NULL,error_code='provider_timeout',
     updated_at=v_now,finished_at=CASE WHEN attempt>=3 THEN v_now ELSE NULL END
     WHERE status='running' AND lease_expires_at<=v_now;
   IF (SELECT count(*) FROM public.dictionary_translation_jobs j WHERE j.status='running'
-      AND (j.priority>0 OR NOT EXISTS (SELECT 1 FROM private.dictionary_bulk_jobs b JOIN private.dictionary_bulk_runs br ON br.id=b.run_id WHERE b.job_id=j.id AND br.state<>'finished'))) >= 2 THEN RETURN; END IF;
+      AND (j.priority>0 OR NOT public.dictionary_bulk_job_is_active_v1(j.id))) >= 2 THEN RETURN; END IF;
   RETURN QUERY UPDATE public.dictionary_translation_jobs SET status='running',attempt=attempt+1,
     lease_token=gen_random_uuid(),lease_expires_at=v_now+interval '60 seconds',started_at=v_now,updated_at=v_now
-  WHERE id=(SELECT j.id FROM public.dictionary_translation_jobs j WHERE j.status='queued' AND j.available_at<=v_now AND j.attempt<3
-    AND (j.priority>0 OR NOT EXISTS (SELECT 1 FROM private.dictionary_bulk_jobs b JOIN private.dictionary_bulk_runs br ON br.id=b.run_id WHERE b.job_id=j.id AND br.state<>'finished'))
-    AND (j.priority>0 OR NOT EXISTS (SELECT 1 FROM public.dictionary_translation_jobs a WHERE a.status='running' AND a.priority=0
-       AND NOT EXISTS (SELECT 1 FROM private.dictionary_bulk_jobs b JOIN private.dictionary_bulk_runs br ON br.id=b.run_id WHERE b.job_id=a.id AND br.state<>'finished')))
+  WHERE id=(SELECT j.id FROM public.dictionary_translation_jobs j WHERE j.status='queued' AND j.available_at<=v_now AND j.attempt < 3
+    AND (j.priority>0 OR NOT public.dictionary_bulk_job_is_active_v1(j.id))
+    AND (j.priority>0 OR NOT EXISTS (SELECT 1 FROM public.dictionary_translation_jobs active WHERE active.status = 'running' AND active.priority = 0
+       AND NOT public.dictionary_bulk_job_is_active_v1(active.id)))
     ORDER BY j.priority DESC,j.available_at,j.created_at,j.id LIMIT 1 FOR UPDATE SKIP LOCKED)
   RETURNING *;
 END $$;
@@ -203,26 +228,21 @@ BEGIN
      position('v_job.lease_expires_at <= clock_timestamp()' IN body)=0 THEN
     RAISE EXCEPTION 'unexpected_completion_fence';
   END IF;
-  body := replace(body, point, $guard$  IF EXISTS (SELECT 1 FROM private.dictionary_bulk_jobs b JOIN private.dictionary_bulk_runs br ON br.id=b.run_id WHERE b.job_id=p_job_id AND br.state<>'finished') THEN
-    PERFORM 1 FROM public.word_entry_translations t JOIN private.dictionary_bulk_jobs b ON b.job_id=p_job_id
-      WHERE t.word_entry_id=v_job.word_entry_id AND t.target_lang=v_job.target_lang AND t.provider=v_job.provider
-        AND t.updated_at=b.observed_cache_updated_at FOR UPDATE OF t;
-    IF NOT FOUND THEN
-      UPDATE public.dictionary_translation_jobs SET status='superseded', error_code='source_changed',
-        lease_token=NULL,lease_expires_at=NULL,finished_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=p_job_id;
-      RETURN false;
-    END IF;
+  body := replace(body, point, $guard$  IF NOT public.dictionary_bulk_cache_unchanged_v1(p_job_id) THEN
+    UPDATE public.dictionary_translation_jobs SET status='superseded', error_code='source_changed',
+      lease_token=NULL,lease_expires_at=NULL,finished_at=clock_timestamp(),updated_at=clock_timestamp() WHERE id=p_job_id;
+    RETURN false;
   END IF;
 $guard$ || point);
   EXECUTE body;
-  ALTER FUNCTION public.complete_dictionary_translation_job_v1(uuid,uuid,jsonb,text) SECURITY DEFINER;
-  ALTER FUNCTION public.complete_dictionary_translation_job_v1(uuid,uuid,jsonb,text) SET search_path TO pg_catalog, public, private, pg_temp;
 END $fence$;
 
-REVOKE ALL ON FUNCTION public.dictionary_bulk_create_v1(uuid,uuid,text[],text,integer),
+REVOKE ALL ON FUNCTION public.dictionary_bulk_create_v1(uuid,uuid,text[],text,integer,text),
   public.dictionary_bulk_set_state_v1(uuid,text), public.dictionary_bulk_register_v1(uuid,uuid,text,text,timestamptz,text,text,text,text),
-  public.claim_dictionary_bulk_job_v1(uuid), public.dictionary_bulk_status_v1(uuid), public.dictionary_bulk_observe_v1(uuid), public.dictionary_bulk_counts_v1(uuid), public.dictionary_bulk_cancel_v1(uuid) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.dictionary_bulk_create_v1(uuid,uuid,text[],text,integer),
+  public.claim_dictionary_bulk_job_v1(uuid), public.dictionary_bulk_status_v1(uuid), public.dictionary_bulk_observe_v1(uuid), public.dictionary_bulk_counts_v1(uuid), public.dictionary_bulk_cancel_v1(uuid),
+  public.dictionary_bulk_job_is_active_v1(uuid), public.dictionary_bulk_cache_unchanged_v1(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.dictionary_bulk_create_v1(uuid,uuid,text[],text,integer,text),
   public.dictionary_bulk_set_state_v1(uuid,text), public.dictionary_bulk_register_v1(uuid,uuid,text,text,timestamptz,text,text,text,text),
-  public.claim_dictionary_bulk_job_v1(uuid), public.dictionary_bulk_status_v1(uuid), public.dictionary_bulk_observe_v1(uuid), public.dictionary_bulk_counts_v1(uuid), public.dictionary_bulk_cancel_v1(uuid) TO service_role;
+  public.claim_dictionary_bulk_job_v1(uuid), public.dictionary_bulk_status_v1(uuid), public.dictionary_bulk_observe_v1(uuid), public.dictionary_bulk_counts_v1(uuid), public.dictionary_bulk_cancel_v1(uuid),
+  public.dictionary_bulk_job_is_active_v1(uuid), public.dictionary_bulk_cache_unchanged_v1(uuid) TO service_role;
 COMMIT;

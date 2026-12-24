@@ -43,12 +43,13 @@ const db = getDbUrl();
         first,
         dictionary,
       ]);
-      await c.query("select dictionary_bulk_create_v1($1,$2,$3,$4,$5)", [
+      await c.query("select dictionary_bulk_create_v1($1,$2,$3,$4,$5,$6)", [
         run,
         dictionary,
         ["ru"],
         "openai",
         10,
+        "a".repeat(64),
       ]);
       for (let i = 0; i < 10; i++) {
         const id = i === 0 ? first : await insertWord(c, `e2e-${randomUUID()}`);
@@ -122,6 +123,14 @@ const db = getDbUrl();
             return reply(
               (
                 await apiPool.query("select dictionary_bulk_observe_v1($1) v", [
+                  b.p_run,
+                ])
+              ).rows[0].v,
+            );
+          if (u.pathname.endsWith("/dictionary_bulk_counts_v1"))
+            return reply(
+              (
+                await apiPool.query("select dictionary_bulk_counts_v1($1) v", [
                   b.p_run,
                 ])
               ).rows[0].v,
@@ -278,6 +287,7 @@ const db = getDbUrl();
         },
         stdio: ["ignore", "pipe", "pipe"],
       });
+      const exited = new Promise<number | null>((r) => child.once("close", r));
       let logs = "";
       child.stdout!.on("data", (x) => (logs += x));
       child.stderr!.on("data", (x) => (logs += x));
@@ -298,10 +308,6 @@ const db = getDbUrl();
           await c.query("select dictionary_bulk_counts_v1($1) v", [run])
         ).rows[0].v;
         expect(Number(counts.ready)).toBe(10);
-        const exited = new Promise<number | null>((r) =>
-          child.once("close", r),
-        );
-        child.kill("SIGTERM");
         expect(await exited).toBe(0);
         expect(
           (await c.query("select dictionary_bulk_status_v1($1) v", [run]))

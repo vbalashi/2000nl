@@ -835,7 +835,7 @@
     {
       "migrationId": 461,
       "file": "db/migrations/461_dictionary_bulk_queue.sql",
-      "sha256": "e4bca119f2e0b50699ef698e08e6d3f8c182cbd2aa7a2cb09c3c14ef4f5cf75f"
+      "sha256": "4b6933aa637f6090e94eed754c94c0e301387c2bc1e6fe997721835177748db7"
     }
   ],
   "postflightProbe": "db/deploy-contract/postflight-461.sql",

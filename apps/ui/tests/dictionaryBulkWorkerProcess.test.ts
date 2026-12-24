@@ -79,6 +79,12 @@ describe("bulk worker process", () => {
           return reply({ state: "running", foreground_wait_seconds: 0 });
         if (req.url === "/rest/v1/rpc/claim_dictionary_bulk_job_v1")
           return reply(jobs.length ? [jobs.shift()] : []);
+        if (req.url === "/rest/v1/rpc/dictionary_bulk_counts_v1")
+          return reply({
+            state: paused ? "paused" : "running",
+            queued: 0,
+            running: 1,
+          });
         if (req.url === "/rest/v1/rpc/dictionary_bulk_status_v1")
           return reply(paused ? "paused" : "running");
         if (req.url === "/rest/v1/rpc/dictionary_bulk_set_state_v1") {

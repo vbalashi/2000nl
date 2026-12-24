@@ -30,12 +30,13 @@ suite("bounded dictionary bulk queue", () => {
       d,
     ]);
     const run = randomUUID();
-    await c.query("select dictionary_bulk_create_v1($1,$2,$3,$4,$5)", [
+    await c.query("select dictionary_bulk_create_v1($1,$2,$3,$4,$5,$6)", [
       run,
       d,
       ["en", "ru"],
       "openai",
       limit,
+      "a".repeat(64),
     ]);
     return { id, d, run };
   }
@@ -606,4 +607,30 @@ suite("bounded dictionary bulk queue", () => {
       ).toBe("running");
     });
   });
+  test("registration fails closed at the shared backlog ceiling", async () => {
+    await withTransaction(pool, async (c) => {
+      const { id, d, run } = await setup(c);
+      await c.query(
+        `insert into word_entries(language_code,headword,dictionary_id,raw) select 'nl','load-'||i,$1,'{}'::jsonb from generate_series(1,1000) i`,
+        [d],
+      );
+      await c.query(
+        `insert into dictionary_translation_jobs(word_entry_id,target_lang,provider,source_fingerprint,source_row_revision,source_content_revision,translation_policy_version,provider_revision) select id,'en','openai','fingerprint',repeat('a',64),'content','policy','provider' from word_entries where dictionary_id=$1 and id<>$2`,
+        [d, id],
+      );
+      await c.query(
+        `insert into private.dictionary_bulk_jobs(run_id,job_id,observed_cache_updated_at) select $1,j.id,clock_timestamp() from dictionary_translation_jobs j join word_entries w on w.id=j.word_entry_id where w.dictionary_id=$2`,
+        [run, d],
+      );
+      expect(await add(c, run, id)).toBe("queue_full");
+      expect(
+        (
+          await c.query(
+            "select count(*)::int n from dictionary_translation_jobs where word_entry_id=$1",
+            [id],
+          )
+        ).rows[0].n,
+      ).toBe(0);
+    });
+  }, 20000);
 });

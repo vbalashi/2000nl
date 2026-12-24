@@ -7,6 +7,7 @@ export async function runBulkTranslationWorker<T>(input: {
   signal: AbortSignal;
   claim: () => Promise<T | null>;
   status: () => Promise<string | null>;
+  idle: () => Promise<"running" | "paused" | "drained">;
   guard: () => Promise<boolean>;
   execute: (job: T) => Promise<BulkJobResult>;
   pause: () => Promise<boolean>;
@@ -26,6 +27,7 @@ export async function runBulkTranslationWorker<T>(input: {
   let checkedAt = 0;
   let lastHealthy = false;
   let guardFlight: Promise<boolean> | undefined;
+  let idleFlight: Promise<"running" | "paused" | "drained"> | undefined;
   const requestStop = (why: BulkWorkerOutcome) => {
     stopped = true;
     if (why === "error") reason = why;
@@ -64,7 +66,10 @@ export async function runBulkTranslationWorker<T>(input: {
         if (stopped) break;
         const job = await input.claim();
         if (!job) {
-          const state = await input.status();
+          idleFlight ??= input.idle().finally(() => {
+            idleFlight = undefined;
+          });
+          const state = await idleFlight;
           if (state !== "running") {
             requestStop("paused");
             break;

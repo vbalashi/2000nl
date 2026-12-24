@@ -27,12 +27,13 @@ async function main() {
     },
   });
   let name: string, params: Record<string, unknown>;
-  if (action === "create" && args.length === 4) {
-    const [dictionary, limitText, provider, languages] = args,
+  if (action === "create" && args.length === 5) {
+    const [dictionary, limitText, provider, languages, manifestSha] = args,
       limit = Number(limitText),
       list = languages.split(",");
     if (
       !uuid.test(dictionary) ||
+      !/^[0-9a-f]{64}$/.test(manifestSha) ||
       !Number.isInteger(limit) ||
       limit < 10 ||
       limit > 20 ||
@@ -49,6 +50,7 @@ async function main() {
       p_languages: list,
       p_provider: provider,
       p_limit: limit,
+      p_manifest_sha256: manifestSha,
     };
   } else if (action === "cancel" && args.length === 0) {
     name = "dictionary_bulk_cancel_v1";

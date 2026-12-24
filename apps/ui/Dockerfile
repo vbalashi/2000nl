@@ -48,7 +48,7 @@ WORKDIR /app
 # The same immutable image can run a one-shot, offline dictionary refresh.
 # Keep the loader outside the web root. No data or credentials are bundled.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    python3 python3-psycopg2 python3-jsonschema \
+    python3 python3-psycopg2 python3-jsonschema util-linux \
     && rm -rf /var/lib/apt/lists/*
 COPY packages/ingestion/src/importer/*.py /dictionary-ingestion/packages/ingestion/src/importer/
 COPY packages/shared/dictionary-source/defaults.json /dictionary-ingestion/packages/shared/dictionary-source/
@@ -91,6 +91,7 @@ COPY --from=builder /workspace/apps/ui/.next/dictionary-translation-worker.cjs .
 COPY --from=builder /workspace/apps/ui/.next/dictionary-bulk-worker.cjs ./dictionary-bulk-worker.cjs
 COPY --from=builder /workspace/apps/ui/.next/dictionary-bulk-register.cjs ./dictionary-bulk-register.cjs
 COPY --from=builder /workspace/apps/ui/.next/dictionary-bulk-control.cjs ./dictionary-bulk-control.cjs
+COPY --from=builder /workspace/apps/ui/.next/dictionary-bulk-supervisor.cjs ./dictionary-bulk-supervisor.cjs
 COPY --from=builder /workspace/apps/ui/.next/product-analytics-staging.cjs ./scripts/product-analytics-staging.cjs
 COPY --from=builder /workspace/apps/ui/scripts/posthog-staging-smoke.mjs ./scripts/posthog-staging-smoke.mjs
 # Translation prompts use dynamic runtime filenames and are not discovered by

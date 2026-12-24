@@ -56,13 +56,22 @@ describe("bulk registration process", () => {
       file = path.join(dir, "manifest");
     await writeFile(file, data, { mode: 0o600 });
     const requests: { url: string | undefined; body: any }[] = [];
+    let boundManifest = sha;
     const server = createServer(async (req, res) => {
       let raw = "";
       for await (const chunk of req) raw += chunk;
       requests.push({ url: req.url, body: JSON.parse(raw || "{}") });
       res.setHeader("content-type", "application/json");
-      if (req.url === "/rest/v1/rpc/dictionary_bulk_status_v1")
-        return res.end(JSON.stringify("paused"));
+      if (req.url === "/rest/v1/rpc/dictionary_bulk_counts_v1")
+        return res.end(
+          JSON.stringify({
+            state: "paused",
+            dictionary_id: dictionary,
+            provider: "openai",
+            manifest_sha256: boundManifest,
+            target_languages: ["ru"],
+          }),
+        );
       if (req.url === "/rest/v1/rpc/dictionary_translation_source_v1")
         return res.end(
           JSON.stringify({ word, revision: row.source_row_revision }),
@@ -78,7 +87,7 @@ describe("bulk registration process", () => {
     const origin = `http://127.0.0.1:${address.port}`;
     const run = async (hash: string) =>
       new Promise<{ code: number | null; logs: string }>((resolve) => {
-        const child = spawn(process.execPath, [bundle, file, hash], {
+        const child = spawn(process.execPath, [bundle, file, hash, "0", "1"], {
           cwd: process.cwd(),
           env: {
             NODE_ENV: "test",
@@ -105,6 +114,14 @@ describe("bulk registration process", () => {
       const wrong = await run("b".repeat(64));
       expect(wrong.code).toBe(1);
       expect(requests).toHaveLength(0);
+      boundManifest = "0".repeat(64);
+      const mismatchedRun = await run(sha);
+      expect(mismatchedRun.code).toBe(1);
+      expect(requests.map((r) => r.url)).toEqual([
+        "/rest/v1/rpc/dictionary_bulk_counts_v1",
+      ]);
+      requests.length = 0;
+      boundManifest = sha;
       const right = await run(sha);
       expect(right.code).toBe(0);
       const reg = requests.filter(
