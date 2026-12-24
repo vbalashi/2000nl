@@ -84,6 +84,8 @@
 .choices button svg { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); }
 .choices button[data-state=yes], .field input[data-state=yes] { border-color: var(--practice-success); background: var(--practice-success-soft); color: var(--practice-success); }
 .choices button[data-state=miss], .field input[data-state=miss] { border-color: var(--practice-danger); background: var(--practice-danger-soft); color: var(--practice-danger); }
+/* Keep double taps on answered choices in the card’s pointer handlers. */
+.choices button:disabled { pointer-events: none; }
 .choices button:disabled, .field input:read-only { opacity: 1; cursor: default; }
 .feedback { flex: 1 0 auto; display: flex; align-items: flex-start; min-height: 82px; }
 .feedback .region { width: 100%; align-items: start; }

@@ -258,6 +258,19 @@ test("keyboard play reveals an offscreen choice before submitting it", async ({p
   await expect(page.getByTestId("games-session").locator("button:focus")).toHaveCount(1);
 });
 
+test("a tablet keeps the active draft visible with a hardware keyboard on rotation", async ({page}) => {
+  await startLongGame(page, true, 50);
+  await page.setViewportSize({width: 834, height: 1194});
+  const field = page.getByTestId("game-card").locator("input");
+  await field.fill("boek");
+  await expect(field).toBeInViewport({ratio: 1});
+  await page.setViewportSize({width: 1194, height: 834});
+  await expect.poll(() => page.getByTestId("game-card-content").evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan(800);
+  await expect(field).toBeInViewport({ratio: 1});
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("boek");
+});
+
 test("a tablet keeps a revealed choice visible after landscape reflow", async ({page}) => {
   await startLongGame(page, false, 50);
   await page.setViewportSize({width: 834, height: 1194});
@@ -294,6 +307,21 @@ test("holding Enter through a save failure keeps the attempt for an explicit ret
   await expect.poll(() => attempts.length).toBe(3);
   expect(attempts[0]).toBeTruthy();
   expect(new Set(attempts).size).toBe(1);
+});
+
+test("a double tap on a choice keeps Next ready for the keyboard", async ({page, hasTouch}) => {
+  await startLongGame(page, false, 1);
+  await page.setViewportSize({width: 390, height: 844});
+  const first = page.locator("button[data-choice]:visible").first();
+  await expect(first).toBeInViewport({ratio: 1});
+  const box = (await first.boundingBox())!;
+  const pointer = hasTouch ? page.touchscreen.tap.bind(page.touchscreen) : page.mouse.click.bind(page.mouse);
+  for (let i = 0; i < 2; i++) await pointer(box.x + box.width / 2, box.y + box.height / 2);
+  const next = page.getByTestId("game-next");
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(next).toBeDisabled();
+  await expect(first).toBeFocused();
 });
 
 test("a double tap on Show options cannot submit the replacement Skip action", async ({page, hasTouch}) => {
