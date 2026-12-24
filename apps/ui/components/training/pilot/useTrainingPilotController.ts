@@ -539,7 +539,8 @@ export function useTrainingPilotController({
   });
 
   const initialDraft = selectionDraft({
-    family: exerciseFamily, scenarioId: activeScenario, modes: enabledModes, cardFilter,
+    family: exerciseFamily, scenarioId: activeScenario, cardFilter,
+    modes: exerciseFamily === "word-in-context" ? ["definition-to-word"] : enabledModes,
     listValue: activeListValue, newReviewRatio, sessionSize, focusFilter,
   });
 

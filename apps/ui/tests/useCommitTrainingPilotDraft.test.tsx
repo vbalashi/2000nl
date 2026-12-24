@@ -469,6 +469,21 @@ test("server-side material loss leaves the session uncommitted", async () => {
   expect(resetQueue).not.toHaveBeenCalled();
 });
 
+test("resuming translation projects a reverse draft without changing word directions", () => {
+  const { result } = renderHook(() => useTrainingPilotController({
+    enabled: false, loadTrainingScenarios: vi.fn(), interfaceLanguage: "en", setupPrerequisites: "ready",
+    activeScenario: "understanding", enabledModes: ["word-to-definition", "definition-to-word"],
+    cardFilter: "both", activeListValue: "", newReviewRatio: 2,
+    sessionSize: 10, focusFilter: { dateWindow: "all" },
+    listOptions: [], dictionaryOptions: [], sourceOptions: [],
+    onCommitDraft: vi.fn(), onRetry: vi.fn(),
+  }));
+  act(() => result.current.setExerciseFamilyForResume("word-in-context"));
+  expect(result.current.initialDraft.modes).toEqual(["definition-to-word"]);
+  act(() => result.current.setExerciseFamilyForResume("meaning"));
+  expect(result.current.initialDraft.modes).toEqual(["word-to-definition", "definition-to-word"]);
+});
+
 test.each([
   { initialWordModes: undefined },
   { initialWordModes: ["word-to-definition", "definition-to-word"] },

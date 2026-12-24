@@ -1622,7 +1622,7 @@ function TrainingScreenContent({
   const [startError, setStartError] = useState<string | null>(null);
   const commitPilotSessionDraft = useCommitTrainingPilotDraft({
     initialWordModes: activeTrainingScope?.languageCode === catalogLanguage && !activeTrainingScope.hasSavedScope
-      ? activeTrainingScope.modesEnabled : undefined,
+      ? setupEnabledModes : undefined,
     userId: user?.id,
     languageCode: catalogLanguage,
     resolveList: resolveListValue,
