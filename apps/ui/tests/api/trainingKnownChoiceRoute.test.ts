@@ -23,3 +23,36 @@ test('refuses unauthenticated and connected clients',async()=>{
 test('reports bounded conflict codes without exposing raw database errors',async()=>{
  rpc.mockResolvedValue({data:null,error:{message:'meaning_progress_conflict private internal data'}});const result=await post(body);expect(result.status).toBe(409);expect(await result.json()).toEqual({error:'meaning_progress_conflict'});
 });
+
+test.each(["platform_action_not_available", "training_pair_excluded", "platform_card_state_conflict"])(
+  "reports %s as a state conflict for clients with stale choices",
+  async code => {
+    rpc.mockResolvedValue({ data: null, error: { message: code + " internal details" } });
+    const result = await post({ ...body, knownDirections: ["word-to-definition", "definition-to-word"] });
+    expect(result.status).toBe(409);
+    expect(await result.json()).toEqual({ error: code });
+  },
+);
+test("keeps an unknown RPC failure retryable", async () => {
+  rpc.mockResolvedValue({ data: null, error: { message: "unknown internal error" } });
+  const result = await post(body);
+  expect(result.status).toBe(503);
+  expect(await result.json()).toEqual({ error: "training_known_choice_failed" });
+});
+
+test("binds a linked display to the same atomic RPC, preserving the canonical signature otherwise", async () => {
+  const alternate = "00000000-0000-4000-8000-000000000002";
+  expect((await post({ ...body, displayedEntryId: alternate })).status).toBe(200);
+  expect(rpc).toHaveBeenCalledWith("set_training_known_directions_as_principal_v1",
+    expect.objectContaining({ p_entry_id: id, p_displayed_entry_id: alternate, p_client_event_id: id }));
+  expect((await post({ ...body, displayedEntryId: id })).status).toBe(200);
+  expect(rpc.mock.calls[1][1]).not.toHaveProperty("p_displayed_entry_id");
+  expect(rpc).toHaveBeenCalledTimes(2);
+});
+
+test("rejects malformed displays before calling the RPC", async () => {
+  for (const displayedEntryId of [null, "", "invalid", [id]]) {
+    expect((await post({ ...body, displayedEntryId })).status).toBe(400);
+  }
+  expect(rpc).not.toHaveBeenCalled();
+});

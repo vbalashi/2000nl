@@ -1604,7 +1604,8 @@ function TrainingScreenContent({
   const applyPilotPreferences = useCallback(
     (draft: TrainingSetupDraft) => {
       setActiveScenario(draft.family === "meaning" ? draft.scenarioId : "understanding", { persist: false });
-      setEnabledModes(draft.modes, { persist: false });
+      // The latched run owns the forced reverse direction of a translation.
+      if (draft.family !== "word-in-context") setEnabledModes(draft.modes, { persist: false });
       setCardFilterPreference(draft.cardFilter, { persist: false });
       setNewReviewRatio(draft.newReviewRatio, { persist: false });
       setSessionSize(draft.sessionSize ?? DEFAULT_SESSION_SIZE);
@@ -1620,6 +1621,8 @@ function TrainingScreenContent({
   const emptyWordPlan = useRef(false);
   const [startError, setStartError] = useState<string | null>(null);
   const commitPilotSessionDraft = useCommitTrainingPilotDraft({
+    initialWordModes: activeTrainingScope?.languageCode === catalogLanguage && !activeTrainingScope.hasSavedScope
+      ? setupEnabledModes : undefined,
     userId: user?.id,
     languageCode: catalogLanguage,
     resolveList: resolveListValue,
@@ -2008,6 +2011,11 @@ function TrainingScreenContent({
         return;
       }
       if(restored.kind==="cancelled")return;
+      // Resume owns its run modes. The deferred setup still needs the
+      // language-specific word directions when this run is translation.
+      const setupModes = record.family === "word-in-context"
+        ? activeTrainingScope?.modesEnabled as TrainingMode[] | undefined
+        : record.modes;
       if(restored.kind!=="resumable"){
         await clearTrainingSessionResume(user.id);
         if(!componentMountedRef.current||!resumeOperation.isCurrent())return;
@@ -2016,7 +2024,8 @@ function TrainingScreenContent({
           if(savedList)applyListLocal(savedList);
           if(activeTrainingScope)lastAppliedActiveTrainingScopeRef.current=activeTrainingScope;
           setActiveScenario(record.family==="idiom"||record.family==="sentence"?"understanding":record.scenarioId,{persist:false});
-          setEnabledModes(record.modes,{persist:false});setCardFilterPreference(record.cardFilter,{persist:false});
+          if (setupModes) setEnabledModes(setupModes, { persist: false });
+          setCardFilterPreference(record.cardFilter,{persist:false});
           setNewReviewRatio(record.newReviewRatio,{persist:false});setSessionSize(record.sessionSize);setTrainingFocusFilter(record.focusFilter);
           setIdiomSession(null);setSentenceSession(null);setActiveExerciseFamily("meaning");setExerciseFamilyForResume("meaning");
           setCurrentWord(null);replaceTrainingSessionId(null);setLatchedSessionPlan(null);setSessionPlannedTotal(null);setSessionConsumedCardKeys([]);setSessionCompletedActions(0);
@@ -2041,7 +2050,7 @@ function TrainingScreenContent({
         lastAppliedActiveTrainingScopeRef.current = activeTrainingScope;
       }
       setActiveScenario(restored.family==="idiom"||restored.family==="sentence"?"understanding":record.scenarioId, { persist: false });
-      setEnabledModes(record.modes, { persist: false });
+      if (setupModes) setEnabledModes(setupModes, { persist: false });
       setCardFilterPreference(record.cardFilter, { persist: false });
       setNewReviewRatio(record.newReviewRatio, { persist: false });
       setSessionSize(record.sessionSize);
@@ -2501,8 +2510,7 @@ function TrainingScreenContent({
           retryDisabled: actionLoading,
           onRetry: () => void retryAcceptedTransitionLoad(),
         }
-      : queuedGradeError
-        ? { kind: "status", message: platformV2Message(onboardingLang, "senseCard.training.actionFailed") }
+      // TrainingGradeDeliveryNotice owns rejected grades, including after navigation.
       : nextCardOverrideNotice
         ? { kind: "status", message: nextCardOverrideNotice }
         : null;

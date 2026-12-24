@@ -155,6 +155,10 @@ async function submitFrozenPlatformV2Action(
     payload.contractVersion !== "platform-action-v2" ||
     !payload.accepted
   ) {
+    if (request.trainingSessionId && response.status === 409 && "error" in payload && payload.error === "state_conflict") {
+      // A linked presentation can change even when its scheduler revision matches.
+      publishPlatformV2CardStateChanged(request.target.entryId, false);
+    }
     throw new PlatformTrainingActionError(
       "error" in payload && payload.error
         ? payload.error

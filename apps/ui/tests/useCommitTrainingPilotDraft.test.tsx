@@ -71,6 +71,7 @@ test("ordinary Start keeps one diagnostic identity across scope, session, select
   expect(requestId).not.toBe("start-diagnostic");
   expect(startTrainingSession.mock.calls[0]?.[2]).not.toHaveProperty("transitionId");
   expect(updateActiveTrainingScope.mock.calls[0]?.[0]).not.toHaveProperty("transitionId");
+  expect(updateActiveTrainingScope.mock.calls[0]?.[0].modesEnabled).toEqual(draft.modes);
   expect(transitionEvents(dispatch)).not.toContainEqual(expect.objectContaining({ stage: "transition.total" }));
 
   claimTrainingEntryPresentation("word-1", "start-diagnostic");
@@ -468,7 +469,25 @@ test("server-side material loss leaves the session uncommitted", async () => {
   expect(resetQueue).not.toHaveBeenCalled();
 });
 
-test("word in context starts only the ordinary reverse queue with a presentation marker", async () => {
+test("resuming translation projects a reverse draft without changing word directions", () => {
+  const { result } = renderHook(() => useTrainingPilotController({
+    enabled: false, loadTrainingScenarios: vi.fn(), interfaceLanguage: "en", setupPrerequisites: "ready",
+    activeScenario: "understanding", enabledModes: ["word-to-definition", "definition-to-word"],
+    cardFilter: "both", activeListValue: "", newReviewRatio: 2,
+    sessionSize: 10, focusFilter: { dateWindow: "all" },
+    listOptions: [], dictionaryOptions: [], sourceOptions: [],
+    onCommitDraft: vi.fn(), onRetry: vi.fn(),
+  }));
+  act(() => result.current.setExerciseFamilyForResume("word-in-context"));
+  expect(result.current.initialDraft.modes).toEqual(["definition-to-word"]);
+  act(() => result.current.setExerciseFamilyForResume("meaning"));
+  expect(result.current.initialDraft.modes).toEqual(["word-to-definition", "definition-to-word"]);
+});
+
+test.each([
+  { initialWordModes: undefined },
+  { initialWordModes: ["word-to-definition", "definition-to-word"] },
+])("word in context preserves word preferences and starts only the reverse queue (%j)", async ({ initialWordModes }) => {
   startTrainingSession.mockReset().mockResolvedValue({
     sessionId: "context-session", runStatus: "active",
     plannedNew: 0, plannedReview: 1, plannedTotal: 1,
@@ -480,13 +499,15 @@ test("word in context starts only the ordinary reverse queue with a presentation
     userId: "user-1", languageCode: "nl", resolveList: () => null,
     applyListLocally: vi.fn(), applyPreferences: vi.fn(), applyFocusFilter,
     resetQueue: vi.fn(), loadStats: vi.fn(), loadWord,
-    reportError: vi.fn(),
+    reportError: vi.fn(), initialWordModes,
   }));
   await act(async () => {
     expect(await result.current({ ...draft, family: "word-in-context",
       modes: ["definition-to-word"], materialMode: "all-dictionaries",
       partOfSpeech: ["ww"], cardFilter: "review" })).toBe(true);
   });
+  // Translation has no direction picker. Keep the saved word directions.
+  expect(updateActiveTrainingScope).toHaveBeenCalledWith(expect.objectContaining({ modesEnabled: initialWordModes ?? null }));
   expect(startTrainingSession).toHaveBeenCalledWith("user-1", ["definition-to-word"],
     expect.objectContaining({ trainingFilter: expect.objectContaining({
       presentationMode: "word-in-context", partOfSpeech: ["ww"],

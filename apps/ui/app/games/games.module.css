@@ -151,6 +151,10 @@
   min-width: 0;
   min-height: 0;
 }
+/* Reduced motion must not defer visibility past focus restoration. */
+@media (prefers-reduced-motion:reduce) {
+  .catalog, .catalog * { transition-property: none; }
+}
 .catalog[aria-hidden=true] { visibility: hidden; transform: translateX(calc(-1 * var(--slide))); }
 .section[aria-hidden=true] { visibility: hidden; }
 @media (prefers-reduced-motion:no-preference) {

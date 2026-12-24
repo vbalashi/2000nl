@@ -110,22 +110,18 @@ test("exercise display target uses exact family direction", async () => {
     }),
   );
 });
-test("read is an exact permit-bound first-party projection, never a search", async () => {
-  expect(
-    (
-      await POST(
-        request({
-          operation: "read",
-          sessionId,
-          permitId,
-          entryId,
-          cardTypeId: "word-to-definition",
-          contentLanguageCode: "nl",
-          translationTargetLanguageCode: null,
-        }),
-      )
-    ).status,
-  ).toBe(200);
+const read = {
+  operation: "read",
+  sessionId,
+  permitId,
+  entryId,
+  cardTypeId: "word-to-definition",
+  contentLanguageCode: "nl",
+  translationTargetLanguageCode: null,
+};
+test.each([true, undefined])("permit refresh preserves the renderer's linked material support (%s)", async supportsTrainingPresentation => {
+  const response = await POST(request({ ...read, supportsTrainingPresentation }));
+  expect(response.status).toBe(200);
   expect(scope).toHaveBeenCalledWith(owner, "platform:read");
   expect(rpc).not.toHaveBeenCalled();
   expect(lookup).toHaveBeenCalledWith(
@@ -134,6 +130,13 @@ test("read is an exact permit-bound first-party projection, never a search", asy
     undefined,
     { sessionId, permitId },
   );
+  expect(lookup.mock.calls[0][1].supportsTrainingPresentation).toBe(supportsTrainingPresentation);
+});
+test("only the renderer can opt into alternate material, never select its source", async () => {
+  for (const patch of [{ supportsTrainingPresentation: "true" }, { displayedEntryId: permitId }]) {
+    expect((await POST(request({ ...read, ...patch }))).status).toBe(400);
+  }
+  expect(lookup).not.toHaveBeenCalled();
 });
 test("unauthenticated/connected/disabled requests cannot create permits", async () => {
   authenticate.mockResolvedValueOnce(

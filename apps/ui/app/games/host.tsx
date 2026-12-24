@@ -11,6 +11,7 @@ import {authenticatedJsonHeaders} from "@/lib/platform/platformV2Http";
 import type {Catalog, Language} from "./model";
 import type {GameLibrary} from "./picker";
 import {loadGameLibrary, type GameLibraryRequest} from "./library";
+import {preventRepeatedGameAction} from "./session";
 import {GamesPreview} from "./preview";
 import {useGameProgress} from "./useGameProgress";
 import en from "./en.json";
@@ -37,6 +38,7 @@ export default function GameHost(props: Props) {
 function AccountGames({source, onPendingChange, reload, ...props}: Props & {reload: () => void}) {
   const {userId, language, onClose} = props;
   const [pending, setPending] = useState(false);
+  const retryButton = React.useRef<HTMLButtonElement>(null);
   const [leaving, setLeaving] = useState(false);
   const {progress, failedRead, failedWrite, answer, retryWrite, discardUnconfirmed} = useGameProgress(userId, writing => {
     setPending(writing);
@@ -139,12 +141,13 @@ function AccountGames({source, onPendingChange, reload, ...props}: Props & {relo
         source?.kind === "collection" ? {collectionId: source.id} : undefined}
     />}
     {failedWrite && <DialogSurface className={dialog.dialog} lang={language}
+      initialFocusRef={retryButton} onKeyDownCapture={preventRepeatedGameAction}
       aria-labelledby="game-write-error" aria-describedby="game-write-description" onDismiss={() => void retryWrite()}>
       <h2 className={dialog.title} id="game-write-error">{messages.saveFailed}</h2>
       <p className={dialog.body} id="game-write-description">{messages.offline}</p>
       <div className={dialog.actions}>
-        <button className={dialog.button} onClick={() => { props.onPlayingChange(false); discardUnconfirmed(); }}>{messages.discard}</button>
-        <button className={dialog.button + " " + dialog.primary} onClick={() => void retryWrite()}>{messages.again}</button>
+        <button tabIndex={0} className={dialog.button} onClick={() => { props.onPlayingChange(false); discardUnconfirmed(); }}>{messages.discard}</button>
+        <button tabIndex={0} ref={retryButton} className={dialog.button + " " + dialog.primary} onClick={() => void retryWrite()}>{messages.again}</button>
       </div>
     </DialogSurface>}
   </>;

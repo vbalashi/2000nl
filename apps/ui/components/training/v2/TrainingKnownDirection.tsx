@@ -8,13 +8,14 @@ type Props = {
   knownLabel: string;
   learningLabel: string;
   actionLabel: string;
+  unavailableLabel?: string;
   disabled: boolean;
   onToggle: () => void;
   children: React.ReactNode;
 };
 
 export function TrainingKnownDirection({
-  label, initiallyKnown, known, knownLabel, learningLabel, actionLabel, disabled, onToggle, children,
+  label, initiallyKnown, known, knownLabel, learningLabel, actionLabel, unavailableLabel, disabled, onToggle, children,
 }: Props) {
   const [visual, setVisual] = React.useState(() => ({ known: initiallyKnown, changed: false }));
   // Track display transitions separately so the draft is actionable throughout the pulse.
@@ -37,11 +38,13 @@ export function TrainingKnownDirection({
               aria-hidden="true"
             />
           )}
-          <span key={`status-${motion ?? "idle"}`} className={s.stateLabel}>{known ? knownLabel : learningLabel}</span>
+          <span key={`status-${motion ?? "idle"}`} className={s.stateLabel}>{unavailableLabel ?? (known ? knownLabel : learningLabel)}</span>
         </div>
-        <button type="button" className={`${s.link} ${s.directionAction}`} disabled={disabled} onClick={onToggle}>
-          {actionLabel}
-        </button>
+        {!unavailableLabel && (
+          <button type="button" className={`${s.link} ${s.directionAction}`} disabled={disabled} onClick={onToggle}>
+            {actionLabel}
+          </button>
+        )}
       </div>
     </div>
   );

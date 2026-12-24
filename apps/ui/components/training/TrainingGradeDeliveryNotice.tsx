@@ -22,7 +22,7 @@ export function TrainingGradeDeliveryNotice({ userId, language }: {
 
   if (!rejected) return null;
   return (
-    <div className="fixed inset-x-4 top-4 z-[80] mx-auto max-w-md">
+    <div className="fixed inset-x-4 top-[calc(env(safe-area-inset-top,0px)+1rem)] z-[80] mx-auto max-w-md">
       <TransientNotice tone="error" dismissLabel={getInterfaceCatalog(language).senseCard.dismiss}
         onDismiss={() => {
           dismissGradeRejection(userId, rejected);

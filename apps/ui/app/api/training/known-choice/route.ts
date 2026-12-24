@@ -19,11 +19,18 @@ async function handlePOST(request: NextRequest) {
   if (service instanceof Response) return service;
   const { data, error } = await service.supabase.rpc("set_training_known_directions_as_principal_v1", {
     p_user_id: auth.principal.userId, p_entry_id: input.entryId, p_session_id: input.trainingSessionId,
+    // Missing display IDs from older clients mean the canonical article.
+    ...(input.displayedEntryId && input.displayedEntryId.toLowerCase() !== input.entryId.toLowerCase()
+      ? { p_displayed_entry_id: input.displayedEntryId } : {}),
     p_current_direction: input.currentDirection, p_known_directions: input.knownDirections,
     p_expected_revision: input.revision, p_client_event_id: input.clientEventId,
   });
   if (error) {
-    const conflict = ["meaning_progress_conflict", "known_choice_idempotency_conflict", "training_session_superseded", "training_session_member_unavailable", "entry_not_accessible"].find(code => error.message.includes(code));
+    const conflict = [
+      "meaning_progress_conflict", "known_choice_idempotency_conflict", "training_session_superseded",
+      "training_session_member_unavailable", "entry_not_accessible", "platform_action_not_available",
+      "training_pair_excluded", "platform_card_state_conflict",
+    ].find(code => error.message.includes(code));
     return jsonNoStore({ error: conflict ?? "training_known_choice_failed" }, conflict ? 409 : 503);
   }
   return jsonNoStore(data);

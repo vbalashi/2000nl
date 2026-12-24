@@ -31,6 +31,20 @@ uncertain request freezes its event ID and entire payload until reconciled.
 A committed save followed by failed next-card loading retries presentation only.
 Changing owner, entry, direction or session discards the old local editor.
 
+Hidden and frozen directions show their current status without an edit action.
+Saving the other direction preserves any existing mark on the unavailable side.
+If the current direction becomes unavailable, the learner must return to the
+card and refresh before making a new choice.
+
+For linked dictionaries, `entryId` identifies the shared schedule and
+`displayedEntryId` identifies the article the learner saw. Older requests
+without a display ID imply the schedule's own article. A stale article causes
+a conflict before the turn is consumed. A new mark for the current direction
+records one presentation in the same transaction. Selecting only the other
+direction, leaving both unchanged or undoing a mark adds no presentation.
+Undo removes the original decision from future article selection. Retries
+keep the original article and event ID even if access changes during a refresh.
+
 The authenticated first-party `/api/training/known-choice` boundary derives its
 principal on the server. The RPC checks the active run, current ordered member,
 entry access and the revision of both directions. It owns the marks, receipt and
