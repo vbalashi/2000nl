@@ -239,7 +239,7 @@ REVOKE ALL ON FUNCTION private.word_games_progress_v1(), private.word_games_answ
   FROM PUBLIC,anon,authenticated,service_role,authenticator,supabase_auth_admin;
 
 CREATE FUNCTION public.word_games_progress_v1()
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE snapshot jsonb := private.word_games_progress_v1();
 BEGIN
   RETURN snapshot || jsonb_strip_nulls(jsonb_build_object('allowance',private.game_budget((SELECT auth.uid()))));
@@ -248,7 +248,7 @@ $$;
 
 CREATE FUNCTION public.word_games_answer_v1(
   p_attempt_id uuid, p_question_id text, p_skill_key text, p_result text
-) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog AS $$
+) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE snapshot jsonb;
 BEGIN
   snapshot := private.word_games_answer_v1(p_attempt_id,p_question_id,p_skill_key,p_result);
