@@ -91,15 +91,18 @@ suite("Library collection POS/article predicate",()=>{
    expect(result.total).toBe(6);
   },owner);
  });
- test("Free100 limit leaves the full filtered count but never returns entry101",async()=>{
+ test("Free learners can page past 100 eligible meanings",async()=>{
   const owner=randomUUID();await withTransaction(pool,async c=>{
    const {list}=await fixture(c,owner);
    await c.query("update user_settings set subscription_tier='free' where user_id=$1",[owner]);
+   await c.query(`select public.set_access_policy('{"commercialEnabled":true}', 'test Free pagination')`);
    for(let i=0;i<96;i++){const id=await insertWord(c,`cap-${i}`);await c.query("insert into user_word_list_items(list_id,word_id) values($1,$2)",[list,id]);}
    await c.query("set local role authenticated");
-   expect(await read(c,list,[],null,1,100)).toMatchObject({total:101,is_locked:false,max_allowed:100});
+   expect(await read(c,list,[],null,1,100)).toMatchObject({total:101,is_locked:false,max_allowed:null});
    expect((await read(c,list,[],null,1,100)).items).toHaveLength(100);
-   expect(await read(c,list,[],null,2,100)).toMatchObject({total:101,is_locked:true,items:[]});
+   const next=await read(c,list,[],null,2,100);
+   expect(next).toMatchObject({total:101,is_locked:false,max_allowed:null});
+   expect(next.items).toHaveLength(1);
   },owner);
  });
  test("invalid filters and unauthenticated requests fail explicitly",async()=>{

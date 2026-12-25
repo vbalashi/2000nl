@@ -3,6 +3,7 @@ import { PendingLabel } from "@/components/practice/ui/ReadPlaceholder";
 import React from "react";
 import { BookOpen } from "lucide-react";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
+import { getUiMessages } from "@/lib/uiMessages";
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
 import {
   previewEntryCopy,
@@ -15,7 +16,6 @@ import {
   type EntryCopyCommand,
   type EntryCopyPreview,
 } from "@/lib/platform/independentEntryCopyContract";
-import { getUiMessages } from "@/lib/uiMessages";
 import { independentEntryCopyText } from "@/lib/platform/independentEntryCopyText";
 import s from "./AuthorEntryArchiveDialog.module.css";
 export type OpenIndependentCopy = {
@@ -194,9 +194,7 @@ export function IndependentEntryCopyDialog({
             ? copy.changed
             : result.status === "uncertain"
               ? copy.uncertain
-              : result.status === "personal-meaning-limit"
-                ? getUiMessages(language).settings.premiumOffer.personalMeaningsPremium
-                : copy.failed}
+              : copy.failed}
         </p>
       ) : null}
       <div className={s.actions}>

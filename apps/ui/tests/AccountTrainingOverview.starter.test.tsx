@@ -1,6 +1,7 @@
 import React from 'react';
 import {act,cleanup,fireEvent,render,screen} from '@testing-library/react';
 import {afterEach,expect,test,vi} from 'vitest';
+import {SelectedCollection} from '@/components/guest/CollectionContinuation';
 import {AccountTrainingOverview} from '@/components/training/pilot/AccountTrainingOverview';
 import {emptyTrainingSetups,type TrainingSetupsSnapshot} from '@/lib/training/setups/model';
 import * as account from '@/lib/preferences/accountRequest';
@@ -104,4 +105,39 @@ test("changing the active cover updates the source progress, available count and
   expect(screen.getByText("10 cards left")).toBeVisible();
   expect(screen.getByText("~3 min")).toBeVisible();
  } finally { request.mockRestore(); }
+});
+
+test.each(["From the public link", "Saved collection"])("an exhausted public topic keeps its own context (%s)", title => {
+ const saved = {id:"saved", name:"Saved collection", languageCode:"nl", draft:{
+   family:"meaning" as const, scenarioId:"understanding", modes:["word-to-definition" as const], cardFilter:"both" as const,
+   listValue:"curated:saved", sourceValue:"all", newReviewRatio:2, dateWindow:"all" as const, sessionSize:10,
+ }};
+ const snapshot = {...emptyTrainingSetups(), document:{schemaVersion:1 as const, mainTrainingId:saved.id, trainings:[saved]}};
+ const start = vi.fn(), onSelect = vi.fn();
+ function Overview() {
+  const [selected, setSelected] = React.useState(true);
+  return <SelectedCollection.Provider value={selected ? {
+   topic:{title, slug:"public-link", listId:title===saved.name ? "saved" : "from-link", language:"nl", count:39}, blocked:true, start,
+   dismiss:()=>setSelected(false),
+  } : null}>
+   <AccountTrainingOverview interfaceLanguage="en" languageCode="nl"
+    languageOptions={[{value:"nl",label:"Dutch"}]} lists={[{value:saved.draft.listValue,label:saved.name}]}
+    dictionaries={[]} scenarios={[{value:"understanding",label:"Words",modes:saved.draft.modes}]} snapshot={snapshot}
+    accountStatus="ready" initialDraft={saved.draft} pending={false} ready={false} continueDisabled
+    materialUnavailable="" partialMaterialNotice="" setupUnavailable="" translationUnavailable="" translationLanguage="en"
+    onSelect={onSelect} onCreate={vi.fn()} onDefaultLaunch={vi.fn()} onContinue={vi.fn()} onRetry={vi.fn()}/>
+  </SelectedCollection.Provider>;
+ }
+ render(<Overview/>);
+ expect(screen.getByRole("heading",{level:2,name:title})).toBeVisible();
+ expect(screen.getByText("39 meanings")).toBeVisible();
+ expect(screen.getAllByRole("heading",{name:title})).toHaveLength(1);
+ const launch = screen.getByRole("button",{name:"Start training"});
+ expect(launch).toBeDisabled();
+ fireEvent.click(launch);
+ expect(start).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole("button",{name:"Close "+title}));
+ expect(screen.getByRole("heading",{level:2,name:saved.name})).toBeVisible();
+ expect(screen.queryByText("39 meanings")).toBeNull();
+ expect(onSelect).not.toHaveBeenCalled();
 });

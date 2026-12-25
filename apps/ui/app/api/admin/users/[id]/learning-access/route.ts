@@ -3,6 +3,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { adminErrorResponse, requireAdmin } from "@/lib/admin/adminAccess";
 import { createAdminServiceClient } from "@/lib/admin/adminServerClient";
+import { commercialPolicyEnabled } from "@/lib/billing/commercialAccess";
 import { sandboxFulfillmentEnabled } from "@/lib/billing/paddleSandboxWebhook";
 import { runtimeEnv } from "@/lib/runtime/publicConfig";
 
@@ -38,7 +39,7 @@ export async function GET(request: Request, context: Context) {
   try {
     const principal = await requireAdmin(request, "users.read");
     const { id } = await context.params;
-    if (!isUUID(id)) return reply({ error: "not_found" }, 404);
+    if (!isUUID(id) || !(await commercialPolicyEnabled())) return reply({ error: "not_found" }, 404);
 
     const { data, error } = await createAdminServiceClient().rpc("admin_assistant_allowances_v1", {
       p_operator: principal.userId,
@@ -76,7 +77,7 @@ export async function POST(request: Request, context: Context) {
       return reply({ error: "forbidden" }, 403);
     }
     const { id } = await context.params;
-    if (!isUUID(id)) return reply({ error: "not_found" }, 404);
+    if (!isUUID(id) || !(await commercialPolicyEnabled())) return reply({ error: "not_found" }, 404);
 
     const body = await request.json().catch(() => null);
     const reason = typeof body?.reason === "string" ? body.reason.trim() : "";

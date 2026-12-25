@@ -109,6 +109,14 @@ export function runAfterBackLayers(navigate: () => void) {
   schedule();
 }
 
+/** Update the base URL while keeping a session or other surviving layer. */
+export function replaceBackLayerRoute(replace: () => void) {
+  runAfterBackLayers(() => {
+    replace();
+    schedule();
+  });
+}
+
 function onPop(event: PopStateEvent) {
   const previous = depth;
   depth = marker();

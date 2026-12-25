@@ -1,3 +1,4 @@
+import { dailyExerciseLimitReached } from "@/lib/training/dailyExerciseAllowance";
 import type { AuthenticatedSupabase } from "./serverSupabase";
 import { validatePlatformActionEnvelope } from "./actionService";
 import {
@@ -301,6 +302,7 @@ export async function performPlatformAction(
 
       if (error) {
         const detail = error.message ?? String(error);
+        if (detail === dailyExerciseLimitReached) return { payload: { error: dailyExerciseLimitReached }, status: 409 };
         if (detail.includes("platform_action_idempotency_conflict")) {
           return { payload: { error: "idempotency_conflict", detail }, status: 409 };
         }
@@ -336,6 +338,7 @@ export async function performPlatformAction(
           });
 
     if (error) {
+      if (error.message === dailyExerciseLimitReached) return { payload: { error: dailyExerciseLimitReached }, status: 409 };
       return {
         payload: { error: `${action}_failed`, detail: error.message ?? String(error) },
         status: 500,
@@ -373,6 +376,7 @@ export async function performPlatformAction(
 
     if (error) {
       const detail = error.message ?? String(error);
+      if (detail === dailyExerciseLimitReached) return { payload: { error: dailyExerciseLimitReached }, status: 409 };
       if (detail.includes("platform_action_idempotency_conflict")) {
         return { payload: { error: "idempotency_conflict", detail }, status: 409 };
       }
@@ -403,14 +407,12 @@ export async function performPlatformAction(
     };
   }
 
-  const { error } = await recordReview(auth, {
-    entryId,
-    mode,
-    result,
-    turnId,
-  });
+  const { error } = action === "review-card"
+    ? await recordReview(auth, { entryId, mode, result, turnId })
+    : await performProvenanceAwareCardAction(auth, { entryId, mode, action, result, turnId, clientEventId: null });
 
   if (error) {
+    if (error.message === dailyExerciseLimitReached) return { payload: { error: dailyExerciseLimitReached }, status: 409 };
     return {
       payload: { error: `${action}_failed`, detail: error.message ?? String(error) },
       status: 500,

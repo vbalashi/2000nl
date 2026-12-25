@@ -17,6 +17,7 @@ export function LanguagePicker({
   title,
   language,
   selectedCode,
+  excludeCode,
   purpose = "translation",
   onChoose,
   onClose,
@@ -24,6 +25,7 @@ export function LanguagePicker({
   title: string;
   language: OnboardingLanguage;
   selectedCode?: string | null;
+  excludeCode?: string;
   purpose?: "learning" | "translation";
   onChoose: (item: CatalogLanguage) => void;
   onClose: () => void;
@@ -35,7 +37,8 @@ export function LanguagePicker({
   const copy = getUiMessages(language).languagePicker;
   const [query, setQuery] = useState(""),
     [limit, setLimit] = useState(60);
-  const results = searchCatalogLanguages(query, language);
+  const matches = searchCatalogLanguages(query, language);
+  const results = excludeCode ? matches.filter(item => !item.codes.includes(excludeCode)) : matches;
   return (
     <DialogSurface
       onDismiss={onClose}

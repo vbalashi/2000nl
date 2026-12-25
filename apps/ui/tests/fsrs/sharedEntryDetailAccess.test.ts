@@ -266,12 +266,17 @@ const fetchEntry=async(c:PoolClient,id:string)=>(await c.query("select fetch_dic
 
       await c.query("savepoint downgraded_tier");
       await c.query("reset role");
+      await c.query(`select public.set_access_policy('{"commercialEnabled":true}', 'exercise downgrade')`);
       const starter = (await c.query("insert into public.word_lists(language_code,slug,name) values('nl',$1,'Starter') returning id",
         [randomUUID()])).rows[0].id;
       await c.query("update private.starter_training_config set collection_id=$1 where singleton", [starter]);
       await c.query("update public.user_settings set subscription_tier='free' where user_id=$1", [f.viewer]);
       await c.query("set local role authenticated");
-      await expect(promote()).rejects.toThrow("current_training_card_unavailable");
+      // A downgrade no longer restricts practice to the configured starter.
+      const promoted = await promote();
+      expect(promoted).toMatchObject({ permitId: renewed.permitId, runGeneration: renewed.runGeneration });
+      expect(Date.parse(promoted.expiresAt)).toBeGreaterThanOrEqual(Date.parse(renewed.expiresAt));
+      expect((await read(renewed.permitId)).items.map((item: { id: string }) => item.id)).toEqual([next]);
       await c.query("rollback to savepoint downgraded_tier");
       await c.query("reset role");
       await user(c, f.owner);

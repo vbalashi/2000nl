@@ -22,6 +22,7 @@ import type {
   WordListSummary,
 } from "@/lib/types";
 import type { TrainingSessionSnapshot } from "@/lib/trainingService";
+import { dailyExerciseLimitReached } from "@/lib/training/dailyExerciseAllowance";
 import type { AppDestination } from "@/components/navigation/appDestination";
 import { TrainingSessionSurface } from "@/components/training/v2/TrainingSessionSurface";
 import type { TrainingSessionNoticeInput } from "@/components/training/v2/TrainingSessionSurface";
@@ -675,12 +676,16 @@ vi.mock("@/lib/platform/platformV2LibraryClient", () => ({
 }));
 
 const learnerConfigFixture = vi.hoisted(() => ({
+  exhausted: false,
   choices: null as { code: string; paused: boolean }[] | null,
   confirm: vi.fn(),
 }));
 vi.mock("@/lib/supabaseClient", () => ({
   supabase: {
     rpc: vi.fn((name: string, args?: unknown) => {
+      if (name === "get_daily_exercise_allowance") return { abortSignal: async () => ({
+        data: learnerConfigFixture.exhausted ? { limit: 20, used: 20, remaining: 0, resetsAt: "2099-01-01T00:00:00Z" } : null,
+      }) };
       if (name === "training_source_keys_v1") {
         return { abortSignal: async () => {
           const languageCode = (args as { p_language_code: string }).p_language_code;
@@ -3574,14 +3579,14 @@ test.each([false, true])("Library inline grade preserves scope and selection (fa
       await within(card).findByRole("button", { name: "Rate knowledge" });
       expect(performLibraryAction).toHaveBeenCalledWith(expect.objectContaining({
         actionId: "start-learning", target: expect.objectContaining({ entryId: dictionaryBoom.id, cardTypeId: "word-to-definition" }),
-      }));
+      }), { userId: user.id });
       expect(within(card).getByText("Learning")).toBeInTheDocument();
     }
     fireEvent.click(within(card).getByRole("button", { name: "Rate knowledge" }));
     fireEvent.click(within(card).getByRole("button", { name: "Good" }));
     await waitFor(() => expect(performLibraryAction).toHaveBeenCalledWith(expect.objectContaining({
       actionId: "review-card", reviewResult: "success", target: expect.objectContaining({ entryId: dictionaryBoom.id, cardTypeId: "word-to-definition" }),
-    })));
+    }), { userId: user.id }));
     if (failed) await waitFor(() => expect(screen.getByText(getUiMessages("en").trainingSession.exclusion.failed)).toBeVisible());
     expect(screen.getByRole("textbox", { name: "Search words" })).toBeVisible();
     expect(screen.queryByRole("button", { name: /Train next/i })).not.toBeInTheDocument();
@@ -3641,7 +3646,7 @@ test("returning from an inline Library grade preserves the current training card
     fireEvent.click(within(card).getByRole("button", { name: "Easy" }));
     await waitFor(() => expect(performLibraryAction).toHaveBeenCalledWith(expect.objectContaining({
       actionId: "review-card", reviewResult: "easy", target: expect.objectContaining({ entryId: dictionaryBoom.id, cardTypeId: "word-to-definition" }),
-    })));
+    }), { userId: user.id }));
     fireEvent.click(within(getPrimaryNavigation()).getByRole("button", { name: /Training/ }));
     expect(await screen.findByRole("heading", { name: "huis" })).toBeVisible();
     expect(fetchTrainingWordByLookup).not.toHaveBeenCalled();
@@ -4921,16 +4926,32 @@ test.each(["idiom","sentence"] as const)("%s return validation uses the common o
 });
 
 test("a retired card notification cannot clear a newly bound run",async()=>{
+ fetchAvailableLists.mockResolvedValue([
+  defaultAvailableList,
+  { ...secondaryList, default_scenario_id: "understanding" },
+ ]);
  await writeTrainingSessionResume({sessionId:"retired-a",userId:user.id,languageCode:"nl",listId:"list-1",listType:"curated",scenarioId:"understanding",modes:["word-to-definition"],cardFilter:"both",newReviewRatio:2,focusFilter:{dateWindow:"all"},sessionSize:5});
  fetchTrainingSessionSnapshot.mockResolvedValueOnce({sessionId:"retired-a",runStatus:"active",runGeneration:1,sessionSize:5,plannedNew:1,plannedReview:0,plannedPractice:0,plannedTotal:1,plannedAt:"2026-09-10T12:00:00Z",members:[{ordinal:1,entryId:"word-1",cardTypeId:"word-to-definition",queueSource:"new",consumedAt:null,unavailableAt:null}]} as never);
- render(<TrainingScreen user={user} trainingTodaySetupEnabled/>);await screen.findByTestId("mock-training-sense-card-v2");const old=mockV2Superseded!;
- fireEvent.click(screen.getByRole("button",{name:/Sessie sluiten|Close session|Закрыть сессию/}));
- await screen.findByRole("heading",{name:/^(Training|Тренировка)$/});fireEvent.click(screen.getByRole("button",{name:"Create training"}));
- const start=await screen.findByRole("button",{name:/Calculate training|Training berekenen|Рассчитать тренировку|Start training|Training starten/});
- await waitFor(()=>expect(start).toBeEnabled());await clickTrainingAction(start);
- expect(screen.queryByRole("dialog", {name:/is paused/})).toBeNull();
- const current=await screen.findByTestId("mock-training-sense-card-v2");const id=current.getAttribute("data-training-session-id");expect(id).not.toBe("retired-a");
- act(()=>old());expect(screen.getByTestId("mock-training-sense-card-v2")).toHaveAttribute("data-training-session-id",id);
+ try {
+  render(<TrainingScreen user={user} trainingTodaySetupEnabled />);
+  await screen.findByTestId("mock-training-sense-card-v2");
+  const old = mockV2Superseded!;
+  fireEvent.click(screen.getByRole("button", { name: /Sessie sluiten|Close session|Закрыть сессию/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
+  const source = await openBuilderSection("Source");
+  fireEvent.click(await source.findByRole("button", { name: /secondary list/i }));
+  const start = await screen.findByRole("button", { name: /Calculate training|Training berekenen|Рассчитать тренировку|Start training|Training starten|Начать тренировку/ });
+  await waitFor(() => expect(start).toBeEnabled());
+  await clickTrainingAction(start);
+  expect(screen.queryByRole("dialog", { name: /is paused/ })).toBeNull();
+  const current = await screen.findByTestId("mock-training-sense-card-v2");
+  const id = current.getAttribute("data-training-session-id");
+  expect(id).not.toBe("retired-a");
+  act(() => old());
+  expect(screen.getByTestId("mock-training-sense-card-v2")).toHaveAttribute("data-training-session-id", id);
+ } finally {
+  restoreDefaultListScope();
+ }
 });
 
 test('changing the editor language keeps its visible surface while the catalog loads', async()=>{
@@ -5275,6 +5296,52 @@ test.each([undefined,5,10,15,20,25])("Library Train starts the selected collecti
   expect(observeLibraryHandoff).not.toHaveBeenCalled();
 }, 10_000);
 
+test.each(["before launch", "during launch"] as const)(
+  "Library Train shows the daily Free limit when it is reached %s",
+  async timing => {
+    const { catalogCopy } = await import("@/components/library/catalog/copy");
+    const selected = { ...secondaryList, name: "Op school", language_code: "nl", description: "A2 · Onderwijs", available_item_count: 2 };
+    fetchAvailableLists.mockResolvedValue([{ ...defaultAvailableList, language_code: "nl" }, selected]);
+    const initialBrowse = fetchPlatformV2LibraryGroupPage.getMockImplementation()!;
+    fetchPlatformV2LibraryGroupPage.mockImplementation(async input => ({
+      ...await initialBrowse(input),
+      librarySearch: { totalGroups: 2, totalMeanings: 2, matchingEntryIds: [dictionaryHuis.id] },
+    }));
+    const alreadyExhausted = timing === "before launch";
+    learnerConfigFixture.exhausted = alreadyExhausted;
+    onTestFinished(() => {
+      learnerConfigFixture.exhausted = false;
+      fetchPlatformV2LibraryGroupPage.mockImplementation(initialBrowse);
+    });
+    if (!alreadyExhausted) {
+      startTrainingSession.mockImplementationOnce(async () => {
+        learnerConfigFixture.exhausted = true;
+        throw new Error(dailyExerciseLimitReached);
+      });
+    }
+
+    render(<TrainingScreen user={user} destination="library" trainingTodaySetupEnabled />);
+    const library = within(await screen.findByTestId("library-workspace"));
+    fireEvent.click(await library.findByRole("button", { name: catalogCopy("en").tab }));
+    fireEvent.click(await library.findByRole("button", { name: /Op school/ }));
+    fireEvent.click(await library.findByRole("button", { name: catalogCopy("en").open }));
+    const train = await library.findByRole("button", { name: "Train" });
+    await waitFor(() => expect(train).toBeEnabled());
+    fireEvent.click(train);
+
+    const result = await waitFor(() =>
+      screen.queryByRole("heading", { name: "That’s all for today" }) ??
+      within(screen.getByRole("dialog", { name: selected.name })).getByRole("alert"),
+    );
+    expect(result).toHaveTextContent("That’s all for today");
+    expect(result).toBeVisible();
+    expect(screen.queryByText("Could not start training. Try again.")).not.toBeInTheDocument();
+    expect(startTrainingSession).toHaveBeenCalledTimes(alreadyExhausted ? 0 : 1);
+    if (alreadyExhausted) expect(updateActiveTrainingScope).not.toHaveBeenCalled();
+    expect(await readTrainingSessionResume(user.id)).toBeNull();
+  },
+);
+
 test("saving the open Pick opens the selected training without starting or writing the active scope", async () => {
   const { CollectionPreviewProvider } = await import("@/lib/collectionPreview");
   const { catalogCopy } = await import("@/components/library/catalog/copy");
@@ -5318,3 +5385,93 @@ test("saving the open Pick opens the selected training without starting or writi
   expect(saveAccountTrainingSetups).toHaveBeenCalledOnce();
   expect(startTrainingSession).not.toHaveBeenCalled();
 }, 10_000);
+
+test.each([true, false])("public topic starts the selected curated list with new account = %s", async firstRun => {
+  const { CollectionContinuation } = await import("@/components/guest/CollectionContinuation");
+  const selected = { ...secondaryList, name: "Op school", language_code: "nl", available_item_count: 2 };
+  fetchAvailableLists.mockResolvedValue([{ ...defaultAvailableList, language_code: "nl" }, selected]);
+  if (firstRun) learnerConfigFixture.choices = [{ code: "nl", paused: false }];
+  render(<CollectionContinuation.Provider value={{
+    listId: selected.id, title: selected.name, language: "nl", slug: "school",
+  }}>
+    <ProductionTrainingScreen user={user} destination="training" onRequestDestination={vi.fn()}
+      trainingTodaySetupEnabled startupSnapshot={{
+        ...defaultStartupSnapshot,
+        preferences: { ...defaultStartupSnapshot.preferences, preferences: { onboardingLanguage: "en", onboardingCompleted: !firstRun } },
+      }} />
+  </CollectionContinuation.Provider>);
+  if (firstRun) {
+    const dialog = await screen.findByRole("dialog", { name: "Choose your translation language" }, { timeout: 5000 });
+    expect(startTrainingSession).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(learnerConfigFixture.confirm).toHaveBeenCalledWith({
+      p_language: "nl", p_added: false, p_translation: "en", p_start_tour: false,
+    }));
+  } else expect(learnerConfigFixture.confirm).not.toHaveBeenCalled();
+  await screen.findByRole("heading", {name:selected.name});
+  expect(startTrainingSession).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole("button", {name:"Start training"}));
+  await waitFor(() => expect(startTrainingSession).toHaveBeenCalledOnce(), { timeout: 5000 });
+  expect(startTrainingSession.mock.calls[0][2]).toMatchObject({ listId: selected.id, listType: "curated" });
+});
+
+test("a new learner can choose a translation at the daily cap without starting a session", async () => {
+  const { CollectionContinuation } = await import("@/components/guest/CollectionContinuation");
+  learnerConfigFixture.exhausted = true;
+  onTestFinished(() => { learnerConfigFixture.exhausted = false; });
+  learnerConfigFixture.choices = [{ code: "nl", paused: false }];
+  render(<CollectionContinuation.Provider value={{
+    listId: secondaryList.id, title: "Op school", language: "nl", slug: "school",
+  }}>
+    <ProductionTrainingScreen user={user} destination="training" onRequestDestination={vi.fn()}
+      trainingTodaySetupEnabled startupSnapshot={{
+        ...defaultStartupSnapshot,
+        preferences: { ...defaultStartupSnapshot.preferences, preferences: { onboardingLanguage: "en", onboardingCompleted: false } },
+      }} />
+  </CollectionContinuation.Provider>);
+  const dialog = await screen.findByRole("dialog", { name: "Choose your translation language" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+  await waitFor(() => expect(learnerConfigFixture.confirm).toHaveBeenCalledWith({
+    p_language: "nl", p_added: false, p_translation: "en", p_start_tour: false,
+  }));
+  await screen.findByRole("heading", { name: "That’s all for today" });
+  expect(startTrainingSession).not.toHaveBeenCalled();
+});
+
+test.each([true, false])("public topic waits at the daily cap until restored or cancelled (cancel=%s)", async cancel => {
+  const { CollectionContinuation } = await import("@/components/guest/CollectionContinuation");
+  const selected = { ...secondaryList, name: "Op school", language_code: "nl", available_item_count: 2 };
+  fetchAvailableLists.mockResolvedValue([{ ...defaultAvailableList, language_code: "nl" }, selected]);
+  learnerConfigFixture.exhausted = true;
+  // Let the preceding welcome dialog finish its asynchronous history traversal.
+  await waitFor(() => expect(window.history.state?.__backLayer).toBeFalsy());
+  window.history.replaceState({}, "", "/collections/school");
+  onTestFinished(() => {
+    learnerConfigFixture.exhausted = false;
+    window.history.replaceState({}, "", "/");
+  });
+  render(<CollectionContinuation.Provider value={{
+    listId: selected.id, title: selected.name, language: "nl", slug: "school",
+  }}>
+    <ProductionTrainingScreen user={user} destination="training" onRequestDestination={vi.fn()}
+      trainingTodaySetupEnabled startupSnapshot={defaultStartupSnapshot} />
+  </CollectionContinuation.Provider>);
+  const limit = await screen.findByRole("heading", { name: "That’s all for today" });
+  expect(window.location.pathname).toBe("/collections/school");
+  expect(startTrainingSession).not.toHaveBeenCalled();
+  if (cancel) fireEvent.click(screen.getByRole("button", { name: "Close Op school" }));
+  learnerConfigFixture.exhausted = false;
+  fireEvent.focus(window);
+  await waitFor(() => expect(limit).not.toBeInTheDocument());
+  expect(startTrainingSession).not.toHaveBeenCalled();
+  if (!cancel) {
+    await screen.findByRole("heading", { name: selected.name });
+    fireEvent.click(await screen.findByRole("button", {name:"Start training"}));
+  }
+  await waitFor(() => expect(window.location.pathname).toBe("/"));
+  if (cancel) expect(startTrainingSession).not.toHaveBeenCalled();
+  else {
+    expect(startTrainingSession).toHaveBeenCalledOnce();
+    expect(startTrainingSession.mock.calls[0][2]).toMatchObject({ listId: selected.id, listType: "curated" });
+  }
+});

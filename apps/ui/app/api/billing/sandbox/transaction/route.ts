@@ -1,3 +1,4 @@
+import { commercialPolicyEnabled } from "@/lib/billing/commercialAccess";
 import { managedTermsEnabled } from "@/lib/legal/managedTerms";
 import { hasAcceptedTerms } from "@/lib/legal/serviceTerms";
 import { getAuthenticatedUserSupabase, getPlatformServiceSupabase, jsonNoStore } from "@/lib/platform/serverSupabase";
@@ -33,6 +34,7 @@ export async function POST(request: Request) {
 
   try {
     if ("plan" in body && isSandboxPlan(body.plan) && Object.keys(body).length === 1) {
+      if (!(await commercialPolicyEnabled())) return jsonNoStore({ error: "checkout_unavailable" }, 404);
       if (managedTermsEnabled() && !hasAcceptedTerms(auth.user.app_metadata)) return jsonNoStore({ error: "terms_required" }, 403);
       if (!admitStart(auth.user.id)) return jsonNoStore({ error: "checkout_rate_limited" }, 429);
       const service = sandboxFulfillmentEnabled(process.env) ? getPlatformServiceSupabase() : null;

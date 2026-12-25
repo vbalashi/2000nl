@@ -106,3 +106,10 @@ test("interface catalog failure blocks advancing until a language choice succeed
  await waitFor(()=>expect(screen.getByRole("button",{name:"Next"})).toBeEnabled());
  expect(screen.queryByRole("alert")).toBeNull();
 });
+
+test("a collection without a device suggestion requires an explicit translation choice", () => {
+  render(<LearningLanguageWelcome language="en" options={options} translationOnly initialLearning="nl"
+    initialTranslation="" onConfirm={vi.fn()} onRetry={vi.fn()} />);
+  expect(screen.getByRole("button", { name: "Translate into" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+});

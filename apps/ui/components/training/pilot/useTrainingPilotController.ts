@@ -1,3 +1,4 @@
+import { dailyExerciseLimitReached, publishExerciseAllowanceChange } from "@/lib/training/dailyExerciseAllowance";
 import type { EmptyTrainingPlan } from "@/lib/training/emptyTrainingPlan";
 import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import { selectionDraft } from "@/lib/training/setups/selectionDraft";
@@ -82,6 +83,7 @@ export type TrainingPilotSession = TrainingSession | PlatformIdiomExerciseSessio
 type CommitPilotDraftParams = {
   initialWordModes?: string[];
   ensureFreshCatalogForStart?: () => Promise<boolean>;
+  dailyLimitReached?: boolean;
   userId?: string;
   languageCode: string;
   resolveList: (value: string) => WordListSummary | null;
@@ -147,6 +149,7 @@ export function useCommitTrainingPilotDraft({
   languageCode,
   resolveList,
   ensureFreshCatalogForStart,
+  dailyLimitReached,
   applyListLocally,
   applyPreferences,
   applyFocusFilter,
@@ -180,6 +183,10 @@ export function useCommitTrainingPilotDraft({
       const finishStart = (outcome: string) => {
         if (transitionId) finishTrainingUserTransition(transitionId, outcome);
       };
+      if (dailyLimitReached) {
+        finishStart("daily-exercise-limit");
+        return false;
+      }
       if (isTrainingSetupPaused(draft)) {
         reportError("training_sentences_unavailable");
         return false;
@@ -352,6 +359,13 @@ export function useCommitTrainingPilotDraft({
         }catch(error){
           if(!operation.isCurrent())return undefined;
           if (typeof error === "object" && error !== null && "message" in error &&
+              error.message === dailyExerciseLimitReached) {
+            publishExerciseAllowanceChange({ userId, eventId: startRequestRef.current?.requestId ?? "", exhausted: true });
+            startRequestRef.current = null;
+            finishStart("daily-exercise-limit");
+            return undefined;
+          }
+          if (typeof error === "object" && error !== null && "message" in error &&
               error.message === "training_session_superseded") {
             startRequestRef.current = null;
             reportError("training_session_superseded");
@@ -448,6 +462,7 @@ export function useCommitTrainingPilotDraft({
       resetQueue,
       resolveList,
       ensureFreshCatalogForStart,
+      dailyLimitReached,
       startIdiomSession,
       startTranslationSession,
       userId,

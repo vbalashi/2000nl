@@ -59,8 +59,6 @@ const fetchGroup = vi.fn();
 const fetchCrossReferenceTarget = vi.fn();
 const requestTranslation = vi.fn();
 const performAction = vi.fn();
-const isOutsideFree = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/training/dictionaryService", () => ({ isMeaningOutsideFreeTraining: isOutsideFree }));
 const queueDiagnosticReport = vi.fn();
 const freezeSnapshot = vi.fn((input: unknown) => input);
 const fetchMemberships = vi.fn();
@@ -350,7 +348,6 @@ describe("LibrarySenseCardV2Session", () => {
     expect(performAction).not.toHaveBeenCalled();
   });
   beforeEach(() => {
-    isOutsideFree.mockReset().mockResolvedValue(false);
     Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value() { this.setAttribute("open", ""); } });
     Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value() { this.removeAttribute("open"); } });
     fetchGroup.mockReset();
@@ -374,15 +371,14 @@ describe("LibrarySenseCardV2Session", () => {
     fetchMemberships.mockResolvedValue(new Map());
   });
 
-  test("Learn explains why a meaning outside Dilum 100 cannot enter the Free study queue", async () => {
-    isOutsideFree.mockResolvedValue(true);
+  test("Learn reports the daily quota conflict from the server", async () => {
+    performAction.mockRejectedValue(new Error("daily_exercise_limit_reached"));
     render(<LibrarySenseCardV2Session entryId={financeEntry.entryId} headword="bank" cardTypeId="word-to-definition"
       contentLanguageCode="nl" translationTargetLanguageCode={null} interfaceLanguage="en"/>);
     const card = await screen.findByTestId(`library-sense-card-${financeEntry.entryId}`);
     fireEvent.click(within(card).getByRole("button", { name: "Learn" }));
-    expect(await screen.findByText("This meaning is outside Dilum 100. You can train it with Premium.")).toBeInTheDocument();
-    expect(isOutsideFree).toHaveBeenCalledWith(financeEntry.entryId);
-    expect(performAction).not.toHaveBeenCalled();
+    expect(await screen.findByText("You’ve reached today’s exercise limit")).toBeInTheDocument();
+    expect(performAction).toHaveBeenCalledOnce();
   });
 
   test("Learn opens rating on demand; a saved grade replaces the four buttons", async()=>{
@@ -399,14 +395,14 @@ describe("LibrarySenseCardV2Session", () => {
     fireEvent.click(within(card).getByRole("button",{name:"Learn"}));
     fireEvent.click(await within(card).findByRole("button",{name:"Rate knowledge"}));
     expect(within(card).getByText("Learning")).toBeInTheDocument();
-    expect(performAction).toHaveBeenCalledWith(expect.objectContaining({actionId:"start-learning",target:expect.objectContaining({entryId:financeEntry.entryId,cardTypeId:"word-to-definition"})}));
+    expect(performAction.mock.lastCall?.[0]).toEqual(expect.objectContaining({actionId:"start-learning",target:expect.objectContaining({entryId:financeEntry.entryId,cardTypeId:"word-to-definition"})}));
     expect(fetchGroup).toHaveBeenCalledWith(expect.objectContaining({cardTypeId:"word-to-definition"}));
     performAction.mockClear();
     const pending=deferred<unknown>();performAction.mockReturnValue(pending.promise);
     const good=within(card).getByRole("button",{name:"Good"});
     fireEvent.click(good);fireEvent.click(good);
     expect(performAction).toHaveBeenCalledOnce();
-    expect(performAction).toHaveBeenCalledWith(expect.objectContaining({actionId:"review-card",reviewResult:"success",target:expect.objectContaining({entryId:financeEntry.entryId,cardTypeId:"word-to-definition"})}));
+    expect(performAction.mock.lastCall?.[0]).toEqual(expect.objectContaining({actionId:"review-card",reviewResult:"success",target:expect.objectContaining({entryId:financeEntry.entryId,cardTypeId:"word-to-definition"})}));
     for(const name of ["Again","Hard","Good","Easy"])expect(within(card).getByRole("button",{name})).toBeDisabled();
     expect(screen.queryByText("Review saved: Good")).not.toBeInTheDocument();
     const ratedGroup = structuredClone(learnedGroup);
@@ -513,7 +509,7 @@ describe("LibrarySenseCardV2Session", () => {
     performAction.mockResolvedValue({accepted:true,card:financeEntry.card});
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:"Mark as known"}));
     await waitFor(()=>expect(performAction).toHaveBeenCalledOnce());
-    expect(performAction).toHaveBeenCalledWith(financeEntry.capabilities.find(cap=>cap.actionId==="mark-known"));
+    expect(performAction.mock.lastCall?.[0]).toEqual(financeEntry.capabilities.find(cap=>cap.actionId==="mark-known"));
   });
 
   test("retains verified assistant meaning during same-article hydration but clears it while another article loads", async () => {
@@ -2014,7 +2010,7 @@ describe("LibrarySenseCardV2Session", () => {
     fireEvent.click(screen.getByRole("button", { name: "Learn" }));
 
     await waitFor(() => expect(performAction).toHaveBeenCalledTimes(1));
-    expect(performAction).toHaveBeenCalledWith(
+    expect(performAction.mock.lastCall?.[0]).toEqual(
       expect.objectContaining({
         actionId: "start-learning",
         target: expect.objectContaining({ entryId: financeEntry.entryId }),

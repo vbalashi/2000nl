@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { TrainingCompletion } from "@/components/training/v2/TrainingCompletion";
+import { getInterfaceCatalog } from "@/lib/i18n/catalog";
+import { DailyExerciseResult } from "@/components/training/DailyExerciseLimit";
 import { PremiumOffer } from "@/components/billing/PremiumOffer";
 import { Managed } from "@/components/legal/LegalLinks";
 import type { SandboxCheckoutClient } from "@/components/billing/SandboxPlanCheckout";
@@ -13,9 +16,9 @@ import type { AssistantAllowances } from "@/lib/platform/assistantAllowanceContr
 import styles from "./preview.module.css";
 
 const fresh: AssistantAllowances = {
-  premium: false, manualUntil: null, aiRepliesRemaining: 2, dictationsRemaining: 10, personalMeaningsRemaining: 100,
+  premium: false, manualUntil: null, aiRepliesRemaining: 2, dictationsRemaining: 10, personalMeaningsRemaining: null,
 };
-const empty: AssistantAllowances = { ...fresh, aiRepliesRemaining: 0, dictationsRemaining: 0, personalMeaningsRemaining: 0 };
+const empty: AssistantAllowances = { ...fresh, aiRepliesRemaining: 0, dictationsRemaining: 0 };
 const premium: AssistantAllowances = { ...fresh, premium: true, manualUntil: "2027-01-15T12:00:00Z" };
 
 const checkoutClient: SandboxCheckoutClient = {
@@ -50,7 +53,7 @@ const checkoutClient: SandboxCheckoutClient = {
 };
 
 type View = "billing" | "assistant" | "word";
-type OfferEntry = "settings" | "assistant" | "dictation" | "personalMeanings";
+type OfferEntry = "settings" | "assistant" | "dictation";
 
 export function AllowancesPreview() {
   const [balances, setBalances] = useState(fresh);
@@ -73,8 +76,8 @@ export function AllowancesPreview() {
       </header>
       <p className={styles.notice}>Demo account and Paddle fixture. Changes stay in this tab.</p>
       <nav className={styles.toolbar} aria-label="Preview balances">
-        <ActionButton onClick={() => setBalances(fresh)}>Free · 2 / 10 / 100</ActionButton>
-        <ActionButton onClick={() => setBalances(empty)}>Free · 0 / 0 / 0</ActionButton>
+        <ActionButton onClick={() => setBalances(fresh)}>Free · 2 / 10</ActionButton>
+        <ActionButton onClick={() => setBalances(empty)}>Free · 0 / 0</ActionButton>
         <ActionButton onClick={() => setBalances(premium)}>Premium grant</ActionButton>
       </nav>
       <div className={styles.layout}>
@@ -100,10 +103,8 @@ export function AllowancesPreview() {
           {view === "word" && <PersonalDictionaryEntryDraft
             {...draft} languageCode="nl" interfaceLanguage="en" allowances={balances} mobile={false}
             assistantAvailable={false} onExplorePremium={element => open("assistant", element)}
-            onExplorePersonalMeanings={element => open("personalMeanings", element)}
             onChange={patch => setDraft(value => ({ ...value, ...patch }))}
             saveArticle={async () => {
-              setBalances(value => value.premium ? value : { ...value, personalMeaningsRemaining: Math.max(0, value.personalMeaningsRemaining - 1) });
               return {ids:[crypto.randomUUID()], revision:crypto.randomUUID()};
             }}
             onClose={() => setView("billing")} onRead={() => setView("billing")} onSaved={() => setView("billing")}
@@ -116,4 +117,24 @@ export function AllowancesPreview() {
         onDismiss={() => { setOffer(null); requestAnimationFrame(() => opener?.focus({ preventScroll: true })); }}/>
     </Managed.Provider>}
   </div>;
+}
+
+export function TrainingLimitPreview({ sales, session }: { sales: boolean; session: boolean }) {
+  const [showSession, setShowSession] = useState(session);
+  const [opener, setOpener] = useState<HTMLButtonElement>();
+  const reset = new Date();
+  reset.setDate(reset.getDate()+1);
+  reset.setHours(4,0,0,0);
+  return <main className={`${theme.theme} ${styles.page} flex flex-col py-6`} data-colour-mode="app">
+    {showSession ? <div className="mx-auto w-full max-w-lg px-4 my-auto">
+      <TrainingCompletion interfaceLanguage="ru" completedCount={15} sessionSize={5}
+        returnLabel={getInterfaceCatalog("ru").features.trainingSetup.dailyExerciseBack}
+        onRestart={()=>setShowSession(false)} onExit={()=>window.location.assign("/")}/>
+    </div> : <DailyExerciseResult language="ru" checkoutAvailable={sales} completed={20} resetsAt={reset.toISOString()}
+      onExit={()=>window.location.assign("/")} onUpgrade={setOpener}/>}
+    {opener && <Managed.Provider value>
+      <PremiumOffer entry="training" language="ru" checkoutClient={checkoutClient}
+        onDismiss={()=>{setOpener(undefined); opener.focus();}}/>
+    </Managed.Provider>}
+  </main>;
 }

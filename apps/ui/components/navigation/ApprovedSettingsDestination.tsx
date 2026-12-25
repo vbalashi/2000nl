@@ -3,6 +3,7 @@ import { LegalLinks } from "@/components/legal/LegalLinks";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import { interfaceLanguages } from "@/lib/i18n/registry";
 
+import { useCommercialEnabled } from "@/lib/accessPolicyClient";
 import React from "react";
 import { useReleaseUpdates } from "@/components/releases/AppReleaseContext";
 import { ReleaseDot, ReleaseUpdatesSection } from "@/components/releases/ReleaseUpdates";
@@ -37,6 +38,7 @@ const TranslationLanguagePicker = React.lazy(() =>
 /** Account preference callbacks remain owned by the production controller. */
 export function ApprovedSettingsDestination(props: SettingsDestinationProps) {
   const copy = getUiMessages(props.interfaceLanguage).settings;
+  const commercialEnabled = useCommercialEnabled();
   const updates = useReleaseUpdates();
   const sections = [
     ...(props.onboarding ? [{ id: "onboarding" as const, label: props.onboarding.title, Icon: Compass }] : []),
@@ -45,7 +47,7 @@ export function ApprovedSettingsDestination(props: SettingsDestinationProps) {
     { id: "appearance", label: copy.appearance, Icon: Palette },
     { id: "shortcuts", label: copy.shortcuts, Icon: Keyboard },
     { id: "updates", label: releaseCopy(props.interfaceLanguage).about, Icon: RefreshCw, badge: updates?.attention ? <ReleaseDot /> : undefined },
-    { id: "billing", label: copy.billing, Icon: CreditCard },
+    ...(commercialEnabled ? [{ id: "billing" as const, label: copy.billing, Icon: CreditCard }] : []),
     ...(props.userId ? [{ id: "feedback" as const, label: getUiMessages(props.interfaceLanguage).supportFeedback.title, Icon: MessageSquare }] : []),
     { id: "account", label: copy.account, Icon: UserRound },
   ] as const;
@@ -71,7 +73,7 @@ export function ApprovedSettingsDestination(props: SettingsDestinationProps) {
       language={props.interfaceLanguage}
       items={[...sections]}
       onExit={props.onExit}
-      initialSection={props.initialSection}
+      initialSection={props.initialSection === "billing" && !commercialEnabled ? undefined : props.initialSection}
       retainSection={props.userId ? "feedback" : undefined}
       sectionRequest={props.feedbackDraft}
       onSectionChange={props.onSectionChange}
@@ -169,7 +171,7 @@ export function ApprovedSettingsDestination(props: SettingsDestinationProps) {
             </>
           );
         if (section === "billing")
-          return visible && <SandboxBillingSection language={props.interfaceLanguage} userId={props.userId}
+          return commercialEnabled && visible && <SandboxBillingSection language={props.interfaceLanguage} userId={props.userId}
             offerOpen={Boolean(props.premiumOfferOpen)} onExplorePlans={props.onExplorePremium} />;
         if (section === "shortcuts")
           return (

@@ -341,6 +341,9 @@ test("live publication changes new documents and keeps the open Training answer 
     await page.reload();
     await expect(page.locator("html")).toHaveCSS("--article-pair-spacing-balanced", "11");
 
+    // Finish restoring the first document before requesting another reload.
+    await expect(page.getByTestId("training-bootstrap-shell")).toHaveCount(0);
+
     // Invalid replacement falls back as a pair, without affecting the other tab.
     await publish('{"balanced":11,"airy":2.5}');
     await page.reload();

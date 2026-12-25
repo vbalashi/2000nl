@@ -39,18 +39,18 @@ describe("onboarding preview language contract", () => {
 
   test("a language added to the published catalog can run the preview's default tour script", () => {
     const initial = getInterfaceSnapshot();
-    const italian = structuredClone(initial.catalogs.en);
-    italian.ui.settings.title = "Impostazioni";
+    const swedish = structuredClone(initial.catalogs.en);
+    swedish.ui.settings.title = "Inställningar";
     try {
       installInterfaceSnapshot({
         ...initial,
-        registry: { ...initial.registry, it: { name: "Italiano", direction: "ltr" } },
-        catalogs: { ...initial.catalogs, it: italian },
+        registry: { ...initial.registry, sv: { name: "Svenska", direction: "ltr" } },
+        catalogs: { ...initial.catalogs, sv: swedish },
       });
-      const { interfaceLanguage } = resolvePreviewPreferences({ version: 1, interfaceLanguage: "it" });
-      expect(interfaceLanguage).toBe("it");
+      const { interfaceLanguage } = resolvePreviewPreferences({ version: 1, interfaceLanguage: "sv" });
+      expect(interfaceLanguage).toBe("sv");
       expect(progressLabel(interfaceLanguage, "interface")).toBe(progressLabel("en", "interface"));
-      expect(getUiMessages(interfaceLanguage).settings.title).toBe("Impostazioni");
+      expect(getUiMessages(interfaceLanguage).settings.title).toBe("Inställningar");
       expect(getPreviewCopy("nl").continue).not.toBe(getPreviewCopy("en").continue);
     } finally {
       installInterfaceSnapshot(initial);

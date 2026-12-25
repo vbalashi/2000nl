@@ -1,3 +1,4 @@
+import { dailyExerciseLimitReached, publishExerciseAllowanceChange } from "@/lib/training/dailyExerciseAllowance";
 import { supabase } from "@/lib/supabaseClient";
 import type { PlatformActionV2Request } from "../../../../packages/shared/types/platformV2";
 import { readTrainingActionReceipt } from "./trainingActionReceipt";
@@ -52,10 +53,14 @@ export async function submitTrainingExerciseRequest(request: ExerciseActionReque
     response => response.json().catch(() => null),
   );
   if (!response.ok) {
+    if (payload?.error === dailyExerciseLimitReached) {
+      publishExerciseAllowanceChange({ userId, eventId: request.clientEventId, exhausted: true });
+    }
     throw new PlatformTrainingActionError(
       typeof payload?.error === "string" && payload.error.length ? payload.error : `${request.target.family}_exercise_action_failed`,
       response.status,
     );
   }
+  publishExerciseAllowanceChange({ userId, eventId: request.clientEventId, exhausted: false });
   return payload;
 }

@@ -37,6 +37,9 @@ as these connections develop.
 
 ## Learner configuration
 
+[Access policy](access-policy.md) describes optional plans, daily exercise
+accounting and independent guest collection controls.
+
 [Registration defaults and live feature flags](learner-configuration.md) describe
 how a new account receives its initial languages and preferences, and how
 operators publish or disable optional behavior after deployment.

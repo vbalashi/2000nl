@@ -24,7 +24,7 @@ export function idiomExerciseAdapter(input:Input):TrainingExerciseAdapter<Platfo
       };
     },
     markUnavailable:(targetId,reason)=>markPlatformV2IdiomTrainingSessionMemberUnavailable(input.userId,input.sessionId,targetId,reason),
-    act:(candidate,reviewResult,clientEventId)=>performPlatformV2IdiomExerciseAction({trainingSessionId:input.sessionId,candidate,reviewResult,clientEventId}),
+    act:(candidate,reviewResult,clientEventId)=>performPlatformV2IdiomExerciseAction({trainingSessionId:input.sessionId,candidate,reviewResult,clientEventId},input.userId),
   };
 }
 function exerciseLookahead<Candidate extends { targetId: string; targetKey: string; entryId: string }, Content extends { entry: { sourceVersion?: number } }>(
@@ -91,6 +91,6 @@ export function sentenceExerciseAdapter(input:Input & {translationTargetLanguage
       };
     },
     markUnavailable:(targetId,reason)=>markPlatformV2TranslationTrainingSessionMemberUnavailable(input.userId,input.sessionId,targetId,reason),
-    act:(candidate,reviewResult,clientEventId)=>performPlatformV2TranslationExerciseAction({trainingSessionId:input.sessionId,candidate,reviewResult,clientEventId}),
+    act:(candidate,reviewResult,clientEventId)=>performPlatformV2TranslationExerciseAction({trainingSessionId:input.sessionId,candidate,reviewResult,clientEventId},input.userId),
   };
 }

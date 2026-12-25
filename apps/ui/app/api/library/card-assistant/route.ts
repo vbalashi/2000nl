@@ -1043,7 +1043,7 @@ export async function GET(request: NextRequest) {
   const access = await readAssistantAccess(request);
   if (access instanceof Response) return access;
   return jsonNoStore({
-    allowed: access.allowances.premium || access.allowances.aiRepliesRemaining > 0 || access.allowances.dictationsRemaining > 0,
+    allowed: access.allowances === null || access.allowances.premium || access.allowances.aiRepliesRemaining > 0 || access.allowances.dictationsRemaining > 0,
     allowances: access.allowances,
     userId: access.auth.user.id,
   });

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const getAccessPolicy = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/accessPolicyServer", () => ({ getAccessPolicy }));
 const auth = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/platform/serverSupabase", () => ({
   getAuthenticatedUserSupabase: auth,
@@ -28,6 +30,7 @@ function providerTransaction(status: string, price = month) {
 }
 
 beforeEach(() => {
+  getAccessPolicy.mockReset().mockResolvedValue({ commercialEnabled: true });
   auth.mockReset().mockResolvedValue({ user: { id: "learner" } });
   api.mockReset();
   vi.stubGlobal("fetch", api);
@@ -45,6 +48,12 @@ afterEach(() => {
 });
 
 describe("server-owned sandbox checkout", () => {
+  it("denies new checkout with commerce off or unavailable, even when credentials are configured", async () => {
+    getAccessPolicy.mockResolvedValueOnce({ commercialEnabled: false }).mockRejectedValueOnce(new Error("policy unavailable"));
+    expect((await POST(request({ plan: "month" }))).status).toBe(404);
+    expect((await POST(request({ plan: "month" }))).status).toBe(404);
+    expect(api).not.toHaveBeenCalled();
+  });
   it("cannot create a transaction without a first-party session or select an arbitrary price", async () => {
     auth.mockResolvedValueOnce(new Response(null, { status: 401 }));
     expect((await POST(request({ plan: "month" }))).status).toBe(401);

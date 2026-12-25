@@ -54,6 +54,27 @@ describe("useTrainingSessionPresentation", () => {
     });
   });
 
+  test("caps the displayed total by the account allowance while preserving the original plan", () => {
+    const view = renderHook(
+      ({ remainingDailyExercises }: { remainingDailyExercises?: number }) =>
+        useTrainingSessionPresentation({
+          surface: "session",
+          presentedCardKey: "entry-1:word-to-definition",
+          consumedCardCount: 3,
+          sessionGeneration: 1,
+          scopeKey: "default",
+          planSnapshot: snapshot(20),
+          resetKey: 0,
+          remainingDailyExercises,
+        }),
+      { initialProps: { remainingDailyExercises: 2 } as { remainingDailyExercises?: number } },
+    );
+    expect(view.result.current.presentation).toEqual({ kind: "planned", position: 3, total: 5, fraction: 3 / 5 });
+
+    view.rerender({});
+    expect(view.result.current.presentation).toEqual({ kind: "planned", position: 3, total: 20, fraction: 3 / 20 });
+  });
+
   test("advances only after an accepted card, not after a replacement", () => {
     const view = renderHook(
       ({ surface, cardKey, consumedCardCount }) =>

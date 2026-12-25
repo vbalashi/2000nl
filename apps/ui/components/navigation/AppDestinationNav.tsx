@@ -4,6 +4,8 @@ import { getWordMapCopy } from "@/components/words/copy";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { ChartNoAxesColumn, Gamepad2, Library, Play } from "lucide-react";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
+import { getInterfaceCatalog } from "@/lib/i18n/catalog";
+import { GuestInterfaceLanguage } from "@/lib/i18n/guestInterfaceContext";
 import { getUiMessages } from "@/lib/uiMessages";
 import type {
   AppDestination,
@@ -54,6 +56,10 @@ export function AppDestinationNav({
   onNavigate,
 }: Props) {
   const games = React.useContext(WordGamesContext);
+  const guestLanguage = React.useContext(GuestInterfaceLanguage);
+  const gamesLabel = guestLanguage
+    ? getInterfaceCatalog(guestLanguage).features.guestGames.nav
+    : (interfaceLanguage === "ru" ? ru : en).nav;
   const showGames = !!games;
   const destinations: NavItem[] = showGames
     ? ["training", "games", "library", "statistics"]
@@ -121,7 +127,7 @@ export function AppDestinationNav({
           onClick={() => destination === "games" ? games?.onOpen() : onNavigate(destination)}
         >
           <DestinationIcon destination={destination} />
-          {destination === "games" ? (interfaceLanguage === "ru" ? ru : en).nav : appDestinationLabel(interfaceLanguage, destination)}
+          {destination === "games" ? gamesLabel : appDestinationLabel(interfaceLanguage, destination)}
         </button>
       ))}
     </nav>

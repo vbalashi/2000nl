@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+<circle cx="60" cy="59" r="53" fill="#DED5EF"/><ellipse cx="61" cy="108" rx="42" ry="5" fill="#C1B2DC"/>
+<g stroke="#443B60" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<rect x="12" y="18" width="71" height="81" rx="9" transform="rotate(-13 48 58)" fill="#F8BC66"/>
+<rect x="36" y="14" width="72" height="84" rx="9" transform="rotate(12 72 56)" fill="#B7A2DB"/>
+<rect x="23" y="21" width="75" height="83" rx="9" fill="#FDFBF7"/>
+<path d="M24.5 76H96.5V95Q96.5 102.5 89 102.5H32Q24.5 102.5 24.5 95Z" fill="#F9DFB7" stroke="none"/>
+<path d="M24 76H97" stroke-width="2"/>
+<g fill="#F4F0FC"><circle cx="43" cy="57" r="11"/><circle cx="79" cy="57" r="11"/></g>
+<path d="M43 57L53 41L61 57Z M61 57L74 40H53" fill="#FFB755" stroke-width="2.6"/>
+<path d="M79 57L72 33H80M61 57L50 35M45 35H54" fill="none" stroke-width="3"/>
+<circle cx="61" cy="57" r="3.2" fill="#F7AE4D" stroke-width="2"/>
+</g><text x="60" y="94" font-family="Arial,sans-serif" font-size="17" text-anchor="middle" fill="#443B60">de fiets</text></svg>

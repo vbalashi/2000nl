@@ -1,4 +1,5 @@
 "use client";
+import { SelectedCollection } from "@/components/guest/CollectionContinuation";
 import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import {canContinueTrainingSession} from "@/lib/training/sessionLifecycle";
 import {previewArtUrl} from "@/lib/preview";
@@ -24,6 +25,7 @@ import s from "./accountTrainingOverview.module.css";
 export type OwnedTrainingOverviewSession={languageCode?:string;trainingId?:string;id:string; completed:number; total:number|null;draft?:TrainingSetupDraft;reviewTiming?:"early"};
 type Props={
  wordProgress?:React.ReactNode;
+ dailyLimitReached?:boolean;
  pauseOverviewReads?:boolean;
  onBrowseEditorial?:(listId?:string)=>void;
  preferSelected?:boolean; selectedTrainingId?:string|null; availability?:TrainingOverviewAvailability; onAvailabilityRetry?:()=>void; ownerId?:string; interfaceLanguage:OnboardingLanguage; languageCode:string;
@@ -44,6 +46,7 @@ type Props={
 /** Displays accepted account configuration. Availability still belongs to the current
  * language's catalog and is checked again by the existing start controller. */
 export function AccountTrainingOverview(p:Props){
+ const entry=React.useContext(SelectedCollection);
  const previews=useCollectionPreviews();
  const copy=getUiMessages(p.interfaceLanguage).trainingOverview;
  const accountCopy=getUiMessages(p.interfaceLanguage).accountTrainingSetups;
@@ -111,19 +114,33 @@ export function AccountTrainingOverview(p:Props){
   const vocabulary=training.draft.vocabulary;
   const frequencyRange=vocabulary?.mode==="frequency"
     ? [vocabulary.from,vocabulary.to].map(value=>value.toLocaleString(p.interfaceLanguage)).join("–") : undefined;
-  return {...(training === activeTraining ? {...stats, personalCover} : {}),collection,editorial,materialTitle,frequencyRange,languageCode:training.languageCode,family:training.draft.family,sourceKind,sourceLabel,draftKey:JSON.stringify([training.languageCode,canonicalDraft(training.draft)]),id:training.id,name:training.name,language:language(training.languageCode),...metadata,accessibleSummary:[language(training.languageCode),sourceLabel,metadata.accessibleDescription].join(' · '),
+  return {dailyLimitReached:p.dailyLimitReached,...(training === activeTraining ? {...stats, personalCover} : {}),collection,editorial,materialTitle,frequencyRange,languageCode:training.languageCode,family:training.draft.family,sourceKind,sourceLabel,draftKey:JSON.stringify([training.languageCode,canonicalDraft(training.draft)]),id:training.id,name:training.name,language:language(training.languageCode),...metadata,accessibleSummary:[language(training.languageCode),sourceLabel,metadata.accessibleDescription].join(' · '),
    cardFilter:training.draft.cardFilter,completedToday:null,meaningCount:null,notice:partial?p.partialMaterialNotice:undefined,sessionSize:size==="all-due-today"?copy.allDue:size,
    canLaunch:!sentencePaused&&p.ready&&!p.pending&&languageAvailable&&materialAvailable&&supported&&translationAvailable,
    needsMaterial:p.sourcesSettled&&(!languageAvailable||!materialAvailable),
    unavailableReason:sentencePaused?copy.sentencePaused:!languageAvailable?p.materialUnavailable:!materialAvailable?p.materialUnavailable:!supported?p.setupUnavailable:!translationAvailable?p.translationUnavailable:undefined};
  };
- const items=trainings.map(item);
+ const topic=entry?.topic;
+ const items=trainings.filter(training => !entry?.blocked || !topic ||
+   training.name !== topic.title || training.languageCode !== topic.language || training.draft.listValue !== "curated:" + topic.listId ||
+   (training.draft.materialMode ?? "collection") !== "collection" || Boolean(training.draft.librarySelection)).map(item);
  // Session identity is independent of a preset: matching by name or equal drafts would
  // wrongly attribute a resumed run after edits or deletion on another device.
  if(p.ownedSession&&!savedSessionTraining)items.unshift({...item(sessionTraining),saved:false,sessionSize:p.ownedSession.reviewTiming==="early"&&sessionTraining.draft.sessionSize==="all-due-today"?copy.allCards:item(sessionTraining).sessionSize,canLaunch:!p.continueDisabled});
  else if(!selectedId)items.push({...item(defaultTraining),saved:false,
   ...(isStarterPendingForLanguage(p.snapshot, p.languageCode)?{canLaunch:false,unavailableReason:accountCopy.preparingStarter}:{})});
+ const featuredId=topic && "featured:"+topic.listId;
+ if(topic && featuredId)items.unshift({
+   ...(active?.listId === topic.listId && !activeTraining.draft.librarySelection && stats.coverage?.status === "ready"
+     ? {coverage:stats.coverage} : {}),
+   dailyLimitReached:entry?.blocked,id:featuredId,readOnly:true,onDismiss:entry?.blocked?entry.dismiss:undefined,name:topic.title,materialTitle:topic.title,languageCode:topic.language,language:language(topic.language),
+   description:"",summary:"",completedToday:null,meaningCount:topic.count??null,sessionSize:defaultSessionLength,
+   collection:{listId:topic.listId,slug:topic.slug,level:topic.level??"",count:topic.count??0,artUrl:topic.art},
+   canLaunch:!entry?.blocked&&!p.launchPending,sourceKind:"collection",cardFilter:"new",saved:false,
+ });
  const select=(id:string,action:"edit"|"edit-session"|"load"|"launch")=>{
+  if(entry && id===featuredId){if(action==="launch"&&!entry.blocked)entry.start();return;}
+  entry?.dismiss();
   const saved=trainings.find(training=>training.id===id);
   if(action==="load" && p.ownedSession && !savedSessionTraining && id===sessionTraining.id){
    p.onSelectCurrentSession?.();
@@ -135,11 +152,11 @@ export function AccountTrainingOverview(p:Props){
  return <div className={s.viewport}><div className={s.reading}><ProductionArticleReading>
   <TrainingOverview key={p.ownerId}
    trainingLanguages={p.languageOptions.filter(option=>!option.disabled).map(option=>({id:option.value,label:language(option.value)}))}
-   compactRows={Boolean(previews.length)} onBrowseEditorial={p.onBrowseEditorial} wordProgress={p.wordProgress}
+   compactRows={Boolean(entry||previews.length)} onBrowseEditorial={p.onBrowseEditorial} wordProgress={p.wordProgress}
    launchPending={p.launchPending} interfaceLanguage={p.interfaceLanguage}
    onManageLanguages={p.onManageLanguages} onOpenLibrary={p.onOpenLibrary} recoveryOptions={p.recoveryOptions}
-   state={p.accountStatus==="error"?{status:"error",message:accountCopy.loadFailed}:p.accountStatus!=="ready"?{status:"loading"}:{status:"ready",trainings:items,availability:p.availability,mainId:selectedId??defaultTraining.id,emptyTraining:p.emptyTraining,
-    preferSelected:p.preferSelected, resume:p.ownedSession?{pace:p.preferSelected?undefined:stats.pace,sessionId:p.ownedSession.id,trainingId:savedSessionTraining?.id??sessionTraining.id,completed:p.ownedSession.completed,total:p.ownedSession.total,training:{...item(sessionTraining),id:savedSessionTraining?.id??sessionTraining.id,canLaunch:!p.continueDisabled}}:undefined}}
+   state={p.accountStatus==="error"?{status:"error",message:accountCopy.loadFailed}:p.accountStatus!=="ready"?{status:"loading"}:{status:"ready",trainings:items,availability:p.availability,mainId:featuredId??selectedId??defaultTraining.id,emptyTraining:p.emptyTraining,
+    preferSelected:!!entry||p.preferSelected, resume:!entry&&p.ownedSession?{pace:p.preferSelected?undefined:stats.pace,sessionId:p.ownedSession.id,trainingId:savedSessionTraining?.id??sessionTraining.id,completed:p.ownedSession.completed,total:p.ownedSession.total,training:{...item(sessionTraining),id:savedSessionTraining?.id??sessionTraining.id,canLaunch:!p.continueDisabled}}:undefined}}
    onAvailabilityRetry={p.onAvailabilityRetry} onSelect={id=>select(id,"load")} onEarlyReview={p.onEarlyReview?id=>{const selectedTraining=trainings.find(training=>training.id===id)??(id===defaultTraining.id?defaultTraining:undefined);if(selectedTraining)p.onEarlyReview?.(selectedTraining);}:undefined} onLaunch={id=>select(id,"launch")} onEdit={(id,section)=>select(id,section==="session"?"edit-session":"edit")} onCreate={p.onCreate} onRetry={p.onRetry} onResume={p.onContinue}/>
  </ProductionArticleReading></div>
   <div className={s.notices}>{p.children}</div>

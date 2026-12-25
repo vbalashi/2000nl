@@ -26,6 +26,8 @@ import styles from "./illustration.module.css";
 
 type Props = {
   model: TrainingSenseCardModel;
+  showToolbar?: boolean;
+  guestMedia?: { toolbar: React.ReactNode; feedback: React.ReactNode; translationVisible: boolean };
   reverse: boolean;
   answerVisible: boolean;
   interfaceLanguage: OnboardingLanguage;
@@ -48,8 +50,8 @@ type Props = {
 };
 
 export function IllustratedMeaningCard({
-  model, reverse, answerVisible, interfaceLanguage, prompt, example, scene,
-  translationLanguage, translationVisible, onToggleTranslation,
+  model, showToolbar = true, guestMedia, reverse, answerVisible, interfaceLanguage, prompt, example, scene,
+  translationLanguage, translationVisible: normalTranslationVisible, onToggleTranslation,
   translationPending, translationFailed, onRetryTranslation,
   onPlayAudio, onOpenDetails, fullArticleAvailable, contentLanguage, onReachEnd, onFollowLexicalRelation, busy,
 }: Props) {
@@ -74,8 +76,9 @@ export function IllustratedMeaningCard({
   };
   const displayPrompt = reverse && !answerVisible && prompt?.kind === "definition" && prompt.definitionRecallText
     ? {...prompt, text: prompt.definitionRecallText} : prompt;
+  const translationVisible = guestMedia?.translationVisible ?? normalTranslationVisible;
   const localDefinition = prompt?.translation?.trim();
-  const canSwitch = Boolean(localDefinition && translationLanguage && contentLanguage && translationLanguage !== contentLanguage);
+  const canSwitch = Boolean(!guestMedia && localDefinition && translationLanguage && contentLanguage && translationLanguage !== contentLanguage);
   const useLocal = translated && canSwitch;
   const showMeaning = answerVisible || reverse;
   const inlineDetails = answerVisible && (!onOpenDetails || prompt?.kind !== "definition");
@@ -104,10 +107,14 @@ export function IllustratedMeaningCard({
       data-scroll-bottom={scrollState.bottom ? "faded" : "clear"}
       data-motion={preferences.animation ? "enabled" : undefined}
       data-answer={answerVisible}
+      data-guest-media={guestMedia ? (translationVisible ? "translated" : "source") : undefined}
       data-direction={reverse ? "reverse" : "direct"}
       onKeyDown={event => { if (event.key === " " && event.target === event.currentTarget) event.stopPropagation(); }}>
       <TrainingCardAnswerHeader
-        renderHeader={parts => <MeaningCardHeader {...parts} showTop={scrollState.top}/>}
+        renderHeader={parts => <MeaningCardHeader {...parts}
+          toolbar={guestMedia ? guestMedia.toolbar : showToolbar ? parts.toolbar : null}
+          headword={guestMedia && parts.headword ? <div lang={contentLanguage}>{parts.headword}</div> : parts.headword}
+          translation={guestMedia?.feedback || parts.translation} showTop={scrollState.top}/>}
         model={model}
         face={answerVisible ? undefined : reverse ? "description" : "word"}
         languageControl={languageControl}
@@ -132,8 +139,8 @@ export function IllustratedMeaningCard({
           {canSwitch && contentLanguage && translationLanguage ? <BilingualDefinition node={displayPrompt} interfaceLanguage={interfaceLanguage}
             contentLanguage={contentLanguage} translationLanguage={translationLanguage} translated={useLocal}
             onChange={setTranslated} enabled={showMeaning && !busy} motion={preferences.animation}/> :
-          <ArticleContentNode lead sourceOnly interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage}
-            node={{...displayPrompt, children: [], translation: undefined}}/>}
+          <ArticleContentNode lead sourceOnly={!guestMedia} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage}
+            {...translation} node={{...displayPrompt, children: [], translation: guestMedia ? displayPrompt.translation : undefined}}/>}
           {scene && <MeaningScene key={scene.src} scene={scene}/>}
         </div>}
         {example && !reverse && inlineDetails && (

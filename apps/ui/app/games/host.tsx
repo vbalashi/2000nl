@@ -36,7 +36,7 @@ export default function GameHost(props: Props) {
 }
 
 function AccountGames({source, onPendingChange, reload, ...props}: Props & {reload: () => void}) {
-  const {userId, language, onClose} = props;
+  const {userId, language, onClose, onPlayingChange} = props;
   const [pending, setPending] = useState(false);
   const retryButton = React.useRef<HTMLButtonElement>(null);
   const [leaving, setLeaving] = useState(false);
@@ -113,6 +113,10 @@ function AccountGames({source, onPendingChange, reload, ...props}: Props & {relo
     void read().catch(() => { if (!signal.aborted) setAllEntries(null); });
     return () => controller.abort();
   }, [source, userId]);
+
+  useEffect(() => {
+    if (!progress) onPlayingChange(false);
+  }, [progress, onPlayingChange]);
 
   // Keep the catalogue and its available exercises in a single reveal.
   // Never paint a partial menu while the Library intersection is in flight.

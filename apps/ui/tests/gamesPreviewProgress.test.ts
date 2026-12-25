@@ -113,3 +113,13 @@ describe("server result snapshots", () => {
     ]) expect(parseProgress(data)).toBeNull();
   });
 });
+
+test("a game spends one question per first answer, including a miss, but corrections are free", () => {
+  const allowance = {limit: 7, remaining: 1, used: 6, resetsAt:"2026-12-26T03:00:00Z"};
+  const start = parseProgress({...freshProgress(), allowance})!;
+  const final = recordAnswer(start, item, "miss", false);
+  expect(final.allowance).toEqual({...allowance, remaining:0, used:7});
+  expect(recordAnswer(final, item, "yes", true)).toBe(final);
+  expect(parseProgress({...start,allowance:{...allowance,remaining:4}})).toBeNull();
+  expect(recordAnswer(freshProgress(), item, "yes", false).allowance).toBeUndefined();
+});

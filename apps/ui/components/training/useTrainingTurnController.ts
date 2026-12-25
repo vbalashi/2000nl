@@ -103,6 +103,7 @@ type OptimisticAdvance = {
 type Inputs = {
   interfaceLanguage?: InterfaceLanguage;
   enableOneAhead?: boolean;
+  limitSpeculation?: boolean;
   wordInContext?: boolean;
   currentDisplayAcknowledged?: boolean;
   userId: string;
@@ -155,6 +156,7 @@ export function useTrainingTurnController(input: Inputs) {
   const {
     userId,
     enableOneAhead = false,
+    limitSpeculation = false,
     wordInContext = false,
     currentDisplayAcknowledged = false,
     interfaceLanguage = "en",
@@ -303,8 +305,8 @@ export function useTrainingTurnController(input: Inputs) {
     nextTransitionId,
   } = usePreparedNextTrainingTurn({
     cacheOwnerId: userId,
-    reserveSessionId: enableOneAhead && currentDisplayAcknowledged ? trainingSessionId ?? undefined : undefined,
-    paused: Boolean(reservedPresentation && !reservedPresentation.acknowledged) ||
+    reserveSessionId: enableOneAhead && !limitSpeculation && currentDisplayAcknowledged ? trainingSessionId ?? undefined : undefined,
+    paused: limitSpeculation || Boolean(reservedPresentation && !reservedPresentation.acknowledged) ||
       Boolean(wordInContext && enableOneAhead && !currentDisplayAcknowledged),
     wordInContext,
     currentWord,
@@ -323,7 +325,7 @@ export function useTrainingTurnController(input: Inputs) {
     useQueuedTrainingGradeTransition({
       userId,
       sessionId: trainingSessionId,
-      enabled: enableOneAhead,
+      enabled: enableOneAhead || limitSpeculation,
       onReceipt: settleQueuedGrade,
     });
 
@@ -799,7 +801,7 @@ export function useTrainingTurnController(input: Inputs) {
     setQueueTurn(queue.queueTurn);
     setReviewCounter(queue.reviewCounter);
     recordAcceptedCard(currentCardKey);
-    const prefetched = consumePreparedNextTurn(currentCardKey);
+    const prefetched = limitSpeculation ? null : consumePreparedNextTurn(currentCardKey);
     const transitionId =
       actionTransitionId ?? prefetched?.transitionId ?? nextTransitionId ?? createTrainingTransitionId();
     recordTrainingTransitionTiming({
@@ -830,6 +832,7 @@ export function useTrainingTurnController(input: Inputs) {
     consumePreparedNextTurn,
     currentWord,
     enabledModes,
+    limitSpeculation,
     newReviewRatio,
     nextTransitionId,
     recordAcceptedCard,
@@ -1019,7 +1022,7 @@ export function useTrainingTurnController(input: Inputs) {
     if (result.kind === "accepted") {
       // A context grade may already be durable while its successor is still
       // being prepared. Keep the old presentation while that transition owns it.
-      if (wordInContext && !advance && currentWord &&
+      if ((wordInContext || limitSpeculation) && !advance && currentWord &&
           (request.actionId === "start-learning" || request.actionId === "review-card") &&
           getTrainingCardKey(currentWord, currentMode) === previousKey) {
         signalOnboarding("practice-accepted");
@@ -1101,7 +1104,7 @@ export function useTrainingTurnController(input: Inputs) {
     capability: PlatformV2TrainingActionCapability,
     transitionId: string,
   ) => {
-    if (!enableOneAhead || !trainingSessionId || !currentWord || actionLoadingRef.current) return false;
+    if ((!enableOneAhead && !limitSpeculation) || !trainingSessionId || !currentWord || actionLoadingRef.current) return false;
     const cardKey = getTrainingCardKey(currentWord, currentMode);
     const currentReservation = reservedPresentation?.sessionId === trainingSessionId &&
       reservedPresentation.lookup.entry.entryId === currentWord.id &&
@@ -1122,14 +1125,14 @@ export function useTrainingTurnController(input: Inputs) {
     return queueGrade({
       cardKey,
       canQueueCurrent: Boolean(currentReservation),
-      queueWithoutSuccessor: wordInContext && currentDisplayAcknowledged,
+      queueWithoutSuccessor: (limitSpeculation || wordInContext) && currentDisplayAcknowledged,
       reservation,
       createGrade: () => ({
         request: buildPlatformV2TrainingActionRequest(capability, crypto.randomUUID(), trainingSessionId),
         transitionId,
       }),
       prepareSuccessor: () => {
-        if (nextCardOverrideActiveKeyRef.current === cardKey ||
+        if (limitSpeculation || nextCardOverrideActiveKeyRef.current === cardKey ||
             sessionPlannedTotal !== null && completedActionCountRef.current + 1 >= sessionPlannedTotal) return null;
         const candidate = peekReservation(cardKey);
         if (!candidate || wordInContext && !candidate.reserved.wordContext) return null;
@@ -1150,7 +1153,7 @@ export function useTrainingTurnController(input: Inputs) {
         };
       },
     });
-  }, [cardFilter, consumePreparedNextTurn, currentDisplayAcknowledged, currentMode, currentWord, enableOneAhead, newReviewRatio,
+  }, [cardFilter, consumePreparedNextTurn, currentDisplayAcknowledged, currentMode, currentWord, enableOneAhead, limitSpeculation, newReviewRatio,
     operations, peekReservation, presentWord, queueGrade, queueTurn, reservedPresentation, reviewCounter, retryDelivery,
     sessionPlannedTotal, trainingSessionId, wordInContext]);
 
@@ -1185,7 +1188,7 @@ export function useTrainingTurnController(input: Inputs) {
     }
   }, [loadNextWord]);
 
-  const queuedGradePending = Boolean(enableOneAhead && trainingSessionId && currentWord &&
+  const queuedGradePending = Boolean((enableOneAhead || limitSpeculation) && trainingSessionId && currentWord &&
     hasPendingTrainingGrade(userId, trainingSessionId, currentWord.id, currentMode));
 
   return {

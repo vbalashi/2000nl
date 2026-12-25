@@ -12,13 +12,12 @@ export function AllowanceBalances({ language, allowances }: { language: string; 
   const items = [
     [copy.aiRepliesLabel, allowances.aiRepliesRemaining],
     [copy.dictationsLabel, allowances.dictationsRemaining],
-    [copy.personalMeaningsLabel, allowances.personalMeaningsRemaining],
   ] as const;
   return (
     <section className={`${settings.panel} ${styles.allowancePanel}`} aria-labelledby="subscription-allowances">
       <h2 className={settings.helpLabel}>
         <span id="subscription-allowances">{title}</span>
-        <SettingsHelp label={copy.allowancesHelpLabel} text={[copy.allowancesHelpAI, copy.allowancesHelpMeanings]} />
+        <SettingsHelp label={copy.allowancesHelpLabel} text={copy.allowancesHelpAI} />
       </h2>
       <dl className={styles.allowances}>
         {items.map(([label, remaining]) => <div key={label}>

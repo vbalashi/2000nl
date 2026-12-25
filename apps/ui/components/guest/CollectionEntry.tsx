@@ -1,0 +1,279 @@
+"use client";
+
+import actions from "@/components/training/DailyExerciseLimit.module.css";
+
+import theme from "@/components/practice/ui/practiceTheme.module.css";
+import Link from "next/link";
+import React, { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { prepareGuestTranslation } from "@/lib/guest/translationPreference";
+import { setGuestTimezoneHeader } from "@/lib/admission/client";
+import { CollectionResult } from "./CollectionResult";
+import { CollectionHome } from "./CollectionHome";
+import { CollectionWord, SaveProgress, TopicHeader } from "./CollectionCards";
+import { CollectionLibrary } from "./CollectionLibrary";
+import { plan, type Topic } from "./CollectionTraining";
+import { TrainingCompletion } from "@/components/training/v2/TrainingCompletion";
+import { defaultSessionLength } from "@/lib/preferences/sessionLength";
+import { publicDestination } from "@/lib/collections/publicDestination";
+import { runAfterBackLayers, useBackLayer, useBackLayerHistory } from "@/components/navigation/useBackLayer";
+import { useCollectionPreviews } from "@/lib/collectionPreview";
+import { previewArtUrl } from "@/lib/preview";
+import { takeCollectionLogin } from "@/lib/diagnostics/collectionMilestones";
+import { BrandLogo } from "@/components/BrandLogo";
+import { AuthScreen } from "@/components/auth/AuthScreen";
+import { readBrowserSessionBeforeDeadline } from "@/lib/auth/browserSession";
+import { getInterfaceCatalog } from "@/lib/i18n/catalog";
+import { useInterfaceLanguage } from "@/lib/i18n/useInterfaceLanguage";
+import { CollectionAlternatives } from "./CollectionAlternatives";
+import { CollectionContinuation, collectionEvent } from "./CollectionContinuation";
+
+const CollectionGames = React.lazy(() => import("./CollectionGames").then(m=>({default:m.CollectionGames})));
+
+const pendingKey = "collection:save";
+function pending(slug:string) {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(pendingKey) || "null");
+    return value?.slug === slug && value.until > Date.now();
+  } catch { return false; }
+}
+function intent(slug?:string) {
+  try {
+    if (slug) sessionStorage.setItem(pendingKey, JSON.stringify({slug,until:Date.now()+30*60_000}));
+    else sessionStorage.removeItem(pendingKey);
+  } catch { /* Explicit save remains available after login. */ }
+}
+type View = "home" | "run" | "result" | "complete" | "prompt" | "all" | "started" | "games";
+type Action = "load" | "start" | "reveal" | "save" | number;
+
+
+export function CollectionEntry({ slug, userId, children }: { slug: string; userId?: string; children?: ReactNode }) {
+  const language = useInterfaceLanguage();
+  const { features: { guestCollection: copy }, ui } = getInterfaceCatalog(language);
+  const [topic, setTopic] = useState<Topic>();
+  useBackLayerHistory();
+  const [view, setView] = useState<View>("home");
+  const playing = view === "run" || view === "complete";
+  const games = view === "games";
+  const words = view === "all" || view === "started";
+  const [resume, setResume] = useState(false);
+  const previews = useCollectionPreviews();
+  const preview = previews.find(item => item.slug === (topic?.slug ?? slug));
+
+  const [dismissed,setDismissed] = useState(false);
+  const [login, setLogin] = useState(false);
+  const [answer, setAnswer] = useState<{ id: string; completed: number }>();
+  const revealed = !!answer && answer.id === topic?.card?.id && answer.completed === topic.completed;
+  const [busy, setBusy] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const opened = useRef(false);
+
+  const closeAccess = useCallback(() => {
+    collectionEvent("closed");
+    prepareGuestTranslation(slug);
+    setTopic(undefined);
+    setView("home");
+    setAnswer(undefined);
+    setLogin(true);
+  }, [slug]);
+
+  const run = useCallback(async (action: Action, prior?: Topic) => {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const headers = new Headers();
+      if (userId) {
+        const { data, error } = await readBrowserSessionBeforeDeadline();
+        if (error || data.session?.user.id !== userId) throw new Error();
+        headers.set("Authorization", "Bearer " + data.session.access_token);
+        if (action === "save") setGuestTimezoneHeader(headers);
+      }
+      const url = "/api/" + (userId ? "collections/" : "guest/") + slug;
+      const body = typeof action === "number" && prior?.card
+        ? { step: prior.completed + 1, rating: action, cardId: prior.card.id }
+        : action === "save" ? {} : null;
+      if (body) headers.set("Content-Type", "application/json");
+      const options = { headers, signal: controller.signal, cache: "no-store" as const };
+      const endpoint = !userId && action === "load" ? url + "?catalog=1" : url;
+      let response = await fetch(endpoint, body ? { ...options, method: "POST", body: JSON.stringify(body) } : options);
+      const conflict = response.status === 409 && !userId;
+      if (conflict) response = await fetch(url, options);
+      if (controller.signal.aborted) return;
+      if (!userId && [401, 403, 503].includes(response.status)) {
+        closeAccess();
+        return;
+      }
+      if (!response.ok) throw new Error();
+      const value = await response.json();
+      if (controller.signal.aborted) return;
+      if (action === "save") {
+        intent();
+        setResume(Boolean(prior?.completed));
+        setTopic(prior && {...prior,gameCompleted:0});
+        return;
+      }
+      const next: Topic = value;
+      if (!userId) {
+        next.slug ??= slug;
+        if (prior && !next.collections) next.collections = prior.collections;
+      }
+      if (userId && (next.completed || next.gameCompleted) && pending(slug)) {
+        // The account may have changed while the guest was signing in.
+        const session = await readBrowserSessionBeforeDeadline();
+        if (controller.signal.aborted) return;
+        if (session.error || session.data.session?.user.id !== userId) throw new Error();
+        headers.set("Authorization", "Bearer " + session.data.session.access_token);
+        setGuestTimezoneHeader(headers);
+        const receipt = await fetch(url, {...options, method:"POST"});
+        if (!receipt.ok) throw new Error();
+        if (controller.signal.aborted) return;
+        intent();
+        setResume(Boolean(next.completed));
+        next.gameCompleted = 0;
+      }
+      if (!opened.current) {
+        opened.current = true;
+        collectionEvent(userId ? takeCollectionLogin() : next.completed ? "returned" : "opened", slug);
+      }
+      if (!conflict && typeof action === "number" && [1, 5].includes(next.completed)) {
+        collectionEvent(next.completed === 1 ? "first_step" : "fifth_step", slug);
+      }
+      setTopic(next);
+      if (action === "reveal" && prior?.card && prior.card.id === next.card?.id && prior.completed === next.completed) {
+        setAnswer({ id: next.card.id, completed: next.completed });
+      } else {
+        // Rechecking access on focus must not flip the same answer back over.
+        setAnswer(last => action === "load" && last && last.id === next.card?.id &&
+          last.completed === next.completed ? last : undefined);
+      }
+      const endOfSet = next.card && next.startedToday && next.startedToday % defaultSessionLength === 0;
+      if (action === "start") setView(next.card ? "run" : "result");
+      else if (!conflict && typeof action === "number") {
+        if (!next.card) setView("result");
+        else if (next.completed === 5) setView("prompt");
+        else setView(endOfSet ? "complete" : "run");
+      } else {
+        setView(current => {
+          if (current === "result" && next.card) return "home";
+          if ((current === "prompt" || current === "run") && !next.card) return "result";
+          if (current === "prompt" && next.completed !== 5) return "run";
+          if (current === "complete" && !endOfSet) return "home";
+          return current;
+        });
+      }
+    } catch {
+      if (!controller.signal.aborted) setFailed(true);
+    } finally {
+      if (request.current === controller) {
+        request.current = null;
+        setBusy(false);
+      }
+    }
+  }, [slug, userId, closeAccess]);
+
+  useEffect(() => {
+    if (login || games) return;
+    void run("load");
+    const refresh = () => { if (!document.hidden) void run("load"); };
+    if (!userId) {
+      window.addEventListener("focus", refresh);
+      document.addEventListener("visibilitychange", refresh);
+    }
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+      request.current?.abort();
+      request.current = null;
+    };
+  }, [run, userId, login, games, slug]);
+
+  const home = () => {
+    setView("home");
+    setAnswer(undefined);
+    void run("load");
+  };
+  const openGames = () => setView("games");
+  const openWords = (startedOnly: boolean) => setView(startedOnly ? "started" : "all");
+  // TrainingSessionChrome owns Back while a real card is visible. The
+  // full-screen prompt, results and library replace it, never stack on it.
+  const ownsBack = words || view === "complete" || view === "result";
+  useBackLayer(ownsBack && !login, () => { if (!busy) home(); });
+  useBackLayer(view === "prompt" && !login, () => setView("run"));
+  useEffect(() => {
+    if (!topic?.allowance || userId || login || games) return;
+    const timer = window.setTimeout(() => void run("load"),
+      Math.min(86_400_000, Math.max(1000, Date.parse(topic.allowance.resetsAt) - Date.now() + 100)));
+    return () => clearTimeout(timer);
+  }, [topic, userId, login, games, run]);
+
+  useBackLayer(games, () => setView("home"));
+  const signIn = useCallback(() => {
+    intent();
+    prepareGuestTranslation(slug);
+    setLogin(true);
+  }, [slug]);
+  const saveAndSignIn = () => {
+    prepareGuestTranslation(slug);
+    intent(topic?.completed || topic?.gameCompleted ? slug : undefined);
+    if (view === "prompt") setView("run");
+    setLogin(true);
+  };
+  const art = preview && previewArtUrl(preview);
+  if (login) return <AuthScreen collectionSlug={slug} art={art}
+    header={topic ? <TopicHeader topic={topic}/> : preview &&
+      <header className="py-4 font-medium" lang={preview.language} dir="auto">{preview.title}</header>}
+    onReturn={topic ? () => { intent(); prepareGuestTranslation(); setLogin(false); } : undefined} />;
+  if (failed || !topic) return <main className={theme.theme + " flex min-h-dvh items-center justify-center bg-[var(--practice-canvas)] text-[var(--practice-text)]"} data-colour-mode="app">
+    <div className="flex w-full max-w-lg flex-col justify-center gap-5 px-5 text-center">
+    <BrandLogo/>
+    {failed ? <>
+      <p role="alert">{ui.trainingOverview.sourceUnavailable}</p>
+      <CollectionAlternatives language={language} signedIn={Boolean(userId)} />
+      <button className={actions.secondary} onClick={() => void run("load")}>{ui.trainingOverview.retry}</button>
+      {!userId && <button className={actions.primary} onClick={signIn}>{copy.signIn}</button>}
+      <Link prefetch={false} className="underline" href="/">{ui.builder.cancel}</Link>
+    </> : <p role="status">{ui.trainingOverview.loading}</p>}
+    </div>
+  </main>;
+  if (userId && topic.collectionId) {
+    if ((topic.completed || topic.gameCompleted) && !resume && !dismissed) return <SaveProgress signedIn busy={busy} topic={{...topic,art}}
+      login={()=>void run("save",topic)} skip={()=>setDismissed(true)}/>;
+    return <CollectionContinuation.Provider value={{ listId: topic.collectionId, title: topic.title, language: topic.language,
+      slug, resume, count:topic.count,level:topic.level,art }}>
+      {children}
+    </CollectionContinuation.Provider>;
+  }
+  if (games) return <React.Suspense fallback={<p role="status">{ui.trainingOverview.loading}</p>}>
+    <CollectionGames title={topic.title} slug={slug} close={()=>setView("home")} login={closeAccess}/>
+  </React.Suspense>;
+  if (view === "prompt") return <SaveProgress topic={{...topic,art}} skip={()=>setView("run")} login={saveAndSignIn}/>;
+  if (view === "result") return <CollectionResult topic={{...topic,art}} home={home}
+    openWords={() => openWords(false)} openGames={openGames} saveAndSignIn={saveAndSignIn}/>;
+  function select(next: string) {
+    if (next === topic?.slug) return home();
+    const destination = publicDestination(next);
+    if (destination) runAfterBackLayers(() => window.location.assign(destination));
+  }
+  const start = () => void run("start", topic);
+  const content = words ? (
+    <CollectionLibrary topic={topic} startedOnly={view === "started"} close={home}
+      login={saveAndSignIn} onClosed={closeAccess}/>
+  ) : playing && topic.card ? (
+    view === "complete" ? (
+      <TrainingCompletion interfaceLanguage={language} completedCount={defaultSessionLength}
+        onExit={home} onRestart={start} pending={busy} sessionSize={plan(topic).total}/>
+    ) : (
+      <CollectionWord topic={topic} card={topic.card} revealed={revealed} busy={busy}
+        close={home} advance={() => void run(revealed ? 0 : "reveal", topic)}/>
+    )
+  ) : null;
+  return <CollectionHome topic={{...topic,art}} busy={busy} start={start} login={signIn}
+    games={topic.gamesAvailable ? openGames : undefined} immersive={playing}
+    collections={topic.collections ?? []} onSelect={select}
+    onWords={openWords}>
+    {content}
+  </CollectionHome>;
+}

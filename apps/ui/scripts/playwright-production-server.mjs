@@ -16,7 +16,7 @@ cpSync(new URL("../.next/static", import.meta.url), new URL("../.next/standalone
 const server = spawn(process.execPath, [".next/standalone/server.js"], {
   cwd: uiRoot,
   stdio: "inherit",
-  env: { ...process.env, HOSTNAME: "0.0.0.0", PORT: "3100" },
+  env: { ...process.env, HOSTNAME: "0.0.0.0", PORT: process.env.PLAYWRIGHT_LOCAL_PORT ?? "3100" },
 });
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, () => server.kill(signal));

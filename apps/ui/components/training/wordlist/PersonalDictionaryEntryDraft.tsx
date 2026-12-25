@@ -32,7 +32,6 @@ import {
   type PersonalEditorSnapshot, type PersonalSaveRequest,
   type PersonalField,
 } from "@/lib/training/personalArticleClient";
-import { formatUiMessage, getUiMessages } from "@/lib/uiMessages";
 import type { AssistantAllowanceKind, AssistantAllowances } from "@/lib/platform/assistantAllowanceContract";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import {
@@ -125,7 +124,6 @@ type Props = {
   mobile: boolean;
   assistantAvailable: boolean;
   onExplorePremium?: (opener?: HTMLElement, feature?: AssistantAllowanceKind) => void;
-  onExplorePersonalMeanings?: (opener?: HTMLElement) => void;
   allowances?: AssistantAllowances | null;
   onAllowancesChanged?: () => void;
   saveArticle?: typeof savePersonalArticle;
@@ -195,7 +193,6 @@ export function PersonalDictionaryEntryDraft({
   mobile,
   assistantAvailable,
   onExplorePremium,
-  onExplorePersonalMeanings,
   allowances,
   onAllowancesChanged,
   saveArticle = savePersonalArticle,
@@ -206,8 +203,6 @@ export function PersonalDictionaryEntryDraft({
   onAssistantOpenChange,
 }: Props) {
   const copy = personalCardCopy(interfaceLanguage);
-  const offerCopy = getUiMessages(interfaceLanguage).settings.premiumOffer;
-  const remainingMeanings = allowances?.premium === false ? allowances.personalMeaningsRemaining : null;
   const dictionaryLabel = `${copy.source} · ${languageDisplayName(interfaceLanguage, languageCode)}`;
   const [senses, setSenses] = React.useState(() =>
     (initialSenses?.length ? initialSenses : [{ key: importedSenseKey, definition }]).map(draftSense),
@@ -336,7 +331,7 @@ export function PersonalDictionaryEntryDraft({
   // An imported conversation can open at the same time as its editor.
   useBackLayer(active && mobile, closeEditor, -2);
 
-  async function save(sense: DraftSense, opener: HTMLButtonElement) {
+  async function save(sense: DraftSense) {
     if (
       lock.current ||
       conflict || (importConflict && sense.key === importedSenseKey) ||
@@ -344,10 +339,6 @@ export function PersonalDictionaryEntryDraft({
       (!pending && !ready(sense))
     )
       return;
-    if (!pending && !sense.entryId && remainingMeanings === 0 && onExplorePersonalMeanings) {
-      onExplorePersonalMeanings(opener);
-      return;
-    }
     lock.current = true;
     setBusy(true);
     setFailed(false);
@@ -475,14 +466,7 @@ export function PersonalDictionaryEntryDraft({
         } else setFailed(true);
       } else if (error instanceof Error && error.message === "personal_article_mixed_header")
         setMixedHeader(true);
-      else if (
-        error instanceof Error &&
-        error.message === "personal_meaning_allowance_exhausted" &&
-        onExplorePersonalMeanings
-      ) {
-        onAllowancesChanged?.();
-        onExplorePersonalMeanings(opener);
-      } else setFailed(true);
+      else setFailed(true);
     } finally {
       lock.current = false;
       setBusy(false);
@@ -858,9 +842,6 @@ export function PersonalDictionaryEntryDraft({
                     );
                   })}
                 </ProductionArticleReading>
-                {!sense.entryId && remainingMeanings !== null && <p className={s.allowanceNote}>{formatUiMessage(offerCopy.personalMeaningAllowanceNote, {
-                  remaining: new Intl.NumberFormat(interfaceLanguage).format(remainingMeanings),
-                })}</p>}
                 {(sense.dirty || headerDirty) && (
                   <>
                     {[word, sense.definition, ...sense.fields.filter(field => field.kind === "example").map(field => field.text)]
@@ -877,7 +858,7 @@ export function PersonalDictionaryEntryDraft({
                     type="button"
                     className={actions.primary}
                     disabled={busy || !!conflict || (!!importConflict && sense.key === importedSenseKey) || (pending ? pending.senseKey !== sense.key : !ready(sense))}
-                    onClick={event => void save(sense, event.currentTarget)}
+                    onClick={() => void save(sense)}
                   >
                     <PendingLabel pending={busy}>{copy.save}</PendingLabel>
                   </button>}

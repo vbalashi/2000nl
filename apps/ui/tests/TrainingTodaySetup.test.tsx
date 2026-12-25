@@ -1115,30 +1115,18 @@ test('pending starter prevents an unsaved builder start while leaving Save avail
  fireEvent.click(start);expect(onStart).not.toHaveBeenCalled();
 });
 
-test.each([0, 2])("Free explains skipped collection material before Start (%i available)", async totalMeanings => {
-  Object.assign(availabilityCounts, { freeMaterialLimited: true, collectionMeaningsOutsideFree: 3, totalMeanings });
+test("the builder ignores obsolete collection cutoff metadata", async () => {
+  Object.assign(availabilityCounts, { freeMaterialLimited: true, collectionMeaningsOutsideFree: 3, totalMeanings: 0 });
   const onStart = vi.fn();
   const mixed = { value: "user:mixed", label: "My mixed collection" };
-  const onExplorePremium = vi.fn();
-  render(<TrainingTodaySetup {...baseProps} onExplorePremium={onExplorePremium} userId="free-mixed" trainingLanguageCode="nl" onStart={onStart}
+  render(<TrainingTodaySetup {...baseProps} userId="free-mixed" trainingLanguageCode="nl" onStart={onStart}
     lists={[mixed]} initialDraft={{...initialDraft, listValue: mixed.value}} />);
   fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
-  const skipped = await screen.findByText("3 meanings", { selector: "strong" });
-  expect(skipped.parentElement).toHaveTextContent("3 meanings will be skipped in this collection.");
-  expect(screen.getByText("Free", { selector: "strong" })).toBeVisible();
-  const upgrade = screen.getByRole("button", { name: "Explore Premium" });
-  fireEvent.click(upgrade);
-  expect(onExplorePremium).toHaveBeenCalledWith(upgrade);
-  fireEvent.click(screen.getByRole("button", { name: "Dismiss notification" }));
-  expect(upgrade).not.toBeInTheDocument();
-  expect(skipped).not.toBeInTheDocument();
+  expect(screen.queryByText(/meanings will be skipped/)).toBeNull();
   const start = screen.getByRole("button", { name: "Start training" });
-  if (totalMeanings === 0) {
-    expect(start).toBeDisabled();
-  } else {
-    fireEvent.click(start);
-    expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ listValue: mixed.value }));
-  }
+  expect(start).toBeEnabled();
+  fireEvent.click(start);
+  expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ listValue: mixed.value }));
 });
 
 test("the builder starts directly when an existing run is paused", async () => {

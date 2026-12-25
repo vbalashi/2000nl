@@ -217,7 +217,7 @@ for(const readingSize of ['normal','largest','extra'])test(`mobile launch guidan
 });
 
 for(const device of [{width:393,height:852,size:'largest'},{width:320,height:568,size:'extra'}])test(`core walkthrough keeps every required control tappable ${device.width}`,async({page}, testInfo)=>{
- const showPremium = device.width === 393;
+ const showPremium = process.env.PLAYWRIGHT_COMMERCIAL_POLICY === "true" && device.width === 393;
  await page.route("**/api/billing/sandbox", route => showPremium ? route.fulfill({ json: {
    clientToken: "test_billing", prices: { month: "monthly", year: "yearly" }, checkoutReady: true, fulfillment: true,
  } }) : route.fulfill({ status: 404 }));

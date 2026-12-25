@@ -1,11 +1,10 @@
 import { defineConfig } from "@playwright/test";
 import path from "node:path";
 
-const optimizedLatency = process.env.PLAYWRIGHT_OPTIMIZED === "true";
+const optimizedBuild = process.env.PLAYWRIGHT_OPTIMIZED === "true";
 
-// Standalone production fixtures have a fixed port. Development runs may
-// choose a free port without attaching to an existing server.
-const localPort = optimizedLatency ? 3100 : Number(process.env.PLAYWRIGHT_LOCAL_PORT ?? 3100);
+// A dedicated local port keeps either test server isolated from developer sessions.
+const localPort = Number(process.env.PLAYWRIGHT_LOCAL_PORT ?? 3100);
 if (!Number.isInteger(localPort) || localPort < 1 || localPort > 65535) {
   throw new Error("PLAYWRIGHT_LOCAL_PORT must be an integer from 1 to 65535");
 }
@@ -26,10 +25,10 @@ export default defineConfig({
     screenshot: "only-on-failure"
   },
   webServer: process.env.PLAYWRIGHT_BASE_URL ? undefined : {
-    command: optimizedLatency
+    command: optimizedBuild
       ? "node scripts/playwright-production-server.mjs"
       : `npm run dev -- --hostname 0.0.0.0 --port ${localPort}`,
-    timeout: optimizedLatency ? 180_000 : 60_000,
+    timeout: optimizedBuild ? 180_000 : 60_000,
     url: localURL,
     // Version-update tests need deterministic build metadata, not the unknown dev identity.
     env: {

@@ -142,7 +142,7 @@ test("sentence session reveals the selected translation, grades the same identit
   const answerTranslation = screen.getByText("Переведённый пример.");
   expect(answerTranslation).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Good" }));
-  await waitFor(() => expect(performPlatformV2TranslationExerciseAction).toHaveBeenCalledWith(expect.objectContaining({ trainingSessionId: session.sessionId, candidate: expect.objectContaining({ targetId: candidate.targetId, family: "translation", direction: "recall" }), reviewResult: "success" })));
+  await waitFor(() => expect(performPlatformV2TranslationExerciseAction).toHaveBeenCalledWith(expect.objectContaining({ trainingSessionId: session.sessionId, candidate: expect.objectContaining({ targetId: candidate.targetId, family: "translation", direction: "recall" }), reviewResult: "success" }), "user-1"));
   expect(await screen.findByText("Session complete")).toBeVisible();
   expect(onProgress.mock.calls.map(([update]) => update)).toEqual([
     {sessionId:session.sessionId,completedActions:1,completionReason:null},

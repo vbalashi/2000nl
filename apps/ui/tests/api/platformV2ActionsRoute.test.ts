@@ -100,6 +100,23 @@ describe("/api/platform/v2/actions", () => {
         p_training_session_id: trainingSessionId, p_card_type_id: "definition-to-word" }));
   });
 
+  test("returns a terminal quota conflict without exposing SQL details", async () => {
+    rpc.mockResolvedValueOnce({ error: { code: "P0001", message: "daily_exercise_limit_reached", details: "internal context" } });
+    const { POST } = await import("@/app/api/platform/v2/actions/route");
+    const response = await POST(request({
+      actionId: "start-learning",
+      clientEventId: "00000000-0000-4000-8000-000000000002",
+      target: {
+        kind: "sense-card",
+        entryId: "00000000-0000-4000-8000-000000000003",
+        cardTypeId: "word-to-definition",
+        stateRevision: "untracked",
+      },
+    }));
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toEqual({ error: "daily_exercise_limit_reached" });
+  });
+
   test("stays fail-closed until the V2 action boundary is enabled", async () => {
     delete process.env.PLATFORM_V2_ACTIONS_ENABLED;
     const { POST } = await import("@/app/api/platform/v2/actions/route");

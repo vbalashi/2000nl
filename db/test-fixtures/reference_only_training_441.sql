@@ -204,7 +204,7 @@ BEGIN
     RETURNING id INTO starter_collection;
   INSERT INTO public.word_list_items(list_id,word_id) VALUES (starter_collection, reference_entry);
   UPDATE private.starter_training_config SET dictionary_id=dictionary, collection_id=starter_collection WHERE singleton;
-  IF private.free_training_collections_v2(learner) IS DISTINCT FROM ARRAY[starter_collection]
+  IF private.free_training_collections_v2(learner) IS NOT NULL
     OR NOT private.entry_access_v1(learner, reference_entry, 'train-read')
     OR private.entry_access_v1(learner, reference_entry, 'train') THEN
     RAISE EXCEPTION 'Free starter entitlement must not override editorial exclusion';

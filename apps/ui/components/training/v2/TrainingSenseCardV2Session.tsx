@@ -1,4 +1,5 @@
 "use client";
+import { dailyExerciseLimitReached } from "@/lib/training/dailyExerciseAllowance";
 import { useTrainingAudioPlayback } from "../useTrainingAudioPlayback";
 import { useCardLoadDiagnostics } from "@/lib/diagnostics/useCardLoadDiagnostics";
 import {signalOnboarding} from "@/lib/onboarding/signals";
@@ -658,6 +659,7 @@ export function TrainingSenseCardV2Session({
             "review.mutation",
             () =>
               performPlatformV2TrainingAction(capability, {
+                userId: cacheOwnerId,
                 transitionId: mutationTransitionId,
                 trainingSessionId: trainingSessionId ?? undefined,
                 onRequestFrozen,
@@ -665,6 +667,7 @@ export function TrainingSenseCardV2Session({
             () => "accepted",
           )
         : await performPlatformV2TrainingAction(capability, {
+            userId: cacheOwnerId,
             trainingSessionId: trainingSessionId ?? undefined,
             onRequestFrozen,
           });
@@ -737,6 +740,7 @@ export function TrainingSenseCardV2Session({
       progressCompletion = "error-action";
       setNoticeTone("error");
       const code = cause instanceof Error ? cause.message : "action_failed";
+      if (code === dailyExerciseLimitReached) return "rejected";
       if (code === "training_session_superseded") {
         onTrainingSessionSuperseded?.();
         return "rejected";

@@ -1,9 +1,11 @@
 "use client";
+import { AccessPolicyPanel } from "./AccessPolicyPanel";
 import { AdmissionPanel } from "./AdmissionPanel";
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { Bell, Database, FileClock, FileText, LogOut, Menu, Search, Users, X } from "lucide-react";
+import { useCommercialEnabled } from "@/lib/accessPolicyClient";
 import type { AdminUserRegistryPage, AdminUserRegistryRow } from "@/lib/admin/userContract";
 
 type OperatorSession = { email: string; permissions: string[] };
@@ -105,13 +107,14 @@ export function AdminUsersConsole({ userId }: { userId?: string }) {
           {viewState === "not-found" && <StatePanel title="Пользователь не найден" description="Запись могла быть удалена или идентификатор неверен." action={<Link className="font-medium text-primary underline" href="/admin/users">Вернуться к реестру</Link>} />}
           {viewState === "ready" && !userId && registry && <>
             <div className="mb-7"><h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Пользователи</h1><p className="mt-2 text-sm text-slate-600">Заявки на доступ и сохранённые сведения пользователей.</p></div>
+            {operator?.permissions.includes("owner") && <AccessPolicyPanel />}
             {operator?.permissions.includes("admission.manage") && <AdmissionPanel />}
             <form onSubmit={submitSearch} className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
               <label className="relative min-w-0 flex-1 space-y-1 text-xs font-medium text-slate-600">Поиск по email или ID<span className="relative block"><Search size={16} className="absolute left-3 top-3 text-slate-400" /><input value={draftQuery} onChange={(event) => setDraftQuery(event.target.value)} maxLength={128} className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm font-normal text-slate-900 outline-none placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-indigo-100" placeholder="Email или UUID пользователя" /></span></label>
               <button type="submit" className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-indigo-700">Найти</button>
               {appliedQuery && <button type="button" onClick={() => { setDraftQuery(""); setAppliedQuery(""); setPage(1); }} className="min-h-10 rounded-lg px-3 text-sm font-medium text-primary hover:bg-indigo-50">Сбросить</button>}
             </form>
-            <p className="mb-3 text-xs leading-5 text-slate-500">Реестр ниже показывает сохранённые сведения об аккаунтах. Подписка и оплата пока не подключены. «Нет данных» отличается от подтверждённого нулевого счётчика.</p>
+            <p className="mb-3 text-xs leading-5 text-slate-500">Реестр ниже показывает сохранённые сведения об аккаунтах. «Нет данных» отличается от подтверждённого нулевого счётчика.</p>
             {registry.items.length === 0 ? <StatePanel title={appliedQuery ? "Ничего не найдено" : "Пользователей пока нет"} description={appliedQuery ? "Проверьте email или идентификатор и попробуйте снова." : "Когда учётные записи появятся, они будут показаны здесь."} /> : <>
               <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white sm:block"><div className="overflow-x-auto"><table className="w-full min-w-[760px] border-collapse text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{["Пользователь", "Регистрация", "Последний вход", "Списки", "Ссылки на записи"].map((label) => <th key={label} className="px-4 py-3 font-medium">{label}</th>)}</tr></thead><tbody>{registry.items.map((row) => <tr key={row.userId} className="border-t border-slate-100 hover:bg-slate-50"><td className="max-w-[360px] px-4 py-3"><Link href={`/admin/users/${row.userId}`} className="block min-h-9 rounded text-sm font-medium text-primary hover:underline">{row.email ?? "Email не указан"}<span className="mt-1 block font-mono text-[11px] font-normal text-slate-500">{shortId(row.userId)}</span></Link></td><td className="whitespace-nowrap px-4 py-3">{formatDate(row.createdAt)}</td><td className="whitespace-nowrap px-4 py-3">{formatDate(row.lastSignInAt)}</td><td className="px-4 py-3">{row.personalListCount}</td><td className="px-4 py-3">{row.personalEntryLinkCount}</td></tr>)}</tbody></table></div><RegistryPagination page={page} pageSize={pageSize} returned={registry.returned} hasNext={registry.hasNext} onPage={setPage} onPageSize={(value) => { setPageSize(value); setPage(1); }} /></div>
               <div className="space-y-3 sm:hidden">{registry.items.map((row) => <UserCard key={row.userId} row={row} />)}<RegistryPagination page={page} pageSize={pageSize} returned={registry.returned} hasNext={registry.hasNext} onPage={setPage} onPageSize={(value) => { setPageSize(value); setPage(1); }} /></div>
@@ -141,6 +144,7 @@ function UserCard({ row }: { row: AdminUserRegistryRow }) {
 }
 
 function UserProfile({ row }: { row: AdminUserRegistryRow }) {
+  const commercialEnabled = useCommercialEnabled();
   return <>
     <div className="mb-5 text-xs text-slate-500"><Link href="/admin/users" className="hover:text-primary">Пользователи</Link><span className="mx-2">›</span>Профиль</div>
     <div className="mb-6 flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-indigo-50 font-semibold text-primary">{(row.email?.[0] ?? "?").toUpperCase()}</span><div className="min-w-0"><h1 className="break-all text-2xl font-semibold tracking-tight sm:text-[28px]">{row.email ?? "Пользователь"}</h1><p className="mt-1 font-mono text-xs text-slate-500">{row.userId} · Только просмотр</p></div></div>
@@ -149,15 +153,15 @@ function UserProfile({ row }: { row: AdminUserRegistryRow }) {
       <ProfileTab label="Активность" />
       <ProfileTab label="Контент" />
       <ProfileTab label="Доступ" />
-      <ProfileTab label="Платежи" />
+      {commercialEnabled && <ProfileTab label="Платежи" />}
       <ProfileTab label="История" />
     </div>
-    <div className="mb-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">Статус тарифа, оплата и происхождение доступа не подтверждены источником данных. Значение <code className="rounded bg-amber-100 px-1">subscription_tier</code> не считается фактом активной подписки.</div>
+    {commercialEnabled && <div className="mb-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">Статус тарифа, оплата и происхождение доступа не подтверждены источником данных. Значение <code className="rounded bg-amber-100 px-1">subscription_tier</code> не считается фактом активной подписки.</div>}
     <div className="grid gap-4 xl:grid-cols-2">
       <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6"><h2 className="mb-3 text-base font-semibold">Учётная запись</h2><dl><ProfileField label="Email" value={row.email ?? "Нет данных"} /><ProfileField label="ID пользователя" value={row.userId} /><ProfileField label="Зарегистрирован" value={formatDate(row.createdAt)} /><ProfileField label="Последний вход" value={formatDate(row.lastSignInAt)} /><ProfileField label="Активность в приложении" value="Нет данных" /></dl></section>
       <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6"><h2 className="mb-3 text-base font-semibold">Личный контент</h2><dl><ProfileField label="Списки пользователя" value={String(row.personalListCount)} /><ProfileField label="Ссылки на словарные записи" value={String(row.personalEntryLinkCount)} /></dl><p className="mt-3 text-xs leading-5 text-slate-500">Содержимое списков не загружается в этой фазе. Для просмотра потребуется отдельное разрешение и событие аудита.</p></section>
     </div>
-    <p className="mt-5 text-xs leading-5 text-slate-500">Вкладки «Активность», «Контент», «Доступ», «Платежи» и «История» зарезервированы. Они откроются только после подключения проверенных источников данных и соответствующих прав.</p>
+    <p className="mt-5 text-xs leading-5 text-slate-500">Вкладки «Активность», «Контент», «Доступ»{commercialEnabled && ", «Платежи»"} и «История» зарезервированы. Они откроются только после подключения проверенных источников данных и соответствующих прав.</p>
   </>;
 }
 

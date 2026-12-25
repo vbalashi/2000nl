@@ -1,7 +1,7 @@
 import React, {StrictMode, useState} from "react";
 import {act, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {expect, test, vi} from "vitest";
-import {BackLayerScope, runAfterBackLayers, useBackLayer, useBackLayerHistory} from "@/components/navigation/useBackLayer";
+import {BackLayerScope, replaceBackLayerRoute, runAfterBackLayers, useBackLayer, useBackLayerHistory} from "@/components/navigation/useBackLayer";
 import {DialogSurface} from "@/components/practice/ui/DialogSurface";
 
 const atDepth = (expected:number) => waitFor(() => expect(history.state?.__backLayer ?? 0).toBe(expected));
@@ -68,4 +68,29 @@ test("hiding a mounted tab removes modality and releases every layer", async () 
   await atDepth(0);
   expect(document.querySelector("dialog")).toBeNull();
   expect(document.documentElement.style.overflow).toBe("");
+});
+
+test("replacing a collection base keeps Back in Training after reopening the session", async () => {
+  history.replaceState({}, "", "/?destination=library");
+  history.pushState({}, "", "/collections/supermarket");
+  function Session() {
+    const [active, setActive] = useState(true);
+    useBackLayer(active, () => setActive(false));
+    return active ? <button onClick={() => replaceBackLayerRoute(() =>
+      history.replaceState(history.state, "", "/"))}>Finish collection entry</button>
+      : <button onClick={() => setActive(true)}>Continue training</button>;
+  }
+  render(<Session />);
+  await atDepth(1);
+  fireEvent.click(screen.getByText("Finish collection entry"));
+  await waitFor(() => expect(location.pathname).toBe("/"));
+  await atDepth(1);
+  await back();
+  expect(screen.getByText("Continue training")).toBeVisible();
+  expect(location.pathname + location.search).toBe("/");
+  fireEvent.click(screen.getByText("Continue training"));
+  await atDepth(1);
+  await back();
+  expect(screen.getByText("Continue training")).toBeVisible();
+  expect(location.pathname + location.search).toBe("/");
 });

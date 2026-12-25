@@ -21,7 +21,7 @@ const LanguagePicker = lazy(() => import("@/components/practice/settings/Languag
   module => ({ default: module.LanguagePicker }),
 ));
 
-export function LearningLanguageWelcome({ language, options, onConfirm, onInterfaceLanguageChange, languageSaving, retryLanguageSave, translationLanguage, initialLearning, initialTranslation, onCancel }: {
+export function LearningLanguageWelcome({ language, options, onConfirm, onInterfaceLanguageChange, languageSaving, retryLanguageSave, translationLanguage, initialLearning, initialTranslation, translationOnly, onCancel }: {
   language: OnboardingLanguage;
   options: LearningLanguageChoice[];
   onConfirm: (codes: string[], addedCodes: string[], setup: { translation: string; startTour: boolean }) => Promise<void>;
@@ -32,12 +32,13 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onInterf
   translationLanguage?: string | null;
   onCancel?: () => void;
   initialLearning?: string;
+  translationOnly?: boolean;
   initialTranslation?: string;
 }) {
   const messages = getUiMessages(language), copy = messages.learningLanguageWelcome, tour = tourCopy[language];
   const buttons = getOnboardingTranslation(language).onboarding.buttons;
   const title = useId(), description = useId();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(translationOnly ? 2 : 0);
   const [learning, setLearning] = useState(() => initialLearning ?? "nl");
   const [translation, setTranslation] = useState(() => initialTranslation ?? (translationLanguage && translationLanguage !== "off" ? translationLanguage : language));
   const [picker, setPicker] = useState<"learning" | "translation">();
@@ -55,10 +56,10 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onInterf
     if (submitting.current || interfacePending) return;
     if (anchor) setAnchor(undefined);
     else if (picker) setPicker(undefined);
-    else if (step > 0) setStep(step - 1);
+    else if (!translationOnly && step > 0) setStep(step - 1);
     else onCancel?.();
   };
-  const canGoBack = step > 0 || Boolean(onCancel);
+  const canGoBack = !translationOnly && step > 0 || Boolean(onCancel);
   useBackLayer(canGoBack, goBack);
 
   const submit = async (startTour: boolean) => {
@@ -72,7 +73,7 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onInterf
     className={`${theme.theme} ${styles.dialog}`} data-colour-mode="app" lang={language}
     aria-labelledby={title} aria-describedby={description} data-training-hotkeys-suspended="true" onDismiss={() => {}}>
     <div className={`${styles.content} ${styles.wizardContent}`}>
-      <div className={styles.topBack}>{step > 0 && <button type="button" className={styles.backButton} disabled={saving || interfacePending} onClick={goBack}><ArrowLeft size={18}/>{buttons.back}</button>}{onCancel && <button type="button" className={styles.cancelButton} disabled={saving || interfacePending} aria-label={getInterfaceCatalog(language).common.close} onClick={onCancel}><X size={18}/></button>}</div>
+      <div className={styles.topBack}>{!translationOnly && step > 0 && <button type="button" className={styles.backButton} disabled={saving || interfacePending} onClick={goBack}><ArrowLeft size={18}/>{buttons.back}</button>}{onCancel && <button type="button" className={styles.cancelButton} disabled={saving || interfacePending} aria-label={getInterfaceCatalog(language).common.close} onClick={onCancel}><X size={18}/></button>}</div>
       <header className={`${styles.header} ${styles.wizardHeader}`}><h2 id={title}>{headings[step]}</h2><p id={description}>{descriptions[step]}</p></header>
       {step === 0 && <>
         <button type="button" className={styles.startMenu} disabled={saving || languageSaving || interfacePending} aria-haspopup="menu"
@@ -94,12 +95,12 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onInterf
           {languageDisplayName(language, selectedLearning)}<ChevronDown size={18} aria-hidden="true" />
         </button>}
       {step === 2 && <button type="button" className={styles.startMenu} aria-haspopup="dialog" onClick={() => setPicker("translation")}>
-        {translation === "off" ? messages.settings.off : languageDisplayName(language, translation)}<ChevronDown size={18} aria-hidden="true" />
+        {!translation ? getInterfaceCatalog(language).features.guestCollection.chooseTranslationLanguage : translation === "off" ? messages.settings.off : languageDisplayName(language, translation)}<ChevronDown size={18} aria-hidden="true" />
       </button>}
       {(failed || interfaceFailed) && <p role="alert">{copy.error}</p>}
       {step < 3 ? <footer className={styles.wizardNavigation}>
 
-        <ActionButton className={styles.wizardNext} variant="primary" disabled={saving || languageSaving || interfacePending || interfaceFailed || Boolean(retryLanguageSave) || (step === 1 && !selectedLearning)} onClick={() => setStep(step + 1)}>{buttons.next}</ActionButton>
+        <ActionButton className={styles.wizardNext} variant="primary" disabled={saving || languageSaving || interfacePending || interfaceFailed || Boolean(retryLanguageSave) || (step === 1 && !selectedLearning) || (step === 2 && !translation)} onClick={() => translationOnly ? void submit(false) : setStep(step + 1)}>{translationOnly ? copy.confirm : buttons.next}</ActionButton>
       </footer> : <footer className={styles.wizardOffer}>
         <div className={styles.wizardOfferChoices}>
           <ActionButton className={styles.outlinedChoice} disabled={saving} onClick={() => void submit(false)}><PendingLabel pending={pendingTour === false}>{copy.offerNo}</PendingLabel></ActionButton>
@@ -109,7 +110,7 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onInterf
       </footer>}
 
     </div>
-    {picker && <Suspense fallback={null}><LanguagePicker language={language} purpose={picker} selectedCode={picker === "learning" ? selectedLearning : translation}
+    {picker && <Suspense fallback={null}><LanguagePicker language={language} purpose={picker} excludeCode={translationOnly ? selectedLearning : undefined} selectedCode={picker === "learning" ? selectedLearning : translation}
       title={picker === "learning" ? copy.singleTitle : messages.settings.translationLanguage}
       onChoose={item => picker === "learning" ? setLearning(item.code) : setTranslation(item.code)} onClose={() => setPicker(undefined)} /></Suspense>}
   </DialogSurface>;

@@ -129,8 +129,8 @@ export function buildTranslationExerciseActionRequest(input: {
 
 export type TranslationExerciseActionRequest = ReturnType<typeof buildTranslationExerciseActionRequest>;
 
-export function performPlatformV2TranslationExerciseAction(input: Parameters<typeof buildTranslationExerciseActionRequest>[0]) {
-  return submitTranslationExerciseAction(buildTranslationExerciseActionRequest(input), undefined, input.candidate.targetKey);
+export function performPlatformV2TranslationExerciseAction(input: Parameters<typeof buildTranslationExerciseActionRequest>[0], userId?: string) {
+  return submitTranslationExerciseAction(buildTranslationExerciseActionRequest(input), userId, input.candidate.targetKey);
 }
 
 export async function submitTranslationExerciseAction(

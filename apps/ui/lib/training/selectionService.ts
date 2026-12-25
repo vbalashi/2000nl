@@ -1,3 +1,4 @@
+import { dailyExerciseLimitReached } from "./dailyExerciseAllowance";
 import { isEmptyTrainingPlan, type EmptyTrainingPlan } from "@/lib/training/emptyTrainingPlan";
 import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import {libraryTrainingCriteria} from "@/lib/vocabulary/selection";
@@ -433,6 +434,7 @@ export async function startTrainingSession(
   });
   const { data, error } = await (signal ? request.abortSignal(signal) : request);
   if (error) {
+    if (error.message === dailyExerciseLimitReached) throw new Error(dailyExerciseLimitReached);
     if (error.code === "PT409" && error.message === "training_session_superseded") {
       throw new Error(error.message);
     }

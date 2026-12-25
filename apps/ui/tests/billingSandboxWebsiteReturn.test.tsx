@@ -2,6 +2,7 @@ import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { WebsiteCheckoutReturn } from "@/app/billing/return/WebsiteCheckoutReturn";
+import { CommercialPolicyProvider } from "@/lib/accessPolicyClient";
 import { saveWebsiteCheckout } from "@/lib/billing/websiteCheckoutClient";
 
 const authenticatedHeaders = vi.hoisted(() => vi.fn().mockResolvedValue({ Authorization: "Bearer fixture" }));
@@ -33,7 +34,9 @@ test("returns to the sandbox transaction and checks payment through the authenti
     saveWebsiteCheckout({ transactionId: `txn_${"t".repeat(26)}`, receipt: "test-receipt", url, mode: "sandbox" });
     fetchStatus.mockResolvedValueOnce(Response.json({ status: "pending" }));
     fetchStatus.mockResolvedValueOnce(Response.json({ status: "completed" }));
-    render(<WebsiteCheckoutReturn checkoutOrigin={`https://${host}`} production={false} sandboxFulfillment liveFulfillment={false} />);
+    render(<CommercialPolicyProvider enabled>
+      <WebsiteCheckoutReturn checkoutOrigin={`https://${host}`} production={false} sandboxFulfillment liveFulfillment={false} />
+    </CommercialPolicyProvider>);
     expect((await screen.findByRole("link", { name: "Continue to test checkout" })).getAttribute("href")).toBe(url);
     expect(JSON.parse(fetchStatus.mock.calls[0][1].body)).toEqual({ receipt: "test-receipt" });
     fireEvent.click(screen.getByRole("button", { name: "Check test payment" }));

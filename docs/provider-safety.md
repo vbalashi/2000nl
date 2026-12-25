@@ -59,6 +59,21 @@ Allowed text purposes preserve established connected-client values:
 `dictionary-meaning`. An arbitrary purpose cannot create another paid cache key.
 Audio keeps its existing purpose allowlist. Language/voice selection is unchanged.
 
+## Guest collection media
+
+Guest media reads use the service-only `guest_collection_media` RPC and
+never start a provider request or accept free-form text. Mount the prepared
+dictionary manifest and recordings through `PREPARED_DICTIONARY_AUDIO_ROOT`.
+The dictionary, entry key, language and headword must identify a valid
+recording. Guest playback covers only the word.
+
+A translation must already exist in the shared dictionary cache. Resolution
+uses the current source revision, translation identity and policy without
+network probes. Only the matching published headword, definition and optional
+example can be returned. Ambiguous or stale fields are omitted. No personal
+translation, raw entry, provider metadata or audio URL is returned. Check
+coverage of each publication and intended language before opening access.
+
 ## Recovery and response compatibility
 
 Migration 376 adds server-only coordinator RPCs. They require `service_role`, not

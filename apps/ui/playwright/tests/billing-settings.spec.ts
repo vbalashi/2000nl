@@ -1,7 +1,19 @@
 import { expect, test } from "@playwright/test";
 import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
 
-test("Free Library search shows the trial balance before sending the first AI request", async ({ page }) => {
+const managed = process.env.PLAYWRIGHT_COMMERCIAL_POLICY === "true";
+const commercial = test.extend({});
+commercial.beforeEach(() => test.skip(!managed, "Requires the local database with commercial policy enabled"));
+
+test("self-hosted app hides billing routes and pricing navigation", async ({ page, request }) => {
+  test.skip(managed, "Requires commercial policy disabled");
+  expect((await request.get("/pricing")).status()).toBe(404);
+  expect((await request.get("/premium")).status()).toBe(404);
+  await page.goto("/");
+  await expect(page.locator('a[href^="/pricing"]')).toHaveCount(0);
+});
+
+commercial("Free Library search shows the trial balance before sending the first AI request", async ({ page }) => {
   const userId = "b764ef14-55c7-47ab-b691-8a962fccdfa0";
   let replies = 0;
   await page.route("**/api/library/card-assistant", route => {
@@ -12,7 +24,7 @@ test("Free Library search shows the trial balance before sending the first AI re
     return route.fulfill({ json: {
       userId,
       allowed: true,
-      allowances: { premium: false, manualUntil: null, aiRepliesRemaining: 2 - replies, dictationsRemaining: 10, personalMeaningsRemaining: 100 },
+      allowances: { premium: false, manualUntil: null, aiRepliesRemaining: 2 - replies, dictationsRemaining: 10, personalMeaningsRemaining: null },
     } });
   });
   await page.route("**/api/library/search", route => {
@@ -51,7 +63,7 @@ test("Free Library search shows the trial balance before sending the first AI re
 });
 
 for (const profile of [{ width: 1050, height: 790 }, { width: 360, height: 780 }]) {
-  test(`billing settings expose plan and Paddle actions at ${profile.width}px`, async ({ page }, testInfo) => {
+  commercial(`billing settings expose plan and Paddle actions at ${profile.width}px`, async ({ page }, testInfo) => {
     const mobile = profile.width < 700;
     await page.setViewportSize(profile);
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -83,7 +95,7 @@ for (const profile of [{ width: 1050, height: 790 }, { width: 360, height: 780 }
 }
 
 for (const profile of [{ width: 1050, height: 790 }, { width: 360, height: 780 }, { width: 320, height: 720 }]) {
-  test(`Free learner opens and leaves checkout plans inside settings at ${profile.width}px`, async ({ page }, testInfo) => {
+  commercial(`Free learner opens and leaves checkout plans inside settings at ${profile.width}px`, async ({ page }, testInfo) => {
     const mobile = profile.width < 700;
     let paid = false;
     let verificationAttempts = 0;
@@ -246,7 +258,7 @@ for (const profile of [{ width: 1050, height: 790 }, { width: 360, height: 780 }
 }
 
 for (const profile of [{ width: 1050, height: 790 }, { width: 360, height: 780 }]) {
-  test(`Ask AI opens Premium without closing the word draft at ${profile.width}px`, async ({ page }) => {
+  commercial(`Ask AI opens Premium without closing the word draft at ${profile.width}px`, async ({ page }) => {
     const userId = "b764ef14-55c7-47ab-b691-8a962fccdfa0";
     let allowed = false;
     await page.setViewportSize(profile);
@@ -255,7 +267,8 @@ for (const profile of [{ width: 1050, height: 790 }, { width: 360, height: 780 }
       expect(route.request().method()).toBe("GET");
       return route.fulfill({ json: { userId, allowed } });
     });
-    await page.route("**/api/billing/sandbox", route => route.fulfill({ status: 404 }));
+    await page.route("**/api/billing/sandbox", route => route.fulfill({ json: { checkoutReady: true } }));
+    await page.route("https://cdn.paddle.com/paddle/v2/paddle.js", route => route.abort());
     await setupAuthenticatedTrainingAttributionPage(page, 0, {
       userId,
       visualProfile: "answer",

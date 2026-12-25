@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { commercialPolicyEnabled } from "@/lib/billing/commercialAccess";
 import Link from "next/link";
 import { getRequestInterfaceSnapshot } from "@/lib/i18n/serverSnapshot";
 import { readLiveCatalog } from "@/lib/billing/liveCatalog";
@@ -11,6 +13,7 @@ import s from "./pricing.module.css";
 export const dynamic = "force-dynamic";
 
 export default async function PricingPage({ searchParams }: { searchParams: Promise<{ language?: string }> }) {
+  if (!(await commercialPolicyEnabled())) notFound();
   const [{ language }, snapshot] = await Promise.all([searchParams, getRequestInterfaceSnapshot()]);
   const locale = typeof language === "string" && Object.hasOwn(snapshot.registry, language) ? language : "en";
   const copy = snapshot.catalogs[locale].ui.settings.premiumOffer;

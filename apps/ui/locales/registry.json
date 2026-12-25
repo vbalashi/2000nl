@@ -53,5 +53,20 @@
     "name": "ትግርኛ",
     "direction": "ltr",
     "formatLocale": "ti"
+  },
+  "it": {
+    "name": "Italiano",
+    "direction": "ltr",
+    "formatLocale": "it-IT"
+  },
+  "pl": {
+    "name": "Polski",
+    "direction": "ltr",
+    "formatLocale": "pl-PL"
+  },
+  "pt": {
+    "name": "Português",
+    "direction": "ltr",
+    "formatLocale": "pt-PT"
   }
 }

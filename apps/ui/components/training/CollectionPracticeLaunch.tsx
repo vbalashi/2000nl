@@ -10,6 +10,7 @@ import { useNewTrainingMaterial } from "@/components/practice/material/useNewTra
 import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
 import { DelayedReadNotice } from "@/components/system/DelayedReadNotice";
+import { useTrainingSourceReferences } from "@/components/library/sharing/useTrainingSourceReferences";
 import overlays from "@/components/practice/library/libraryOverlays.module.css";
 import s from "@/components/practice/trainingOverview.module.css";
 
@@ -19,23 +20,30 @@ type Props = {
   readiness: "waiting" | "error" | "ready";
   available: boolean;
   curated?: {languageCode:string; value:string};
+  collectionValue?: string;
   onStart: () => Promise<"started" | "empty" | "failed">;
   onStarted: () => void;
   onRetryRecovery: () => void;
+  alternatives?: React.ReactNode;
   onClose: () => void;
 };
 
 // One mounted request per Play. A late resume must be resolved before claiming a new run.
 export function CollectionPracticeLaunch({
-  collection, language, readiness: recovery, available: readable, curated, onStart, onStarted, onRetryRecovery, onClose,
+  collection, language, readiness: recovery, available: readable, curated, collectionValue, onStart, onStarted, onRetryRecovery, onClose, alternatives,
 }: Props) {
+  // Received sources are fetched by ID when selected. Quick Train can open
+  // before the setup editor has registered this collection in the catalog.
+  const references = useTrainingSourceReferences(collectionValue ? [collectionValue] : []);
   // Check the same catalog as Setup. Readable Picks are not necessarily trainable.
   const material = useNewTrainingMaterial({
     languageCode: curated?.languageCode, interfaceLanguage: language, languages: [], dictionaries: [],
     lists: curated ? [{value:curated.value, label:collection.title}] : [],
   });
   const check = curated && readable && recovery === "ready";
-  const readiness = !check ? recovery : material.status === "loading" ? "waiting" : material.status;
+  const sourceStatus = check ? material.status : references.status;
+  const readiness = recovery !== "ready" ? recovery : sourceStatus === "loading" ? "waiting" : sourceStatus;
+  const retryRecovery = recovery !== "ready" ? onRetryRecovery : check ? material.reload : references.refresh;
   const available = readable && (!curated || material.lists.some(item => item.value === curated.value));
   const [phase, setPhase] = useState<"waiting" | "starting" | "failed" | "empty">("waiting");
   const dispatched = useRef(false);
@@ -75,7 +83,14 @@ export function CollectionPracticeLaunch({
     <div className={s.switchTraining}>
       <h2>{collection.title}</h2>
       {error ? <p role="alert">{error}</p> : <ReadPlaceholder label={copy.loading}/>}
-      {recovering && <ActionButton variant="primary" onClick={check ? material.reload : onRetryRecovery}>{copy.retry}</ActionButton>}
+      {recovering && <ActionButton variant="primary" onClick={retryRecovery}>{copy.retry}</ActionButton>}
+      {alternatives && error && <>
+        {phase === "failed" && <ActionButton variant="primary" onClick={() => {
+          dispatched.current = false;
+          setPhase("waiting");
+        }}>{copy.retry}</ActionButton>}
+        {alternatives}
+      </>}
       {!busy && <ActionButton onClick={onClose}>{builder.cancel}</ActionButton>}
     </div>
   </DialogSurface>;

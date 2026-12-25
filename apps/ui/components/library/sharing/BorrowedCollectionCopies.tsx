@@ -1,6 +1,5 @@
 'use client';
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
-import { getUiMessages } from "@/lib/uiMessages";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {X} from 'lucide-react';
@@ -63,7 +62,7 @@ function CollectionCopyRow({userId,row,locale,disabled,onStarted,onSettled,onCom
   if(state.status==='completed'&&state.command&&notified.current!==state.command.operationId){notified.current=state.command.operationId;onCompleted();}
  },[state.status,state.command,onSettled,onCompleted]);
  return <section className={s.copyCollection}><h3>{row.name}</h3>
-  {state.status==='loading'?<DelayedReadNotice><ReadPlaceholder label={common.loading}/></DelayedReadNotice>:state.status==='saving'?<ReadPlaceholder label={t.pending}/>:state.status==='completed'?<p role="status">{t.success}</p>:state.status==='uncertain'?<><p role="alert">{t.uncertain}</p><div><button onClick={()=>void controller.check()}>{t.check}</button><button onClick={()=>void controller.retry()}>{sharing.retry}</button></div></>:state.status==='error'?<><p role="alert">{state.reason==='personal_meaning_allowance_exhausted'?getUiMessages(locale).settings.premiumOffer.personalMeaningsPremium:state.reason?.endsWith('_changed')?t.changed:t.failed}</p><button onClick={()=>void controller.refresh()}>{t.refresh}</button></>:<>
+  {state.status==='loading'?<DelayedReadNotice><ReadPlaceholder label={common.loading}/></DelayedReadNotice>:state.status==='saving'?<ReadPlaceholder label={t.pending}/>:state.status==='completed'?<p role="status">{t.success}</p>:state.status==='uncertain'?<><p role="alert">{t.uncertain}</p><div><button onClick={()=>void controller.check()}>{t.check}</button><button onClick={()=>void controller.retry()}>{sharing.retry}</button></div></>:state.status==='error'?<><p role="alert">{state.reason?.endsWith('_changed')?t.changed:t.failed}</p><button onClick={()=>void controller.refresh()}>{t.refresh}</button></>:<>
    <p>{state.preview?.borrowedCount?formatMessage(group.borrowedCount,{count:state.preview.borrowedCount.toLocaleString(locale)}):group.noBorrowed}</p>
    {state.status==='storage-error'&&<p role="alert">{common.failed}</p>}
    {state.preview?.borrowedCount?state.preview.canCopy?<button disabled={disabled} onClick={()=>{onStarted();void controller.start();}}>{t.confirm}</button>:<p role="alert">{t.failed}</p>:null}

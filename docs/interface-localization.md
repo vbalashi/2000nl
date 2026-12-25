@@ -207,18 +207,18 @@ all languages, so a new locale cannot become selectable before its text exists.
 ## Preparing and enabling a new language
 
 The bundled registry includes English, Russian, Dutch, Ukrainian, Spanish,
-French, German, Turkish, Arabic, Persian and Tigrinya. The following example
-prepares a draft for Italian.
+French, German, Turkish, Arabic, Persian, Tigrinya, Italian, Polish and European
+Portuguese. The following example prepares a draft for Swedish.
 
-1. `npm run i18n:prepare -- --locale it` creates a draft catalog using English text
+1. `npm run i18n:prepare -- --locale sv` creates a draft catalog using English text
    and an empty review file. It refuses to overwrite an existing catalog.
 2. Translate it with the screen context and terminology in mind. English text in
    the draft is source material, not a completed translation.
-3. `npm run i18n:report -- --locale it --json` lists outstanding work.
+3. `npm run i18n:report -- --locale sv --json` lists outstanding work.
 4. After language review, acknowledge completed keys, or explicitly use
-   `npm run i18n:review -- --locale it --all` for a fully reviewed catalog.
-5. `node scripts/interface-localization.mjs check --locale it` must pass.
-6. Add `"it": {"name": "Italiano", "direction": "ltr"}` to
+   `npm run i18n:review -- --locale sv --all` for a fully reviewed catalog.
+5. `node scripts/interface-localization.mjs check --locale sv` must pass.
+6. Add `"sv": {"name": "Svenska", "direction": "ltr"}` to
    `locales/registry.json`. This is the only hand-edited registration point.
 7. Run `npm run i18n:sync` to regenerate static imports, then
    `npm run i18n:check`, `npm run typecheck` and relevant tests.

@@ -103,3 +103,15 @@ test("Ukrainian sign-in and provider failures use the catalog without leaking pr
   expect(await screen.findByText(copy.sendError)).toBeInTheDocument();
   expect(screen.queryByText("RAW_PROVIDER_DETAIL")).not.toBeInTheDocument();
 });
+
+test("collection sign-in keeps the same public destination for email and Google", async () => {
+  const path = "/auth/callback?collection=groceries";
+  signInWithOtp.mockResolvedValue({ error: null });
+  signInWithOAuth.mockResolvedValue({ error: new Error("cancelled") });
+  render(<AuthScreen collectionSlug="groceries" />);
+  fireEvent.click(screen.getByRole("button", { name: /continue with google/i }));
+  await waitFor(() => expect(signInWithOAuth.mock.calls.at(-1)?.[0].options.redirectTo).toContain(path));
+  fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: "member@example.test" } });
+  fireEvent.click(screen.getByRole("button", { name: /send login code/i }));
+  await waitFor(() => expect(signInWithOtp.mock.calls.at(-1)?.[0].options.emailRedirectTo).toContain(path));
+});

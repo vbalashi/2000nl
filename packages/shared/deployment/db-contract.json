@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "contractId": "2000nl-db-461",
+  "contractId": "2000nl-db-465",
   "rollout": {
     "status": "hold",
-    "requiredMigrationId": 461
+    "requiredMigrationId": 465
   },
   "baseline": {
     "migrationId": 287,
@@ -836,11 +836,31 @@
       "migrationId": 461,
       "file": "db/migrations/461_dictionary_translation_concurrency.sql",
       "sha256": "1aa381202000a35cd5f7eb08e66690e571da29f8c6051e52e8e6273d903237c1"
+    },
+    {
+      "migrationId": 462,
+      "file": "db/migrations/462_access_policy.sql",
+      "sha256": "4946d5db302b544a3ad9778fc600b59530a0323767495dbf8320b9acdf28cc8b"
+    },
+    {
+      "migrationId": 463,
+      "file": "db/migrations/463_unrestricted_material.sql",
+      "sha256": "5f88940a81bf352397eb3864d85f06b7eff1ac56139aa7e1311b9f087ff7e0da"
+    },
+    {
+      "migrationId": 464,
+      "file": "db/migrations/464_daily_exercise_allowance.sql",
+      "sha256": "d72d521e7d53d5af5c466fb49458e26f50e6019c1aa535ad0c6a83ff3411de13"
+    },
+    {
+      "migrationId": 465,
+      "file": "db/migrations/465_guest_collections.sql",
+      "sha256": "c52956c630f6ffb03327416c1b99f1acf95f4785a986549ef26aaa221601a82d"
     }
   ],
-  "postflightProbe": "db/deploy-contract/postflight-461.sql",
+  "postflightProbe": "db/deploy-contract/postflight-465.sql",
   "readOnlyPostflightProbe": {
-    "file": "db/deploy-contract/read-only-postflight-461.sql",
-    "sha256": "7b9d62e0b1eea5968f891a1f36b56b362eeb2bb7c815535072e9884327a605ca"
+    "file": "db/deploy-contract/read-only-postflight-465.sql",
+    "sha256": "d55d33e6e83b98498fed3c878ebcc5afbdc9c2bf7a581c435a3e6736d8987499"
   }
 }

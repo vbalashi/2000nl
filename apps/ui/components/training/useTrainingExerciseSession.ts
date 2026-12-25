@@ -5,6 +5,7 @@ import { useQueuedTrainingGradeTransition } from "./useQueuedTrainingGradeTransi
 import { readPendingTrainingGrade, type PendingTrainingGrade, type TrainingGradeDelivery, type TrainingGradeLane } from "@/lib/training/trainingGradeOutbox";
 import type { TrainingCardReservation } from "./v2/useCurrentTrainingCard";
 import type { CurrentTrainingCardPermit } from "@/lib/platform/trainingCurrentCardClient";
+import { dailyExerciseLimitReached } from "@/lib/training/dailyExerciseAllowance";
 import { PlatformTrainingActionError } from "@/lib/platform/platformV2TrainingActionClient";
 import { useTrainingExerciseProgress } from "./useTrainingExerciseProgress";
 import type { TrainingSessionProgress } from "@/lib/training/sessionLifecycle";
@@ -51,6 +52,7 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
   session:{sessionId:string;completedActions:number;plannedTotal:number;members?:Array<{targetId:string;consumedAt:string|null;unavailableAt:string|null}>};
   adapter:TrainingExerciseAdapter<C,T>;
   lookahead?: ExerciseLookahead<C, T>;
+  limitSpeculation?: boolean;
   onProgress?: (progress:TrainingSessionProgress)=>void;
   onSuperseded:()=>void;
 }) {
@@ -181,6 +183,8 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
     } else if (receipt.code === "training_session_superseded") {
       replaceSession();
       return;
+    } else if (receipt.code === dailyExerciseLimitReached && !advance) {
+      return;
     } else if (!advance && candidate && candidate.targetId !== request.target.targetId) {
       return;
     }
@@ -189,7 +193,7 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
 
   const prepareSuccessor = useCallback(() => {
     const lookahead = callbacks.current.lookahead;
-    if (!lookahead || !candidate || retired.current) return;
+    if (input.limitSpeculation || !lookahead || !candidate || retired.current) return;
     const operation = operations.begin("lookahead");
     prepared.current = null;
     void lookahead.prepare(candidate, operation.signal).then(successor => {
@@ -200,7 +204,7 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
     return () => {
       if (operation.isCurrent()) operations.cancel("lookahead");
     };
-  }, [candidate, input.preparationIdentity, operations]);
+  }, [candidate, input.limitSpeculation, input.preparationIdentity, operations]);
 
   useEffect(()=>{if(candidate&&content)endTransition("ready");},[candidate,content,endTransition]);
   useEffect(()=>{
@@ -237,6 +241,9 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
     }catch(cause){
       if(!operation.isCurrent())return;
       if(cause instanceof Error&&cause.message==="training_session_superseded"){replaceSession();return;}
+      if(cause instanceof PlatformTrainingActionError && cause.message===dailyExerciseLimitReached){
+        intent.current=null;setActionRetryRequired(false);return;
+      }
       if(cause instanceof PlatformTrainingActionError && cause.status===409 && cause.message==="training_exercise_not_available"){
         intent.current=null;setActionRetryRequired(false);await loadNext();return;
       }
@@ -256,11 +263,12 @@ export function useTrainingExerciseSession<C extends Candidate,T>(input:{
         const queued = await queue({
           cardKey: candidate.targetId,
           canQueueCurrent: false,
+          queueWithoutSuccessor: callbacks.current.limitSpeculation,
           reservation: undefined,
           createGrade: () => ({ request: lookahead.createGrade(request.candidate, result, request.eventId), transitionId }),
           prepareSuccessor: () => {
             const ready = prepared.current;
-            if (ready?.predecessor !== candidate.targetId || !ready.operation.isCurrent() ||
+            if (callbacks.current.limitSpeculation || ready?.predecessor !== candidate.targetId || !ready.operation.isCurrent() ||
                 Date.parse(ready.successor.permit.expiresAt) <= Date.now()) return null;
             const successor = {
               targetId: ready.successor.candidate.targetId,

@@ -34,6 +34,7 @@ export async function readAssistantAccess(request: Request) {
   const caller = await authenticateAssistant(request);
   if (caller instanceof Response) return caller;
   const { data, error } = await caller.service.rpc("read_assistant_allowances_v1", caller.account);
+  if (!error && data?.commercialEnabled === false) return { auth: caller.auth, allowances: null };
   const allowances = error ? null : readAssistantAllowances(data);
   return allowances ? { auth: caller.auth, allowances } : accessUnavailable();
 }
@@ -68,6 +69,9 @@ async function runWithAllowance(request: Request, kind: AssistantAllowanceKind,
   });
   if (error) return accessUnavailable();
   if (data?.decision === "duplicate") return jsonNoStore({ error: "assistant_operation_already_used" }, 409);
+  if (data?.decision === "reserved" && data.commercialEnabled === false) {
+    return request.signal.aborted ? jsonNoStore({ error: "assistant_operation_cancelled" }, 499) : work(caller.auth);
+  }
   const allowances = readAssistantAllowances(data);
   if (!allowances) return accessUnavailable();
   if (data.decision === "exhausted") return jsonNoStore({ error: "assistant_allowance_exhausted", allowances }, 403);

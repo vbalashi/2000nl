@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { currentAvailabilityStudyDay } from "../../lib/training/availability/model";
 import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
 
-test("a mobile Free learner can dismiss the collection notice or open Premium", async ({ page }, info) => {
+test("a mobile learner can select the full collection without a tariff notice", async ({ page }, info) => {
   await page.setViewportSize({ width: 350, height: 720 });
   await setupAuthenticatedTrainingAttributionPage(page, 0, {
     devTestLogin: false,
@@ -34,7 +34,7 @@ test("a mobile Free learner can dismiss the collection notice or open Premium", 
   await page.route("**/api/training/availability", route => {
     const mixed = route.request().postDataJSON().draft.listValue === `user:${id}`;
     return route.fulfill({ json: {
-      dueToday: 0, totalReviews: 0, newCards: 1, totalCards: 1, totalMeanings: 1, totalWords: 1,
+      dueToday: 0, totalReviews: 0, newCards: 2, totalCards: 2, totalMeanings: 2, totalWords: 2,
       studyDay: currentAvailabilityStudyDay("UTC"), timezone: "UTC", asOf: new Date().toISOString(),
       freeMaterialLimited: true, collectionMeaningsOutsideFree: mixed ? 1 : 0,
     } });
@@ -46,20 +46,9 @@ test("a mobile Free learner can dismiss the collection notice or open Premium", 
   await page.locator('[data-builder-section="source"]').click();
   await page.getByRole("button", { name: "Mixed collection", exact: true }).click();
 
-  const skipped = page.getByText("1 meaning will be skipped in this collection.");
-  const upgrade = page.getByRole("button", { name: "Explore Premium" });
   const start = page.getByRole("button", { name: "Start training", exact: true });
-  await expect(skipped).toBeVisible();
+  await expect(page.getByText(/meanings? will be skipped/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Explore Premium" })).toHaveCount(0);
   await expect(start).toBeEnabled();
-  expect((await skipped.boundingBox())!.x).toBeGreaterThan(0);
-  expect((await upgrade.boundingBox())!.y).toBeLessThan((await start.boundingBox())!.y);
-  await page.screenshot({ path: info.outputPath("free-training-notice.png"), style: "nextjs-portal { display: none; }" });
-  await upgrade.click();
-  const premium = page.getByRole("dialog");
-  await expect(premium).toHaveAttribute("data-entry", "training");
-  await premium.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(upgrade).toBeFocused();
-  await page.getByRole("button", { name: "Dismiss notification" }).click();
-  await expect(skipped).toHaveCount(0);
-  await expect(start).toBeEnabled();
+  await page.screenshot({ path: info.outputPath("full-training-collection.png"), style: "nextjs-portal { display: none; }" });
 });

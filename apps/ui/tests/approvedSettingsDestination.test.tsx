@@ -15,6 +15,7 @@ import {
   SettingsDestination,
   type SettingsDestinationProps,
 } from "@/components/navigation/SettingsDestination";
+import { CommercialPolicyProvider } from "@/lib/accessPolicyClient";
 import { ReadingPreferencesProvider } from "@/components/reading/ReadingPreferencesProvider";
 import { getUiMessages } from "@/lib/uiMessages";
 afterEach(() => {
@@ -63,9 +64,15 @@ test("approved settings keep production callback ownership and an existing extra
   expect(p.onSignOut).toHaveBeenCalledOnce();
   expect(screen.queryByText("Free")).toBeNull();
 });
+test("the billing deep link opens ordinary settings when commerce is off", () => {
+  render(<SettingsDestination {...props()} initialSection="billing" />);
+  expect(screen.queryByRole("button", { name: "Billing & subscriptions" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Subscription" })).toBeNull();
+});
+
 test("the billing deep link opens the billing detail with a way back to the settings menu", () => {
   vi.stubGlobal("React", React);
-  render(<SettingsDestination {...props()} initialSection="billing" />);
+  render(<CommercialPolicyProvider enabled><SettingsDestination {...props()} initialSection="billing" /></CommercialPolicyProvider>);
   expect(desktop("Billing & subscriptions")).toHaveAttribute("aria-current", "page");
   const settings = screen.getByRole("region", { name: "Settings" });
   expect(settings).toHaveAttribute("data-mobile-detail", "true");

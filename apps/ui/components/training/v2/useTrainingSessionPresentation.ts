@@ -29,6 +29,7 @@ export function useTrainingSessionPresentation({
   planSnapshot,
   planOverride = null,
   resetKey,
+  remainingDailyExercises,
 }: {
   surface: TrainingSurface;
   presentedCardKey: string | null;
@@ -44,6 +45,7 @@ export function useTrainingSessionPresentation({
    * a reset.
    */
   resetKey: number;
+  remainingDailyExercises?: number;
 }): TrainingSessionPresentation {
   const currentPlan = planOverride ?? (
     planSnapshot?.sessionGeneration === sessionGeneration &&
@@ -118,14 +120,17 @@ export function useTrainingSessionPresentation({
     previousCardKeyRef.current = presentedCardKey;
   }, [presentedCardKey, surface]);
 
+  const displayTotal = acceptedTotal !== null && remainingDailyExercises !== undefined
+    ? Math.min(acceptedTotal, consumedCardCount + remainingDailyExercises)
+    : acceptedTotal;
   return {
     presentation:
-      surface === "session" && acceptedTotal !== null && acceptedTotal > 0
+      surface === "session" && displayTotal !== null && displayTotal > 0
         ? {
             kind: "planned",
             position: actualCardOrdinal,
-            total: acceptedTotal,
-            fraction: Math.min(actualCardOrdinal / acceptedTotal, 1),
+            total: displayTotal,
+            fraction: Math.min(actualCardOrdinal / displayTotal, 1),
           }
         : { kind: "ordinal", position: actualCardOrdinal },
     isSubsequentCard:

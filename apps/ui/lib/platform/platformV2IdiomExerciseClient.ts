@@ -206,8 +206,8 @@ export function buildIdiomExerciseActionRequest(input: {
 }
 export type IdiomExerciseActionRequest = ReturnType<typeof buildIdiomExerciseActionRequest>;
 
-export function performPlatformV2IdiomExerciseAction(input: Parameters<typeof buildIdiomExerciseActionRequest>[0]) {
-  return submitIdiomExerciseAction(buildIdiomExerciseActionRequest(input));
+export function performPlatformV2IdiomExerciseAction(input: Parameters<typeof buildIdiomExerciseActionRequest>[0], userId?: string) {
+  return submitIdiomExerciseAction(buildIdiomExerciseActionRequest(input), userId);
 }
 
 export async function submitIdiomExerciseAction(request: IdiomExerciseActionRequest, userId?: string): Promise<PlatformIdiomExerciseActionResponseV2> {

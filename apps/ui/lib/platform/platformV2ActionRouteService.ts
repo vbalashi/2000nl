@@ -1,3 +1,4 @@
+import { dailyExerciseLimitReached } from "@/lib/training/dailyExerciseAllowance";
 import { NextRequest } from "next/server";
 import {
   appendPlatformRouteHeaders,
@@ -84,17 +85,17 @@ export async function handlePlatformV2ActionRoute(
     () => performPlatformV2Action(auth, service, parsed.request, callPath),
   );
   const response = reply(result.payload, result.status);
+  const error = result.payload && typeof result.payload === "object" && "error" in result.payload
+    ? result.payload.error : null;
+  if (error === dailyExerciseLimitReached) {
+    console.info("[platform.training.daily-limit]", { actionId: parsed.request.actionId, callPath });
+  }
   if (parsed.request.actionId === "review-card") {
     const attempt =
       request.headers.get("x-platform-action-attempt") === "2" ? 2 : 1;
-    const error =
-      result.payload &&
-      typeof result.payload === "object" &&
-      "error" in result.payload
-        ? String(result.payload.error)
-        : null;
     const outcome =
-      error === "state_conflict"
+      error === dailyExerciseLimitReached ? dailyExerciseLimitReached
+        : error === "state_conflict"
         ? attempt === 2
           ? "newer_remote_state"
           : "stale_state"

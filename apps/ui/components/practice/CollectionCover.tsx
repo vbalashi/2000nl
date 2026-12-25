@@ -6,7 +6,7 @@ import Image from "next/image";
 import { ChevronRight, Clock } from "lucide-react";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { getInterfaceCatalog, formatMessage, formatPluralMessage } from "@/lib/i18n/catalog";
-import type { TrainingOverviewAvailability, TrainingOverviewItem, TrainingOverviewProps } from "./TrainingOverview";
+import type { TrainingOverviewAvailability, TrainingOverviewItem } from "./TrainingOverview";
 import { ProgressThread } from "./ui/ProgressThread";
 import { useTrainingInteractions } from "./ui/TrainingInteractionPreferences";
 import styles from "./collectionCover.module.css";
@@ -17,7 +17,7 @@ type Props = {
   availability?: TrainingOverviewAvailability;
   empty: boolean;
   resume?: {completed: number; total: number | null; pace?: number};
-  onBrowse?: TrainingOverviewProps["onBrowseEditorial"];
+  onBrowse?: () => void;
   onRetry?: () => void;
   children: React.ReactNode;
 };
@@ -76,7 +76,6 @@ export function CollectionCover({ language, item, availability, empty, resume, o
   const {cover, meanings} = features.trainingCollections;
   const {preferences} = useTrainingInteractions();
   const [failed, setFailed] = useState<string>();
-  const {listId} = item.collection ?? {};
   const personal = item.collection || item.editorial ? undefined : item.personalCover;
   const artUrl = item.collection?.artUrl ?? personal?.src;
   const hideFailedCover = React.useCallback(() => setFailed(artUrl), [artUrl]);
@@ -84,10 +83,10 @@ export function CollectionCover({ language, item, availability, empty, resume, o
   const progress = !total ? undefined : started === undefined
     ? formatPluralMessage(language, total, meanings)
     : formatMessage(cover.startedProgress, {started, total});
-  const cards = resume ? resume.total === null ? null : resume.total - resume.completed
+  const cards = item.dailyLimitReached ? null : resume ? resume.total === null ? null : resume.total - resume.completed
     : empty ? null : activityCount(item, availability);
   const time = cards ? estimatedTime(language, cards, resume?.pace ?? item.pace ?? item.collection?.pace) : "";
-  const calculating = !resume && !empty && availability?.status === "loading";
+  const calculating = !item.dailyLimitReached && !resume && !empty && availability?.status === "loading";
   const progressPending = item.coverage?.status === "loading";
 
   return <>
@@ -101,12 +100,12 @@ export function CollectionCover({ language, item, availability, empty, resume, o
             ? <button type="button" onClick={item.coverage.retry} title={features.wordProgress.map.refreshFailed}
                 aria-label={features.wordProgress.map.refreshFailed + " " + ui.trainingOverview.retry}>{ui.trainingOverview.retry}</button>
             : progressPending && !calculating ? <ReadPlaceholder label={features.trainingSetup.calculating} inline/>
-            : listId && onBrowse && progress
-              ? <button type="button" onClick={() => onBrowse(listId)}>{progress}<ChevronRight size={14} aria-hidden /></button>
+            : onBrowse && progress
+              ? <button type="button" onClick={onBrowse}>{progress}<ChevronRight size={14} aria-hidden /></button>
               : progress}
         </div>
         <div className={styles.activity} aria-live="polite" aria-busy={calculating}>
-          {calculating ? <ReadPlaceholder label={features.trainingSetup.calculating} inline/>
+          {item.dailyLimitReached ? null : calculating ? <ReadPlaceholder label={features.trainingSetup.calculating} inline/>
             : !resume && availability?.status === "error"
               ? <>{availability.message ?? ui.trainingOverview.availabilityFailed} {onRetry &&
                   <button type="button" onClick={onRetry}>{ui.trainingOverview.retry}</button>}</>

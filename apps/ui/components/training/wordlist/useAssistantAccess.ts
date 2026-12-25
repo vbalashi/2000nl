@@ -1,3 +1,4 @@
+import { useCommercialEnabled } from "@/lib/accessPolicyClient";
 import { useCallback, useEffect, useState } from "react";
 import { authenticatedJsonHeaders } from "@/lib/platform/platformV2Http";
 import { readAssistantAllowances, type AssistantAllowances } from "@/lib/platform/assistantAllowanceContract";
@@ -5,6 +6,7 @@ import { readAssistantAllowances, type AssistantAllowances } from "@/lib/platfor
 type Access = { userId: string; allowed: boolean; allowances: AssistantAllowances | null };
 
 export function useAssistantAccess(userId: string, enabled = true) {
+  const commercialEnabled = useCommercialEnabled();
   const [access, setAccess] = useState<Access | null>(null);
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision(value => value + 1), []);
@@ -35,5 +37,5 @@ export function useAssistantAccess(userId: string, enabled = true) {
     };
   }, [userId, enabled, revision, refresh]);
   const current = access?.userId === userId ? access : null;
-  return { allowed: current?.allowed ?? null, allowances: current?.allowances ?? null, refresh };
+  return { allowed: current?.allowed ?? null, allowances: commercialEnabled ? current?.allowances ?? null : null, refresh };
 }

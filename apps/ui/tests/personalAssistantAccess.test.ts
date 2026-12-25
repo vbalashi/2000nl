@@ -155,3 +155,18 @@ it("limits selection analysis to the AudioFilms grant and does not open the firs
   expect(work).toHaveBeenCalledTimes(1);
   expect(rpc).toHaveBeenCalledWith("settle_assistant_allowance_v1", expect.objectContaining({p_success:true,p_feature:"ai_reply"}));
 });
+
+it("accepts a missing personal balance and retains the two metered features", async () => {
+  const { personalMeaningsRemaining: _unused, ...current } = allowances;
+  rpc.mockResolvedValue({ data: current });
+  expect((await (await GET(request("GET"))).json()).allowances).toEqual({ ...current, personalMeaningsRemaining: null });
+});
+
+it("uses the configured assistant without commercial balances or settlement in unmetered mode", async () => {
+  rpc.mockResolvedValue({ data: { commercialEnabled: false, decision: "reserved" } });
+  expect(await (await GET(request("GET"))).json()).toEqual({ allowed: true, userId: user.id, allowances: null });
+  const provider = vi.fn(async () => Response.json({ message: "OK" }));
+  expect((await withAssistantAllowance(request(), "ai_reply", provider)).status).toBe(200);
+  expect(provider).toHaveBeenCalledOnce();
+  expect(rpc).not.toHaveBeenCalledWith("settle_assistant_allowance_v1", expect.anything());
+});

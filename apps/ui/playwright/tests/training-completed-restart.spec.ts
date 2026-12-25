@@ -81,7 +81,7 @@ for (const action of ["restart", "edit"] as const) test(`@pilot finite completio
   await expect(completed).toHaveAttribute("data-training-v2-state", "completed");
   await expect(completed.getByRole("button", {name: /Another 5 cards|Ещё 5 карточек|Nog 5 kaarten/i})).toBeVisible();
   await expect(completed.getByRole("button", {name: /Modify training|Изменить тренировку|Training aanpassen/i})).toBeVisible();
-  await expect(completed.getByRole("button", {name: /Back to home|На главный экран|Terug naar start/i})).toBeVisible();
+  await expect(completed.getByRole("button", {name: /^(Back to training overview|К обзору тренировок|Terug naar het trainingsoverzicht)$/i})).toBeVisible();
   await expect(page.getByTestId("app-header")).toBeHidden();
   expect((await page.locator("[data-training-session-main]").boundingBox())?.y).toBe(headerBefore?.y);
   await expect(completed).toContainText(/4 min 20 sec|4 мин 20 сек/);

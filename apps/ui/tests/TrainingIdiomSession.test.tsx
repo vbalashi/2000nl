@@ -252,6 +252,7 @@ test("direct idiom reveals complete content and records the self-assessment", as
         trainingSessionId: "session-1",
         reviewResult: "success",
       }),
+      "user-1",
     ),
   );
   expect(await screen.findByText("Session complete")).toBeVisible();
