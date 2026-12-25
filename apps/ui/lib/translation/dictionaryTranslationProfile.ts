@@ -14,12 +14,19 @@ export function dictionaryTranslationProfile(sourceLanguageCode = "nl") {
   const id = selected as DictionaryTranslationProfileName;
   const luna = id !== "gpt41" && id !== "legacy";
   const modelVariable = luna ? "AZURE_OPENAI_GPT6_LUNA_MODEL" : "AZURE_OPENAI_GPT41_MODEL";
-  const model = process.env[modelVariable]?.trim();
+  const backend = process.env.DICTIONARY_TRANSLATION_BACKEND?.trim() || "azure";
+  if ((backend !== "azure" && backend !== "openai") || (backend === "openai" && id === "legacy")) {
+    throw new Error("invalid_dictionary_translation_backend");
+  }
+  const model = backend === "openai"
+    ? process.env.DICTIONARY_OPENAI_MODEL?.trim()
+    : process.env[modelVariable]?.trim();
   const prompt = luna ? lunaPrompts[id as keyof typeof lunaPrompts] : "gpt41_v4";
   const multilingual = sourceLanguageCode.toLowerCase().split(/[-_]/, 1)[0] !== "nl";
   const promptStem = multilingual ? "openai_dictionary_meaning_multilingual_v1" : `openai_dictionary_meaning_${prompt}`;
   return {
     id,
+    backend,
     model: model || undefined,
     envPrefix: luna ? "AZURE_OPENAI_GPT6_LUNA" : "AZURE_OPENAI_GPT41",
     timeoutMs: luna ? 180_000 : 15_000,

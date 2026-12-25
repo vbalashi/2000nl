@@ -62,6 +62,56 @@ describe("one coherent dictionary translation profile",()=>{
   azure();vi.stubEnv("DICTIONARY_TRANSLATION_PROFILE","arbitrary");expect(dictionaryTranslationProfile).toThrow("invalid_dictionary_translation_profile");
   vi.stubEnv("DICTIONARY_TRANSLATION_PROFILE","luna6");vi.stubEnv("AZURE_OPENAI_GPT6_LUNA_API_KEY_PRIMARY","");vi.stubEnv("AZURE_OPENAI_GPT6_LUNA_API_KEY","");expect(()=>createTranslator(loadTranslationConfigFromEnv({purpose:"dictionary"}))).toThrow();
  });
+ test("direct dictionary requests isolate credentials, model and cache even with Azure configured", async () => {
+  azure();
+  vi.stubEnv("DICTIONARY_TRANSLATION_PROFILE", "luna6");
+  vi.stubEnv("OPENAI_API_URL", "https://generic.invalid/chat/completions");
+  vi.stubEnv("OPENAI_API_KEY", "generic");
+  vi.stubEnv("DEEPL_API_KEY", "unused");
+  const original = getOpenAiDictionaryMeaningPromptFingerprint();
+  const generic = loadTranslationConfigFromEnv();
+  vi.stubEnv("DICTIONARY_TRANSLATION_BACKEND", "openai");
+  vi.stubEnv("DICTIONARY_OPENAI_API_KEY", "direct-test");
+  vi.stubEnv("DICTIONARY_OPENAI_MODEL", "gpt-6-luna");
+  const direct = getOpenAiDictionaryMeaningPromptFingerprint();
+  expect(direct).not.toBe(original);
+  vi.stubEnv("DICTIONARY_OPENAI_MODEL", "synthetic-model");
+  expect(getOpenAiDictionaryMeaningPromptFingerprint()).not.toBe(direct);
+  expect(loadTranslationConfigFromEnv()).toEqual(generic);
+  const config = loadTranslationConfigFromEnv({purpose:"dictionary"});
+  expect(config.fallback).toBeUndefined();
+  const mock = vi.fn(async (_url:unknown, _init?:RequestInit) => new Response(JSON.stringify({
+    choices:[{finish_reason:"stop", message:{content:JSON.stringify({
+      entryTranslation:{primaryText:"проверка", alternativeTexts:[], baseText:"проверка", note:null},
+      contentTranslations:[{fieldId:"definition",text:"проверка"}],
+    })}}],
+  })));
+  vi.stubGlobal("fetch", mock);
+  await createTranslator(config).translator.translateDictionaryMeaning!(request);
+  expect(mock).toHaveBeenCalledTimes(1);
+  const [url, init] = mock.mock.calls[0];
+  expect(url).toBe("https://api.openai.com/v1/chat/completions");
+  expect(new Headers(init?.headers).get("authorization")).toBe("Bearer direct-test");
+  expect(new Headers(init?.headers).has("api-key")).toBe(false);
+  expect(JSON.parse(String(init?.body))).toMatchObject({model:"synthetic-model", reasoning_effort:"high"});
+  vi.stubEnv("DICTIONARY_TRANSLATION_BACKEND", "azure");
+  expect(getOpenAiDictionaryMeaningPromptFingerprint()).toBe(original);
+ });
+ test("incomplete or unknown direct settings cannot use other credentials", () => {
+  azure();
+  vi.stubEnv("OPENAI_API_KEY", "generic");
+  vi.stubEnv("DICTIONARY_TRANSLATION_PROFILE", "luna6");
+  const create = () => createTranslator(loadTranslationConfigFromEnv({purpose:"dictionary"}));
+  vi.stubEnv("DICTIONARY_TRANSLATION_BACKEND", "unknown");
+  expect(create).toThrow("invalid_dictionary_translation_backend");
+  vi.stubEnv("DICTIONARY_TRANSLATION_BACKEND", "openai");
+  vi.stubEnv("DICTIONARY_OPENAI_MODEL", "synthetic");
+  vi.stubEnv("DICTIONARY_OPENAI_API_KEY", "");
+  expect(create).toThrow();
+  vi.stubEnv("DICTIONARY_OPENAI_MODEL", "");
+  vi.stubEnv("DICTIONARY_OPENAI_API_KEY", "direct");
+  expect(create).toThrow();
+ });
  test("runtime prompt bytes and Luna request settings match the configured public test resources",async()=>{
   azure();vi.stubEnv("DICTIONARY_TRANSLATION_PROFILE","luna6");
   const profile=dictionaryTranslationProfile();const system=loadPromptText(profile.systemFile),user=loadPromptText(profile.userFile);
@@ -69,6 +119,8 @@ describe("one coherent dictionary translation profile",()=>{
   const messages=buildDictionaryMeaningTranslationMessages(request);expect(messages[0].content).toBe(system.trim());expect(JSON.parse(messages[1].content).instructions).toBe(user.trim());
   const mock=vi.fn(async(_url: unknown, _init?: RequestInit)=>new Response(JSON.stringify({choices:[{finish_reason:"stop",message:{content:JSON.stringify({entryTranslation:{primaryText:"проверка",alternativeTexts:[],baseText:"проверка",note:null},contentTranslations:[{fieldId:"definition",text:"проверка"}]})}}],usage:{prompt_tokens:10,completion_tokens:20}}),{status:200}));vi.stubGlobal("fetch",mock);vi.spyOn(console,"info").mockImplementation(()=>{});
   const {translator}=createTranslator(loadTranslationConfigFromEnv({purpose:"dictionary"}));await translator.translateDictionaryMeaning!(request);const body=JSON.parse(mock.mock.calls[0][1]!.body as string);
+  expect(mock.mock.calls[0][0]).toBe("https://luna.openai.azure.com/openai/v1/chat/completions");
+  expect(new Headers(mock.mock.calls[0][1]?.headers).get("api-key")).toBe("luna-secret");
   expect(body).toMatchObject({model:"gpt-6-luna",reasoning_effort:"high",max_completion_tokens:32768,response_format:{type:"json_object"},messages});expect(body).not.toHaveProperty("temperature");expect(body).not.toHaveProperty("max_tokens");
  });
 });
