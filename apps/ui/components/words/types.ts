@@ -54,8 +54,9 @@ export type WordMapProps = {
   loadEntry: (id: string, signal?: AbortSignal) => Promise<WordEntry>;
 };
 export type WordGlimpseProps =
-  | { goal: WordGoal; onOpen: () => void; onRetry?: never }
-  | { goal?: never; onOpen?: never; onRetry?: () => void };
+  | { goal: WordGoal; collection?: never; onOpen: () => void; onRetry?: never }
+  | { goal?: never; collection: { title: string; language: string; started: number; total: number }; onOpen: () => void; onRetry?: never }
+  | { goal?: never; collection?: never; onOpen?: never; onRetry?: () => void };
 
 export function isKnownMeaning(point: WordPoint) {
   return point.direct >= 2 && point.reverse >= 2;

@@ -42,16 +42,23 @@ export function getOnboardingLanguage(): InterfaceLanguage {
   return getStoredOnboardingLanguage() ?? defaultInterfaceLanguage;
 }
 
+/** Resolve interface copy from browser preferences in the order the user set. */
+export function matchDeviceInterfaceLanguage(locales: readonly string[]): InterfaceLanguage {
+  for (const locale of locales) {
+    const language = matchInterfaceLanguage(locale);
+    if (language) return language;
+  }
+  return defaultInterfaceLanguage;
+}
+
 /** Detect from browser preferences only; learning and translation choices are independent. */
 export function detectOnboardingLanguage(_translationLang?: string | null): InterfaceLanguage {
   if (typeof window === "undefined") return defaultInterfaceLanguage;
   try {
-    for (const locale of navigator.languages?.length ? navigator.languages : [navigator.language]) {
-      const language = matchInterfaceLanguage(locale);
-      if (language) return language;
-    }
-  } catch { /* Use the default if browser preferences are unavailable. */ }
-  return defaultInterfaceLanguage;
+    return matchDeviceInterfaceLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]);
+  } catch {
+    return defaultInterfaceLanguage;
+  }
 }
 
 export function setOnboardingLanguage(lang: InterfaceLanguage): void {

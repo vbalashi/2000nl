@@ -12,12 +12,12 @@ import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import theme from "@/components/practice/ui/practiceTheme.module.css";
 import s from "./premiumOffer.module.css";
 
-type Entry = { entry: "legacy" } | { entry: "onboarding" | "settings" | "assistant" | "dictation" | "personalMeanings" | "training"; onDismiss: () => void };
+type Entry = { entry: "legacy" } | { entry: "onboarding" | "settings" | "assistant" | "dictation" | "training"; onDismiss: () => void };
 
 export function PremiumOffer({ language, checkoutClient, checkoutMode, previewColourMode, ...entry }: { language: string; checkoutClient?: SandboxCheckoutClient; checkoutMode?: BillingMode; previewColourMode?: "light" | "dark" } & Entry) {
   const catalog = getInterfaceCatalog(language);
   const copy = catalog.ui.settings.premiumOffer;
-  const benefits = [copy.benefitAssistant, copy.benefitTranslations, copy.benefitMeanings, copy.benefitDevices, copy.benefitFuture];
+  const benefits = [copy.benefitMeanings, copy.benefitAssistant];
   const titleId = useId();
   const title = useRef<HTMLHeadingElement>(null);
   const inApp = entry.entry !== "legacy";
@@ -40,7 +40,7 @@ export function PremiumOffer({ language, checkoutClient, checkoutMode, previewCo
     if (inApp && !dismissLock.current) entry.onDismiss();
   };
   useBackLayer(inApp, dismiss);
-  const canClose = entry.entry === "settings" || entry.entry === "assistant" || entry.entry === "dictation" || entry.entry === "personalMeanings" || entry.entry === "training";
+  const canClose = entry.entry === "settings" || entry.entry === "assistant" || entry.entry === "dictation" || entry.entry === "training";
 
   useEffect(() => {
     if (inApp) title.current?.focus({ preventScroll: true });
@@ -71,7 +71,6 @@ export function PremiumOffer({ language, checkoutClient, checkoutMode, previewCo
               <p>{entry.entry === "dictation" ? copy.dictationPremium : copy.assistantPremium}</p>
               <p>{copy.freeAllowanceExhausted}</p>
             </div>}
-            {entry.entry === "personalMeanings" && <p className={s.tagline}>{copy.personalMeaningsPremium}</p>}
             <p className={s.tagline}>{copy.dictionaryGrows}</p>
             <p className={s.word} lang="nl">{copy.exampleWord}</p>
             <p className={s.meaning}>{copy.exampleMeaning}</p>

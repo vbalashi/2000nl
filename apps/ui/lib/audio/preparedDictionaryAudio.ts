@@ -20,7 +20,9 @@ function bindingFor(bundle:NonNullable<Awaited<ReturnType<typeof loadBundle>>>,e
   const raw=entry.raw as Record<string,unknown>;
   const source=raw?._source as Record<string,unknown>|undefined;
   const key=source?.source_entry_key;
-  if(typeof key!=="string"||!Object.hasOwn(manifest.bindings,key))throw new Error("prepared_audio_missing");
+  // A prepared bundle may cover only part of the dictionary.
+  if(typeof key!=="string"||!key.trim())throw new Error("prepared_audio_missing_identity");
+  if(!Object.hasOwn(manifest.bindings,key))return null;
   const binding=manifest.bindings[key];
   if(binding.textSha256!==hash(text.trim())||typeof binding.assetPath!=="string"||typeof binding.sha256!=="string")throw new Error("prepared_audio_stale");
   return binding as {assetPath:string;sha256:string};

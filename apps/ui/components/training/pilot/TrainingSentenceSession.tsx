@@ -38,6 +38,7 @@ import type { TrainingSessionProgress } from "@/lib/training/sessionLifecycle";
 type Props = TrainingCompletionActions & {
   presentationActive?: boolean;
   interactionDisabled?: boolean;
+  limitSpeculation?: boolean;
   authorityRefreshing?: boolean;
   sessionName?: string;
   sessionSize?: TrainingSessionSize;
@@ -66,7 +67,8 @@ export function TrainingSentenceSession(props: Props) {
     identity,
     preparationIdentity:JSON.stringify([contentLanguageCode,translationTargetLanguageCode]),session,
     adapter:sentenceExerciseAdapter({userId,sessionId:session.sessionId,contentLanguageCode,translationTargetLanguageCode,readPermit:currentReadRef}),
-    lookahead: session.runGeneration !== null && process.env.NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED === "true"
+    limitSpeculation: props.limitSpeculation,
+    lookahead: session.runGeneration !== null && (props.limitSpeculation || process.env.NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED === "true")
       ? sentenceExerciseLookahead({ userId, sessionId: session.sessionId, contentLanguageCode, translationTargetLanguageCode }, session.runGeneration)
       : undefined,
     onProgress:props.onProgress,onSuperseded:onSessionSuperseded ?? onExit,

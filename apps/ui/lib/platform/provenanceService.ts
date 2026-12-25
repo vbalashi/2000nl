@@ -29,7 +29,7 @@ export async function performProvenanceAwareCardAction(
       | "review-card";
     result?: ReviewResult | null;
     turnId?: string | null;
-    clientEventId: string;
+    clientEventId: string | null;
     sourceContext?: Record<string, unknown> | null;
   },
 ) {

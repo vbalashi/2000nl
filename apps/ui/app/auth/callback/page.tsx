@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { AuthSessionRecovery } from "@/components/auth/AuthSessionRecovery";
 import { browserSessionWaitMs, readBrowserSession } from "@/lib/auth/browserSession";
 import { supabase } from "@/lib/supabaseClient";
+import { noteCollectionLogin } from "@/lib/diagnostics/collectionMilestones";
+import { publicDestination } from "@/lib/collections/publicDestination";
 import { takeConnectLoginResume } from "@/lib/connect/connectLoginResume";
 
 import { useInterfaceLanguage } from "@/lib/i18n/useInterfaceLanguage";
@@ -30,7 +32,13 @@ function AuthCallbackPageContent() {
           const initialized = await supabase.auth.initialize();
           if (!initialized.error) {
             const { data, error } = await readBrowserSession();
-            if (!error && data.session) destination = "/";
+            if (!error && data.session) {
+              destination = "/";
+              if (active && publicDestination(params.get("collection")) &&
+                  (params.has("code") || fragment.has("access_token"))) {
+                noteCollectionLogin(data.session.user);
+              }
+            }
           }
         }
       } catch {
@@ -38,7 +46,8 @@ function AuthCallbackPageContent() {
       }
       if (active) {
         const resume = takeConnectLoginResume();
-        router.replace(destination === "/" && params.get("code") && resume ? resume : destination);
+        const collection = publicDestination(params.get("collection"));
+        router.replace(collection ?? (destination === "/" && params.get("code") && resume ? resume : destination));
       }
     };
     void handleCallback().finally(() => clearTimeout(timer));

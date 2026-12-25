@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/accessPolicyServer", () => ({ getAccessPolicy: async () => ({ commercialEnabled: true }) }));
 const auth = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/platform/serverSupabase", () => ({
   getAuthenticatedUserSupabase: auth, jsonNoStore: (data: unknown) => Response.json(data),

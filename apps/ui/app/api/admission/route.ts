@@ -1,11 +1,25 @@
 import { createClient } from "@supabase/supabase-js";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { serverSupabaseConfig } from "@/lib/runtime/publicConfig";
 import { admissionRequired } from "@/lib/admission/server";
 export const dynamic = "force-dynamic";
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   const reply = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
-  if (!admissionRequired()) return reply({ enabled: false, status: "approved", mode: "open" });
+  async function approved(data: unknown) {
+    // Bind confirmed anonymous usage before the first account allowance read.
+    // The optional decision to import learning history is a separate action.
+    if (request.cookies?.has("nl_trial")) {
+      try {
+        const { meterGuestTrial } = await import("@/lib/guest/meterTrial");
+        const denied = await meterGuestTrial(request);
+        if (denied) return denied;
+      } catch {
+        return reply({ error: "admission_unavailable" }, 503);
+      }
+    }
+    return reply(data);
+  }
+  if (!admissionRequired()) return approved({ enabled: false, status: "approved", mode: "open" });
   const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
   if (!token) return reply({ error: "unauthorized" }, 401);
   try {
@@ -16,6 +30,6 @@ export async function POST(request: Request) {
     if (authError || !identity.user) return reply({ error: "unauthorized" }, 401);
     const { data, error } = await client.rpc("admission_request");
     if (error || !data || data.enabled !== true) throw new Error("Admission gate unavailable");
-    return reply(data);
+    return data.status === "approved" ? approved(data) : reply(data);
   } catch { return reply({ error: "admission_unavailable" }, 503); }
 }

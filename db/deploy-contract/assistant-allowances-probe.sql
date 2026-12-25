@@ -18,7 +18,7 @@ BEGIN
   IF (SELECT count(*) FROM private.assistant_allowance_defaults WHERE singleton) <> 1 THEN
     RAISE EXCEPTION 'Assistant allowance configuration missing';
   END IF;
-  IF NOT EXISTS (
+  IF to_regclass('private.access_policy') IS NULL AND NOT EXISTS (
     SELECT 1 FROM pg_trigger
     WHERE tgrelid='public.word_entries'::regclass AND tgname='track_personal_meaning_usage'
       AND NOT tgisinternal AND tgenabled='O'

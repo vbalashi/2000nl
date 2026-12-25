@@ -20,11 +20,20 @@ export async function dictionaryMeaningTranslationIdentity(input: {
   word: DictionaryLookupPayload;
   dbLang: string;
   provider: TranslationProviderName;
+  localSourceOnly?: boolean;
+  expectedSourceContentRevision?: string | null;
 }) {
-  const sourceContent = await verifyDictionaryContentAudioLinks(
-    normalizeDictionaryContent(input.word),
-  );
-  const sourceContentRevision = contentFingerprint(sourceContent);
+  const normalized = normalizeDictionaryContent(input.word);
+  const normalizedRevision = input.localSourceOnly ? contentFingerprint(normalized) : null;
+  // A producer can retain a link confirmed remotely or omit a link missing at
+  // its serving origin. Verify either canonical shape locally against its row.
+  const sourceContentRevision = normalizedRevision &&
+    (input.expectedSourceContentRevision === undefined ||
+      input.expectedSourceContentRevision === normalizedRevision)
+    ? normalizedRevision
+    : contentFingerprint(await verifyDictionaryContentAudioLinks(normalized, {
+      localOnly: input.localSourceOnly,
+    }));
   const request = (fullSourceDictionaryTranslationEnabled()?buildDictionaryMeaningTranslationInventory:buildDictionaryMeaningTranslationRequest)({
     entryId: input.wordEntryId,
     standaloneIdiom: isStandaloneIdiom(input.wordEntryId, sourceContentRevision, input.word),

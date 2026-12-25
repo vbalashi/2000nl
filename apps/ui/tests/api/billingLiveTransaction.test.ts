@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+const getAccessPolicy = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/accessPolicyServer", () => ({ getAccessPolicy }));
 const auth = vi.hoisted(() => vi.fn());
 const rpc = vi.hoisted(() => vi.fn());
 const routeRpc = vi.hoisted(() => vi.fn());
@@ -23,6 +25,7 @@ const request = (body: object) => new Request("http://localhost/api/billing/live
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
 });
 beforeEach(() => {
+  getAccessPolicy.mockReset().mockResolvedValue({ commercialEnabled: true });
   auth.mockReset().mockResolvedValue({ user: { id: crypto.randomUUID() }, supabase: { rpc: accessRpc } });
   accessRpc.mockReset().mockResolvedValue({ data: { active: false }, error: null });
   routeRpc.mockReset().mockResolvedValue({ data: "app", error: null });
@@ -43,6 +46,12 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 describe("live checkout binding", () => {
+  it("denies new checkout with commerce off or unavailable, even when credentials are configured", async () => {
+    getAccessPolicy.mockResolvedValueOnce({ commercialEnabled: false }).mockRejectedValueOnce(new Error("policy unavailable"));
+    expect((await POST(request({ plan: "month" }))).status).toBe(404);
+    expect((await POST(request({ plan: "month" }))).status).toBe(404);
+    expect(api).not.toHaveBeenCalled();
+  });
   it("sends the rehearsal checkout only to Paddle Sandbox and limits it to the staging QA learner", async () => {
     const qaUser = crypto.randomUUID();
     vi.stubEnv("DEPLOYMENT_ENV", "staging");

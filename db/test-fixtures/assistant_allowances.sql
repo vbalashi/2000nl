@@ -1,6 +1,7 @@
 \set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL client_min_messages=warning;
+SELECT public.set_access_policy('{"commercialEnabled":true}', 'allowance fixture');
 
 DO $$
 DECLARE
@@ -34,7 +35,7 @@ BEGIN
   INSERT INTO public.dictionary_access_group_members(group_id,user_id) VALUES(test_group,free_user),(test_group,other_free);
 
   snapshot:=public.read_assistant_allowances_v1(free_user,false);
-  IF snapshot IS DISTINCT FROM '{"premium":false,"manualUntil":null,"aiRepliesRemaining":2,"dictationsRemaining":10,"personalMeaningsRemaining":100}'::jsonb THEN
+  IF snapshot IS DISTINCT FROM '{"premium":false,"manualUntil":null,"aiRepliesRemaining":2,"dictationsRemaining":10}'::jsonb THEN
     RAISE EXCEPTION 'Unexpected initial snapshot: %',snapshot;
   END IF;
   snapshot:=public.reserve_assistant_allowance_v1(free_user,'ai_reply',first_operation,false);
@@ -99,20 +100,9 @@ BEGIN
            CASE WHEN i<=50 THEN 'nl' ELSE 'en' END,'allowance-word-'||i,'{}'::jsonb)
     RETURNING id INTO archived_meaning;
   END LOOP;
-  IF (public.read_assistant_allowances_v1(free_user,false)->>'personalMeaningsRemaining')::integer<>0 THEN
-    RAISE EXCEPTION 'Personal meaning count did not aggregate across languages';
-  END IF;
   UPDATE public.word_entries SET raw='{"notes":"existing entry edit"}'::jsonb WHERE id=archived_meaning;
-  BEGIN
-    PERFORM public.save_personal_article_v1('nl','one too many',NULL,'[{"definition":"extra meaning"}]');
-    RAISE EXCEPTION 'Expected a limit on the 101st active meaning';
-  EXCEPTION WHEN SQLSTATE 'P0001' THEN
-    IF SQLERRM<>'personal_meaning_allowance_exhausted' THEN RAISE; END IF;
-  END;
+  PERFORM public.save_personal_article_v1('nl','meaning 101',NULL,'[{"definition":"extra meaning"}]');
   PERFORM public.delete_user_dictionary_entry(free_user,archived_meaning);
-  IF (public.read_assistant_allowances_v1(free_user,false)->>'personalMeaningsRemaining')::integer<>1 THEN
-    RAISE EXCEPTION 'Deleting a meaning did not free a slot';
-  END IF;
   PERFORM public.save_personal_article_v1('nl','replacement word',NULL,'[{"definition":"replacement meaning"}]');
 
   INSERT INTO public.dictionaries(language_code,slug,name,kind,visibility,minimum_subscription_tier,publication_state)
@@ -146,15 +136,10 @@ BEGIN
   IF public.get_user_tier(free_user)<>'free'
     OR public.can_access_dictionary(free_user,premium_dictionary,'read')
     OR public.read_assistant_allowances_v1(free_user,false)->>'manualUntil' IS NOT NULL
-    OR (SELECT meaning_count FROM private.personal_meaning_usage WHERE user_id=free_user)<>101 THEN
+    OR (SELECT count(*) FROM private.active_word_entries WHERE dictionary_id IN (en_dictionary,nl_dictionary))<>102 THEN
     RAISE EXCEPTION 'Manual expiry lost own entries or left entitlement active';
   END IF;
-  BEGIN
-    PERFORM public.save_personal_article_v1('en','after expiry',NULL,'[{"definition":"no new slot"}]');
-    RAISE EXCEPTION 'Expected a limit after Premium expired';
-  EXCEPTION WHEN SQLSTATE 'P0001' THEN
-    IF SQLERRM<>'personal_meaning_allowance_exhausted' THEN RAISE; END IF;
-  END;
+  PERFORM public.save_personal_article_v1('en','after expiry',NULL,'[{"definition":"still available"}]');
   INSERT INTO private.manual_premium_grants(request_id,user_id,operator_id,granted_at,valid_until,reason)
   VALUES(expired_grant,free_user,operator_user,statement_timestamp()-interval '2 days',statement_timestamp()-interval '1 day','Expired grant');
   snapshot:=public.admin_grant_manual_premium_v1(
@@ -174,14 +159,7 @@ BEGIN
     OR public.read_paddle_sandbox_access()->>'active'<>'true' THEN
     RAISE EXCEPTION 'Signed Sandbox payment is not independently gated';
   END IF;
-  BEGIN
-    PERFORM public.save_personal_article_v1('en','sandbox disabled',NULL,'[{"definition":"no new slot"}]');
-    RAISE EXCEPTION 'Sandbox payment bypassed the default personal capacity flag';
-  EXCEPTION WHEN SQLSTATE 'P0001' THEN
-    IF SQLERRM<>'personal_meaning_allowance_exhausted' THEN RAISE; END IF;
-  END;
-  UPDATE private.assistant_allowance_defaults SET sandbox_premium_for_meanings=true WHERE singleton;
-  PERFORM public.save_personal_article_v1('en','sandbox enabled',NULL,'[{"definition":"sandbox premium slot"}]');
+  PERFORM public.save_personal_article_v1('en','sandbox learner',NULL,'[{"definition":"unlimited"}]');
 END;
 $$;
 

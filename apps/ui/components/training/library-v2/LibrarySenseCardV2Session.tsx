@@ -1,4 +1,5 @@
 "use client";
+import { dailyExerciseLimitReached } from "@/lib/training/dailyExerciseAllowance";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import {beginLibraryRefresh, beginProviderAction, type FinishProviderAction} from "@/lib/diagnostics/client";
 import { useLibraryCardRefresh } from "./useLibraryCardRefresh";
@@ -27,7 +28,6 @@ import {
 } from "@/lib/platform/platformV2LibraryClient";
 import { resolvePlatformV2Audio } from "@/lib/platform/platformV2TrainingClient";
 import { performPlatformV2LibraryAction } from "@/lib/platform/platformV2TrainingActionClient";
-import { isMeaningOutsideFreeTraining } from "@/lib/training/dictionaryService";
 import { localizedField } from "@/lib/i18n/catalog";
 import {
   addWordsToUserList,
@@ -668,15 +668,7 @@ function SenseCardV2Session({
     );
     setError(null);
     try {
-      if (capability.actionId === "start-learning") {
-        const outsideFree = await isMeaningOutsideFreeTraining(capability.target.entryId);
-        if (!isCurrentAction()) return;
-        if (outsideFree) {
-          setError(localizedField("sourcePicker", "freeMeaningUnavailable")[interfaceLanguage]);
-          return;
-        }
-      }
-      const result = await performPlatformV2LibraryAction(capability);
+      const result = await performPlatformV2LibraryAction(capability, { userId });
       if (!isCurrentAction()) return;
       unverifiedActionIdentity.current = expectedDetailIdentity;
       const fresh = await load(undefined, undefined, expectedDetailIdentity);
@@ -696,6 +688,8 @@ function SenseCardV2Session({
         if (unverifiedActionIdentity.current === expectedDetailIdentity) {
           setAcceptedRefreshFailed(true);
           setLoading(false);
+        } else if (cause instanceof Error && cause.message === dailyExerciseLimitReached) {
+          setError(localizedField("trainingSetup", "dailyExerciseLimit")[interfaceLanguage]);
         } else if(cause instanceof Error && ["state_conflict","card_is_known","platform_action_not_available"].includes(cause.message)){
           await load(undefined,undefined,expectedDetailIdentity);
           if(isCurrentAction())setError(platformV2Message(interfaceLanguage,"senseCard.training.stateRefreshed"));

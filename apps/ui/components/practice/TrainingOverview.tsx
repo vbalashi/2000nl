@@ -19,7 +19,7 @@ import { CollectionOutline } from "@/components/library/catalog/CollectionOutlin
 import {SavedTrainingTools, matchesTraining, type TrainingLanguage, type TrainingListFilter} from "./SavedTrainingTools";
 import {AddAction} from "./ui/AddAction";
 import {OverviewScroll} from "./ui/OverviewScroll";
-import {Play,Plus,ListOrdered,BookOpen,Layers,Share2} from "lucide-react";
+import {Play,Plus,ListOrdered,BookOpen,Layers,Share2,X} from "lucide-react";
 import {IconAction} from "./ui/IconAction";
 import { TrainingRecoveryLanguages, type TrainingRecoveryOptions } from "./TrainingRecoveryLanguages";
 import { LearningLanguagesHelp } from "./material/LearningLanguagesHelp";
@@ -29,6 +29,9 @@ import s from "./trainingOverview.module.css";
 
 /** Presentation data, not a scheduler contract. Unknown counts remain unknown. */
 export type TrainingOverviewItem={
+ dailyLimitReached?:boolean;
+ readOnly?:boolean;
+ onDismiss?:()=>void;
  languageCode?:string;frequencyRange?:string;
  coverage?:ReturnType<typeof useTrainingCoverageState>; pace?:number;
  personalCover?:{src?:string;pending?:boolean};
@@ -45,7 +48,7 @@ export type TrainingOverviewState=
  |{status:"ready";trainings:TrainingOverviewItem[];mainId:string|null;preferSelected?:boolean;availability?:TrainingOverviewAvailability;resume?:{pace?:number;sessionId:string;trainingId:string;completed:number;total:number|null;training?:TrainingOverviewItem};emptyTraining?:{trainingId:string;message:string;canReviewAhead?:boolean;draftKey?:string}};
 export type TrainingOverviewProps={
  wordProgress?:React.ReactNode;trainingLanguages?:TrainingLanguage[];
- compactRows?:boolean;onBrowseEditorial?:(listId?:string)=>void;
+ compactRows?:boolean;onBrowseEditorial?:(listId?:string)=>void;onBrowseSource?:()=>void;
  state:TrainingOverviewState;launchPending?:boolean;interfaceLanguage?:OnboardingLanguage;
  onSelect?:(id:string)=>void;onLaunch:(id:string)=>void;onResume:(sessionId:string)=>void;
  onAvailabilityRetry?:()=>void;onEarlyReview?:(id:string)=>void;onEdit:(id:string,section?:"session")=>void;onCreate:()=>void;onRetry:()=>void;
@@ -113,7 +116,7 @@ function CompactTrainingRow({item,onSelect,language,disabled}:{
   </div>
  </div>;
 }
-export function TrainingOverview({state:incomingState,wordProgress,trainingLanguages=[],compactRows=false,onBrowseEditorial,launchPending=false,interfaceLanguage="en",onSelect,onLaunch,onResume,onEdit,onCreate,onRetry,onEarlyReview,onAvailabilityRetry,onManageLanguages,onOpenLibrary,recoveryOptions}:TrainingOverviewProps){
+export function TrainingOverview({state:incomingState,wordProgress,trainingLanguages=[],compactRows=false,onBrowseEditorial,onBrowseSource,launchPending=false,interfaceLanguage="en",onSelect,onLaunch,onResume,onEdit,onCreate,onRetry,onEarlyReview,onAvailabilityRetry,onManageLanguages,onOpenLibrary,recoveryOptions}:TrainingOverviewProps){
  const extra=getInterfaceCatalog(interfaceLanguage).features.trainingCollections.overview;
  const reasonId=React.useId();
  const [filter,setFilter]=useState<TrainingListFilter>({query:"",language:""});
@@ -146,6 +149,8 @@ export function TrainingOverview({state:incomingState,wordProgress,trainingLangu
  const includeNew=Boolean(noReadyCards&&guidance?.includeNew&&(!empty||empty.canReviewAhead));
  const collection=main?.collection;
  const compact=Boolean(collection||compactRows||onBrowseEditorial||state.preferSelected);
+ const sourceId=collection?.listId;
+ const browseSource=onBrowseSource ?? (sourceId && onBrowseEditorial ? () => onBrowseEditorial(sourceId) : undefined);
  const personal=compact && main && (main.editorial??Boolean(collection))===false ? main : undefined;
  const offerMaterial=personal && !collection && personal.cardFilter==="both" && readyEdit && known
     && availability.dueToday===0 && availability.totalReviews===0 && availability.stillNew===0;
@@ -190,9 +195,12 @@ export function TrainingOverview({state:incomingState,wordProgress,trainingLangu
    pageLabels={compact ? undefined : {top:copy.previousSaved, bottom:copy.moreSaved}}
    hero={main?<section className={s.hero} data-recipe="selected" data-resuming={resume ? "true" : undefined} aria-label={resume?copy.currentTraining:copy.mainTraining}>
    <CollectionCover language={interfaceLanguage} item={main} availability={summaryAvailability} empty={Boolean(emptyMessage)}
-     resume={resume && {completed,total,pace:resume.pace}} onBrowse={launchPending ? undefined : onBrowseEditorial}
+     resume={resume && {completed,total,pace:resume.pace}} onBrowse={launchPending ? undefined : browseSource}
      onRetry={onAvailabilityRetry}>
-     <IconAction className={s.icon} label={formatUiMessage(copy.edit,{name:main.name})} onClick={()=>onEdit(main.id)}><EditGlyph/></IconAction>
+     {main.onDismiss && !launchPending && <IconAction className={s.icon}
+       label={formatUiMessage(getUiMessages(interfaceLanguage).common.closePanel,{title:main.name})}
+       onClick={main.onDismiss}><X size={16} aria-hidden /></IconAction>}
+     {!main.readOnly && <IconAction className={s.icon} label={formatUiMessage(copy.edit,{name:main.name})} onClick={()=>onEdit(main.id)}><EditGlyph/></IconAction>}
    </CollectionCover>
    {resume ? <div className={s.heroActions}>
      <button type="button" className={s.start} disabled={launchPending || !main.canLaunch}

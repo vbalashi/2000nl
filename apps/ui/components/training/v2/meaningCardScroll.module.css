@@ -38,7 +38,7 @@
 
 /* Reserve the same baseline on both sides, including the masked reverse prompt. */
 .translation {
-  min-height: calc(47px + var(--practice-text-display, 44px) + var(--practice-text-page, 28px)
+  min-height: calc(47px + var(--guest-definition-offset, 0px) + var(--practice-text-display, 44px) + var(--practice-text-page, 28px)
     + var(--reading-padding) - var(--heading-height, 0px));
   margin-bottom: 12px;
 }
@@ -65,3 +65,11 @@
   padding-block: 0;
 }
 .fade svg { opacity: .48; }
+
+
+.viewport[data-guest-media] {
+  --text-inset: clamp(8px, calc(12dvh - 82px), 29px);
+  --guest-definition-offset: 8px;
+  --practice-text-only-definition-size: var(--practice-definition-size);
+}
+.viewport[data-guest-media=translated] { --guest-definition-offset: 32px; }

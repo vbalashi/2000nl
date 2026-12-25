@@ -9,7 +9,7 @@ import {canonicalJson,catalogShape,snapshotPayload,validSnapshot} from '@/lib/i1
 import {bundledInterfaceSnapshot,installInterfaceSnapshot,type InterfaceSnapshot} from '@/lib/i18n/runtime';
 import {createInterfaceSnapshotReader,interfaceSnapshotScript} from '@/lib/i18n/serverSnapshot';
 import {getInterfaceCatalog,localizedSection,localizedField,mapInterfaceCatalogs} from '@/lib/i18n/catalog';
-import {interfaceLanguages,isInterfaceLanguage} from '@/lib/i18n/registry';
+import {interfaceLanguages,isInterfaceLanguage,matchInterfaceLanguage,interfaceFormattingLocale} from '@/lib/i18n/registry';
 import {searchCatalogLanguages} from '@/lib/languages/languageCatalog';
 import {tourCopy} from '@/lib/onboarding/model';
 const directories:string[]=[];
@@ -17,20 +17,20 @@ afterEach(()=>{installInterfaceSnapshot(bundledInterfaceSnapshot);for(const dire
 const sha=(value:unknown)=>createHash('sha256').update(canonicalJson(value)).digest('hex');
 function fixture() {
  const directory=mkdtempSync(path.join(tmpdir(),'interface-runtime-'));directories.push(directory);
- const payload:InterfaceSnapshot=structuredClone({...bundledInterfaceSnapshot,registry:{...bundledInterfaceSnapshot.registry,it:{name:'Italiano',direction:'ltr' as const,formatLocale:'it-IT'}},catalogs:{...bundledInterfaceSnapshot.catalogs,it:bundledInterfaceSnapshot.catalogs.en}});
- payload.catalogs.en.ui.navigation.library='Word library';payload.catalogs.it.ui.navigation.library='Biblioteca';payload.catalogs.it.tour.interfaceTitle='Lingua';payload.catalogs.it.features.releases.about='Informazioni';
+ const payload:InterfaceSnapshot=structuredClone({...bundledInterfaceSnapshot,registry:{...bundledInterfaceSnapshot.registry,sv:{name:'Svenska',direction:'ltr' as const,formatLocale:'sv-SE'}},catalogs:{...bundledInterfaceSnapshot.catalogs,sv:bundledInterfaceSnapshot.catalogs.en}});
+ payload.catalogs.en.ui.navigation.library='Word library';payload.catalogs.sv.ui.navigation.library='Bibliotek';payload.catalogs.sv.tour.interfaceTitle='Språk';payload.catalogs.sv.features.releases.about='Information';
  const snapshot={...payload,revision:sha(snapshotPayload(payload))};
  const save=(value:unknown)=>{const temporary=path.join(directory,'next.tmp');writeFileSync(temporary,JSON.stringify(value));renameSync(temporary,path.join(directory,`${snapshot.contract}.json`));};
  save(snapshot);return {directory,snapshot,save};
 }
 test('a locale absent from the build works through registry, module-level adapters and tours',()=>{
  const section=localizedSection('releases'),field=localizedField('releases','about'),mapped=mapInterfaceCatalogs(c=>c.ui.navigation.library);
- const f=fixture();expect(isInterfaceLanguage('it')).toBe(false);installInterfaceSnapshot(f.snapshot);
- expect(isInterfaceLanguage('it')).toBe(true);expect(interfaceLanguages.find(item=>item.code==='it')?.name).toBe('Italiano');
- expect(getInterfaceCatalog('it').ui.navigation.library).toBe('Biblioteca');
- expect(section.it.about).toBe('Informazioni');expect(field.it).toBe('Informazioni');expect(mapped.it).toBe('Biblioteca');expect(tourCopy.it.interfaceTitle).toBe('Lingua');
- expect(searchCatalogLanguages('inglese','it').some(item=>item.code==='en')).toBe(true);
- expect(Object.keys(section)).toContain('it');expect(getInterfaceCatalog('__proto__')).toBe(getInterfaceCatalog('en'));
+ const f=fixture();expect(isInterfaceLanguage('sv')).toBe(false);installInterfaceSnapshot(f.snapshot);
+ expect(isInterfaceLanguage('sv')).toBe(true);expect(interfaceLanguages.find(item=>item.code==='sv')?.name).toBe('Svenska');
+ expect(getInterfaceCatalog('sv').ui.navigation.library).toBe('Bibliotek');
+ expect(section.sv.about).toBe('Information');expect(field.sv).toBe('Information');expect(mapped.sv).toBe('Bibliotek');expect(tourCopy.sv.interfaceTitle).toBe('Språk');
+ expect(searchCatalogLanguages('engelska','sv').some(item=>item.code==='en')).toBe(true);
+ expect(Object.keys(section)).toContain('sv');expect(getInterfaceCatalog('__proto__')).toBe(getInterfaceCatalog('en'));
 });
 test('text changes keep a contract; parameter and key changes need a separate contract',()=>{
  const source=bundledInterfaceSnapshot.catalogs.en,changed=structuredClone(source);
@@ -41,11 +41,11 @@ test('broken catalogs, registry values and wrong compatibility contracts are rej
  const {snapshot}=fixture(),source=bundledInterfaceSnapshot.catalogs.en;
  expect(validSnapshot(snapshot,source,snapshot.contract)).toBe(true);
  for(const mutate of [
-  (s:InterfaceSnapshot)=>{Reflect.deleteProperty(s.catalogs.it.ui.navigation,"library");},
-  (s:InterfaceSnapshot)=>{s.catalogs.it.ui.navigation.library=' ';},
-  (s:InterfaceSnapshot)=>{s.catalogs.it.ui.navigation.library='{unknown}';},
-  (s:InterfaceSnapshot)=>{s.registry.it.direction='invalid' as 'ltr';},
-  (s:InterfaceSnapshot)=>{s.registry.it.formatLocale='not_a_locale';},
+  (s:InterfaceSnapshot)=>{Reflect.deleteProperty(s.catalogs.sv.ui.navigation,"library");},
+  (s:InterfaceSnapshot)=>{s.catalogs.sv.ui.navigation.library=' ';},
+  (s:InterfaceSnapshot)=>{s.catalogs.sv.ui.navigation.library='{unknown}';},
+  (s:InterfaceSnapshot)=>{s.registry.sv.direction='invalid' as 'ltr';},
+  (s:InterfaceSnapshot)=>{s.registry.sv.formatLocale='not_a_locale';},
   (s:InterfaceSnapshot)=>{s.contract='incompatible';},
  ]) {const copy=structuredClone(snapshot);mutate(copy);expect(validSnapshot(copy,source,snapshot.contract)).toBe(false);}
 });
@@ -60,7 +60,7 @@ test('reader adopts atomic edits and rollback, retains last good on corruption, 
  directory=path.join(f.directory,'empty');mkdirSync(directory);expect((await read()).catalogs.en.ui.navigation.library).toBe(bundledInterfaceSnapshot.catalogs.en.ui.navigation.library);
 });
 test('bootstrap is JSON data and cannot terminate its script element',()=>{
- const {snapshot}=fixture();snapshot.registry.it.name='</script><script>alert(1)</script>\u2028';
+ const {snapshot}=fixture();snapshot.registry.sv.name='</script><script>alert(1)</script>\u2028';
  expect(interfaceSnapshotScript(snapshot)).not.toContain(snapshot.catalogs.en.ui.navigation.library);
  const text=interfaceSnapshotScript(snapshot);expect(text).not.toContain('</script>');expect(text).toContain('\\u003c');expect(text).toContain('\\u2028');
 });
@@ -80,4 +80,14 @@ test('publisher validates review state, preserves revisions and reactivates a pr
  const second=JSON.parse(result.stdout.trim().split('\n').at(-1)!);expect(second.contract).toBe(first.contract);expect(second.revision).not.toBe(first.revision);
  result=spawnSync(process.execPath,['scripts/interface-catalog-snapshot.mjs','--catalog-dir',source,'--out-dir',out,'--snapshot',archive],{encoding:'utf8'});expect(result.status,result.stderr).toBe(0);
  expect(JSON.parse(readFileSync(path.join(out,`${first.contract}.json`),'utf8')).revision).toBe(first.revision);
+});
+
+test.each([
+ ['it', 'it-IT', 'Libreria'],
+ ['pl', 'pl-PL', 'Biblioteka'],
+ ['pt', 'pt-PT', 'Biblioteca'],
+])('bundles %s for first use with a localized library', (code, region, library) => {
+ expect(matchInterfaceLanguage(region)).toBe(code);
+ expect(interfaceFormattingLocale(code)).toBe(region);
+ expect(getInterfaceCatalog(code).ui.navigation.library).toBe(library);
 });

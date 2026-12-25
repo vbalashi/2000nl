@@ -1,4 +1,6 @@
 "use client";
+import { GuestInterfaceLanguageBoundary } from "@/lib/i18n/GuestInterfaceLanguageBoundary";
+import { clearGuestTranslation, guestTranslationIntent } from "@/lib/guest/translationPreference";
 import { ensureInterfaceLanguage } from "@/lib/i18n/clientSnapshot";
 import { TermsGate } from "@/components/legal/ManagedTerms";
 import { requestAdmission } from "@/lib/admission/client";
@@ -12,6 +14,7 @@ import { browserSessionWaitMs, readBrowserSession } from "@/lib/auth/browserSess
 import { supabase } from "@/lib/supabaseClient";
 import { AuthSessionRecovery } from "@/components/auth/AuthSessionRecovery";
 import { AuthScreen } from "@/components/auth/AuthScreen";
+import { CollectionEntry } from "@/components/guest/CollectionEntry";
 import { TrainingLibraryShell } from "@/components/navigation/TrainingLibraryShell";
 import { TrainingBootstrapShell } from "@/components/training/pilot/TrainingBootstrapShell";
 import {
@@ -31,15 +34,15 @@ import type { TrainingStartupSnapshot } from "@/lib/training/trainingStartupSnap
 
 import {readAcceptJournal,tabAcceptStore} from '@/lib/collections/sharing/acceptJournal';
 import {forgetShareInvitation,readPendingShareInvitation,rememberAccountSharePreview,readAccountSharePreview,forgetAccountSharePreview} from '@/lib/collections/sharing/shareInvitationIntake';
-export default function HomePage({invitationCode, publicLinks}: {invitationCode?: string | null; publicLinks?: ReactNode} = {}) {
+export default function HomePage({invitationCode, publicLinks, collectionSlug}: {collectionSlug?: string; invitationCode?: string | null; publicLinks?: ReactNode} = {}) {
   const [admission, setAdmission] = useState<AdmissionState | null>(null);
   const [pendingInvitation,setPendingInvitation]=useState<string|null>(process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED==='true'?invitationCode??null:null);
-  useEffect(()=>{if(process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED!=='true')return;try{setPendingInvitation(invitationCode===undefined?readPendingShareInvitation(window.sessionStorage):invitationCode);}catch{}},[invitationCode]);
+  useEffect(()=>{if(collectionSlug||process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED!=='true')return;try{setPendingInvitation(invitationCode===undefined?readPendingShareInvitation(window.sessionStorage):invitationCode);}catch{}},[invitationCode,collectionSlug]);
   const [intakeOwner,setIntakeOwner]=useState<string|null>(null);
   const [recoveredInvitation,setRecoveredInvitation]=useState<{userId:string;code:string}|null>(null);
   const [user, setUser] = useState<User | null>(null);
   const clearInvitation=useCallback(()=>{setPendingInvitation(null);setIntakeOwner(null);setRecoveredInvitation(null);try{forgetShareInvitation(window.sessionStorage);if(user)forgetAccountSharePreview(window.sessionStorage,user.id);}catch{}},[user]);
-  useEffect(()=>{if(!user||process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED!=='true'){setRecoveredInvitation(null);return;}const pending=readAcceptJournal(tabAcceptStore(),user.id);let code=pending?.command.action==='accept'?pending.command.code:null;try{if(invitationCode===null)forgetAccountSharePreview(window.sessionStorage,user.id);if(!pendingInvitation&&invitationCode!==null)code??=readAccountSharePreview(window.sessionStorage,user.id);}catch{}setRecoveredInvitation(code?{userId:user.id,code}:null);},[user,pendingInvitation,invitationCode]);
+  useEffect(()=>{if(collectionSlug||!user||process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED!=='true'){setRecoveredInvitation(null);return;}const pending=readAcceptJournal(tabAcceptStore(),user.id);let code=pending?.command.action==='accept'?pending.command.code:null;try{if(invitationCode===null)forgetAccountSharePreview(window.sessionStorage,user.id);if(!pendingInvitation&&invitationCode!==null)code??=readAccountSharePreview(window.sessionStorage,user.id);}catch{}setRecoveredInvitation(code?{userId:user.id,code}:null);},[user,pendingInvitation,invitationCode,collectionSlug]);
   useEffect(()=>{if(user&&pendingInvitation&&!intakeOwner){setIntakeOwner(user.id);try{rememberAccountSharePreview(window.sessionStorage,user.id,pendingInvitation);forgetShareInvitation(window.sessionStorage);}catch{}}},[user,pendingInvitation,intakeOwner]);
   const [bootstrapStatus, setBootstrapStatus] = useState<
     "loading" | "long-running" | "auth-delayed" | "error" | "ready"
@@ -91,12 +94,13 @@ export default function HomePage({invitationCode, publicLinks}: {invitationCode?
           return;
         }
 
-        const access = await requestAdmission(data.session?.access_token ?? "");
+        const access = await requestAdmission(data.session?.access_token ?? "", guestTranslationIntent(collectionSlug));
         if (bootstrapRequestRef.current !== requestId) return;
         setAdmission(access);
         if (access.status !== "approved") {
           currentUserIdRef.current = authenticatedUser.id; setUser(authenticatedUser); setStartupSnapshot(null); setBootstrapStatus("ready"); return;
         }
+        clearGuestTranslation();
         const browserLanguage = getStoredOnboardingLanguage();
         const preferences = await measureTrainingTransitionStage(
           transitionId,
@@ -110,7 +114,7 @@ export default function HomePage({invitationCode, publicLinks}: {invitationCode?
           : null;
         const resolvedLanguage =
           accountLanguage ??
-          browserLanguage ??
+          (collectionSlug ? null : browserLanguage) ??
           detectOnboardingLanguage();
         await ensureInterfaceLanguage(resolvedLanguage);
         if (bootstrapRequestRef.current !== requestId) return;
@@ -130,7 +134,7 @@ export default function HomePage({invitationCode, publicLinks}: {invitationCode?
         if (bootstrapRequestRef.current !== requestId) return;
         setBootstrapStatus("error");
       });
-  }, []);
+  }, [collectionSlug]);
 
   useEffect(() => {
     const storedLanguage = getStoredOnboardingLanguage();
@@ -170,6 +174,8 @@ export default function HomePage({invitationCode, publicLinks}: {invitationCode?
       // duplicate or repeatedly restart bootstrap.
       if (event === "INITIAL_SESSION") return;
       const nextUserId = session?.user?.id ?? null;
+      const previousUserId = currentUserIdRef.current ?? requestedUserIdRef.current;
+      if (previousUserId && previousUserId !== nextUserId) clearGuestTranslation();
       if (requestedUserIdRef.current === undefined) {
         loadSession(createTrainingTransitionId());
         return;
@@ -204,18 +210,21 @@ export default function HomePage({invitationCode, publicLinks}: {invitationCode?
   if (user && admission && admission.status !== "approved") return <PendingAdmission state={admission} language={interfaceLanguage} onRetry={() => loadSession(createTrainingTransitionId())} onSignOut={() => { void supabase.auth.signOut().then(() => loadSession(createTrainingTransitionId())); }} />;
 
   if (!user || !startupSnapshot) {
-    return <AuthScreen footer={publicLinks} />;
+    return collectionSlug
+      ? <GuestInterfaceLanguageBoundary><CollectionEntry slug={collectionSlug} /></GuestInterfaceLanguageBoundary>
+      : <AuthScreen footer={publicLinks} />;
   }
 
-  return (
-    <TermsGate>
+  const shell = (
       <TrainingLibraryShell
         key={user.id}
         user={user}
         startupSnapshot={startupSnapshot}
-        invitationCode={recoveredInvitation?.userId===user.id?recoveredInvitation.code:intakeOwner===user.id?pendingInvitation:null}
+        invitationCode={collectionSlug ? null : recoveredInvitation?.userId===user.id?recoveredInvitation.code:intakeOwner===user.id?pendingInvitation:null}
         onInvitationConsumed={clearInvitation}
       />
-    </TermsGate>
   );
+  return <TermsGate>{collectionSlug
+    ? <CollectionEntry key={user.id} slug={collectionSlug} userId={user.id}>{shell}</CollectionEntry>
+    : shell}</TermsGate>;
 }

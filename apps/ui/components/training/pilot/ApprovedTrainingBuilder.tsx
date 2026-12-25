@@ -11,7 +11,6 @@ import {DirectionIcon,SourceWordIcon} from "./ExerciseSummaryIcons";
 import {SourceWordSelection} from "./SourceWordSelection";
 import {usesSourceWordSelection} from "@/lib/training/sourceWordSelection";
 import {SettingsHelp} from "@/components/practice/settings/SettingsHelp";
-import {FreeTrainingNotice} from "./FreeTrainingNotice";
 import {TrainingAvailabilityStrip} from "./TrainingAvailabilityStrip";
 import type {TrainingAvailabilityState} from "@/lib/training/availability/useTrainingAvailability";
 import {signalOnboarding} from "@/lib/onboarding/signals";
@@ -61,7 +60,6 @@ type Props = {
   initialSection?: "session";
   availability?:TrainingAvailabilityState;
   onAvailabilityRetry?:()=>void;
-  onExplorePremium?: (opener: HTMLButtonElement) => void;
   interfaceLanguage: OnboardingLanguage;
   draft: TrainingSetupDraft & { sessionSize: TrainingSessionSize };
   languageCode: string;
@@ -587,15 +585,6 @@ export function ApprovedTrainingBuilder(p: Props) {
           </div>
         )}
       </div>
-      {(!p.draft.materialMode || p.draft.materialMode === "collection") && (
-        <FreeTrainingNotice
-          key={`${p.languageCode}:${p.draft.listValue}`}
-          language={p.interfaceLanguage}
-          count={p.availability?.status === "ready" && !p.availability.refreshFailed && p.availability.value.freeMaterialLimited
-            ? p.availability.value.collectionMeaningsOutsideFree ?? 0 : 0}
-          onExplorePremium={p.onExplorePremium}
-        />
-      )}
       <footer className={s.footer}>
         <div>
           <button

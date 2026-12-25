@@ -70,7 +70,6 @@ test("a changed draft after a lost create response resolves the original save, t
     <PersonalDictionaryEntryDraft
       {...props}
       saveArticle={save}
-      onExplorePersonalMeanings={vi.fn()}
       allowances={{
         premium: false,
         manualUntil: null,

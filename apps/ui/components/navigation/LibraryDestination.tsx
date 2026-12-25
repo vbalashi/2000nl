@@ -63,7 +63,6 @@ type Props = {
   meaningIntent?: LibraryNavigationIntent | null;
   premiumOfferOpen?: boolean;
   onExplorePremium?: (opener?: HTMLElement, feature?: AssistantAllowanceKind) => void;
-  onExplorePersonalMeanings?: (opener?: HTMLElement) => void;
   open: boolean;
   userId: string;
   language: string;
@@ -102,7 +101,6 @@ function LibraryDestinationSession({
   meaningIntent,
   premiumOfferOpen,
   onExplorePremium,
-  onExplorePersonalMeanings,
   onboardingSearch,
 }: Props) {
   const [searchState, setSearchState] = useState<DictionarySearchTabState>(() =>
@@ -370,7 +368,6 @@ function LibraryDestinationSession({
               interfaceLanguage={interfaceLanguage}
               premiumOfferOpen={premiumOfferOpen}
               onExplorePremium={onExplorePremium}
-              onExplorePersonalMeanings={onExplorePersonalMeanings}
               userLists={userLists}
               collections={receivedSource?[...sourceLists.filter(list=>list.id!==receivedSource.id),receivedSource]:selectedReceivedId?sourceLists.filter(list=>list.id!==selectedReceivedId):sourceLists}
               collectionSourceRead={sourceRead}

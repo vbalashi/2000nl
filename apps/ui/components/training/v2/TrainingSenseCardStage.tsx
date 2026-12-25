@@ -61,6 +61,9 @@ type Props = {
   exclusionAction?: React.ReactNode;
   side: "face" | "answer";
   onSideChange: (side: "face" | "answer") => void;
+  /** Public text can be learned through the trial without a platform card target. */
+  onGuestLearn?: () => void;
+  guestMedia?: { toolbar: React.ReactNode; feedback: React.ReactNode; translationVisible: boolean };
   onAction: (capability: PlatformSenseCardCapabilityV2) => void;
 };
 
@@ -87,6 +90,8 @@ export function TrainingSenseCardStage({
   exclusionAction,
   side,
   onSideChange,
+  onGuestLearn,
+  guestMedia,
   onAction,
 }: Props) {
   const additionalLanguage = useAdditionalTranslationLanguage();
@@ -171,7 +176,7 @@ export function TrainingSenseCardStage({
     if (translationVisible) setTranslationChoice(false);
     else showTranslation();
   }, [busy, moving, showTranslation, translationVisible]);
-  const translationAvailable = meaningCard && onOpenDetails
+  const translationAvailable = guestMedia ? false : meaningCard && onOpenDetails
     ? Boolean(model.entryTranslation || example?.translation || translationActionAvailable || additionalLanguage)
     : hasDisplayTranslation || translationActionAvailable || Boolean(additionalLanguage);
   useCardVerticalSwipe({ root: stageRef, audioEnabled: !reverseFace && !busy && !moving && Boolean(model.audioCapability && onPlayAudio), onPlayAudio, enabled: answerVisible && !busy && !moving && translationAvailable, onToggle: toggleTranslation });
@@ -216,14 +221,15 @@ export function TrainingSenseCardStage({
 
   const reviewCapabilities = getReviewCapabilities(model, mode);
   const learnCapability = model.isKnown && model.undoKnownCapability ? undefined : model.learnCapability;
+  const learn = learnCapability ? () => onAction(learnCapability) : onGuestLearn;
   const reviewShortcuts = Object.fromEntries(reviewCapabilities.map(capability => [
     ratingHotkeys[reviewRating[capability.reviewResult]], () => onAction(capability),
   ]));
   const pressFeedback = useTrainingCardShortcuts(stageRef, busy ? {} : {
-    ...(answerVisible && !learnCapability && !(model.isKnown && model.undoKnownCapability) ? reviewShortcuts : {}),
+    ...(answerVisible && !learn && !(model.isKnown && model.undoKnownCapability) ? reviewShortcuts : {}),
     ...(!moving && {
       answer: !answerVisible ? revealWithShortcut : undefined,
-      learn: answerVisible && learnCapability ? () => onAction(learnCapability) : undefined,
+      learn: answerVisible ? learn : undefined,
       hint: !answerVisible && !listeningMode && hint ? toggleHint : undefined,
       audio: !reverseFace && model.audioCapability ? onPlayAudio : undefined,
       translation: answerVisible && translationAvailable
@@ -270,6 +276,8 @@ export function TrainingSenseCardStage({
           <IllustratedMeaningCard
             key={JSON.stringify([model.entryId, mode])}
             model={model}
+            showToolbar={!onGuestLearn}
+            guestMedia={guestMedia}
             reverse={mode === "definition-to-word"}
             answerVisible={answerVisible}
             interfaceLanguage={interfaceLanguage}
@@ -365,7 +373,7 @@ export function TrainingSenseCardStage({
             ? model.reviewCapabilities.length
               ? "min-h-[78px]"
               : "min-h-[76px]"
-            : reportAction || exclusionAction || model.markKnownCapability
+            : reportAction || exclusionAction || model.markKnownCapability || onGuestLearn
               ? "min-h-[76px]"
               : "h-11 min-h-11"
         }`}
@@ -378,6 +386,7 @@ export function TrainingSenseCardStage({
             ratingBusy={busy}
             interfaceLanguage={interfaceLanguage}
             primaryActionRef={primaryAnswerActionRef}
+            learn={learn}
             onAction={onAction}
             reportAction={reportAction}
             exclusionAction={exclusionAction}
@@ -541,6 +550,7 @@ function AnswerDock({
   ratingBusy,
   interfaceLanguage,
   primaryActionRef,
+  learn,
   onAction,
   reportAction,
   exclusionAction,
@@ -551,6 +561,7 @@ function AnswerDock({
   ratingBusy: boolean;
   interfaceLanguage: OnboardingLanguage;
   primaryActionRef: React.RefObject<HTMLButtonElement>;
+  learn?: () => void;
   onAction: (capability: PlatformSenseCardCapabilityV2) => void;
   reportAction?: React.ReactNode;
   exclusionAction?: React.ReactNode;
@@ -579,17 +590,17 @@ function AnswerDock({
 
   return (
     <div className={approvedCard.dock}>
-      {model.learnCapability ? (
+      {learn ? (
         <button
           data-onboarding="learn" ref={primaryActionRef} data-training-answer-action data-training-learn-action
           type="button"
           data-training-press="learn"
           aria-keyshortcuts={learnShortcut.aria}
           disabled={busy}
-          onClick={() => onAction(model.learnCapability!)}
+          onClick={learn}
           className={approvedCard.primary}
         >
-          <TrainingShortcutLabel label={t(model.learnCapability.messageKey)} badge={learnShortcut.badge} />
+          <TrainingShortcutLabel label={t(model.learnCapability?.messageKey ?? "senseCard.learning.start")} badge={learnShortcut.badge} />
         </button>
       ) : null}
 

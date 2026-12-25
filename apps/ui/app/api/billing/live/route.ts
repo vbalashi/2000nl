@@ -1,3 +1,4 @@
+import { commercialPolicyEnabled } from "@/lib/billing/commercialAccess";
 import { canUseNewBilling } from "@/lib/billing/billingRehearsal";
 import { readLiveCatalog } from "@/lib/billing/liveCatalog";
 import { readLiveTransactionConfig } from "@/lib/billing/liveTransactions";
@@ -6,6 +7,7 @@ import { getAuthenticatedUserSupabase, getPlatformServiceSupabase, jsonNoStore }
 import { managedTermsEnabled } from "@/lib/legal/managedTerms";
 
 export async function GET(request: Request) {
+  if (!(await commercialPolicyEnabled())) return jsonNoStore({ error: "checkout_unavailable" }, 404);
   const catalog = readLiveCatalog(process.env);
   if (!catalog) return jsonNoStore({ error: "checkout_unavailable" }, 404);
   const auth = await getAuthenticatedUserSupabase(request);

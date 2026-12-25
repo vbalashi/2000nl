@@ -20,13 +20,15 @@ import s from "./wordMap.module.css";
 
 type Copy = ReturnType<typeof getWordMapCopy>;
 
-function Track({ known: count, total }: { known: number; total: number }) {
+function Track({ count, total }: { count: number; total: number }) {
   return <span aria-hidden className={s.track}><i style={{ width: total ? count / total * 100 + "%" : 0 }} /></span>;
 }
 
-export function WordGlimpse({ goal, onOpen, onRetry }: WordGlimpseProps) {
+export function WordGlimpse({ goal, collection, onOpen, onRetry }: WordGlimpseProps) {
   const copy = useWordMapCopy();
-  const loading = !goal && !onRetry;
+  const loading = !goal && !collection && !onRetry;
+  const progress = collection ? { label: copy.learning, count: collection.started, total: collection.total }
+    : goal && { label: copy.known, count: goal.known, total: goal.total };
   return (
     <button type="button" className={s.glimpse} onClick={onOpen ?? onRetry} lang={copy.locale}
       disabled={loading} aria-busy={loading} title={onRetry ? copy.refreshFailed : undefined}>
@@ -38,10 +40,14 @@ export function WordGlimpse({ goal, onOpen, onRetry }: WordGlimpseProps) {
       </svg>
       <span className={s.label}>
         <strong>{copy.title}</strong>
-        <span>{goal ? copy.goalLabel(goal.label) : onRetry ? copy.retry : <ReadPlaceholder label={copy.loadingMap} inline/>}</span>
+        {collection ? <span lang={collection.language}>{collection.title}</span>
+          : <span>{goal ? copy.goalLabel(goal.label) : onRetry ? copy.retry : <ReadPlaceholder label={copy.loadingMap} inline/>}</span>}
       </span>
-      {goal && <>
-        <span className={s.gauge}><strong>{copy.known} {copy.count(goal.known, goal.total)}</strong><Track known={goal.known} total={goal.total} /></span>
+      {progress && <>
+        <span className={s.gauge}>
+          <strong>{progress.label} {copy.count(progress.count, progress.total)}</strong>
+          <Track count={progress.count} total={progress.total} />
+        </span>
         <ChevronRight aria-hidden size={17} />
       </>}
       {onRetry && <RotateCw className={s.retryIcon} aria-hidden size={17} />}
@@ -210,7 +216,7 @@ function TopicThumbnail({ src }: { src?: string }) {
 function KnownCount({ copy, known, total }: { copy: Copy; known: number; total: number }) {
   return <>
     <span className={s.count}><span className="sr-only">{copy.known} </span><b>{known}</b> {copy.of} {total}</span>
-    {known > 0 && <Track known={known} total={total} />}
+    {known > 0 && <Track count={known} total={total} />}
   </>;
 }
 

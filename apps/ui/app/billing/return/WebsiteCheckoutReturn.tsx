@@ -4,6 +4,7 @@ import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BILLING_SETTINGS_HREF } from "@/components/navigation/appDestination";
+import { useCommercialEnabled } from "@/lib/accessPolicyClient";
 import { getUiMessages } from "@/lib/uiMessages";
 import { useInterfaceLanguage } from "@/lib/i18n/useInterfaceLanguage";
 import { abandonSandboxCheckout, getSandboxCheckoutStatus } from "@/lib/billing/sandboxTransactionClient";
@@ -20,6 +21,7 @@ export function WebsiteCheckoutReturn({ checkoutOrigin, production, sandboxFulfi
   sandboxFulfillment: boolean;
   liveFulfillment: boolean;
 }) {
+  const commercialEnabled = useCommercialEnabled();
   const language = useInterfaceLanguage();
   const copy = getUiMessages(language).settings.premiumOffer;
   const [state, setState] = useState<State>("billingLoading");
@@ -92,10 +94,10 @@ export function WebsiteCheckoutReturn({ checkoutOrigin, production, sandboxFulfi
       {state === "billingLoading" ? <ReadPlaceholder label={status}/> : <p role="status">{status}</p>}
       {(state === "pending" || state === "statusError") && <button type="button" className="underline"
         disabled={canceling} onClick={() => setAttempt(value => value + 1)}>{production ? copy.liveCheckPayment : copy.checkPayment}</button>}
-      {state === "pending" && checkoutUrl && <p><a href={checkoutUrl}>{production ? copy.liveCheckout : copy.checkout}</a></p>}
+      {commercialEnabled && state === "pending" && checkoutUrl && <p><a href={checkoutUrl}>{production ? copy.liveCheckout : copy.checkout}</a></p>}
       {state === "pending" && checkoutUrl && <button type="button" className="underline" disabled={canceling}
         onClick={() => void cancelCheckout()}>{copy.liveRecoveryAction}</button>}
-      <p><Link href={BILLING_SETTINGS_HREF}>{copy.back}</Link></p>
+      <p><Link href={commercialEnabled ? BILLING_SETTINGS_HREF : "/"}>{copy.back}</Link></p>
     </div>
   </main>;
 }

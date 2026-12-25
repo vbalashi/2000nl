@@ -1,3 +1,4 @@
+import { parseDailyExerciseAllowance, type DailyExerciseAllowance } from "@/lib/training/dailyExerciseAllowance";
 import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 
 type Difficulty = { id: string; day: string; at: number; status: "miss" | "hint" };
@@ -6,6 +7,7 @@ export type Progress = {
   difficult: Record<string, Difficulty>;
   replayed: Record<string, number>;
   turn: number;
+  allowance?: DailyExerciseAllowance;
 };
 
 export function freshProgress(): Progress {
@@ -36,6 +38,11 @@ export function recordAnswer(
     delete difficult[key];
   }
   return {
+    ...(progress.allowance && { allowance: {
+      ...progress.allowance,
+      used: progress.allowance.used + 1,
+      remaining: Math.max(0, progress.allowance.remaining - 1),
+    }}),
     seen: first ? { ...progress.seen, [id]: status === "yes" } : progress.seen,
     replayed: first ? progress.replayed : { ...progress.replayed, [id]: turn },
     difficult,
@@ -108,5 +115,11 @@ export function parseProgress(data: unknown): Progress | null {
     )
   )
     return null;
-  return { seen, difficult, replayed, turn } as Progress;
+  const result = { seen, difficult, replayed, turn } as Progress;
+  if (data.allowance !== undefined) {
+    try {
+      result.allowance = parseDailyExerciseAllowance(data.allowance) ?? undefined;
+    } catch { return null; }
+  }
+  return result;
 }

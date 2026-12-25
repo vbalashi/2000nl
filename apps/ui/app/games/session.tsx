@@ -10,17 +10,21 @@ import { SessionHeader } from "@/components/training/v2/TrainingSessionChrome";
 import layout from "@/components/training/v2/TrainingSessionLayout.module.css";
 import dialog from "@/components/training/library-v2/AuthorEntryArchiveDialog.module.css";
 import launch from "@/components/practice/ui/launchAction.module.css";
-import { accepts, normalizeAnswer, roundQuestionText, type Item, type Language, type Rating, type Round } from "./model";
+import { accepts, normalizeAnswer, roundQuestionText, type Item, type Rating, type Round } from "./model";
 import { dutchPhrases } from "./dutchPhrases";
 import { instruction, sourcePhrase, solution } from "./question";
 import type strings from "./en.json";
+import type { InterfaceLanguage } from "@/lib/i18n/registry";
 import en from "./session.en.json";
 import ru from "./session.ru.json";
 import s from "./session.module.css";
 
 type SessionProps = {
+  answerPending?: boolean;
   round: Round;
-  language: Language;
+  language: InterfaceLanguage;
+  meaningInstruction?: string;
+  closeLabel?: string;
   text: typeof strings;
   onAnswer: (question: Item, grade: Rating) => void;
   onClose: () => void;
@@ -146,9 +150,10 @@ function revealControl(body: HTMLElement, field: HTMLElement) {
   else if (bounds.top < top + 4) body.scrollTop += Math.floor(bounds.top - top - 4);
 }
 
-function RoundContent({ localRound, visibleHeight, packSummary, continueLabel, round, language, text: t, onAnswer, onClose, onRetry, onContinue, returnLabel, summaryNote }: SessionProps & { visibleHeight?: number }) {
+function RoundContent({ answerPending, meaningInstruction, closeLabel, localRound, visibleHeight, packSummary, continueLabel, round, language, text: t, onAnswer, onClose, onRetry, onContinue, returnLabel, summaryNote }: SessionProps & { visibleHeight?: number }) {
   const items = round.questions;
   const copy = language === "ru" ? ru : en;
+  const tasks = meaningInstruction ? { ...copy.tasks, meaning: meaningInstruction } : copy.tasks;
   const offset = round.retry ? 0 : round.storyOffset ?? 0;
   const total = round.retry ? items.length : round.storyTotal ?? offset + items.length;
   const [results, setResults] = useState<Answer[]>([]);
@@ -229,7 +234,7 @@ function RoundContent({ localRound, visibleHeight, packSummary, continueLabel, r
           body.scrollTop += Math.floor(content.top - area.top);
         }
       }
-      next.current?.focus({ preventScroll: true });
+      if (!answerPending) next.current?.focus({ preventScroll: true });
     }
     else if (hint) firstOption.current?.focus();
     // Keep hardware keyboard play continuous without popping up a touch keyboard on tap.
@@ -240,7 +245,7 @@ function RoundContent({ localRound, visibleHeight, packSummary, continueLabel, r
       else card.current?.focus({ preventScroll: true });
     }
     else card.current?.focus({ preventScroll: true });
-  }, [answer, hint, index]);
+  }, [answer, answerPending, hint, index]);
   function handleChoiceKey(event: React.KeyboardEvent<HTMLDivElement>) {
     if ((event.key === "Enter" || event.key === " ") && event.target instanceof HTMLButtonElement) {
       // The initial focus can be below a long prompt. Show the choice
@@ -291,7 +296,7 @@ function RoundContent({ localRound, visibleHeight, packSummary, continueLabel, r
         const r = results[i];
         return (
           <div className={s.resultRow} key={q.id}>
-            <span lang="nl">
+            <span lang="nl" dir="auto">
               {before}
               <strong>{solution(q, r.value, before, after)}</strong>
               {after}
@@ -314,8 +319,9 @@ function RoundContent({ localRound, visibleHeight, packSummary, continueLabel, r
     return <div ref={card} tabIndex={-1} data-testid="games-session"
       data-game-session="" className={s.packViewport}
       onKeyDown={event => { if (event.key === "Escape") onClose(); }}>
-      <PackRecap summary={packSummary} text={t} language={language} round={round}
+      <PackRecap summary={packSummary} text={t} language={language === "ru" ? "ru" : "en"} round={round}
         correct={items.length - missed.length} onClose={onClose} onContinue={onContinue}>
+        {summaryNote}
         {answers}
         {!!missed.length && <button tabIndex={0} type="button" className={launch.secondary} onClick={() => onRetry(missed)}>
           {t.repeat} · {missed.length}
@@ -343,7 +349,7 @@ function RoundContent({ localRound, visibleHeight, packSummary, continueLabel, r
         interfaceLanguage={language}
         name={round.title}
         presentation={{ kind: "planned", position, total, fraction: position / total }}
-        closeLabel={copy.exit}
+        closeLabel={closeLabel ?? copy.exit}
         onClose={exit}
       />
       {!question ? (
@@ -368,7 +374,7 @@ function RoundContent({ localRound, visibleHeight, packSummary, continueLabel, r
                 onClick={onContinue}
               >
                 {round.nextStory ? t.nextStory + " · " + round.nextStory.title : continueLabel ?? t.nextRound}
-                <ArrowRight size={16} />
+                <ArrowRight size={16} className="rtl:rotate-180" aria-hidden="true" />
               </button>
             )}
             <button tabIndex={0} className={s.link} onClick={onClose}>
@@ -416,7 +422,7 @@ function RoundContent({ localRound, visibleHeight, packSummary, continueLabel, r
             className={s.instruction}
             render={(q, active) => (
               <h2 id={active ? "task" : undefined} aria-live={active ? "polite" : undefined}>
-                {instruction(q, copy.tasks)}
+                {instruction(q, tasks)}
               </h2>
             )}
           />
@@ -428,7 +434,7 @@ function RoundContent({ localRound, visibleHeight, packSummary, continueLabel, r
               render={(q) => {
                 const phrase = roundQuestionText(q, round);
                 return (
-                  <span lang={phrase.cue && /[а-яё]/i.test(phrase.cue) ? language : "nl"}>
+                  <span dir="auto" lang={phrase.cue && /[а-яё]/i.test(phrase.cue) ? language : "nl"}>
                     {sourcePhrase(q.skill, phrase)}
                   </span>
                 );
@@ -443,7 +449,7 @@ function RoundContent({ localRound, visibleHeight, packSummary, continueLabel, r
                 const show = active && !!answer;
                 const correct = solution(q, show ? answer.value : "", before, after);
                 return (
-                  <div className={s.region} data-testid={active ? "game-phrase" : undefined}>
+                  <div className={s.region} dir="ltr" data-testid={active ? "game-phrase" : undefined}>
                     <div>
                       {before}
                       <span className={s.blank} data-filled={show}>
@@ -579,7 +585,7 @@ function RoundContent({ localRound, visibleHeight, packSummary, continueLabel, r
                           aria-hidden={!visible}
                           style={visible ? undefined : concealed}
                         >
-                          {dutchPhrases(explanation, q.nlPhrases)}
+                          <bdi>{dutchPhrases(explanation, q.nlPhrases)}</bdi>
                         </div>
                       );
                     })}
@@ -619,11 +625,11 @@ function RoundContent({ localRound, visibleHeight, packSummary, continueLabel, r
                 tabIndex={0}
                 className={launch.primary}
                 onClick={advance}
-                disabled={!answer}
+                disabled={!answer || answerPending}
                 data-testid="game-next"
               >
                 {index === items.length - 1 ? t.result : t.next}
-                <ArrowRight size={16} />
+                <ArrowRight size={16} className="rtl:rotate-180" aria-hidden="true" />
               </button>
             )}
           </div>

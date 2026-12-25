@@ -214,3 +214,19 @@ test("a rejection arriving after sign-out remains visible only to its owner unti
   dismissGradeRejection("learner", id);
   expect(unreadGradeRejection("learner")).toBeNull();
 });
+
+test("settles a quota rejection and does not resubmit either dependent grade after reconnect", async () => {
+  submit.mockRejectedValue(new ActionError("daily_exercise_limit_reached", 409));
+  await persistTrainingGrade("learner", grade);
+  await persistTrainingGrade("learner", second);
+  const settle = vi.fn();
+
+  await deliverPendingTrainingGrade("learner", settle);
+  await deliverPendingTrainingGrade("learner", settle);
+
+  expect(readPendingTrainingGrade("learner")).toBeNull();
+  expect(settle).toHaveBeenNthCalledWith(1, { kind: "rejected", grade, code: "daily_exercise_limit_reached" });
+  expect(settle).toHaveBeenNthCalledWith(2, { kind: "rejected", grade: second, code: "training_session_member_not_available" });
+  expect(submit).toHaveBeenCalledTimes(1);
+  expect(promote).not.toHaveBeenCalled();
+});

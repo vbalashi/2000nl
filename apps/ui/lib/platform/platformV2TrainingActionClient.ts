@@ -1,3 +1,4 @@
+import { dailyExerciseLimitReached, publishExerciseAllowanceChange } from "@/lib/training/dailyExerciseAllowance";
 import { readTrainingActionReceipt } from "./trainingActionReceipt";
 import { publishPlatformV2CardStateChanged } from "./platformV2CardStateChanges";
 import {
@@ -77,6 +78,7 @@ export function buildPlatformV2TrainingActionRequest(
 export async function performPlatformV2TrainingAction(
   capability: PlatformV2TrainingActionCapability,
   context: {
+    userId?: string;
     transitionId?: string;
     trainingSessionId?: string;
     onRequestFrozen?: (request: PlatformOrdinaryActionRequest) => void;
@@ -92,6 +94,7 @@ export async function performPlatformV2TrainingAction(
 export async function performPlatformV2LibraryAction(
   capability: PlatformV2TrainingActionCapability,
   context: {
+    userId?: string;
     transitionId?: string;
     onRequestFrozen?: (request: PlatformOrdinaryActionRequest) => void;
   } = {},
@@ -109,6 +112,7 @@ async function performPlatformV2Action(
     | "/api/platform/v2/actions"
     | "/api/platform/v2/actions/library",
   context: {
+    userId?: string;
     transitionId?: string;
     trainingSessionId?: string;
     onRequestFrozen?: (request: PlatformOrdinaryActionRequest) => void;
@@ -120,7 +124,7 @@ async function performPlatformV2Action(
     context.trainingSessionId,
   );
   context.onRequestFrozen?.(structuredClone(request));
-  return submitFrozenPlatformV2Action(actionEndpoint, request, context.transitionId);
+  return submitFrozenPlatformV2Action(actionEndpoint, request, context.transitionId, context.userId);
 }
 
 export class PlatformTrainingActionError extends Error {
@@ -159,12 +163,18 @@ async function submitFrozenPlatformV2Action(
       // A linked presentation can change even when its scheduler revision matches.
       publishPlatformV2CardStateChanged(request.target.entryId, false);
     }
+    if ("error" in payload && payload.error === dailyExerciseLimitReached) {
+      publishExerciseAllowanceChange({ userId, eventId: request.clientEventId, exhausted: true });
+    }
     throw new PlatformTrainingActionError(
       "error" in payload && payload.error
         ? payload.error
         : "platform_v2_action_failed",
       response.status,
     );
+  }
+  if (request.actionId === "start-learning" || request.actionId === "review-card") {
+    publishExerciseAllowanceChange({ userId, eventId: request.clientEventId, exhausted: false });
   }
   publishPlatformV2CardStateChanged(request.target.entryId);
   return payload;

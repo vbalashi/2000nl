@@ -99,3 +99,21 @@ test("Back on a failed answer waits for an explicit retry or discard", async () 
   expect(attempts).toHaveLength(count + 1);
   expect(new Set(attempts).size).toBe(1);
 });
+
+test("an exhausted Free player sees the game reset and can leave without writing another turn", async () => {
+  const close = vi.fn();
+  const api = vi.fn(async (url: string) => {
+    if (url === "/games/content?lang=en") return Response.json({items:{},packs:{}});
+    if (url === "/games/results") return Response.json({...freshProgress(),
+      allowance:{limit:2, used:2, remaining:0, resetsAt:new Date(Date.now()+3600000).toISOString()}});
+    if (url === "/games/words") return Response.json({entryIds:[],learningIds:[]});
+    throw new Error("Unexpected request");
+  });
+  vi.stubGlobal("fetch",api);
+  render(<GameHost userId="u" language="en" onClose={close} onPlayingChange={vi.fn()}
+    onOpenLibrary={vi.fn()} source={{kind:"topic",name:"Fruit",ids:["a"]}} returnTo="progress"/>);
+  await screen.findByText(/used today’s game questions/);
+  fireEvent.click(screen.getByRole("button"));
+  expect(close).toHaveBeenCalledOnce();
+  expect(api.mock.calls.filter(([url])=>url==="/games/results")).toHaveLength(1);
+});

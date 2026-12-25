@@ -166,3 +166,7 @@
 \i db/migrations/459_linked_learning_sources.sql
 \i db/migrations/460_training_known_presentations.sql
 \i db/migrations/461_dictionary_translation_concurrency.sql
+\i db/migrations/462_access_policy.sql
+\i db/migrations/463_unrestricted_material.sql
+\i db/migrations/464_daily_exercise_allowance.sql
+\i db/migrations/465_guest_collections.sql

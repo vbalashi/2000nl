@@ -5,5 +5,11 @@
   "offline": "Check your connection and try again. Leaving now may lose unconfirmed answers.",
   "again": "Try again",
   "discard": "Leave without saving",
-  "back": "Back to training"
+  "back": "Back to training",
+  "limit": "You’ve used today’s game questions",
+  "reset": "Your Free limit resets on {time}. Training has a separate limit.",
+  "choose": "Choose the word that matches the definition",
+  "review": "Review mistakes",
+  "play": "Play word games",
+  "playRemaining": "Games · Questions left — {count}"
 }

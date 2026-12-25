@@ -150,8 +150,8 @@ export function normalizeAudioLinks(value: unknown) {
 
 export async function verifyDictionaryContentAudioLinks<
   T extends { audioLinks?: Record<string, string> },
->(content: T): Promise<T> {
-  const audioLinks = await verifiedAudioLinks(content.audioLinks);
+>(content: T, { localOnly = false } = {}): Promise<T> {
+  const audioLinks = await verifiedAudioLinks(content.audioLinks, localOnly);
   if (audioLinks === content.audioLinks) return content;
   return {
     ...content,
@@ -159,7 +159,7 @@ export async function verifyDictionaryContentAudioLinks<
   };
 }
 
-async function verifiedAudioLinks(value: unknown) {
+async function verifiedAudioLinks(value: unknown, localOnly: boolean) {
   const links = asRecord(value);
   const verified: Record<string, string> = {};
   let changed = false;
@@ -167,7 +167,7 @@ async function verifiedAudioLinks(value: unknown) {
   for (const [key, link] of Object.entries(links)) {
     if (typeof link !== "string" || !link.trim()) continue;
     const trimmed = link.trim();
-    if (isLocalAudioLink(trimmed) && !(await localAudioAssetIsPlayable(trimmed))) {
+    if (isLocalAudioLink(trimmed) && !(await localAudioAssetIsPlayable(trimmed, localOnly))) {
       changed = true;
       continue;
     }
@@ -215,15 +215,14 @@ export function localAudioAssetExists(publicUrlPath: string) {
   }
 }
 
-async function localAudioAssetIsPlayable(publicUrlPath: string) {
+async function localAudioAssetIsPlayable(publicUrlPath: string, localOnly: boolean) {
   const publicRoot = path.resolve(
     process.env.PLATFORM_AUDIO_PUBLIC_ROOT || path.join(process.cwd(), "public"),
   );
   if (localAudioRootCanBeInspected(publicRoot)) {
     return localAudioAssetExists(publicUrlPath);
   }
-  if (process.env.PLATFORM_AUDIO_PUBLIC_ROOT) return localAudioAssetExists(publicUrlPath);
-  return publicAudioAssetExists(publicUrlPath);
+  return !localOnly && publicAudioAssetExists(publicUrlPath);
 }
 
 function isLocalAudioLink(link: string) {

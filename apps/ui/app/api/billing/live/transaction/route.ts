@@ -1,3 +1,4 @@
+import { commercialPolicyEnabled } from "@/lib/billing/commercialAccess";
 import { canUseNewBilling } from "@/lib/billing/billingRehearsal";
 import { managedTermsEnabled } from "@/lib/legal/managedTerms";
 import { hasAcceptedTerms } from "@/lib/legal/serviceTerms";
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
 
   try {
     if ("plan" in body && isLivePlan(body.plan) && Object.keys(body).length === 1) {
+      if (!(await commercialPolicyEnabled())) return jsonNoStore({ error: "checkout_unavailable" }, 404);
       const checkoutConfig = readLiveTransactionConfig(process.env);
       if (!checkoutConfig) return jsonNoStore({ error: "checkout_unavailable" }, 404);
       if (!managedTermsEnabled()) return jsonNoStore({ error: "live_fulfillment_unavailable" }, 503);

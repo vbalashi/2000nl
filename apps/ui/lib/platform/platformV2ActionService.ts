@@ -1,3 +1,4 @@
+import { dailyExerciseLimitReached } from "@/lib/training/dailyExerciseAllowance";
 import type {
   PlatformIdiomExerciseActionResponseV2,
   PlatformTranslationExerciseActionResponseV2,
@@ -386,6 +387,9 @@ function platformActionId(
 
 function actionError(error: unknown): PlatformV2ActionOperationResult {
   const message = errorMessage(error);
+  if (message === dailyExerciseLimitReached) {
+    return { payload: { error: dailyExerciseLimitReached }, status: 409 };
+  }
   if (message.includes("training_session_superseded")) {
     return { payload: { error: "training_session_superseded" }, status: 409 };
   }
@@ -431,6 +435,9 @@ function actionError(error: unknown): PlatformV2ActionOperationResult {
 
 function idiomExerciseActionError(error: unknown): PlatformV2ActionOperationResult {
   const message = errorMessage(error);
+  if (message === dailyExerciseLimitReached) {
+    return { payload: { error: dailyExerciseLimitReached }, status: 409 };
+  }
   if (message.includes("training_session_superseded")) {
     return { payload: { error: "training_session_superseded" }, status: 409 };
   }

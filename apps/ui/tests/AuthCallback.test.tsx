@@ -111,3 +111,13 @@ test("drops an expired Connect continuation", async () => {
   await waitFor(() => expect(navigation.replace).toHaveBeenCalledExactlyOnceWith("/"));
   now.mockRestore();
 });
+
+test.each([
+  ["supermarket-a1", "/collections/supermarket-a1"],
+  ["%2F%2Fevil.example", "/"],
+  ["..%2Fshare", "/"],
+])("collection callback accepts a public slug only (%s)", async (slug, path) => {
+  window.history.replaceState({}, "", "/auth/callback?code=test&collection=" + slug);
+  render(<AuthCallbackPage />);
+  await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith(path));
+});

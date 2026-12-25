@@ -119,7 +119,6 @@ type Props = {
   autoFocusQuery?: boolean;
   premiumOfferOpen?: boolean;
   onExplorePremium?: (opener?: HTMLElement, feature?: AssistantAllowanceKind) => void;
-  onExplorePersonalMeanings?: (opener?: HTMLElement) => void;
   searchState: DictionarySearchTabState;
   onSearchStateChange: React.Dispatch<
     React.SetStateAction<DictionarySearchTabState>
@@ -195,7 +194,6 @@ export function DictionarySearchTab({
   autoFocusQuery,
   premiumOfferOpen,
   onExplorePremium,
-  onExplorePersonalMeanings,
   searchState,
   onSearchStateChange,
 }: Props) {
@@ -1304,7 +1302,7 @@ export function DictionarySearchTab({
   const draftEditor = personalEditing && personalDraft && (
     <PersonalDictionaryEntryDraft active={open} onDraftSense={setEditorSense} userId={userId} mobile={mobile} assistantAvailable={assistantAvailable}
       onExplorePremium={allowed !== null ? onExplorePremium : undefined}
-      onExplorePersonalMeanings={onExplorePersonalMeanings} allowances={allowances} onAllowancesChanged={refreshAllowances}
+      allowances={allowances} onAllowancesChanged={refreshAllowances}
       key={personalDraft.sessionKey ?? "new"}
       questionDrafts={draftShelf.questionDrafts}
       baseline={personalDraft.baseline} recovery={personalDraft.recovery} initialPending={personalDraft.pending}

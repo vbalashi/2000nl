@@ -1,3 +1,4 @@
+import { commercialPolicyEnabled } from "@/lib/billing/commercialAccess";
 import { TermsGate } from "@/components/legal/ManagedTerms";
 import { notFound } from "next/navigation";
 import { InterfaceCatalogBoundary } from "@/components/system/InterfaceCatalogBoundary";
@@ -9,6 +10,7 @@ import { PremiumOffer } from "@/components/billing/PremiumOffer";
 export const dynamic = "force-dynamic";
 
 export default async function PremiumPage({ searchParams }: { searchParams: Promise<{ language?: string }> }) {
+  if (!(await commercialPolicyEnabled())) notFound();
   const live = readLiveCatalog(process.env);
   if (!live && !readSandboxCatalog(process.env)) notFound();
   const [{ language }, snapshot] = await Promise.all([searchParams, getRequestInterfaceSnapshot()]);

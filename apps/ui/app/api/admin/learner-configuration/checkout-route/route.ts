@@ -1,6 +1,7 @@
 import { adminErrorResponse, requireAdmin } from "@/lib/admin/adminAccess";
 import { createAdminServiceClient } from "@/lib/admin/adminServerClient";
 import { configurationActor, configurationResponse, configurationRpcResponse, isAdminMutationOrigin } from "@/lib/admin/learnerConfiguration";
+import { commercialPolicyEnabled } from "@/lib/billing/commercialAccess";
 import { activeCheckoutWebsite } from "@/lib/billing/checkoutRouting";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +10,7 @@ async function changeRoute(request: Request, write: boolean) {
   try {
     if (write && !isAdminMutationOrigin(request)) return configurationResponse({ error: "forbidden_origin" }, 403);
     const principal = await requireAdmin(request, "owner");
+    if (!(await commercialPolicyEnabled())) return configurationResponse({ error: "checkout_unavailable" }, 404);
     const website = activeCheckoutWebsite(process.env);
     const args = configurationActor(principal);
 

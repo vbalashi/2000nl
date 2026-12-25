@@ -1,3 +1,5 @@
+import { commercialPolicyEnabled } from "@/lib/billing/commercialAccess";
+import { CommercialPolicyProvider } from "@/lib/accessPolicyClient";
 import { ManagedTerms } from "@/components/legal/ManagedTerms";
 import { managedTermsEnabled } from "@/lib/legal/managedTerms";
 import {getRequestInterfaceSnapshot,interfaceSnapshotScript} from "@/lib/i18n/serverSnapshot";
@@ -50,9 +52,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // Environment-specific configuration belongs to this response, never a cached build.
   const portable = process.env.NEXT_PUBLIC_RUNTIME_CONFIG_REQUIRED === "true";
   noStore();
-  const [snapshot, articlePairSpacing] = await Promise.all([
+  const [snapshot, articlePairSpacing, commercialEnabled] = await Promise.all([
     getRequestInterfaceSnapshot(),
     readArticlePairSpacing(),
+    commercialPolicyEnabled(),
   ]);
   const articlePairSpacingStyle: CSSProperties & Record<`--${string}`, number> = {
     "--article-pair-spacing-balanced": articlePairSpacing.balanced,
@@ -129,7 +132,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <SystemThemeEffect />
         <OfflineBanner /></InterfaceCatalogBoundary>
         <DiagnosticReportOutboxBootstrap />
-        <MaintenanceBoundary><ManagedTerms enabled={managedTermsEnabled()}>{children}</ManagedTerms></MaintenanceBoundary>
+        <CommercialPolicyProvider enabled={commercialEnabled}>
+          <MaintenanceBoundary><ManagedTerms enabled={managedTermsEnabled()}>{children}</ManagedTerms></MaintenanceBoundary>
+        </CommercialPolicyProvider>
       </body>
     </html>
   );

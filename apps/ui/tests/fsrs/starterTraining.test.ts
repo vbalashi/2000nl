@@ -51,7 +51,7 @@ const settings=async(c:PoolClient,id:string)=>(await c.query('select training_se
 const state=async(c:PoolClient,id:string)=>(await c.query('select status,last_failure from private.starter_training_initializations where user_id=$1',[id])).rows[0];
 describe.skipIf(!url)('new learner starter training',()=>{
  const pool=new Pool({connectionString:url});beforeAll(()=>runMigrations(pool),120000);afterAll(()=>pool.end());
- test('applies the Free material boundary to availability, collection start and issuance', async () => {
+ test('allows eligible material beyond starters in availability, collection start and issuance', async () => {
   const client=await pool.connect();
   try {
    await client.query(readFileSync(new URL('../../../../db/test-fixtures/free_training_material.sql',import.meta.url),'utf8'));

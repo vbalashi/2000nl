@@ -109,6 +109,32 @@ test("library audio reads the versioned library source used by its presentation"
   expect(rpc).not.toHaveBeenCalled();
 });
 
+test("a missing recording in a partial bundle falls back to private speech for a training card", async () => {
+  const {mkdtemp,writeFile,rm}=await import("node:fs/promises");
+  const {tmpdir}=await import("node:os");
+  const root=await mkdtemp(tmpdir()+"/entry-audio-");
+  const item={...entry,dictionary_slug:"synthetic",raw:{_source:{source_entry_key:"unrecorded"}}};
+  rpc.mockResolvedValue({data:{items:[item]},error:null});
+  try {
+    vi.stubEnv("PREPARED_DICTIONARY_AUDIO_ROOT",root);
+    await writeFile(root+"/manifest.json",JSON.stringify({
+      schema:"prepared-dictionary-audio-v1",dictionarySlug:"synthetic",bindings:{},
+    }));
+    const preparation=await POST(request({entryId:id,currentCard,prepareOnly:true}));
+    expect(preparation.status).toBe(200);
+    expect(await preparation.json()).toEqual({status:"ready"});
+    const playback=await POST(request({entryId:id,currentCard}));
+    expect(playback.status).toBe(200);
+    expect(playback.headers.get("cache-control")).toBe("private, no-store");
+    expect(Buffer.from(await playback.arrayBuffer())).toEqual(bytes);
+    expect(resolve).toHaveBeenCalledTimes(2);
+    expect(resolve).toHaveBeenCalledWith("huis","viewer","nl");
+    expect(rpc).toHaveBeenCalledTimes(4);
+  } finally {
+    await rm(root,{recursive:true,force:true});
+  }
+});
+
 test("AudioFilms reads only prepared headwords, with authorization checked again before streaming", async()=>{
   const {mkdtemp,writeFile,rm}=await import("node:fs/promises");
   const {tmpdir}=await import("node:os");
@@ -122,6 +148,9 @@ test("AudioFilms reads only prepared headwords, with authorization checked again
     vi.stubEnv("PREPARED_DICTIONARY_AUDIO_ROOT",root);
     expect((await POST(request())).status).toBe(404);
     expect(scope).toHaveBeenCalledWith(expect.anything(),"platform:read");
+    await writeFile(root+"/manifest.json",JSON.stringify({schema:"prepared-dictionary-audio-v1",dictionarySlug:"synthetic",bindings:{}}));
+    expect((await POST(request())).status).toBe(404);
+    expect(resolve).not.toHaveBeenCalled();
     await writeFile(root+"/asset.mp3",bytes);
     await writeFile(root+"/manifest.json",JSON.stringify({schema:"prepared-dictionary-audio-v1",dictionarySlug:"synthetic",bindings:{native:{assetPath:"asset.mp3",sha256:sha(bytes),textSha256:sha("huis")}}}));
     const {preparedAudioAvailability}=await import("@/lib/audio/preparedDictionaryAudio");

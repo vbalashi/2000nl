@@ -38,6 +38,7 @@ import type {CardFilter, TrainingSessionSize} from "@/lib/types";
 type Props = TrainingCompletionActions & {
   presentationActive?: boolean;
   interactionDisabled?: boolean;
+  limitSpeculation?: boolean;
   authorityRefreshing?: boolean;
   cardFilter?: CardFilter;
   sessionName?: string;
@@ -65,6 +66,7 @@ export function TrainingIdiomSession({
   sessionName,
   sessionSize,
   interactionDisabled=false,
+  limitSpeculation,
   authorityRefreshing=false,
   cardFilter = "both",
   studyTimeEnabled = false,
@@ -90,7 +92,8 @@ export function TrainingIdiomSession({
     identity,
     preparationIdentity:JSON.stringify([contentLanguageCode,translationTargetLanguageCode]),session,
     adapter:idiomExerciseAdapter({userId,sessionId:session.sessionId,contentLanguageCode,translationTargetLanguageCode,readPermit:currentReadRef}),
-    lookahead: session.runGeneration !== null && process.env.NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED === "true"
+    limitSpeculation: limitSpeculation,
+    lookahead: session.runGeneration !== null && (limitSpeculation || process.env.NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED === "true")
       ? idiomExerciseLookahead({ userId, sessionId: session.sessionId, contentLanguageCode, translationTargetLanguageCode }, session.runGeneration)
       : undefined,
     onProgress,onSuperseded:onSessionSuperseded ?? onExit,

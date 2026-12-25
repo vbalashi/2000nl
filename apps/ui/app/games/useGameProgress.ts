@@ -5,6 +5,8 @@ import {authenticatedJsonHeaders} from "@/lib/platform/platformV2Http";
 import type {Item, Rating} from "./model";
 import {parseProgress, recordAnswer, type Progress} from "./progress";
 
+class GameLimitReached extends Error {}
+
 type Attempt = {attemptId: string; question: Pick<Item, "id" | "key">; result: Rating};
 
 async function accountProgress(userId: string, attempt?: Attempt, signal?: AbortSignal): Promise<Progress> {
@@ -18,6 +20,9 @@ async function accountProgress(userId: string, attempt?: Attempt, signal?: Abort
       attemptId: attempt.attemptId, questionId: attempt.question.id, result: attempt.result,
     }) : undefined,
   });
+  if (response.status === 429 && (await response.json()).error === "daily_game_limit_reached") {
+    throw new GameLimitReached();
+  }
   const result = response.ok && parseProgress(await response.json());
   if (!result) throw new Error("Game progress unavailable");
   return result;
@@ -67,6 +72,15 @@ export function useGameProgress(userId: string, onPendingChange?: (pending: bool
     };
   }, [userId, refresh]);
 
+  const reset = progress?.allowance?.resetsAt;
+  const exhausted = progress?.allowance?.remaining === 0;
+  useEffect(() => {
+    if (!reset) return;
+    const delay = Math.max(1000, Date.parse(reset) - Date.now() + 100);
+    const timer = window.setTimeout(() => setRefresh(n => n + 1), exhausted ? Math.min(delay, 30000) : delay);
+    return () => clearTimeout(timer);
+  }, [reset, exhausted, refresh]);
+
   const flush = useCallback(async () => {
     if (writing.current || !queue.current.length) return;
     writing.current = true;
@@ -77,7 +91,8 @@ export function useGameProgress(userId: string, onPendingChange?: (pending: bool
         let saved: Progress;
         try {
           saved = await accountProgress(userId, attempt);
-        } catch {
+        } catch (error) {
+          if (error instanceof GameLimitReached) throw error;
           saved = await accountProgress(userId, attempt);
         }
         queue.current.shift();
@@ -86,8 +101,15 @@ export function useGameProgress(userId: string, onPendingChange?: (pending: bool
         setProgress(current);
       }
       pending.current?.(false);
-    } catch {
-      setFailedWrite(true);
+    } catch (error) {
+      if (error instanceof GameLimitReached) {
+        // Another device spent the remaining questions. Drop optimistic turns
+        // and re-read the committed snapshot instead of retrying them tomorrow.
+        queue.current = [];
+        pending.current?.(false);
+        setProgress(undefined);
+        setRefresh(n => n + 1);
+      } else setFailedWrite(true);
     } finally {
       writing.current = false;
     }

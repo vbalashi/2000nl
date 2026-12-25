@@ -78,3 +78,11 @@ test("the compact picker uses the current account and ignores client supplied sc
   auth.mockResolvedValueOnce({principal: {authKind: "connected_client"}});
   expect((await words(request)).status).toBe(403);
 });
+
+test("reports a separate game cap without retrying an already rejected answer", async () => {
+  rpc.mockReturnValueOnce({abortSignal: async () => ({error:{code:"PT429"}})});
+  const response = await submit(attempt);
+  expect(response.status).toBe(429);
+  expect(await response.json()).toEqual({error:"daily_game_limit_reached"});
+  expect(rpc).toHaveBeenCalledTimes(1);
+});

@@ -43,6 +43,7 @@ export async function POST(request: NextRequest) {
     const {data, error} = await auth.supabase.rpc("word_games_answer_v1", {
       p_attempt_id: attemptId, p_question_id: questionId, p_skill_key: items[questionId].key, p_result: result,
     }).abortSignal(AbortSignal.timeout(6000));
+    if (error?.code === "PT429") return jsonNoStore({error: "daily_game_limit_reached"}, 429);
     if (error?.code === "PT409") return jsonNoStore({error: "attempt_conflict"}, 409);
     return error ? unavailable() : snapshot(data);
   } catch {

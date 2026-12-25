@@ -4,6 +4,8 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Folder, LibraryBig, List } from "lucide-react";
 import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { WordGamesContext, type GameSection } from "@/components/navigation/WordGamesContext";
+import storageRu from "./storage.ru.json";
+import storageEn from "./storage.en.json";
 import { WaitingStars } from "@/components/words/WaitingStars";
 import { LearningSource } from "./LearningSource";
 import { GamesHome } from "./GamesHome";
@@ -76,7 +78,12 @@ export function GamesPreview({
   loadingLibrary?: boolean;
   returnTo?: "library" | "progress";
 }) {
-  const { preferences: { defaultSessionSize, animation } } = useTrainingInteractions();
+  const { preferences: { defaultSessionSize: preferredSize, animation } } = useTrainingInteractions();
+  const remaining = progress.allowance?.remaining;
+  const defaultSessionSize = Math.max(1, Math.min(preferredSize, remaining ?? preferredSize));
+  const messages = language === "ru" ? storageRu : storageEn;
+  const limitNote = remaining === 0 && progress.allowance ? messages.reset.replace("{time}",
+    new Intl.DateTimeFormat(language, {dateStyle:"medium", timeStyle:"short"}).format(new Date(progress.allowance.resetsAt))) : null;
   const { packs, items } = content;
   const copy = gamesCopy(language);
   const picker = language === "ru" ? pickerRu : pickerEn;
@@ -199,12 +206,14 @@ export function GamesPreview({
   // Play on a Progress topic is a direct launch. Never substitute the entire
   // Library for a topic with no playable questions, even during a refresh.
   useLayoutEffect(() => {
+    if (remaining === 0) return;
     if (!topic || startedTopic.current || !customIds.length) return;
     startedTopic.current = true;
     startMaterial();
   });
 
   function begin(next: Round) {
+    if (!next.retry && remaining !== undefined) next = {...next, questions: next.questions.slice(0, remaining)};
     if (!next.questions.length) return;
     if (!round && !browse) catalogTop.current = scroll.current?.scrollTop ?? 0;
     if (!next.retry) {
@@ -350,7 +359,7 @@ export function GamesPreview({
 
   const cleared = reviewKeys.current.filter(key => !Object.hasOwn(progress.difficult, key)).length;
   const conflict = conflicts.length ? t.conflictingGames + " — " + conflicts.map(groupName).join(", ") : undefined;
-  const summaryNote = !activePack && reviewKeys.current.length
+  const summaryNote = limitNote ? <p role="status">{messages.limit}. {limitNote}</p> : !activePack && reviewKeys.current.length
     ? [copy.cleared(cleared), copy.remaining(difficult.length)].join(" · ") : undefined;
   const section = browse ?? outgoing;
   const another = !initialSource && personal.current && !!customIds.length;
@@ -359,6 +368,16 @@ export function GamesPreview({
     setRound(null);
     onPlayingChange?.(false);
   }
+  if (!round && limitNote) return (
+    <div className={theme.theme + " " + s.surface} lang={language} data-colour-mode="app">
+      <section className="m-auto max-w-sm space-y-4 rounded-2xl bg-[var(--practice-surface)] p-6 text-center">
+        <h2 className="text-xl font-semibold">{messages.limit}</h2>
+        <p role="status">{limitNote}</p>
+        <button className="min-h-12 w-full rounded-xl bg-[var(--practice-accent)] text-[var(--practice-on-accent)]"
+          onClick={onClose}>{returnTo ? t.returns[returnTo] : messages.back}</button>
+      </section>
+    </div>
+  );
   return (
     <div className={theme.theme + " " + s.surface} lang={language} data-colour-mode="app" data-motion={animation ? "enabled" : undefined}>
       {/* Mount the catalog with its own padding before restoring its scroll position. */}
@@ -386,7 +405,7 @@ export function GamesPreview({
               onPlayingChange?.(false);
             }}
             onRetry={(questions) => begin({ ...round, questions, retry: true, alternate: !round.alternate })}
-            onContinue={next ? () => openPack(next) : canContinue ? () => openPack(activePack, round.title, round.nextReplayOffset) : another ? startMaterial : undefined}
+            onContinue={limitNote ? undefined : next ? () => openPack(next) : canContinue ? () => openPack(activePack, round.title, round.nextReplayOffset) : another ? startMaterial : undefined}
           />
         </div>
       ) : initialSource ? (

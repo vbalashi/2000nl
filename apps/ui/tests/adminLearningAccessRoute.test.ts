@@ -1,7 +1,8 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ requireAdmin: vi.fn(), rpc: vi.fn() }));
+const mocks = vi.hoisted(() => ({ requireAdmin: vi.fn(), rpc: vi.fn(), commercial: vi.fn() }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/billing/commercialAccess", () => ({ commercialPolicyEnabled: mocks.commercial }));
 vi.mock("@/lib/admin/adminAccess", () => ({
   requireAdmin: mocks.requireAdmin,
   adminErrorResponse: (error: { status?: number }) => Response.json({}, { status: error.status ?? 503 }),
@@ -32,6 +33,7 @@ function post(body: object, requestOrigin = origin) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.commercial.mockResolvedValue(true);
   mocks.requireAdmin.mockResolvedValue({ userId: operatorId, requestId: readId, permissions: ["users.read"] });
   mocks.rpc.mockResolvedValue({ data: access, error: null });
 });
@@ -83,4 +85,12 @@ it("grants timed Premium independently of credits and relays a conflicting reque
   expect((await post({ ...grant, reason: "Different" })).status).toBe(409);
   mocks.rpc.mockResolvedValueOnce({ data: { manualUntil: null, replayed: true }, error: null });
   expect(await (await post(grant)).json()).toEqual({ manualUntil: null, replayed: true });
+});
+
+it("hides both account allowance operations when commercial policy is disabled", async () => {
+  mocks.commercial.mockResolvedValue(false);
+  mocks.requireAdmin.mockResolvedValue({ userId: operatorId, requestId: readId, permissions: ["users.read", "owner"] });
+  expect((await GET(new Request(url), context)).status).toBe(404);
+  expect((await post(credit)).status).toBe(404);
+  expect(mocks.rpc).not.toHaveBeenCalled();
 });

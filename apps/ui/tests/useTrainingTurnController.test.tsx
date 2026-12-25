@@ -122,6 +122,7 @@ function deferred<T>(): Deferred<T> {
 function renderController(overrides: {
   currentWord?: TrainingWord | null;
   enableOneAhead?: boolean;
+  limitSpeculation?: boolean;
   wordInContext?: boolean;
   currentDisplayAcknowledged?: boolean;
   selectNext?: (request: TrainingTurnSelectionRequest) => Promise<TrainingWord | null>;
@@ -163,6 +164,7 @@ function renderController(overrides: {
       useTrainingTurnController({
       userId: "user-1",
       enableOneAhead: overrides.enableOneAhead,
+      limitSpeculation: overrides.limitSpeculation,
       wordInContext: overrides.wordInContext,
       currentDisplayAcknowledged: overrides.currentDisplayAcknowledged,
       currentWord,
@@ -258,6 +260,45 @@ describe("useTrainingTurnController transition matrix", () => {
     await act(async () => { committed.resolve(); });
     expect(record).toHaveBeenCalledExactlyOnceWith("word-1:word-to-definition");
     expect(controller.result.current.reservedPresentation?.waitingForPreviousGrade).toBe(false);
+  });
+
+  test("a metered grade remains durable without revealing the prepared successor", async () => {
+    const delivered = deferred<void>();
+    const record = vi.fn();
+    outbox.persist.mockImplementation(async (_user, grade) => {
+      outbox.read.mockReturnValue(grade);
+      return "saved";
+    });
+    outbox.deliver.mockImplementation(async (_user, settle) => {
+      await delivered.promise;
+      const grade = outbox.read();
+      outbox.read.mockReturnValue(null);
+      settle({ kind: "accepted", grade });
+    });
+    const controller = renderController({
+      enableOneAhead: true, limitSpeculation: true, currentDisplayAcknowledged: true,
+      trainingSessionId: "run", sessionPlannedTotal: 1, onSessionCardAccepted: record,
+      selectNext: vi.fn().mockResolvedValue(word1),
+    });
+    await act(async () => { await controller.result.current.loadNextWord(); });
+    controller.setCurrentWord.mockClear();
+
+    await act(async () => {
+      expect(await controller.result.current.queueProgressAction({
+        actionId: "review-card", elementId: "review", messageKey: "senseCard.training.good",
+        target: { kind: "sense-card", entryId: word1.id, cardTypeId: "word-to-definition", stateRevision: "state" },
+        reviewResult: "success",
+      }, "transition")).toBe("queued");
+    });
+    expect(outbox.persist).toHaveBeenCalledOnce();
+    expect(prepared.peek).not.toHaveBeenCalled();
+    expect(controller.setCurrentWord).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+
+    await act(async () => delivered.resolve());
+    expect(record).toHaveBeenCalledExactlyOnceWith("word-1:word-to-definition");
+    expect(controller.setCurrentWord).toHaveBeenCalledExactlyOnceWith(null);
+    expect(controller.result.current.usableCandidatesExhausted).toBe(true);
   });
 
   test("persists a Translation grade once and retains the current card while its successor finishes", async () => {

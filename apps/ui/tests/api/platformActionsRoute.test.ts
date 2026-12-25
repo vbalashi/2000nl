@@ -195,16 +195,16 @@ describe("/api/platform/actions", () => {
 
     expect(firstResponse.status).toBe(200);
     expect(retryResponse.status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith("handle_card_review", {
+    const rpcName = action === "review-card" ? "handle_card_review" : "perform_platform_card_action";
+    expect(rpc).toHaveBeenCalledWith(rpcName, expect.objectContaining({
+      ...(action === "review-card" ? {} : { p_action: action, p_client_event_id: null }),
       p_user_id: "user-1",
       p_entry_id: "entry-1",
       p_card_type_id: "word-to-definition",
       p_result: rpcResult,
       p_turn_id: "8b9df84e-7956-4712-a39a-3ea8363be1cf",
-    });
-    expect(
-      rpc.mock.calls.filter(([name]) => name === "handle_card_review"),
-    ).toHaveLength(2);
+    }));
+    expect(rpc.mock.calls.filter(([name]) => name === rpcName)).toHaveLength(2);
     await expect(firstResponse.json()).resolves.toEqual({
       ok: true,
       action,
@@ -241,7 +241,7 @@ describe("/api/platform/actions", () => {
     );
   });
 
-  test("maps mark-unknown to an explicit fail review", async () => {
+  test("preserves mark-unknown as a separate action with its fail review", async () => {
     const { POST } = await import("@/app/api/platform/actions/route");
     mockAuthenticatedUser();
     mockAccessibleEntry();
@@ -256,16 +256,18 @@ describe("/api/platform/actions", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith("handle_card_review", {
+    expect(rpc).toHaveBeenCalledWith("perform_platform_card_action", expect.objectContaining({
+      p_action: "mark-unknown",
+      p_client_event_id: null,
       p_user_id: "user-1",
       p_entry_id: "entry-1",
       p_card_type_id: "definition-to-word",
       p_result: "fail",
       p_turn_id: null,
-    });
+    }));
   });
 
-  test("maps mark-known to an explicit easy review", async () => {
+  test("preserves mark-known as a separate action with its easy review", async () => {
     const { POST } = await import("@/app/api/platform/actions/route");
     mockAuthenticatedUser();
     mockAccessibleEntry();
@@ -281,13 +283,15 @@ describe("/api/platform/actions", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith("handle_card_review", {
+    expect(rpc).toHaveBeenCalledWith("perform_platform_card_action", expect.objectContaining({
+      p_action: "mark-known",
+      p_client_event_id: null,
       p_user_id: "user-1",
       p_entry_id: "entry-1",
       p_card_type_id: "word-to-definition",
       p_result: "easy",
       p_turn_id: "turn-1",
-    });
+    }));
   });
 
   test("starts learning through the explicit start_learning_entry_card RPC", async () => {
@@ -310,6 +314,17 @@ describe("/api/platform/actions", () => {
       p_entry_id: "entry-1",
       p_card_type_id: "word-to-definition",
     });
+  });
+
+  test("returns a daily quota conflict on legacy learning actions", async () => {
+    const { POST } = await import("@/app/api/platform/actions/route");
+    mockAuthenticatedUser();
+    mockAccessibleEntry();
+    rpc.mockResolvedValueOnce({ data: null, error: { message: "daily_exercise_limit_reached" } });
+
+    const response = await POST(request({ action: "start-learning", entryId: "entry-1", cardTypeId: "word-to-definition" }));
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toEqual({ error: "daily_exercise_limit_reached" });
   });
 
   test("records provenance-aware start-learning through the atomic platform action RPC", async () => {

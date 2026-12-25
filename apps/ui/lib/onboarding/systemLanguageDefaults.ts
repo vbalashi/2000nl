@@ -9,3 +9,25 @@ export function systemTranslationLanguage(locale: string | null | undefined): st
   const code = locale?.toLowerCase().replaceAll('_','-').split('-')[0] ?? '';
   return catalogLanguages.some(item => item.code === code || item.codes.includes(code)) ? code : 'en';
 }
+
+function catalogCode(locale: string): string | undefined {
+  const code = locale.toLowerCase().replaceAll('_', '-').split('-')[0];
+  return catalogLanguages.find(item => item.code === code || item.codes.includes(code))?.code;
+}
+
+/** A guest may confirm a device suggestion or choose a language from the list. */
+export function systemSuggestedTranslationLanguage(
+  locales: readonly string[],
+  learningLanguage: string,
+  availableLanguages?: readonly string[],
+): string | null {
+  const source = catalogCode(learningLanguage);
+  for (const locale of locales) {
+    const candidate = catalogCode(locale);
+    if (!candidate) continue;
+    // A native speaker of the learning language should choose explicitly.
+    if (candidate === source) return null;
+    if (!availableLanguages || availableLanguages.includes(candidate)) return candidate;
+  }
+  return null;
+}
