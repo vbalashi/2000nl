@@ -4926,16 +4926,32 @@ test.each(["idiom","sentence"] as const)("%s return validation uses the common o
 });
 
 test("a retired card notification cannot clear a newly bound run",async()=>{
+ fetchAvailableLists.mockResolvedValue([
+  defaultAvailableList,
+  { ...secondaryList, default_scenario_id: "understanding" },
+ ]);
  await writeTrainingSessionResume({sessionId:"retired-a",userId:user.id,languageCode:"nl",listId:"list-1",listType:"curated",scenarioId:"understanding",modes:["word-to-definition"],cardFilter:"both",newReviewRatio:2,focusFilter:{dateWindow:"all"},sessionSize:5});
  fetchTrainingSessionSnapshot.mockResolvedValueOnce({sessionId:"retired-a",runStatus:"active",runGeneration:1,sessionSize:5,plannedNew:1,plannedReview:0,plannedPractice:0,plannedTotal:1,plannedAt:"2026-09-10T12:00:00Z",members:[{ordinal:1,entryId:"word-1",cardTypeId:"word-to-definition",queueSource:"new",consumedAt:null,unavailableAt:null}]} as never);
- render(<TrainingScreen user={user} trainingTodaySetupEnabled/>);await screen.findByTestId("mock-training-sense-card-v2");const old=mockV2Superseded!;
- fireEvent.click(screen.getByRole("button",{name:/Sessie sluiten|Close session|Закрыть сессию/}));
- await screen.findByRole("heading",{name:/^(Training|Тренировка)$/});fireEvent.click(screen.getByRole("button",{name:"Create training"}));
- const start=await screen.findByRole("button",{name:/Calculate training|Training berekenen|Рассчитать тренировку|Start training|Training starten/});
- await waitFor(()=>expect(start).toBeEnabled());await clickTrainingAction(start);
- expect(screen.queryByRole("dialog", {name:/is paused/})).toBeNull();
- const current=await screen.findByTestId("mock-training-sense-card-v2");const id=current.getAttribute("data-training-session-id");expect(id).not.toBe("retired-a");
- act(()=>old());expect(screen.getByTestId("mock-training-sense-card-v2")).toHaveAttribute("data-training-session-id",id);
+ try {
+  render(<TrainingScreen user={user} trainingTodaySetupEnabled />);
+  await screen.findByTestId("mock-training-sense-card-v2");
+  const old = mockV2Superseded!;
+  fireEvent.click(screen.getByRole("button", { name: /Sessie sluiten|Close session|Закрыть сессию/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
+  const source = await openBuilderSection("Source");
+  fireEvent.click(await source.findByRole("button", { name: /secondary list/i }));
+  const start = await screen.findByRole("button", { name: /Calculate training|Training berekenen|Рассчитать тренировку|Start training|Training starten|Начать тренировку/ });
+  await waitFor(() => expect(start).toBeEnabled());
+  await clickTrainingAction(start);
+  expect(screen.queryByRole("dialog", { name: /is paused/ })).toBeNull();
+  const current = await screen.findByTestId("mock-training-sense-card-v2");
+  const id = current.getAttribute("data-training-session-id");
+  expect(id).not.toBe("retired-a");
+  act(() => old());
+  expect(screen.getByTestId("mock-training-sense-card-v2")).toHaveAttribute("data-training-session-id", id);
+ } finally {
+  restoreDefaultListScope();
+ }
 });
 
 test('changing the editor language keeps its visible surface while the catalog loads', async()=>{
