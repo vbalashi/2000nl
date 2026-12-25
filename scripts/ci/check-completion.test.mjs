@@ -65,7 +65,8 @@ test('all profiles dispatch the expected suites, flags and shards', t => {
 case "$*" in
   *article-pair-spacing*)
     test -n "$ARTICLE_PAIR_SPACING_PATH" &&
-      test "$ARTICLE_PAIR_SPACING_PATH" = "$PLAYWRIGHT_ARTICLE_PAIR_SPACING_FILE" || exit 1 ;;
+      test "$ARTICLE_PAIR_SPACING_PATH" = "$PLAYWRIGHT_ARTICLE_PAIR_SPACING_FILE" &&
+      test "$PLAYWRIGHT_OPTIMIZED" = true || exit 1 ;;
 esac
 echo "$*" >> calls
 `, {mode: 0o755});

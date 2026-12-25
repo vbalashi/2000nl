@@ -25,7 +25,8 @@ spacing() (
   trap 'rm -rf -- "$spacing_dir"' EXIT
   export ARTICLE_PAIR_SPACING_PATH="$spacing_dir/spacing.json"
   export PLAYWRIGHT_ARTICLE_PAIR_SPACING_FILE="$ARTICLE_PAIR_SPACING_PATH"
-  npx playwright test playwright/tests/article-pair-spacing.spec.ts --workers=1
+  # Fast Refresh can change a document that the publication test holds open.
+  PLAYWRIGHT_OPTIMIZED=true npx playwright test playwright/tests/article-pair-spacing.spec.ts --workers=1
 )
 
 case "$CHECK_PROFILE/$GITHUB_JOB" in
