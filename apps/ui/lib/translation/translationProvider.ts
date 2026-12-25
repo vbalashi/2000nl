@@ -167,6 +167,12 @@ export function loadTranslationConfigFromEnv(options: { purpose?: "dictionary" }
 
   if (options.purpose === "dictionary" && provider === "openai") {
     const profile = dictionaryTranslationProfile();
+    if (profile.backend === "openai") {
+      // Only the translator's fixed direct endpoint may receive this credential.
+      const key = process.env.DICTIONARY_OPENAI_API_KEY?.trim();
+      if (!key || !profile.model) return { provider, apiKeys: {} };
+      return { provider, apiKeys: { openai: key }, models: { openai: profile.model } };
+    }
     if (profile.id !== "legacy") {
       const prefix = profile.envPrefix;
       const legacyAzureProfile = profile.id === "gpt41";

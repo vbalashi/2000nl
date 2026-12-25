@@ -23,3 +23,23 @@ the worker variable to 2. Existing claims finish under their existing leases.
 ALTER FUNCTION public.claim_dictionary_translation_job_v1()
   RESET dilum.dictionary_translation_concurrency;
 ```
+
+## Choose the dictionary backend
+
+Keep `TRANSLATION_PROVIDER=openai` and `DICTIONARY_TRANSLATION_PROFILE=luna6`.
+Set the same server environment on the UI and worker. Drain pending work before
+changing the backend, then recreate both services with the same image so they
+read the new environment. Jobs with a different provider revision are stale.
+
+* `DICTIONARY_TRANSLATION_BACKEND=azure` (default) keeps the existing profile
+  endpoint, credentials, deployment model and cache fingerprint.
+* `DICTIONARY_TRANSLATION_BACKEND=openai` requires a dedicated
+  `DICTIONARY_OPENAI_API_KEY` and `DICTIONARY_OPENAI_MODEL`. Choose a direct
+  Chat Completions model compatible with the profile's reasoning and response
+  settings. The direct path uses api.openai.com and no fallback. It ignores
+  Azure and generic OpenAI URLs, keys and models. The legacy profile does not
+  support this mode.
+
+The model and backend affect dictionary job and cache identity. Changing a key
+alone does not. Previously stored translations may need regeneration after a
+switch. Generic phrase translation keeps its own configuration.
