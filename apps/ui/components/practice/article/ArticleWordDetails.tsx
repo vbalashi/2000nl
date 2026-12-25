@@ -53,7 +53,7 @@ export function WordFormsSummary({interfaceLanguage,headword,open,onToggle,id,ha
  Pick<FormsProps,"interfaceLanguage"|"headword"|"open"|"onToggle"|"id"> & {hasDetails:boolean;line:ReactNode}){
  const copy=getUiMessages(interfaceLanguage).wordDetails;
  return <div className={s.forms} aria-label={formatUiMessage(copy.formsOf,{word:headword})}>
-  {hasDetails?<button className={s.formToggle} aria-label={formatUiMessage(open?copy.hideForms:copy.showForms,{word:headword})} aria-expanded={open} aria-controls={id} onClick={onToggle}>{line}<ChevronDown size={16} className={open?s.rotated:undefined}/></button>:line}
+  {hasDetails?<button type="button" className={s.formToggle} aria-label={formatUiMessage(open?copy.hideForms:copy.showForms,{word:headword})} aria-expanded={open} aria-controls={id} onClick={onToggle}>{line}<ChevronDown aria-hidden="true" size={16} className={open?s.rotated:undefined}/></button>:line}
  </div>;
 }
 

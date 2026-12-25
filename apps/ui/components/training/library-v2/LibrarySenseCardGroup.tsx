@@ -178,7 +178,11 @@ export function LibrarySenseCardGroup({
   function sharedSection(part: "summary" | "body") {
     if (!shared && !commonForms) return null;
     const props = {headword, interfaceLanguage, contentLanguage, part, open: formsOpen,
-      onToggle: () => setFormsOpen(v => !v), id: formsId};
+      onToggle: () => {
+        // The summary stays pinned while the table lives above the scrolled meanings.
+        if (!formsOpen && scrollRef.current) scrollRef.current.scrollTop = 0;
+        setFormsOpen(v => !v);
+      }, id: formsId};
     return <div data-shared-forms={part}><ProductionArticleReading>
       {shared ? <LibraryWordForms scope={shared} {...props}
         translationLanguage={translationsVisible ? translationLanguage : undefined}

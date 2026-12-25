@@ -428,3 +428,40 @@ for (const mobile of [false, true]) for (const multiple of [false, true]) {
     await openTrainingExample(page);
   });
 }
+
+for (const mobile of [false, true]) {
+  test(`Pinned verb forms reveal the table after scrolling on ${mobile ? "phone" : "desktop"}`, async ({ page }) => {
+    await openHome(page, "balanced", "normal", mobile);
+    await page.setViewportSize(mobile ? {width: 390, height: 650} : {width: 1280, height: 550});
+    const group = structuredClone(libraryGroup);
+    const entry = group.entries.find(item => item.kind === "sense-card")!;
+    entry.wordDetails = {
+      entryId: entry.entryId, lexicalRelations: [], labels: [], grammarNotes: [], usageNotes: [],
+      pronunciationNotes: [], forms: [], references: [],
+      lexical: {
+        referenceOnly: false, relations: [],
+        variants: [{
+          condition: "active", label: "Active", excludedExercises: [],
+          forms: {
+            past_singular: ["liep"], past_participle: ["gelopen"], past_plural: ["liepen"],
+            present_ik: ["loop"], present_jij: ["loopt"], present_hij: ["loopt"], present_wij: ["lopen"],
+          },
+        }],
+      },
+    };
+    const card = await openLibraryCard(page, group, "en");
+    const region = card.getByTestId("library-sense-card-scroll-region");
+    const toggle = card.locator('[data-shared-forms="summary"] button');
+    const firstForm = region.locator('[data-lexical-form="present_ik"]');
+    for (const target of [toggle.locator("svg"), toggle.getByText("liep", {exact: true})]) {
+      await region.evaluate(node => { node.scrollTop = node.scrollHeight; });
+      expect(await region.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+      await target.click();
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      await expect(firstForm).toBeInViewport();
+      await target.click();
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await expect(firstForm).not.toBeInViewport();
+    }
+  });
+}
