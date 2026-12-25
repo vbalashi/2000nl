@@ -850,7 +850,7 @@
     {
       "migrationId": 464,
       "file": "db/migrations/464_daily_exercise_allowance.sql",
-      "sha256": "8d7cfbb0c81b0fe6d109f3b8fc48b4abd906a162cf6ab8fd775d0b855ace111c"
+      "sha256": "632e6d94a0cb224197ea0cc9a547732955f7bcdf0db23e59c8be4bea7cc28cc2"
     },
     {
       "migrationId": 465,

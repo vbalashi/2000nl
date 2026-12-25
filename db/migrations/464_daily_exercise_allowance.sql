@@ -242,7 +242,7 @@ CREATE FUNCTION public.word_games_progress_v1()
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE snapshot jsonb := private.word_games_progress_v1();
 BEGIN
-  RETURN snapshot || jsonb_strip_nulls(jsonb_build_object('allowance',private.game_budget(auth.uid())));
+  RETURN snapshot || jsonb_strip_nulls(jsonb_build_object('allowance',private.game_budget((SELECT auth.uid()))));
 END;
 $$;
 
@@ -252,7 +252,7 @@ CREATE FUNCTION public.word_games_answer_v1(
 DECLARE snapshot jsonb;
 BEGIN
   snapshot := private.word_games_answer_v1(p_attempt_id,p_question_id,p_skill_key,p_result);
-  RETURN snapshot || jsonb_strip_nulls(jsonb_build_object('allowance',private.game_budget(auth.uid())));
+  RETURN snapshot || jsonb_strip_nulls(jsonb_build_object('allowance',private.game_budget((SELECT auth.uid()))));
 END;
 $$;
 REVOKE ALL ON FUNCTION public.word_games_progress_v1(), public.word_games_answer_v1(uuid,text,text,text)
