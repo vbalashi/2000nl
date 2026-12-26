@@ -86,5 +86,15 @@ test("an empty personal catalog still shows the Dutch editorial starter on mobil
   });
   await details.getByRole("button", { name: "View in Words" }).click();
   await wordsRequest;
-  await expect(page.getByRole("button", { name: "Words", exact: true })).toHaveAttribute("aria-current", "page");
+  const words = page.getByRole("button", { name: "Words", exact: true });
+  const remaining = details.getByRole("button", { name: "Remaining 2" });
+  await expect(words).toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  await expect(remaining).toHaveAttribute("aria-pressed", "true");
+  await page.goBack();
+  await expect(title).toBeVisible();
+  await page.goForward();
+  await expect(remaining).toHaveAttribute("aria-pressed", "true");
+  await page.goForward();
+  await expect(words).toHaveAttribute("aria-current", "page");
 });

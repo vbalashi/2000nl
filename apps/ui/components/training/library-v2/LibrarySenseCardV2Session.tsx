@@ -104,6 +104,25 @@ function keepSearchMatchEvidence(
   });
 }
 
+// Browse responses omit scenes, even when they supply fresh translations.
+// Carry only the scene for an unchanged, still-readable meaning until the
+// exact lookup replaces the entire group (including any removed scene).
+function withCurrentScenes(seed: PlatformHeadwordGroupV2, current: PlatformHeadwordGroupV2) {
+  if (seed.headwordGroupId !== current.headwordGroupId ||
+      seed.dictionary.dictionaryId !== current.dictionary.dictionaryId) return seed;
+  const scenes = new Map(current.entries.flatMap(entry =>
+    entry.kind === "sense-card" && !entry.referenceOnly && entry.illustration
+      ? [[entry.entryId, entry] as const] : [],
+  ));
+  if (!scenes.size) return seed;
+  return { ...seed, entries: seed.entries.map(entry => {
+    if (entry.kind !== "sense-card" || entry.referenceOnly || entry.illustration) return entry;
+    const source = scenes.get(entry.entryId);
+    return source && source.contentRevision === entry.contentRevision && source.sourceVersion === entry.sourceVersion
+      ? { ...entry, illustration: source.illustration } : entry;
+  }) };
+}
+
 export function LibrarySenseCardV2Session(props: Props) {
   return <SenseCardV2Session {...props} cardTypeId="word-to-definition" context="library" />;
 }
@@ -223,6 +242,7 @@ function SenseCardV2Session({
   const articleScope = JSON.stringify([
     entryId,
     currentCollection?.id ?? null,
+    currentCollection?.type ?? null,
     userId ?? null,
     cardTypeId,
     contentLanguageCode,
@@ -234,6 +254,7 @@ function SenseCardV2Session({
     activeReferenceTarget?.targetEntryId ?? null,
   ]);
   const detailIdentity = JSON.stringify([articleScope, translationLanguage]);
+  const previousLibraryScope = React.useRef<string | null>(null);
   const exactUntranslatedArticle = React.useRef<{
     scope: string;
     seedKey: string | null;
@@ -394,7 +415,13 @@ function SenseCardV2Session({
     const retainArticle = translationLanguage && previous?.scope === articleScope &&
       previous.seedKey === libraryInitialGroupKey;
     const displaySeed = activeReferenceTarget ? null : trainingInitialGroup ?? latestInitialGroup.current;
-    setGroup(current => retainArticle && current === previous.group ? current : displaySeed);
+    const sameLibraryScope = previousLibraryScope.current === articleScope;
+    previousLibraryScope.current = context === "library" ? articleScope : null;
+    setGroup(current => {
+      if (retainArticle && current === previous.group) return current;
+      return translationLanguage && sameLibraryScope && current && displaySeed
+        ? withCurrentScenes(displaySeed, current) : displaySeed;
+    });
     setError(null);
     setLookupError(null);
     // initialGroup is a display seed, not evidence of the current server policy.
@@ -425,7 +452,7 @@ function SenseCardV2Session({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [activeReferenceTarget, articleScope, libraryInitialGroupKey, trainingInitialGroup, translationLanguage, load, lookupRetry]);
+  }, [activeReferenceTarget, articleScope, context, libraryInitialGroupKey, trainingInitialGroup, translationLanguage, load, lookupRetry]);
 
   const model = React.useMemo(() => {
     const matchesSelectedEntry = group?.entries.some((candidate) =>

@@ -65,12 +65,24 @@ export function LearningLanguageWelcome({ language, options, availableLearning =
   const canGoBack = !translationOnly && step > 0 || Boolean(onCancel);
   useBackLayer(canGoBack, goBack);
 
+  // A refresh may reorder the offer or remove the language the learner accepted.
+  // Show any replacement on the learning step before allowing it to be saved.
+  if (!translationOnly && step > 1 && !saving && !hasSelectedLearning) {
+    setPicker(undefined);
+    setStep(1);
+  }
+
   const submit = async (startTour: boolean) => {
     if (submitting.current || !selectedLearning || !translation) return;
     submitting.current = true; setPendingTour(startTour); setFailed(false);
     try { await onConfirm([selectedLearning], offered ? [] : [selectedLearning], { translation, startTour }); }
     catch { setFailed(true); }
     finally { submitting.current = false; setPendingTour(null); }
+  };
+  const advance = () => {
+    if (translationOnly) return void submit(false);
+    if (step === 1) setLearning(selectedLearning);
+    setStep(step + 1);
   };
   return <DialogSurface backLayer={false} closedby={canGoBack ? "closerequest" : "none"} onCancel={goBack}
     className={`${theme.theme} ${styles.dialog}`} data-colour-mode="app" lang={language} dir={interfaceDirection(language)}
@@ -114,7 +126,7 @@ export function LearningLanguageWelcome({ language, options, availableLearning =
       {(failed || interfaceFailed) && <p role="alert">{copy.error}</p>}
       {step < 3 ? <footer className={styles.wizardNavigation}>
 
-        <ActionButton className={styles.wizardNext} variant="primary" disabled={saving || languageSaving || interfacePending || interfaceFailed || Boolean(retryLanguageSave) || (step === 1 && !selectedLearning) || (step === 2 && (!translation || (translationOnly && !selectedLearning)))} onClick={() => translationOnly ? void submit(false) : setStep(step + 1)}>{translationOnly ? copy.confirm : buttons.next}</ActionButton>
+        <ActionButton className={styles.wizardNext} variant="primary" disabled={saving || languageSaving || interfacePending || interfaceFailed || Boolean(retryLanguageSave) || (step === 1 && !selectedLearning) || (step === 2 && (!translation || (translationOnly && !selectedLearning)))} onClick={advance}>{translationOnly ? copy.confirm : buttons.next}</ActionButton>
       </footer> : <footer className={styles.wizardOffer}>
         <div className={styles.wizardOfferChoices}>
           <ActionButton className={styles.outlinedChoice} disabled={saving} onClick={() => void submit(false)}><PendingLabel pending={pendingTour === false}>{copy.offerNo}</PendingLabel></ActionButton>

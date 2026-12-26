@@ -353,6 +353,65 @@ describe("LibrarySenseCardV2Session", () => {
     },
   );
 
+  test.each(["translated", "new-revision", "reference-only", "other-dictionary", "revoked"] as const)(
+    "an enriched list row revalidates the open illustration (%s)",
+    async (result) => {
+      const row = singleSenseGroup("aandacht", "aandacht", "de aandacht", "zorg waarmee je ergens op let");
+      const original = row.entries[0];
+      if (original.kind !== "sense-card") throw new Error("Missing row fixture");
+      original.translation = null;
+      const article = structuredClone(row);
+      const entry = article.entries[0];
+      if (entry.kind !== "sense-card") throw new Error("Missing article fixture");
+      const src = "/card-scenes/local-aandacht-fixture.webp";
+      entry.illustration = { src, provider: "owned", status: "context" };
+      const refreshedRow = structuredClone(row);
+      const enriched = refreshedRow.entries[0];
+      if (enriched.kind !== "sense-card") throw new Error("Missing refreshed fixture");
+      const [node] = enriched.contentNodes;
+      node.translations = [{
+        translationId: "definition-en", targetLanguageCode: "en", status: "ready", text: "browse translation",
+        translationPolicyVersion: "fixture", sourceTextFingerprint: node.sourceTextFingerprint,
+      }];
+      if (result === "new-revision") enriched.contentRevision = "updated";
+      if (result === "reference-only") enriched.referenceOnly = true;
+      if (result === "other-dictionary") refreshedRow.dictionary.dictionaryId = "other-dictionary";
+
+      const inFlight = deferred<PlatformHeadwordGroupV2>();
+      const revalidated = deferred<PlatformHeadwordGroupV2 | null>();
+      fetchGroup.mockReset().mockResolvedValueOnce(article)
+        .mockReturnValueOnce(inFlight.promise).mockReturnValueOnce(revalidated.promise);
+      fetchMemberships.mockResolvedValue(new Map());
+      const view = (initialGroup: PlatformHeadwordGroupV2, language: string | null) => (
+        <LibraryWordDetail entryId="aandacht" initialGroup={initialGroup} headword="de aandacht"
+          contentLanguageCode="nl" translationTargetLanguageCode={language}
+          interfaceLanguage="en" userId="collection-reader" />
+      );
+      const rendered = render(view(row, null));
+      const image = () => rendered.container.querySelector(`img[src="${src}"]`);
+      await waitFor(() => expect(image()).toBeInTheDocument());
+      const originalImage = image();
+      rendered.rerender(view(row, "en"));
+      rendered.rerender(view(refreshedRow, "en"));
+      expect(fetchGroup).toHaveBeenCalledTimes(3);
+      expect(image()).toBe(result === "translated" || result === "revoked" ? originalImage : null);
+      const exact = structuredClone(article);
+      const translated = exact.entries[0];
+      if (translated.kind !== "sense-card") throw new Error("Missing translated fixture");
+      translated.contentNodes[0].translations = [{ ...node.translations[0], text: "current translation" }];
+      await act(async () => revalidated.resolve(result === "translated" ? exact : null));
+      await act(async () => inFlight.resolve(article));
+      if (result === "translated") {
+        expect(image()).toBe(originalImage);
+        expect(screen.getByText("current translation")).toBeInTheDocument();
+      } else {
+        expect(image()).toBeNull();
+        expect(screen.getByTestId("library-sense-card-unavailable")).toBeInTheDocument();
+      }
+      expect(screen.queryByText("browse translation")).toBeNull();
+    },
+  );
+
   test.each(["changed", "missing"] as const)(
     "a %s collection row revalidates the open article without an event",
     async (change) => {
