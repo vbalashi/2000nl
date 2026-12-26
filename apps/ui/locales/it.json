@@ -417,7 +417,12 @@
       "daysAgo": "Giorni fa",
       "allDueToday": "Tutte le schede disponibili",
       "allDueHelp": "Scegli Tutte per includere le schede disponibili secondo il rapporto tra schede nuove e ripassi. La sessione termina dopo un giro.",
-      "mixHelp": "Rapporto indicativo, soggetto alla disponibilità delle schede."
+      "mixHelp": "Rapporto indicativo, soggetto alla disponibilità delle schede.",
+      "loadChannels": "Carica i nomi dei canali",
+      "channelPrivacy": "Gli ID dei video in elenco verranno inviati a YouTube.",
+      "findVideo": "Cerca un canale o un video",
+      "titlesUnavailable": "Alcuni titoli non sono disponibili. Puoi comunque scegliere i video tramite ID.",
+      "noVideos": "Nessun video trovato"
     },
     "accountTrainingSetups": {
       "loading": "Caricamento degli allenamenti salvati…",
@@ -1383,6 +1388,14 @@
       "unchanged": "Nessuna modifica",
       "expired": "Questa azione è scaduta.",
       "limit": "Seleziona fino a 2.500 voci di dizionario e 5.000 significati."
+    },
+    "dictionaryGames": {
+      "pastSingular": "Passato semplice · singolare",
+      "pastPlural": "Passato semplice · plurale",
+      "synonym": "Usa le due definizioni e le lettere per trovare una parola di significato simile a {word}",
+      "inside": "Solo sinonimi di questa selezione",
+      "unavailable": "Gli esercizi del dizionario non sono disponibili. Seleziona meno parole o usa le domande preparate.",
+      "tryAgain": "Il dizionario indica un’altra parola. Riprova o mostra la risposta."
     }
   },
   "wordDetails": {

@@ -2,7 +2,7 @@
 import { useBackLayer } from "@/components/navigation/useBackLayer";
 
 import React, { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { CircleCheck, ChevronDown, File, Image as ImageIcon, Info, Paperclip, X } from "lucide-react";
+import { CircleCheck, ChevronDown, File as FileIcon, Image as ImageIcon, Info, Paperclip, X } from "lucide-react";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { ActionMenu } from "@/components/practice/ui/ActionMenu";
 import { IconAction } from "@/components/practice/ui/IconAction";
@@ -40,10 +40,30 @@ function deviceData(language: string, section?: string) {
   };
 }
 
+type SupportAttachment = { name: string; file: File | null };
+
+async function copyAttachment(file: File): Promise<SupportAttachment> {
+  try {
+    const bytes = await new Promise<FileReader["result"]>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reader.onabort = () => reject(reader.error);
+      reader.readAsArrayBuffer(file);
+    });
+    // Android picker files can become unreadable before the request is sent.
+    if (bytes && typeof bytes !== "string" && bytes.byteLength === file.size) {
+      return { name: file.name, file: new File([bytes], file.name, { type: file.type }) };
+    }
+  } catch {
+    // Keep an unreadable selection visible so the learner can remove it and try again.
+  }
+  return { name: file.name, file: null };
+}
+
 type SupportSubmission = {
   id: string;
   description: string;
-  attachments: File[];
+  attachments: SupportAttachment[];
   includeDiagnostics: boolean;
   body: FormData;
 };
@@ -79,12 +99,17 @@ export function SupportFeedback({ language, userId, email, origin, visible, draf
   const filesInput = useRef<HTMLInputElement>(null);
   const photosInput = useRef<HTMLInputElement>(null);
   const [description, setDescription] = useState("");
-  const [attachments, setAttachments] = useState<File[]>([]);
+  const [attachments, setAttachments] = useState<SupportAttachment[]>([]);
   const [includeDiagnostics, setIncludeDiagnostics] = useState(true);
   const [receipt, setReceipt] = useState("");
   const [error, setError] = useState<"failed" | "fileFailed" | "limits" | "historyFailed" | null>(null);
   const [failedFile, setFailedFile] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [reading, setReading] = useState(false);
+  const readingRef = useRef(false);
+  const busy = sending || reading;
+  const unreadable = attachments.some(attachment => attachment.file === null);
+  const displayedError = error ?? (unreadable ? "fileFailed" : null);
   const controllerRef = useRef<AbortController | null>(null);
   const [pending, setPending] = useState<SupportSubmission | null>(null);
   const [previousReceipt, setPreviousReceipt] = useState<"received" | "unconfirmed" | null>(null);
@@ -122,23 +147,31 @@ export function SupportFeedback({ language, userId, email, origin, visible, draf
   }, [cancelDictation, composing, visible]);
   useEffect(() => () => controllerRef.current?.abort(), []);
 
-  function addFiles(files: File[]) {
-    if (!files.length || controllerRef.current) return;
+  async function addFiles(files: File[]) {
+    if (!files.length || controllerRef.current || readingRef.current) return;
     if (files.length + attachments.length > 3 || files.some(file => !accept.includes(file.type) || !file.size || file.size > 10 * 1024 * 1024)) {
       setError("limits");
       return;
     }
-    setAttachments([...attachments, ...files]);
+    readingRef.current = true;
+    setReading(true);
     setError(null);
     setFailedFile(null);
+    try {
+      const copies = await Promise.all(files.map(copyAttachment));
+      setAttachments(current => [...current, ...copies]);
+    } finally {
+      readingRef.current = false;
+      setReading(false);
+    }
   }
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!description.trim() || controllerRef.current || mic.status !== "idle") return;
+    if (!description.trim() || controllerRef.current || readingRef.current || unreadable || mic.status !== "idle") return;
     const controller = new AbortController();
     controllerRef.current = controller;
-    setBusy(true);
+    setSending(true);
     setError(null);
     setFailedFile(null);
     try {
@@ -160,7 +193,9 @@ export function SupportFeedback({ language, userId, email, origin, visible, draf
         body.set("id", id);
         body.set("description", description);
         if (includeDiagnostics) body.set("diagnostics", JSON.stringify(deviceData(language, origin)));
-        for (const file of attachments) body.append("file", file);
+        for (const { file } of attachments) {
+          if (file) body.append("file", file);
+        }
         attempt = { id, description, includeDiagnostics, attachments, body };
       }
       setReceipt("");
@@ -188,7 +223,7 @@ export function SupportFeedback({ language, userId, email, origin, visible, draf
       if (!controller.signal.aborted) setError(checkPrevious ? "historyFailed" : "failed");
     } finally {
       controllerRef.current = null;
-      if (!controller.signal.aborted) setBusy(false);
+      if (!controller.signal.aborted) setSending(false);
     }
   }
 
@@ -213,7 +248,7 @@ export function SupportFeedback({ language, userId, email, origin, visible, draf
         const files = Array.from(event.clipboardData.files);
         if (files.length) {
           event.preventDefault();
-          addFiles(files);
+          void addFiles(files);
         }
       }}>
         {draft?.userId === userId && <>
@@ -252,17 +287,17 @@ export function SupportFeedback({ language, userId, email, origin, visible, draf
             </IconAction>
           }
           send={edited ? undefined : {
-            label: busy ? copy.sending : copy.send,
+            label: sending ? copy.sending : copy.send,
             title: copy.send,
-            disabled: busy || !description.trim(),
+            disabled: busy || unreadable || !description.trim(),
           }}
         >
           {!!attachments.length && <ul className={styles.attachments}>
-            {attachments.map((file, index) => (
-              <li key={index} data-failed={index === failedFile}>
-                <AttachmentPreview file={file} />
-                <span title={file.name}>{file.name}</span>
-                <IconAction disabled={busy} label={`${copy.remove} — ${file.name}`} onClick={() => {
+            {attachments.map(({ file, name }, index) => (
+              <li key={index} data-failed={!file || index === failedFile}>
+                {file && <AttachmentPreview file={file} />}
+                <span title={name}>{name}</span>
+                <IconAction disabled={busy} label={`${copy.remove} — ${name}`} onClick={() => {
                   setAttachments(files => files.filter((_, position) => position !== index));
                   setFailedFile(null);
                   setError(null);
@@ -274,7 +309,7 @@ export function SupportFeedback({ language, userId, email, origin, visible, draf
         {[filesInput, photosInput].map((input, index) => (
           <input key={index} ref={input} hidden type="file" multiple accept={index === 0 ? accept.join(",") : "image/*"} disabled={busy}
             onChange={event => {
-              addFiles(Array.from(event.currentTarget.files ?? []));
+              void addFiles(Array.from(event.currentTarget.files ?? []));
               event.currentTarget.value = "";
             }} />
         ))}
@@ -284,7 +319,7 @@ export function SupportFeedback({ language, userId, email, origin, visible, draf
             pickerAnchor.focus({ preventScroll: true });
           }}
           items={[
-            { id: "files", label: copy.fromFiles, icon: <File size={17} />, onSelect: () => { filesInput.current?.click(); setPickerAnchor(null); } },
+            { id: "files", label: copy.fromFiles, icon: <FileIcon size={17} />, onSelect: () => { filesInput.current?.click(); setPickerAnchor(null); } },
             { id: "photos", label: copy.fromPhotos, icon: <ImageIcon size={17} />, onSelect: () => { photosInput.current?.click(); setPickerAnchor(null); } },
           ]} />}
         {dictationExhausted && <small role="status">{speech.unavailable}</small>}
@@ -303,12 +338,12 @@ export function SupportFeedback({ language, userId, email, origin, visible, draf
             <p role="status">{previousReceipt === "received" ? copy.previousReceived : previousReceipt === "unconfirmed"
               ? copy.previousUnconfirmed : copy.checkEdited}</p>
             <code>{pending.id}</code>
-            <div><ActionButton type="submit" disabled={busy || !description.trim() || mic.status !== "idle"}>
+            <div><ActionButton type="submit" disabled={busy || unreadable || !description.trim() || mic.status !== "idle"}>
               {previousReceipt ? copy.sendSeparate : copy.checkReceipt}
             </ActionButton></div>
           </div>
         </div>}
-        {error && <p role="alert">{copy[error]}</p>}
+        {displayedError && <p role="alert">{copy[displayedError]}</p>}
         {receipt && <div className={styles.receipt} role="status">
           <CircleCheck size={20} aria-hidden="true" />
           <div>

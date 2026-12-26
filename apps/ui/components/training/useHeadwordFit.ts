@@ -39,8 +39,10 @@ export function useHeadwordFit(key: string, enabled = true, centered = false) {
       });
       document.body.appendChild(probe);
       const naturalWidth = probe.getBoundingClientRect().width;
-      probe.remove();
-      if (!naturalWidth || !baseSize) return;
+      if (!naturalWidth || !baseSize) {
+        probe.remove();
+        return;
+      }
       const articleSize = article.current ? parseFloat(getComputedStyle(article.current).fontSize) : 0;
       const articleWidth = article.current?.getBoundingClientRect().width ?? 0;
       const gap = parseFloat(getComputedStyle(container).columnGap) || 0;
@@ -52,10 +54,24 @@ export function useHeadwordFit(key: string, enabled = true, centered = false) {
       container.dataset.articleStacked = String(stacked);
       const available = width - (stacked ? 0 : articleWidth + (articleWidth ? gap : 0));
       const minimum = Math.min(baseSize, Math.max(20, baseSize * 0.6));
-      const size = Math.max(minimum, Math.min(baseSize, baseSize * available / naturalWidth));
+      let size = Math.max(minimum, Math.min(baseSize, baseSize * available / naturalWidth));
       heading.style.fontSize = `${size}px`;
+      // Glyph rounding and letter spacing can make the proportional estimate too wide.
+      // Measure the scaled text, keeping the minimum size and wrap fallback intact.
+      let measuredWidth = naturalWidth;
+      if (size < baseSize) {
+        for (let pass = 0; pass < 4; pass++) {
+          probe.style.fontSize = heading.style.fontSize;
+          probe.style.letterSpacing = style.letterSpacing;
+          measuredWidth = probe.getBoundingClientRect().width;
+          if (measuredWidth <= available + 0.5 || size <= minimum || pass === 3) break;
+          size = Math.max(minimum, Math.min(size - 0.25, size * available / measuredWidth));
+          heading.style.fontSize = `${size}px`;
+        }
+      }
+      probe.remove();
       if (article.current) article.current.style.fontSize = `${articleSize * size / baseSize}px`;
-      heading.style.whiteSpace = naturalWidth * size / baseSize <= available + 0.5 ? "nowrap" : "normal";
+      heading.style.whiteSpace = measuredWidth <= available + 0.5 ? "nowrap" : "normal";
       heading.dataset.headwordFit = heading.style.whiteSpace === "nowrap" ? "single-line" : "wrap";
     };
     measure();

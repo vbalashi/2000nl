@@ -1,3 +1,4 @@
+import { runDictionaryTranslationDispatcher } from "../lib/translation/dictionaryTranslationDispatcher";
 import { dictionaryTranslationWorkerFetch } from "../lib/translation/dictionaryTranslationWorkerTransport";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -8,25 +9,10 @@ import { executeDictionaryTranslationJob } from "../lib/translation/dictionaryTr
 import { createTranslator, loadTranslationConfigFromEnv } from "../lib/translation/translationProvider";
 import { checkDictionaryTranslationWorkerHealth, recordDictionaryTranslationWorkerHealth } from "../lib/translation/dictionaryTranslationWorkerHealth";
 
-let stopping = false;
-const pendingSleeps = new Set<() => void>();
+const shutdown = new AbortController();
 for (const signal of ["SIGTERM", "SIGINT"] as const)
-  process.on(signal, () => {
-    stopping = true;
-    for (const wake of pendingSleeps) wake();
-  });
-function pause(ms: number) {
-  return new Promise<void>((resolve) => {
-    const wake = () => {
-      clearTimeout(timer);
-      pendingSleeps.delete(wake);
-      resolve();
-    };
-    const timer = setTimeout(wake, ms);
-    pendingSleeps.add(wake);
-    if (stopping) wake();
-  });
-}
+  process.on(signal, () => shutdown.abort());
+
 async function main() {
   if (process.argv.includes("--healthcheck")) {
     const health = await checkDictionaryTranslationWorkerHealth();
@@ -63,40 +49,26 @@ async function main() {
       concurrency,
     }),
   );
-  const runSlot = async () => {
-    while (!stopping) {
-      try {
-        const { data, error } = await client.rpc(
-          "claim_dictionary_translation_job_v1",
-        );
-        if (error) throw error;
-        await recordDictionaryTranslationWorkerHealth();
-        const job = (Array.isArray(data) ? data[0] : data) as
-          | DictionaryTranslationJob
-          | undefined;
-        if (!job) {
-          await pause(1_000);
-          continue;
-        }
-        await executeClaimedDictionaryTranslationJob({
-          client,
-          job,
-          execute: (claimed) => executeDictionaryTranslationJob(client, claimed),
-          metric: (event) => console.log(JSON.stringify(event)),
-          onLeaseRenewed: recordDictionaryTranslationWorkerHealth,
-        });
-      } catch {
-        // No raw DB/provider error, credentials or source text enter process logs.
-        console.error(
-          JSON.stringify({ event: "translation_worker_iteration_failed" }),
-        );
-        await pause(5_000);
-      }
-    }
-  };
-  // One speculative generation cannot block claiming the foreground job.
-  // The DB remains the global authority across processes and deployments.
-  await Promise.all(Array.from({ length: concurrency }, runSlot));
+  await runDictionaryTranslationDispatcher({
+    concurrency,
+    signal: shutdown.signal,
+    claim: async () => {
+      const { data, error } = await client.rpc("claim_dictionary_translation_job_v1");
+      if (error) throw error;
+      return (Array.isArray(data) ? data[0] : data) as DictionaryTranslationJob | undefined;
+    },
+    recordHealth: recordDictionaryTranslationWorkerHealth,
+    execute: (job) =>
+      executeClaimedDictionaryTranslationJob({
+        client,
+        job,
+        execute: (claimed) => executeDictionaryTranslationJob(client, claimed),
+        metric: (event) => console.log(JSON.stringify(event)),
+        onLeaseRenewed: recordDictionaryTranslationWorkerHealth,
+      }),
+    // No raw DB/provider error, credentials or source text enter process logs.
+    onError: () => console.error(JSON.stringify({ event: "translation_worker_iteration_failed" })),
+  });
   console.log(JSON.stringify({ event: "translation_worker_stopped" }));
 }
 main().catch(() => {

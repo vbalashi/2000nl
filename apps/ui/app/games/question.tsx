@@ -1,9 +1,11 @@
 import React from "react";
+import { getUiMessages } from "@/lib/uiMessages";
 import s from "./session.module.css";
-import { normalizeAnswer, type Item, type questionText } from "./model";
+import { accepts, type Item, type questionText } from "./model";
 
-export function instruction(q: Item, tasks: Record<string, string>) {
-  const task = Object.hasOwn(tasks, q.skill) ? tasks[q.skill] : q.task;
+export function instruction(q: Item, tasks: Record<string, string>, language: import("@/lib/i18n/registry").InterfaceLanguage = "en") {
+  const task = q.dictionary && q.skill === "synonym" ? getUiMessages(language).dictionaryGames.synonym
+    : Object.hasOwn(tasks, q.skill) ? tasks[q.skill] : q.task;
   // Only the localized instruction specifies which words to emphasize, never the answer.
   return task.split(/(\{word\}|\{nl:[^{}]+\})/u).map((part, index) =>
     index % 2 === 0 ? part : (
@@ -23,6 +25,6 @@ export function sourcePhrase(skill: string, { cue, before, after }: ReturnType<t
 
 export function solution(q: Item, value: string, before: string, after: string) {
   const match =
-    q.answers.find((candidate) => normalizeAnswer(candidate) === normalizeAnswer(value)) ?? q.answers[0];
+    q.answers.find((candidate) => accepts({...q, answers: [candidate]}, value)) ?? q.answers[0];
   return !before && after ? match[0].toUpperCase() + match.slice(1) : match;
 }

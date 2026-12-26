@@ -528,7 +528,7 @@
   "ui.languagePicker.loading": {"source":"Loading languages…","translationHash":"a3db6f1fc02218b968599d01109381a130ab993f98a9e0bdd44661b0c496a0e8"},
   "ui.languagePicker.close": {"source":"Close language selection","translationHash":"65cdb64ac5d069e9f44f2823a7f14d4ed982bbc9df24144e6a48e02c4d2f4ea2"},
   "ui.languagePicker.search": {"source":"Search languages","translationHash":"f293fdd2a402e6ca1d2b2754733519282f63250c80638e01c9bfbbc80adee027"},
-  "ui.languagePicker.placeholder": {"source":"Search by language name or code…","translationHash":"3f9687d4db8f664aeb6d0fa2587d40ac17066dff27421ead0e862d130d9138e6"},
+  "ui.languagePicker.placeholder": {"source":"Search by language name or code…","translationHash":"d34cc4d660497bd8a3fdf7032aeee4d162573a8ca1aeeaac9387538159ddd0e6"},
   "ui.languagePicker.empty": {"source":"No matching languages.","translationHash":"0ad02eb8b9c9e8dab4c3494c0a690a157af2d55ef5f7622c042c3c886295b602"},
   "ui.languagePicker.more": {"source":"Show more","translationHash":"c6826c78379433a1f1e1d839c970a132ccaac0d787882b661643d378c888c194"},
   "ui.languagePicker.footer": {"source":"Names and codes: SIL ISO 639-3. Translation quality varies by language.","translationHash":"dea430ee85878ab4be49f15493153e8df142eb1b9f7a42e0f3d57ee347862abd"},
@@ -2551,5 +2551,16 @@
   "ui.wordsKnown.undone": {"source":"Restored: {meanings}. Later changes were kept.","translationHash":"8fdb0c2a44d8d73ad254ae7cb4c8629c17b3d7ab53f74854e63a81e9e182448b"},
   "ui.wordsKnown.unchanged": {"source":"Nothing to change","translationHash":"2f3d5a3bd2b6a37d3a9f9e70680cae937afe295625af0668b93dc17826e31188"},
   "ui.wordsKnown.expired": {"source":"This action has expired.","translationHash":"18fb11694c18854439a2ce436f930bd909ba2600f1dc4f360b614355421198e4"},
-  "ui.wordsKnown.limit": {"source":"Select up to 2,500 articles and 5,000 meanings.","translationHash":"79fb4ec3b42cabb2b9719e2f12cc43650edb6d124d05ceb1b0a9cd52f55816f7"}
+  "ui.wordsKnown.limit": {"source":"Select up to 2,500 articles and 5,000 meanings.","translationHash":"79fb4ec3b42cabb2b9719e2f12cc43650edb6d124d05ceb1b0a9cd52f55816f7"},
+  "ui.trainingBuilder.loadChannels": {"source":"Load channel names","translationHash":"614e4fdd3e17c99756264357f86633b193328aa9b6c2853d60c242d8d1831727"},
+  "ui.trainingBuilder.channelPrivacy": {"source":"This sends the IDs of the listed videos to YouTube.","translationHash":"a798f26dcacbf4a9a8eb356288374bd729816709abaf9dd737c7964b66c814c0"},
+  "ui.trainingBuilder.findVideo": {"source":"Find a channel or video","translationHash":"733913a841ec69af847a0b7c7447a26592ea96ee403986687d45181412b393a3"},
+  "ui.trainingBuilder.titlesUnavailable": {"source":"Some titles are unavailable. You can still select videos by ID.","translationHash":"f4848a3377abdb902db84ac823171c607810fc8bbc23ff3145b3374f1388e264"},
+  "ui.trainingBuilder.noVideos": {"source":"No matching videos","translationHash":"66ee937e167b088db1a2b8fa0fa945bd19ff310349738f8a5c13ea7b9c5acec6"},
+  "ui.dictionaryGames.pastSingular": {"source":"Simple past · singular","translationHash":"428a7eeb9d4fabb6ce5c0020d92496a83498b24ea3be522a5b9fbd7b5bef7935"},
+  "ui.dictionaryGames.pastPlural": {"source":"Simple past · plural","translationHash":"2c9917fff22ca4788ab6d4460f7d101b64de6831a1b8a4ec77e9092cac775b66"},
+  "ui.dictionaryGames.synonym": {"source":"Use both definitions and the letter clue to find a word close in meaning to {word}","translationHash":"1463d0339adbeb41694769dc700a4f25e5934b24432d346ba5352ecf647ef24e"},
+  "ui.dictionaryGames.inside": {"source":"Synonyms only within this selection","translationHash":"1194fc6c445551b58e083f0884799ae53a2b13bddff32dd0c6f22c871006fbbc"},
+  "ui.dictionaryGames.unavailable": {"source":"Dictionary exercises are unavailable. Try a smaller selection or use the prepared questions.","translationHash":"03491432d6ed01a230e059e38370f3de5c8eef48c1fc22bacf5afe6c7f2f05b2"},
+  "ui.dictionaryGames.tryAgain": {"source":"The dictionary gives a different word. Try again or show the answer.","translationHash":"b05bda839426f8b3219d4bb937f003c664ebc4e78ef3bcc2b4ddd99d32b392c9"}
 }

@@ -7,7 +7,7 @@ import {parseProgress, recordAnswer, type Progress} from "./progress";
 
 class GameLimitReached extends Error {}
 
-type Attempt = {attemptId: string; question: Pick<Item, "id" | "key">; result: Rating};
+type Attempt = {attemptId: string; question: Pick<Item, "id" | "key">; result: Rating; answer?: string};
 
 async function accountProgress(userId: string, attempt?: Attempt, signal?: AbortSignal): Promise<Progress> {
   const headers = await authenticatedJsonHeaders(userId);
@@ -17,7 +17,7 @@ async function accountProgress(userId: string, attempt?: Attempt, signal?: Abort
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25000)]) : AbortSignal.timeout(12000),
     keepalive: !!attempt,
     body: attempt ? JSON.stringify({
-      attemptId: attempt.attemptId, questionId: attempt.question.id, result: attempt.result,
+      attemptId: attempt.attemptId, questionId: attempt.question.id, result: attempt.result, answer: attempt.answer,
     }) : undefined,
   });
   if (response.status === 429 && (await response.json()).error === "daily_game_limit_reached") {
@@ -115,11 +115,11 @@ export function useGameProgress(userId: string, onPendingChange?: (pending: bool
     }
   }, [userId]);
 
-  function answer({id, key}: Item, result: Rating, retry: boolean) {
+  function answer({id, key, dictionary}: Item, result: Rating, retry: boolean, value?: string) {
     // Correcting a mistake on the recap screen does not replace the first answer.
     if (retry) return;
     const question = {id, key};
-    queue.current.push({attemptId: crypto.randomUUID(), question, result});
+    queue.current.push({attemptId: crypto.randomUUID(), question, result, answer: dictionary ? value : undefined});
     pending.current?.(true);
     setProgress(current => current && recordAnswer(current, question, result, false));
     void flush();

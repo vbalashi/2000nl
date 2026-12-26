@@ -1,3 +1,23 @@
+import {publicDestination} from "@/lib/collections/publicDestination";
+
+// Guest collection changes load another document, so there is no app position.
+// Only claim Back when the browser exposes the actual adjacent collection.
+// A referrer or history.length alone could send a direct visitor off-site.
+function hasPreviousCollection(): boolean {
+  const {navigation} = window as Window & {navigation?: {
+    currentEntry: {index:number; url:string | null} | null;
+    entries(): {url:string | null}[];
+  }};
+  const current = navigation?.currentEntry;
+  if (!navigation || !current || current.index < 1 || current.url !== location.href) return false;
+  const previous = navigation.entries()[current.index - 1]?.url;
+  const isCollection = (url:string) => {
+    const path = publicDestination(url.split("/").at(-1));
+    return Boolean(path && url === location.origin + path);
+  };
+  return !!previous && previous !== location.href && isCollection(location.href) && isCollection(previous);
+}
+
 /**
  * Home Screen web apps on iOS have no browser toolbar. Only act on a
  * completed, unclaimed edge gesture. Native navigation cancels the touch or
@@ -17,7 +37,7 @@ export function listenForStandaloneBack(signal: AbortSignal, canForward: () => b
     const state = history.state;
     const forward = touch.clientX >= window.innerWidth - 24;
     if (forward ? !canForward() : touch.clientX > 24 ||
-        !(state?.__backLayer || state?.__2000nlAppPosition > 0 || state?.wordGames)) return;
+        !(state?.__backLayer || state?.__2000nlAppPosition > 0 || state?.wordGames || hasPreviousCollection())) return;
     for (const element of event.composedPath()) {
       if (!(element instanceof HTMLElement)) continue;
       if (element.matches("input,textarea,select,[contenteditable=true],[role=slider]")) return;

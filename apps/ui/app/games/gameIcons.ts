@@ -7,6 +7,8 @@ const icons = {
   mix: Shuffle,
   articles: CaseSensitive,
   verbs: Timer,
+  past_singular: Timer,
+  past_plural: Timer,
   plural: Copy,
   antonyms: ArrowDownUp,
   synonyms: Equal,

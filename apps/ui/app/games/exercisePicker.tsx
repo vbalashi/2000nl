@@ -6,6 +6,8 @@ import { formatLibraryCounts } from "@/lib/platform/libraryCountLabel";
 import { ArrowLeft, ArrowRight, Check, Folder, LibraryBig } from "lucide-react";
 import launch from "@/components/practice/ui/launchAction.module.css";
 import bulk from "@/components/training/wordlist/wordsBulk.module.css";
+import { getUiMessages } from "@/lib/uiMessages";
+import { gameGroupName } from "./dictionaryOptions";
 import { gameIcon } from "./gameIcons";
 import { toggleGameChoice } from "./pickerPlan";
 import { SaveArticles } from "./pickerSave";
@@ -42,7 +44,7 @@ export function PickerGames({ language, text: t, options, total, selected, maxTy
       {atLimit && <p role="status" className={s.overlap}>{copy.typeLimit.replace("{count}", String(maxTypes))}</p>}
       {rows.map(({ id, count }) => {
         const Icon = gameIcon(id);
-        const label = id === "mix" ? copy.mix : t.groups[id as keyof typeof t.groups] ?? id;
+        const label = id === "mix" ? copy.mix : gameGroupName(id, language, t.groups);
         const checked = ids.length === 1 || (id === "mix" ? !selected.length : selected.includes(id));
         const content = <>
           <span className={s.icon}><Icon size={18} aria-hidden="true" /></span>
@@ -65,7 +67,7 @@ export function PickerGames({ language, text: t, options, total, selected, maxTy
 }
 
 export function ExercisePicker({ library, material, loading, playable, onBack, onStart, userId,
-  onLibraryChanged, roundSize, conflict, ...games }: Options & {
+  onLibraryChanged, roundSize, conflict, unavailable, inside, onInside, ...games }: Options & {
   library?: GameLibrary;
   material: Material;
   loading: boolean;
@@ -76,6 +78,9 @@ export function ExercisePicker({ library, material, loading, playable, onBack, o
   onStart: () => void;
   roundSize: number;
   conflict?: string;
+  unavailable?: boolean;
+  inside?: boolean;
+  onInside?: (inside: boolean) => void;
 }) {
   const { language, text: t } = games;
   const copy = language === "ru" ? ru : en;
@@ -105,6 +110,11 @@ export function ExercisePicker({ library, material, loading, playable, onBack, o
                 )) : <span lang="nl">{summary.join(", ")}</span>}
           </div>
         </div>
+        {unavailable && <p className={s.note} role="status">{getUiMessages(language).dictionaryGames.unavailable}</p>}
+        {onInside && <label className={s.source}>
+          <input type="checkbox" checked={inside} onChange={event => onInside(event.target.checked)} />
+          {getUiMessages(language).dictionaryGames.inside}
+        </label>}
         {loading || !library || missing || !games.options.length ? (
           <p className={s.empty} role="status" aria-label={loading ? t.libraryLoading : undefined}>{loading ? <WaitingStars /> : !library ? t.libraryUnavailable
             : missing ? t.selectionUnavailable : t.empty}</p>

@@ -13,7 +13,8 @@ export interface Item {
   retry?: { prompt: string; cue?: string };
   /** In the changes pack, the explanation works for both prompts. */
   retryFeedbackCompatible?: boolean;
-  explain: string;
+  explain?: string;
+  dictionary?: true;
   feedback?: Record<string, string>;
   /** Exact Dutch fragments in the localized explanation and feedback. */
   nlPhrases?: string[];
@@ -42,7 +43,8 @@ export function normalizeAnswer(s: string) {
 }
 
 export function accepts(item: Item, answer: string) {
-  return item.answers.some((v) => normalizeAnswer(v) === normalizeAnswer(answer));
+  const normalize = (s: string) => item.dictionary ? normalizeAnswer(s).toLowerCase() : normalizeAnswer(s);
+  return item.answers.some((v) => normalize(v) === normalize(answer));
 }
 
 export function questionText(item: Item, alternate: boolean) {
@@ -66,4 +68,8 @@ export function prepareQuestion(item: Item): Item {
     [options[n], options[index]] = [options[index], options[n]];
   }
   return { ...item, options };
+}
+
+export function dictionarySource(id: string) {
+  return /^dict1_[sp]_([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})_[a-f0-9]{32}$/.exec(id)?.[1];
 }

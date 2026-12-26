@@ -1,0 +1,43 @@
+.filter {
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--practice-border);
+  border-radius: 12px;
+  font-size: var(--practice-text-small);
+  overflow-wrap: anywhere;
+}
+.filter summary { cursor: pointer; padding-block: 4px; }
+.filter h3, .filter p {
+  margin: 12px 0 6px;
+  font-size: var(--practice-text-small);
+  line-height: 1.5;
+}
+.filter p { color: var(--practice-text-muted); }
+.filter p button { text-decoration: underline; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choices button { max-width: 100%; min-height: 36px; text-align: start; }
+.filter input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: var(--practice-surface);
+  border: 1px solid var(--practice-border);
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  padding: 8px 10px;
+  margin-block: 12px;
+}
+.filter summary, .filter h3 { font-weight: 500; }
+.filter small { font-size: var(--practice-text-caption); }
+.filter button:focus-visible, .filter input:focus-visible, .filter summary:focus-visible {
+  outline: 2px solid var(--practice-focus);
+  outline-offset: 2px;
+}
+.filter p button { color: var(--practice-text-secondary); }
+.channel + .channel { border-top: 1px solid var(--practice-border); margin-block-start: 10px; }
+.channel + .channel > .choices:first-child { margin-block-start: 10px; }
+.filter .choices > button { border-radius: var(--practice-radius-control); font-size: var(--practice-text-small); }
+.filter .lookup { display: grid; justify-items: start; gap: 4px; font-size: var(--practice-text-caption); }
+.filter .lookup button { min-height: 28px; font-size: var(--practice-text-small); }

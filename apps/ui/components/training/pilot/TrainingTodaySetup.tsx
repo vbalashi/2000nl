@@ -798,7 +798,7 @@ export function AccountTrainingTodaySetup({
       unchanged ? {trainingId:editingTraining.id} : undefined);
   };
   return <TrainingScreenTransition screen="setup"><>
-    <ApprovedTrainingBuilder key={userId}
+    <ApprovedTrainingBuilder key={userId} ownerId={userId}
     sourceUnavailable={collectionUnavailable}
     initialSection={editorSection} needsSource={needsSource} availability={draftMaterialAvailable ? availabilityResult : undefined} onAvailabilityRetry={availabilityResult.reload}
     interfaceLanguage={interfaceLanguage} draft={draft} languageCode={trainingLanguageCode??"nl"} languageOptions={trainingLanguageOptions}

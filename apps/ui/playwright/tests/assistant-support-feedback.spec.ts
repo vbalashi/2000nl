@@ -1,3 +1,4 @@
+import { unlink, writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
 
@@ -10,6 +11,7 @@ for (const width of [390, 1240]) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     const submissions: { id: string; description: string }[] = [];
+    const uploads: { name: string; type: string; bytes: Buffer }[] = [];
     const unexpected: string[] = [];
     const uiOrigin = new URL(baseURL!).origin;
     await page.route(url => url.protocol.startsWith("http") && url.origin !== uiOrigin, route => {
@@ -25,6 +27,10 @@ for (const width of [390, 1240]) {
       const form = await new Response(new Uint8Array(request.postDataBuffer()!), {
         headers: { "content-type": request.headers()["content-type"] },
       }).formData();
+      for (const file of form.getAll("file")) {
+        if (typeof file === "string") throw new Error("Expected an uploaded file");
+        uploads.push({ name: file.name, type: file.type, bytes: Buffer.from(await file.arrayBuffer()) });
+      }
       const id = String(form.get("id"));
       submissions.push({ id, description: String(form.get("description")) });
       return route.fulfill({ json: { id } });
@@ -60,7 +66,7 @@ for (const width of [390, 1240]) {
     await expect(description).toHaveValue(draft);
     await expect(form.getByText("To the 2000NL support team", { exact: true })).toBeVisible();
     await description.fill(edited);
-    await page.screenshot({ path: info.outputPath("review-feedback.png") });
+    const capture = await page.screenshot({ path: info.outputPath("review-feedback.png") });
     expect(submissions).toEqual([]);
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(statistics).toHaveAttribute("aria-pressed", "true");
@@ -72,10 +78,24 @@ for (const width of [390, 1240]) {
     await expect(form.getByRole("button", { name: "Add to draft", exact: true })).toBeVisible();
     expect(submissions).toEqual([]);
     expect(unexpected).toEqual([]);
+    if (width === 390) {
+      // Model a mobile picker revoking the source file after the preview is ready.
+      const source = info.outputPath("temporary-photo.png");
+      await writeFile(source, capture);
+      await form.locator('input[accept="image/*"]').setInputFiles(source);
+      await expect(form.getByTitle("temporary-photo.png", { exact: true })).toBeVisible();
+      await unlink(source);
+    }
     await form.getByRole("button", { name: "Send feedback", exact: true }).click();
     await expect(form.getByText("Request received", { exact: true })).toBeVisible();
     const receipt = form.locator("code");
     await expect(receipt).toHaveText(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
+    expect(uploads).toHaveLength(width === 390 ? 1 : 0);
+    if (width === 390) {
+      expect(uploads[0].name).toBe("temporary-photo.png");
+      expect(uploads[0].type).toBe("image/png");
+      expect(uploads[0].bytes.equals(capture)).toBe(true);
+    }
     expect(submissions).toEqual([{ id: await receipt.innerText(), description: edited }]);
     expect(unexpected).toEqual([]);
   });

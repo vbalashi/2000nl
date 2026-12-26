@@ -417,7 +417,12 @@
       "daysAgo": "Hace varios días",
       "allDueToday": "Todas las tarjetas disponibles",
       "allDueHelp": "Elige «Todas» para incluir las tarjetas disponibles que encajen en la sesión. La sesión termina tras una vuelta.",
-      "mixHelp": "La proporción es orientativa y depende de las tarjetas disponibles."
+      "mixHelp": "La proporción es orientativa y depende de las tarjetas disponibles.",
+      "loadChannels": "Cargar nombres de canales",
+      "channelPrivacy": "Se enviarán a YouTube los identificadores de los vídeos de la lista.",
+      "findVideo": "Buscar un canal o vídeo",
+      "titlesUnavailable": "Algunos títulos no están disponibles. Puedes elegir los vídeos por su ID.",
+      "noVideos": "No se encontraron vídeos"
     },
     "accountTrainingSetups": {
       "loading": "Cargando prácticas guardadas…",
@@ -1383,6 +1388,14 @@
       "unchanged": "No hay cambios",
       "expired": "Esta acción ha caducado.",
       "limit": "Selecciona hasta 2500 artículos y 5 000 significados."
+    },
+    "dictionaryGames": {
+      "pastSingular": "Pasado simple · singular",
+      "pastPlural": "Pasado simple · plural",
+      "synonym": "Usa las dos definiciones y la pista de letras para encontrar una palabra de significado similar a {word}",
+      "inside": "Solo sinónimos de esta selección",
+      "unavailable": "Los ejercicios de diccionario no están disponibles. Elige menos palabras o usa las preguntas preparadas.",
+      "tryAgain": "El diccionario propone otra palabra. Vuelve a intentarlo o muestra la respuesta."
     }
   },
   "wordDetails": {

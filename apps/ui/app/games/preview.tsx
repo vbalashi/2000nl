@@ -11,6 +11,8 @@ import { LearningSource } from "./LearningSource";
 import { GamesHome } from "./GamesHome";
 import { PackBrowser } from "./PackBrowser";
 import { gamesCopy } from "./homeCopy";
+import { dictionaryOptions, gameGroupName } from "./dictionaryOptions";
+import { useDictionaryGames, useDictionaryReview, type DictionaryGames } from "./useDictionaryGames";
 import { materialOptions } from "./materialOptions";
 import { ExercisePicker } from "./exercisePicker";
 import pickerRu from "./picker.ru.json";
@@ -43,7 +45,7 @@ type Panel = MaterialPanel
 
 export function GamesPreview({
   language,
-  content,
+  content: base,
   text: t,
   progress,
   userId,
@@ -65,7 +67,7 @@ export function GamesPreview({
   text: typeof strings;
   progress: Progress;
   userId: string;
-  onAnswer: (item: Item, grade: Rating, retry: boolean) => void;
+  onAnswer: (item: Item, grade: Rating, retry: boolean, value?: string) => void;
   library?: GameLibrary;
   initialSource?: { scope?: boolean; collectionId?: string; topic?: { name: string; ids: string[] } };
   allEntries?: string[] | null;
@@ -84,7 +86,7 @@ export function GamesPreview({
   const messages = language === "ru" ? storageRu : storageEn;
   const limitNote = remaining === 0 && progress.allowance ? messages.reset.replace("{time}",
     new Intl.DateTimeFormat(language, {dateStyle:"medium", timeStyle:"short"}).format(new Date(progress.allowance.resetsAt))) : null;
-  const { packs, items } = content;
+  const { packs } = base;
   const copy = gamesCopy(language);
   const picker = language === "ru" ? pickerRu : pickerEn;
   const topic = initialSource?.topic;
@@ -97,7 +99,8 @@ export function GamesPreview({
   const [outgoing, setOutgoing] = useState<GameSection | null>(null);
   const packTop = useRef(0);
   const [group, setGroup] = useState("plural");
-  const [home, setHome] = useState<{name: string; entries: Set<string>; learning?: Set<string>}>();
+  const [home, setHome] = useState<{name: string; entries: Set<string>; learning?: Set<string>; dictionary?: DictionaryGames; inside?: boolean}>();
+  const [inside, setInside] = useState(false);
   const [homeTypes, setHomeTypes] = useState<string[]>([]);
   const [panel, setPanel] = useState<Panel | null>(initialSource && !topic ? { kind: "material", choosing: true, scope: initialSource.scope } : null);
   const [round, setRound] = useState<Round | null>(null);
@@ -170,7 +173,7 @@ export function GamesPreview({
   }, [direction]);
 
   const stats = (pack: Pack) => packProgress(progress, pack.items);
-  const groupName = (id: string) => t.groups[id as keyof typeof t.groups] ?? id;
+  const groupName = (id: string) => gameGroupName(id, language, t.groups);
   const firstPack = (list: Pack[]) => list.find((pack) => {
     const { seen, total } = stats(pack);
     return seen > 0 && seen < total;
@@ -190,7 +193,14 @@ export function GamesPreview({
     : !preparingMaterial ? new Set<string>()
     : scoped ? new Set(library?.scope?.entryIds) : selectedEntryIds(library, material);
   const learning = editing ? undefined : home?.learning;
-  const gameOptions = (!editing && (homeLoading || homeFailed)) ? [] : materialOptions(content, selectedEntries, learning);
+  const extra = useDictionaryGames(userId, preparingMaterial && !!onRequestLibrary, library, selectedEntries);
+  const dictionary = editing ? extra.data : home?.dictionary;
+  const expanded = dictionary && dictionaryOptions(base, dictionary, editing ? inside : !!home?.inside);
+  const content = expanded?.catalog ?? base;
+  const restored = useDictionaryReview(userId, !initialSource && !editing && !home, progress);
+  const items = {...content.items, ...restored};
+  const gameOptions = (!editing && (homeLoading || homeFailed)) || extra.loading ? []
+    : expanded?.choices ?? materialOptions(base, selectedEntries, learning);
   const reviewIds = learning && new Set(gameOptions.flatMap(option => option.ids));
   const difficult = Object.values(progress.difficult)
     .filter((entry) => items[entry.id] && (!reviewIds || reviewIds.has(entry.id)))
@@ -336,7 +346,7 @@ export function GamesPreview({
       ? library?.collections.find(({ id }) => id === material.collections[0])?.name : undefined;
     const name = scoped ? copy.library : editing ? collection ?? t.selectedWords + " · " + material.words.length : home?.name;
     if (editing && !initialSource && selectedEntries) {
-      setHome({name: name ?? t.personalTitle, entries: selectedEntries});
+      setHome({name: name ?? t.personalTitle, entries: selectedEntries, dictionary, inside});
       setHomeTypes(selected);
     }
     begin({
@@ -389,7 +399,7 @@ export function GamesPreview({
             text={t}
             round={round}
             language={language}
-            onAnswer={(item, grade) => onAnswer(item, grade, round.retry)}
+            onAnswer={(item, grade, value) => item.dictionary ? onAnswer(item, grade, round.retry, value) : onAnswer(item, grade, round.retry)}
             returnLabel={returnTo ? t.returns[returnTo] : browse === "sets" ? t.gameMaterial : browse === "stories" ? t.storyList : undefined}
             summaryNote={summaryNote}
             continueLabel={another ? copy.again : undefined}
@@ -457,7 +467,11 @@ export function GamesPreview({
                   userId={userId}
                   material={material}
                   library={library}
-                  loading={loadingLibrary}
+                  loading={loadingLibrary || extra.loading}
+                  unavailable={extra.unavailable}
+                  inside={inside}
+                  onInside={dictionary?.questions.some(q => q.partnerEntryId && !dictionary.entryIds.includes(q.partnerEntryId))
+                    ? setInside : undefined}
                   playable={playable}
                   options={gameOptions}
                   selected={selected}

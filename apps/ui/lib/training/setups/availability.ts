@@ -1,6 +1,6 @@
 import type {TrainingMode} from "@/lib/types";
 import type {TrainingSetupDraft} from "./types";
-export type TrainingSetupOption = {value:string;label:string;disabled?:boolean;ownership?:"owned"|"received";modes?:TrainingMode[]};
+export type TrainingSetupOption = {value:string;label:string;youtubeId?:string;disabled?:boolean;ownership?:"owned"|"received";modes?:TrainingMode[]};
 
 /** Retain historical recipes without allowing new independent sentence runs. */
 export const isTrainingSetupPaused = (draft: Pick<TrainingSetupDraft, "family" | "scenarioId">) =>

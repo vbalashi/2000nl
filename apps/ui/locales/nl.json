@@ -417,7 +417,12 @@
       "daysAgo": "Dagen geleden",
       "allDueToday": "Alle beschikbare kaarten",
       "allDueHelp": "Kies Alle om de beschikbare kaarten mee te nemen die bij de sessieverhouding passen. De sessie eindigt na één ronde.",
-      "mixHelp": "Streepritme; de verhouding hangt af van beschikbare kaarten."
+      "mixHelp": "Streepritme; de verhouding hangt af van beschikbare kaarten.",
+      "loadChannels": "Kanaalnamen laden",
+      "channelPrivacy": "Hiermee stuur je de ID’s van de video’s in de lijst naar YouTube.",
+      "findVideo": "Zoek een kanaal of video",
+      "titlesUnavailable": "Sommige titels zijn niet beschikbaar. Je kunt video’s nog steeds op ID kiezen.",
+      "noVideos": "Geen video’s gevonden"
     },
     "accountTrainingSetups": {
       "loading": "Bewaarde trainingen laden…",
@@ -1383,6 +1388,14 @@
       "unchanged": "Niets te wijzigen",
       "expired": "Deze actie is verlopen.",
       "limit": "Selecteer maximaal 2.500 woordenboekartikelen en 5.000 betekenissen."
+    },
+    "dictionaryGames": {
+      "pastSingular": "Verleden tijd · enkelvoud",
+      "pastPlural": "Verleden tijd · meervoud",
+      "synonym": "Zoek met de twee definities en de letterhint een woord dat ongeveer hetzelfde betekent als {word}",
+      "inside": "Alleen synoniemen uit deze selectie",
+      "unavailable": "Woordenboekoefeningen zijn niet beschikbaar. Kies minder woorden of gebruik de bestaande vragen.",
+      "tryAgain": "Het woordenboek geeft een ander woord. Probeer het nog eens of bekijk het antwoord."
     }
   },
   "wordDetails": {

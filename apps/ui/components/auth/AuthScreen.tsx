@@ -37,7 +37,15 @@ const OTP_PLACEHOLDER = Array.from({ length: OTP_LENGTH }, (_, i) =>
 
 const translations = localizedSection("auth");
 
-export function AuthScreen({ footer, connectRequest, collectionSlug, onReturn, art, header }: { onReturn?: () => void; art?: string; header?: ReactNode; collectionSlug?: string; footer?: ReactNode; connectRequest?: string } = {}) {
+export function AuthScreen({ footer, connectRequest, collectionSlug, onReturn, returnLabel, art, header }: {
+  onReturn?: () => void;
+  returnLabel?: string;
+  art?: string;
+  header?: ReactNode;
+  collectionSlug?: string;
+  footer?: ReactNode;
+  connectRequest?: string;
+} = {}) {
 
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
@@ -250,7 +258,7 @@ export function AuthScreen({ footer, connectRequest, collectionSlug, onReturn, a
       <p>{t.orDivider}</p>
       <button className={styles.google} disabled={loading} onClick={handleGoogleSignIn}>{t.googleButton}</button>
     </>}
-    {onReturn && <button className={styles.back} onClick={leave}>{ui.trainingHistory.back}</button>}
+    {onReturn && <button className={styles.back} onClick={leave}>{returnLabel ?? ui.trainingHistory.back}</button>}
     {!footer && <LegalLinks/>}
   </div>;
   return <div className={`${theme.theme} ${styles.page}`} data-colour-mode="app">

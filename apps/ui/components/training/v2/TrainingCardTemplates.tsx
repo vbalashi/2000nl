@@ -3,6 +3,7 @@
 import { SenseCardReportAction } from "@/components/feedback/SenseCardReportSheet";
 import { freezeSenseCardDiagnosticSnapshot } from "@/lib/feedback/diagnosticReportClient";
 import { Tooltip } from "@/components/Tooltip";
+import { interfaceDirection } from "@/lib/i18n/registry";
 import React from "react";
 import {useAdditionalCardTranslation} from "@/components/practice/article/AdditionalCardTranslation";
 import { useTrainingFaceFit } from "../useTrainingFaceFit";
@@ -217,6 +218,10 @@ export function TrainingCardAnswerHeader({
   detailsButtonLabel?: string;
 }) {
   const additional = useAdditionalCardTranslation();
+  // The RTL audio control sits directly above the left-aligned learning word.
+  const audioTooltip = interfaceDirection(interfaceLanguage) === "rtl"
+    ? face === "word" && !headerActions ? "right" : "top"
+    : "bottom";
   const parts: TrainingHeaderParts = {
     toolbar: (
       <div className={approved.headerRow}>
@@ -246,6 +251,7 @@ export function TrainingCardAnswerHeader({
           {headerActions}
           {face !== "description" && <TrainingCardIconButton
             tour="audio" label={audioLabel} shortcut="audio"
+            tooltipSide={audioTooltip}
             pin={face ? "faceAudio" : "answerAudio"}
             disabled={busy || !onPlayAudio}
             onClick={() => onPlayAudio?.()}
@@ -646,6 +652,7 @@ export function TrainingScrollCues({
 }
 
 export function TrainingCardIconButton({
+  tooltipSide = "bottom",
   tour,
   label,
   shortcut,
@@ -656,6 +663,7 @@ export function TrainingCardIconButton({
   onClick,
   children,
 }: {
+  tooltipSide?: React.ComponentProps<typeof Tooltip>["side"];
   tour?:string;
   label: string;
   shortcut?: TrainingHotkeyId;
@@ -688,7 +696,7 @@ export function TrainingCardIconButton({
       {mediaPin?.pinned && <Lock size={10} className={approved.mediaLock} aria-hidden="true" />}
     </button>
   );
-  return <Tooltip side="bottom" showOnFocus={false} mouseHoverOnly content={
+  return <Tooltip side={tooltipSide} showOnFocus={false} mouseHoverOnly content={
     <>{label}{!disabled && key.labels.length > 0 && <>{" "}<TrainingShortcutKeys labels={key.labels} tooltip /></>}</>
   }>{button}</Tooltip>;
 }

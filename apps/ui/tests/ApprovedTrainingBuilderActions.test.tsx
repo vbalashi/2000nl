@@ -107,18 +107,26 @@ test('unsaved indicator is accessible and clears when parent reports the saved b
 });
 
 test.each([
- ['en','Word activity','Saved word activity filters still apply: YouTube'],
- ['nl','Woordactiviteit','Opgeslagen filters voor woordactiviteit blijven gelden: YouTube'],
- ['ru','Активность слов','Сохранённые фильтры активности слов по-прежнему действуют: YouTube'],
-] as const)('unfinished activity controls are absent and scoped recipes are explained in %s',(locale,activity,notice)=>{
+ ['en','Today','Saved word activity filters still apply: '],
+ ['nl','Vandaag','Opgeslagen filters voor woordactiviteit blijven gelden: '],
+ ['ru','Сегодня','Сохранённые фильтры активности слов по-прежнему действуют: '],
+] as const)('YouTube is editable but the saved date still applies in %s',(locale,today,notice)=>{
  const p=props();
- render(<ApprovedTrainingBuilder {...p} interfaceLanguage={locale} draft={{...p.draft,sourceValue:'kind:youtube',dateWindow:'today'}}/>);
+ const draft={...p.draft,sourceValue:'kind:youtube',dateWindow:'today' as const};
+ render(<ApprovedTrainingBuilder {...p} interfaceLanguage={locale} draft={draft}/>);
  const filters=document.querySelector<HTMLButtonElement>('[data-builder-section="filters"]')!;
  fireEvent.click(filters);
- expect(screen.queryByText(activity)).not.toBeInTheDocument();
+ const youtube=screen.getByRole('button',{name:'YouTube',pressed:true});
+ expect(filters).toHaveAccessibleName(/YouTube/);
  expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
- expect(screen.getByText(text=>text.startsWith(notice))).toBeInTheDocument();
+ const message=screen.getByText(text=>text.startsWith(notice+today));
+ expect(message).not.toHaveTextContent('YouTube');
  expect(p.onDraftChange).not.toHaveBeenCalled();
+ const choices=within(youtube.closest('details')!);
+ fireEvent.click(choices.getByRole('button',{pressed:false}));
+ expect(p.onDraftChange).toHaveBeenCalledOnce();
+ const update=p.onDraftChange.mock.calls[0][0] as (value:typeof draft)=>typeof draft;
+ expect(update(draft)).toEqual({...draft,sourceValue:'all'});
 });
 test('default activity scope needs no notice and opening controls does not change its values',()=>{
  const p=props();render(<ApprovedTrainingBuilder {...p}/>);

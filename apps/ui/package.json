@@ -46,13 +46,13 @@
     "test:e2e:received-groups": "APP_ROLLOUT_PROFILE=pilot NEXT_PUBLIC_COLLECTION_SHARING_ENABLED=true NEXT_PUBLIC_LABEL_SHARING_ENABLED=true playwright test --grep @received-group-catalog --workers=1"
   },
   "dependencies": {
-    "@google-cloud/text-to-speech": "^6.4.0",
+    "@google-cloud/text-to-speech": "7.3.1",
     "@supabase/ssr": "0.8.0",
     "@supabase/supabase-js": "^2.45.0",
     "country-flag-icons": "1.6.13",
     "html-encoding-sniffer": "4.0.0",
     "lucide-react": "^1.31.0",
-    "next": "15.5.29",
+    "next": "15.5.31",
     "nodemailer": "10.5.0",
     "parse5": "8.1.1",
     "react": "^18.3.1",
@@ -69,7 +69,7 @@
     "autoprefixer": "^10.4.14",
     "esbuild": "0.28.2",
     "eslint": "^8.54.0",
-    "eslint-config-next": "15.5.26",
+    "eslint-config-next": "15.5.31",
     "jsdom": "^23.0.0",
     "pg": "^8.11.3",
     "postcss": "^8.4.35",
@@ -82,7 +82,10 @@
     "next": {
       "postcss": "^8.5.23"
     },
-    "sharp": "0.35.5"
+    "sharp": "0.35.5",
+    "jsdom": {
+      "parse5": "$parse5"
+    }
   },
   "license": "Apache-2.0"
 }

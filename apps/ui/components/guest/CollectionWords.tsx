@@ -15,6 +15,7 @@ import { IconAction } from "@/components/practice/ui/IconAction";
 import { SearchField } from "@/components/practice/ui/SearchField";
 import { SegmentedControl } from "@/components/practice/ui/SegmentedControl";
 import { WordIdentity } from "@/components/practice/ui/WordIdentity";
+import { useHeadwordFit } from "@/components/training/useHeadwordFit";
 import { useLibraryMobile } from "@/components/training/wordlist/useLibraryMobile";
 import { formatMessage, getInterfaceCatalog } from "@/lib/i18n/catalog";
 import { useInterfaceLanguage } from "@/lib/i18n/useInterfaceLanguage";
@@ -27,6 +28,29 @@ type Props = {
   close: () => void;
   login: () => void;
 };
+
+function DetailHeading({ word, language, children }: {
+  word: string; language: string; children: React.ReactNode;
+}) {
+  const singleWord = !/\s/.test(word.trim());
+  const fit = useHeadwordFit(word, singleWord);
+  // Long compounds need the whole line on phones. Keep the close target intact.
+  const stacked = singleWord && word.length > 18;
+  const layout = stacked
+    ? "flex-col-reverse items-end max-sm:-mx-2 sm:flex-row sm:items-start sm:gap-3"
+    : "items-start gap-3";
+  const size = stacked
+    ? "text-[length:var(--reading-headword-long-size,32px)] sm:text-[length:var(--practice-text-headword)]"
+    : "text-[length:var(--practice-text-headword)]";
+  return <header className={`flex ${layout}`}>
+    <div ref={fit.row} className="flex w-full min-w-0" dir="auto" lang={language}>
+      <h2 ref={fit.word} className={`min-w-0 font-sense-serif font-medium leading-tight tracking-[-0.035em] ${size}`}>
+        {word}
+      </h2>
+    </div>
+    {children}
+  </header>;
+}
 
 // Do not carry search or an open definition to a different publication.
 export function CollectionWords(props: Props) {
@@ -85,11 +109,9 @@ function PublishedWords({ collection, words, startedOnly, close, login }: Props)
     { started: collection.started, total: collection.count });
   const emptyProgress = learning && !collection.started && !term;
   const detail = selected && <div className="space-y-4 p-5 [overflow-wrap:anywhere]">
-    <header className="flex items-start justify-between gap-3">
-      <h2 className="font-sense-serif text-[length:var(--practice-text-headword)] leading-tight"
-        dir="auto" lang={collection.language}>{selected.word}</h2>
+    <DetailHeading word={selected.word} language={collection.language}>
       <IconAction label={common.close} className="h-11 w-11" onClick={dismiss}><X size={20}/></IconAction>
-    </header>
+    </DetailHeading>
     <ProductionArticleReading>
       <ArticleContentNode interfaceLanguage={language} contentLanguage={collection.language}
         sourceOnly lead node={{ contentNodeId: "definition", kind: "definition", text: selected.definition,

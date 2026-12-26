@@ -123,13 +123,47 @@ continue. Train requests a new session immediately. A failed or empty start
 leaves the previous queue intact.
 
 For Dutch games, Game opens the exercise picker for the checked articles or
-the full current Library filter. A single authenticated request to
-`POST /games/words` resolves that scope, including exclusions and matches on
-unloaded pages, and returns only matching meaning IDs from the game catalogue.
+the full current Library filter. `POST /games/words` resolves that scope,
+including exclusions and matches on unloaded pages, for the prepared catalog.
 The article limit for adding words to a collection does not apply to this
-read-only request. A sibling meaning cannot supply extra questions. Both
-meanings of a synonym or antonym pair must qualify. A small or empty set
-produces a shorter round or an empty state without expanding the scope.
+read-only request. A sibling meaning cannot supply extra questions.
+
+Signed-in first-party learners can also practise selected Dutch words and
+collections using dictionary questions. `POST /games/dictionary` checks the
+original Library selection or the selected meaning IDs against the current
+account. It reads only accessible sources and verified same-dictionary synonym
+targets. Neither reference entries nor personal copies supply new exercises.
+The Library selection supports up to 200 articles and 500 meanings for this
+expansion. The Games picker supports up to 500 selected meanings. The server
+bounds a full-filter candidate scan at 65,536 meanings and synonym resolution
+at 1,500 links. Above these limits the prepared catalog remains available.
+
+Only the source of a dictionary synonym needs to be selected. The target must
+still be readable and eligible. “Synonyms only within this selection” requires
+both sides. Prepared pairs normally require both meanings, but an eligible
+dictionary pair can use its matching prepared synonym question instead.
+Antonyms retain the two-meaning rule. A partner is never added to a collection
+or enrolled in learning. A small or empty selection stays small or empty.
+
+Simple past singular and plural are separate choices. Each prompt uses the
+definition and construction of one meaning. Excluded slots, ambiguous prompts
+and prompts that give away the answer are omitted. Prepared questions keep
+their feedback. Dictionary prompts use typed answers without invented options
+or explanations. A different typed guess for a dictionary synonym stays on
+the device for correction. Only finding the requested word or explicitly
+revealing the answer ends the attempt. A reveal counts as a miss, while
+earlier guesses never consume the daily allowance. Prepared questions and
+past forms keep their first-attempt grading. Guest games, stories, topics
+and the full catalog are unchanged.
+
+For dictionary questions `POST /games/results` reconstructs the question,
+rechecks access, compares the answer to the accepted surfaces and verifies
+the grade before calling the existing game progress RPC. Submitted text is
+not included in progress. The browser receives the accepted answers for
+immediate feedback. This is a practice tool, not a tamper-proof exam.
+The existing daily allowance, attempt IDs and no-charge retry behavior apply.
+On a fresh Games visit the review list rechecks up to the oldest 100 distinct
+source meanings with dictionary mistakes and requires an unchanged question ID.
 
 ## Selecting articles for a collection
 

@@ -417,7 +417,12 @@
       "daysAgo": "Tage zuvor",
       "allDueToday": "Alle verfügbaren Karten",
       "allDueHelp": "Mit „Alle“ übst du mit allen verfügbaren Karten, die zum Kartenmix passen. Die Lerneinheit endet nach einem Durchgang.",
-      "mixHelp": "Angestrebtes Verhältnis. Der tatsächliche Kartenmix hängt von den verfügbaren Karten ab."
+      "mixHelp": "Angestrebtes Verhältnis. Der tatsächliche Kartenmix hängt von den verfügbaren Karten ab.",
+      "loadChannels": "Kanalnamen laden",
+      "channelPrivacy": "Dabei werden die IDs der aufgelisteten Videos an YouTube gesendet.",
+      "findVideo": "Kanal oder Video suchen",
+      "titlesUnavailable": "Einige Titel sind nicht verfügbar. Du kannst Videos weiterhin anhand ihrer ID auswählen.",
+      "noVideos": "Keine Videos gefunden"
     },
     "accountTrainingSetups": {
       "loading": "Gespeicherte Übungen werden geladen …",
@@ -806,7 +811,7 @@
       "loading": "Sprachen werden geladen …",
       "close": "Sprachauswahl schließen",
       "search": "Sprachen suchen",
-      "placeholder": "Nach Sprachname oder Code suchen …",
+      "placeholder": "Sprachname oder Code",
       "empty": "Keine passenden Sprachen.",
       "more": "Mehr anzeigen",
       "footer": "Namen und Codes nach SIL ISO 639-3. Die Qualität der Übersetzung hängt von der Sprache ab.",
@@ -1383,6 +1388,14 @@
       "unchanged": "Nichts zu ändern",
       "expired": "Diese Aktion ist abgelaufen.",
       "limit": "Wähle bis zu 2.500 Wörterbuchartikel und 5.000 Bedeutungen aus."
+    },
+    "dictionaryGames": {
+      "pastSingular": "Präteritum · Singular",
+      "pastPlural": "Präteritum · Plural",
+      "synonym": "Finde mit den beiden Definitionen und dem Buchstabenhinweis ein Wort mit ähnlicher Bedeutung wie {word}",
+      "inside": "Nur Synonyme aus dieser Auswahl",
+      "unavailable": "Wörterbuchübungen sind nicht verfügbar. Wähle weniger Wörter oder nutze die vorbereiteten Fragen.",
+      "tryAgain": "Im Wörterbuch steht ein anderes Wort. Versuche es erneut oder zeige die Antwort an."
     }
   },
   "wordDetails": {
@@ -2813,7 +2826,7 @@
       "starter": "Dilum 100",
       "translate": "Übersetzen",
       "translationLanguagePrompt": "In welche Sprache möchtest du übersetzen?",
-      "chooseTranslationLanguage": "Übersetzungssprache",
+      "chooseTranslationLanguage": "Zielsprache",
       "showTranslation": "Übersetzung anzeigen",
       "hideTranslation": "Übersetzung ausblenden",
       "translationUnavailable": "Für diese Karte ist keine Übersetzung in der gewählten Sprache verfügbar.",

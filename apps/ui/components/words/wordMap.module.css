@@ -1,7 +1,7 @@
 .glimpse {
   display:flex;
   align-items:center;
-  text-align:left;
+  text-align:start;
   width:100%;
   gap:16px;
   flex:none;
@@ -18,8 +18,8 @@
 .glimpse strong {display:block;font-weight:500}
 .label {min-inline-size:0;overflow-wrap:anywhere}
 .label>span {display:block;color:var(--practice-text-muted);font-size:var(--practice-text-caption)}
-.gauge {margin-left:auto;min-width:120px;font-variant-numeric:tabular-nums;text-align:right}
-.gauge strong {font-size:var(--practice-text-small);white-space:nowrap}
+.gauge {flex:none;margin-inline-start:auto;min-width:120px;max-inline-size:50%;font-variant-numeric:tabular-nums;text-align:end}
+.gauge strong {font-size:var(--practice-text-small);overflow-wrap:anywhere;text-wrap:balance}
 .track {display:block;height:3px;border-radius:4px;background:var(--practice-surface-hover);margin-top:7px;overflow:hidden}
 .track i {display:block;height:100%;border-radius:4px;background:var(--practice-accent)}
 
@@ -310,6 +310,17 @@
 }
 @media (max-width:360px) {
   .glimpse {gap:7px;padding-inline:10px}
+  /* Share the second line across the title and counter on compact phones. */
+  .glimpse:has(.gauge) {
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr) fit-content(50%) auto;
+    row-gap:0;
+  }
+  .glimpse:has(.gauge) .label {display:contents}
+  .glimpse:has(.gauge) .label>span {grid-column:2/4;grid-row:2;overflow-wrap:anywhere}
+  .glimpse:has(.gauge) svg {grid-row:1/3}
+  .glimpse:has(.gauge) svg:last-child {grid-column:4}
+  .glimpse .gauge {max-inline-size:none}
   .emblem {width:26px}
   .gauge {min-width:0}
   .row {gap:9px}
