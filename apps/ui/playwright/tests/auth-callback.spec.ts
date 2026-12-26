@@ -23,6 +23,7 @@ test("PKCE callback exchanges once and reaches the app without auth_failed", asy
     localStorage.setItem(key + "-code-verifier", JSON.stringify("synthetic-verifier"));
   }, getSupabaseStorageKey());
   await page.goto("/auth/callback?code=synthetic-single-use-code");
+  await page.waitForURL(url => url.pathname === "/");
   await expect(page.getByRole("button", { name: /^(Start training|Training starten|Начать тренировку)$/ })).toBeVisible();
   expect(new URL(page.url()).searchParams.get("error")).toBeNull();
   expect(exchanges).toBe(1);
@@ -95,7 +96,13 @@ for (const outcome of ["approve", "cancel"] as const) {
     const google = page.getByRole("button", { name: /Google/ });
     await expect(google).toBeVisible();
     const guestMetadataReads = metadataReads;
+    // The callback loads another document before returning to Connect.
+    // Verify the exchange and the resumed client read separately from rendering.
+    const exchange = page.waitForResponse(response =>
+      new URL(response.url()).pathname === "/auth/v1/token" && response.request().method() === "POST");
     await google.click();
+    expect((await exchange).ok()).toBe(true);
+    await expect.poll(() => metadataReads).toBeGreaterThan(guestMetadataReads);
     await expect(page.getByRole("heading", { name: /AudioFilms Fixture/ })).toBeVisible();
     expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual(Object.fromEntries(params));
     expect(exchanges).toBe(1);
