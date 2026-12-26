@@ -74,10 +74,17 @@ test("@pilot guest Library retains its filter, search, scroll and opener after g
 test("@pilot standalone swipe returns to the previous guest collection", async ({page, browserName}) => {
   test.skip(browserName !== "chromium", "CDP delivers browser touch events in the standalone shell.");
   const {button, writes} = await visit(page);
+  // Each cross-document navigation hydrates a new overview before loading the guest catalog.
+  // Its main heading distinguishes the active collection from the other collection's button.
+  const expectCollection = (name:string) =>
+    expect(page.getByRole("heading", {name, exact:true, level:2})).toBeVisible({timeout:15_000});
   await button("garden").tap();
+  await expect(page).toHaveURL(/\/collections\/garden$/);
+  await expectCollection("garden");
   await expect(button("market")).toBeVisible();
   await swipe(page);
   await expect(page).toHaveURL(/\/collections\/market$/);
+  await expectCollection("market");
   await expect(button("garden")).toBeVisible();
   expect(writes).toEqual([]);
 });
