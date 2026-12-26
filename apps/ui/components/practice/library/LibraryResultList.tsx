@@ -59,6 +59,7 @@ export function LibraryResultRow({
   categoryLabel,
   source,
   core,
+  status,
   meaningCount,
   referenceCount,
   homographNumber,
@@ -79,6 +80,7 @@ export function LibraryResultRow({
   categoryLabel?: string;
   source: string;
   core?: string | null;
+  status?: React.ReactNode;
   meaningCount: number;
   referenceCount?: number;
   homographNumber?: number;
@@ -124,6 +126,7 @@ export function LibraryResultRow({
         {core && <span className={s.badge}>{core}</span>}
         <span className={s.source}>· {source}</span>
         <span className={s.count}>{count}</span>
+        {status}
       </span>
       {matchedForm && <span className={s.metadata}>
         {platformV2Message(language, "features.dictionaryMorphology.matchedForm", { form: matchedForm })}

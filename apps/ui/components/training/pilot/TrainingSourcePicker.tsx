@@ -290,6 +290,8 @@ export function TrainingSourcePicker({
                 if(remote.active&&'server'in x&&x.server){const row=remote.page.collections.find(row=>'user:'+row.id===x.value);if(row)remote.scope?.onTrainingResolved?.([row.id],[row]);}
                 onChange(current=>{
                   const selection=current.librarySelection;
+                  if (selection?.progress && x.kind === "collection" && x.value === current.listValue &&
+                    (!languageCode || selection.languageCode === languageCode)) return current;
                   const criteria=selection?{query:selection.query,category:selection.category,languageCode:selection.languageCode}:undefined;
                   if(x.kind==='label')return {
                     ...current, materialMode:'all-dictionaries', listValue:'', dictionaryIds:undefined,
@@ -297,7 +299,7 @@ export function TrainingSourcePicker({
                       ...((languageCode || criteria?.languageCode) ? {languageCode:languageCode || criteria?.languageCode} : {}),labelId:x.value,labelName:x.label},
                   };
                   // A different source keeps independent Library search criteria.
-                  const librarySelection=selection?.labelId||selection?.articles?(criteria?.query||criteria?.languageCode?criteria:undefined):selection;
+                  const librarySelection=selection?.labelId||selection?.articles||selection?.progress?(criteria?.query||criteria?.languageCode?criteria:undefined):selection;
                   if(x.kind==='collection')return {...current,materialMode:'collection',listValue:x.value,librarySelection:languageCode ? {...(librarySelection ?? {query:'',category:'headwords'}),languageCode} : librarySelection};
                   const ids=current.materialMode==='selected-dictionaries'?current.dictionaryIds??[]:[];
                   return {...current,materialMode:'selected-dictionaries',librarySelection,

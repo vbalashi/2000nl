@@ -1357,6 +1357,32 @@
       "sendSeparate": "Enviar en otra solicitud",
       "recipient": "Al equipo de soporte de 2000NL",
       "addToDraft": "Añadir al borrador"
+    },
+    "wordsKnown": {
+      "remove": "Quitar marcas manuales",
+      "markTitle": "¿Marcar como aprendidos?",
+      "removeTitle": "¿Quitar las marcas manuales?",
+      "both": "Ambas direcciones",
+      "matching": "Significados que coinciden",
+      "already": "Ya aprendidos en ambas direcciones",
+      "alreadySingle": "Ya aprendidos en esta dirección",
+      "stillKnown": "Seguirán como aprendidos al quitar las marcas",
+      "toMark": "Se marcarán como aprendidos",
+      "toRemove": "Con marcas que se quitarán",
+      "change": "Direcciones que cambiarán",
+      "outcome": "Aprendidos en ambas direcciones tras el cambio: {count}",
+      "protected": "Direcciones omitidas: {count}. Las tarjetas ocultas, congeladas y activas quedan sin cambios.",
+      "markHelp": "Solo cambiarán las direcciones pendientes en todas las colecciones. Se conserva tu historial de repasos.",
+      "removeHelp": "Se quitarán las marcas manuales de todas las colecciones. Los significados que ya aprendiste pueden conservar ese estado. Se conserva tu historial de repasos.",
+      "confirmMark": "Marcar como aprendidos ({meanings})",
+      "confirmSingle": "Marcar en esta dirección ({meanings})",
+      "confirmRemove": "Quitar marcas ({meanings})",
+      "marked": "Marcados como aprendidos: {meanings}",
+      "removed": "Marcas manuales quitadas: {meanings}",
+      "undone": "Restaurado: {meanings}. Se conservaron los cambios posteriores.",
+      "unchanged": "No hay cambios",
+      "expired": "Esta acción ha caducado.",
+      "limit": "Selecciona hasta 2500 artículos y 5 000 significados."
     }
   },
   "wordDetails": {
@@ -2812,6 +2838,22 @@
       "play": "Jugar con palabras",
       "playRemaining": "Juegos · Preguntas restantes — {count}",
       "start": "Empezar"
+    },
+    "trainingSource": {
+      "viewCollection": "Ver colección",
+      "known": "Significados aprendidos: {known} de {total}",
+      "wholeCollection": "Colección completa · {known} de {total} aprendidos"
+    },
+    "collectionWords": {
+      "all": "Todos",
+      "known": "Aprendidos",
+      "remaining": "Pendientes",
+      "about": "Acerca de la colección",
+      "open": "Ver en Palabras",
+      "openSource": "Abrir fuente",
+      "addLabels": "Añadir etiquetas",
+      "editLabels": "Editar etiquetas",
+      "wholeCollection": "Este filtro no está disponible en Palabras. ¿Abrir la colección completa?"
     }
   },
   "tour": {
@@ -2823,9 +2865,10 @@
     "continue": "Continuar",
     "clickHint": "Pulsa el botón destacado.",
     "interfaceTitle": "Elige el idioma de la interfaz",
-    "interfaceBody": "¿En qué idioma quieres ver la aplicación y esta introducción? Puedes elegir otro o mantener el actual.",
+    "interfaceBody": "Elige el idioma de los menús y los botones.",
     "translationTitle": "Elige el idioma de traducción",
     "translationBody": "Elige a qué idioma quieres traducir los significados y los ejemplos. Puede ser distinto del idioma de la interfaz. También puedes desactivar las traducciones.",
+    "translationNotice": "Las traducciones con IA, incluidas las de OpenAI, pueden contener errores. La calidad varía según el idioma.",
     "secondaryMention": "Puedes añadir un segundo idioma de traducción más adelante en Ajustes → Idiomas.",
     "startTitle": "Prueba las tarjetas",
     "startBody": "Inicia o reanuda la práctica. Si no hay tarjetas, ajusta la práctica o abre la Biblioteca.",

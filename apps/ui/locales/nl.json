@@ -1357,6 +1357,32 @@
       "previousReceived": "We hebben de eerdere versie ontvangen. Je wijzigingen staan nog in dit concept.",
       "previousUnconfirmed": "De eerdere versie is nog niet bevestigd en kan alsnog aankomen. Je kunt je wijzigingen als aparte melding versturen.",
       "sendSeparate": "Als aparte melding versturen"
+    },
+    "wordsKnown": {
+      "remove": "Handmatige markeringen verwijderen",
+      "markTitle": "Als bekend markeren?",
+      "removeTitle": "Handmatige markeringen verwijderen?",
+      "both": "Beide richtingen",
+      "matching": "Betekenissen die aan het filter voldoen",
+      "already": "Al bekend in beide richtingen",
+      "alreadySingle": "Al bekend in deze richting",
+      "stillKnown": "Nog bekend na verwijdering",
+      "toMark": "Te markeren als bekend",
+      "toRemove": "Met te verwijderen markeringen",
+      "change": "Te wijzigen richtingen",
+      "outcome": "Bekend in beide richtingen na deze wijziging: {count}",
+      "protected": "Overgeslagen richtingen: {count}. Verborgen, bevroren en actieve kaarten blijven ongewijzigd.",
+      "markHelp": "Alleen nog onbekende richtingen veranderen in alle collecties. Je herhaalgeschiedenis blijft behouden.",
+      "removeHelp": "Hiermee verwijder je de handmatige markeringen uit alle collecties. Geleerde betekenissen kunnen bekend blijven. Je herhaalgeschiedenis blijft behouden.",
+      "confirmMark": "Als bekend markeren ({meanings})",
+      "confirmSingle": "Markeren in deze richting ({meanings})",
+      "confirmRemove": "Markeringen verwijderen ({meanings})",
+      "marked": "Als bekend gemarkeerd: {meanings}",
+      "removed": "Handmatige markeringen verwijderd: {meanings}",
+      "undone": "Hersteld: {meanings}. Latere wijzigingen zijn behouden.",
+      "unchanged": "Niets te wijzigen",
+      "expired": "Deze actie is verlopen.",
+      "limit": "Selecteer maximaal 2.500 woordenboekartikelen en 5.000 betekenissen."
     }
   },
   "wordDetails": {
@@ -2812,6 +2838,22 @@
       "play": "Woordspellen spelen",
       "playRemaining": "Spellen · Vragen over — {count}",
       "start": "Beginnen"
+    },
+    "trainingSource": {
+      "viewCollection": "Collectie bekijken",
+      "known": "Bekende betekenissen: {known} van {total}",
+      "wholeCollection": "Hele collectie · {known} van {total} bekend"
+    },
+    "collectionWords": {
+      "all": "Alles",
+      "known": "Bekend",
+      "remaining": "Resterend",
+      "about": "Over deze collectie",
+      "open": "Bekijken in Woorden",
+      "openSource": "Bron openen",
+      "addLabels": "Labels toevoegen",
+      "editLabels": "Labels bewerken",
+      "wholeCollection": "Dit filter is niet beschikbaar in Woorden. De hele collectie openen?"
     }
   },
   "tour": {
@@ -2823,9 +2865,10 @@
     "continue": "Verder",
     "clickHint": "Klik op de gemarkeerde knop.",
     "interfaceTitle": "Kies je interfacetaal",
-    "interfaceBody": "In welke taal wil je de app en deze introductie zien? Kies een andere taal of behoud de huidige keuze.",
+    "interfaceBody": "Kies de taal voor menu’s en knoppen.",
     "translationTitle": "Kies je vertaaltaal",
     "translationBody": "Kies een vertaaltaal voor betekenissen en voorbeelden. Dit mag een andere taal zijn dan de interfacetaal. Je kunt vertalingen ook uitschakelen.",
+    "translationNotice": "AI-vertalingen, ook die van OpenAI, kunnen fouten bevatten. De kwaliteit verschilt per taal.",
     "secondaryMention": "Je kunt later een tweede vertaaltaal toevoegen via Instellingen → Talen.",
     "startTitle": "Probeer de kaarten",
     "startBody": "Start of hervat de training. Zijn er geen kaarten, pas dan de training aan of open Bibliotheek.",

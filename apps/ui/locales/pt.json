@@ -1357,6 +1357,32 @@
       "previousReceived": "Recebemos a versão anterior. As suas alterações continuam neste rascunho.",
       "previousUnconfirmed": "O pedido anterior ainda não tem confirmação e pode chegar. Pode enviar as suas alterações num pedido separado.",
       "sendSeparate": "Enviar num pedido separado"
+    },
+    "wordsKnown": {
+      "remove": "Remover marcações manuais",
+      "markTitle": "Marcar como conhecidos?",
+      "removeTitle": "Remover as marcações manuais?",
+      "both": "Ambas as direções",
+      "matching": "Significados que correspondem ao filtro",
+      "already": "Já conhecidos em ambas as direções",
+      "alreadySingle": "Já conhecidos nesta direção",
+      "stillKnown": "Continuam conhecidos após a remoção",
+      "toMark": "A marcar como conhecidos",
+      "toRemove": "Com marcações a remover",
+      "change": "Direções que vão mudar",
+      "outcome": "Conhecidos em ambas as direções após a alteração: {count}",
+      "protected": "Direções ignoradas: {count}. Os cartões ocultos, congelados e ativos permanecem inalterados.",
+      "markHelp": "Em todas as coleções, só mudam as direções ainda desconhecidas. O teu histórico de revisões é preservado.",
+      "removeHelp": "As marcações manuais são removidas de todas as coleções. Os significados aprendidos podem continuar conhecidos. O teu histórico de revisões é preservado.",
+      "confirmMark": "Marcar como conhecidos ({meanings})",
+      "confirmSingle": "Marcar nesta direção ({meanings})",
+      "confirmRemove": "Remover marcações ({meanings})",
+      "marked": "Marcados como conhecidos: {meanings}",
+      "removed": "Marcações manuais removidas: {meanings}",
+      "undone": "Restaurado: {meanings}. As alterações posteriores foram preservadas.",
+      "unchanged": "Sem alterações",
+      "expired": "Esta ação expirou.",
+      "limit": "Seleciona até 2 500 entradas de dicionário e 5 000 significados."
     }
   },
   "wordDetails": {
@@ -2812,6 +2838,22 @@
       "play": "Jogar jogos de palavras",
       "playRemaining": "Jogos · Perguntas restantes — {count}",
       "start": "Começar"
+    },
+    "trainingSource": {
+      "viewCollection": "Ver coleção",
+      "known": "Significados conhecidos: {known} de {total}",
+      "wholeCollection": "Coleção completa · {known} de {total} conhecidos"
+    },
+    "collectionWords": {
+      "all": "Todos",
+      "known": "Conhecidos",
+      "remaining": "Em falta",
+      "about": "Sobre a coleção",
+      "open": "Ver em Palavras",
+      "openSource": "Abrir fonte",
+      "addLabels": "Adicionar etiquetas",
+      "editLabels": "Editar etiquetas",
+      "wholeCollection": "Este filtro não está disponível em Palavras. Queres abrir a coleção completa?"
     }
   },
   "tour": {
@@ -2823,9 +2865,10 @@
     "continue": "Continuar",
     "clickHint": "Clique no botão destacado.",
     "interfaceTitle": "Escolha o idioma da interface",
-    "interfaceBody": "Em que idioma prefere usar a aplicação e ler esta introdução? Escolha outro idioma ou mantenha o atual.",
+    "interfaceBody": "Escolha o idioma dos menus e dos botões.",
     "translationTitle": "Escolha o idioma de tradução",
     "translationBody": "Escolha um idioma para as traduções de significados e exemplos. Pode ser diferente do idioma da interface. Também pode desativar as traduções.",
+    "translationNotice": "As traduções por IA, incluindo as da OpenAI, podem conter erros. A qualidade varia consoante o idioma.",
     "secondaryMention": "Pode adicionar um segundo idioma de tradução mais tarde em Definições → Idiomas.",
     "startTitle": "Experimente os cartões",
     "startBody": "Inicie ou retome o treino. Se não houver cartões, ajuste as definições do treino ou abra a Biblioteca.",

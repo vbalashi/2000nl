@@ -2446,6 +2446,12 @@ function TrainingScreenContent({
     setOpenTrainingEditor(false);
     return "started";
   };
+  function browseCollection(collection: {id:string; name:string; ownership:"owned"|"received"} | {editorialId:string}, contentLanguageCode:string) {
+    if (navigationBlocked || navigationGuardBlocked) return;
+    setHistoryMeaningIntent({ownerId:user.id, key:crypto.randomUUID(), contentLanguageCode,
+      ...("editorialId" in collection ? collection : {collection})});
+    onRequestDestination("library");
+  }
   const words = useWordProgress({
     enabled: true,
     owner: user.id, language: currentTrainingLanguage, destination, progress, onNavigate:onRequestDestination,
@@ -2453,8 +2459,8 @@ function TrainingScreenContent({
     sessionDraft: restartDraft, sessionName: displayedSessionName,
     lists: listOptions,
     onOpenTopicLibrary: topic => {
-      setCatalogRequest({ownerId:user.id, language:currentTrainingLanguage, listId:topic.id});
-      onRequestDestination("library");
+      browseCollection(topic.personal ? {id:topic.id, name:topic.title, ownership:"owned"}
+        : {editorialId:topic.id}, currentTrainingLanguage);
     },
     onReturnToPick: pickId => {
       setCatalogRequest({ownerId:user.id, language:currentTrainingLanguage, pickId});
@@ -2900,6 +2906,12 @@ function TrainingScreenContent({
                 setCatalogRequest({ownerId:user.id, language:language ?? catalogLanguage, listId});
                 onRequestDestination("library");
               } : undefined}
+            onBrowseCollection={browseCollection}
+            onBrowseLabel={(labelScope, contentLanguageCode) => {
+              if (navigationBlocked || navigationGuardBlocked) return;
+              setHistoryMeaningIntent({ownerId:user.id,key:crypto.randomUUID(),labelScope,contentLanguageCode});
+              onRequestDestination("library");
+            }}
             onOpenLibrary={() => onRequestDestination("library")}
             interfaceLanguage={onboardingLang}
             translationTargetLanguageCode={translationLang === "off" ? null : translationLang}
@@ -3303,8 +3315,8 @@ function TrainingScreenContent({
     </TrainingShortcutContext.Provider>
     </TrainingStartupGate>
       {restartWizard && <LearningLanguageWelcome language={restartWizard.language}
-        options={accountMaterial?.snapshot?.document.learningLanguages.length
-          ? accountMaterial.snapshot.document.learningLanguages : [{code:language,paused:false}]}
+        options={(accountMaterial?.catalog ?? []).filter(item => item.dictionaryCount > 0)
+          .map(({code}) => ({code, paused:false}))}
         initialLearning={language} initialTranslation={translationLang ?? "en"}
         onRetry={() => accountMaterial?.reload()} onCancel={() => setRestartWizard(null)}
         onInterfaceLanguageChange={async code => { await ensureInterfaceLanguage(code); setRestartWizard(current => current ? {...current,language:code} : null); }}
@@ -3336,7 +3348,12 @@ function TrainingScreenContent({
         }} />}
       {languageChoices && firstRunAvailable && (!continuation || entry) && (
         <LearningLanguageWelcome language={onboardingLang} options={languageChoices}
-          initialLearning={entry?.language} translationOnly={Boolean(entry)} onRetry={learnerConfiguration.retry}
+          availableLearning={(accountMaterial?.catalog ?? []).filter(item => item.dictionaryCount > 0)
+            .map(({code}) => ({code, paused:false}))}
+          initialLearning={entry?.language} translationOnly={Boolean(entry)} onRetry={() => {
+            learnerConfiguration.retry();
+            accountMaterial?.reload();
+          }}
           onInterfaceLanguageChange={saveOnboardingLanguageChoice}
           initialTranslation={entry
             ? systemSuggestedTranslationLanguage(typeof navigator === "undefined" ? [] : navigator.languages.length ? navigator.languages : [navigator.language], entry.language) ?? ""

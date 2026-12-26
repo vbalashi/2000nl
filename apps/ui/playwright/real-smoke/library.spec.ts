@@ -68,14 +68,16 @@ test('collection persists through real browser, API and database', async ({ page
   const collectionRead = page.waitForResponse(r => new URL(r.url()).pathname === '/api/library/collection-details' && r.ok());
   await page.getByRole('button', { name, exact: true }).click(); await collectionRead;
   const scopedRead = page.waitForResponse(r => new URL(r.url()).pathname === '/api/library/search' && JSON.stringify(r.request().postDataJSON()).includes(listId));
-  await page.getByRole('button', { name: 'View words', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'All 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'View in Words', exact: true }).click();
   expect((await scopedRead).ok()).toBeTruthy();
   await expect(card(entryId)).toHaveAttribute('data-current-collection', 'included');
   await page.reload();
   await page.getByRole('button', { name: 'Library', exact: true }).click();
   await nav.getByRole('button', { name: org.collections, exact: true }).click();
   await page.getByRole('button', { name, exact: true }).click();
-  await page.getByRole('button', { name: 'View words', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'All 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'View in Words', exact: true }).click();
   await expect(card(entryId)).toHaveAttribute('data-current-collection', 'included');
   const sql = `SELECT count(*) FILTER (WHERE i.word_id='${entryId}'), count(*) FROM public.user_word_list_items i JOIN public.user_word_lists l ON l.id=i.list_id WHERE l.id='${listId}' AND l.user_id='${qa.id}';
   SELECT training_translation_swipe_enabled, training_audio_swipe_enabled, material_preferences_revision > 0,

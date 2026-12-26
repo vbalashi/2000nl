@@ -1357,6 +1357,32 @@
       "sendSeparate": "Envoyer dans une demande séparée",
       "recipient": "À l’équipe d’assistance de 2000NL",
       "addToDraft": "Ajouter au brouillon"
+    },
+    "wordsKnown": {
+      "remove": "Retirer les marques manuelles",
+      "markTitle": "Marquer comme connus ?",
+      "removeTitle": "Retirer les marques manuelles ?",
+      "both": "Dans les deux sens",
+      "matching": "Sens correspondant au filtre",
+      "already": "Déjà connus dans les deux sens",
+      "alreadySingle": "Déjà connus dans ce sens",
+      "stillKnown": "Toujours connus après le retrait",
+      "toMark": "À marquer comme connus",
+      "toRemove": "Avec des marques à retirer",
+      "change": "Sens d’apprentissage à modifier",
+      "outcome": "Connus dans les deux sens après ce changement : {count}",
+      "protected": "Sens d’apprentissage ignorés : {count}. Les cartes masquées, gelées et actives restent inchangées.",
+      "markHelp": "Seuls les sens d’apprentissage encore inconnus changeront, dans toutes les collections. Ton historique de révision est conservé.",
+      "removeHelp": "Les marques manuelles seront retirées dans toutes les collections. Les sens appris peuvent rester connus. Ton historique de révision est conservé.",
+      "confirmMark": "Marquer comme connus ({meanings})",
+      "confirmSingle": "Marquer dans ce sens ({meanings})",
+      "confirmRemove": "Retirer les marques ({meanings})",
+      "marked": "Marqués comme connus : {meanings}",
+      "removed": "Marques manuelles retirées : {meanings}",
+      "undone": "Rétabli : {meanings}. Les changements ultérieurs sont conservés.",
+      "unchanged": "Aucun changement",
+      "expired": "Cette action a expiré.",
+      "limit": "Sélectionne jusqu’à 2 500 articles et 5 000 sens."
     }
   },
   "wordDetails": {
@@ -2812,6 +2838,22 @@
       "play": "Jouer avec les mots",
       "playRemaining": "Jeux · Questions restantes — {count}",
       "start": "Commencer"
+    },
+    "trainingSource": {
+      "viewCollection": "Voir la collection",
+      "known": "Sens connus : {known} sur {total}",
+      "wholeCollection": "Collection entière · {known} sur {total} connus"
+    },
+    "collectionWords": {
+      "all": "Tous",
+      "known": "Connus",
+      "remaining": "Restants",
+      "about": "À propos",
+      "open": "Voir dans Mots",
+      "openSource": "Ouvrir la source",
+      "addLabels": "Ajouter des étiquettes",
+      "editLabels": "Modifier les étiquettes",
+      "wholeCollection": "Ce filtre est indisponible dans Mots. Ouvrir la collection entière ?"
     }
   },
   "tour": {
@@ -2823,9 +2865,10 @@
     "continue": "Continuer",
     "clickHint": "Cliquez sur le bouton mis en évidence.",
     "interfaceTitle": "Choisissez la langue de l’interface",
-    "interfaceBody": "Dans quelle langue souhaitez-vous utiliser l’application et ce guide ? Choisissez une autre langue ou gardez la langue actuelle.",
+    "interfaceBody": "Choisissez la langue des menus et des boutons.",
     "translationTitle": "Choisissez la langue de traduction",
     "translationBody": "Choisissez une langue de traduction pour les sens et les exemples. Elle peut différer de la langue de l’interface. Vous pouvez aussi désactiver les traductions.",
+    "translationNotice": "Les traductions par IA, y compris celles d’OpenAI, peuvent contenir des erreurs. Leur qualité varie selon la langue.",
     "secondaryMention": "Vous pourrez ajouter une deuxième langue de traduction dans Paramètres → Langues.",
     "startTitle": "Essayez les cartes",
     "startBody": "Commencez ou reprenez l’entraînement. Si aucune carte n’est disponible, ajustez les réglages ou ouvrez la Bibliothèque.",

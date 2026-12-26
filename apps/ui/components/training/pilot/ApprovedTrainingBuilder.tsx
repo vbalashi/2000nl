@@ -524,7 +524,11 @@ export function ApprovedTrainingBuilder(p: Props) {
                 <VocabularyFilterSummary value={filterValue} language={p.interfaceLanguage}/>,
                 <div>
                   <VocabularyFilters value={filterValue} language={p.interfaceLanguage} languageCode={p.languageCode} onChange={next=>p.onDraftChange(current=>({...current,...(next.vocabulary!==filterValue.vocabulary?{vocabulary:next.vocabulary}:{}),...(next.parts!==filterValue.parts||next.article!==filterValue.article?{partOfSpeech:next.parts.map(partCode),nounArticles:next.article?[next.article]:[]}: {})}))}/>
-                  {p.draft.librarySelection&&(p.draft.librarySelection.articles||p.draft.librarySelection.query||p.draft.librarySelection.labelId)&&<p className={s.help}>{[p.draft.librarySelection.labelName,
+                  {p.draft.librarySelection&&(p.draft.librarySelection.articles||p.draft.librarySelection.query||p.draft.librarySelection.labelId||
+                    p.draft.librarySelection.contains||(p.draft.librarySelection.progress&&p.draft.librarySelection.progress!=="all"))&&<p className={s.help}>{[p.draft.librarySelection.labelName,
+                    p.draft.librarySelection.progress && p.draft.librarySelection.progress !== "all"
+                      ? localizedSection("collectionWords")[p.interfaceLanguage][p.draft.librarySelection.progress] : null,
+                    p.draft.librarySelection.contains,
                     p.draft.librarySelection.articles ? formatUiMessage(p.draft.librarySelection.articles.all ? messages.wordsBulk.allExceptShort : messages.wordsBulk.selectedShort,
                       {count:new Intl.NumberFormat(p.interfaceLanguage).format(p.draft.librarySelection.articles.groups.length)}) : null,
                     p.draft.librarySelection.query?`${messages.librarySearch.labels[p.draft.librarySelection.category]}: «${p.draft.librarySelection.query}»`:null].filter(Boolean).join(" · ")} <button type="button" onClick={()=>p.onDraftChange(current=>({...current,librarySelection:(!current.materialMode||current.materialMode==="collection")&&current.librarySelection?.languageCode?{languageCode:current.librarySelection.languageCode,query:"",category:"headwords"}:undefined}))}>{localizedField("trainingBuilderActions", "clearLibrarySelection")[p.interfaceLanguage]}</button></p>}

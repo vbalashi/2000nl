@@ -1357,6 +1357,32 @@
       "previousReceived": "Otrzymaliśmy wcześniejszą wersję. Twoje zmiany są nadal w kopii roboczej.",
       "previousUnconfirmed": "Nadal czekamy na potwierdzenie dostarczenia wcześniejszej wersji. Możesz przesłać swoje zmiany jako osobne zgłoszenie.",
       "sendSeparate": "Wyślij jako osobne zgłoszenie"
+    },
+    "wordsKnown": {
+      "remove": "Usuń ręczne oznaczenia",
+      "markTitle": "Oznaczyć jako znane?",
+      "removeTitle": "Usunąć ręczne oznaczenia?",
+      "both": "Oba kierunki",
+      "matching": "Znaczenia pasujące do filtra",
+      "already": "Już znane w obu kierunkach",
+      "alreadySingle": "Już znane w tym kierunku",
+      "stillKnown": "Nadal znane po usunięciu oznaczeń",
+      "toMark": "Do oznaczenia jako znane",
+      "toRemove": "Z oznaczeniami do usunięcia",
+      "change": "Kierunki objęte zmianą",
+      "outcome": "Po zmianie znane w obu kierunkach: {count}",
+      "protected": "Pominięte kierunki: {count}. Ukryte, zamrożone i aktywne karty pozostaną bez zmian.",
+      "markHelp": "We wszystkich kolekcjach zmienią się tylko nieopanowane kierunki. Historia powtórek zostanie zachowana.",
+      "removeHelp": "Ręczne oznaczenia zostaną usunięte ze wszystkich kolekcji. Opanowane znaczenia mogą pozostać znane. Historia powtórek zostanie zachowana.",
+      "confirmMark": "Oznacz jako znane ({meanings})",
+      "confirmSingle": "Oznacz w tym kierunku ({meanings})",
+      "confirmRemove": "Usuń oznaczenia ({meanings})",
+      "marked": "Oznaczono jako znane — {meanings}",
+      "removed": "Usunięto ręczne oznaczenia — {meanings}",
+      "undone": "Przywrócono — {meanings}. Zachowano późniejsze zmiany.",
+      "unchanged": "Brak zmian",
+      "expired": "Ta operacja wygasła.",
+      "limit": "Możesz wybrać do 2500 haseł i 5 000 znaczeń."
     }
   },
   "wordDetails": {
@@ -2812,6 +2838,22 @@
       "play": "Zagraj w gry słowne",
       "playRemaining": "Gry · Pozostało pytań — {count}",
       "start": "Zacznij"
+    },
+    "trainingSource": {
+      "viewCollection": "Pokaż kolekcję",
+      "known": "Znane znaczenia: {known} z {total}",
+      "wholeCollection": "Cała kolekcja · znane {known} z {total}"
+    },
+    "collectionWords": {
+      "all": "Wszystkie",
+      "known": "Znane",
+      "remaining": "Pozostałe",
+      "about": "O kolekcji",
+      "open": "Pokaż w sekcji Słowa",
+      "openSource": "Otwórz źródło",
+      "addLabels": "Dodaj etykiety",
+      "editLabels": "Edytuj etykiety",
+      "wholeCollection": "Ten filtr jest niedostępny w sekcji Słowa. Otworzyć całą kolekcję?"
     }
   },
   "tour": {
@@ -2823,9 +2865,10 @@
     "continue": "Kontynuuj",
     "clickHint": "Kliknij wyróżniony przycisk.",
     "interfaceTitle": "Wybierz język interfejsu",
-    "interfaceBody": "W jakim języku chcesz korzystać z aplikacji i tego wprowadzenia? Wybierz inny język lub pozostań przy obecnym.",
+    "interfaceBody": "Wybierz język menu i przycisków.",
     "translationTitle": "Wybierz język tłumaczeń",
     "translationBody": "Wybierz język tłumaczeń znaczeń i przykładów. Może się różnić od języka interfejsu. Możesz też wyłączyć tłumaczenia.",
+    "translationNotice": "Tłumaczenia tworzone przez AI, w tym przez OpenAI, mogą zawierać błędy. Ich jakość zależy od języka.",
     "secondaryMention": "Drugi język tłumaczeń możesz dodać później w Ustawienia → Języki.",
     "startTitle": "Wypróbuj fiszki",
     "startBody": "Rozpocznij lub wznów trening. Jeśli nie ma fiszek, zmień ustawienia treningu lub otwórz bibliotekę.",

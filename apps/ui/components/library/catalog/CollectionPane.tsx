@@ -32,6 +32,8 @@ export type CollectionArticleOptions = {
 };
 
 type Props = CollectionArticleOptions & {
+  selected: string | null;
+  onSelect: (group: string | null) => void;
   onBack?: () => void;
   onPractice?: () => void;
   userId: string;
@@ -56,6 +58,7 @@ function emptyRead(): Read {
 function useCollectionRows(userId: string, language: string, id: string, translationTargetLanguageCode: string | null) {
   const [read, setRead] = useState(emptyRead);
   const [attempt, setAttempt] = useState(0);
+  const previousLanguage = useRef(translationTargetLanguageCode);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -90,7 +93,12 @@ function useCollectionRows(userId: string, language: string, id: string, transla
         if (cursor) seen.add(cursor);
       } while (cursor);
     }
-    setRead(emptyRead());
+    // A late first preference only enriches existing source rows. Keep
+    // the article and scroll mounted while the scoped lookup revalidates.
+    const resolvingPreference = previousLanguage.current === null &&
+      translationTargetLanguageCode !== null && translationTargetLanguageCode !== "off";
+    previousLanguage.current = translationTargetLanguageCode;
+    if (!resolvingPreference) setRead(emptyRead());
     // Avoid starting a request for each intermediate selection during rapid browsing.
     const timer = setTimeout(() => {
       void load().catch(error => {
@@ -104,7 +112,7 @@ function useCollectionRows(userId: string, language: string, id: string, transla
 }
 
 export function CollectionPane({
-  userId, language, entry, locale, art, onOpen, onPractice, onBack, articleActions, translationLang = null,
+  userId, language, entry, locale, art, onOpen, onPractice, onBack, articleActions, translationLang = null, selected, onSelect,
 }: Props) {
   const {collection, badge, topic} = entry;
   const read = useCollectionRows(userId, language, collection.id, translationLang);
@@ -116,7 +124,6 @@ export function CollectionPane({
   useEffect(() => {
     if (singleColumn) back.current?.focus({preventScroll:true});
   }, [singleColumn]);
-  const [selected, setSelected] = useState<string | null>(null);
   const [failed, setFailed] = useState<string>();
   const copy = catalogCopy(locale);
   const {library, librarySearch} = getUiMessages(locale);
@@ -130,15 +137,20 @@ export function CollectionPane({
     contentLanguageCode:language, interfaceLanguage:locale, currentCollection:collection,
   };
   const practiceLabel = localizedField("libraryWordSelection", "train")[locale];
-  const closeWord = useCallback(() => {
-    setSelected(null);
+  const closeWord = () => {
+    onSelect(null);
     const button = previousFocus.current;
     requestAnimationFrame(() => button?.focus({preventScroll:true}));
-  }, []);
-  useBackLayer(Boolean(selection && !mobile), closeWord);
+  };
+  // Reserve the article step during a fresh access check on Forward. Only a
+  // row actually returned by the new scoped read may supply the article.
+  useBackLayer(Boolean(selected && (selection || read.status === "loading")), closeWord, 0, () => onSelect(selected));
   useEffect(() => {
-    if (selected && !mobile) desktop.current?.focus({preventScroll:true});
-  }, [selected, mobile]);
+    if (selected && !row && read.status !== "loading") onSelect(null);
+  }, [selected, row, read.status, onSelect]);
+  useEffect(() => {
+    if (row && !mobile) desktop.current?.focus({preventScroll:true});
+  }, [row, mobile]);
 
   return <>
     <div className={s.frame} data-single={singleColumn || undefined} onKeyDown={event => {
@@ -176,7 +188,7 @@ export function CollectionPane({
           results={read.rows} selectedHeadwordGroupId={selected}
           onSelect={result => {
             previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-            setSelected(result.headwordGroupId);
+            onSelect(result.headwordGroupId);
           }} />}
         {read.status === "loading" && <ReadPlaceholder label={librarySearch.loadingMore}/>}
         {read.status === "ready" && !read.rows.length && <p role="status">{library.emptyCollection}</p>}
@@ -192,6 +204,6 @@ export function CollectionPane({
       </div>}
     </div>
     {selection && mobile && <WordDetailDrawer {...article} selection={selection} open
-      onClose={closeWord} translationLang={translationLang} />}
+      onClose={closeWord} backEnabled={false} translationLang={translationLang} />}
   </>;
 }

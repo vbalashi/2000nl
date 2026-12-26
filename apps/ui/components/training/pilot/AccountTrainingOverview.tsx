@@ -3,6 +3,9 @@ import { SelectedCollection } from "@/components/guest/CollectionContinuation";
 import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import {canContinueTrainingSession} from "@/lib/training/sessionLifecycle";
 import {previewArtUrl} from "@/lib/preview";
+import type {LibraryLabelScope} from "@/components/navigation/LibraryDestination";
+import {parseLibraryEntryFilters} from "@/lib/platform/librarySearchScope";
+import {partId} from "@/lib/vocabulary/partsOfSpeech";
 import {coverRequest, useTrainingCover} from "./useTrainingCover";
 import {useCollectionStats} from "./useCollectionStats";
 import {useCollectionPreviews} from "@/lib/collectionPreview";
@@ -28,6 +31,8 @@ type Props={
  dailyLimitReached?:boolean;
  pauseOverviewReads?:boolean;
  onBrowseEditorial?:(listId?:string)=>void;
+ onBrowseCollection?:(collection:{id:string; name:string; ownership:"owned"|"received"} | {editorialId:string}, language:string)=>void;
+ onBrowseLabel?:(scope:LibraryLabelScope, language:string)=>void;
  preferSelected?:boolean; selectedTrainingId?:string|null; availability?:TrainingOverviewAvailability; onAvailabilityRetry?:()=>void; ownerId?:string; interfaceLanguage:OnboardingLanguage; languageCode:string;
  emptyTraining?:{trainingId:string;message:string;canReviewAhead?:boolean;draftKey?:string}; onEarlyReview?:(training:SavedTraining)=>void;
  languageOptions:TrainingSetupOption[]; lists:TrainingSetupOption[]; dictionaries:TrainingSetupOption[]; scenarios:TrainingSetupOption[];
@@ -76,12 +81,18 @@ export function AccountTrainingOverview(p:Props){
  }) ? sessionTraining : trainings.find(t => t.id === selectedId) ?? defaultTraining;
  const active = previewFor(activeTraining.draft, activeTraining.languageCode);
  const activeList = p.lists.find(option => option.value === activeTraining.draft.listValue);
- const onMap = Boolean(active || (activeList?.value.startsWith("user:") && activeList.ownership !== "received"));
+ const source = activeTraining.draft;
+ const collectionSource = (source.materialMode ?? "collection") === "collection" && !source.librarySelection?.labelId &&
+   (activeList && !activeList.disabled || active) && /^(user|curated):[^:]+$/.test(source.listValue)
+   ? {id:source.listValue.split(":")[1], kind:source.listValue.startsWith("curated:") ? "editorial" as const
+     : activeList?.ownership === "received" ? "received" as const : "user" as const}
+   : undefined;
  const readsPaused = p.pauseOverviewReads || p.launchPending || p.accountStatus !== "ready" ||
    (p.sourcesSettled && activeTraining.languageCode === p.languageCode &&
      !isTrainingSetupMaterialAvailable(activeTraining.draft, p.lists, p.dictionaries));
- const stats = useCollectionStats(readsPaused ? undefined : p.ownerId,
-   activeTraining.languageCode, activeTraining.draft, onMap);
+ // Wait for the source before choosing between collection and material coverage.
+ const stats = useCollectionStats(readsPaused || p.sourcesSettled === false ? undefined : p.ownerId,
+   activeTraining.languageCode, activeTraining.draft, collectionSource);
  const coverBody = !active && !readsPaused && p.sourcesSettled && activeTraining.languageCode === p.languageCode
    && p.languageOptions.some(option => option.value === p.languageCode && !option.disabled)
    ? coverRequest(activeTraining.draft, p.languageCode, p.dictionaries.filter(d => !d.disabled).map(d => d.value))
@@ -111,10 +122,29 @@ export function AccountTrainingOverview(p:Props){
   // Editorial identity belongs to the source, independently of saved or resumed settings.
   const editorial = Boolean(preview);
   const materialTitle = preview?.title ?? (local && materialAvailable ? material(training.draft) : undefined);
-  const vocabulary=training.draft.vocabulary;
+  const {draft}=training;
+  const vocabulary=draft.vocabulary;
+  const label=draft.librarySelection;
+  const labelId=label?.labelId;
+  const labelFilters=labelId && label && !label.articles &&
+    (!label.languageCode || label.languageCode===training.languageCode) &&
+    draft.materialMode==="all-dictionaries" && draft.sourceValue==="all" && draft.dateWindow==="all"
+    ? parseLibraryEntryFilters({
+      parts:(draft.partOfSpeech ?? []).map(partId),
+      article:draft.nounArticles?.length===1 ? draft.nounArticles[0] : null,
+      vocabulary,
+    }) : undefined;
+  const browseCollection = training !== activeTraining || !collectionSource ? undefined
+    : collectionSource.kind === "editorial" ? {editorialId:collectionSource.id}
+    : activeList ? {id:collectionSource.id, name:activeList.label, ownership:activeList.ownership ?? "owned" as const} : undefined;
+  const onBrowseSource = !languageAvailable || !materialAvailable ? undefined
+    : p.onBrowseLabel && labelFilters && label && labelId
+      ? () => p.onBrowseLabel?.({labelId,labelName:label.labelName,query:label.query,category:label.category,filters:labelFilters},training.languageCode)
+      : browseCollection && p.onBrowseCollection ? () => p.onBrowseCollection?.(browseCollection, training.languageCode)
+      : undefined;
   const frequencyRange=vocabulary?.mode==="frequency"
     ? [vocabulary.from,vocabulary.to].map(value=>value.toLocaleString(p.interfaceLanguage)).join("–") : undefined;
-  return {dailyLimitReached:p.dailyLimitReached,...(training === activeTraining ? {...stats, personalCover} : {}),collection,editorial,materialTitle,frequencyRange,languageCode:training.languageCode,family:training.draft.family,sourceKind,sourceLabel,draftKey:JSON.stringify([training.languageCode,canonicalDraft(training.draft)]),id:training.id,name:training.name,language:language(training.languageCode),...metadata,accessibleSummary:[language(training.languageCode),sourceLabel,metadata.accessibleDescription].join(' · '),
+  return {onBrowseSource,dailyLimitReached:p.dailyLimitReached,...(training === activeTraining ? {...stats, personalCover} : {}),collection,editorial,materialTitle,frequencyRange,languageCode:training.languageCode,family:training.draft.family,sourceKind,sourceLabel,draftKey:JSON.stringify([training.languageCode,canonicalDraft(training.draft)]),id:training.id,name:training.name,language:language(training.languageCode),...metadata,accessibleSummary:[language(training.languageCode),sourceLabel,metadata.accessibleDescription].join(' · '),
    cardFilter:training.draft.cardFilter,completedToday:null,meaningCount:null,notice:partial?p.partialMaterialNotice:undefined,sessionSize:size==="all-due-today"?copy.allDue:size,
    canLaunch:!sentencePaused&&p.ready&&!p.pending&&languageAvailable&&materialAvailable&&supported&&translationAvailable,
    needsMaterial:p.sourcesSettled&&(!languageAvailable||!materialAvailable),

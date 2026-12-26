@@ -171,3 +171,5 @@
 \i db/migrations/464_daily_exercise_allowance.sql
 \i db/migrations/465_guest_collections.sql
 \i db/migrations/466_guest_library_materialize_cards.sql
+\i db/migrations/467_words_known.sql
+\i db/migrations/468_collection_words.sql

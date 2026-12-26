@@ -49,7 +49,7 @@ test("Back returns from a restored code prompt without losing the address", asyn
 
 test("Back and native cancel each return one step and never submit the language wizard", async () => {
   const confirm = vi.fn();
-  render(<LearningLanguageWelcome language="en" options={[]} onRetry={vi.fn()} onConfirm={confirm} />);
+  render(<LearningLanguageWelcome language="en" options={[{code:"nl", paused:false}]} onRetry={vi.fn()} onConfirm={confirm} />);
   await expectRoot();
   expect(screen.getByRole("dialog")).toHaveAttribute("closedby", "none");
   fireEvent.click(screen.getByRole("button", { name: "English" }));

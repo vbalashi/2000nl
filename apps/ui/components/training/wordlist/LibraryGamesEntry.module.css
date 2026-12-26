@@ -1,15 +1,24 @@
-.actions {
+.actions, .practiceActions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  column-gap: clamp(12px, 5vw, 24px);
+  column-gap: clamp(10px, 3vw, 20px);
   row-gap: 4px;
 }
-.actions > button {
+.actions button {
   min-width: 0;
   margin-block: 0;
   overflow-wrap: anywhere;
 }
-.actions > button:disabled { opacity: .5; cursor: default; }
-.actions > button > svg { flex: none; }
+.actions button:disabled { opacity: .5; cursor: default; }
+.actions button > svg { flex: none; }
 .actions > [role="alert"] { flex-basis: 100%; order: 1; color: var(--practice-text-muted); }
+
+.practiceActions {
+  margin-inline-start: auto;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+.practiceActions:empty { display: none; }
+
+@media (pointer:coarse) { .actions button { min-height: 44px; } }

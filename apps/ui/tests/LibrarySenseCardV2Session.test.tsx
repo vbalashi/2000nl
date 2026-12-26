@@ -10,6 +10,8 @@ vi.mock("@/lib/events/userEventHints",async importOriginal=>{
  }};
 });
 import React from "react";
+import { publishPlatformV2CardStateChanged } from "@/lib/platform/platformV2CardStateChanges";
+import { LibraryWordDetail } from "@/components/training/library-v2/LibraryWordDetail";
 import { LibraryActiveTrainingEntry, LibraryAssistantMeaning } from "@/components/training/wordlist/GlobalAssistantContext";
 import {
   act,
@@ -236,6 +238,208 @@ describe("LibrarySenseCardV2Session", () => {
     expect(requestTranslation).toHaveBeenCalledWith(expect.objectContaining({entryId:financeEntry.entryId,targetLanguageCode:"en",force:false,signal:expect.any(AbortSignal)}));
     expect(performAction).not.toHaveBeenCalled();
   });
+
+  test("a refreshed collection row preserves the exact article until access is revalidated", async () => {
+    const seed = singleSenseGroup("aandacht", "aandacht", "de aandacht", "zorg waarmee je ergens op let");
+    const article = structuredClone(seed);
+    const entry = article.entries[0];
+    if (entry.kind !== "sense-card") throw new Error("Missing article fixture");
+    const src = "/card-scenes/local-aandacht-fixture.webp";
+    entry.illustration = { src, provider: "owned", status: "context" };
+    fetchGroup.mockReset().mockResolvedValueOnce(article).mockResolvedValueOnce(null);
+    fetchMemberships.mockResolvedValue(new Map());
+    const view = (initialGroup: PlatformHeadwordGroupV2) => (
+      <LibrarySenseCardV2Session
+        entryId="aandacht" initialGroup={initialGroup} headword="de aandacht"
+        contentLanguageCode="nl" translationTargetLanguageCode={null}
+        interfaceLanguage="en" userId="collection-reader"
+      />
+    );
+    const rendered = render(view(seed));
+    const image = () => rendered.container.querySelector(`img[src="${src}"]`);
+    await waitFor(() => expect(image()).toBeInTheDocument());
+    const loadedImage = image();
+    rendered.rerender(view(structuredClone(seed)));
+    expect(fetchGroup).toHaveBeenCalledTimes(1);
+    expect(image()).toBe(loadedImage);
+
+    await act(async () => noteHintRead.refresh?.(true));
+    expect(fetchGroup).toHaveBeenCalledTimes(2);
+    expect(image()).toBeNull();
+    expect(screen.getByTestId("library-sense-card-unavailable")).toBeInTheDocument();
+  });
+
+  test.each([false, true])("a bulk progress change revalidates the open article (foreground read pending: %s)", async (readPending) => {
+    const article = singleSenseGroup("aandacht", "aandacht", "de aandacht", "original definition");
+    const updated = singleSenseGroup("aandacht", "aandacht", "de aandacht", "updated definition");
+    const originalRead = deferred<PlatformHeadwordGroupV2>();
+    fetchGroup.mockReset().mockReturnValueOnce(originalRead.promise).mockResolvedValueOnce(updated);
+    fetchMemberships.mockResolvedValue(new Map());
+    render(<LibraryWordDetail
+      entryId="aandacht" headword="de aandacht" contentLanguageCode="nl"
+      translationTargetLanguageCode={null} interfaceLanguage="en" userId="collection-reader"
+    />);
+    if (!readPending) await act(async () => originalRead.resolve(article));
+
+    await act(async () => publishPlatformV2CardStateChanged());
+    if (readPending) {
+      expect(fetchGroup).toHaveBeenCalledTimes(1);
+      await act(async () => originalRead.resolve(article));
+    }
+    expect(await screen.findByText("updated definition")).toBeInTheDocument();
+    expect(fetchGroup).toHaveBeenCalledTimes(2);
+  });
+
+  test.each(["translated", "revoked", "different-account"] as const)(
+    "resolving the translation preference preserves only the current article (%s)",
+    async (result) => {
+      const row = singleSenseGroup("aandacht", "aandacht", "de aandacht", "zorg waarmee je ergens op let");
+      const rowEntry = row.entries[0];
+      if (rowEntry.kind !== "sense-card") throw new Error("Missing row fixture");
+      rowEntry.translation = null;
+      rowEntry.contentNodes = rowEntry.contentNodes.map(node => ({ ...node, translations: [] }));
+      const originalArticle = structuredClone(row);
+      const entry = originalArticle.entries[0];
+      if (entry.kind !== "sense-card") throw new Error("Missing article fixture");
+      const src = "/card-scenes/local-aandacht-fixture.webp";
+      entry.illustration = { src, provider: "owned", status: "context" };
+      const translatedArticle = structuredClone(originalArticle);
+      const translatedEntry = translatedArticle.entries[0];
+      if (translatedEntry.kind !== "sense-card") throw new Error("Missing translated fixture");
+      const [definition] = translatedEntry.contentNodes;
+      definition.translations = [{
+        translationId: "definition-en", targetLanguageCode: "en", status: "ready", text: "attention in English",
+        translationPolicyVersion: "fixture", sourceTextFingerprint: definition.sourceTextFingerprint,
+      }];
+      const exactRead = deferred<PlatformHeadwordGroupV2 | null>();
+      const newAccountRead = deferred<PlatformHeadwordGroupV2 | null>();
+      fetchGroup.mockReset()
+        .mockResolvedValueOnce(originalArticle)
+        .mockReturnValueOnce(exactRead.promise)
+        .mockReturnValueOnce(newAccountRead.promise);
+      fetchMemberships.mockResolvedValue(new Map());
+      const view = (translationTargetLanguageCode: string | null, userId = "collection-reader") => (
+        <LibraryWordDetail
+          entryId="aandacht" initialGroup={row} headword="de aandacht"
+          contentLanguageCode="nl" translationTargetLanguageCode={translationTargetLanguageCode}
+          interfaceLanguage="en" userId={userId}
+        />
+      );
+      const rendered = render(view(null));
+      const image = () => rendered.container.querySelector(`img[src="${src}"]`);
+      await waitFor(() => expect(image()).toBeInTheDocument());
+      const originalImage = image();
+
+      rendered.rerender(view("en"));
+      expect(fetchGroup).toHaveBeenNthCalledWith(2, expect.objectContaining({
+        entryId: "aandacht", translationTargetLanguageCode: "en", expectedUserId: "collection-reader",
+      }));
+      expect(image()).toBe(originalImage);
+
+      if (result === "different-account") {
+        rendered.rerender(view("en", "another-reader"));
+        expect(fetchGroup).toHaveBeenNthCalledWith(3, expect.objectContaining({ expectedUserId: "another-reader" }));
+        expect(image()).toBeNull();
+      }
+      await act(async () => exactRead.resolve(result === "revoked" ? null : translatedArticle));
+      if (result === "translated") {
+        expect(image()).toBe(originalImage);
+        expect(screen.getByText("attention in English")).toBeInTheDocument();
+      } else {
+        expect(image()).toBeNull();
+        expect(screen.queryByText("attention in English")).toBeNull();
+        if (result === "revoked") expect(screen.getByTestId("library-sense-card-unavailable")).toBeInTheDocument();
+      }
+    },
+  );
+
+  test.each(["translated", "new-revision", "reference-only", "other-dictionary", "revoked"] as const)(
+    "an enriched list row revalidates the open illustration (%s)",
+    async (result) => {
+      const row = singleSenseGroup("aandacht", "aandacht", "de aandacht", "zorg waarmee je ergens op let");
+      const original = row.entries[0];
+      if (original.kind !== "sense-card") throw new Error("Missing row fixture");
+      original.translation = null;
+      const article = structuredClone(row);
+      const entry = article.entries[0];
+      if (entry.kind !== "sense-card") throw new Error("Missing article fixture");
+      const src = "/card-scenes/local-aandacht-fixture.webp";
+      entry.illustration = { src, provider: "owned", status: "context" };
+      const refreshedRow = structuredClone(row);
+      const enriched = refreshedRow.entries[0];
+      if (enriched.kind !== "sense-card") throw new Error("Missing refreshed fixture");
+      const [node] = enriched.contentNodes;
+      node.translations = [{
+        translationId: "definition-en", targetLanguageCode: "en", status: "ready", text: "browse translation",
+        translationPolicyVersion: "fixture", sourceTextFingerprint: node.sourceTextFingerprint,
+      }];
+      if (result === "new-revision") enriched.contentRevision = "updated";
+      if (result === "reference-only") enriched.referenceOnly = true;
+      if (result === "other-dictionary") refreshedRow.dictionary.dictionaryId = "other-dictionary";
+
+      const inFlight = deferred<PlatformHeadwordGroupV2>();
+      const revalidated = deferred<PlatformHeadwordGroupV2 | null>();
+      fetchGroup.mockReset().mockResolvedValueOnce(article)
+        .mockReturnValueOnce(inFlight.promise).mockReturnValueOnce(revalidated.promise);
+      fetchMemberships.mockResolvedValue(new Map());
+      const view = (initialGroup: PlatformHeadwordGroupV2, language: string | null) => (
+        <LibraryWordDetail entryId="aandacht" initialGroup={initialGroup} headword="de aandacht"
+          contentLanguageCode="nl" translationTargetLanguageCode={language}
+          interfaceLanguage="en" userId="collection-reader" />
+      );
+      const rendered = render(view(row, null));
+      const image = () => rendered.container.querySelector(`img[src="${src}"]`);
+      await waitFor(() => expect(image()).toBeInTheDocument());
+      const originalImage = image();
+      rendered.rerender(view(row, "en"));
+      rendered.rerender(view(refreshedRow, "en"));
+      expect(fetchGroup).toHaveBeenCalledTimes(3);
+      expect(image()).toBe(result === "translated" || result === "revoked" ? originalImage : null);
+      const exact = structuredClone(article);
+      const translated = exact.entries[0];
+      if (translated.kind !== "sense-card") throw new Error("Missing translated fixture");
+      translated.contentNodes[0].translations = [{ ...node.translations[0], text: "current translation" }];
+      await act(async () => revalidated.resolve(result === "translated" ? exact : null));
+      await act(async () => inFlight.resolve(article));
+      if (result === "translated") {
+        expect(image()).toBe(originalImage);
+        expect(screen.getByText("current translation")).toBeInTheDocument();
+      } else {
+        expect(image()).toBeNull();
+        expect(screen.getByTestId("library-sense-card-unavailable")).toBeInTheDocument();
+      }
+      expect(screen.queryByText("browse translation")).toBeNull();
+    },
+  );
+
+  test.each(["changed", "missing"] as const)(
+    "a %s collection row revalidates the open article without an event",
+    async (change) => {
+      const seed = singleSenseGroup("aandacht", "aandacht", "de aandacht", "zorg waarmee je ergens op let");
+      const replacement = structuredClone(seed);
+      const entry = replacement.entries[0];
+      if (entry.kind !== "sense-card") throw new Error("Missing article fixture");
+      entry.contentRevision = "new-revision-aandacht";
+      fetchGroup.mockReset().mockResolvedValueOnce(seed).mockResolvedValueOnce(null);
+      fetchMemberships.mockResolvedValue(new Map());
+      const view = (initialGroup?: PlatformHeadwordGroupV2) => (
+        <LibrarySenseCardV2Session
+          entryId="aandacht" initialGroup={initialGroup} headword="de aandacht"
+          contentLanguageCode="nl" translationTargetLanguageCode={null}
+          interfaceLanguage="en" userId="collection-reader"
+        />
+      );
+      const rendered = render(view(seed));
+      await act(async () => {});
+      expect(screen.getByTestId("library-sense-card-group")).toBeInTheDocument();
+      expect(fetchGroup).toHaveBeenCalledTimes(1);
+      rendered.rerender(view(change === "changed" ? replacement : undefined));
+      expect(await screen.findByTestId("library-sense-card-unavailable")).toBeInTheDocument();
+      expect(fetchGroup).toHaveBeenCalledTimes(2);
+      expect(screen.queryByTestId("library-sense-card-group")).toBeNull();
+    },
+  );
+
   test("completion refresh failure exposes retry instead of permanent loading", async () => {
     const initial = deferred<PlatformHeadwordGroupV2>();
     fetchGroup.mockReturnValueOnce(initial.promise).mockRejectedValueOnce(new Error("offline")).mockResolvedValue(multiSenseBankGroup);

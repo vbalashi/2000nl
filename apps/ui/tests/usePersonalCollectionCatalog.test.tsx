@@ -83,3 +83,37 @@ test('merges visible group branches across pages and resets on an author catalog
  expect(hook.result.current.groupTree).toEqual(groupPage(2,2).groupTree);
  expect(hook.result.current.collections.map(collection=>collection.id)).toEqual([id(2)]);
 });
+
+test('retained catalog revalidates after a trip to Words and clears a revoked result',async()=>{
+  let resolve!:(value:unknown)=>void;
+  mock.read.mockResolvedValueOnce(page(1)).mockReturnValueOnce(new Promise(r=>resolve=r));
+  const hook=renderHook(props=>usePersonalCollectionCatalog(props),{initialProps:{...input,retainOnHide:true}});
+  await waitFor(()=>expect(hook.result.current.status).toBe('ready'));
+  hook.rerender({...input,retainOnHide:true,active:false});
+  expect(mock.read).toHaveBeenCalledTimes(1);
+  expect(hook.result.current.collections[0].id).toBe(id(1));
+  hook.rerender({...input,retainOnHide:true,active:true});
+  expect(hook.result.current.collections[0].id).toBe(id(1));
+  expect(mock.read).toHaveBeenCalledTimes(2);
+  await act(async()=>resolve({...page(1),collections:[]}));
+  expect(hook.result.current.collections).toEqual([]);
+  hook.rerender({...input,userId:"other",retainOnHide:true,active:false});
+  expect(hook.result.current.collections).toEqual([]);
+});
+
+test('returning to a paged catalog replaces every page together and does not lose the last opened row',async()=>{
+  let finish!:(value:unknown)=>void;
+  mock.read.mockResolvedValueOnce(page(1,1,true)).mockResolvedValueOnce(page(2))
+    .mockResolvedValueOnce(page(3,2,true)).mockReturnValueOnce(new Promise(resolve=>finish=resolve));
+  const options={...input,retainOnHide:true};
+  const hook=renderHook(props=>usePersonalCollectionCatalog(props),{initialProps:options});
+  await waitFor(()=>expect(hook.result.current.status).toBe('ready'));
+  await act(async()=>hook.result.current.loadMore());
+  hook.rerender({...options,active:false});
+  hook.rerender(options);
+  await waitFor(()=>expect(mock.read).toHaveBeenCalledTimes(4));
+  expect(hook.result.current.collections.map(item=>item.id)).toEqual([id(1),id(2)]);
+  expect(mock.read.mock.calls[3][1].cursor).toEqual(page(3,2,true).nextCursor);
+  await act(async()=>finish(page(2,2)));
+  expect(hook.result.current.collections.map(item=>item.id)).toEqual([id(3),id(2)]);
+});

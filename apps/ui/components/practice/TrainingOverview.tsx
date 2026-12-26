@@ -1,6 +1,7 @@
 "use client";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
+import type {useCollectionCoverage} from "@/lib/collections/useCollectionWords";
 import type {useTrainingCoverageState} from "@/lib/training/activity/useTrainingCoverage";
 import {CollectionCover, monogram} from "./CollectionCover";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
@@ -31,9 +32,11 @@ import s from "./trainingOverview.module.css";
 export type TrainingOverviewItem={
  dailyLimitReached?:boolean;
  readOnly?:boolean;
+ onBrowseSource?:()=>void;
  onDismiss?:()=>void;
  languageCode?:string;frequencyRange?:string;
- coverage?:ReturnType<typeof useTrainingCoverageState>; pace?:number;
+ coverage?:ReturnType<typeof useTrainingCoverageState> | ReturnType<typeof useCollectionCoverage>;
+ wholeCollection?:boolean; pace?:number;
  personalCover?:{src?:string;pending?:boolean};
  editorial?:boolean;materialTitle?:string;family?:TrainingExerciseFamily;
  collection?: {listId?:string;slug?:string;artUrl?:string;level:string;count:number;started?:number;pace?:number};
@@ -150,7 +153,7 @@ export function TrainingOverview({state:incomingState,wordProgress,trainingLangu
  const collection=main?.collection;
  const compact=Boolean(collection||compactRows||onBrowseEditorial||state.preferSelected);
  const sourceId=collection?.listId;
- const browseSource=onBrowseSource ?? (sourceId && onBrowseEditorial ? () => onBrowseEditorial(sourceId) : undefined);
+ const browseSource=main?.onBrowseSource ?? onBrowseSource ?? (sourceId && onBrowseEditorial ? () => onBrowseEditorial(sourceId) : undefined);
  const personal=compact && main && (main.editorial??Boolean(collection))===false ? main : undefined;
  const offerMaterial=personal && !collection && personal.cardFilter==="both" && readyEdit && known
     && availability.dueToday===0 && availability.totalReviews===0 && availability.stillNew===0;

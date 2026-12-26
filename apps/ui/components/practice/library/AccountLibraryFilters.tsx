@@ -9,6 +9,7 @@ import type {PersonalCollection} from '@/lib/collections/sharing/personalCatalog
 import React, { useEffect, useState } from "react";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { getUiMessages, formatUiMessage } from "@/lib/uiMessages";
+import type { CollectionProgressFilter } from "@/lib/vocabulary/selection";
 import type { LibraryEntryFilters } from "@/lib/platform/librarySearchScope";
 import { readDictionaryCategoryCounts, readDictionaryCategory, type DictionarySearchCategory } from "@/lib/platform/dictionaryCategorySearch";
 import { readPlatformV2LibraryCounts } from "@/lib/platform/platformV2LibraryClient";
@@ -44,10 +45,13 @@ type PreviewScope = {
   groupCollectionCount?: number;
   collectionId?: string;
   collectionType?: "user" | "curated";
+  projection?: CollectionProgressFilter;
 };
 
 /** Draft previews read account material; only Apply changes the main search. */
-export function AccountLibraryFilters({ value, query, locale, collection, collections = [], onClose, onApply, category }: {
+export function AccountLibraryFilters({ value, query, locale, collection, collections = [], collectionProgress, collectionContains, onClose, onApply, category }: {
+  collectionProgress?: CollectionProgressFilter["progress"];
+  collectionContains?: string;
   collection?: WordListSummary | null;
   collections?: WordListSummary[];
   value: LibraryFilterDraft;
@@ -94,6 +98,8 @@ export function AccountLibraryFilters({ value, query, locale, collection, collec
     revision: account?.snapshot?.revision,
     ...(draft.labelId ? {labelId:draft.labelId, labelsRevision:labels.snapshot?.revision,groupCollectionCount:selectedGroup?.collectionCount} : {}),
     ...(draft.applyListFilter && selectedCollection ? {collectionId:selectedCollection.id,collectionType:selectedCollection.type} : {}),
+    ...(draft.applyListFilter && collectionProgress && selectedCollection?.id === value.collectionId &&
+      draft.languageCode === value.languageCode ? {projection:{progress:collectionProgress,contains:collectionContains}} : {}),
   };
   const key = JSON.stringify(scope);
   const [attempt, setAttempt] = useState(0);
@@ -110,7 +116,7 @@ export function AccountLibraryFilters({ value, query, locale, collection, collec
           const searchScope = {query:request.query,languageCode:request.languageCode,dictionaryId:request.dictionaryId,
             userId:request.userId,filters:request.filters,signal:controller.signal,
             material:request.labelId ? {kind:"label" as const,id:request.labelId} : request.collectionId && request.collectionType
-              ? {kind:"collection" as const,id:request.collectionId,collectionType:request.collectionType} : undefined};
+              ? {kind:"collection" as const,id:request.collectionId,collectionType:request.collectionType,...request.projection} : undefined};
           if (request.category === "headwords" || request.category === "alphabetical") {
             const counts=await readDictionaryCategoryCounts(searchScope,request.category);
             return {total:counts.totalGroups,meanings:counts.totalMeanings,hasMore:false};
@@ -127,7 +133,7 @@ export function AccountLibraryFilters({ value, query, locale, collection, collec
         libraryScope: {
           dictionaryIds: request.labelId || request.collectionId ? null : request.dictionaryId ? [request.dictionaryId] : null,
           ...(request.labelId ? {material:{kind:"label" as const,id:request.labelId}} : request.collectionId && request.collectionType ? { material: {
-            kind: "collection" as const, id: request.collectionId, collectionType: request.collectionType,
+            kind: "collection" as const, id: request.collectionId, collectionType: request.collectionType, ...request.projection,
           }} : {}),
           filters: request.filters,
         },

@@ -116,8 +116,10 @@ export function useLibrarySearchLifecycle({
   );
   const materialScope = useMemo<LibraryMaterialScope | undefined>(() => state.labelId && scoped
     ? { kind: "label", id: state.labelId } : collectionId && scoped
-    ? { kind: "collection", id: collectionId, collectionType: collectionType === "user" ? "user" : "curated" }
-    : undefined, [state.labelId, collectionId, collectionType, scoped]);
+    ? { kind: "collection", id: collectionId, collectionType: collectionType === "user" ? "user" : "curated",
+      ...(state.collectionProgress && {progress: state.collectionProgress}),
+      ...(state.collectionContains && {contains: state.collectionContains}) }
+    : undefined, [state.labelId, collectionId, collectionType, scoped, state.collectionProgress, state.collectionContains]);
   const materialScopeKey = JSON.stringify(materialScope ?? null);
   const groupScopeKey = JSON.stringify([
     material?.userId,
@@ -129,10 +131,14 @@ export function useLibrarySearchLifecycle({
     ...(filters ? [filters] : []),
   ]);
   const sameGroupScope = !material || state.groupScopeKey === groupScopeKey;
+  const listMode = Boolean(collectionId) && !scoped;
+  // A new collection intent can reset the parent snapshot while the hook
+  // stays mounted with the same read key (e.g. Training → Words, then Progress
+  // → the same Words). A timestamp alone cannot stand in for the discarded rows.
+  const snapshotRetained = listMode || state.groupScopeKey === groupScopeKey;
   const groupCursor = sameGroupScope
     ? (state.groupPageCursors[state.page - 1] ?? null)
     : null;
-  const listMode = Boolean(collectionId) && !scoped;
   const listPage = listMode ? page : 1;
   const readScopeKey = JSON.stringify([
     userId,
@@ -208,7 +214,7 @@ export function useLibrarySearchLifecycle({
       if (
         !force &&
         (pendingRef.current === readKey ||
-          (freshRef.current?.key === readKey &&
+          (snapshotRetained && freshRef.current?.key === readKey &&
             Date.now() - freshRef.current.at < 30000))
       ) {
         return;
@@ -247,7 +253,7 @@ export function useLibrarySearchLifecycle({
       }
 
       pendingRef.current = readKey;
-      setLoading(freshRef.current?.key !== readKey);
+      setLoading(!snapshotRetained || freshRef.current?.key !== readKey);
       setError(null);
       try {
         const trimmedQuery = query.trim() || undefined;
@@ -391,6 +397,7 @@ export function useLibrarySearchLifecycle({
       ready,
       listMode,
       readKey,
+      snapshotRetained,
       userId,
       beginSearch,
       setState,
@@ -451,7 +458,7 @@ export function useLibrarySearchLifecycle({
     }
     partialRef.current = null;
   }, [setState]);
-  const hasCurrentResults = freshRef.current?.key === readKey;
+  const hasCurrentResults = snapshotRetained && freshRef.current?.key === readKey;
 
   useEffect(
     () => () => {
@@ -467,6 +474,7 @@ export function useLibrarySearchLifecycle({
     loading,
     error,
     hasCurrentResults,
+    isPartial: partialRef.current?.key === readKey,
     runSearch,
     refresh,
     invalidateFreshness,

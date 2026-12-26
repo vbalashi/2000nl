@@ -343,3 +343,8 @@
 .searchRecovery { padding:16px 0; color:var(--practice-text); font-size:var(--practice-text-body); }
 .searchRecovery p { margin:6px 0; font-size:var(--practice-text-small); color:var(--practice-text-muted); }
 .searchRecovery > div { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:6px; }
+
+/* A variable-height Undo receipt must leave the page controls reachable. */
+.listPane:has(> [data-words-receipt]) .pagination { position: static; transform: none; align-self: center; order: 0; margin-bottom: 4px; }
+.listPane:has(> [data-words-receipt]) .results { padding-bottom: 12px; }
+.listPane > [data-words-receipt] { order: 1; }

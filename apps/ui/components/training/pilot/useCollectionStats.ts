@@ -1,4 +1,6 @@
 import type { TrainingSetupDraft } from "@/lib/training/setups/types";
+import { useCollectionCoverage } from "@/lib/collections/useCollectionWords";
+import { trainingMaterialKey } from "@/lib/training/activity/material";
 import { useTrainingCoverageState } from "@/lib/training/activity/useTrainingCoverage";
 import { parseActivityCalendar, type ActivityCalendar } from "@/lib/training/activity/model";
 import { coverageDate, dayTotal } from "@/lib/training/activity/summary";
@@ -19,12 +21,20 @@ export function recentPace(calendar: ActivityCalendar) {
   return answers >= 5 ? milliseconds / answers : undefined;
 }
 
-export function useCollectionStats(owner: string | undefined, language: string, draft: TrainingSetupDraft, onMap: boolean) {
-  const coverage = useTrainingCoverageState(owner, language, draft, onMap);
+type Source = {id:string; kind:"user" | "editorial" | "received"};
+
+export function useCollectionStats(owner: string | undefined, language: string, draft: TrainingSetupDraft, source?: Source) {
+  const material = useTrainingCoverageState(source ? undefined : owner, language, draft, false);
+  // A filtered recipe can still link to its source. Its availability and
+  // session progress retain their own, narrower denominators.
+  const collection = useCollectionCoverage({
+    owner: owner ?? "", language, id: source?.id ?? "", kind: source?.kind ?? "user", enabled:Boolean(owner && source),
+  });
   const query = new URLSearchParams({language}).toString();
   const activity = useAccountRead(`/api/training/activity?${query}`, owner ?? "", parseCalendar, Boolean(owner), 0);
   return {
-    coverage,
+    coverage: source ? collection : material,
+    wholeCollection: source ? !trainingMaterialKey(draft) : undefined,
     pace: activity.status === "ready" && !activity.refreshFailed ? recentPace(activity.value) : undefined,
   };
 }

@@ -47,7 +47,12 @@ export function isTrainingSetupDraft(value: unknown): value is TrainingSetupDraf
       new Set(value.dictionaryIds).size !== value.dictionaryIds.length ||
       !value.dictionaryIds.every(id => typeof id === "string" && uuid.test(id)))) return false;
   if (value.materialMode === "selected-dictionaries" && (!Array.isArray(value.dictionaryIds) || !value.dictionaryIds.length)) return false;
-  return (value.sourceWordStatus === undefined || value.sourceWordStatus === "learning" || value.sourceWordStatus === "all") && (value.vocabulary===undefined||parseVocabularySelection(value.vocabulary)!==null) && (value.librarySelection===undefined||parseLibraryTrainingSelection(value.librarySelection)!==null) && optionalArray(value.partOfSpeech, VOCABULARY_PARTS.map(part=>part.code), 12) &&
+  if (value.librarySelection !== undefined) {
+    const selection = parseLibraryTrainingSelection(value.librarySelection);
+    if (!selection || (selection.progress && ((value.materialMode ?? "collection") !== "collection" ||
+      !/^(curated|user):[^:]+$/.test(value.listValue) || !uuid.test(value.listValue.split(":")[1])))) return false;
+  }
+  return (value.sourceWordStatus === undefined || value.sourceWordStatus === "learning" || value.sourceWordStatus === "all") && (value.vocabulary===undefined||parseVocabularySelection(value.vocabulary)!==null) && optionalArray(value.partOfSpeech, VOCABULARY_PARTS.map(part=>part.code), 12) &&
     optionalArray(value.nounArticles, ["de", "het"], 2);
 }
 

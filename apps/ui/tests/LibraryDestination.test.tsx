@@ -19,7 +19,7 @@ vi.mock("@/components/training/wordlist/DictionarySearchTab", async () => {
       open: boolean;
       preload: boolean;
       collectionAction?: React.ReactNode;
-      searchState: { query: string; collectionId?: string; applyListFilter?: boolean };
+      searchState: { query: string; collectionId?: string; applyListFilter?: boolean; labelId?: string; languageCode?: string; searchCategory?: string; entryFilters?: unknown };
       onSearchStateChange: (update: (current: { query: string }) => { query: string }) => void;
     }) => ReactModule.createElement(
       "div",
@@ -30,6 +30,10 @@ vi.mock("@/components/training/wordlist/DictionarySearchTab", async () => {
         "data-active": String(open || preload),
         "data-query": searchState.query,
         "data-filter": searchState.applyListFilter ? searchState.collectionId : undefined,
+        "data-label": searchState.labelId,
+        "data-language": searchState.languageCode,
+        "data-category": searchState.searchCategory,
+        "data-entry-filters": JSON.stringify(searchState.entryFilters),
       },
       collectionAction,
       ReactModule.createElement("button", {
@@ -154,7 +158,10 @@ test("the matching editorial list opens training or the original word list witho
   expect(practice).toHaveBeenNthCalledWith(1,preview);
   expect(practice).toHaveBeenNthCalledWith(2,preview);
   fireEvent.click(screen.getByRole("button",{name:catalogCopy("ru").tab}));
-  expect(screen.getByRole("button",{name:/Все слова.*Op school/})).toHaveFocus();
+  expect(screen.getByRole("region",{name:"Op school"})).toBeVisible();
+  const back = screen.getByRole("button",{name:/Назад/});
+  expect(back).toHaveFocus();
+  fireEvent.click(back);
   rerender(view(0));
   expect(screen.queryByRole("button",{name:/Тренироваться.*Op school/})).toBeNull();
   expect(screen.getByRole("button",{name:/Op school.*Доступно 0/})).toBeVisible();
@@ -214,4 +221,20 @@ test("returning from training waits for Picks and opens the requested section on
   rerender(view(true));
   expect(screen.queryByRole("region",{name:section.name})).toBeNull();
   expect(screen.getByRole("button",{name:catalogCopy("en").knm})).toHaveAttribute("aria-pressed","true");
+});
+
+test("opening a saved label scope selects Words with its original language and filters", () => {
+  const filters = {parts:["noun" as const], article:"het" as const};
+  const labelScope = {labelId:"knm",labelName:"KNM",query:"school",category:"definitions" as const,filters};
+  const intent = {ownerId:props.userId,key:"training-label",contentLanguageCode:"nl",labelScope};
+  const {rerender} = render(<LibraryDestination {...props} open language="en" meaningIntent={intent}/>);
+  const words = screen.getByTestId("library-search");
+  expect(words).toHaveAttribute("data-open","true");
+  expect(words).toHaveAttribute("data-label","knm");
+  expect(words).toHaveAttribute("data-language","nl");
+  expect(words).toHaveAttribute("data-query","school");
+  expect(words).toHaveAttribute("data-category","definitions");
+  expect(words).toHaveAttribute("data-entry-filters",JSON.stringify(filters));
+  rerender(<LibraryDestination {...props} open userId="different" meaningIntent={intent}/>);
+  expect(screen.getByTestId("library-search")).not.toHaveAttribute("data-label");
 });

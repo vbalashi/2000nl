@@ -203,3 +203,14 @@ test("source choices omit labels and collections without readable material in th
   expect(screen.queryByRole("button",{name:"Dutch lesson"})).toBeNull();
   expect(screen.getByRole("button",{name:"German lesson"})).toBeInTheDocument();
 });
+
+test("previews the selected collection projection before applying more filters", async () => {
+  mocked.fetchPage.mockResolvedValue({librarySearch:{totalGroups:1}});
+  const draft = {...value,applyListFilter:true,collectionId:"own"};
+  render(<AccountLibraryFilters {...props} query="" value={draft} collections={[{id:"own",name:"Lesson",type:"user"}]}
+    collectionProgress="remaining" collectionContains="fiets" />);
+  await screen.findByText("Found: 1");
+  expect(mocked.fetchPage.mock.calls[0][0].libraryScope.material).toEqual({
+    kind:"collection",id:"own",collectionType:"user",progress:"remaining",contains:"fiets",
+  });
+});

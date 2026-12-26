@@ -1357,6 +1357,32 @@
       "sendSeparate": "ከም ፍሉይ ሕቶ ስደድ",
       "recipient": "ናብ ጉጅለ ደገፍ 2000NL",
       "addToDraft": "ናብ ረቂቕ ወስኽ"
+    },
+    "wordsKnown": {
+      "remove": "ብኢድ ዝተገብሩ ምልክታት ኣልግስ",
+      "markTitle": "ከም እትፈልጦም ምልክት ክግበረሎም?",
+      "removeTitle": "ብኢድ ዝተገብሩ ምልክታት ይእለዩ?",
+      "both": "ክልቲኡ ኣንፈታት",
+      "matching": "ምስ መጻረዪ ዝሰማምዑ ትርጉማት",
+      "already": "ኣብ ክልቲኡ ኣንፈታት ድሮ ዝተፈልጡ",
+      "alreadySingle": "ኣብዚ ኣንፈት ድሮ ዝተፈልጡ",
+      "stillKnown": "ምልክት ምስ ተኣልየ ዝተፈልጡ ኮይኖም ዝቕጽሉ",
+      "toMark": "ከም ዝተፈልጡ ምልክት ዝግበረሎም",
+      "toRemove": "ምልክቶም ዝእለዩ",
+      "change": "ዝቕየሩ ኣንፈታት",
+      "outcome": "ድሕሪ ለውጢ ኣብ ክልቲኡ ኣንፈታት ዝተፈልጡ፦ {count}",
+      "protected": "ዝተሰግሩ ኣንፈታት፦ {count}። ዝተሓብኡ፣ ዝደስከሉን ኣብ ኣገልግሎት ዘለዉን ካርድታት ኣይቕየሩን።",
+      "markHelp": "ኣብ ኩሎም እኩባት ገና ዘይተፈልጡ ኣንፈታት ጥራይ ይቕየሩ። ታሪኽ ድግግሞሽካ ይዕቀብ።",
+      "removeHelp": "ኣብ ኩሎም እኩባት ብኢድ ዝተገብሩ ምልክታት ይእለዩ። ዝተማሃርካዮም ትርጉማት ዝተፈልጡ ኮይኖም ክቕጽሉ ይኽእሉ። ታሪኽ ድግግሞሽካ ይዕቀብ።",
+      "confirmMark": "ከም እትፈልጦም ምልክት ግበር ({meanings})",
+      "confirmSingle": "ኣብዚ ኣንፈት ምልክት ግበር ({meanings})",
+      "confirmRemove": "ምልክታት ኣልግስ ({meanings})",
+      "marked": "ከም ዝተፈልጡ ምልክት ተገይርሎም፦ {meanings}",
+      "removed": "ብኢድ ዝተገብሩ ምልክታት ተኣልዮም፦ {meanings}",
+      "undone": "ተመሊሱ፦ {meanings}። ድሕሪኡ ዝተገብሩ ለውጥታት ተዓቂቦም።",
+      "unchanged": "ለውጢ የለን",
+      "expired": "ግዜ እዚ ተግባር ሓሊፉ።",
+      "limit": "ክሳብ 2,500 እታዎታትን 5,000 ትርጉማትን ምረጽ።"
     }
   },
   "wordDetails": {
@@ -2812,6 +2838,22 @@
       "play": "ጸወታታት ቃላት ተጻወት",
       "playRemaining": "ጸወታታት · ዝተረፉ ሕቶታት — {count}",
       "start": "ጀምር"
+    },
+    "trainingSource": {
+      "viewCollection": "እኩብ ርአ",
+      "known": "ዝተፈልጡ ትርጉማት፦ {known} ካብ {total}",
+      "wholeCollection": "ምሉእ እኩብ · {known} ካብ {total} ዝተፈልጡ"
+    },
+    "collectionWords": {
+      "all": "ኩሎም",
+      "known": "ዝተፈልጡ",
+      "remaining": "ዝተረፉ",
+      "about": "ብዛዕባ እቲ እኩብ",
+      "open": "ኣብ ቃላት ርአ",
+      "openSource": "ምንጪ ክፈት",
+      "addLabels": "ምልክታት ወስኽ",
+      "editLabels": "ምልክታት ኣርትዕ",
+      "wholeCollection": "እዚ መጻረዪ ኣብ ቃላት የለን። ምሉእ እኩብ ክትከፍት ትደሊ ዲኻ?"
     }
   },
   "tour": {
@@ -2823,9 +2865,10 @@
     "continue": "ቀጽል",
     "clickHint": "ምልክት ዘለዎ መጠወቒ ጠውቕ።",
     "interfaceTitle": "ቋንቋ መተግበሪ ምረጽ",
-    "interfaceBody": "ንመተግበሪን ነዚ መላለዪን ኣየናይ ቋንቋ ትደሊ፧ ካልእ ቋንቋ ምረጽ ወይ በዚ ዘሎ ቀጽል።",
+    "interfaceBody": "ቋንቋ ምናሌታትን መጠወቒታትን ምረጽ።",
     "translationTitle": "ቋንቋ ትርጉም ምረጽ",
     "translationBody": "ንትርጉማትን ኣብነታትን ቋንቋ ትርጉም ምረጽ። ካብ ቋንቋ መተግበሪ ክፍለ ይኽእል። ትርጉም ከተጥፍእ እውን ትኽእል።",
+    "translationNotice": "ብሰብ ሰርሖ ብልሒ ዝተዳለዉ ትርጉማት፣ ናይ OpenAI እውን፣ ጌጋታት ክህልዎም ይኽእል። ጽሬት ትርጉም ከከም ቋንቋኡ ይፈላለ።",
     "secondaryMention": "ጸኒሕካ ኣብ ቅጥዕታት → ቋንቋታት ካልኣይ ቋንቋ ትርጉም ክትውስኽ ትኽእል።",
     "startTitle": "ካርድታት ፈትን",
     "startBody": "ልምምድ ጀምር ወይ ቀጽል። ካርድታት እንተ ዘየለዉ፣ ቅጥዕታት ልምምድ ኣመዓራሪ ወይ ቤተ መጻሕፍቲ ክፈት።",

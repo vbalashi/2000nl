@@ -337,3 +337,21 @@ test('a reference row opens its exact source article, preserving dictionary and 
   expect(select).toHaveBeenLastCalledWith(row);expect(row.selectedEntryId).toBe(`pointer-${i}`);
  }
 });
+
+test("a Known projection counts only matching meanings even before the last page",async()=>{
+  const client=await import("@/lib/platform/wordsKnownClient");
+  const [article]=buildLibraryHeadwordGroupResults([multiSenseBankGroup]);
+  const id=article.selectedEntryId;
+  const read=vi.spyOn(client,"readMeaningKnowledge").mockResolvedValue(new Map([[id,{known:true,learningId:id}]]));
+  try {
+    vi.mocked(hydrateDictionaryWordResults).mockResolvedValue([{...article,matchingSenseIds:[id]}]);
+    vi.mocked(readDictionaryCategory).mockImplementation(async(_scope,category,publish)=>{
+      const page={id:category,total:null,page:{hasMore:true,nextCursor:"next"},items:[{entry:{id,headword:"bank"}}]};
+      publish(page,true);
+      return page;
+    });
+    render(<LibraryCategoryResults {...props} material={{kind:"collection",collectionType:"user",id:"collection",progress:"known"}}/>);
+    expect(await screen.findByText("Known")).toBeVisible();
+    expect(screen.getByText("1 meaning")).toBeVisible();
+  } finally { read.mockRestore(); }
+});

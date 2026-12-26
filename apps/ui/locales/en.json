@@ -1261,6 +1261,32 @@
       "closePanel": "Close {title}",
       "unknownLanguage": "Unknown language"
     },
+    "wordsKnown": {
+      "remove": "Remove manual marks",
+      "markTitle": "Mark as known?",
+      "removeTitle": "Remove manual marks?",
+      "both": "Both directions",
+      "matching": "Matching meanings",
+      "already": "Already known in both directions",
+      "alreadySingle": "Already known in this direction",
+      "stillKnown": "Still known after removal",
+      "toMark": "To mark as known",
+      "toRemove": "With marks to remove",
+      "change": "Directions to change",
+      "outcome": "Known in both directions after this change: {count}",
+      "protected": "Skipped directions: {count}. Hidden, frozen and active cards stay unchanged.",
+      "markHelp": "Only missing directions will change across all collections. Your review history stays intact.",
+      "removeHelp": "This removes manual marks across all collections. Learned meanings may stay known. Your review history stays intact.",
+      "confirmMark": "Mark {meanings} as known",
+      "confirmSingle": "Mark {meanings} in this direction",
+      "confirmRemove": "Remove marks from {meanings}",
+      "marked": "Marked as known: {meanings}",
+      "removed": "Manual marks removed: {meanings}",
+      "undone": "Restored: {meanings}. Later changes were kept.",
+      "unchanged": "Nothing to change",
+      "expired": "This action has expired.",
+      "limit": "Select up to 2,500 articles and 5,000 meanings."
+    },
     "wordsBulk": {
       "select": "Select articles",
       "cancel": "Cancel selection",
@@ -2188,6 +2214,17 @@
       "abbreviation": "abbr.",
       "prefix": "prefix"
     },
+    "collectionWords": {
+      "all": "All",
+      "known": "Known",
+      "remaining": "Remaining",
+      "about": "About",
+      "open": "View in Words",
+      "openSource": "Open source",
+      "addLabels": "Add labels",
+      "editLabels": "Edit labels",
+      "wholeCollection": "This filter is unavailable in Words. Open the whole collection instead?"
+    },
     "collectionDetails": {
       "source": "Source",
       "materialKind": "Material kind",
@@ -2704,6 +2741,11 @@
         }
       }
     },
+    "trainingSource": {
+      "viewCollection": "View collection",
+      "known": "{known} of {total} meanings known",
+      "wholeCollection": "Whole collection · {known} of {total} known"
+    },
     "trainingCollections": {
       "catalog": {
         "title": "Collections"
@@ -2823,9 +2865,10 @@
     "continue": "Continue",
     "clickHint": "Click the highlighted button.",
     "interfaceTitle": "Choose your interface language",
-    "interfaceBody": "Which language would you like for the app and this introduction? Choose another language or keep the current one.",
+    "interfaceBody": "Choose the language for menus and buttons.",
     "translationTitle": "Choose your translation language",
     "translationBody": "Choose a translation language for meanings and examples. It can differ from the interface language. You can also turn translations off.",
+    "translationNotice": "AI translations, including those from OpenAI, may contain mistakes. Quality varies by language.",
     "secondaryMention": "You can add a second translation language later in Settings → Languages.",
     "startTitle": "Try the cards",
     "startBody": "Start or resume training. If there are no cards, adjust training settings or open Library.",
