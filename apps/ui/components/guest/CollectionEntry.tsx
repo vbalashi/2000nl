@@ -222,7 +222,12 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
     void run("load");
   };
   const openGames = () => { journey.click("games"); setOverlay("games"); };
-  const closeGames = () => setOverlay(null);
+  const closeOverlay = () => {
+    // The load effect disables navigation on return. Mark it busy in this same
+    // render so LibraryFrame cannot focus a button just before it is disabled.
+    setBusy(true);
+    setOverlay(null);
+  };
   const openWords = (startedOnly: boolean) => {
     journey.click(startedOnly ? "progress" : "library");
     setView(startedOnly ? "started" : "all");
@@ -249,7 +254,7 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
     return () => clearTimeout(timer);
   }, [topic, userId, login, games, run]);
 
-  useBackLayer(games, closeGames);
+  useBackLayer(games, closeOverlay);
   const signIn = useCallback(() => {
     journey.click("sign_in");
     intent();
@@ -275,7 +280,7 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
   const signInScreen = login && <AuthScreen collectionSlug={slug} premium={overlay === "premium"} art={art} returnLabel={returnLabel}
     header={topic ? <TopicHeader topic={topic}/> : preview &&
       <header className="py-4 font-medium" lang={preview.language} dir="auto">{preview.title}</header>}
-    onReturn={topic ? () => { journey.click("login_back"); intent(); prepareGuestTranslation(); setOverlay(null); } : undefined} />;
+    onReturn={topic ? () => { journey.click("login_back"); intent(); prepareGuestTranslation(); closeOverlay(); } : undefined} />;
   if (login && (!words || !topic || failed)) return signInScreen;
   if (failed || !topic) return <main className={theme.theme + " flex min-h-dvh items-center justify-center bg-[var(--practice-canvas)] text-[var(--practice-text)]"} data-colour-mode="app">
     <div className="flex w-full max-w-lg flex-col justify-center gap-5 px-5 text-center">
@@ -299,7 +304,7 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
     </CollectionContinuation.Provider>;
   }
   const gameScreen = games && <React.Suspense fallback={<p role="status">{ui.trainingOverview.loading}</p>}>
-    <CollectionGames title={topic.title} slug={slug} close={closeGames} login={closeAccess} returnLabel={returnLabel}/>
+    <CollectionGames title={topic.title} slug={slug} close={closeOverlay} login={closeAccess} returnLabel={returnLabel}/>
   </React.Suspense>;
   if (games && !words) return gameScreen;
   if (view === "prompt") return <SaveProgress topic={{...topic,art}} skip={() => { journey.click("prompt_continue"); setView("run"); }} login={saveAndSignIn}/>;
