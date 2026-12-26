@@ -179,7 +179,7 @@ function CollectionCard({ topic, card, revealed, busy, close, advance, preferred
   ) : null;
   const model = publishedWord(card, active && activeLanguage === active ? media.translation : undefined);
   model.partOfSpeech = localizePlatformSemanticTerm(media.partOfSpeech, language) || undefined;
-  model.illustration = revealed ? media.illustration : undefined;
+  model.illustration = media.illustration;
   return (
     <div role="region" aria-label={ui.navigation.training} aria-busy={busy}
       data-training-session-layout="v2" data-colour-mode="app"

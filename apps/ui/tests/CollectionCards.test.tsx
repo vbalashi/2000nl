@@ -65,7 +65,7 @@ test("published text uses the ordinary meaning card and does not request transla
   expect(fetcher).not.toHaveBeenCalled();
 });
 
-test("uses the standard part-of-speech slot and renders a supplied scene only on reveal", async () => {
+test("uses the standard part-of-speech slot and keeps the standard scene in place across reveal", async () => {
   saveGuestTranslationLanguage("en");
   stubMedia(async () => new Response(null, { status: 404 }));
   const props = { topic, card, busy: false, advance: vi.fn(), close: vi.fn() };
@@ -75,7 +75,9 @@ test("uses the standard part-of-speech slot and renders a supplied scene only on
   const language = screen.getByTestId("guest-translation-language");
   expect(label.closest("header")).toContainElement(language);
   expect(language.closest('[data-testid="training-card-audio-corner"]')).not.toBeNull();
-  expect(screen.queryByTestId("training-face-scroll")?.querySelector("figure img")).toBeNull();
+  const face = screen.getByTestId("training-face-scroll");
+  expect(face).toHaveAttribute("data-answer", "false");
+  expect(face.querySelector("figure img")).toHaveAttribute("src", "/example.webp");
 
   rerender(<CollectionWord {...props} revealed />);
   expect(screen.getByTestId("training-answer-scroll").querySelector("figure img")).toHaveAttribute("src", "/example.webp");
