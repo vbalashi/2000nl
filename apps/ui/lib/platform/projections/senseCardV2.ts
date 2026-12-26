@@ -642,7 +642,7 @@ function publicContentKind(
   return null;
 }
 
-function semanticTerm(namespace: string, value: string): PlatformSemanticTermV2 {
+export function semanticTerm(namespace: string, value: string): PlatformSemanticTermV2 {
   return {
     termId: `${namespace}.${value}`,
     messageKey:

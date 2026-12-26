@@ -1,14 +1,21 @@
 "use client";
 
+import type { PlatformSenseCardEntryV2 } from "../../../../packages/shared/types/platformV2";
 import { useEffect, useRef, useState } from "react";
 
 type Translation = { word: string | null; definition: string | null; example: string | null };
 type Result = { status: "unavailable" | "failed" } | { status: "ready"; translation: Translation };
+type CardDetails = {
+  partOfSpeech?: PlatformSenseCardEntryV2["partOfSpeech"];
+  illustration?: PlatformSenseCardEntryV2["illustration"];
+};
 type TranslationRequest = { language: string };
 
 export function useGuestCardMedia(slug: string, cardId: string) {
   const url = `/api/guest/${encodeURIComponent(slug)}/media?cardId=${encodeURIComponent(cardId)}`;
   const audio = useRef<HTMLAudioElement>();
+  const [details, setDetails] = useState<{ url: string; card: CardDetails }>();
+  const cardDetails = details?.url === url ? details.card : undefined;
   const [audioFailed, setAudioFailed] = useState(false);
   const [request, setRequest] = useState<TranslationRequest | null>(null);
   const [resolved, setResolved] = useState<{ request: TranslationRequest; result: Result }>();
@@ -24,6 +31,20 @@ export function useGuestCardMedia(slug: string, cardId: string) {
       player.load();
     }
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const deadline = window.setTimeout(() => controller.abort(), 12_000);
+    void (async () => {
+      const response = await fetch(`${url}&kind=details`, { signal });
+      if (!response.ok) return;
+      const card: CardDetails = await response.json();
+      if (!signal.aborted) setDetails({ url, card });
+    })().catch(() => { /* An optional media read cannot block the card. */ })
+      .finally(() => window.clearTimeout(deadline));
+    return () => { window.clearTimeout(deadline); controller.abort(); };
+  }, [url]);
 
   function playAudio() {
     setAudioFailed(false);
@@ -71,6 +92,8 @@ export function useGuestCardMedia(slug: string, cardId: string) {
   }
 
   return {
+    illustration: cardDetails?.illustration,
+    partOfSpeech: cardDetails?.partOfSpeech,
     playAudio, audioFailed, showTranslation,
     hideTranslation: () => setRequest(null),
     activeLanguage: request?.language,
