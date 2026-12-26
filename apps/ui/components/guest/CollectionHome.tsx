@@ -23,6 +23,7 @@ type Props = {
   busy: boolean;
   start: () => void;
   login: () => void;
+  upgrade: () => void;
   games?: () => void;
   collections: readonly GuestCollection[];
   onSelect: (slug: string) => void;
@@ -78,7 +79,7 @@ function publishedTraining(source: Pick<GuestCollection, "slug" | "title" | "lan
   };
 }
 
-export function CollectionHome({ topic, busy, start, login, games, collections, onSelect, onWords, immersive, children }: Props) {
+export function CollectionHome({ topic, busy, start, login, upgrade, games, collections, onSelect, onWords, immersive, children }: Props) {
   const language = useInterfaceLanguage();
   const { mode, palette, cycle } = useGuestAppearance();
   const library = Boolean(children) && !immersive;
@@ -115,7 +116,7 @@ export function CollectionHome({ topic, busy, start, login, games, collections, 
             }}>
             {limited && <DailyExerciseLimit userId="visitor" language={language}
               resetsAt={topic.allowance?.resetsAt}
-              onUpgrade={() => window.location.assign(`/pricing?language=${language}`)} />}
+              onUpgrade={upgrade} />}
             <div className={viewport.viewport}>
               <div className={viewport.reading}>
                 <ProductionArticleReading>

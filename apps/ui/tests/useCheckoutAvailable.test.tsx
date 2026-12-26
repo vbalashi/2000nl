@@ -22,6 +22,20 @@ test("a disabled sales channel never requests checkout or retains an old upgrade
   await waitFor(() => expect(result.current).toBe(true));
   window.dispatchEvent(new Event("focus"));
   await waitFor(() => expect(result.current).toBe(false));
-  expect(sandbox).toHaveBeenCalledOnce();
+  expect(sandbox).not.toHaveBeenCalled();
   expect(live).not.toHaveBeenCalled();
+});
+
+test("visitors can sign in before the protected live catalog is consulted", async () => {
+  mode.mockResolvedValue("live");
+  live.mockResolvedValue({checkoutReady: false});
+  const wrapper = ({children}:{children:ReactNode}) =>
+    <CommercialPolicyProvider enabled>{children}</CommercialPolicyProvider>;
+  const { result, rerender } = renderHook((id) => useCheckoutAvailable(id, true), {wrapper, initialProps: "visitor"});
+  await waitFor(() => expect(result.current).toBe(true));
+  expect(mode).toHaveBeenLastCalledWith(expect.any(AbortSignal), true);
+  expect(live).not.toHaveBeenCalled();
+  rerender("learner");
+  await waitFor(() => expect(live).toHaveBeenCalledOnce());
+  expect(result.current).toBe(false);
 });

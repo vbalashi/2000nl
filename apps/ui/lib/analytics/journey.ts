@@ -9,7 +9,7 @@ export const guestActions = [
 export type GuestAction = typeof guestActions[number];
 export const guestEvents = [
   "guest_opened", "guest_training_started", "guest_prompt_shown",
-  "guest_signin_opened", "guest_signin_completed", "guest_load_failed",
+  "guest_signin_opened", "guest_signin_completed", "guest_premium_opened", "guest_load_failed",
 ] as const;
 export const limitEvents = [
   "daily_limit_viewed", "premium_offer_viewed", "premium_clicked", "limit_back",

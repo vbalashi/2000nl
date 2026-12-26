@@ -15,11 +15,12 @@ import { useInterfaceLanguage } from "@/lib/i18n/useInterfaceLanguage";
 import { CollectionAlternatives } from "./CollectionAlternatives";
 import type { Topic } from "./CollectionTraining";
 
-export function CollectionResult({ topic, home, openWords, openGames, saveAndSignIn }: {
+export function CollectionResult({ topic, home, openWords, openGames, upgrade, saveAndSignIn }: {
   topic: Topic;
   home: () => void;
   openWords: () => void;
   openGames: () => void;
+  upgrade: () => void;
   saveAndSignIn: () => void;
 }) {
   const language = useInterfaceLanguage();
@@ -30,7 +31,7 @@ export function CollectionResult({ topic, home, openWords, openGames, saveAndSig
     <main className="mx-auto flex min-h-full max-w-lg flex-col py-4">
       <BrandLogo className="mx-4 mb-4 text-xl font-medium" accentClassName="text-inherit"/>
       {limited ? <DailyExerciseLimit userId="visitor" language={language} completed={topic.allowance?.used} resetsAt={topic.allowance?.resetsAt}
-        onExit={home} onUpgrade={()=>window.location.assign(`/pricing?language=${language}`)} onSave={saveAndSignIn}>
+        onExit={home} onUpgrade={upgrade} onSave={saveAndSignIn}>
         <button type="button" className={progress.result} onClick={openWords}>
           <span className={progress.resultArt}><Image alt="" src={art || "/icons/learning-cards.svg"} width={62} height={62} unoptimized/></span>
           <span className={progress.resultDetails}>

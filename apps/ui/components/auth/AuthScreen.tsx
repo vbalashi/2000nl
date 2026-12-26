@@ -37,12 +37,13 @@ const OTP_PLACEHOLDER = Array.from({ length: OTP_LENGTH }, (_, i) =>
 
 const translations = localizedSection("auth");
 
-export function AuthScreen({ footer, connectRequest, collectionSlug, onReturn, returnLabel, art, header }: {
+export function AuthScreen({ footer, connectRequest, collectionSlug, premium, onReturn, returnLabel, art, header }: {
   onReturn?: () => void;
   returnLabel?: string;
   art?: string;
   header?: ReactNode;
   collectionSlug?: string;
+  premium?: boolean;
   footer?: ReactNode;
   connectRequest?: string;
 } = {}) {
@@ -246,7 +247,7 @@ export function AuthScreen({ footer, connectRequest, collectionSlug, onReturn, r
       </label>}
       {message && message !== "successMessage" && <p role={messageType === "error" ? "alert" : "status"}>{t[message]}</p>}
       <button className={styles.primary} disabled={loading || (code && otp.length !== OTP_LENGTH)}>
-        {code ? loading ? t.verifyLoading : onReturn ? features.guestCollection.save : t.verifyButton
+        {code ? loading ? t.verifyLoading : onReturn && !premium ? features.guestCollection.save : t.verifyButton
           : loading ? t.submitLoading : t.submitButton}
       </button>
     </form>

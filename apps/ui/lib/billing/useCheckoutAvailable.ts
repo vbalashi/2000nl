@@ -15,9 +15,15 @@ export function useCheckoutAvailable(userId: string, active: boolean) {
     const controller = new AbortController();
     async function refresh() {
       try {
-        const mode = await fetchBillingMode(controller.signal);
+        // Visitors can request sign-in, never an authenticated catalog or checkout.
+        const guest = userId === "visitor";
+        const mode = await fetchBillingMode(controller.signal, guest);
         if (!mode || controller.signal.aborted) {
           if (!controller.signal.aborted) setAvailableFor(null);
+          return;
+        }
+        if (guest) {
+          setAvailableFor(userId);
           return;
         }
         const catalog = await (mode === "live" ? fetchLiveCatalog(controller.signal) : fetchSandboxCatalog(controller.signal));

@@ -22,6 +22,7 @@ different things. Landing links count clicks even if the app never loads.
 | `guest_card_accepted` | The practice RPC accepted this step. No preview, conflict, failed write or focus refresh. Step spans collections in this trial and 101 groups later steps. The separate `reached_limit=yes` uses the real remaining allowance, including carryover. |
 | `guest_prompt_shown` | Save prompt after step five when another card exists. Compare prompt_save, prompt_continue (also close or Escape) and prompt_back. |
 | `guest_signin_opened`, `guest_signin_completed` | Opening sign-in and returning after OTP or provider login. The success marker must still be in memory and the trial cookie present. A return on a different device, delayed admission or an interrupted callback can be missed. Includes existing accounts. |
+| `guest_premium_opened` | In-app Premium offer mounted after sign-in from the guest limit. Requires an eligible Free account and a same-tab request made within 30 minutes. This counts the screen, not a loaded price or a purchase. |
 | `guest_load_failed` | Failed guest interaction with an existing trial. |
 | `daily_limit_viewed`, `premium_offer_viewed`, `premium_clicked`, `limit_back` | Visible training limit, visible upgrade button, upgrade click and explicit return. Split by guest or account. An upgrade click does not establish payment. Leaving does not prove a decision to wait. |
 
@@ -42,7 +43,9 @@ Do not count all distinct IDs in this project as people.
 
 The first-party POST accepts only an allowed signal with an expiring signed
 page ticket. Card depth comes exclusively from the practice endpoint.
-No new browser storage, user profiles, full URLs, location, content, form
+Analytics adds no browser storage. The existing session-scoped sign-in handoff
+records the selected action so Premium and Save remain independent.
+No user profiles, full URLs, location, content, form
 fields, account IDs, trial tokens or authorization headers are sent to PostHog.
 Do Not Track and Global Privacy Control suppress these journey reports.
 Standard request metadata may reach the app server. Avoid logging request
