@@ -417,7 +417,12 @@
       "daysAgo": "Dni temu",
       "allDueToday": "Wszystkie dostępne fiszki",
       "allDueHelp": "Wybierz „Całość”, aby uwzględnić dostępne fiszki zgodnie z wybraną proporcją nowych fiszek i powtórek. Sesja kończy się po jednokrotnym przejściu przez ten zestaw.",
-      "mixHelp": "Ustaw docelową proporcję. Rzeczywisty podział zależy od dostępnych fiszek."
+      "mixHelp": "Ustaw docelową proporcję. Rzeczywisty podział zależy od dostępnych fiszek.",
+      "loadChannels": "Wczytaj nazwy kanałów",
+      "channelPrivacy": "Identyfikatory filmów z listy zostaną wysłane do YouTube.",
+      "findVideo": "Znajdź kanał lub film",
+      "titlesUnavailable": "Niektóre tytuły są niedostępne. Nadal możesz wybierać filmy według identyfikatora.",
+      "noVideos": "Nie znaleziono filmów"
     },
     "accountTrainingSetups": {
       "loading": "Wczytywanie zapisanego treningu…",
@@ -1383,6 +1388,14 @@
       "unchanged": "Brak zmian",
       "expired": "Ta operacja wygasła.",
       "limit": "Możesz wybrać do 2500 haseł i 5 000 znaczeń."
+    },
+    "dictionaryGames": {
+      "pastSingular": "Czas przeszły · liczba pojedyncza",
+      "pastPlural": "Czas przeszły · liczba mnoga",
+      "synonym": "Na podstawie obu definicji i podanych liter znajdź słowo o znaczeniu zbliżonym do {word}",
+      "inside": "Tylko synonimy z tego zestawu",
+      "unavailable": "Ćwiczenia słownikowe są niedostępne. Wybierz mniej słów lub użyj gotowych pytań.",
+      "tryAgain": "Słownik podaje inne słowo. Spróbuj ponownie lub wyświetl odpowiedź."
     }
   },
   "wordDetails": {

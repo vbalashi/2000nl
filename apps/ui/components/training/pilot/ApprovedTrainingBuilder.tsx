@@ -49,12 +49,14 @@ import type {
   TrainingSessionSize,
 } from "@/lib/types";
 import { exerciseSummary } from "@/lib/training/exerciseSummary";
+import { YouTubeActivityFilter } from "./YouTubeActivityFilter";
 import { TrainingSourcePicker } from "./TrainingSourcePicker";
 import { TrainingMixPicker } from "@/components/training/pilot/TrainingMixPicker";
 import { TrainingSessionSizePicker } from "@/components/training/pilot/TrainingSessionSizePicker";
 import s from "@/components/training/pilot/approvedTrainingBuilder.module.css";
 
 type Props = {
+  ownerId?: string;
   needsSource?: boolean;
   sourceUnavailable?: boolean;
   initialSection?: "session";
@@ -251,8 +253,11 @@ export function ApprovedTrainingBuilder(p: Props) {
         : p.lists.find((item) => item.value === p.draft.listValue)?.label ||
           c.materialUnavailable;
   const filterValue={vocabulary:p.draft.vocabulary??DEFAULT_VOCABULARY_SELECTION,parts:(p.draft.partOfSpeech??[]).map(partId).filter((id):id is NonNullable<typeof id>=>Boolean(id)),article:singleNounArticle(p.draft.nounArticles??[])};
+  const selectedVideo = p.sources.find(item => item.youtubeId && item.value === p.draft.sourceValue);
+  const showYouTube = p.draft.sourceValue === "kind:youtube" || p.sources.some(item => item.youtubeId);
+  const videoFilter = Boolean(selectedVideo || p.draft.sourceValue === "kind:youtube");
   const activityScope = [
-    p.draft.sourceValue !== "all"
+    !videoFilter && p.draft.sourceValue !== "all"
       ? p.sources.find(option => option.value === p.draft.sourceValue)?.label ??
         (p.draft.sourceValue === "kind:youtube" ? c.youtube : localizedField("trainingBuilderActions", "savedSource")[p.interfaceLanguage])
       : null,
@@ -521,8 +526,17 @@ export function ApprovedTrainingBuilder(p: Props) {
               {section(
                 "filters",
                 b.filters,
-                <VocabularyFilterSummary value={filterValue} language={p.interfaceLanguage}/>,
+                <>
+                  {videoFilter && <><bdi>{selectedVideo?.label ?? c.youtube}</bdi> · </>}
+                  <VocabularyFilterSummary value={filterValue} language={p.interfaceLanguage}/>
+                </>,
                 <div>
+                  {showYouTube && <YouTubeActivityFilter
+                    key={p.ownerId} ownerId={p.ownerId} locale={p.interfaceLanguage}
+                    visible={open.includes("filters")} sources={p.sources}
+                    selected={p.draft.sourceValue}
+                    onChange={sourceValue => p.onDraftChange(current => ({ ...current, sourceValue }))}
+                  />}
                   <VocabularyFilters value={filterValue} language={p.interfaceLanguage} languageCode={p.languageCode} onChange={next=>p.onDraftChange(current=>({...current,...(next.vocabulary!==filterValue.vocabulary?{vocabulary:next.vocabulary}:{}),...(next.parts!==filterValue.parts||next.article!==filterValue.article?{partOfSpeech:next.parts.map(partCode),nounArticles:next.article?[next.article]:[]}: {})}))}/>
                   {p.draft.librarySelection&&(p.draft.librarySelection.articles||p.draft.librarySelection.query||p.draft.librarySelection.labelId||
                     p.draft.librarySelection.contains||(p.draft.librarySelection.progress&&p.draft.librarySelection.progress!=="all"))&&<p className={s.help}>{[p.draft.librarySelection.labelName,

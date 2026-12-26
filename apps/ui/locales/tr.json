@@ -417,7 +417,12 @@
       "daysAgo": "gün önce",
       "allDueToday": "Kullanılabilir tüm kartlar",
       "allDueHelp": "Oturum dağılımına uyan tüm kartları dahil etmek için Tümü'nü seçin. Kartlar bir kez gösterildikten sonra oturum biter.",
-      "mixHelp": "Hedef sıra. Gerçek dağılım kullanılabilir kartlara bağlıdır."
+      "mixHelp": "Hedef sıra. Gerçek dağılım kullanılabilir kartlara bağlıdır.",
+      "loadChannels": "Kanal adlarını yükle",
+      "channelPrivacy": "Listedeki videoların kimlikleri YouTube’a gönderilir.",
+      "findVideo": "Kanal veya video ara",
+      "titlesUnavailable": "Bazı başlıklar kullanılamıyor. Videoları kimliklerine göre seçebilirsiniz.",
+      "noVideos": "Video bulunamadı"
     },
     "accountTrainingSetups": {
       "loading": "Kayıtlı alıştırmalar yükleniyor…",
@@ -1383,6 +1388,14 @@
       "unchanged": "Değişiklik yok",
       "expired": "Bu işlemin süresi doldu.",
       "limit": "En fazla 2.500 sözlük maddesi ve 5.000 anlam seç."
+    },
+    "dictionaryGames": {
+      "pastSingular": "Geçmiş zaman · tekil",
+      "pastPlural": "Geçmiş zaman · çoğul",
+      "synonym": "İki tanım ve harf ipucuyla {word} sözcüğüne yakın anlamlı bir sözcük bulun",
+      "inside": "Yalnızca seçilen sözcükler arasındaki eş anlamlılar",
+      "unavailable": "Sözlük alıştırmaları kullanılamıyor. Daha az sözcük seçin veya hazır soruları kullanın.",
+      "tryAgain": "Sözlükte farklı bir sözcük var. Tekrar deneyin veya yanıtı görüntüleyin."
     }
   },
   "wordDetails": {

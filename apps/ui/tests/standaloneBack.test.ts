@@ -70,3 +70,29 @@ test("the right edge only revisits a known in-app browsing step", () => {
   expect(forward).toHaveBeenCalledOnce();
   expect(history.back).not.toHaveBeenCalled();
 });
+
+test("only adjacent same-origin collection pages support a standalone cross-document Back", () => {
+  install();
+  const origin = location.origin;
+  const entry = {index: 1, url: origin + "/collections/garden"};
+  history.replaceState({}, "", entry.url);
+  const previous = {url: origin + "/collections/market"};
+  const navigation = {currentEntry:entry, entries:() => [previous,entry]};
+  Object.defineProperty(window, "navigation", {configurable:true, value:navigation});
+  try {
+    for (const url of ["https://example.invalid/collections/market", origin + "/", entry.url,
+      origin + "/collections/market/other", origin + "/collections/market?token=test", ""]) {
+      previous.url = url;
+      swipe(2,180);
+    }
+    previous.url = origin + "/collections/market";
+    entry.index = 0;
+    swipe(2,180);
+    expect(history.back).not.toHaveBeenCalled();
+    entry.index = 1;
+    swipe(2,180);
+    expect(history.back).toHaveBeenCalledOnce();
+  } finally {
+    Reflect.deleteProperty(window, "navigation");
+  }
+});

@@ -1,6 +1,6 @@
 /** Bound bytes even when Content-Length is absent/untrusted (streamed bodies). */
 export async function readBoundedJson(
-  request: Request,
+  request: Pick<Request, "body" | "headers">,
   limit: number,
   options?: { allowEmpty?: boolean },
 ): Promise<{ body: unknown } | { error: "invalid" | "too_large" }> {

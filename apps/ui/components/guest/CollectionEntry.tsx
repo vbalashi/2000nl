@@ -15,7 +15,7 @@ import { plan, type Topic } from "./CollectionTraining";
 import { TrainingCompletion } from "@/components/training/v2/TrainingCompletion";
 import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import { publicDestination } from "@/lib/collections/publicDestination";
-import { runAfterBackLayers, useBackLayer, useBackLayerHistory } from "@/components/navigation/useBackLayer";
+import { BackLayerScope, runAfterBackLayers, useBackLayer, useBackLayerHistory } from "@/components/navigation/useBackLayer";
 import { useCollectionPreviews } from "@/lib/collectionPreview";
 import { previewArtUrl } from "@/lib/preview";
 import { takeCollectionLogin } from "@/lib/diagnostics/collectionMilestones";
@@ -42,25 +42,26 @@ function intent(slug?:string) {
     else sessionStorage.removeItem(pendingKey);
   } catch { /* Explicit save remains available after login. */ }
 }
-type View = "home" | "run" | "result" | "complete" | "prompt" | "all" | "started" | "games";
+type View = "home" | "run" | "result" | "complete" | "prompt" | "all" | "started";
 type Action = "load" | "start" | "reveal" | "save" | number;
 
 
 export function CollectionEntry({ slug, userId, children }: { slug: string; userId?: string; children?: ReactNode }) {
   const language = useInterfaceLanguage();
-  const { features: { guestCollection: copy }, ui } = getInterfaceCatalog(language);
+  const { features: { guestCollection: copy, libraryOrganization }, ui } = getInterfaceCatalog(language);
   const [topic, setTopic] = useState<Topic>();
   useBackLayerHistory();
   const [view, setView] = useState<View>("home");
   const playing = view === "run" || view === "complete";
-  const games = view === "games";
+  const [overlay, setOverlay] = useState<"games" | "login" | null>(null);
+  const games = overlay === "games";
+  const login = overlay === "login";
   const words = view === "all" || view === "started";
   const [resume, setResume] = useState(false);
   const previews = useCollectionPreviews();
   const preview = previews.find(item => item.slug === (topic?.slug ?? slug));
 
   const [dismissed,setDismissed] = useState(false);
-  const [login, setLogin] = useState(false);
   const [answer, setAnswer] = useState<{ id: string; completed: number }>();
   const revealed = !!answer && answer.id === topic?.card?.id && answer.completed === topic.completed;
   const [busy, setBusy] = useState(true);
@@ -74,7 +75,7 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
     setTopic(undefined);
     setView("home");
     setAnswer(undefined);
-    setLogin(true);
+    setOverlay("login");
   }, [slug]);
 
   const run = useCallback(async (action: Action, prior?: Topic) => {
@@ -195,12 +196,14 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
     setAnswer(undefined);
     void run("load");
   };
-  const openGames = () => setView("games");
+  const openGames = () => setOverlay("games");
+  const closeGames = () => setOverlay(null);
   const openWords = (startedOnly: boolean) => setView(startedOnly ? "started" : "all");
   // TrainingSessionChrome owns Back while a real card is visible. The
   // full-screen prompt, results and library replace it, never stack on it.
-  const ownsBack = words || view === "complete" || view === "result";
-  useBackLayer(ownsBack && !login, () => { if (!busy) home(); });
+  // Keep the Library step under games and sign-in, even while its details are hidden.
+  const ownsBack = words || (!overlay && (view === "complete" || view === "result"));
+  useBackLayer(ownsBack, () => { if (!busy) home(); });
   useBackLayer(view === "prompt" && !login, () => setView("run"));
   useEffect(() => {
     if (!topic?.allowance || userId || login || games) return;
@@ -209,23 +212,26 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
     return () => clearTimeout(timer);
   }, [topic, userId, login, games, run]);
 
-  useBackLayer(games, () => setView("home"));
+  useBackLayer(games, closeGames);
   const signIn = useCallback(() => {
     intent();
     prepareGuestTranslation(slug);
-    setLogin(true);
+    setOverlay("login");
   }, [slug]);
   const saveAndSignIn = () => {
     prepareGuestTranslation(slug);
     intent(topic?.completed || topic?.gameCompleted ? slug : undefined);
     if (view === "prompt") setView("run");
-    setLogin(true);
+    setOverlay("login");
   };
   const art = preview && previewArtUrl(preview);
-  if (login) return <AuthScreen collectionSlug={slug} art={art}
+  const returnLabel = words ? libraryOrganization.back + " · " + ui.navigation.library :
+    view === "result" ? libraryOrganization.back : undefined;
+  const signInScreen = login && <AuthScreen collectionSlug={slug} art={art} returnLabel={returnLabel}
     header={topic ? <TopicHeader topic={topic}/> : preview &&
       <header className="py-4 font-medium" lang={preview.language} dir="auto">{preview.title}</header>}
-    onReturn={topic ? () => { intent(); prepareGuestTranslation(); setLogin(false); } : undefined} />;
+    onReturn={topic ? () => { intent(); prepareGuestTranslation(); setOverlay(null); } : undefined} />;
+  if (login && (!words || !topic || failed)) return signInScreen;
   if (failed || !topic) return <main className={theme.theme + " flex min-h-dvh items-center justify-center bg-[var(--practice-canvas)] text-[var(--practice-text)]"} data-colour-mode="app">
     <div className="flex w-full max-w-lg flex-col justify-center gap-5 px-5 text-center">
     <BrandLogo/>
@@ -246,9 +252,10 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
       {children}
     </CollectionContinuation.Provider>;
   }
-  if (games) return <React.Suspense fallback={<p role="status">{ui.trainingOverview.loading}</p>}>
-    <CollectionGames title={topic.title} slug={slug} close={()=>setView("home")} login={closeAccess}/>
+  const gameScreen = games && <React.Suspense fallback={<p role="status">{ui.trainingOverview.loading}</p>}>
+    <CollectionGames title={topic.title} slug={slug} close={closeGames} login={closeAccess} returnLabel={returnLabel}/>
   </React.Suspense>;
+  if (games && !words) return gameScreen;
   if (view === "prompt") return <SaveProgress topic={{...topic,art}} skip={()=>setView("run")} login={saveAndSignIn}/>;
   if (view === "result") return <CollectionResult topic={{...topic,art}} home={home}
     openWords={() => openWords(false)} openGames={openGames} saveAndSignIn={saveAndSignIn}/>;
@@ -270,10 +277,41 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
         close={home} advance={() => void run(revealed ? 0 : "reveal", topic)}/>
     )
   ) : null;
-  return <CollectionHome topic={{...topic,art}} busy={busy} start={start} login={signIn}
+  const frame = <CollectionHome topic={{...topic,art}} busy={busy} start={start} login={signIn}
     games={topic.gamesAvailable ? openGames : undefined} immersive={playing}
     collections={topic.collections ?? []} onSelect={select}
     onWords={openWords}>
     {content}
   </CollectionHome>;
+  if (!words) return frame;
+  return <>
+    <LibraryFrame covered={Boolean(overlay)} busy={busy}>{frame}</LibraryFrame>
+    {signInScreen}
+    {gameScreen}
+  </>;
+}
+
+// Keep the selected meaning, filter and scroll in the live collection only.
+// Its normal refresh still removes withdrawn meanings when the user returns.
+function LibraryFrame({covered, busy, children}: {covered:boolean; busy:boolean; children:ReactNode}) {
+  const opener = useRef<HTMLElement | null>(null);
+  const returning = useRef(false);
+  useEffect(() => {
+    if (covered) {
+      returning.current = true;
+      return;
+    }
+    if (!returning.current || busy) return;
+    const frame = requestAnimationFrame(() => {
+      returning.current = false;
+      if (document.activeElement === document.body) opener.current?.focus({preventScroll:true});
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [covered, busy]);
+  return <div hidden={covered} className={covered ? undefined : "contents"} onClickCapture={event => {
+    // Touch activation need not focus the button.
+    if (event.target instanceof Element) opener.current = event.target.closest("button");
+  }}>
+    <BackLayerScope enabled={!covered}>{children}</BackLayerScope>
+  </div>;
 }

@@ -417,7 +417,12 @@
       "daysAgo": "Days ago",
       "allDueToday": "All available cards",
       "allDueHelp": "Choose All to include the available cards that match the session mix. The session ends after one pass.",
-      "mixHelp": "Target rhythm; the actual mix depends on available cards."
+      "mixHelp": "Target rhythm; the actual mix depends on available cards.",
+      "loadChannels": "Load channel names",
+      "channelPrivacy": "This sends the IDs of the listed videos to YouTube.",
+      "findVideo": "Find a channel or video",
+      "titlesUnavailable": "Some titles are unavailable. You can still select videos by ID.",
+      "noVideos": "No matching videos"
     },
     "accountTrainingSetups": {
       "loading": "Loading saved training…",
@@ -1383,6 +1388,14 @@
       "previousReceived": "We received the earlier version. Your edits are still in this draft.",
       "previousUnconfirmed": "The earlier version has no receipt yet and may still arrive. You can send your edits as a separate request.",
       "sendSeparate": "Send as a separate request"
+    },
+    "dictionaryGames": {
+      "pastSingular": "Simple past · singular",
+      "pastPlural": "Simple past · plural",
+      "synonym": "Use both definitions and the letter clue to find a word close in meaning to {word}",
+      "inside": "Synonyms only within this selection",
+      "unavailable": "Dictionary exercises are unavailable. Try a smaller selection or use the prepared questions.",
+      "tryAgain": "The dictionary gives a different word. Try again or show the answer."
     }
   },
   "wordDetails": {

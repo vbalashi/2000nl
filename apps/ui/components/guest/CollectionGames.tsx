@@ -20,11 +20,13 @@ type Batch = {
 export function CollectionGames({
   slug,
   title,
+  returnLabel,
   close,
   login,
 }: {
   slug: string;
   title: string;
+  returnLabel?: string;
   close: () => void;
   login: () => void;
 }) {
@@ -32,7 +34,7 @@ export function CollectionGames({
   const { common, features, onboarding, ui } = getInterfaceCatalog(language);
   const copy = features.guestGames;
   const { gamePractice } = features.wordProgress.map;
-  const backLabel = ui.trainingSession.back;
+  const backLabel = returnLabel ?? ui.trainingSession.back;
   const url = "/api/guest/" + slug + "/games";
   const [batch, setBatch] = useState<Batch>();
   const [round, setRound] = useState<Round>();

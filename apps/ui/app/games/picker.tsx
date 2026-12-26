@@ -14,6 +14,7 @@ import ru from "./picker.ru.json";
 import s from "./picker.module.css";
 
 export type GameLibrary = {
+  selection?: import("@/components/training/wordlist/libraryGameSelection").GameSelection & {total: number};
   scope?: import("@/components/training/wordlist/libraryGameSelection").GameScope;
   words: readonly {
     id: string;

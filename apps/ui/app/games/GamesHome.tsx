@@ -6,6 +6,7 @@ import type { Catalog, Language, Pack } from "./model";
 import type { MaterialOption } from "./materialOptions";
 import type { Progress } from "./progress";
 import { dayKey, packProgress } from "./progress";
+import { gameGroupName } from "./dictionaryOptions";
 import { gameIcon } from "./gameIcons";
 import { toggleGameChoice } from "./pickerPlan";
 import { gamesCopy } from "./homeCopy";
@@ -51,7 +52,7 @@ export function GamesHome({ language, text: t, content, options, selected, limit
   const picker = language === "ru" ? ru : en;
   const ids = options.map(option => option.id);
   const sorted = [...order.filter(id => ids.includes(id)), ...ids.filter(id => !order.includes(id))];
-  const types = (id: string) => id === "articles" ? copy.articles : t.groups[id as keyof typeof t.groups] ?? id;
+  const types = (id: string) => id === "articles" ? copy.articles : gameGroupName(id, language, t.groups);
   const atLimit = selected.length >= limit && sorted.length > limit;
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);

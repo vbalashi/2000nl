@@ -1,3 +1,4 @@
+import { TRAINING_SOURCE_LIMIT } from "./youtubeSources";
 import { dailyExerciseLimitReached } from "./dailyExerciseAllowance";
 import { isEmptyTrainingPlan, type EmptyTrainingPlan } from "@/lib/training/emptyTrainingPlan";
 import { defaultSessionLength } from "@/lib/preferences/sessionLength";
@@ -1008,7 +1009,7 @@ export async function fetchTrainingFilterSources(
 ): Promise<TrainingFilterSource[]> {
   const { data, error } = await supabase.rpc("get_training_filter_sources", {
     p_user_id: userId,
-    p_limit: 50,
+    p_limit: TRAINING_SOURCE_LIMIT,
   });
 
   if (error || !data) {

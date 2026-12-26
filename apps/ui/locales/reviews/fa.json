@@ -2549,5 +2549,16 @@
   "ui.wordsKnown.undone": {"source":"Restored: {meanings}. Later changes were kept.","translationHash":"d9234127bc06bd27272140505a92b58714b6fd406d23fe543826074f648e3dad"},
   "ui.wordsKnown.unchanged": {"source":"Nothing to change","translationHash":"36c79fcd2ae59cbdd772caf40cfd748be6003632b53fda43a985975ad038965d"},
   "ui.wordsKnown.expired": {"source":"This action has expired.","translationHash":"4cb1e45c9aee4f09d5c7902f70de4ec029c404ca14a8dd3563cb4185c49673b0"},
-  "ui.wordsKnown.limit": {"source":"Select up to 2,500 articles and 5,000 meanings.","translationHash":"eb7ceb04896298e2e587cd57caa8aeb04aca818206e5a7a3ae180de28a530cbb"}
+  "ui.wordsKnown.limit": {"source":"Select up to 2,500 articles and 5,000 meanings.","translationHash":"eb7ceb04896298e2e587cd57caa8aeb04aca818206e5a7a3ae180de28a530cbb"},
+  "ui.trainingBuilder.loadChannels": {"source":"Load channel names","translationHash":"5a98c0a22988fa9d83f82e90bf73276fa8dc3afc0a6dfcd5276363dd6e956975"},
+  "ui.trainingBuilder.channelPrivacy": {"source":"This sends the IDs of the listed videos to YouTube.","translationHash":"174cc61fa110e683962d59fd41f9b206f139546b4fb7a7ecd561afb815b38b78"},
+  "ui.trainingBuilder.findVideo": {"source":"Find a channel or video","translationHash":"3664a57c5d7282afe1664dd0b54b47012cdbd6b333a1f59bd691593aa27578d8"},
+  "ui.trainingBuilder.titlesUnavailable": {"source":"Some titles are unavailable. You can still select videos by ID.","translationHash":"874cbb065e89670c4a495c4546537972fa2fbc5673c11780b8e3443ea60f75ce"},
+  "ui.trainingBuilder.noVideos": {"source":"No matching videos","translationHash":"36bf079793a0306b97a34dc8ee2e751d54db0c434e6ac095c10069d714778db4"},
+  "ui.dictionaryGames.pastSingular": {"source":"Simple past · singular","translationHash":"871f03c53d43bdc2acd87bba463966d95197bdee1143d46c64981b2943dd8700"},
+  "ui.dictionaryGames.pastPlural": {"source":"Simple past · plural","translationHash":"1e048008a191515ab3cd21330c428f1eb20ae105df373bb85209eef5dc843ad2"},
+  "ui.dictionaryGames.synonym": {"source":"Use both definitions and the letter clue to find a word close in meaning to {word}","translationHash":"7cd3a51f82773a8b960060e6b6857f442bc01184ed1f4cdfdb055de8196677cf"},
+  "ui.dictionaryGames.inside": {"source":"Synonyms only within this selection","translationHash":"d7fbefbe2b7164e9c1d211cf89bd1daeeae60b53a2d132210051e73bdb173f81"},
+  "ui.dictionaryGames.unavailable": {"source":"Dictionary exercises are unavailable. Try a smaller selection or use the prepared questions.","translationHash":"125ca5eb79625f7ff99d28060947c0548ce03e02b3b0c22b66129afdde813a92"},
+  "ui.dictionaryGames.tryAgain": {"source":"The dictionary gives a different word. Try again or show the answer.","translationHash":"3022d4c6c66a4dbc0a70e5d62351383d67a94a62067faa1bd4501b085f6e0fc0"}
 }

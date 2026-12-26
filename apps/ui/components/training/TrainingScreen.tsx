@@ -138,6 +138,8 @@ import {
   decideResumePreflight,
 } from "./trainingSessionDecisions";
 import { useTrainingSessionPresentation } from "./v2/useTrainingSessionPresentation";
+import { trainingSourceOption } from "@/lib/training/youtubeSources";
+import { watchCatalogActivity } from "@/lib/events/watchCatalogActivity";
 import { useAuthoritativeTrainingSessionPlan } from "./v2/useTrainingSessionPlan";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
 import { useTrainingTurnSelectionPort } from "./useTrainingTurnSelectionPort";
@@ -559,24 +561,28 @@ function TrainingScreenContent({
     if (!user?.id) return;
     let cancelled = false;
 
+    let revision = 0;
     const loadFilterSources = async () => {
+      const request = ++revision;
       const sources = await fetchTrainingFilterSources(user.id);
-      if (!cancelled) {
-        setTrainingFilterSources(sources);
+      if (!cancelled && request === revision) {
+        setTrainingFilterSources({ owner: user.id, sources });
       }
     };
 
     void loadFilterSources();
+    const refresh = watchCatalogActivity(loadFilterSources);
     return () => {
       cancelled = true;
+      refresh.dispose();
     };
   }, [user?.id]);
 
   const [setupFocusFilter, setTrainingFocusFilter] =
     useState<TrainingFocusFilter>(DEFAULT_TRAINING_FOCUS_FILTER);
-  const [trainingFilterSources, setTrainingFilterSources] = useState<
-    TrainingFilterSource[]
-  >([]);
+  const [trainingFilterSources, setTrainingFilterSources] = useState<{
+    owner: string; sources: TrainingFilterSource[];
+  }>();
   const [dictionaryCatalog, setDictionaryCatalog] = useState<{
     key: string;
     sources: AvailableDictionarySource[];
@@ -1760,10 +1766,8 @@ function TrainingScreenContent({
     }
   };
 
-  const pilotSourceOptions = trainingFilterSources.map((source) => ({
-    value: `source:${source.sourceId}`,
-    label: source.label,
-  }));
+  const pilotSourceOptions = (trainingFilterSources && trainingFilterSources.owner === user?.id
+    ? trainingFilterSources.sources : []).map(trainingSourceOption);
   const dictionaryOptions = dictionaryCatalog.key === `${user?.id}:${catalogLanguage}`
     ? dictionaryCatalog.sources.map((source) => ({
       value: source.id,

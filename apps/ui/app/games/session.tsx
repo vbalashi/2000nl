@@ -14,6 +14,7 @@ import { accepts, normalizeAnswer, roundQuestionText, type Item, type Rating, ty
 import { dutchPhrases } from "./dutchPhrases";
 import { instruction, sourcePhrase, solution } from "./question";
 import type strings from "./en.json";
+import { getUiMessages } from "@/lib/uiMessages";
 import type { InterfaceLanguage } from "@/lib/i18n/registry";
 import en from "./session.en.json";
 import ru from "./session.ru.json";
@@ -26,7 +27,7 @@ type SessionProps = {
   meaningInstruction?: string;
   closeLabel?: string;
   text: typeof strings;
-  onAnswer: (question: Item, grade: Rating) => void;
+  onAnswer: (question: Item, grade: Rating, value?: string) => void;
   onClose: () => void;
   localRound?: boolean;
   returnLabel?: string;
@@ -160,6 +161,8 @@ function RoundContent({ answerPending, meaningInstruction, closeLabel, localRoun
   const [index, setIndex] = useState(0);
   const [draft, setDraft] = useState("");
   const [hint, setHint] = useState(false);
+  const [tryAgain, setTryAgain] = useState(false);
+  const finalized = useRef(-1);
   const [confirm, setConfirm] = useState<(() => void) | null>(null);
   const navigation = React.useContext(WordGamesContext);
   const guardRoundExit = navigation?.guardRoundExit;
@@ -179,6 +182,7 @@ function RoundContent({ answerPending, meaningInstruction, closeLabel, localRoun
   const question = items[index];
   const position = offset + index;
   const answer = results[index];
+  const seekSynonym = question?.dictionary && question.skill === "synonym";
   const activeInput = question?.input && !hint;
   const grade = answer?.grade;
   const canHint = question?.input && !!question.options?.length && !hint;
@@ -275,10 +279,23 @@ function RoundContent({ answerPending, meaningInstruction, closeLabel, localRoun
     buttons[(current + step + buttons.length) % buttons.length]?.focus();
   }
   function submit(value: string) {
-    if (answer) return;
-    const grade: Rating = !accepts(question, value) ? "miss" : hint ? "hint" : "yes";
+    if (answer || finalized.current === index) return;
+    const correct = accepts(question, value);
+    // A linked word is one possible synonym. A different guess is a draft,
+    // never an attempt, until the learner explicitly reveals the answer.
+    if (seekSynonym && value !== "" && !correct) {
+      setTryAgain(true);
+      input.current?.focus({preventScroll: true});
+      input.current?.select();
+      return;
+    }
+    finalized.current = index;
+    setTryAgain(false);
+    if (seekSynonym && !correct) setDraft("");
+    const grade: Rating = !correct ? "miss" : hint ? "hint" : "yes";
     setResults([...results, { grade, value }]);
-    onAnswer(question, grade);
+    if (question.dictionary) onAnswer(question, grade, value);
+    else onAnswer(question, grade);
   }
   function advance(event: React.MouseEvent<HTMLButtonElement>) {
     if (!answer) return;
@@ -324,7 +341,7 @@ function RoundContent({ answerPending, meaningInstruction, closeLabel, localRoun
         {summaryNote}
         {answers}
         {!!missed.length && <button tabIndex={0} type="button" className={launch.secondary} onClick={() => onRetry(missed)}>
-          {t.repeat} · {missed.length}
+          {missed.some(item => item.dictionary) ? t.repair : t.repeat} · {missed.length}
         </button>}
       </PackRecap>
     </div>;
@@ -364,7 +381,7 @@ function RoundContent({ answerPending, meaningInstruction, closeLabel, localRoun
             {!!missed.length && !round.retry && (
               <button tabIndex={0} className={launch.primary} onClick={() => onRetry(missed)}>
                 <RotateCcw size={16} />
-                {t.repeat} · {missed.length}
+                {missed.some(item => item.dictionary) ? t.repair : t.repeat} · {missed.length}
               </button>
             )}
             {onContinue && (
@@ -422,7 +439,7 @@ function RoundContent({ answerPending, meaningInstruction, closeLabel, localRoun
             className={s.instruction}
             render={(q, active) => (
               <h2 id={active ? "task" : undefined} aria-live={active ? "polite" : undefined}>
-                {instruction(q, tasks)}
+                {instruction(q, tasks, language)}
               </h2>
             )}
           />
@@ -478,11 +495,14 @@ function RoundContent({ answerPending, meaningInstruction, closeLabel, localRoun
               const choices = q.options ?? [];
               const showChoices = !q.input || (active && hint);
               const large = choices.some((choice) => choice.length > 10);
+              // A reveal has no rejected text. Hide the empty field and keep
+              // the dictionary answer in the phrase and live announcement.
+              const revealed = active && seekSynonym && grade === "miss";
               return (
                 <div className={s.controlStack}>
                   {q.input && (
-                    <div className={!showChoices ? s.field : s.measure} style={showChoices ? concealed : undefined}>
-                      {active && !showChoices && (
+                    <div className={!showChoices ? s.field : s.measure} style={showChoices || revealed ? concealed : undefined}>
+                      {active && !showChoices && !revealed && (
                         <>
                           <input
                             ref={input}
@@ -499,13 +519,14 @@ function RoundContent({ answerPending, meaningInstruction, closeLabel, localRoun
                             data-state={grade}
                             onChange={(event) => {
                               if (questionBody.current) revealControl(questionBody.current, event.currentTarget);
+                              setTryAgain(false);
                               setDraft(event.target.value);
                             }}
                             onKeyDown={(event) => {
                               if (
                                 event.key === "Enter" &&
                                 !event.nativeEvent.isComposing &&
-                                !answer &&
+                                !answer && !tryAgain &&
                                 draft.trim()
                               ) {
                                 event.preventDefault();
@@ -561,19 +582,20 @@ function RoundContent({ answerPending, meaningInstruction, closeLabel, localRoun
               index={index}
               render={(q, active) => (
                 <div
-                  className={active && answer ? s.reason : s.measure}
-                  aria-hidden={!active || !answer}
-                  style={active && answer ? undefined : concealed}
+                  className={active && (answer || tryAgain) ? s.reason : s.measure}
+                  aria-hidden={!active || (!answer && !tryAgain)}
+                  style={active && (answer || tryAgain) ? undefined : concealed}
                   data-state={active ? grade : undefined}
                 >
+                  {active && tryAgain && getUiMessages(language).dictionaryGames.tryAgain}
                   {active && answer && (
                     <span className={s.sr}>
                       {grade === "yes" ? t.success : grade === "hint" ? t.helped : t.fail}. {t.wrong} —{" "}
-                      {q.answers[0]}.{" "}
+                      {q.dictionary ? q.answers.join(" / ") : q.answers[0]}.{" "}
                     </span>
                   )}
                   <div className={s.region}>
-                    {[q.explain, ...Object.values(q.feedback ?? {})].map((explanation, i) => {
+                    {[q.explain, ...Object.values(q.feedback ?? {})].filter((v): v is string => !!v).map((explanation, i) => {
                       const value = active && answer ? normalizeAnswer(answer.value) : "";
                       const message =
                         q.feedback && Object.hasOwn(q.feedback, value) ? q.feedback[value] : q.explain;
@@ -611,11 +633,11 @@ function RoundContent({ answerPending, meaningInstruction, closeLabel, localRoun
             )}
             {!answer && !canHint && (
               <button tabIndex={0} className={s.link} onClick={() => submit("")}>
-                {t.skip}
+                {seekSynonym ? t.showAnswer : t.skip}
               </button>
             )}
             {!answer && activeInput && (
-              <button tabIndex={0} className={launch.primary} disabled={!draft.trim()} onClick={() => submit(draft)}>
+              <button tabIndex={0} className={launch.primary} disabled={!draft.trim() || tryAgain} onClick={() => submit(draft)}>
                 {t.check}
               </button>
             )}

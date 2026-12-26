@@ -337,3 +337,21 @@ resized WebP adaptation. An asset with no validated entry falls back to text.
 A managed staging environment can use an operator-verified mapping from its
 own meaning UUIDs to the bundled production asset UUIDs in
 `word-map/staging-bindings.json`. The app uses that mapping only in staging.
+
+## YouTube activity in training filters
+
+The training editor lists YouTube videos from the account’s 50 most recent
+activity sources. Selecting a video sets the existing source ID filter.
+Selecting YouTube covers all YouTube activity, including videos outside the
+recent list. Channels only group videos for browsing. The learning history
+preview shows words started in that video. The scheduler considers other
+actions too and still applies the current material, dates and review rules.
+
+Video IDs and available source titles work without contacting YouTube.
+**Load channel names** requests missing labels for the current search results.
+The first-party POST to `/api/training/youtube-labels` takes up to eight internal
+source UUIDs per request. The server checks them against the signed-in account’s
+current activity before sending only eligible video IDs to YouTube oEmbed.
+Provider requests have bounded concurrency, response size and deadlines.
+Rate counters apply per server process. The editor keeps labels in memory for
+that account and saves only the filter, never the channel, video title or search.

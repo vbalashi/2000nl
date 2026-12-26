@@ -40,16 +40,16 @@ function ReviewQuestion({ item, status, language, text: t }: {
           <ChevronDown size={15} aria-hidden="true" />
         </button>
       </div>
-      <p>{instruction(item, (language === "ru" ? ru : en).tasks)}</p>
+      <p>{instruction(item, (language === "ru" ? ru : en).tasks, language)}</p>
       {cue && (
         <p className={s.reviewCue} lang={/[а-яё]/i.test(cue) ? language : "nl"}>
           {sourcePhrase(item.skill, phrase)}
         </p>
       )}
       <p className={s.reviewPrompt} id={phraseId} lang="nl" aria-live="polite">
-        {before}<strong>{shown ? solution(item, "", before, after) : "…"}</strong>{after}
+        {before}<strong>{shown ? (item.dictionary ? item.answers.join(" / ") : solution(item, "", before, after)) : "…"}</strong>{after}
       </p>
-      {shown && <p className={s.explanation}>{dutchPhrases(item.explain, item.nlPhrases)}</p>}
+      {shown && item.explain && <p className={s.explanation}>{dutchPhrases(item.explain, item.nlPhrases)}</p>}
     </li>
   );
 }

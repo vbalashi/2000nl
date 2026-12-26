@@ -141,6 +141,19 @@ test("Back keeps a new training name in the save dialog", async () => {
   expect(accounts.has("new-name")).toBe(false);
 });
 
+test("choosing a video commits only its source ID through the regular Start flow", async () => {
+  const onStart = vi.fn();
+  const sources = [{ value: "source:ec1190ce-af8f-43e9-9e0a-fdf89b035c03", label: "00000000001", youtubeId: "00000000001" }];
+  render(<TrainingTodaySetup {...baseProps} userId="video-filter" sources={sources} trainingLanguageCode="nl" onStart={onStart}/>);
+  fireEvent.click(await screen.findByRole("button", { name: "Create training" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Filters / }));
+  fireEvent.click(screen.getByText("YouTube", { selector: "summary" }));
+  fireEvent.click(await screen.findByRole("button", {name: "00000000001"}));
+  expect(onStart).not.toHaveBeenCalled();
+  await calculateAndStart();
+  expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ sourceValue: sources[0].value }));
+});
+
 test("the approved builder filters Dutch word families and passes them to Start", async () => {
   const onStart = vi.fn();
   render(<TrainingTodaySetup {...baseProps} userId="filters" trainingLanguageCode="nl" onStart={onStart} />);

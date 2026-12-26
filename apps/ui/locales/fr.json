@@ -417,7 +417,12 @@
       "daysAgo": "Jours auparavant",
       "allDueToday": "Toutes les cartes disponibles",
       "allDueHelp": "Choisissez « Toutes » pour inclure les cartes disponibles qui correspondent à la répartition de la session. Celle-ci se termine après un passage.",
-      "mixHelp": "Répartition visée. La répartition réelle dépend des cartes disponibles."
+      "mixHelp": "Répartition visée. La répartition réelle dépend des cartes disponibles.",
+      "loadChannels": "Charger les noms des chaînes",
+      "channelPrivacy": "Les identifiants des vidéos de la liste seront envoyés à YouTube.",
+      "findVideo": "Rechercher une chaîne ou une vidéo",
+      "titlesUnavailable": "Certains titres sont indisponibles. Vous pouvez choisir les vidéos par identifiant.",
+      "noVideos": "Aucune vidéo trouvée"
     },
     "accountTrainingSetups": {
       "loading": "Chargement des entraînements enregistrés…",
@@ -1383,6 +1388,14 @@
       "unchanged": "Aucun changement",
       "expired": "Cette action a expiré.",
       "limit": "Sélectionne jusqu’à 2 500 articles et 5 000 sens."
+    },
+    "dictionaryGames": {
+      "pastSingular": "Passé simple · singulier",
+      "pastPlural": "Passé simple · pluriel",
+      "synonym": "À l’aide des deux définitions et des lettres, trouvez un mot de sens proche de {word}",
+      "inside": "Uniquement les synonymes de cette sélection",
+      "unavailable": "Les exercices du dictionnaire sont indisponibles. Sélectionnez moins de mots ou utilisez les questions préparées.",
+      "tryAgain": "Le dictionnaire propose un autre mot. Réessayez ou affichez la réponse."
     }
   },
   "wordDetails": {

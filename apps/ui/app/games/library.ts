@@ -25,7 +25,7 @@ export async function loadGameLibrary(
     if (!response.ok) throw new Error("Game Library unavailable");
     const scope: unknown = await response.json();
     if (!scopeMatchesSelection(scope, source.selection, source.total)) throw new Error("Library selection changed");
-    return { scope, words: [], collections: [] };
+    return { scope, selection: {...source.selection, total: source.total}, words: [], collections: [] };
   }
   const words = new Map<string, GameLibrary["words"][number]>();
   async function read(material: LibraryMaterialScope) {
