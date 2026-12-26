@@ -61,11 +61,19 @@ test("@pilot Statistics retains loaded Activity and material data across destina
     if (materialReads > 1) await new Promise(resolve => setTimeout(resolve, 700));
     await route.fulfill({ json: { languageCode: 'nl', materials: [{ kind: 'all', total: 100, started: 17, due: 5 }] } });
   });
-  // The Training cover also reads these endpoints. Count both consumers and
-  // make sure switching from the word map to Statistics never wakes the hidden cover.
+  // The cover reads one collection. Statistics reads the whole material map.
+  // Both read activity. A hidden destination must not request either dataset.
+  let collectionReads = 0;
+  await page.route('**/api/library/collection-words?*', async route => {
+    const params = new URL(route.request().url()).searchParams;
+    expect(params.get('view')).toBe('summary');
+    collectionReads += 1;
+    await route.fulfill({ json: { id: params.get('id'), kind: 'editorial', language: 'nl', total: 40, started: 7, known: 3 } });
+  });
   await setupAuthenticatedTrainingAttributionPage(page, 0, { visualProfile: "answer", devTestLogin: process.env.TRAINING_RELIABILITY_DEV_LOGIN === "true" });
   const expectReads = async (count: number) => {
-    await expect.poll(() => [activityReads, materialReads]).toEqual([count, count]);
+    await expect.poll(() => [activityReads, collectionReads, materialReads])
+      .toEqual([count, Math.ceil(count / 2), Math.floor(count / 2)]);
   };
   await expectReads(1);
   const tabs = page.locator('[data-app-mobile-navigation="tabs"]');
@@ -83,7 +91,7 @@ test("@pilot Statistics retains loaded Activity and material data across destina
     await expectReads(4 + 2 * visit);
     await expect(page.locator('button[data-level]:visible').first()).toBeVisible();
   }
-  await testInfo.attach('retention-evidence.json', { body: JSON.stringify({ source: 'real Statistics UI, mocked transport', visits: 4, activityReads, materialReads }), contentType: 'application/json' });
+  await testInfo.attach('retention-evidence.json', { body: JSON.stringify({ source: 'real Statistics UI, mocked transport', visits: 4, activityReads, materialReads, collectionReads }), contentType: 'application/json' });
 });
 
 test("@pilot builder offers one Translation with a nonempty contextual direction", async ({ page }) => {

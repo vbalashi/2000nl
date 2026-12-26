@@ -90,7 +90,8 @@ export function AccountTrainingOverview(p:Props){
  const readsPaused = p.pauseOverviewReads || p.launchPending || p.accountStatus !== "ready" ||
    (p.sourcesSettled && activeTraining.languageCode === p.languageCode &&
      !isTrainingSetupMaterialAvailable(activeTraining.draft, p.lists, p.dictionaries));
- const stats = useCollectionStats(readsPaused ? undefined : p.ownerId,
+ // Wait for the source before choosing between collection and material coverage.
+ const stats = useCollectionStats(readsPaused || p.sourcesSettled === false ? undefined : p.ownerId,
    activeTraining.languageCode, activeTraining.draft, collectionSource);
  const coverBody = !active && !readsPaused && p.sourcesSettled && activeTraining.languageCode === p.languageCode
    && p.languageOptions.some(option => option.value === p.languageCode && !option.disabled)
