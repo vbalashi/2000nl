@@ -1,5 +1,9 @@
 "use client";
 
+import { PremiumOffer } from "@/components/billing/PremiumOffer";
+import { useCommercialEnabled } from "@/lib/accessPolicyClient";
+import { useJourney } from "@/lib/analytics/JourneyProvider";
+
 import actions from "@/components/training/DailyExerciseLimit.module.css";
 
 import theme from "@/components/practice/ui/practiceTheme.module.css";
@@ -29,33 +33,39 @@ import { CollectionContinuation, collectionEvent } from "./CollectionContinuatio
 
 const CollectionGames = React.lazy(() => import("./CollectionGames").then(m=>({default:m.CollectionGames})));
 
-const pendingKey = "collection:save";
-function pending(slug:string) {
+const saveKey = "collection:save";
+const premiumKey = "collection:premium";
+function pending(slug: string, key: typeof saveKey | typeof premiumKey) {
   try {
-    const value = JSON.parse(sessionStorage.getItem(pendingKey) || "null");
+    const value = JSON.parse(sessionStorage.getItem(key) || "null");
     return value?.slug === slug && value.until > Date.now();
   } catch { return false; }
 }
-function intent(slug?:string) {
+function intent(slug?: string, key: typeof saveKey | typeof premiumKey = saveKey) {
   try {
-    if (slug) sessionStorage.setItem(pendingKey, JSON.stringify({slug,until:Date.now()+30*60_000}));
-    else sessionStorage.removeItem(pendingKey);
-  } catch { /* Explicit save remains available after login. */ }
+    // Older tabs also understand the save key. Never store an upgrade under it.
+    sessionStorage.removeItem(saveKey);
+    sessionStorage.removeItem(premiumKey);
+    if (slug) sessionStorage.setItem(key, JSON.stringify({ slug, until: Date.now() + 30 * 60_000 }));
+  } catch { /* Explicit actions remain available after login. */ }
 }
 type View = "home" | "run" | "result" | "complete" | "prompt" | "all" | "started";
 type Action = "load" | "start" | "reveal" | "save" | number;
 
 
 export function CollectionEntry({ slug, userId, children }: { slug: string; userId?: string; children?: ReactNode }) {
+  const journey = useJourney();
   const language = useInterfaceLanguage();
   const { features: { guestCollection: copy, libraryOrganization }, ui } = getInterfaceCatalog(language);
   const [topic, setTopic] = useState<Topic>();
   useBackLayerHistory();
   const [view, setView] = useState<View>("home");
   const playing = view === "run" || view === "complete";
-  const [overlay, setOverlay] = useState<"games" | "login" | null>(null);
+  const commercial = useCommercialEnabled();
+  const [offer, setOffer] = useState(false);
+  const [overlay, setOverlay] = useState<"games" | "login" | "premium" | null>(null);
   const games = overlay === "games";
-  const login = overlay === "login";
+  const login = overlay === "login" || overlay === "premium";
   const words = view === "all" || view === "started";
   const [resume, setResume] = useState(false);
   const previews = useCollectionPreviews();
@@ -96,6 +106,7 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
       const body = typeof action === "number" && prior?.card
         ? { step: prior.completed + 1, rating: action, cardId: prior.card.id }
         : action === "save" ? {} : null;
+      if (!userId && body) journey.attach(headers);
       if (body) headers.set("Content-Type", "application/json");
       const options = { headers, signal: controller.signal, cache: "no-store" as const };
       const endpoint = !userId && action === "load" ? url + "?catalog=1" : url;
@@ -121,7 +132,13 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
         next.slug ??= slug;
         if (prior && !next.collections) next.collections = prior.collections;
       }
-      if (userId && (next.completed || next.gameCompleted) && pending(slug)) {
+      if (userId && pending(slug, premiumKey)) {
+        intent();
+        // An authenticated daily allowance exists only on the Free tier.
+        // Leave the separate progress import choice intact after dismissal.
+        if (next.collectionId && next.allowance) setOffer(true);
+      }
+      if (userId && (next.completed || next.gameCompleted) && pending(slug, saveKey)) {
         // The account may have changed while the guest was signing in.
         const session = await readBrowserSessionBeforeDeadline();
         if (controller.signal.aborted) return;
@@ -137,7 +154,10 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
       }
       if (!opened.current) {
         opened.current = true;
-        collectionEvent(userId ? takeCollectionLogin() : next.completed ? "returned" : "opened", slug);
+        const milestone = userId ? takeCollectionLogin() : next.completed ? "returned" : "opened";
+        collectionEvent(milestone, slug);
+        if (!userId) journey.report({ event: "guest_opened" });
+        else if (milestone !== "account_opened") journey.report({ event: "guest_signin_completed" });
       }
       if (!conflict && typeof action === "number" && [1, 5].includes(next.completed)) {
         collectionEvent(next.completed === 1 ? "first_step" : "fifth_step", slug);
@@ -151,8 +171,10 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
           last.completed === next.completed ? last : undefined);
       }
       const endOfSet = next.card && next.startedToday && next.startedToday % defaultSessionLength === 0;
-      if (action === "start") setView(next.card ? "run" : "result");
-      else if (!conflict && typeof action === "number") {
+      if (action === "start") {
+        if (next.card) journey.report({ event: "guest_training_started" });
+        setView(next.card ? "run" : "result");
+      } else if (!conflict && typeof action === "number") {
         if (!next.card) setView("result");
         else if (next.completed === 5) setView("prompt");
         else setView(endOfSet ? "complete" : "run");
@@ -166,14 +188,17 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
         });
       }
     } catch {
-      if (!controller.signal.aborted) setFailed(true);
+      if (!controller.signal.aborted) {
+        if (!userId) journey.report({ event: "guest_load_failed" });
+        setFailed(true);
+      }
     } finally {
       if (request.current === controller) {
         request.current = null;
         setBusy(false);
       }
     }
-  }, [slug, userId, closeAccess]);
+  }, [slug, userId, closeAccess, journey]);
 
   useEffect(() => {
     if (login || games) return;
@@ -196,15 +221,27 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
     setAnswer(undefined);
     void run("load");
   };
-  const openGames = () => setOverlay("games");
+  const openGames = () => { journey.click("games"); setOverlay("games"); };
   const closeGames = () => setOverlay(null);
-  const openWords = (startedOnly: boolean) => setView(startedOnly ? "started" : "all");
+  const openWords = (startedOnly: boolean) => {
+    journey.click(startedOnly ? "progress" : "library");
+    setView(startedOnly ? "started" : "all");
+  };
+  useEffect(() => {
+    if (!userId && view === "prompt") journey.report({ event: "guest_prompt_shown" });
+  }, [journey, userId, view]);
+  useEffect(() => {
+    if (!userId && login && topic) journey.report({ event: "guest_signin_opened" });
+  }, [journey, userId, login, topic]);
+  useEffect(() => {
+    if (userId && offer && commercial) journey.report({ event: "guest_premium_opened" });
+  }, [journey, userId, offer, commercial]);
   // TrainingSessionChrome owns Back while a real card is visible. The
   // full-screen prompt, results and library replace it, never stack on it.
   // Keep the Library step under games and sign-in, even while its details are hidden.
   const ownsBack = words || (!overlay && (view === "complete" || view === "result"));
   useBackLayer(ownsBack, () => { if (!busy) home(); });
-  useBackLayer(view === "prompt" && !login, () => setView("run"));
+  useBackLayer(view === "prompt" && !login, () => { journey.click("prompt_back"); setView("run"); });
   useEffect(() => {
     if (!topic?.allowance || userId || login || games) return;
     const timer = window.setTimeout(() => void run("load"),
@@ -214,11 +251,19 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
 
   useBackLayer(games, closeGames);
   const signIn = useCallback(() => {
+    journey.click("sign_in");
     intent();
     prepareGuestTranslation(slug);
     setOverlay("login");
-  }, [slug]);
+  }, [slug, journey]);
+  const upgrade = () => {
+    prepareGuestTranslation(slug);
+    intent(slug, premiumKey);
+    setOverlay("premium");
+  };
   const saveAndSignIn = () => {
+    journey.click(view === "prompt" ? "prompt_save" :
+      view === "result" && topic?.allowance?.remaining === 0 ? "limit_save" : "save_progress");
     prepareGuestTranslation(slug);
     intent(topic?.completed || topic?.gameCompleted ? slug : undefined);
     if (view === "prompt") setView("run");
@@ -227,10 +272,10 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
   const art = preview && previewArtUrl(preview);
   const returnLabel = words ? libraryOrganization.back + " · " + ui.navigation.library :
     view === "result" ? libraryOrganization.back : undefined;
-  const signInScreen = login && <AuthScreen collectionSlug={slug} art={art} returnLabel={returnLabel}
+  const signInScreen = login && <AuthScreen collectionSlug={slug} premium={overlay === "premium"} art={art} returnLabel={returnLabel}
     header={topic ? <TopicHeader topic={topic}/> : preview &&
       <header className="py-4 font-medium" lang={preview.language} dir="auto">{preview.title}</header>}
-    onReturn={topic ? () => { intent(); prepareGuestTranslation(); setOverlay(null); } : undefined} />;
+    onReturn={topic ? () => { journey.click("login_back"); intent(); prepareGuestTranslation(); setOverlay(null); } : undefined} />;
   if (login && (!words || !topic || failed)) return signInScreen;
   if (failed || !topic) return <main className={theme.theme + " flex min-h-dvh items-center justify-center bg-[var(--practice-canvas)] text-[var(--practice-text)]"} data-colour-mode="app">
     <div className="flex w-full max-w-lg flex-col justify-center gap-5 px-5 text-center">
@@ -245,6 +290,7 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
     </div>
   </main>;
   if (userId && topic.collectionId) {
+    if (offer && commercial) return <PremiumOffer language={language} entry="training" onDismiss={() => setOffer(false)} />;
     if ((topic.completed || topic.gameCompleted) && !resume && !dismissed) return <SaveProgress signedIn busy={busy} topic={{...topic,art}}
       login={()=>void run("save",topic)} skip={()=>setDismissed(true)}/>;
     return <CollectionContinuation.Provider value={{ listId: topic.collectionId, title: topic.title, language: topic.language,
@@ -256,15 +302,21 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
     <CollectionGames title={topic.title} slug={slug} close={closeGames} login={closeAccess} returnLabel={returnLabel}/>
   </React.Suspense>;
   if (games && !words) return gameScreen;
-  if (view === "prompt") return <SaveProgress topic={{...topic,art}} skip={()=>setView("run")} login={saveAndSignIn}/>;
+  if (view === "prompt") return <SaveProgress topic={{...topic,art}} skip={() => { journey.click("prompt_continue"); setView("run"); }} login={saveAndSignIn}/>;
   if (view === "result") return <CollectionResult topic={{...topic,art}} home={home}
-    openWords={() => openWords(false)} openGames={openGames} saveAndSignIn={saveAndSignIn}/>;
+    openWords={() => openWords(false)} openGames={openGames} upgrade={upgrade} saveAndSignIn={saveAndSignIn}/>;
   function select(next: string) {
     if (next === topic?.slug) return home();
     const destination = publicDestination(next);
-    if (destination) runAfterBackLayers(() => window.location.assign(destination));
+    if (destination) {
+      journey.click("change_collection");
+      runAfterBackLayers(() => window.location.assign(destination));
+    }
   }
-  const start = () => void run("start", topic);
+  const start = () => {
+    journey.click(view === "complete" ? "another_set" : "start");
+    void run("start", topic);
+  };
   const content = words ? (
     <CollectionLibrary topic={topic} startedOnly={view === "started"} close={home}
       login={saveAndSignIn} onClosed={closeAccess}/>
@@ -274,10 +326,14 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
         onExit={home} onRestart={start} pending={busy} sessionSize={plan(topic).total}/>
     ) : (
       <CollectionWord topic={topic} card={topic.card} revealed={revealed} busy={busy}
-        close={home} advance={() => void run(revealed ? 0 : "reveal", topic)}/>
+        close={() => { journey.click("exit_training"); home(); }}
+        advance={() => {
+          journey.click(revealed ? "learn" : "show_answer");
+          void run(revealed ? 0 : "reveal", topic);
+        }}/>
     )
   ) : null;
-  const frame = <CollectionHome topic={{...topic,art}} busy={busy} start={start} login={signIn}
+  const frame = <CollectionHome topic={{...topic,art}} busy={busy} start={start} login={signIn} upgrade={upgrade}
     games={topic.gamesAvailable ? openGames : undefined} immersive={playing}
     collections={topic.collections ?? []} onSelect={select}
     onWords={openWords}>

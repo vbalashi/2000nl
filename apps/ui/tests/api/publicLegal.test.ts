@@ -23,11 +23,14 @@ describe("public legal documents", () => {
     expect(readFile).toHaveBeenLastCalledWith(join("/test", "2026-11-27", "privacy.html"), "utf8");
     expect((await GET(request, params("../../secret"))).status).toBe(404);
     expect((await GET(request, params("terms.html", ".."))).status).toBe(404);
-    expect(readFile).toHaveBeenCalledTimes(2);
+    expect((await GET(request, params("privacy.html", "2026-12-26"))).status).toBe(200);
+    expect(readFile).toHaveBeenLastCalledWith(join("/test", "2026-12-26", "privacy.html"), "utf8");
+    expect((await GET(request, params("terms.html", "2026-12-26"))).status).toBe(404);
+    expect(readFile).toHaveBeenCalledTimes(3);
   });
   it("links and records acceptance for the same terms revision", () => {
     expect(termsPath).toBe("/legal/2026-11-29/terms.html");
-    expect(privacyPath).toBe("/legal/2026-11-29/privacy.html");
+    expect(privacyPath).toBe("/legal/2026-12-26/privacy.html");
     expect(hasAcceptedTerms({ dilum_terms_version: "2026-11-27" })).toBe(false);
     expect(hasAcceptedTerms({ dilum_terms_version: serviceTermsVersion })).toBe(true);
   });

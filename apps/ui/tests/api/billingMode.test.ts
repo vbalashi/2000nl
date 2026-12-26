@@ -32,3 +32,23 @@ it("selects rehearsal only for the configured staging learner", async () => {
   expect(await (await GET(request)).json()).toEqual({ mode: "sandbox" });
   expect(await (await GET(request)).json()).toEqual({ mode: "live" });
 });
+
+it("reports only public sign-in readiness and keeps paused or incomplete live checkout hidden", async () => {
+  const guest = new Request("http://localhost/api/billing/mode?guest=1");
+  const read = async () => (await GET(guest)).json();
+  vi.stubEnv("DEPLOYMENT_ENV", "production");
+  vi.stubEnv("PADDLE_LIVE_FULFILLMENT_ENABLED", "true");
+  vi.stubEnv("DILUM_SERVICE_TERMS_DIR", "test");
+  vi.stubEnv("DILUM_SERVICE_TERMS_ENABLED", "true");
+  vi.stubEnv("PADDLE_LIVE_CLIENT_TOKEN", "live_test");
+  vi.stubEnv("PADDLE_LIVE_MONTHLY_PRICE_ID", "pri_" + "a".repeat(26));
+  vi.stubEnv("PADDLE_LIVE_YEARLY_PRICE_ID", "pri_" + "b".repeat(26));
+  vi.stubEnv("PADDLE_LIVE_API_KEY", "pdl_live_apikey_test");
+  vi.stubEnv("PADDLE_LIVE_RECEIPT_KEY", "1".repeat(64));
+  vi.stubEnv("PADDLE_LIVE_WEBHOOK_SECRET", "");
+  expect(await read()).toEqual({ mode: null });
+  vi.stubEnv("PADDLE_LIVE_WEBHOOK_SECRET", "pdl_ntfset_" + "x".repeat(24));
+  expect(await read()).toEqual({ mode: "live" });
+  vi.stubEnv("PADDLE_LIVE_FULFILLMENT_ENABLED", "false");
+  expect(await read()).toEqual({ mode: null });
+});

@@ -80,15 +80,23 @@ function retryAfterSeconds(header: string | null): number {
 type DeliveryResult = { id: string; outcome: "accepted" | "dropped" | "retry"; retryAfter: number };
 
 async function sendEvent(config: Config, event: Event, send: typeof fetch): Promise<DeliveryResult> {
-  const retry: DeliveryResult = { id: event.id, outcome: "retry", retryAfter: 0 };
-  const failed: DeliveryResult = { ...retry, outcome: "dropped" };
   const occurredAt = new Date(event.occurred_at);
-  const eventId = analyticsEventId(event.id, occurredAt);
-  const timestamp = new Date().toISOString();
   const distinctId = createHmac("sha256", config.distinctIdSecret)
     .update(config.environment + ":" + event.user_id)
     .digest("hex");
 
+  return deliverAnalytics(config, event, event.event_name, distinctId, occurredAt,
+    event.training_family ? { training_family: event.training_family } : {}, send);
+}
+
+export async function deliverAnalytics(
+  config: Config, event: Pick<Event, "id" | "attempts">, name: string, distinctId: string,
+  occurredAt: Date, properties: Record<string, string | number>, send: typeof fetch,
+): Promise<DeliveryResult> {
+  const retry: DeliveryResult = { id: event.id, outcome: "retry", retryAfter: 0 };
+  const failed: DeliveryResult = { ...retry, outcome: "dropped" };
+  const eventId = analyticsEventId(event.id, occurredAt);
+  const timestamp = new Date().toISOString();
   try {
     const response = await send(endpoint, {
       method: "POST",
@@ -106,7 +114,7 @@ async function sendEvent(config: Config, event: Event, send: typeof fetch): Prom
       body: JSON.stringify({
         created_at: timestamp,
         batch: [{
-          event: event.event_name,
+          event: name,
           uuid: eventId,
           distinct_id: distinctId,
           timestamp: occurredAt.toISOString(),
@@ -114,7 +122,7 @@ async function sendEvent(config: Config, event: Event, send: typeof fetch): Prom
           properties: {
             environment: config.environment,
             ...(config.environment === "staging" ? { synthetic: true } : {}),
-            ...(event.training_family ? { training_family: event.training_family } : {}),
+            ...properties,
             $geoip_disable: true,
           },
         }],

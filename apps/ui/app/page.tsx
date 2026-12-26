@@ -1,3 +1,5 @@
+import { JourneyProvider } from "@/lib/analytics/JourneyProvider";
+import { journeyTicket } from "@/lib/analytics/journeyServer";
 import {TrainingBootstrapShell} from "@/components/training/pilot/TrainingBootstrapShell";
 import {InterfaceCatalogBoundary} from "@/components/system/InterfaceCatalogBoundary";
 import {PublicProductLinks} from "@/components/legal/PublicProductLinks";
@@ -17,7 +19,9 @@ export default async function Page() {
   const collections = await readCollectionPreviews();
   const home = <CollectionPreviewProvider value={collections}>
     <GamesAvailability enabled={Boolean(process.env.WORD_GAMES_DIR)}>
-      <HomePage publicLinks={publicLinks} />
+      <JourneyProvider ticket={journeyTicket("home")}>
+        <HomePage publicLinks={publicLinks} />
+      </JourneyProvider>
     </GamesAvailability>
   </CollectionPreviewProvider>;
 

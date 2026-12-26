@@ -23,7 +23,7 @@ function props(started: number, used = started) {
     allowance: { limit: 20, used, remaining: 20 - used, resetsAt: "2030-05-22T04:00:00Z" },
   };
   return {
-    topic, collections: [topic], busy: false, login: vi.fn(), start: vi.fn(),
+    topic, collections: [topic], busy: false, login: vi.fn(), upgrade: vi.fn(), start: vi.fn(),
     onSelect: vi.fn(), onWords: vi.fn(), games: vi.fn(),
   };
 }

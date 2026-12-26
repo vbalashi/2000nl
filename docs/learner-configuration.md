@@ -103,7 +103,7 @@ dictionary access rules.
 Product Analytics has its own entry in Admin Configuration. Its audience
 defaults to **All**. In **Selected audience**, any selected account or included
 group qualifies. An excluded account or group overrides inclusion in either
-mode. **Off** disables capture for everyone. Audience changes apply without
+mode. **Off** disables the account queue for everyone. Audience changes apply without
 rebuilding or restarting the app. Existing PostHog events remain in the project.
 
 The app queues confirmed signups, first personal meaning saves, training
@@ -111,6 +111,11 @@ starts, and completed training sessions. Delivery uses a separate server-side
 runtime setting. Until it is configured, the application sends no Product
 Analytics events. Events use a deployment-specific account pseudonym and
 omit email addresses and learning content.
+
+[App visits and guest journeys](operations/app-journeys.md) have a separate,
+default-off deployment switch. These observations do not use the account ID
+or the account queue. To stop both channels, turn off the shared
+`PRODUCT_ANALYTICS_ENABLED` server setting.
 
 ## Remove a disposable QA account
 
