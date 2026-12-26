@@ -1,3 +1,4 @@
+import { queueJourney } from "@/lib/analytics/journeyServer";
 import { NextRequest } from "next/server";
 import { getAccessPolicy } from "@/lib/accessPolicyServer";
 import { getPlatformServiceSupabase, jsonNoStore } from "@/lib/platform/serverSupabase";
@@ -48,6 +49,7 @@ async function handle(request: NextRequest, context: Context) {
       data.collections = index.data.collections;
     }
     const response = trialResponse(data);
+    if (response.ok && answer && data.completed === answer.step) queueJourney(request, data);
     if (response.ok && !identity.existing) {
       response.cookies.set(cookieName, identity.token, {
         httpOnly: true, sameSite: "lax", path: "/api", expires: guestDayEnd(),

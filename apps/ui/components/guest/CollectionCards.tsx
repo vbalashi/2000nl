@@ -1,5 +1,7 @@
 "use client";
 
+import { useJourney } from "@/lib/analytics/JourneyProvider";
+
 import React from "react";
 import Image from "next/image";
 import { ChevronDown, X } from "lucide-react";
@@ -137,6 +139,7 @@ function CollectionCard({ topic, card, revealed, busy, close, advance, preferred
 }) {
   const language = useInterfaceLanguage();
   const { ui, features: { guestCollection: copy } } = getInterfaceCatalog(language);
+  const journey = useJourney();
   const media = useGuestCardMedia(topic.slug, card.id);
   const [picker, setPicker] = React.useState<{ view: "confirm" | "list"; selected?: string }>();
   const [showTranslation, setShowTranslation] = React.useState(true);
@@ -199,8 +202,12 @@ function CollectionCard({ topic, card, revealed, busy, close, advance, preferred
               translationVisible: Boolean(active),
               translationPending: Boolean(active && (!status || status === "pending")),
               translationLabel: active ? copy.hideTranslation : preferred ? copy.showTranslation : copy.translate,
-              onToggleTranslation: preferred ? () => setShowTranslation(show => !show) : prompt,
-              onPlayAudio: media.playAudio,
+              onToggleTranslation: () => {
+                journey.click("translation");
+                if (preferred) setShowTranslation(show => !show);
+                else prompt();
+              },
+              onPlayAudio: () => { journey.click("audio"); return media.playAudio(); },
             }}
             translationLanguage={active}
             interfaceLanguage={language}

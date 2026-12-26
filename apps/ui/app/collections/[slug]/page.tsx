@@ -1,3 +1,5 @@
+import { JourneyProvider } from "@/lib/analytics/JourneyProvider";
+import { journeyTicket } from "@/lib/analytics/journeyServer";
 import { readCollectionPreviews } from "@/lib/previewServer";
 import { CollectionPreviewProvider } from "@/lib/collectionPreview";
 import { notFound } from "next/navigation";
@@ -16,7 +18,9 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
     {process.env.COLLECTION_DIAGNOSTICS_ENABLED === "true" && <CollectionDiagnostics />}
     <PublicCatalog url={publicCatalogUrl(process.env.PUBLIC_COLLECTIONS_URL)}>
       <CollectionPreviewProvider value={await readCollectionPreviews()}>
-        <HomePage key={slug} collectionSlug={slug} />
+        <JourneyProvider ticket={journeyTicket("collection")}>
+          <HomePage key={slug} collectionSlug={slug} />
+        </JourneyProvider>
       </CollectionPreviewProvider>
     </PublicCatalog>
   </InterfaceCatalogBoundary>;

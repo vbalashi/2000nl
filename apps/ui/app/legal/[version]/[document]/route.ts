@@ -1,14 +1,16 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { publicLegalEnabled } from "@/lib/legal/managedTerms";
-import { publishedLegalVersions } from "@/lib/legal/serviceTerms";
+import { privacyVersion, publishedLegalVersions } from "@/lib/legal/serviceTerms";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ version: string; document: string }> }) {
   const { version, document } = await params;
   const directory = process.env.DILUM_SERVICE_TERMS_DIR;
-  if (!directory || !publicLegalEnabled() || !publishedLegalVersions.includes(version) ||
+  const published = publishedLegalVersions.includes(version) ||
+    (version === privacyVersion && document === "privacy.html");
+  if (!directory || !publicLegalEnabled() || !published ||
       !["terms.html", "privacy.html"].includes(document)) {
     return new Response(null, { status: 404 });
   }
