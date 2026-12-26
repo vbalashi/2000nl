@@ -6,13 +6,13 @@ const collection = {
   level: "A2", count: 120, started: 12, gamesAvailable: true,
 };
 
-async function openCollection(page: Page) {
+async function openCollection(page: Page, word = headword) {
   await page.route("**/api/guest/gezondheid*", route => route.fulfill({ json: {
     ...collection, collections: [collection], completed: 12, startedToday: 12,
     card: { id: "word-1", word: "bank", definition: "Een zitplaats.", example: null },
   }}));
   await page.route("**/api/guest/gezondheid/library", route => route.fulfill({ json: {
-    collections: [collection], words: [{ word: headword, definition: "Een verzekering.", example: null, started: true }],
+    collections: [collection], words: [{ word, definition: "Een voorbeeld.", example: null, started: true }],
   }}));
   await page.route("**/api/guest/gezondheid/media?*", route => route.fulfill({json: {}}));
   await page.goto("/collections/gezondheid");
@@ -59,6 +59,37 @@ test("guest details keep the whole headword legible on a phone", async ({ page }
   await dialog.getByRole("button", {name: "Закрыть"}).tap();
   await expect(dialog).toHaveCount(0);
 });
+
+for (const phrase of ["op de kinderboerderij", "georganiseerd schoolbezoek"]) {
+  test(`guest details wrap “${phrase}” only at spaces on a narrow phone`, async ({ page }) => {
+    await openCollection(page, phrase);
+    await page.getByRole("button", { name: "Библиотека", exact: true }).tap();
+    await page.getByRole("button", { name: new RegExp(phrase) }).tap();
+    const dialog = page.getByRole("dialog", { name: phrase });
+    const title = dialog.getByRole("heading", { name: phrase });
+    await expect(title).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const layout = await title.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const lines = range.getClientRects().length;
+      const text = el.firstChild!;
+      const wholeWords = Array.from(text.textContent!.matchAll(/\S+/g)).every(match => {
+        range.setStart(text, match.index);
+        range.setEnd(text, match.index + match[0].length);
+        return range.getClientRects().length === 1;
+      });
+      return {
+        lines, wholeWords, fits: el.scrollWidth <= el.clientWidth + 1,
+        size: parseFloat(getComputedStyle(el).fontSize),
+      };
+    });
+    expect(layout).toMatchObject({ lines: 2, wholeWords: true, fits: true });
+    expect(layout.size).toBeGreaterThanOrEqual(20);
+    await dialog.getByRole("button", { name: "Закрыть" }).tap();
+    await expect(dialog).toHaveCount(0);
+  });
+}
 
 for (const [locale, start] of [["ru-RU", "Продолжить тренировку"], ["de-DE", "Weiterüben"]]) {
   test.describe(locale, () => {
