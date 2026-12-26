@@ -68,7 +68,7 @@ export function GuestTranslationDialog({ language, sourceLanguage, initialLangua
             <ChevronDown size={16} aria-hidden="true" />
           </button>
           <button type="button" className={styles.confirm} onClick={() => onChoose(selected.code)}>
-            {copy.showTranslation}
+            {common.done}
           </button>
         </>
       ) : (

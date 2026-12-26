@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CollectionWord, SaveProgress } from "@/components/guest/CollectionCards";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
-import { readGuestTranslationLanguage } from "@/lib/guest/translationPreference";
+import { readGuestTranslationLanguage, saveGuestTranslationLanguage } from "@/lib/guest/translationPreference";
 import { CardTranslationLanguagesProvider } from "@/components/practice/article/AdditionalCardTranslation";
 
 vi.mock("@/lib/i18n/useInterfaceLanguage", () => ({ useInterfaceLanguage: () => "en" }));
@@ -17,6 +17,8 @@ const topic = {
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
+  setupDialog();
 });
 afterEach(() => {
   cleanup();
@@ -24,9 +26,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("published text uses the ordinary meaning card and only loads media on request", async () => {
+test("published text uses the ordinary meaning card and does not request translation without a choice", async () => {
   const fetcher = vi.fn();
-  vi.stubGlobal("fetch", fetcher);
+  stubMedia(fetcher);
   const advance = vi.fn();
   const view = (revealed: boolean) => (
     <CardTranslationLanguagesProvider primary="en" secondary="ru">
@@ -34,12 +36,13 @@ test("published text uses the ordinary meaning card and only loads media on requ
     </CardTranslationLanguagesProvider>
   );
   const { rerender } = render(view(false));
+  fireEvent.click(await screen.findByRole("button", { name: "Close" }));
   expect(screen.getByTestId("training-session-name")).toHaveTextContent(topic.title);
   expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "5");
   expect(screen.getByTestId("training-face-scroll")).toHaveTextContent(card.example);
   expect(screen.getByText(card.definition).closest('[aria-hidden="true"]')).not.toBeNull();
-  expect(screen.getByTestId("guest-play-word")).toBeEnabled();
-  expect(screen.queryByTestId("guest-translate")).toBeNull();
+  expect(screen.getByRole("button", { name: "Play audio" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Translate" })).toBeNull();
   const reveal = screen.getByRole("button", { name: "Show answer" });
   expect(reveal).toHaveAttribute("aria-keyshortcuts", "Space ArrowRight");
   await waitFor(() => expect(screen.getByTestId("training-sense-card-stage")).toHaveFocus());
@@ -50,9 +53,8 @@ test("published text uses the ordinary meaning card and only loads media on requ
   rerender(view(true));
   expect(screen.getByText(card.definition).closest('[aria-hidden="true"]')).toBeNull();
   expect(screen.getAllByText(card.example)).toHaveLength(1);
-  expect(screen.queryByTestId("training-answer-header-actions")).toBeNull();
-  expect(screen.getByTestId("guest-translate")).toHaveTextContent("Translate");
-  expect(screen.getByTestId("guest-play-word")).toBeEnabled();
+  expect(screen.getByTestId("training-answer-header-actions")).toContainElement(screen.getByRole("button", { name: "Translate" }));
+  expect(screen.getByRole("button", { name: "Play audio" })).toBeEnabled();
   const learn = screen.getByRole("button", { name: "Learn" });
   expect(learn).toHaveFocus();
   fireEvent.keyDown(learn, { key: " " });
@@ -63,7 +65,27 @@ test("published text uses the ordinary meaning card and only loads media on requ
   expect(fetcher).not.toHaveBeenCalled();
 });
 
+test("uses the standard part-of-speech slot and keeps the standard scene in place across reveal", async () => {
+  saveGuestTranslationLanguage("en");
+  stubMedia(async () => new Response(null, { status: 404 }));
+  const props = { topic, card, busy: false, advance: vi.fn(), close: vi.fn() };
+  const { rerender } = render(<CollectionWord {...props} revealed={false} />);
+  const label = await screen.findByTestId("training-face-part-of-speech");
+  expect(label).toHaveTextContent("noun");
+  const language = screen.getByTestId("guest-translation-language");
+  expect(label.closest("header")).toContainElement(language);
+  expect(language.closest('[data-testid="training-card-audio-corner"]')).not.toBeNull();
+  const face = screen.getByTestId("training-face-scroll");
+  expect(face).toHaveAttribute("data-answer", "false");
+  expect(face.querySelector("figure img")).toHaveAttribute("src", "/example.webp");
+
+  rerender(<CollectionWord {...props} revealed />);
+  expect(screen.getByTestId("training-answer-scroll").querySelector("figure img")).toHaveAttribute("src", "/example.webp");
+});
+
 test("reading, waiting and exiting do not learn a word", () => {
+  saveGuestTranslationLanguage("en");
+  stubMedia(vi.fn());
   const advance = vi.fn();
   const close = vi.fn();
   const view = (busy: boolean) => (
@@ -109,86 +131,115 @@ function setupDialog() {
   });
 }
 
-test("cancelling preserves the card and selection persists after an explicit confirmation", async () => {
-  setupDialog();
+function stubMedia(translation: (url: string, init?: RequestInit) => unknown) {
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url.endsWith("&kind=details")) {
+      return Response.json({
+        partOfSpeech: { termId: "part-of-speech.zn", messageKey: "partOfSpeech.zn", sourceValue: "zn" },
+        illustration: { src: "/example.webp", provider: "owned", status: "accept" },
+      });
+    }
+    return translation(url, init);
+  });
+}
+
+test("prompts before reveal and keeps the selected language across cards and topics", async () => {
   vi.spyOn(navigator, "languages", "get").mockReturnValue(["ru-RU", "en"]);
   const advance = vi.fn();
   const close = vi.fn();
   const fetcher = vi.fn(async () => Response.json({
     word: "рынок", definition: "Место для покупок.", example: "На рынке.",
   }));
-  vi.stubGlobal("fetch", fetcher);
-  const props = { topic, card, revealed: true, busy: false, advance, close };
-  const { rerender } = render(<CollectionWord {...props} />);
+  stubMedia(fetcher);
+  const props = { topic, card, busy: false, advance, close };
+  const { rerender, unmount } = render(<CollectionWord {...props} revealed={false} />);
 
-  const translate = screen.getByTestId("guest-translate");
-  translate.focus();
-  fireEvent.click(translate);
   expect(screen.getByRole("dialog")).toBeVisible();
   expect(screen.getByRole("button", { name: "Russian" })).toHaveFocus();
   expect(readGuestTranslationLanguage()).toBeNull();
-  fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
+  expect(screen.getByRole("button", { name: "Show answer" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(translate).toHaveFocus();
+  expect(readGuestTranslationLanguage()).toBe("ru");
   expect(fetcher).not.toHaveBeenCalled();
 
-  fireEvent.click(translate);
-  fireEvent.click(screen.getByRole("button", { name: "Show translation" }));
+  rerender(<CollectionWord {...props} revealed />);
   expect(await screen.findByText("рынок")).toHaveAttribute("lang", "ru");
   expect(screen.getByText("Место для покупок.")).toHaveAttribute("lang", "ru");
   expect(screen.getByText("На рынке.")).toHaveAttribute("lang", "ru");
-  expect(readGuestTranslationLanguage()).toBe("ru");
   expect(fetcher).toHaveBeenCalledExactlyOnceWith(
     "/api/guest/market/media?cardId=public-card&language=ru", expect.objectContaining({signal: expect.any(AbortSignal)}),
   );
 
-  fireEvent.click(translate);
-  await waitFor(() => expect(screen.queryByText("рынок")).toBeNull());
-  fireEvent.click(translate);
-  expect(await screen.findByText("рынок")).toBeVisible();
-  expect(fetcher).toHaveBeenCalledTimes(2);
-
-  rerender(<CollectionWord {...props} card={{ ...card, id: "another-card" }} revealed={false} />);
-  expect(screen.queryByTestId("guest-translate")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Hide translation" }));
   expect(screen.queryByText("рынок")).toBeNull();
-  rerender(<CollectionWord {...props} card={{ ...card, id: "another-card" }} />);
-  expect(screen.getByTestId("guest-translate")).not.toHaveTextContent("Translate");
-  fireEvent.click(screen.getByTestId("guest-translate"));
+  fireEvent.click(screen.getByRole("button", { name: "Show translation" }));
+  expect(await screen.findByText("рынок")).toBeVisible();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+
+  const nextCard = { ...card, id: "another-card" };
+  rerender(<CollectionWord {...props} card={nextCard} revealed={false} />);
+  expect(screen.queryByText("рынок")).toBeNull();
+  rerender(<CollectionWord {...props} card={nextCard} revealed />);
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(await screen.findByText("рынок")).toBeVisible();
-  expect(fetcher).toHaveBeenCalledTimes(3);
+  unmount();
+
+  render(<CollectionWord {...props} topic={{ ...topic, slug: "shops" }} revealed />);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(await screen.findByText("рынок")).toBeVisible();
+  expect(fetcher.mock.calls).toHaveLength(3);
+  expect(fetcher).toHaveBeenLastCalledWith("/api/guest/shops/media?cardId=public-card&language=ru", expect.anything());
   expect(advance).not.toHaveBeenCalled();
   expect(close).not.toHaveBeenCalled();
 });
 
-test("matching source locale opens search directly and language changes keep interface and card", async () => {
-  setupDialog();
+test("dismissing the prompt keeps practice usable and does not prompt again on the next card", async () => {
+  vi.spyOn(navigator, "languages", "get").mockReturnValue(["en"]);
+  const fetcher = vi.fn();
+  stubMedia(fetcher);
+  const close = vi.fn();
+  const props = { topic, card, revealed: false, busy: false, advance: vi.fn(), close };
+  const { rerender } = render(<CollectionWord {...props} />);
+  fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(close).not.toHaveBeenCalled();
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Show answer" })).toBeEnabled();
+
+  rerender(<CollectionWord {...props} card={{ ...card, id: "new-card" }} revealed />);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Translate" }));
+  expect(screen.getByRole("dialog")).toBeVisible();
+});
+
+test("matching source locale opens search and language changes keep interface and card", async () => {
   vi.spyOn(navigator, "languages", "get").mockReturnValue(["nl-NL", "en"]);
   const fetcher = vi.fn(async (url: string) => url.endsWith("=en")
     ? Response.json({ word: "market", definition: null, example: null })
     : new Response(null, { status: 404 }));
-  vi.stubGlobal("fetch", fetcher);
+  stubMedia(fetcher);
   render(<CollectionWord topic={topic} card={card} revealed busy={false} advance={vi.fn()} close={vi.fn()} />);
 
-  fireEvent.click(screen.getByTestId("guest-translate"));
   const search = screen.getByRole("searchbox", { name: "Search languages" });
   expect(search).toHaveFocus();
-  expect(screen.queryByRole("button", { name: "Show translation" })).toBeNull();
   fireEvent.change(search, { target: { value: "Dutch" } });
   expect(screen.queryByRole("button", { name: /^Dutch(?: Nederlands)?$/i })).toBeNull();
   fireEvent.change(search, { target: { value: "English" } });
   fireEvent.click(screen.getByRole("button", { name: "English" }));
   expect(await screen.findByText("market")).toHaveAttribute("lang", "en");
   fireEvent.click(screen.getByTestId("guest-translation-language"));
-  fireEvent.click(screen.getByRole("button", { name: /Russian/ }));
-  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+  fireEvent.click(screen.getByRole("button", { name: /^Russian(?: русский)?$/i }));
   expect(await screen.findByText(getInterfaceCatalog("en").features.guestCollection.translationUnavailable)).toBeVisible();
+  expect(fetcher).toHaveBeenLastCalledWith("/api/guest/market/media?cardId=public-card&language=ru", expect.anything());
   expect(screen.queryByText("market")).toBeNull();
   expect(screen.getByRole("button", { name: "Learn" })).toBeVisible();
   expect(readGuestTranslationLanguage()).toBe("ru");
 });
 
 test("plays only the published word before and after reveal and supports repeat playback", async () => {
+  saveGuestTranslationLanguage("en");
+  stubMedia(async () => new Response(null, { status: 404 }));
   const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
   const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});

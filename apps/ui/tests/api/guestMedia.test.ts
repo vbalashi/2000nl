@@ -5,14 +5,32 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/guest/[slug]/media/route";
 import { dictionaryMeaningTranslationIdentity } from "@/lib/translation/dictionaryMeaningTranslationIdentity";
 
-const { policy, rpc, rpcSignals, audio } = vi.hoisted(() => ({
+const { policy, rpc, rpcSignals, audio, metadata, scenes } = vi.hoisted(() => ({
   policy: vi.fn(), rpc: vi.fn(), rpcSignals: [] as AbortSignal[], audio: vi.fn(),
+  metadata: vi.fn(), scenes: vi.fn(),
 }));
 vi.mock("@/lib/accessPolicyServer", () => ({ getAccessPolicy: policy }));
 vi.mock("@/lib/audio/preparedDictionaryAudio", () => ({ resolvePreparedDictionaryAudio: audio }));
+vi.mock("@/lib/platform/trainingScenes", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/platform/trainingScenes")>(),
+  readTrainingScenes: scenes,
+}));
 vi.mock("@/lib/platform/serverSupabase", () => ({
   getPlatformServiceSupabase: () => ({
     supabase: {
+      from: (table: string) => ({
+        select: (columns: string) => {
+          const filters: Record<string, unknown> = {};
+          const query = {
+            eq: (field: string, value: unknown) => { filters[field] = value; return query; },
+            is: (field: string, value: unknown) => { filters[field] = value; return query; },
+            abortSignal: (signal: AbortSignal) => ({
+              maybeSingle: () => metadata(table, columns, filters, signal),
+            }),
+          };
+          return query;
+        },
+      }),
       rpc: (name: string, args: object) => ({
         abortSignal: (signal: AbortSignal) => {
           rpcSignals.push(signal);
@@ -76,6 +94,8 @@ beforeEach(() => {
   rpcSignals.length = 0;
   policy.mockReset().mockResolvedValue({ guestsEnabled: true });
   rpc.mockReset().mockResolvedValue({ data: null });
+  metadata.mockReset().mockResolvedValue({ data: { part_of_speech: "zn" } });
+  scenes.mockReset().mockResolvedValue(null);
   audio.mockReset().mockResolvedValue({ audio: Buffer.from([1, 2, 3]) });
 });
 afterEach(() => {
@@ -83,7 +103,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-it.each(["&language=", "&language=invalid-code", "&language=ru&language=en", "&text=phrase", "&cardId="])(
+it.each(["&language=", "&language=invalid-code", "&language=ru&language=en", "&text=phrase", "&cardId=", "&kind=", "&kind=details&kind=details", "&kind=details&language=ru"])(
   "rejects input outside the scoped request contract (%s)",
   async extra => {
     expect((await GET(request(extra), context)).status).toBe(400);
@@ -135,6 +155,20 @@ it("does not substitute an unpublished source example or stale artifact", async 
   rpc.mockResolvedValueOnce({ data });
   expect((await GET(request("&language=ru"), context)).status).toBe(404);
 });
+it("rejects a ready translation of a same-spelled but different sense", async () => {
+  const { data } = await fixture();
+  rpc.mockResolvedValue({
+    data: {
+      ...data,
+      approved: { ...data.approved, definition: "Geld dat binnenkomt.", example: "De ingang van het geld." },
+    },
+  });
+  const response = await GET(request("&language=ru"), context);
+  expect(response.status).toBe(404);
+  expect(await response.json()).toEqual({ error: "not_found" });
+  expect(rpc).toHaveBeenCalledTimes(1);
+});
+
 it("accepts a producer artifact from a missing audio URL without probing it as a guest", async () => {
   vi.stubEnv("PLATFORM_AUDIO_PUBLIC_ROOT", "");
   vi.stubEnv("PLATFORM_AUDIO_PUBLIC_BASE_URL", "https://guest-media-producer.test");
@@ -233,4 +267,52 @@ it("reports absent or corrupt local audio as unavailable content", async () => {
   expect((await GET(request(), context)).status).toBe(404);
   expect((await GET(request(), context)).status).toBe(404);
   expect(rpc).toHaveBeenCalledTimes(2);
+});
+
+it("projects only the scoped card's part of speech and published scene", async () => {
+  const illustration = { src: `/card-scenes/${"a".repeat(64)}.webp`, provider: "owned", status: "accept" };
+  scenes.mockResolvedValue({
+    dictionarySlug: source.dictionarySlug,
+    bindings: {
+      [source.sourceEntryKey]: { ...illustration, internalNotes: "private manifest data" },
+      other: { ...illustration, src: `/card-scenes/${"b".repeat(64)}.webp` },
+    },
+  });
+  rpc.mockResolvedValue({ data: source });
+  const response = await GET(request("&kind=details"), context);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toEqual({
+    illustration,
+    partOfSpeech: { termId: "part-of-speech.zn", messageKey: "partOfSpeech.zn", sourceValue: "zn" },
+  });
+  expect(rpc.mock.calls[0]).toEqual(rpc.mock.calls[1]);
+  expect(metadata).toHaveBeenCalledExactlyOnceWith(
+    "word_entries", "part_of_speech", { id: source.entryId, content_version: source.contentVersion, archived_at: null },
+    rpcSignals[0],
+  );
+  expect(audio).not.toHaveBeenCalled();
+});
+
+it("does not substitute a scene from a differently bound dictionary or sense", async () => {
+  scenes.mockResolvedValue({
+    dictionarySlug: "other-dictionary",
+    bindings: { [source.sourceEntryKey]: { src: `/card-scenes/${"a".repeat(64)}.webp`, provider: "owned", status: "accept" } },
+  });
+  metadata.mockResolvedValue({ data: { part_of_speech: null } });
+  rpc.mockResolvedValue({ data: source });
+  const response = await GET(request("&kind=details"), context);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({});
+});
+
+it("does not read card details without scope and discards them if scope changes", async () => {
+  expect((await GET(request("&kind=details", false), context)).status).toBe(401);
+  expect((await GET(request("&kind=details"), context)).status).toBe(404);
+  expect(metadata).not.toHaveBeenCalled();
+  expect(scenes).not.toHaveBeenCalled();
+  rpc.mockResolvedValueOnce({ data: source }).mockResolvedValueOnce({ data: null });
+  const revoked = await GET(request("&kind=details"), context);
+  expect(revoked.status).toBe(404);
+  expect(await revoked.json()).toEqual({ error: "not_found" });
 });

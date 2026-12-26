@@ -2,12 +2,14 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { CollectionEntry } from "@/components/guest/CollectionEntry";
+import { markGuestTranslationPrompted } from "@/lib/guest/translationPreference";
 import { goBackFrom } from "./support/trainingBack";
 
 vi.mock("@/lib/i18n/useInterfaceLanguage", () => ({ useInterfaceLanguage: () => "en" }));
 
 afterEach(async () => {
   cleanup();
+  sessionStorage.clear();
   vi.unstubAllGlobals();
   await waitFor(() => expect(history.state?.__backLayer).toBeUndefined());
   history.replaceState({}, "", "/");
@@ -15,9 +17,11 @@ afterEach(async () => {
 
 function openCollection(completed = 0, delay?: Promise<void>) {
   history.replaceState({}, "", "/collections/market");
+  markGuestTranslationPrompted();
   const write = vi.fn();
   const resetsAt = new Date(Date.now() + 3_600_000).toISOString();
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+    if (url.endsWith("&kind=details")) return Response.json({});
     if (init.method === "POST") {
       write(JSON.parse(String(init.body)));
       await delay;

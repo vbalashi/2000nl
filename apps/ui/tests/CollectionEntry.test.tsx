@@ -1,9 +1,10 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { publicCatalogUrl } from "@/lib/collections/publicDestination";
 import { CollectionPreviewProvider } from "@/lib/collectionPreview";
 import { PublicCatalog } from "@/components/guest/CollectionAlternatives";
+import { markGuestTranslationPrompted } from "@/lib/guest/translationPreference";
 import { CollectionEntry } from "@/components/guest/CollectionEntry";
 import { useCollectionContinuation } from "@/components/guest/CollectionContinuation";
 
@@ -19,12 +20,20 @@ vi.mock("@/lib/auth/browserSession", () => ({
 const topic = { title: "Market", language: "nl", count: 8, level: "A1", examples: ["een", "twee"] };
 const preview = (completed: number) => Response.json({ ...topic, slug:"market", started:completed, startedToday:completed, completed,
   card: completed === 8 ? null : { id: "item-" + completed, word: "kaart", definition: "uitleg" } });
-afterEach(() => { auth.owner = "account"; window.history.replaceState({}, "", "/"); cleanup(); vi.unstubAllGlobals(); });
+beforeEach(() => markGuestTranslationPrompted());
+afterEach(() => { sessionStorage.clear(); auth.owner = "account"; window.history.replaceState({}, "", "/"); cleanup(); vi.unstubAllGlobals(); });
+
+function stubCollectionFetch(fetcher: (url: string, init: RequestInit) => unknown) {
+  vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+    if (url.endsWith("&kind=details")) return Promise.resolve(Response.json({}));
+    return fetcher(url, init);
+  });
+}
 
 test("the next reveal rechecks admission and drops the cached card on closure", async () => {
   const fetcher = vi.fn().mockResolvedValueOnce(preview(0)).mockResolvedValueOnce(preview(0))
     .mockResolvedValueOnce(new Response(null, { status: 401 }));
-  vi.stubGlobal("fetch", fetcher);
+  stubCollectionFetch(fetcher);
   render(<CollectionEntry slug="market" />);
   fireEvent.click(await screen.findByText("Start training"));
   fireEvent.click(await screen.findByText("Show answer"));
@@ -37,7 +46,7 @@ test("stale answers reload the current step without replaying the rating", async
   const fetcher = vi.fn().mockImplementation(async () => preview(4));
   fetcher.mockResolvedValueOnce(preview(4)).mockResolvedValueOnce(preview(4)).mockResolvedValueOnce(preview(4))
     .mockResolvedValueOnce(new Response(null, { status: 409 })).mockResolvedValueOnce(preview(5));
-  vi.stubGlobal("fetch", fetcher);
+  stubCollectionFetch(fetcher);
   render(<CollectionEntry slug="market" />);
   fireEvent.click(await screen.findByText("Continue training"));
   fireEvent.click(await screen.findByText("Show answer"));
@@ -57,7 +66,7 @@ test("returning from a requested save imports later progress once", async () => 
   try {
     const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ ...topic, collectionId:"selected-list", completed:7 }))
       .mockResolvedValueOnce(Response.json({saved:7, skipped:0}));
-    vi.stubGlobal("fetch", fetcher);
+    stubCollectionFetch(fetcher);
     render(<CollectionEntry slug="market" userId="account"><Training /></CollectionEntry>);
     await screen.findByText("selected-list");
     expect(fetcher.mock.calls.map(([, init]) => init.method ?? "GET")).toEqual(["GET", "POST"]);
@@ -70,7 +79,7 @@ test("returning from a requested save imports later progress once", async () => 
 test("an explicit claim continues the selected training", async () => {
   const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ ...topic, collectionId: "selected-list", completed: 5 }))
     .mockResolvedValueOnce(Response.json({ saved: 4, skipped: 1 }));
-  vi.stubGlobal("fetch", fetcher);
+  stubCollectionFetch(fetcher);
   window.history.replaceState({}, "", "/collections/market");
   render(<CollectionEntry slug="market" userId="account"><Training /></CollectionEntry>);
   const save = await screen.findByRole("button", {name:"Save"});
@@ -84,7 +93,7 @@ test("an explicit claim continues the selected training", async () => {
 
 test("returning to a visible tab rechecks closure even without a click", async () => {
   const fetcher = vi.fn().mockResolvedValueOnce(preview(0)).mockResolvedValueOnce(new Response(null, { status: 401 }));
-  vi.stubGlobal("fetch", fetcher);
+  stubCollectionFetch(fetcher);
   render(<CollectionEntry slug="market" />);
   await screen.findByText("Start training");
   fireEvent.focus(window);
@@ -94,7 +103,7 @@ test("returning to a visible tab rechecks closure even without a click", async (
 
 test("a changed account cannot claim the previous prompt", async () => {
   const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ ...topic, collectionId: "selected-list", completed: 2 }));
-  vi.stubGlobal("fetch", fetcher);
+  stubCollectionFetch(fetcher);
   render(<CollectionEntry slug="market" userId="account" />);
   const save = await screen.findByRole("button", {name:"Save"});
   auth.owner = "other";
@@ -105,7 +114,7 @@ test("a changed account cannot claim the previous prompt", async () => {
 
 test("a guest can continue past five words and events contain only the public topic and milestone", async () => {
   let completed = 0;
-  vi.stubGlobal("fetch", vi.fn(async (_: string, init: RequestInit) => preview(init.method === "POST" ? ++completed : completed)));
+  stubCollectionFetch(vi.fn(async (_: string, init: RequestInit) => preview(init.method === "POST" ? ++completed : completed)));
   const events: unknown[] = [];
   const listener = (event: Event) => events.push((event as CustomEvent).detail);
   window.addEventListener("2000nl:collection", listener);
@@ -132,7 +141,7 @@ test("a guest can continue past five words and events contain only the public to
 test("old catalog links still open a guest publication without forcing sign-in", async () => {
   window.history.replaceState({}, "", "/collections/market?signin=1");
   const fetcher = vi.fn().mockResolvedValueOnce(preview(0));
-  vi.stubGlobal("fetch", fetcher);
+  stubCollectionFetch(fetcher);
   render(<CollectionEntry slug="market" />);
   await screen.findByText("Start training");
   expect(fetcher.mock.calls[0][0]).toBe("/api/guest/market?catalog=1");
@@ -142,7 +151,7 @@ test("old catalog links still open a guest publication without forcing sign-in",
 test("closed guest access retains the selected collection for sign-in", async () => {
   window.history.replaceState({}, "", "/collections/market?signin=1");
   const fetcher = vi.fn().mockResolvedValueOnce(new Response(null, {status:401}));
-  vi.stubGlobal("fetch", fetcher);
+  stubCollectionFetch(fetcher);
   render(<CollectionPreviewProvider value={{ ...topic, title:"Op de markt", listId:"list", slug:"market", version:"v1" }}>
     <CollectionEntry slug="market" />
   </CollectionPreviewProvider>);
@@ -154,7 +163,7 @@ test("closed guest access retains the selected collection for sign-in", async ()
 test("the sign-in hint cannot override access checks for an existing account", async () => {
   window.history.replaceState({}, "", "/collections/market?signin=1");
   const fetcher = vi.fn().mockResolvedValueOnce(new Response(null, {status:404}));
-  vi.stubGlobal("fetch", fetcher);
+  stubCollectionFetch(fetcher);
   render(<CollectionEntry slug="market" userId="account" />);
   await screen.findByRole("alert");
   expect(fetcher.mock.calls[0][0]).toBe("/api/collections/market");
@@ -162,14 +171,14 @@ test("the sign-in hint cannot override access checks for an existing account", a
 });
 
 test("retired topics point to the configured public catalog", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(null, { status: 404 })));
+  stubCollectionFetch(vi.fn().mockResolvedValueOnce(new Response(null, { status: 404 })));
   const catalog = "http://localhost:4390/ru/2000nl/#featured-collections";
   render(<PublicCatalog url={publicCatalogUrl(catalog)}><CollectionEntry slug="retired" /></PublicCatalog>);
   expect(await screen.findByRole("link", { name: "Collections" })).toHaveAttribute("href", catalog);
 });
 
 test("unavailable topics link to the account library without a public catalog", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(null, { status: 404 })));
+  stubCollectionFetch(vi.fn().mockResolvedValueOnce(new Response(null, { status: 404 })));
   render(<CollectionEntry slug="retired" userId="account" />);
   expect(await screen.findByRole("link", { name: "Library" })).toHaveAttribute("href", "/?destination=library");
 });
@@ -186,7 +195,7 @@ test("a full set ends at fifteen and the next set uses the five remaining exerci
       allowance:{limit:20,used,remaining:20-used,resetsAt:new Date(Date.now() + 3600000).toISOString()},
       card:{id:"word-"+used,word:"woord",definition:"uitleg"}});
   });
-  vi.stubGlobal("fetch", fetcher);
+  stubCollectionFetch(fetcher);
   render(<CollectionEntry slug="market" />);
   fireEvent.click(await screen.findByText("Continue training"));
   fireEvent.click(await screen.findByText("Show answer"));
@@ -238,7 +247,7 @@ test("reading during the daily cutoff is free and closure removes the library on
 test("refocusing a revealed card preserves its answer until another step is accepted", async () => {
   let completed = 1;
   const fetcher = vi.fn(async () => preview(completed));
-  vi.stubGlobal("fetch", fetcher);
+  stubCollectionFetch(fetcher);
   render(<CollectionEntry slug="market" />);
   fireEvent.click(await screen.findByText("Continue training"));
   fireEvent.click(await screen.findByText("Show answer"));
@@ -261,7 +270,7 @@ test("restoring a daily budget while viewing results returns to the overview wit
       allowance:{limit:20,used,remaining:20-used,resetsAt:new Date(Date.now()+3600000).toISOString()},
       card:used === 20 ? null : {id:"item-" + completed,word:"kaart",definition:"uitleg"} });
   });
-  vi.stubGlobal("fetch", fetcher);
+  stubCollectionFetch(fetcher);
   render(<CollectionEntry slug="market" />);
   fireEvent.click(await screen.findByText("Continue training"));
   fireEvent.click(await screen.findByText("Show answer"));

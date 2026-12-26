@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "contractId": "2000nl-db-465",
+  "contractId": "2000nl-db-466",
   "rollout": {
     "status": "hold",
-    "requiredMigrationId": 465
+    "requiredMigrationId": 466
   },
   "baseline": {
     "migrationId": 287,
@@ -856,11 +856,16 @@
       "migrationId": 465,
       "file": "db/migrations/465_guest_collections.sql",
       "sha256": "c52956c630f6ffb03327416c1b99f1acf95f4785a986549ef26aaa221601a82d"
+    },
+    {
+      "migrationId": 466,
+      "file": "db/migrations/466_guest_library_materialize_cards.sql",
+      "sha256": "9823871824455b5b5d91fd2ee2919b1373074d1fab389c82ab2396812495364b"
     }
   ],
-  "postflightProbe": "db/deploy-contract/postflight-465.sql",
+  "postflightProbe": "db/deploy-contract/postflight-466.sql",
   "readOnlyPostflightProbe": {
-    "file": "db/deploy-contract/read-only-postflight-465.sql",
-    "sha256": "d55d33e6e83b98498fed3c878ebcc5afbdc9c2bf7a581c435a3e6736d8987499"
+    "file": "db/deploy-contract/read-only-postflight-466.sql",
+    "sha256": "a962b71e54cb9da1567f5d392fabf31ed069e19b9d4f81bfae641360fe993ce9"
   }
 }

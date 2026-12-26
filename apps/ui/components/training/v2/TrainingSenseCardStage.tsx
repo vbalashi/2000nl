@@ -10,7 +10,7 @@ import {useAdditionalTranslationLanguage} from "@/components/practice/article/Ad
 import React from "react";
 import {type TranslationPreparationState} from "@/components/practice/article/TranslationFeedback";
 import { ExerciseReading } from "./ExerciseReading";
-import { IllustratedMeaningCard } from "./IllustratedMeaningCard";
+import { IllustratedMeaningCard, type GuestMeaningCardMedia } from "./IllustratedMeaningCard";
 import { Check, Volume2 } from "lucide-react";
 import { ratingHotkeys } from "../trainingHotkeys";
 import { TrainingShortcutLabel, useTrainingCardShortcuts, useTrainingShortcut } from "../TrainingShortcutContext";
@@ -63,7 +63,7 @@ type Props = {
   onSideChange: (side: "face" | "answer") => void;
   /** Public text can be learned through the trial without a platform card target. */
   onGuestLearn?: () => void;
-  guestMedia?: { toolbar: React.ReactNode; feedback: React.ReactNode; translationVisible: boolean };
+  guestMedia?: GuestMeaningCardMedia;
   onAction: (capability: PlatformSenseCardCapabilityV2) => void;
 };
 
@@ -179,7 +179,15 @@ export function TrainingSenseCardStage({
   const translationAvailable = guestMedia ? false : meaningCard && onOpenDetails
     ? Boolean(model.entryTranslation || example?.translation || translationActionAvailable || additionalLanguage)
     : hasDisplayTranslation || translationActionAvailable || Boolean(additionalLanguage);
-  useCardVerticalSwipe({ root: stageRef, audioEnabled: !reverseFace && !busy && !moving && Boolean(model.audioCapability && onPlayAudio), onPlayAudio, enabled: answerVisible && !busy && !moving && translationAvailable, onToggle: toggleTranslation });
+  const playCardAudio = guestMedia?.onPlayAudio ?? (model.audioCapability ? onPlayAudio : undefined);
+  const toggleCardTranslation = guestMedia?.onToggleTranslation ?? (translationAvailable ? toggleTranslation : undefined);
+  useCardVerticalSwipe({
+    root: stageRef,
+    audioEnabled: !reverseFace && !busy && !moving && Boolean(playCardAudio),
+    onPlayAudio: playCardAudio,
+    enabled: answerVisible && !busy && !moving && Boolean(toggleCardTranslation),
+    onToggle: toggleCardTranslation ?? toggleTranslation,
+  });
 
   React.useEffect(() => {
     if (!focusOnMount || restoringChoice) return;
@@ -231,9 +239,8 @@ export function TrainingSenseCardStage({
       answer: !answerVisible ? revealWithShortcut : undefined,
       learn: answerVisible ? learn : undefined,
       hint: !answerVisible && !listeningMode && hint ? toggleHint : undefined,
-      audio: !reverseFace && model.audioCapability ? onPlayAudio : undefined,
-      translation: answerVisible && translationAvailable
-        ? toggleTranslation : undefined,
+      audio: !reverseFace ? playCardAudio : undefined,
+      translation: answerVisible ? toggleCardTranslation : undefined,
     }),
   });
 
