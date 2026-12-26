@@ -17,7 +17,68 @@ vi.mock("@/lib/audio/useAzureDictation", () => ({
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it("sends the original image bytes after Android picker access is lost", async () => {
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL() { return "blob:test"; }
+    static revokeObjectURL() {}
+  });
+  const screenshot = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "screenshot.png", { type: "image/png" });
+  const read = FileReader.prototype.readAsArrayBuffer;
+  let pickerAccess = true;
+  vi.spyOn(FileReader.prototype, "readAsArrayBuffer").mockImplementation(function (this: FileReader, file) {
+    if (file === screenshot && !pickerAccess) throw new DOMException("Picker access lost", "NotReadableError");
+    read.call(this, file);
+  });
+  const request = vi.fn(async (_url: string, init: RequestInit) =>
+    Response.json({ id: (init.body as FormData).get("id") }));
+  vi.stubGlobal("fetch", request);
+  const { container } = render(<SupportFeedback language="en" userId="account" email="" visible />);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Feedback" } });
+  fireEvent.change(container.querySelector<HTMLInputElement>('input[type="file"]')!, { target: { files: [screenshot] } });
+
+  const submit = screen.getByRole("button", { name: "Send feedback" });
+  expect(submit).toBeDisabled();
+  await screen.findByText("screenshot.png");
+  pickerAccess = false;
+  fireEvent.click(submit);
+  await screen.findByText("Request received");
+
+  const image = (request.mock.calls[0][1].body as FormData).get("file") as File;
+  expect(image).not.toBe(screenshot);
+  expect(image.name).toBe(screenshot.name);
+  expect(image.type).toBe(screenshot.type);
+  const uploaded = await new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(image);
+  });
+  expect(Array.from(new Uint8Array(uploaded))).toEqual([0x89, 0x50, 0x4e, 0x47]);
+});
+
+it("marks an unreadable pasted attachment and keeps the draft until it is removed", async () => {
+  const request = vi.fn();
+  vi.stubGlobal("fetch", request);
+  vi.spyOn(FileReader.prototype, "readAsArrayBuffer").mockImplementation(() => {
+    throw new DOMException("Picker access lost", "NotReadableError");
+  });
+  render(<SupportFeedback language="en" userId="account" email="" visible />);
+  const description = screen.getByRole("textbox");
+  fireEvent.change(description, { target: { value: "Keep the draft" } });
+  fireEvent.paste(description, { clipboardData: { files: [new File(["image"], "unavailable.png", { type: "image/png" })] } });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Check the highlighted attachment");
+  expect(screen.getByText("unavailable.png").closest("li")).toHaveAttribute("data-failed", "true");
+  const submit = screen.getByRole("button", { name: "Send feedback" });
+  expect(submit).toBeDisabled();
+  expect(request).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: /Remove attachment.*unavailable\.png/ }));
+  expect(submit).toBeEnabled();
+  expect(description).toHaveValue("Keep the draft");
 });
 
 it("lets a learner edit dictation, turn off diagnostics, and retry with the same receipt ID", async () => {
@@ -86,6 +147,7 @@ it.each(["text", "attachment", "diagnostics"] as const)(
     fireEvent.change(description, { target: { value: "Original" } });
     if (change === "attachment") {
       fireEvent.change(fileInput, { target: { files: [new File(["1"], "photo.png", { type: "image/png" })] } });
+      await screen.findByText("photo.png");
     }
     fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
     await screen.findByRole("alert");
@@ -94,6 +156,7 @@ it.each(["text", "attachment", "diagnostics"] as const)(
     if (change === "attachment") {
       fireEvent.click(screen.getByRole("button", { name: /Remove attachment/ }));
       fireEvent.change(fileInput, { target: { files: [new File(["2"], "photo.png", { type: "image/png" })] } });
+      await screen.findByText("photo.png");
     }
     if (change === "diagnostics") {
       fireEvent.click(screen.getByText("What will be sent"));
