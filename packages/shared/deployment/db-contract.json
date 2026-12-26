@@ -860,7 +860,7 @@
     {
       "migrationId": 466,
       "file": "db/migrations/466_guest_library_materialize_cards.sql",
-      "sha256": "d26fa88992068cdf6df6157857d1d8b82e0202cde94300086d774d53565b8448"
+      "sha256": "9823871824455b5b5d91fd2ee2919b1373074d1fab389c82ab2396812495364b"
     }
   ],
   "postflightProbe": "db/deploy-contract/postflight-466.sql",

@@ -1,3 +1,5 @@
+BEGIN;
+
 CREATE OR REPLACE FUNCTION public.guest_library(p_slug text,p_digest text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE
@@ -43,3 +45,5 @@ BEGIN
   RETURN jsonb_build_object('collections',coalesce(catalog,'[]'::jsonb),
                             'words',coalesce(selected_words,'[]'::jsonb));
 END $$;
+
+COMMIT;
