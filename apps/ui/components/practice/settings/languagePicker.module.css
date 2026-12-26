@@ -96,3 +96,55 @@
   outline: 2px solid var(--practice-focus);
   outline-offset: 2px;
 }
+
+.showSelectionMark .results button > span {
+  flex: 1;
+}
+
+.showSelectionMark .results button[aria-current="true"] {
+  background: var(--practice-selected);
+  color: var(--practice-selected-text);
+}
+
+.selectionMark {
+  flex: none;
+  color: currentColor;
+}
+
+.picker.showSelectionMark {
+  background: var(--practice-surface-subtle);
+  width: min(28rem, calc(100vw - 1rem));
+  height: min(32rem, 85dvh);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .picker.showSelectionMark[open] { animation: welcomePickerIn 130ms ease-out; }
+  @keyframes welcomePickerIn {
+    from { opacity: 0; transform: translateY(4px); }
+  }
+}
+
+/* On roomy screens the list grows from the field. Fall back to the centred
+   dialog when zoom, the keyboard or a small viewport leaves too little room. */
+@supports (top: anchor(bottom)) {
+  @media (min-height: 46rem) and (min-width: 32rem) {
+    .picker.showSelectionMark {
+      position-anchor: --welcome-language;
+      inset: calc(anchor(bottom) + 6px) auto 10px anchor(left);
+      width: anchor-size(width);
+      height: auto;
+      max-height: 22rem;
+      margin: 0;
+      padding: 12px;
+      box-shadow: 0 12px 40px var(--practice-shadow);
+    }
+    .picker.showSelectionMark::backdrop {
+      background: transparent;
+      backdrop-filter: none;
+    }
+    .picker.showSelectionMark .searchField { margin-top: 6px; }
+    .picker.showSelectionMark .results { margin: 4px 0 0; scrollbar-width: thin; }
+  }
+}
+.picker.showSelectionMark header {
+  min-block-size: 3.5rem;
+}

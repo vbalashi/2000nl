@@ -1,13 +1,21 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { StatisticsDestination } from "@/components/navigation/StatisticsDestination";
 import { WordGamesContext } from "@/components/navigation/WordGamesContext";
 import type { AppDestination, ProgressLocation } from "@/components/navigation/appDestination";
 import { ProgressMap, type MapControl } from "@/components/words/ProgressMap";
 import type { WordPage } from "@/components/words/types";
 import { useWordProgress } from "@/components/words/useWordProgress";
 import { useRetainedAccountRead, type AccountReadState } from "@/lib/training/activity/useRetainedAccountRead";
+import { authenticatedAccountRequest } from "@/lib/preferences/accountRequest";
+import { wordProgress, wordProgressScope } from "@/lib/training/wordProgress";
+import en from "@/locales/en.json";
 import { useTrainingAvailability } from "@/lib/training/availability/useTrainingAvailability";
+
+vi.mock("@/components/navigation/statistics/AccountStatistics", () => ({ AccountStatistics: () => null }));
+
+vi.mock("@/lib/preferences/accountRequest", () => ({ authenticatedAccountRequest: vi.fn() }));
 
 vi.mock("@/lib/platform/platformV2Http", () => ({ authenticatedJsonHeaders: async () => ({}) }));
 
@@ -144,20 +152,33 @@ function mapRead(selected: typeof goal): AccountReadState<WordPage> {
   };
 }
 
-function GoalFlow({ initial = knm.key }: { initial?: string }) {
-  const [destination, setDestination] = useState<AppDestination>("statistics");
+function GoalFlow({ initial = knm.key, start = "statistics", deferGoalNavigation }: {
+  initial?: string; start?: AppDestination; deferGoalNavigation?: (commit: () => void) => void;
+}) {
+  const [destination, setDestination] = useState<AppDestination>(start);
   const [progress, setProgress] = useState<ProgressLocation>({view:"words", goal:initial});
   const words = useWordProgress({
     enabled:true, owner:"owner", language:"nl", destination, progress, lists:[],
     onNavigate(next, location) {
-      if (location) setProgress(location);
-      setDestination(next);
+      const commit = () => {
+        if (location) setProgress(location);
+        setDestination(next);
+      };
+      if (next === "statistics" && location?.view === "words" && location.goal !== progress.goal && deferGoalNavigation) {
+        deferGoalNavigation(commit);
+      } else commit();
     },
     inSession:false, finished:false, blocked:false, launch:async () => "failed", exit() {},
   });
   return <>
     <button onClick={() => words.navigate("training")}>Тренировка</button>
-    {destination === "statistics" ? map(words.map!) : words.glimpse}
+    <button onClick={() => setProgress({view:"statistics"})}>Browser Back to Statistics</button>
+    <button onClick={() => setProgress({view:"words", goal:initial})}>Browser Back to goal</button>
+    <StatisticsDestination map={words.map} languageCode="nl" userId="owner" open={destination === "statistics"}
+      interfaceLanguage="ru" onStartTraining={() => words.navigate("training")}
+      stats={{newWordsToday:0, newCardsToday:0, learningStartedToday:0, graduatedNewWordsToday:0, dailyNewLimit:0,
+        reviewWordsDone:0, reviewCardsDone:0, reviewWordsDue:0, reviewCardsDue:0, totalWordsLearned:0, totalWordsInList:0}} />
+    {destination === "training" && words.glimpse}
   </>;
 }
 
@@ -173,7 +194,7 @@ it("keeps the My Words control through loading, failure, retry and recovery", ()
   expect(glimpse).toHaveAccessibleName(/Повторить/);
   read.mockReturnValue({status:"loading"});
   fireEvent.click(glimpse);
-  expect(read.mock.lastCall?.[4]).toBe(1);
+  expect(read.mock.calls.findLast(([path]) => !path.includes("view=map"))?.[4]).toBe(1);
   expect(glimpse).toBeDisabled();
   read.mockReturnValue(mapRead(knm));
   view.rerender(<GoalFlow />);
@@ -279,4 +300,79 @@ it("checks game coverage on confirmed Dutch topic details and launches those exa
     fireEvent.click(screen.getByRole("button", {name:/библиотек/i}));
     expect(visitLibrary).toHaveBeenCalledExactlyOnceWith(topics[0]);
   } finally { fetchTopic.mockRestore(); }
+});
+
+it.each([
+  {key:"personal", label:"My collections", action:"Training", savedKey:"personal", savedLabel:"My collections"},
+  {key:"combined", label:"Topics and collections", action:"Training", savedKey:"combined", savedLabel:"Topics and collections"},
+  {key:"personal", label:"My collections", action:"Statistics", savedKey:"personal", savedLabel:"My collections"},
+  {key:"personal", label:"My collections", action:"Browser Back to Statistics", savedKey:"uA1", savedLabel:"Level A1"},
+  {key:"personal", label:"My collections", action:"Browser Back to goal", savedKey:"uA1", savedLabel:"Level A1"},
+  {key:"personal", label:"My collections", action:"Newer choice", savedKey:"combined", savedLabel:"Topics and collections"},
+  {key:"personal", label:"My collections", action:"Failed response", savedKey:"uA1", savedLabel:"Level A1"},
+])("handles $action while $key waits for a map response", async ({key, label, action, savedKey, savedLabel}) => {
+  const { useRetainedAccountRead: actualRead } = await vi.importActual<typeof import("@/lib/training/activity/useRetainedAccountRead")>("@/lib/training/activity/useRetainedAccountRead");
+  vi.mocked(useRetainedAccountRead).mockImplementation(actualRead);
+  const a1 = "10000000-0000-4000-8000-000000000001";
+  const personal = "10000000-0000-4000-8000-000000000002";
+  const meaning = "10000000-0000-4000-8000-000000000003";
+  const covers = [{listId:a1, level:"A1", title:"Beginner", subtitle:"A1"}];
+  const rows = [{id:meaning, direct:0, reverse:0, lists:[a1, personal], personalLists:[{id:personal, name:"Mine"}]}];
+  let release!: () => void;
+  const delayed = new Promise<void>(resolve => { release = resolve; });
+  const request = vi.mocked(authenticatedAccountRequest);
+  request.mockImplementation(async (path, owner, init) => {
+    expect(owner).toBe("owner");
+    const scope = wordProgressScope(new URL(path, "http://localhost").searchParams);
+    if (!scope) throw new Error("Invalid word progress URL: " + path);
+    if (scope.goal === key && scope.map) {
+      await delayed;
+      if (action === "Failed response") return new Response(null, {status:503});
+    }
+    if (init.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    return Response.json(wordProgress(rows, covers, scope, en.features.wordProgress.goals));
+  });
+  window.localStorage.setItem(preferenceKey, "uA1");
+  const deferredRoute = vi.fn<(commit: () => void) => void>();
+  const view = render(<GoalFlow initial="uA1" deferGoalNavigation={deferredRoute} />);
+  try {
+    fireEvent.click(await screen.findByRole("button", {name:"Цель: Level A1"}));
+    fireEvent.click(screen.getByRole("menuitemradio", {name:new RegExp(label)}));
+    expect(button("Цель: Level A1")).toBeVisible();
+    const commitRoute = () => {
+      const commit = deferredRoute.mock.lastCall?.[0];
+      expect(commit).toBeDefined();
+      act(() => commit!());
+    };
+    commitRoute();
+    expect(window.localStorage.getItem(preferenceKey)).toBe("uA1");
+
+    if (action === "Statistics") {
+      fireEvent.click(button("Статистика"));
+    } else if (action.startsWith("Browser Back")) {
+      fireEvent.click(button(action));
+    } else if (action === "Newer choice") {
+      fireEvent.click(button("Цель: Level A1"));
+      fireEvent.click(screen.getByRole("menuitemradio", {name:/Topics and collections/}));
+      commitRoute();
+      await waitFor(() => expect(window.localStorage.getItem(preferenceKey)).toBe("combined"));
+    } else {
+      fireEvent.click(button("Тренировка"));
+    }
+
+    await act(async () => release());
+    await waitFor(() => expect(window.localStorage.getItem(preferenceKey)).toBe(savedKey));
+    fireEvent.click(button("Тренировка"));
+    expect(screen.queryByRole("button", {name:/Цель:/})).toBeNull();
+    expect(await screen.findByText("Цель · " + savedLabel)).toBeVisible();
+
+    view.unmount();
+    render(<GoalFlow start="training" />);
+    expect(await screen.findByText("Цель · " + savedLabel)).toBeVisible();
+    expect(request.mock.calls.filter(([path]) => path.includes("view=map") && path.includes("goal=" + key))).toHaveLength(1);
+  } finally {
+    release();
+    request.mockReset();
+    window.localStorage.removeItem(preferenceKey);
+  }
 });

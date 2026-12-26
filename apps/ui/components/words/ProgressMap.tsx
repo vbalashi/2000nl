@@ -26,7 +26,7 @@ export type MapControl = {
 };
 
 type ProgressMapProps = {
-  owner: string; language: string; control: MapControl; tabs: React.ReactNode;
+  owner: string; language: string; control: MapControl; tabs: React.ReactNode; open?: boolean;
 };
 
 // Clear the preceding page and pending actions when the account or learning language changes.
@@ -34,7 +34,7 @@ export function ProgressMap(props: ProgressMapProps) {
   return <AccountMap key={props.owner + ":" + props.language} {...props} />;
 }
 
-function AccountMap({owner, language, control, tabs}: ProgressMapProps) {
+function AccountMap({owner, language, control, tabs, open = true}: ProgressMapProps) {
   const wordsCopy = useWordMapCopy();
   const { preferences: { defaultSessionSize } } = useTrainingInteractions();
   const { location, navigate, confirmGoal, saveGoal, blocked, onLaunch } = control;
@@ -44,31 +44,38 @@ function AccountMap({owner, language, control, tabs}: ProgressMapProps) {
   const [failure, setFailure] = useState<{ path: string; reason: "empty" | "failed" }>();
   const [pending, setPending] = useState<string>();
   const pendingRef = useRef(false);
-  const [requestedGoal, setRequestedGoal] = useState<string>();
+  const [requestedGoal, setRequestedGoal] = useState<{ key: string; from: MapControl["location"] }>();
   const read = useCallback((signal: AbortSignal) =>
     readProgress<WordPage>(owner, path, signal), [owner, path]);
-  const data = useRetainedAccountRead(path, owner, read, true, revision);
+  const confirmingChoice = !!requestedGoal && requestedGoal.key === location.goal && !location.topic && !location.entry;
+  // An explicit choice can finish saving after the learner returns to Training.
+  const data = useRetainedAccountRead(path, owner, read, open || confirmingChoice, revision);
   const previous = useRef<WordPage | null>(null);
   const lastGoal = useRef<string>();
   const confirmedPage = data.status === "ready" && !data.refreshing && !data.refreshFailed ? data.value : null;
   const page = data.status === "loading" ? previous.current
     : data.status === "ready" && !data.refreshFailed ? data.value : null;
   useEffect(() => { previous.current = page; }, [page]);
+  const readSettled = data.status === "error" || data.status === "ready" && !data.refreshing;
   useEffect(() => {
     if (requestedGoal) {
-      const onRequestedOverview = requestedGoal === location.goal && !location.topic && !location.entry;
-      if (onRequestedOverview && confirmedPage?.goal.key === requestedGoal) saveGoal(requestedGoal);
-      if (!onRequestedOverview || confirmedPage) setRequestedGoal(undefined);
+      if (confirmingChoice) {
+        if (confirmedPage?.goal.key === requestedGoal.key) saveGoal(requestedGoal.key);
+        if (confirmedPage || (!open && readSettled)) setRequestedGoal(undefined);
+      } else if (!open || location !== requestedGoal.from) {
+        // The menu's Back layer can still be closing while the original route is visible.
+        setRequestedGoal(undefined);
+      }
     }
-    if (!confirmedPage) return;
+    if (!open || !confirmedPage) return;
     if (!confirmedPage.topic) lastGoal.current = confirmedPage.goal.key;
     if (confirmedPage.goal.key !== location.goal) confirmGoal(confirmedPage.goal.key);
-  }, [confirmGoal, confirmedPage, location.entry, location.goal, location.topic, requestedGoal, saveGoal]);
+  }, [confirmGoal, confirmingChoice, confirmedPage, location, open, readSettled, requestedGoal, saveGoal]);
   useEffect(() => { setFailure(undefined); }, [path]);
   const topic = page?.topic;
   const availability = useTrainingAvailability({
     ownerId: owner,
-    recipe: topic ? {languageCode:language, draft:topicDraft(topic, undefined, defaultSessionSize)} : null,
+    recipe: open && topic ? {languageCode:language, draft:topicDraft(topic, undefined, defaultSessionSize)} : null,
     refresh: page?.version,
   });
   const loadEntry = useCallback(async (id: string, signal?: AbortSignal) => {
@@ -81,6 +88,7 @@ function AccountMap({owner, language, control, tabs}: ProgressMapProps) {
     if (!response || response.id !== id) throw new Error("history_unavailable");
     return response;
   }, [owner, language, goal, location.topic, wordsCopy.locale]);
+  if (!open) return null;
   const back = () => navigate({view:"words", goal:page?.goal.key ?? location.goal});
   if (!page) {
     const loading = data.status === "loading";
@@ -140,7 +148,7 @@ function AccountMap({owner, language, control, tabs}: ProgressMapProps) {
         saveGoal(key);
         return;
       }
-      setRequestedGoal(key);
+      setRequestedGoal({ key, from: location });
       navigate({view:"words", goal:key});
     }}
     onTopic={id => id ? navigate({view:"words", goal:page.goal.key, topic:id}) : back()}

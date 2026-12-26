@@ -85,6 +85,7 @@ type Props = {
   wordProgress?: React.ReactNode;
   pauseOverviewReads?: boolean;
   onBrowseEditorial?: (listId?: string, languageCode?: string) => void;
+  onBrowseLabel?: React.ComponentProps<typeof AccountTrainingOverview>["onBrowseLabel"];
   assistantFacts?: React.MutableRefObject<import("@/lib/platform/personalCardAssistantContract").TrainingScreenFacts | null>;
   emptyTraining?:{trainingId:string;message:string;canReviewAhead?:boolean;draftKey?:string};
   userId?: string;
@@ -151,7 +152,7 @@ export function TrainingTodaySetup(props: Props) {
 
 export function AccountTrainingTodaySetup({
   account,
-  wordProgress, pauseOverviewReads = false, onBrowseEditorial,
+  wordProgress, pauseOverviewReads = false, onBrowseEditorial, onBrowseLabel,
   userId,
   emptyTraining,
   assistantFacts,
@@ -693,6 +694,7 @@ export function AccountTrainingTodaySetup({
     return <TrainingScreenTransition screen="today"><AccountTrainingOverview key={overviewRevision} pauseOverviewReads={pauseOverviewReads} wordProgress={wordProgress} onBrowseEditorial={onBrowseEditorial && (listId=>onBrowseEditorial(listId,trainingLanguageCode))} availability={availability} onAvailabilityRetry={availabilityResult.reload} selectedTrainingId={selectedTrainingId} ownerId={userId} emptyTraining={emptyTraining} onEarlyReview={training=>void requestStart({...training.draft,cardFilter:"review"},training.name,{...(training.id === "current-setup" ? {} : {trainingId:training.id}),reviewTiming:"early"})} interfaceLanguage={interfaceLanguage} languageCode={trainingLanguageCode??"nl"}
       languageOptions={trainingLanguageOptions} lists={lists} dictionaries={dictionaries} scenarios={scenarios}
       sourcesSettled={material.status==="ready"&&!trainingLanguageLoading&&!dictionariesLoading}
+      onBrowseLabel={onBrowseLabel}
       onManageLanguages={onManageLanguages} onOpenLibrary={onOpenLibrary} recoveryOptions={recoveryOptions}
       snapshot={account.snapshot} accountStatus={account.status} initialDraft={initialDraft}
       preferSelected={Boolean(preview)}

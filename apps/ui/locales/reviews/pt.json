@@ -2393,7 +2393,7 @@
   "tour.continue": {"source":"Continue","translationHash":"63e2bbaf1c924391bad24220f9b09f898e1dd6e96af1899449193886c642e496"},
   "tour.clickHint": {"source":"Click the highlighted button.","translationHash":"a150fcc8a68dcddffc32a84356e4c39ae345a1e8b324c5199be0612796b7b549"},
   "tour.interfaceTitle": {"source":"Choose your interface language","translationHash":"e251c7dda0ab5d76981bd2a33575ea49051fb58e6387966a6e1ebc13220a44c4"},
-  "tour.interfaceBody": {"source":"Which language would you like for the app and this introduction? Choose another language or keep the current one.","translationHash":"fe27f2f4e6290effe925987ba3f94052a66b8141ac4911384ae635aada06754b"},
+  "tour.interfaceBody": {"source":"Choose the language for menus and buttons.","translationHash":"e67a375d61e4b84faeb161a88e494f1b1063a3a9b29abf939a5466a38f041ee6"},
   "tour.translationTitle": {"source":"Choose your translation language","translationHash":"b2fc910ade5e6c25384e41ab2a0ccb67c8a6c35fe18c1b37d8ad9de4712c696e"},
   "tour.translationBody": {"source":"Choose a translation language for meanings and examples. It can differ from the interface language. You can also turn translations off.","translationHash":"d0536602193047f535e5da3e2cade2512b01a3be7b4ad12cb7f7214561daf6f4"},
   "tour.secondaryMention": {"source":"You can add a second translation language later in Settings → Languages.","translationHash":"7a7361e7fc48acf911c3c89590ae68ed0fc15fb0c7bc89f06a40183ccf5810a9"},
@@ -2511,5 +2511,6 @@
   "tour.storageError": {"source":"Could not save your place on this device. The guide can continue, but may not resume after reloading.","translationHash":"ddba36bb2411f46a782bdcf66fd4de9c90e56bc13eec65981f5d270f0f19c66e"},
   "tour.deviceHint": {"source":"Your place in the guide is saved on this device. Closing tips keeps your collections and learning progress.","translationHash":"e7b9f038310b3d6079ab100920dfdc95ed89892d01b4f5d054698b72946c248b"},
   "tour.returnTrainingTitle": {"source":"Open Training","translationHash":"3e9ef2b5ddd478836bf5362adea8662b9c979ba251c5c4f1d968f4da5ffe2e41"},
-  "tour.returnTrainingBody": {"source":"Return to Training using the highlighted navigation button.","translationHash":"9aa1f71f9088c2730164d624730248e20361cf15581580731ec1207dbd27d404"}
+  "tour.returnTrainingBody": {"source":"Return to Training using the highlighted navigation button.","translationHash":"9aa1f71f9088c2730164d624730248e20361cf15581580731ec1207dbd27d404"},
+  "tour.translationNotice": {"source":"AI translations, including those from OpenAI, may contain mistakes. Quality varies by language.","translationHash":"5e8fa2575557bd2f719e6b7a7080756c5cbdd9d9bee263ec1df7949aa4d0724a"}
 }

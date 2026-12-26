@@ -3,6 +3,9 @@ import { SelectedCollection } from "@/components/guest/CollectionContinuation";
 import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import {canContinueTrainingSession} from "@/lib/training/sessionLifecycle";
 import {previewArtUrl} from "@/lib/preview";
+import type {LibraryLabelScope} from "@/components/navigation/LibraryDestination";
+import {parseLibraryEntryFilters} from "@/lib/platform/librarySearchScope";
+import {partId} from "@/lib/vocabulary/partsOfSpeech";
 import {coverRequest, useTrainingCover} from "./useTrainingCover";
 import {useCollectionStats} from "./useCollectionStats";
 import {useCollectionPreviews} from "@/lib/collectionPreview";
@@ -28,6 +31,7 @@ type Props={
  dailyLimitReached?:boolean;
  pauseOverviewReads?:boolean;
  onBrowseEditorial?:(listId?:string)=>void;
+ onBrowseLabel?:(scope:LibraryLabelScope, language:string)=>void;
  preferSelected?:boolean; selectedTrainingId?:string|null; availability?:TrainingOverviewAvailability; onAvailabilityRetry?:()=>void; ownerId?:string; interfaceLanguage:OnboardingLanguage; languageCode:string;
  emptyTraining?:{trainingId:string;message:string;canReviewAhead?:boolean;draftKey?:string}; onEarlyReview?:(training:SavedTraining)=>void;
  languageOptions:TrainingSetupOption[]; lists:TrainingSetupOption[]; dictionaries:TrainingSetupOption[]; scenarios:TrainingSetupOption[];
@@ -111,10 +115,24 @@ export function AccountTrainingOverview(p:Props){
   // Editorial identity belongs to the source, independently of saved or resumed settings.
   const editorial = Boolean(preview);
   const materialTitle = preview?.title ?? (local && materialAvailable ? material(training.draft) : undefined);
-  const vocabulary=training.draft.vocabulary;
+  const {draft}=training;
+  const vocabulary=draft.vocabulary;
+  const label=draft.librarySelection;
+  const labelId=label?.labelId;
+  const labelFilters=labelId && label && !label.articles &&
+    (!label.languageCode || label.languageCode===training.languageCode) &&
+    draft.materialMode==="all-dictionaries" && draft.sourceValue==="all" && draft.dateWindow==="all"
+    ? parseLibraryEntryFilters({
+      parts:(draft.partOfSpeech ?? []).map(partId),
+      article:draft.nounArticles?.length===1 ? draft.nounArticles[0] : null,
+      vocabulary,
+    }) : undefined;
+  const onBrowseSource=languageAvailable && materialAvailable && p.onBrowseLabel && labelFilters && label && labelId
+    ? () => p.onBrowseLabel?.({labelId,labelName:label.labelName,query:label.query,category:label.category,filters:labelFilters},training.languageCode)
+    : undefined;
   const frequencyRange=vocabulary?.mode==="frequency"
     ? [vocabulary.from,vocabulary.to].map(value=>value.toLocaleString(p.interfaceLanguage)).join("–") : undefined;
-  return {dailyLimitReached:p.dailyLimitReached,...(training === activeTraining ? {...stats, personalCover} : {}),collection,editorial,materialTitle,frequencyRange,languageCode:training.languageCode,family:training.draft.family,sourceKind,sourceLabel,draftKey:JSON.stringify([training.languageCode,canonicalDraft(training.draft)]),id:training.id,name:training.name,language:language(training.languageCode),...metadata,accessibleSummary:[language(training.languageCode),sourceLabel,metadata.accessibleDescription].join(' · '),
+  return {onBrowseSource,dailyLimitReached:p.dailyLimitReached,...(training === activeTraining ? {...stats, personalCover} : {}),collection,editorial,materialTitle,frequencyRange,languageCode:training.languageCode,family:training.draft.family,sourceKind,sourceLabel,draftKey:JSON.stringify([training.languageCode,canonicalDraft(training.draft)]),id:training.id,name:training.name,language:language(training.languageCode),...metadata,accessibleSummary:[language(training.languageCode),sourceLabel,metadata.accessibleDescription].join(' · '),
    cardFilter:training.draft.cardFilter,completedToday:null,meaningCount:null,notice:partial?p.partialMaterialNotice:undefined,sessionSize:size==="all-due-today"?copy.allDue:size,
    canLaunch:!sentencePaused&&p.ready&&!p.pending&&languageAvailable&&materialAvailable&&supported&&translationAvailable,
    needsMaterial:p.sourcesSettled&&(!languageAvailable||!materialAvailable),

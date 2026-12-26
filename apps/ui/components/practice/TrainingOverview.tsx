@@ -31,6 +31,7 @@ import s from "./trainingOverview.module.css";
 export type TrainingOverviewItem={
  dailyLimitReached?:boolean;
  readOnly?:boolean;
+ onBrowseSource?:()=>void;
  onDismiss?:()=>void;
  languageCode?:string;frequencyRange?:string;
  coverage?:ReturnType<typeof useTrainingCoverageState>; pace?:number;
@@ -150,7 +151,7 @@ export function TrainingOverview({state:incomingState,wordProgress,trainingLangu
  const collection=main?.collection;
  const compact=Boolean(collection||compactRows||onBrowseEditorial||state.preferSelected);
  const sourceId=collection?.listId;
- const browseSource=onBrowseSource ?? (sourceId && onBrowseEditorial ? () => onBrowseEditorial(sourceId) : undefined);
+ const browseSource=main?.onBrowseSource ?? onBrowseSource ?? (sourceId && onBrowseEditorial ? () => onBrowseEditorial(sourceId) : undefined);
  const personal=compact && main && (main.editorial??Boolean(collection))===false ? main : undefined;
  const offerMaterial=personal && !collection && personal.cardFilter==="both" && readyEdit && known
     && availability.dueToday===0 && availability.totalReviews===0 && availability.stillNew===0;

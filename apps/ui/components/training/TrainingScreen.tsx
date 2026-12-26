@@ -2900,6 +2900,11 @@ function TrainingScreenContent({
                 setCatalogRequest({ownerId:user.id, language:language ?? catalogLanguage, listId});
                 onRequestDestination("library");
               } : undefined}
+            onBrowseLabel={(labelScope, contentLanguageCode) => {
+              if (navigationBlocked || navigationGuardBlocked) return;
+              setHistoryMeaningIntent({ownerId:user.id,key:crypto.randomUUID(),labelScope,contentLanguageCode});
+              onRequestDestination("library");
+            }}
             onOpenLibrary={() => onRequestDestination("library")}
             interfaceLanguage={onboardingLang}
             translationTargetLanguageCode={translationLang === "off" ? null : translationLang}
@@ -3303,8 +3308,8 @@ function TrainingScreenContent({
     </TrainingShortcutContext.Provider>
     </TrainingStartupGate>
       {restartWizard && <LearningLanguageWelcome language={restartWizard.language}
-        options={accountMaterial?.snapshot?.document.learningLanguages.length
-          ? accountMaterial.snapshot.document.learningLanguages : [{code:language,paused:false}]}
+        options={(accountMaterial?.catalog ?? []).filter(item => item.dictionaryCount > 0)
+          .map(({code}) => ({code, paused:false}))}
         initialLearning={language} initialTranslation={translationLang ?? "en"}
         onRetry={() => accountMaterial?.reload()} onCancel={() => setRestartWizard(null)}
         onInterfaceLanguageChange={async code => { await ensureInterfaceLanguage(code); setRestartWizard(current => current ? {...current,language:code} : null); }}

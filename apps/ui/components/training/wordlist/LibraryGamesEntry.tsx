@@ -22,10 +22,12 @@ export function LibraryGamesBar({ children, action, train }: {
 
   return <div className={styles.actions}>
     {children}
-    {games && action}
-    {train && <button type="button" className={workspace.personalAdd} disabled={train.disabled || games?.active} onClick={train.onClick}>
-      <Play size={16} aria-hidden="true"/>{train.label}
-    </button>}
+    <div className={styles.practiceActions}>
+      {games && action}
+      {train && <button type="button" className={workspace.personalAdd} disabled={train.disabled || games?.active} onClick={train.onClick}>
+        <Play size={16} aria-hidden="true"/>{train.label}
+      </button>}
+    </div>
   </div>;
 }
 

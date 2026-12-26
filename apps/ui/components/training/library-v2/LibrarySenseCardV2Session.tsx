@@ -153,6 +153,13 @@ function SenseCardV2Session({
   const [group, setGroup] = React.useState<PlatformHeadwordGroupV2 | null>(
     initialReferenceTarget ? null : compatibleInitialGroup,
   );
+  const latestInitialGroup = React.useRef(compatibleInitialGroup);
+  latestInitialGroup.current = compatibleInitialGroup;
+  const trainingInitialGroup = context === "training-more" ? compatibleInitialGroup : null;
+  const libraryInitialGroupKey = React.useMemo(
+    () => context === "library" && compatibleInitialGroup ? JSON.stringify(initialGroup) : null,
+    [context, compatibleInitialGroup, initialGroup],
+  );
   const [referenceHistory, setReferenceHistory] = React.useState<Array<{ target: LibraryReferenceTarget | null; meaningId: string }>>([]);
   const [activeReferenceTarget, setActiveReferenceTarget] = React.useState<LibraryReferenceTarget | null>(initialReferenceTarget ?? null);
   const [busyIdentity, setBusyIdentity] = React.useState<string | null>(null);
@@ -367,7 +374,9 @@ function SenseCardV2Session({
 
   React.useEffect(() => {
     const controller = new AbortController();
-    setGroup(activeReferenceTarget ? null : compatibleInitialGroup);
+    // An equivalent Library list result must not replace the exact article
+    // with its preview. A changed or missing result still needs revalidation.
+    setGroup(activeReferenceTarget ? null : trainingInitialGroup ?? latestInitialGroup.current);
     setError(null);
     setLookupError(null);
     // initialGroup is a display seed, not evidence of the current server policy.
@@ -398,7 +407,7 @@ function SenseCardV2Session({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [activeReferenceTarget, compatibleInitialGroup, load, lookupRetry]);
+  }, [activeReferenceTarget, libraryInitialGroupKey, trainingInitialGroup, load, lookupRetry]);
 
   const model = React.useMemo(() => {
     const matchesSelectedEntry = group?.entries.some((candidate) =>

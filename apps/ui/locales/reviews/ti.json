@@ -2010,7 +2010,7 @@
   "tour.continue": {"source":"Continue","translationHash":"bf95f71139fedd508166b63496d7a2ed19fb5cabe4e740bb855408eb58d99191"},
   "tour.clickHint": {"source":"Click the highlighted button.","translationHash":"c8ab98490a054a5c0cd65474b7fd1d71fa207080c4df954ac0b49a973159da99"},
   "tour.interfaceTitle": {"source":"Choose your interface language","translationHash":"8d86f2f8403f94ba3e792c05125c2f4cbfa5d29d38716c016f210cde52170c46"},
-  "tour.interfaceBody": {"source":"Which language would you like for the app and this introduction? Choose another language or keep the current one.","translationHash":"2f702cf43f34ab91f05abb9617afbeaa16fdfd225e6696c5b6428d31d1a4a70e"},
+  "tour.interfaceBody": {"source":"Choose the language for menus and buttons.","translationHash":"e5911edc02a523cfdd23b6079a19783e8b918958f1bb3bdab9807d9c219757cd"},
   "tour.translationTitle": {"source":"Choose your translation language","translationHash":"3ea97caae798dacbaec21049535194646f311de904de9677db5a9a288bca1dd6"},
   "tour.translationBody": {"source":"Choose a translation language for meanings and examples. It can differ from the interface language. You can also turn translations off.","translationHash":"3b498dc0163d1b3ee831f676eca12a7422a6440c43c5e6c306d4c2ff34c5d6be"},
   "tour.secondaryMention": {"source":"You can add a second translation language later in Settings → Languages.","translationHash":"0a2b1888394ad10ab90ef01dab8f0d605a41295131b7718235e9aae1c6fbada4"},
@@ -2512,5 +2512,6 @@
   "features.guestGames.repeat": {"source":"Review mistakes","translationHash":"b22f047911c1267ce4f72e33db9814510eeeb49945bfe93ce3d438ab75740521"},
   "features.guestGames.play": {"source":"Play word games","translationHash":"7e53609f266919f47f49abf117fce51988def0409b7b811cd37b0dde5824b549"},
   "features.guestGames.playRemaining": {"source":"Games · Questions left — {count}","translationHash":"d0a75183193318e9d508c216745ac4bf2567fb9d911490cf27073b511dcaf0af"},
-  "features.guestGames.start": {"source":"Start","translationHash":"cf978c2da7318ee50bc9a6a8597eeca15d93acac350c7bc4999c285536443e2e"}
+  "features.guestGames.start": {"source":"Start","translationHash":"cf978c2da7318ee50bc9a6a8597eeca15d93acac350c7bc4999c285536443e2e"},
+  "tour.translationNotice": {"source":"AI translations, including those from OpenAI, may contain mistakes. Quality varies by language.","translationHash":"113cf0c3abf37d00e9a9d494399d61d61b1f43bbb61440a18b62cf4d57e7b383"}
 }

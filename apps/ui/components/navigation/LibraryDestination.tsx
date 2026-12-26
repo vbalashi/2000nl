@@ -36,6 +36,8 @@ import {
   type DictionarySearchTabState,
 } from "@/components/training/wordlist/DictionarySearchTab";
 import type { KeyedEditorDraft } from "@/components/training/wordlist/dictionarySearchTabState";
+import type { LibraryEntryFilters } from "@/lib/platform/librarySearchScope";
+import type { LibraryTrainingSelection } from "@/lib/vocabulary/selection";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import type {
   EntryLearningListMembership,
@@ -44,7 +46,16 @@ import type {
 
 export type LibraryMeaningIntent = {ownerId:string;key:string;entryId:string;headword:string;contentLanguageCode:string;editPersonal?:boolean;preserveSearch?:boolean};
 
-export type LibraryNavigationIntent = LibraryMeaningIntent | {ownerId:string;key:string;dictionaryId:string;contentLanguageCode:string} | {ownerId:string; key:string; editorDrafts:KeyedEditorDraft[]; query:string; contentLanguageCode:string} | { ownerId:string; key:string; collection:{id:string;name:string;ownership?:'owned'|'received'}; contentLanguageCode:string };
+export type LibraryLabelScope = {
+  labelId: string;
+  labelName?: string;
+  query: string;
+  category: LibraryTrainingSelection["category"];
+  filters: LibraryEntryFilters;
+};
+export type LibraryNavigationIntent = {
+  ownerId: string; key: string; contentLanguageCode: string; labelScope: LibraryLabelScope;
+} | LibraryMeaningIntent | {ownerId:string;key:string;dictionaryId:string;contentLanguageCode:string} | {ownerId:string; key:string; editorDrafts:KeyedEditorDraft[]; query:string; contentLanguageCode:string} | { ownerId:string; key:string; collection:{id:string;name:string;ownership?:'owned'|'received'}; contentLanguageCode:string };
 
 type LibraryTab = "words" | "editorial" | "collections" | "shared";
 
@@ -176,6 +187,14 @@ function LibraryDestinationSession({
       setPickedOwn(null);
       setSearchState({...createDictionarySearchTabState(), languageCode:meaningIntent.contentLanguageCode,
         query:meaningIntent.query, editorDrafts:meaningIntent.editorDrafts});
+      return;
+    }
+    if ("labelScope" in meaningIntent) {
+      const {labelId, labelName, query, category, filters} = meaningIntent.labelScope;
+      setReceivedSourceId(null);
+      setPickedOwn(null);
+      setSearchState({...createDictionarySearchTabState(), languageCode:meaningIntent.contentLanguageCode,
+        labelId, labelName, query, searchCategory:category, entryFilters:filters});
       return;
     }
     if ("collection" in meaningIntent) {

@@ -5,19 +5,7 @@ import { LearningLanguageWelcome } from "@/components/onboarding/LearningLanguag
 import { useLearnerConfiguration } from "@/lib/preferences/learnerConfiguration";
 
 const rpc = vi.hoisted(() => vi.fn());
-const pickerModule = vi.hoisted(() => ({ finishLoading: undefined as (() => void) | undefined }));
-vi.mock("@/components/practice/settings/LanguagePicker", async importOriginal => {
-  await new Promise<void>(resolve => { pickerModule.finishLoading = resolve; });
-  return importOriginal();
-});
 vi.mock("@/lib/supabaseClient", () => ({ supabase: { rpc } }));
-vi.mock("@/lib/languages/languageCatalog", () => {
-  const italian = { code: "it", name: "Italian", native: "Italiano" };
-  return {
-    searchCatalogLanguages: (query: string) => "italian".includes(query.toLowerCase()) ? [italian] : [],
-    catalogLanguageLabel: (_language: string, item: typeof italian) => item.name,
-  };
-});
 afterEach(() => {
   vi.useRealTimers();
   rpc.mockReset();
@@ -66,17 +54,18 @@ test("an empty offer still permits the default Dutch language", async () => {
  await waitFor(()=>expect(confirm).toHaveBeenCalledWith(["nl"],["nl"],{translation:"en",startTour:false}));
 });
 
-test("a catalog choice replaces Dutch", async () => {
+test("only offered learning languages are searchable and the choice replaces Dutch", async () => {
  const confirm=vi.fn().mockResolvedValue(undefined);
- render(<LearningLanguageWelcome language="en" options={options} translationLanguage="en" onConfirm={confirm} onRetry={vi.fn()}/>);
+ render(<LearningLanguageWelcome language="en" options={[...options, {code:"it",paused:false}]} translationLanguage="en" onConfirm={confirm} onRetry={vi.fn()}/>);
  fireEvent.click(screen.getByRole("button",{name:"Next"})); fireEvent.click(screen.getByRole("button",{name:"Dutch"}));
- await waitFor(()=>expect(pickerModule.finishLoading).toBeDefined()); pickerModule.finishLoading?.();
+ expect(screen.queryByText(/ISO 639/)).toBeNull();
+ expect(screen.queryByRole("button",{name:/^French/})).toBeNull();
  fireEvent.change(await screen.findByRole("textbox",{name:"Search languages"}),{target:{value:"Italian"}});
  fireEvent.click(await screen.findByRole("button",{name:/^Italian(?: Italiano)? it$/i}));
  expect(screen.getByRole("button",{name:"Italian"})).toBeVisible();
  fireEvent.click(screen.getByRole("button",{name:"Next"})); fireEvent.click(screen.getByRole("button",{name:"Next"}));
  fireEvent.click(screen.getByRole("button",{name:"I’ll explore on my own"}));
- await waitFor(()=>expect(confirm).toHaveBeenCalledWith(["it"],["it"],{translation:"en",startTour:false}));
+ await waitFor(()=>expect(confirm).toHaveBeenCalledWith(["it"],[],{translation:"en",startTour:false}));
 });
 
 test("periodic refresh recovers an empty offer without treating it as a completed choice", async () => {
@@ -112,4 +101,20 @@ test("a collection without a device suggestion requires an explicit translation 
     initialTranslation="" onConfirm={vi.fn()} onRetry={vi.fn()} />);
   expect(screen.getByRole("button", { name: "Translate into" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+});
+
+test("restart keeps the saved translation outside the shortlist and offers a bounded search", async () => {
+  render(<LearningLanguageWelcome language="en" options={options} initialTranslation="is"
+    onRetry={vi.fn()} onConfirm={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", {name:"Next"}));
+  fireEvent.click(screen.getByRole("button", {name:"Next"}));
+  expect(screen.getByText(/OpenAI/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", {name:"Icelandic"}));
+  expect(screen.getByRole("button", {name:/^Icelandic .*is$/})).toHaveAttribute("aria-current","true");
+  expect(screen.queryByText(/ISO 639/)).toBeNull();
+  expect(screen.getAllByRole("button").length).toBeLessThan(60);
+  fireEvent.change(screen.getByRole("textbox"), {target:{value:"Français"}});
+  fireEvent.click(screen.getByRole("button", {name:/^French/}));
+  fireEvent.click(screen.getByRole("button", {name:"French"}));
+  expect(screen.getByRole("button", {name:/^Icelandic .*is$/})).toBeVisible();
 });

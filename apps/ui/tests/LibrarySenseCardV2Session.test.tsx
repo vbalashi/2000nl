@@ -236,6 +236,65 @@ describe("LibrarySenseCardV2Session", () => {
     expect(requestTranslation).toHaveBeenCalledWith(expect.objectContaining({entryId:financeEntry.entryId,targetLanguageCode:"en",force:false,signal:expect.any(AbortSignal)}));
     expect(performAction).not.toHaveBeenCalled();
   });
+
+  test("a refreshed collection row preserves the exact article until access is revalidated", async () => {
+    const seed = singleSenseGroup("aandacht", "aandacht", "de aandacht", "zorg waarmee je ergens op let");
+    const article = structuredClone(seed);
+    const entry = article.entries[0];
+    if (entry.kind !== "sense-card") throw new Error("Missing article fixture");
+    const src = "/card-scenes/local-aandacht-fixture.webp";
+    entry.illustration = { src, provider: "owned", status: "context" };
+    fetchGroup.mockReset().mockResolvedValueOnce(article).mockResolvedValueOnce(null);
+    fetchMemberships.mockResolvedValue(new Map());
+    const view = (initialGroup: PlatformHeadwordGroupV2) => (
+      <LibrarySenseCardV2Session
+        entryId="aandacht" initialGroup={initialGroup} headword="de aandacht"
+        contentLanguageCode="nl" translationTargetLanguageCode={null}
+        interfaceLanguage="en" userId="collection-reader"
+      />
+    );
+    const rendered = render(view(seed));
+    const image = () => rendered.container.querySelector(`img[src="${src}"]`);
+    await waitFor(() => expect(image()).toBeInTheDocument());
+    const loadedImage = image();
+    rendered.rerender(view(structuredClone(seed)));
+    expect(fetchGroup).toHaveBeenCalledTimes(1);
+    expect(image()).toBe(loadedImage);
+
+    await act(async () => noteHintRead.refresh?.(true));
+    expect(fetchGroup).toHaveBeenCalledTimes(2);
+    expect(image()).toBeNull();
+    expect(screen.getByTestId("library-sense-card-unavailable")).toBeInTheDocument();
+  });
+
+  test.each(["changed", "missing"] as const)(
+    "a %s collection row revalidates the open article without an event",
+    async (change) => {
+      const seed = singleSenseGroup("aandacht", "aandacht", "de aandacht", "zorg waarmee je ergens op let");
+      const replacement = structuredClone(seed);
+      const entry = replacement.entries[0];
+      if (entry.kind !== "sense-card") throw new Error("Missing article fixture");
+      entry.contentRevision = "new-revision-aandacht";
+      fetchGroup.mockReset().mockResolvedValueOnce(seed).mockResolvedValueOnce(null);
+      fetchMemberships.mockResolvedValue(new Map());
+      const view = (initialGroup?: PlatformHeadwordGroupV2) => (
+        <LibrarySenseCardV2Session
+          entryId="aandacht" initialGroup={initialGroup} headword="de aandacht"
+          contentLanguageCode="nl" translationTargetLanguageCode={null}
+          interfaceLanguage="en" userId="collection-reader"
+        />
+      );
+      const rendered = render(view(seed));
+      await act(async () => {});
+      expect(screen.getByTestId("library-sense-card-group")).toBeInTheDocument();
+      expect(fetchGroup).toHaveBeenCalledTimes(1);
+      rendered.rerender(view(change === "changed" ? replacement : undefined));
+      expect(await screen.findByTestId("library-sense-card-unavailable")).toBeInTheDocument();
+      expect(fetchGroup).toHaveBeenCalledTimes(2);
+      expect(screen.queryByTestId("library-sense-card-group")).toBeNull();
+    },
+  );
+
   test("completion refresh failure exposes retry instead of permanent loading", async () => {
     const initial = deferred<PlatformHeadwordGroupV2>();
     fetchGroup.mockReturnValueOnce(initial.promise).mockRejectedValueOnce(new Error("offline")).mockResolvedValue(multiSenseBankGroup);

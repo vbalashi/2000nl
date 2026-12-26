@@ -36,6 +36,111 @@ test('existing learner keeps the ordinary overview and can start onboarding from
  await expect(page.getByRole('heading',{name:'Choose your interface language'})).toBeVisible();
 });
 
+test.describe("Start again responsive layout", () => {
+  test.use({bypassCSP: true});
+
+  for (const viewport of [{width: 350, height: 840}, {width: 1440, height: 900}]) {
+    test(`Start again keeps language steps aligned at ${viewport.width}px`, async ({page}) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({reducedMotion: "reduce"});
+      await setupAuthenticatedTrainingAttributionPage(page, 0, {
+        devTestLogin: false,
+        visualProfile: "answer",
+        settingsOverrides: {preferences: {onboardingCompleted: true, onboardingLanguage: "en"}},
+      });
+      await page.locator('[data-tour="settings-button"]').click();
+      if (viewport.width === 350) await page.getByRole("button", {name: "Getting started", exact: true}).click();
+      await page.getByRole("button", {name: "Start again", exact: true}).click();
+      const wizard = page.locator("dialog[data-training-hotkeys-suspended]");
+      const next = wizard.getByRole("button", {name: "Next", exact: true});
+      const panelColor = await wizard.evaluate(element => getComputedStyle(element).backgroundColor);
+      const nextPositions: number[] = [];
+      const selectorPositions: number[] = [];
+      const selectorColors: string[] = [];
+      const searchPositions: number[] = [];
+      const selector = wizard.locator("button[aria-haspopup]");
+      for (let step = 0; step < 3; step++) {
+        await expect(next).toBeVisible();
+        nextPositions.push(await next.evaluate(element => element.getBoundingClientRect().top));
+        selectorPositions.push(await selector.evaluate(element => element.getBoundingClientRect().top));
+        await next.hover();
+        selectorColors.push(await selector.evaluate(element => getComputedStyle(element).backgroundColor));
+
+        if (step === 0) {
+          await wizard.getByRole("button", {name: "English", exact: true}).click();
+          const menu = page.getByRole("menu");
+          expect(await menu.evaluate(element => getComputedStyle(element).backgroundColor)).toBe(panelColor);
+          const selected = menu.getByRole("menuitemradio", {name: "English", exact: true});
+          const alternative = menu.getByRole("menuitemradio", {name: "Nederlands", exact: true});
+          await expect(selected).toHaveAttribute("aria-checked", "true");
+          await expect(selected.locator("svg")).toBeVisible();
+          await expect(alternative.locator("svg")).toBeHidden();
+          const labelStart = (element: HTMLElement) => element.querySelector("span")?.getBoundingClientRect().left;
+          expect(await selected.evaluate(labelStart)).toBe(await alternative.evaluate(labelStart));
+          await page.keyboard.press("Escape");
+        }
+        if (step === 2) await expect(wizard.getByText(/AI translations.*OpenAI.*mistakes/i)).toBeVisible();
+        if (step > 0) {
+          await selector.click();
+          const picker = wizard.getByRole("dialog");
+          const search = picker.getByRole("textbox", {name: "Search languages"});
+          await expect(search).toBeVisible();
+          searchPositions.push(await search.evaluate(element => element.getBoundingClientRect().top));
+          if (viewport.width === 1440) {
+            const field = (await selector.boundingBox())!;
+            const dropdown = (await picker.boundingBox())!;
+            expect(dropdown.y - field.y - field.height).toBeCloseTo(6, 0);
+            expect(dropdown.x).toBeCloseTo(field.x, 0);
+            expect(dropdown.width).toBeCloseTo(field.width, 0);
+          }
+          expect(await picker.evaluate(element => getComputedStyle(element).backgroundColor)).toBe(panelColor);
+          await expect(picker.getByText(/ISO 639/i)).toHaveCount(0);
+          const count = await picker.locator(":scope > p").textContent();
+          const eligible = Number(count?.match(/\d+/)?.[0]);
+          expect(eligible).toBeGreaterThan(0);
+          expect(eligible).toBeLessThan(step === 1 ? 10 : 60);
+          const current = picker.locator('button[aria-current="true"]');
+          await expect(current.locator("svg")).toBeVisible();
+          await current.click();
+          await expect(picker).toHaveCount(0);
+        }
+        if (step < 2) await next.click();
+      }
+      for (const [label, positions] of Object.entries({nextPositions, selectorPositions, searchPositions})) {
+        expect(Math.max(...positions) - Math.min(...positions), `${label}: ${positions.join(", ")}`).toBeLessThan(2);
+      }
+      expect(new Set(selectorColors).size, selectorColors.join(", ")).toBe(1);
+      expect(selectorColors[0]).not.toBe(panelColor);
+
+      await wizard.getByRole("button", {name: "Back", exact: true}).click();
+      await wizard.getByRole("button", {name: "Back", exact: true}).click();
+      const header = wizard.locator("header");
+      await page.addStyleTag({content: `dialog[data-training-hotkeys-suspended] header p {
+        font-size: 44px !important;
+        line-height: 1.3 !important;
+        transition: none !important;
+      }`});
+      const enlarged = await header.locator("p").evaluate(element => {
+        const style = getComputedStyle(element);
+        return {
+          fontSize: parseFloat(style.fontSize),
+          lineHeight: parseFloat(style.lineHeight),
+          height: element.getBoundingClientRect().height,
+        };
+      });
+      expect(enlarged.fontSize).toBeGreaterThanOrEqual(40);
+      expect(enlarged.height).toBeGreaterThan(enlarged.lineHeight + 1);
+      const measured = await header.evaluate(element => ({
+        actual: element.clientHeight,
+        content: element.scrollHeight,
+        overflow: getComputedStyle(element).overflowY,
+      }));
+      expect(measured.overflow).toBe("visible");
+      expect(measured.content, JSON.stringify(measured)).toBeLessThanOrEqual(measured.actual + 1);
+    });
+  }
+});
+
 test("the guide pauses at a missing training source and opens learning languages", async ({ page }) => {
   await setupAuthenticatedTrainingAttributionPage(page, 0, {
     devTestLogin: false,
@@ -371,12 +476,22 @@ test('cancelled restart leaves the interface language unchanged', async ({page})
  await expect(page.getByRole('dialog',{name:'Choose your interface language'})).toBeVisible();
 });
 
+async function enableDutchAndEnglishLearning(page: import("@playwright/test").Page) {
+  await page.route("**/rpc/get_available_learning_languages", route => route.fulfill({
+    json: [{code: "nl", label: "Nederlands"}, {code: "en", label: "English"}].map(language => ({
+      ...language, dictionary_count: 1, curated_list_count: 1, user_list_count: 0,
+      has_training_eligible_lists: true,
+    })),
+  }));
+}
+
 test('restart preselects the learning language saved by the previous restart', async ({page}) => {
  await setupAuthenticatedTrainingAttributionPage(page,0,{deferNavigation:true,visualProfile:'answer',settingsOverrides:{preferences:{onboardingCompleted:true,onboardingLanguage:'en'}}});
  const document={schemaVersion:1,disabledDictionaryIds:[],learningLanguages:[{code:'nl',paused:false},{code:'en',paused:false}]};
  await page.route('**/api/settings/material',route=>route.fulfill({json:{revision:1,document}}));
  await page.route('**/rest/v1/rpc/restart_language_setup_v1',route=>route.fulfill({json:'saved'}));
  await installSupabaseSession(page,buildFakeSupabaseSession({id:'training-attribution-user',email:'test@2000nl.test'}));
+ await enableDutchAndEnglishLearning(page);
  await page.goto('/');
  await page.locator('[data-tour="settings-button"]').click();
  await page.getByRole('button',{name:'Start again',exact:true}).click();
@@ -417,6 +532,7 @@ for (const changeLanguage of [false, true]) test(`restart ${changeLanguage ? 'wi
  await page.route('**/api/settings/material',route=>route.fulfill({json:{revision:1,document}}));
  await page.route('**/rest/v1/rpc/restart_language_setup_v1',route=>route.fulfill({json:'saved'}));
  await installSupabaseSession(page,buildFakeSupabaseSession({id:'training-attribution-user',email:'test@2000nl.test'}));
+ if (changeLanguage) await enableDutchAndEnglishLearning(page);
  await page.goto('/');
  await page.getByRole('button',{name:'Start training',exact:true}).click();
  await expect(page.getByTestId('training-sense-card-v2')).toBeVisible();

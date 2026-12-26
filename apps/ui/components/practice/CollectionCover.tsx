@@ -71,14 +71,23 @@ function sourceProgress(item: TrainingOverviewItem, availability?: TrainingOverv
   return item.coverage ? {} : {total: item.collection?.count, started: item.collection?.started};
 }
 
+function CoverArt({src, initials, personal}: {src?: string; initials: string; personal: boolean}) {
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  return <div className={styles.art} aria-hidden="true">
+    {status !== "ready" && <span>{initials}</span>}
+    {src && status !== "error" &&
+      <Image src={src} alt="" width={personal ? 88 : 576} height={personal ? 88 : 500} unoptimized
+        style={status === "loading" ? {visibility: "hidden"} : undefined}
+        onLoad={() => setStatus("ready")} onError={() => setStatus("error")} />}
+  </div>;
+}
+
 export function CollectionCover({ language, item, availability, empty, resume, onBrowse, onRetry, children }: Props) {
   const {features, ui} = getInterfaceCatalog(language);
   const {cover, meanings} = features.trainingCollections;
   const {preferences} = useTrainingInteractions();
-  const [failed, setFailed] = useState<string>();
   const personal = item.collection || item.editorial ? undefined : item.personalCover;
   const artUrl = item.collection?.artUrl ?? personal?.src;
-  const hideFailedCover = React.useCallback(() => setFailed(artUrl), [artUrl]);
   const {started, total} = sourceProgress(item, availability);
   const progress = !total ? undefined : started === undefined
     ? formatPluralMessage(language, total, meanings)
@@ -116,11 +125,7 @@ export function CollectionCover({ language, item, availability, empty, resume, o
               : resume ? collectionProgress(language, resume.completed, null) : null}
         </div>
       </div>
-      <div className={styles.art} aria-hidden="true">
-        {artUrl && failed !== artUrl
-          ? <Image src={artUrl} alt="" width={personal ? 88 : 576} height={personal ? 88 : 500} unoptimized onError={hideFailedCover} />
-          : personal?.pending ? null : <span>{monogram(item.name, language)}</span>}
-      </div>
+      <CoverArt key={artUrl} src={artUrl} initials={monogram(item.name, language)} personal={Boolean(personal)} />
       {children}
     </div>
     {resume && resume.total !== null &&

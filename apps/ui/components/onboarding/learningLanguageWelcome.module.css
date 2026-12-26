@@ -55,7 +55,8 @@
   gap: 0.25rem;
 }
 
-.dialog h2 {
+.dialog h2,
+.measureStep::before {
   font-size: var(--practice-text-title);
   font-weight: 650;
   line-height: 1.2;
@@ -63,6 +64,7 @@
 }
 
 .header p,
+.measureStep::after,
 .footer p {
   color: var(--practice-text-secondary);
   font-size: var(--practice-text-body);
@@ -253,7 +255,8 @@ fieldset:disabled .tile {
     gap: 0.5rem;
   }
 
-  .dialog h2 {
+  .dialog h2,
+  .measureStep::before {
     font-size: var(--practice-text-title-sm);
   }
 
@@ -279,65 +282,126 @@ fieldset:disabled .tile {
   }
 }
 
-/* The first-run wizard gives each decision room and keeps navigation at the bottom. */
+/* Keep the controls aligned across steps and let translated copy wrap naturally. */
 .wizardContent {
   display: flex;
   flex-direction: column;
-  gap: clamp(1.25rem, 3.5vh, 2rem);
-  min-height: min(24rem, calc(100dvh - 5rem));
+  gap: 0.75rem;
+  min-block-size: min(28rem, calc(100dvh - 5rem));
 }
 
-.wizardHeader { gap: 0.75rem; }
+.topBack {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-block-size: 44px;
+}
+
+.backButton,
+.cancelButton {
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--practice-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.backButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.backButton:dir(rtl) svg {
+  transform: scaleX(-1);
+}
+
+.cancelButton {
+  display: grid;
+  place-items: center;
+  min-inline-size: 44px;
+  margin-inline-start: auto;
+}
+
+.wizardHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  min-block-size: 7.5rem;
+  overflow-wrap: anywhere;
+}
+
+.wizardHeader > div { grid-area: 1 / 1; }
+.measureStep { visibility: hidden; pointer-events: none; }
+.measureStep::before { display: block; content: attr(data-heading); }
+.measureStep::after { display: block; content: attr(data-description); }
+.dialog [role="menu"] { background: var(--practice-surface-subtle); }
+.wizardHeader h2, .measureStep::before { margin: 0 0 12px; }
+.wizardHeader p { margin: 0; }
+
+.wizardContent .startMenu {
+  anchor-name: --welcome-language;
+  min-block-size: 44px;
+  padding: 0.5rem 0.75rem;
+  background: var(--practice-surface);
+  border: 1px solid var(--practice-control-border);
+  border-radius: var(--practice-radius-control);
+  overflow-wrap: anywhere;
+}
+
+.wizardContent .startMenu svg { flex: none; }
+
+@media (hover: hover) {
+  .wizardContent .startMenu:not(:disabled):hover { background: var(--practice-surface-hover); }
+}
+
+.dialog [role="menuitemradio"][aria-checked="true"] {
+  background: var(--practice-selected);
+  color: var(--practice-selected-text);
+}
+
+.selectionMark {
+  flex: none;
+  color: currentColor;
+}
+
 .wizardNavigation,
 .wizardOffer {
   margin-block-start: auto;
 }
+
 .wizardNavigation {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+  justify-content: flex-end;
 }
+
 .wizardNavigation .wizardNext.wizardNext {
-  margin-inline-start: auto;
-  width: 33%;
-  min-width: 6rem;
-  min-height: 44px;
+  inline-size: 33%;
+  min-inline-size: min(100%, 6rem);
+  min-block-size: 44px;
 }
-.wizardOffer {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.75rem;
-}
+
 .wizardOfferChoices {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  width: 100%;
+  inline-size: 100%;
   flex-wrap: wrap;
 }
-.wizardOfferChoices > :last-child { margin-inline-start: auto; }
-/* Demo-only adjustment to the existing worktree component. */
-.wizardContent {min-height:min(28rem,calc(100dvh - 5rem)); gap:0;}
-.topBack {height:44px; flex:none;}
-.backButton {display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:transparent;color:var(--practice-text-secondary);font:inherit;cursor:pointer;}
-.wizardHeader {height:132px; display:block; flex:none; overflow:auto;}
-.wizardHeader h2 {margin:0 0 12px;}
-.wizardHeader p {margin:0;}
-.wizardContent .startMenu {background:transparent; border:0;border-radius:0;padding:0; min-height:52px;}
-.wizardContent .startMenu:not(:disabled):hover {background:transparent;}
-.wizardNavigation .wizardNext.wizardNext.wizardNext.wizardNext {min-height:56px;}
-.wizardNavigation .wizardNext::before {inset-block:0;}
-.wizardOfferChoices > button {min-height:56px !important;}
-.wizardOfferChoices > button::before {inset-block:0;}
-.wizardOfferChoices .outlinedChoice.outlinedChoice.outlinedChoice.outlinedChoice {border:1px solid var(--practice-control-border);color:var(--practice-text-secondary);}
-/* Gentle theme-aware fill and compact, touch-sized actions. */
-.wizardContent .startMenu {min-height:44px;background:var(--practice-surface-hover);border-radius:var(--practice-radius-control);padding-inline:12px;}
-.wizardContent .startMenu:not(:disabled):hover {background:var(--practice-selected);}
-.wizardNavigation .wizardNext.wizardNext.wizardNext.wizardNext {min-height:44px;}
-.wizardOfferChoices > button {min-height:44px !important;}
 
-.topBack {display:flex;justify-content:space-between;align-items:center;}
-.cancelButton {margin-inline-start:auto;display:grid;place-items:center;min-height:44px;min-width:44px;border:0;background:transparent;color:var(--practice-text-secondary);cursor:pointer;}
+.wizardOfferChoices > :last-child { margin-inline-start: auto; }
+.wizardOfferChoices > button { min-block-size: 44px; }
+.wizardOfferChoices > button::before,
+.wizardNavigation .wizardNext::before { inset-block: 0; }
+
+.wizardOfferChoices .outlinedChoice.outlinedChoice {
+  border: 1px solid var(--practice-control-border);
+  color: var(--practice-text-secondary);
+}
+
+@media (max-height: 480px) {
+  .wizardHeader { min-block-size: 0; }
+}
