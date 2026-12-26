@@ -1,6 +1,7 @@
 import catalog from "@/lib/languages/languageCatalog.json";
 
 const key = "2000nl:guest-translation:v1";
+const promptKey = "2000nl:guest-translation-prompt:v1";
 const languages = new Set(catalog.map(item => item.code));
 export type GuestTranslationIntent = { slug: string; language: string };
 
@@ -16,6 +17,16 @@ export function saveGuestTranslationLanguage(code: string): void {
   try {
     localStorage.setItem(key, JSON.stringify({ code, until: Date.now() + 86_400_000 }));
   } catch { /* The current card still works without browser storage. */ }
+}
+
+export function hasGuestTranslationPrompted(): boolean {
+  try { return sessionStorage.getItem(promptKey) === "1"; }
+  catch { return false; }
+}
+
+export function markGuestTranslationPrompted(): void {
+  try { sessionStorage.setItem(promptKey, "1"); }
+  catch { /* The current practice can still remember that it asked. */ }
 }
 
 // Only the tab initiating sign-in may offer a choice to a new account.
@@ -39,6 +50,9 @@ export function guestTranslationIntent(slug?: string): GuestTranslationIntent | 
 }
 
 export function clearGuestTranslation() {
-  try { sessionStorage.removeItem(key); } catch { /* Storage is optional. */ }
+  try {
+    sessionStorage.removeItem(key);
+    sessionStorage.removeItem(promptKey);
+  } catch { /* Storage is optional. */ }
   try { localStorage.removeItem(key); } catch { /* Storage is optional. */ }
 }

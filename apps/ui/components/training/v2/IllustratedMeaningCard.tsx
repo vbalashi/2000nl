@@ -24,10 +24,21 @@ import { FullArticleButton } from "./FullArticleButton";
 import { MeaningScene } from "./MeaningScene";
 import styles from "./illustration.module.css";
 
+export type GuestMeaningCardMedia = {
+  headerActions: React.ReactNode;
+  feedback: React.ReactNode;
+  audioFeedback: React.ReactNode;
+  translationVisible: boolean;
+  translationPending: boolean;
+  translationLabel: string;
+  onToggleTranslation?: () => void;
+  onPlayAudio: () => void;
+};
+
 type Props = {
   model: TrainingSenseCardModel;
   showToolbar?: boolean;
-  guestMedia?: { toolbar: React.ReactNode; feedback: React.ReactNode; translationVisible: boolean };
+  guestMedia?: GuestMeaningCardMedia;
   reverse: boolean;
   answerVisible: boolean;
   interfaceLanguage: OnboardingLanguage;
@@ -78,6 +89,7 @@ export function IllustratedMeaningCard({
     ? {...prompt, text: prompt.definitionRecallText} : prompt;
   const translationVisible = guestMedia?.translationVisible ?? normalTranslationVisible;
   const localDefinition = prompt?.translation?.trim();
+  const toggleTranslation = guestMedia?.onToggleTranslation ?? onToggleTranslation;
   const canSwitch = Boolean(!guestMedia && localDefinition && translationLanguage && contentLanguage && translationLanguage !== contentLanguage);
   const useLocal = translated && canSwitch;
   const showMeaning = answerVisible || reverse;
@@ -112,7 +124,7 @@ export function IllustratedMeaningCard({
       onKeyDown={event => { if (event.key === " " && event.target === event.currentTarget) event.stopPropagation(); }}>
       <TrainingCardAnswerHeader
         renderHeader={parts => <MeaningCardHeader {...parts}
-          toolbar={guestMedia ? guestMedia.toolbar : showToolbar ? parts.toolbar : null}
+          toolbar={showToolbar || guestMedia ? <>{parts.toolbar}{guestMedia?.audioFeedback}</> : null}
           headword={guestMedia && parts.headword ? <div lang={contentLanguage}>{parts.headword}</div> : parts.headword}
           translation={guestMedia?.feedback || parts.translation} showTop={scrollState.top}/>}
         model={model}
@@ -120,13 +132,16 @@ export function IllustratedMeaningCard({
         languageControl={languageControl}
         interfaceLanguage={interfaceLanguage}
         {...translation}
-        translationAvailable={Boolean(onToggleTranslation)}
-        translationLabel={t("senseCard.translation.request")}
+        headerActions={guestMedia?.headerActions}
+        isolateHeaderActivation={Boolean(guestMedia)}
+        translationPending={guestMedia?.translationPending ?? translationPending}
+        translationAvailable={Boolean(toggleTranslation)}
+        translationLabel={guestMedia?.translationLabel ?? t("senseCard.translation.request")}
         audioLabel={t("senseCard.audio.play")}
         moreLabel={t("senseCard.wordDetails.open")}
         busy={busy}
-        onPlayAudio={onPlayAudio}
-        onToggleTranslation={() => onToggleTranslation?.()}
+        onPlayAudio={guestMedia?.onPlayAudio ?? onPlayAudio}
+        onToggleTranslation={() => toggleTranslation?.()}
         onOpenDetails={showFullArticle ? undefined : onOpenDetails}
         detailsButtonLabel={fullArticleAvailable ? t("features.dictionaryMorphology.fullArticle") : undefined}
       />

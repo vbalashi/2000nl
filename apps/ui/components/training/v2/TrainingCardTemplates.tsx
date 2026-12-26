@@ -176,6 +176,8 @@ export function TrainingCardAnswerHeader({
   model,
   face,
   languageControl,
+  headerActions,
+  isolateHeaderActivation,
   translationVisible,
   translationAvailable,
   translationLanguage,
@@ -196,6 +198,8 @@ export function TrainingCardAnswerHeader({
   model: TrainingCardAnswer;
   face?: "word" | "description";
   languageControl?: React.ReactNode;
+  headerActions?: React.ReactNode;
+  isolateHeaderActivation?: boolean;
   translationVisible: boolean;
   translationAvailable: boolean;
   translationLanguage?: string;
@@ -235,7 +239,11 @@ export function TrainingCardAnswerHeader({
         <div
           data-testid={face === "word" ? "training-card-audio-corner" : "training-answer-header-actions"}
           className="flex shrink-0 items-center gap-[7px]"
+          onKeyDown={isolateHeaderActivation ? event => {
+            if (event.key === " ") event.stopPropagation();
+          } : undefined}
         >
+          {headerActions}
           {face !== "description" && <TrainingCardIconButton
             tour="audio" label={audioLabel} shortcut="audio"
             pin={face ? "faceAudio" : "answerAudio"}
