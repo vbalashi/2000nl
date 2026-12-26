@@ -170,3 +170,4 @@
 \i db/migrations/463_unrestricted_material.sql
 \i db/migrations/464_daily_exercise_allowance.sql
 \i db/migrations/465_guest_collections.sql
+\i db/migrations/466_guest_library_materialize_cards.sql
