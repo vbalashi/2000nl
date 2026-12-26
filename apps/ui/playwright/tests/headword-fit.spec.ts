@@ -38,3 +38,19 @@ test('touch audio button returns to its resting background after tapping',async(
  expect(await page.evaluate(()=>matchMedia('(hover: hover) and (pointer: fine)').matches)).toBe(false);
  await context.close();
 });
+
+test('training measures the scaled glyphs when fixed letter spacing prevents proportional fit', async ({page}) => {
+  await page.setViewportSize({width:320,height:1100});
+  await page.goto('/dev/headword-fit');
+  await assertTestFontsReady(page);
+  // Like rounded font metrics, fixed tracking breaks the linear width estimate.
+  await page.addStyleTag({content:'[data-fit-case] h2 { letter-spacing: 1.5px }'});
+  await page.setViewportSize({width:324,height:1100});
+  const words = page.locator('[data-fit-case^="verantwoordelijkheid:"] h2');
+  await expect(words).toHaveCount(2);
+  await expect.poll(() => words.evaluateAll(nodes => nodes.map(word => ({
+    fit: word.dataset.headwordFit,
+    fits: word.scrollWidth <= word.clientWidth + 1,
+    legible: parseFloat(getComputedStyle(word).fontSize) >= 20,
+  })))).toEqual(Array(2).fill({fit:"single-line",fits:true,legible:true}));
+});
