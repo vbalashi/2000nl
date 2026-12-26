@@ -24,7 +24,7 @@ import {forgetShareInvitation} from '@/lib/collections/sharing/shareInvitationIn
 import {ONBOARDING_SKIP_INVITATION} from '@/lib/onboarding/signals';
 import { PersonalCollections, type CollectionCatalogScopeRequest } from "@/components/library/organization/PersonalCollections";
 import { organizationCopy } from "@/components/library/organization/copy";
-import { BackLayerScope, useBackLayer } from "./useBackLayer";
+import { BackLayerScope, retainedDetailCount, useBackLayer } from "./useBackLayer";
 import navigation from "./LibraryDestination.module.css";
 import organization from "@/components/library/organization/organization.module.css";
 import { getUiMessages } from "@/lib/uiMessages";
@@ -54,6 +54,8 @@ export type LibraryLabelScope = {
   filters: LibraryEntryFilters;
 };
 export type LibraryNavigationIntent = {
+  ownerId: string; key: string; contentLanguageCode: string; editorialId: string;
+} | {
   ownerId: string; key: string; contentLanguageCode: string; labelScope: LibraryLabelScope;
 } | LibraryMeaningIntent | {ownerId:string;key:string;dictionaryId:string;contentLanguageCode:string} | {ownerId:string; key:string; editorDrafts:KeyedEditorDraft[]; query:string; contentLanguageCode:string} | { ownerId:string; key:string; collection:{id:string;name:string;ownership?:'owned'|'received'}; contentLanguageCode:string };
 
@@ -61,8 +63,8 @@ type LibraryTab = "words" | "editorial" | "collections" | "shared";
 
 // Render one entry for each actual step so a second quick Back can still
 // return to the preceding tab without waiting for a replacement entry.
-function LibraryTabBackStep({onBack}: {onBack: () => void}) {
-  useBackLayer(true, onBack, -3);
+function LibraryTabBackStep({onBack, onForward, hiddenSteps}: {onBack: () => void; onForward: () => void; hiddenSteps:number}) {
+  useBackLayer(true, onBack, -3, onForward, hiddenSteps);
   return null;
 }
 
@@ -125,20 +127,22 @@ function LibraryDestinationSession({
   const editorialEnabled = hasEditorialCollections(lists, language);
   // Only deliberate moves inside Library have a local parent. Entry from
   // training, a shared link or an assistant action starts a new trail.
-  const [tabs, setTabs] = useState<LibraryTab[]>([pendingCode ? "shared" : "words"]);
-  const requestedTab = tabs[tabs.length - 1];
-  const setDestination = React.useCallback((tab: LibraryTab) => setTabs([tab]), []);
+  const [tabs, setTabs] = useState<{tab:LibraryTab; details:number}[]>([{tab:pendingCode ? "shared" : "words", details:0}]);
+  const requestedTab = tabs[tabs.length - 1].tab;
+  const setDestination = React.useCallback((tab: LibraryTab) => setTabs([{tab, details:0}]), []);
   const visitTab = React.useCallback((tab: LibraryTab) => {
+    const details = retainedDetailCount();
     setTabs(current => {
-      if (current[current.length - 1] === tab) return current;
+      const previous = current[current.length - 1];
+      if (previous.tab === tab) return current;
       // Visiting a tab again must not create an endless Back loop.
-      return [...current.filter(previous => previous !== tab), tab];
+      return [...current.slice(0, -1).filter(step => step.tab !== tab), {...previous, details}, {tab, details:0}];
     });
   }, []);
   const destination = requestedTab === "editorial" && !editorialEnabled ? "words" : requestedTab;
   useEffect(() => {
-    if (!editorialEnabled && tabs.includes("editorial")) {
-      setTabs(current => current.length > 1 ? current.filter(tab => tab !== "editorial") : ["words"]);
+    if (!editorialEnabled && tabs.some(step => step.tab === "editorial")) {
+      setTabs(current => current.length > 1 ? current.filter(step => step.tab !== "editorial") : [{tab:"words", details:0}]);
     }
   }, [editorialEnabled, tabs]);
   const previousTab = () => setTabs(current => current.length > 1 ? current.slice(0, -1) : current);
@@ -197,13 +201,20 @@ function LibraryDestinationSession({
         labelId, labelName, query, searchCategory:category, entryFilters:filters});
       return;
     }
+    if ("editorialId" in meaningIntent) {
+      setReceivedSourceId(null);
+      setPickedOwn(null);
+      setSearchState({...createDictionarySearchTabState(), languageCode:meaningIntent.contentLanguageCode,
+        applyListFilter:true, collectionId:meaningIntent.editorialId, collectionProgress:"all", collectionOwnership:null});
+      return;
+    }
     if ("collection" in meaningIntent) {
       const row = {...meaningIntent.collection, type:"user" as const, ownership:meaningIntent.collection.ownership ?? "owned"};
       setReceivedSourceId(row.ownership === "received" ? row.id : null);
       if (row.ownership === "owned") refreshOwnChoice({userId,row,pending:true,error:false,fresh:true});
       else setPickedOwn(null);
       setSearchState({...createDictionarySearchTabState(), languageCode:meaningIntent.contentLanguageCode,
-        applyListFilter:true, collectionId:row.id, collectionOwnership:row.ownership});
+        applyListFilter:true, collectionId:row.id, collectionProgress:"all", collectionOwnership:row.ownership});
       return;
     }
     setSearchState(current => {
@@ -339,7 +350,8 @@ function LibraryDestinationSession({
         <h1 className="sr-only">
           {getUiMessages(interfaceLanguage).library.title}
         </h1>
-        {open && tabs.slice(1).map((_, depth) => <LibraryTabBackStep key={depth} onBack={previousTab} />)}
+        {open && tabs.slice(1).map((step, depth) => <LibraryTabBackStep key={depth} onBack={previousTab}
+          onForward={() => visitTab(step.tab)} hiddenSteps={tabs[depth].details} />)}
         <LibraryDestinationTabs language={interfaceLanguage} destination={destination} editorialEnabled={editorialEnabled}
           organizationEnabled={organizationEnabled} sharingEnabled={sharingEnabled} onChange={tab => {
             if (tab === "editorial") setCatalogVisited(true);
@@ -356,21 +368,38 @@ function LibraryDestinationSession({
         {groupSharingEnabled&&sharedLabelSelection&&destination==='shared'&&<SharedLabelContents userId={userId} labelId={sharedLabelSelection.id} name={sharedLabelSelection.name} locale={interfaceLanguage} onClose={()=>setSharedLabelSelection(null)} onReference={code=>{setSharedLabelSelection(null);setPendingCode(code);}} onOpen={id=>{setSharedLabelSelection(null);setReceivedSourceId(id);setSearchState({...createDictionarySearchTabState(),applyListFilter:true,collectionId:id,collectionOwnership:'received'});visitTab('words');}}/>}
         </BackLayerScope>
         <BackLayerScope enabled={open && destination === "collections"}>
-        {organizationEnabled && <div className={destination === "collections" ? "min-h-0 flex-1 overflow-hidden" : "hidden"}>
-          <PersonalCollections scopeRequest={catalogLabel} active={open && destination === "collections"} userId={userId} language={language} locale={interfaceLanguage} collections={userLists} editorialStarter={editorialStarter} onReload={onReloadLists} onOpen={collection => {
-            setReceivedSourceId(null);
-            setSearchState({
-              ...createDictionarySearchTabState(),
-              applyListFilter: true,
-              collectionId: collection.id,
-              collectionOwnership: collection.type === "user" ? "owned" : null,
-            });
-            visitTab("words");
-          }} onOpenReceived={collection=>{setReceivedSourceId(collection.id);setSearchState({...createDictionarySearchTabState(),applyListFilter:true,collectionId:collection.id,collectionOwnership:'received'});visitTab('words');}} onOpenLabel={label => {
+        {organizationEnabled && <div data-collections-active={destination === "collections" || undefined} className={destination === "collections" ? "min-h-0 flex-1 overflow-hidden" : "hidden"}>
+          <LibraryActiveTrainingEntry.Provider value={activeTrainingEntryId ?? null}>
+          <PersonalCollections key={language} scopeRequest={catalogLabel} active={open && destination === "collections"}
+            userId={userId} language={language} locale={interfaceLanguage} collections={userLists} editorialStarter={editorialStarter}
+            onReload={onReloadLists} translationLang={translationLang} onTrainSelection={onTrainSelection} trainingNotice={trainingNotice}
+            articleActions={{userLists, onListsUpdated:onReloadLists, onOpenListMembership, onTrainWord}}
+            onOpen={(collection, filter) => {
+              setReceivedSourceId(null);
+              if (collection.type === "user" && !userLists.some(list => list.id === collection.id)) {
+                refreshOwnChoice({userId,row:collection,pending:true,error:false,fresh:true});
+              } else setPickedOwn(null);
+              setSearchState({
+                ...createDictionarySearchTabState(), languageCode:language, applyListFilter:true,
+                collectionId:collection.id, collectionOwnership:collection.type === "user" ? "owned" : null,
+                collectionProgress:filter?.progress, collectionContains:filter?.contains,
+              });
+              visitTab("words");
+            }} onOpenReceived={(collection, filter) => {
+              setReceivedSourceId(collection.id);
+              setPickedOwn(null);
+              setSearchState({
+                ...createDictionarySearchTabState(), languageCode:language, applyListFilter:true,
+                collectionId:collection.id, collectionOwnership:"received",
+                collectionProgress:filter?.progress, collectionContains:filter?.contains,
+              });
+              visitTab("words");
+            }} onOpenLabel={label => {
             setReceivedSourceId(null);
             setSearchState({...createDictionarySearchTabState(), labelId: label.id, labelName: label.name});
             visitTab("words");
           }}/>
+          </LibraryActiveTrainingEntry.Provider>
         </div>}
         </BackLayerScope>
         <BackLayerScope enabled={open && destination === "words"}>

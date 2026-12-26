@@ -87,6 +87,21 @@ consumes the current exercise member in one transaction. A retry uses the same
 request identity and cannot grade or consume the member again. Individual marks
 can be returned to learning from the meaning's Library progress panel.
 
+In Library → Words, Select addresses explicit articles or all articles in
+the current filter with exclusions. The server resolves accessible meanings
+inside that selection and deduplicates linked learning records. A preview
+accepts up to 200 explicit selections or exclusions and covers at most 2,500
+articles and 5,000 meanings. Both directions start selected. A learner can
+choose either one before confirming. Marking skips mastered directions.
+Removing marks clears only manual decisions. Neither action grades a card,
+changes FSRS memory or advances an active exercise.
+
+A preview expires after ten minutes. Confirmation rechecks membership, access
+and the selected directions in one transaction. If a response is lost, the
+client checks the original operation before retrying. The server keeps a
+receipt for 24 hours. Undo works against the original changes and skips later
+decisions or protected cards, even when the current filter has changed.
+
 ## Meaning card spacing
 
 Decision: [ADR-0001](adr/0001-meaning-direction-spacing.md).
@@ -201,6 +216,13 @@ The normal Library searches words, examples and definitions within the same
 server-owned dictionary/material selection. Alphabetical navigation shares its
 word presentation. The [Library search contract](ui/library-search.md) records
 filter, count, cursor and presentation behavior.
+
+Collection progress counts distinct accessible meanings in the learning
+language. A meaning is known once both recall directions reach level two,
+including manual marks. Remaining is the complement of Known. Opening an
+article preserves the collection scope for selection, training and games,
+even if the article contains additional meanings. Session counts and the
+learner's overall goal are independent of these totals.
 
 The [Platform V2 lexical details contract](platform-lexical-details.md) describes
 forms and exercise exclusions by sense and construction, exact relation links,

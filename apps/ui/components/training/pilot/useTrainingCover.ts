@@ -16,6 +16,7 @@ export function coverRequest(draft: TrainingSetupDraft, language: string, enable
   const article = draft.nounArticles?.length === 1 ? draft.nounArticles[0] : null;
   const filters = {parts, article, vocabulary:draft.vocabulary};
   const dictionaries = draft.materialMode === "selected-dictionaries" ? draft.dictionaryIds : enabled;
+  if (selection?.progress && (draft.materialMode ?? "collection") !== "collection") return;
   let source;
   if (selection?.labelId && draft.materialMode === "all-dictionaries") {
     source = {material:{kind:"label", id:selection.labelId}};
@@ -24,7 +25,9 @@ export function coverRequest(draft: TrainingSetupDraft, language: string, enable
     if (!dictionaries?.length || dictionaries.some(id => !enabled.includes(id))) return;
     source = {dictionaryIds:dictionaries};
   } else if (/^user:[^:]+$/.test(draft.listValue)) {
-    source = {material:{kind:"collection", collectionType:"user", id:draft.listValue.slice(5)}};
+    source = {material:{kind:"collection", collectionType:"user", id:draft.listValue.slice(5),
+      ...(selection?.progress ? {progress:selection.progress} : {}),
+      ...(selection?.contains ? {contains:selection.contains} : {})}};
   } else return;
   const scope = parseLibrarySelection({...source, filters});
   return scope ? JSON.stringify({language, ...scope}) : undefined;

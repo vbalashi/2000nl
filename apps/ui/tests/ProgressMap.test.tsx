@@ -269,6 +269,22 @@ it("never keeps the previous topic during an account or language switch", () => 
   expect(screen.queryByText("Werk")).toBeNull();
 });
 
+it("opens a confirmed personal collection without replacing the saved goal or starting a session", () => {
+  const personal = {...topics[0], personal:true, known:6, total:18};
+  const props = {...control(), goal:"uA2", onOpenTopicLibrary:vi.fn()};
+  ready({...page, topic:personal});
+  const view = render(map(props));
+  expect(screen.getByRole("status")).toHaveTextContent("Знаю 6 из 18");
+  expect(screen.getByRole("status")).toHaveTextContent("12");
+  fireEvent.click(screen.getByRole("button", {name:/18 значений/}));
+  expect(props.onOpenTopicLibrary).toHaveBeenCalledExactlyOnceWith(personal);
+  expect(props.saveGoal).not.toHaveBeenCalled();
+  expect(props.onLaunch).not.toHaveBeenCalled();
+  vi.mocked(useRetainedAccountRead).mockReturnValue({status:"loading"});
+  view.rerender(map({...props, location:{...props.location, topic:"other"}}));
+  expect(screen.queryByRole("button", {name:/18 значений/})).toBeNull();
+});
+
 it("checks game coverage on confirmed Dutch topic details and launches those exact meanings", async () => {
   const meaning = "11111111-2222-4333-8444-555555555555";
   const props = control();

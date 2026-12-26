@@ -203,3 +203,16 @@ test.each([['word','Words · All parts of speech'],['other','Phrases'] ] as cons
  expect(filters).toHaveAccessibleName(`Filters ${expected}`);
  expect(filters.closest('[class*="controlledHeader"]')!.querySelector('[title] [aria-hidden="true"]')).toHaveTextContent(expected);
 });
+
+test("a narrowed collection displays its conditions and clears them without changing the source", () => {
+  const p = props();
+  const draft = {...p.draft,listValue:"user:75600000-0000-4000-8000-000000000001",
+    librarySelection:{query:"",category:"headwords" as const,languageCode:"nl",progress:"remaining" as const,contains:"fiets"}};
+  render(<ApprovedTrainingBuilder {...p} draft={draft}/>);
+  fireEvent.click(document.querySelector<HTMLButtonElement>('[data-builder-section="filters"]')!);
+  const scope = screen.getByText(/^Remaining · fiets/);
+  fireEvent.click(within(scope).getByRole("button"));
+  expect(p.onDraftChange.mock.calls[0][0](draft)).toEqual({
+    ...draft, librarySelection:{query:"",category:"headwords",languageCode:"nl"},
+  });
+});

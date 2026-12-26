@@ -1357,6 +1357,32 @@
       "sendSeparate": "Als separate Anfrage senden",
       "recipient": "An das Supportteam von 2000NL",
       "addToDraft": "Zum Entwurf hinzufügen"
+    },
+    "wordsKnown": {
+      "remove": "Manuelle Markierungen entfernen",
+      "markTitle": "Als bekannt markieren?",
+      "removeTitle": "Manuelle Markierungen entfernen?",
+      "both": "Beide Richtungen",
+      "matching": "Passende Bedeutungen",
+      "already": "Bereits in beiden Richtungen bekannt",
+      "alreadySingle": "Bereits in dieser Richtung bekannt",
+      "stillKnown": "Nach dem Entfernen weiterhin bekannt",
+      "toMark": "Als bekannt zu markieren",
+      "toRemove": "Mit zu entfernenden Markierungen",
+      "change": "Richtungen, die sich ändern",
+      "outcome": "Nach dieser Änderung in beiden Richtungen bekannt: {count}",
+      "protected": "Übersprungene Richtungen: {count}. Ausgeblendete, eingefrorene und aktive Karten bleiben unverändert.",
+      "markHelp": "In allen Sammlungen ändern sich nur die noch unbekannten Richtungen. Dein Wiederholungsverlauf bleibt erhalten.",
+      "removeHelp": "Die manuellen Markierungen werden in allen Sammlungen entfernt. Gelernte Bedeutungen können weiterhin als bekannt gelten. Dein Wiederholungsverlauf bleibt erhalten.",
+      "confirmMark": "Als bekannt markieren ({meanings})",
+      "confirmSingle": "In dieser Richtung markieren ({meanings})",
+      "confirmRemove": "Markierungen entfernen ({meanings})",
+      "marked": "Als bekannt markiert: {meanings}",
+      "removed": "Manuelle Markierungen entfernt: {meanings}",
+      "undone": "Wiederhergestellt: {meanings}. Spätere Änderungen bleiben erhalten.",
+      "unchanged": "Nichts zu ändern",
+      "expired": "Diese Aktion ist abgelaufen.",
+      "limit": "Wähle bis zu 2.500 Wörterbuchartikel und 5.000 Bedeutungen aus."
     }
   },
   "wordDetails": {
@@ -2812,6 +2838,22 @@
       "play": "Wortspiele spielen",
       "playRemaining": "Spiele · Verbleibende Fragen — {count}",
       "start": "Starten"
+    },
+    "trainingSource": {
+      "viewCollection": "Sammlung ansehen",
+      "known": "Bekannte Bedeutungen: {known} von {total}",
+      "wholeCollection": "Gesamte Sammlung · {known} von {total} bekannt"
+    },
+    "collectionWords": {
+      "all": "Alle",
+      "known": "Bekannt",
+      "remaining": "Übrig",
+      "about": "Über die Sammlung",
+      "open": "In Wörter anzeigen",
+      "openSource": "Quelle öffnen",
+      "addLabels": "Schlagwörter hinzufügen",
+      "editLabels": "Schlagwörter bearbeiten",
+      "wholeCollection": "Dieser Filter ist unter „Wörter“ nicht verfügbar. Die gesamte Sammlung öffnen?"
     }
   },
   "tour": {

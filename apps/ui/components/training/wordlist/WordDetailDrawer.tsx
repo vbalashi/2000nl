@@ -29,6 +29,7 @@ type Props = {
   draft?: ReactNode;
   assistantMode?: boolean;
   backEnabled?: boolean;
+  onForward?: () => void;
   initialGroup?: PlatformHeadwordGroupV2;
   open: boolean;
   onClose: () => void;
@@ -52,6 +53,7 @@ export function WordDetailDrawer({
   draft,
   assistantMode = false,
   backEnabled = true,
+  onForward,
   initialGroup,
   open,
   onClose,
@@ -70,7 +72,7 @@ export function WordDetailDrawer({
   onOpenListMembership,
 }: Props) {
   // Draft editors and the assistant own their cancellation and recovery flows.
-  useBackLayer(backEnabled && open && Boolean(selection), onClose, -1);
+  useBackLayer(backEnabled && open && Boolean(selection), onClose, -1, onForward);
   const [entered, setEntered] = React.useState(false);
   const resize = useLibrarySheetResize(open ? selection?.entryId ?? (draft ? "personal-entry-draft" : null) : null,onClose,assistantMode);
   const { expanded, ref } = resize;

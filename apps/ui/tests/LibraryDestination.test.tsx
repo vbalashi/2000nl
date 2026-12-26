@@ -158,7 +158,10 @@ test("the matching editorial list opens training or the original word list witho
   expect(practice).toHaveBeenNthCalledWith(1,preview);
   expect(practice).toHaveBeenNthCalledWith(2,preview);
   fireEvent.click(screen.getByRole("button",{name:catalogCopy("ru").tab}));
-  expect(screen.getByRole("button",{name:/Все слова.*Op school/})).toHaveFocus();
+  expect(screen.getByRole("region",{name:"Op school"})).toBeVisible();
+  const back = screen.getByRole("button",{name:/Назад/});
+  expect(back).toHaveFocus();
+  fireEvent.click(back);
   rerender(view(0));
   expect(screen.queryByRole("button",{name:/Тренироваться.*Op school/})).toBeNull();
   expect(screen.getByRole("button",{name:/Op school.*Доступно 0/})).toBeVisible();

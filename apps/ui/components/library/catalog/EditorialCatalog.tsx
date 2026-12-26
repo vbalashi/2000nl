@@ -137,6 +137,9 @@ function CatalogBrowser({ previewUserId, pickRequest, articleActions, translatio
   const root = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(false);
   const [selectedId, setSelectedId] = useState<string>();
+  // Forward can revisit an article after its pane unmounted on the way
+  // back to the catalog. Keep only the selection, never the old article.
+  const [article, setArticle] = useState<{scope:string; group:string} | null>(null);
   const hasEntries = entries.length > 0;
   useLayoutEffect(() => {
     const node = root.current;
@@ -173,9 +176,13 @@ function CatalogBrowser({ previewUserId, pickRequest, articleActions, translatio
   const choices = groups.length ? expandedGroups.flatMap(group => group.rows) : visible;
   const current = choices.find(row => row.collection.id === selectedId) ?? (split ? choices[0] : undefined);
   const showingPreview = Boolean(previewUserId && current && !split);
+  const scope = JSON.stringify([previewUserId, language, current?.collection.id, current?.collection.available_item_count]);
+  useLayoutEffect(() => {
+    if (article && article.scope !== scope) setArticle(null);
+  }, [scope, article]);
 
   useBackLayer(Boolean(previewUserId && !showingPreview && search.expanded), search.close);
-  useBackLayer(showingPreview, backToCatalog, -1);
+  useBackLayer(showingPreview, backToCatalog, -1, () => setSelectedId(current?.collection.id));
   const handledPick = useRef<Props["pickRequest"]>();
   useLayoutEffect(() => {
     if (!pickRequest || handledPick.current === pickRequest) return;
@@ -284,16 +291,15 @@ function CatalogBrowser({ previewUserId, pickRequest, articleActions, translatio
       {!compact && mode !== "knm" && visible.length > 0 && <p className={s.meta}>{copy.estimate}</p>}
     </section>
     {current && previewUserId && (
-      <CollectionPane key={JSON.stringify([previewUserId, current.collection.id, current.collection.available_item_count, translationLang])}
+      <CollectionPane key={scope}
+        selected={article?.scope === scope ? article.group : null}
+        onSelect={group => setArticle(group ? {scope, group} : null)}
         userId={previewUserId} language={language} entry={current} locale={locale} art={artwork.get(current.collection.id)}
         articleActions={articleActions} translationLang={translationLang}
         onPractice={practice && onPracticeFeatured && canPracticeFeatured?.(practice) !== false
           ? () => onPracticeFeatured(practice) : undefined}
         onBack={split ? undefined : backToCatalog}
-        onOpen={button => {
-          if (!split) setSelectedId(undefined);
-          onOpen(current.collection, opener.current ?? button);
-        }} />
+        onOpen={button => onOpen(current.collection, opener.current ?? button)} />
     )}
     </div>
   );

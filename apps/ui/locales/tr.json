@@ -1357,6 +1357,32 @@
       "sendSeparate": "Ayrı bir istek olarak gönder",
       "recipient": "2000NL destek ekibine",
       "addToDraft": "Taslağa ekle"
+    },
+    "wordsKnown": {
+      "remove": "Elle eklenen işaretleri kaldır",
+      "markTitle": "Biliniyor olarak işaretlensin mi?",
+      "removeTitle": "Elle eklenen işaretler kaldırılsın mı?",
+      "both": "Her iki yön",
+      "matching": "Filtreye uyan anlamlar",
+      "already": "Her iki yönde de zaten bilinen",
+      "alreadySingle": "Bu yönde zaten bilinen",
+      "stillKnown": "İşaretler kaldırıldıktan sonra da bilinen",
+      "toMark": "Biliniyor olarak işaretlenecek",
+      "toRemove": "İşaretleri kaldırılacak",
+      "change": "Değişecek yönler",
+      "outcome": "Bu değişiklikten sonra her iki yönde de bilinen: {count}",
+      "protected": "Atlanan yönler: {count}. Gizli, dondurulmuş ve etkin kartlar değişmez.",
+      "markHelp": "Tüm koleksiyonlarda yalnızca henüz bilinmeyen yönler değişir. Tekrar geçmişin korunur.",
+      "removeHelp": "Tüm koleksiyonlarda elle eklenen işaretler kaldırılır. Öğrendiğin anlamlar biliniyor durumunda kalabilir. Tekrar geçmişin korunur.",
+      "confirmMark": "Biliniyor olarak işaretle ({meanings})",
+      "confirmSingle": "Bu yönde işaretle ({meanings})",
+      "confirmRemove": "İşaretleri kaldır ({meanings})",
+      "marked": "Biliniyor olarak işaretlendi: {meanings}",
+      "removed": "Elle eklenen işaretler kaldırıldı: {meanings}",
+      "undone": "Geri yüklendi: {meanings}. Sonraki değişiklikler korundu.",
+      "unchanged": "Değişiklik yok",
+      "expired": "Bu işlemin süresi doldu.",
+      "limit": "En fazla 2.500 sözlük maddesi ve 5.000 anlam seç."
     }
   },
   "wordDetails": {
@@ -2812,6 +2838,22 @@
       "play": "Kelime oyunu oyna",
       "playRemaining": "Oyunlar · Kalan sorular — {count}",
       "start": "Başla"
+    },
+    "trainingSource": {
+      "viewCollection": "Koleksiyonu görüntüle",
+      "known": "Bilinen anlamlar: {known} / {total}",
+      "wholeCollection": "Koleksiyonun tamamı · bilinen {known} / {total}"
+    },
+    "collectionWords": {
+      "all": "Tümü",
+      "known": "Bilinen",
+      "remaining": "Kalan",
+      "about": "Koleksiyon hakkında",
+      "open": "Kelimeler’de görüntüle",
+      "openSource": "Kaynağı aç",
+      "addLabels": "Etiket ekle",
+      "editLabels": "Etiketleri düzenle",
+      "wholeCollection": "Bu filtre Kelimeler’de kullanılamıyor. Koleksiyonun tamamı açılsın mı?"
     }
   },
   "tour": {

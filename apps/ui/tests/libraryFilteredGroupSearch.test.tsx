@@ -351,3 +351,24 @@ test('membership invalidation clears and fences an in-flight partial page',async
  expect(result.current.state.groupResults).toEqual([]);
  unmount();
 });
+
+test("collection progress and text are one material scope before paging and partial reads are not final", async () => {
+  let finish!: (page: unknown) => void;
+  const page = {groups:[multiSenseBankGroup],nextGroupCursor:"next",selectedTierComplete:true,
+    librarySearch:{totalGroups:1,totalMeanings:1,matchingEntryIds:[financeEntry.entryId]}};
+  fetchPage.mockImplementationOnce(input => {
+    input.onPartial(page);
+    return new Promise(resolve => {finish = resolve;});
+  }).mockResolvedValue({...page,nextGroupCursor:null});
+  const {result} = setup({query:"",applyListFilter:true,collectionId:"lesson",collectionProgress:"remaining",collectionContains:"bank"});
+  await waitFor(() => expect(result.current.search.isPartial).toBe(true));
+  expect(fetchPage.mock.calls[0][0].libraryScope.material).toEqual({
+    kind:"collection",collectionType:"user",id:"lesson",progress:"remaining",contains:"bank",
+  });
+  await act(async () => finish(page));
+  expect(result.current.search.isPartial).toBe(false);
+  act(() => result.current.setState(current => ({...current, page:2, collectionProgress:"known"})));
+  await waitFor(() => expect(fetchPage.mock.calls.at(-1)?.[0].libraryScope.material.progress).toBe("known"));
+  expect(fetchPage.mock.calls.at(-1)?.[0].cursor).toBeNull();
+  expect(result.current.state.page).toBe(1);
+});

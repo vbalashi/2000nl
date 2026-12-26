@@ -59,7 +59,7 @@ function estimatedTime(language: OnboardingLanguage, count: number, pace?: numbe
 // multiple exercises can refer to the same meaning.
 function sourceProgress(item: TrainingOverviewItem, availability?: TrainingOverviewAvailability) {
   if (item.coverage?.status === "ready") return item.coverage;
-  if (item.coverage?.status === "loading" || item.coverage?.status === "error") return {};
+  if (item.wholeCollection !== undefined || item.coverage?.status === "loading" || item.coverage?.status === "error") return {};
   if (availability?.status === "ready" && availability.totalMeanings !== undefined) {
     const {totalMeanings:total, totalCards, totalReviews, stillNew} = availability;
     if (item.family === "word-in-context") return contextProgress(total, totalCards, stillNew) ?? {total};
@@ -89,7 +89,11 @@ export function CollectionCover({ language, item, availability, empty, resume, o
   const personal = item.collection || item.editorial ? undefined : item.personalCover;
   const artUrl = item.collection?.artUrl ?? personal?.src;
   const {started, total} = sourceProgress(item, availability);
-  const progress = !total ? undefined : started === undefined
+  const known = item.coverage?.status === "ready" && "known" in item.coverage ? item.coverage.known : undefined;
+  const progress = known !== undefined && total !== undefined
+    ? formatMessage(item.wholeCollection || total === 1 ? features.trainingSource.wholeCollection : features.trainingSource.known,
+        {known:known.toLocaleString(language), total:total.toLocaleString(language)})
+    : !total ? undefined : started === undefined
     ? formatPluralMessage(language, total, meanings)
     : formatMessage(cover.startedProgress, {started, total});
   const cards = item.dailyLimitReached ? null : resume ? resume.total === null ? null : resume.total - resume.completed
@@ -97,6 +101,8 @@ export function CollectionCover({ language, item, availability, empty, resume, o
   const time = cards ? estimatedTime(language, cards, resume?.pace ?? item.pace ?? item.collection?.pace) : "";
   const calculating = !item.dailyLimitReached && !resume && !empty && availability?.status === "loading";
   const progressPending = item.coverage?.status === "loading";
+  const browseText = progress ?? (item.wholeCollection !== undefined || item.collection ? features.trainingSource.viewCollection
+    : item.onBrowseSource ? features.collectionWords.open : undefined);
 
   return <>
     <div className={styles.cover}>
@@ -104,15 +110,15 @@ export function CollectionCover({ language, item, availability, empty, resume, o
         <h2 title={item.name} lang={item.name === item.materialTitle ? item.languageCode : undefined}>{item.name}</h2>
         <div className={styles.progress} aria-live="polite" aria-busy={progressPending}>
           {!item.collection && !item.editorial && item.languageCode && item.language !== item.name &&
-            !progress && !progressPending && <span>{item.language}{item.coverage?.status === "error" && " · "}</span>}
-          {item.coverage?.status === "error"
-            ? <button type="button" onClick={item.coverage.retry} title={features.wordProgress.map.refreshFailed}
-                aria-label={features.wordProgress.map.refreshFailed + " " + ui.trainingOverview.retry}>{ui.trainingOverview.retry}</button>
-            : progressPending && !calculating ? <ReadPlaceholder label={features.trainingSetup.calculating} inline/>
-            : onBrowse && progress
-              ? <button type="button" onClick={onBrowse}>{progress}<ChevronRight size={14} aria-hidden /></button>
-              : progress}
+            !progress && !progressPending && <span>{item.language}{(onBrowse && browseText || item.coverage?.status === "error") && " · "}</span>}
+          {onBrowse && browseText
+            ? <button type="button" onClick={onBrowse}>{browseText}<ChevronRight size={14} aria-hidden /></button>
+            : progressPending && !calculating ? <ReadPlaceholder label={features.trainingSetup.calculating} inline/> : progress}
+          {item.coverage?.status === "error" &&
+            <button type="button" onClick={item.coverage.retry} title={features.wordProgress.map.refreshFailed}
+              aria-label={features.wordProgress.map.refreshFailed + " " + ui.trainingOverview.retry}>{ui.trainingOverview.retry}</button>}
         </div>
+        {resume && cards && !item.dailyLimitReached ? <div className={styles.session}>{ui.builder.session}</div> : null}
         <div className={styles.activity} aria-live="polite" aria-busy={calculating}>
           {item.dailyLimitReached ? null : calculating ? <ReadPlaceholder label={features.trainingSetup.calculating} inline/>
             : !resume && availability?.status === "error"

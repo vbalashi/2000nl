@@ -23,6 +23,7 @@ export const materialKey = (m: Pick<MaterialProgress, "kind" | "id" | "listType"
  * selected meanings. Session length, direction and review mix do not narrow it. */
 export function trainingMaterialKey(draft: TrainingSetupDraft): string | undefined {
   if ((draft.family ?? "meaning") !== "meaning" || draft.librarySelection?.articles || draft.librarySelection?.labelId ||
+    draft.librarySelection?.contains || (draft.librarySelection?.progress && draft.librarySelection.progress !== "all") ||
     draft.librarySelection?.query.trim() || draft.dateWindow !== "all" || draft.sourceValue !== "all" ||
     draft.partOfSpeech?.length || draft.nounArticles?.length || vocabularySelectionActive(draft.vocabulary)) return;
   if (draft.materialMode === "all-dictionaries") return "all";

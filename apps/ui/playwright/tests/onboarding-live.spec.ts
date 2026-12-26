@@ -476,6 +476,38 @@ test('cancelled restart leaves the interface language unchanged', async ({page})
  await expect(page.getByRole('dialog',{name:'Choose your interface language'})).toBeVisible();
 });
 
+test("Start again previews a right-to-left locale in the wizard and its picker", async ({page}) => {
+  await setupAuthenticatedTrainingAttributionPage(page, 0, {
+    deferNavigation: true,
+    visualProfile: "answer",
+    settingsOverrides: {preferences: {onboardingCompleted: true, onboardingLanguage: "en"}},
+  });
+  await installSupabaseSession(page, buildFakeSupabaseSession({id: "training-attribution-user", email: "test@2000nl.test"}));
+  await page.goto("/");
+  await page.locator('[data-tour="settings-button"]').click();
+  await page.getByRole("button", {name: "Start again", exact: true}).click();
+  await page.getByRole("dialog", {name: "Choose your interface language"})
+    .getByRole("button", {name: "English"}).click();
+  await page.getByRole("menuitemradio", {name: "العربية"}).click();
+
+  const wizard = page.getByRole("dialog", {name: "اختر لغة الواجهة"});
+  await expect(wizard).toHaveCSS("direction", "rtl");
+  await expect(page.locator("html")).toHaveCSS("direction", "ltr");
+  await wizard.getByRole("button", {name: "التالي", exact: true}).click();
+
+  const learningStep = page.getByRole("dialog", {name: "ما اللغة التي تريد تعلمها؟"});
+  await learningStep.getByRole("button", {name: /الهولندية/}).click();
+  const search = page.getByRole("textbox", {name: "البحث عن اللغات"});
+  const picker = search.locator("xpath=ancestor::dialog[1]");
+  await expect(search).toBeVisible();
+  await expect(picker).toHaveCSS("direction", "rtl");
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveCount(0);
+  await learningStep.getByRole("button", {name: "إغلاق", exact: true}).click();
+  await expect(learningStep).toHaveCount(0);
+  await expect(page.getByRole("button", {name: "Start again", exact: true})).toBeVisible();
+});
+
 async function enableDutchAndEnglishLearning(page: import("@playwright/test").Page) {
   await page.route("**/rpc/get_available_learning_languages", route => route.fulfill({
     json: [{code: "nl", label: "Nederlands"}, {code: "en", label: "English"}].map(language => ({

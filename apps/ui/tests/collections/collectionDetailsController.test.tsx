@@ -220,3 +220,37 @@ test('Back on a changed description preserves text until the user discards it an
   expect(props.onClose).not.toHaveBeenCalled();
   await waitFor(() => expect(history.state?.__backLayer).toBeFalsy());
 });
+
+test.each(['refresh','save'] as const)('owner keeps a draft and original version after a temporary %s failure',async operation=>{
+ const onUnavailable=vi.fn();
+ render(<CollectionDetailsController {...props} onUnavailable={onUnavailable}/>);
+ await screen.findByText('Maker');edit('Description');
+ const textbox=screen.getByRole('textbox',{name:'Description'});
+ fireEvent.change(textbox,{target:{value:'My draft'}});
+ if(operation==='refresh'){
+  mocks.fetch.mockResolvedValueOnce(new Response(null,{status:503}));
+  fireEvent.focus(window);
+ }else{
+  mocks.fetch.mockRejectedValueOnce(new Error('platform_request_timeout'));
+  fireEvent.submit(screen.getByRole('form'));
+ }
+ await screen.findByRole('alert');
+ expect(screen.getByRole('textbox',{name:'Description'})).toHaveValue('My draft');
+ expect(onUnavailable).not.toHaveBeenCalled();
+ mocks.fetch.mockResolvedValueOnce(Response.json({...record,description:'My draft',revision:'2'}));
+ fireEvent.submit(screen.getByRole('form'));
+ await screen.findByText('My draft');
+ await waitFor(()=>expect(screen.queryByRole('form')).toBeNull());
+ expect(saves().at(-1)).toEqual({collectionId:id,expectedRevision:'1',patch:{description:'My draft'}});
+});
+
+test('a failed account check after a network error clears the owner draft',async()=>{
+ render(<CollectionDetailsController {...props}/>);
+ await screen.findByText('Maker');edit('Description');
+ fireEvent.change(screen.getByRole('textbox',{name:'Description'}),{target:{value:'My draft'}});
+ mocks.headers.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('auth_account_changed'));
+ mocks.fetch.mockRejectedValueOnce(new Error('platform_request_timeout'));
+ fireEvent.focus(window);
+ await waitFor(()=>expect(screen.queryByDisplayValue('My draft')).toBeNull());
+ expect(screen.queryByText('Maker')).toBeNull();
+});

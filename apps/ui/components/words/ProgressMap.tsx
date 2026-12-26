@@ -139,7 +139,7 @@ function AccountMap({owner, language, control, tabs, open = true}: ProgressMapPr
     launchError={error === "failed" ? wordsCopy.launchFailed : undefined}
     disabled={disabled}
     topicGames={topicGames}
-    onOpenTopicLibrary={topic && control.onOpenTopicLibrary && !topic.personal
+    onOpenTopicLibrary={topic && topic.id === location.topic && confirmedPage?.topic && control.onOpenTopicLibrary && !pending
       ? () => control.onOpenTopicLibrary?.(topic) : undefined}
     onFindWords={control.onFindWords} onLaunch={launch} savedGoalKey={control.goal}
     onGoal={key => {

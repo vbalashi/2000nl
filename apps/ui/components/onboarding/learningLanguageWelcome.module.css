@@ -377,7 +377,7 @@ fieldset:disabled .tile {
   justify-content: flex-end;
 }
 
-.wizardNavigation .wizardNext.wizardNext {
+.dialog .wizardContent .wizardNavigation button.wizardNext {
   inline-size: 33%;
   min-inline-size: min(100%, 6rem);
   min-block-size: 44px;
@@ -393,11 +393,11 @@ fieldset:disabled .tile {
 }
 
 .wizardOfferChoices > :last-child { margin-inline-start: auto; }
-.wizardOfferChoices > button { min-block-size: 44px; }
+.dialog .wizardContent .wizardOffer .wizardOfferChoices > button { min-block-size: 44px; }
 .wizardOfferChoices > button::before,
 .wizardNavigation .wizardNext::before { inset-block: 0; }
 
-.wizardOfferChoices .outlinedChoice.outlinedChoice {
+.dialog .wizardContent .wizardOfferChoices > button.outlinedChoice {
   border: 1px solid var(--practice-control-border);
   color: var(--practice-text-secondary);
 }

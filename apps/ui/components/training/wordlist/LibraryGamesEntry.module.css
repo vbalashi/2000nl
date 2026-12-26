@@ -2,7 +2,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  column-gap: clamp(12px, 5vw, 24px);
+  column-gap: clamp(10px, 3vw, 20px);
   row-gap: 4px;
 }
 .actions button {
@@ -20,3 +20,5 @@
   max-width: 100%;
 }
 .practiceActions:empty { display: none; }
+
+@media (pointer:coarse) { .actions button { min-height: 44px; } }

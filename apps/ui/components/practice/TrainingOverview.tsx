@@ -1,6 +1,7 @@
 "use client";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
+import type {useCollectionCoverage} from "@/lib/collections/useCollectionWords";
 import type {useTrainingCoverageState} from "@/lib/training/activity/useTrainingCoverage";
 import {CollectionCover, monogram} from "./CollectionCover";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
@@ -34,7 +35,8 @@ export type TrainingOverviewItem={
  onBrowseSource?:()=>void;
  onDismiss?:()=>void;
  languageCode?:string;frequencyRange?:string;
- coverage?:ReturnType<typeof useTrainingCoverageState>; pace?:number;
+ coverage?:ReturnType<typeof useTrainingCoverageState> | ReturnType<typeof useCollectionCoverage>;
+ wholeCollection?:boolean; pace?:number;
  personalCover?:{src?:string;pending?:boolean};
  editorial?:boolean;materialTitle?:string;family?:TrainingExerciseFamily;
  collection?: {listId?:string;slug?:string;artUrl?:string;level:string;count:number;started?:number;pace?:number};

@@ -56,6 +56,14 @@
   align-items: center;
   gap: 2px;
 }
+.progress button + button { margin-inline-start: .5rem; }
+.session {
+  margin-block-start: 4px;
+  color: var(--practice-text-muted);
+  font: 500 var(--practice-text-small)/1.25 var(--practice-font-ui);
+  text-transform: uppercase;
+}
+.session + .activity { margin-block-start: 0; }
 .progress svg { flex: none; }
 .progress svg:dir(rtl) { transform: scaleX(-1); }
 .activity button, .progress button:hover { text-decoration: underline; }

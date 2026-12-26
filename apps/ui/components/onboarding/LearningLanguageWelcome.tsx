@@ -8,7 +8,7 @@ import { ActionButton } from "@/components/practice/ui/ActionButton";
 import { ActionMenu } from "@/components/practice/ui/ActionMenu";
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
 import { languageDisplayName } from "@/lib/languages/languageDisplayName";
-import { interfaceLanguages } from "@/lib/i18n/registry";
+import { interfaceDirection, interfaceLanguages } from "@/lib/i18n/registry";
 import { getOnboardingTranslation, type OnboardingLanguage } from "@/lib/onboardingI18n";
 import type { LearningLanguageChoice } from "@/lib/preferences/learnerConfiguration";
 import { getUiMessages } from "@/lib/uiMessages";
@@ -18,9 +18,10 @@ import theme from "@/components/practice/ui/practiceTheme.module.css";
 import styles from "./learningLanguageWelcome.module.css";
 import { WelcomeLanguagePicker } from "./WelcomeLanguagePicker";
 
-export function LearningLanguageWelcome({ language, options, onConfirm, onInterfaceLanguageChange, languageSaving, retryLanguageSave, translationLanguage, initialLearning, initialTranslation, translationOnly, onCancel }: {
+export function LearningLanguageWelcome({ language, options, availableLearning = [], onConfirm, onRetry, onInterfaceLanguageChange, languageSaving, retryLanguageSave, translationLanguage, initialLearning, initialTranslation, translationOnly, onCancel }: {
   language: OnboardingLanguage;
   options: LearningLanguageChoice[];
+  availableLearning?: LearningLanguageChoice[];
   onConfirm: (codes: string[], addedCodes: string[], setup: { translation: string; startTour: boolean }) => Promise<void>;
   onRetry: () => void;
   languageSaving?: boolean;
@@ -36,11 +37,7 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onInterf
   const buttons = getOnboardingTranslation(language).onboarding.buttons;
   const title = useId(), description = useId();
   const [step, setStep] = useState(translationOnly ? 2 : 0);
-  const [learning, setLearning] = useState(() => {
-    if (initialLearning) return initialLearning;
-    if (options.some(item => item.code === "nl" && !item.paused)) return "nl";
-    return options.find(item => !item.paused)?.code ?? options[0]?.code ?? "nl";
-  });
+  const [learning, setLearning] = useState(initialLearning);
   const [translation, setTranslation] = useState(() => initialTranslation ?? (translationLanguage && translationLanguage !== "off" ? translationLanguage : language));
   const [picker, setPicker] = useState<"learning" | "translation">();
   const [anchor, setAnchor] = useState<HTMLButtonElement>();
@@ -49,7 +46,12 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onInterf
   const [failed, setFailed] = useState(false);
   const [interfacePending, setInterfacePending] = useState(false), [interfaceFailed, setInterfaceFailed] = useState(false);
   const submitting = useRef(false);
-  const selectedLearning = learning || options.find(item => !item.paused)?.code || options[0]?.code || "";
+  const learningOptions = options.length ? options : availableLearning;
+  const hasSelectedLearning = learningOptions.some(item => item.code === learning);
+  const preferredLearning = learningOptions.find(item => item.code === "nl" && !item.paused)
+    ?? learningOptions.find(item => !item.paused)
+    ?? learningOptions[0];
+  const selectedLearning = (translationOnly || hasSelectedLearning ? learning : preferredLearning?.code) ?? "";
   const offered = options.some(item => item.code === selectedLearning);
   const headings = [tour.interfaceTitle, copy.singleTitle, tour.translationTitle, copy.offerTitle];
   const descriptions = [tour.interfaceBody, copy.settingsHint, tour.translationNotice, copy.offerBody];
@@ -71,7 +73,7 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onInterf
     finally { submitting.current = false; setPendingTour(null); }
   };
   return <DialogSurface backLayer={false} closedby={canGoBack ? "closerequest" : "none"} onCancel={goBack}
-    className={`${theme.theme} ${styles.dialog}`} data-colour-mode="app" lang={language}
+    className={`${theme.theme} ${styles.dialog}`} data-colour-mode="app" lang={language} dir={interfaceDirection(language)}
     aria-labelledby={title} aria-describedby={description} data-training-hotkeys-suspended="true" onDismiss={() => {}}>
     <div className={`${styles.content} ${styles.wizardContent}`}>
       <div className={styles.topBack}>{!translationOnly && step > 0 && <button type="button" className={styles.backButton} disabled={saving || interfacePending} onClick={goBack}><ArrowLeft size={18}/>{buttons.back}</button>}{onCancel && <button type="button" className={styles.cancelButton} disabled={saving || interfacePending} aria-label={getInterfaceCatalog(language).common.close} onClick={onCancel}><X size={18}/></button>}</div>
@@ -98,16 +100,21 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onInterf
             }}))}/>}
         {retryLanguageSave && <p role="alert">{messages.materialPreferences.saveError}{" "}<button type="button" onClick={retryLanguageSave}>{messages.materialPreferences.retry}</button></p>}
       </>}
-      {step === 1 && <button type="button" className={styles.startMenu} aria-haspopup="dialog" onClick={() => setPicker("learning")}>
+      {step === 1 && (selectedLearning
+        ? <button type="button" className={styles.startMenu} aria-haspopup="dialog" onClick={() => setPicker("learning")}>
           {languageDisplayName(language, selectedLearning)}<ChevronDown size={18} aria-hidden="true" />
-        </button>}
+        </button>
+        : <div>
+          <p role="status">{messages.learningLanguagesHelp.empty}</p>
+          <ActionButton onClick={onRetry}>{messages.materialPreferences.retry}</ActionButton>
+        </div>)}
       {step === 2 && <button type="button" className={styles.startMenu} aria-haspopup="dialog" onClick={() => setPicker("translation")}>
         {!translation ? getInterfaceCatalog(language).features.guestCollection.chooseTranslationLanguage : translation === "off" ? messages.settings.off : languageDisplayName(language, translation)}<ChevronDown size={18} aria-hidden="true" />
       </button>}
       {(failed || interfaceFailed) && <p role="alert">{copy.error}</p>}
       {step < 3 ? <footer className={styles.wizardNavigation}>
 
-        <ActionButton className={styles.wizardNext} variant="primary" disabled={saving || languageSaving || interfacePending || interfaceFailed || Boolean(retryLanguageSave) || (step === 1 && !selectedLearning) || (step === 2 && !translation)} onClick={() => translationOnly ? void submit(false) : setStep(step + 1)}>{translationOnly ? copy.confirm : buttons.next}</ActionButton>
+        <ActionButton className={styles.wizardNext} variant="primary" disabled={saving || languageSaving || interfacePending || interfaceFailed || Boolean(retryLanguageSave) || (step === 1 && !selectedLearning) || (step === 2 && (!translation || (translationOnly && !selectedLearning)))} onClick={() => translationOnly ? void submit(false) : setStep(step + 1)}>{translationOnly ? copy.confirm : buttons.next}</ActionButton>
       </footer> : <footer className={styles.wizardOffer}>
         <div className={styles.wizardOfferChoices}>
           <ActionButton className={styles.outlinedChoice} disabled={saving} onClick={() => void submit(false)}><PendingLabel pending={pendingTour === false}>{copy.offerNo}</PendingLabel></ActionButton>
@@ -118,8 +125,8 @@ export function LearningLanguageWelcome({ language, options, onConfirm, onInterf
 
     </div>
     {picker && <WelcomeLanguagePicker language={language} purpose={picker}
-      learningCodes={options.map(item => item.code)}
-      savedCode={picker === "learning" ? initialLearning : initialTranslation ?? translationLanguage}
+      learningCodes={learningOptions.map(item => item.code)}
+      savedCode={picker === "learning" ? undefined : initialTranslation ?? translationLanguage}
       excludeCode={translationOnly ? selectedLearning : undefined}
       selectedCode={picker === "learning" ? selectedLearning : translation}
       title={picker === "learning" ? copy.singleTitle : messages.settings.translationLanguage}

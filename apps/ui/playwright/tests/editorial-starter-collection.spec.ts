@@ -29,6 +29,16 @@ test("an empty personal catalog still shows the Dutch editorial starter on mobil
   await page.route("**/api/library/label-sharing/catalog", route => route.fulfill({
     json: { owned: [], received: [] },
   }));
+  await page.route("**/api/library/collection-words?*", route => route.fulfill({
+    json: {
+      id: starterId, language: "nl", kind: "editorial", total: 3, known: 1, started: 1,
+      words: ["stoel", "bank", "bank"].map((word, i) => ({
+        id: `12200000-0000-4000-8000-00000000002${i}`, dictionaryId: null,
+        groupId: `12200000-0000-4000-8000-00000000003${i ? 1 : 0}`, word, part: "zn",
+        definition: ["zitplaats", "meubel", "instelling"][i], known: i === 0,
+      })),
+    },
+  }));
   await page.route("**/api/library/search", route => {
     const body = route.request().postDataJSON();
     return route.fulfill({ json: {
@@ -46,7 +56,7 @@ test("an empty personal catalog still shows the Dutch editorial starter on mobil
   const starter = catalog.getByRole("article").filter({ hasText: "Dilum 100" });
   const title = starter.getByRole("button", { name: /Dilum 100 · by Dilum Labs/ });
   await expect(title).toBeVisible();
-  await expect(starter.getByText("389 meanings")).toBeVisible();
+  await expect(starter.getByText("3 meanings")).toBeVisible();
   await expect(starter.locator("svg")).toHaveCount(1);
   await expect(catalog.getByText(/No collections yet|Other curated collection/)).toHaveCount(0);
 
@@ -62,17 +72,19 @@ test("an empty personal catalog still shows the Dutch editorial starter on mobil
   await catalog.getByRole("button", { name: "Unlabelled" }).click();
   await page.getByRole("button", { name: "All collections", exact: true }).filter({ visible: true }).click();
   await title.click();
-  const details = page.getByRole("dialog", { name: "Collections" });
+  const details = page.getByRole("complementary", { name: "Collections" });
   await expect(details.getByRole("heading", { name: "Dilum 100" })).toBeVisible();
   await expect(details.getByText("by Dilum Labs")).toBeVisible();
-  await expect(details.getByText("389 meanings")).toBeVisible();
+  await expect(details.getByText("3 meanings")).toBeVisible();
 
+  await details.getByRole("button", { name: "Remaining 2" }).click();
+  await expect(details.getByText("stoel")).toHaveCount(0);
   const wordsRequest = page.waitForRequest(request => {
     if (!request.url().endsWith("/api/library/search") || request.method() !== "POST") return false;
     const material = request.postDataJSON().material;
-    return material?.kind === "collection" && material.id === starterId && material.collectionType === "curated";
+    return material?.kind === "collection" && material.id === starterId && material.collectionType === "curated" && material.progress === "remaining";
   });
-  await details.getByRole("button", { name: "View words" }).click();
+  await details.getByRole("button", { name: "View in Words" }).click();
   await wordsRequest;
   await expect(page.getByRole("button", { name: "Words", exact: true })).toHaveAttribute("aria-current", "page");
 });

@@ -74,8 +74,9 @@ test("changing the active cover updates the source progress, available count and
  const newId="00000000-0000-4000-8000-000000000002";
  const request=vi.spyOn(account,"authenticatedAccountRequest").mockImplementation(async path=>{
    if(path.startsWith("/api/training/activity?"))return Response.json({today,days,timezone:"UTC",coverageStartedAt:"2026-08-01T00:00:00Z"});
-   if(path.startsWith("/api/training/word-progress?"))return Response.json(path.includes(newId)
-     ? {id:newId,started:4,total:12} : {id:oldId,started:17,total:30});
+   if(path.startsWith("/api/library/collection-words?"))return Response.json(path.includes(newId)
+     ? {id:newId,kind:"user",language:"nl",known:2,started:4,total:12}
+     : {id:oldId,kind:"user",language:"nl",known:9,started:17,total:30});
    return Response.json({});
  });
  try {
@@ -92,16 +93,16 @@ test("changing the active cover updates the source progress, available count and
    materialUnavailable="" partialMaterialNotice="" setupUnavailable="" translationUnavailable="" translationLanguage="en"
    onSelect={vi.fn()} onCreate={vi.fn()} onDefaultLaunch={vi.fn()} onContinue={vi.fn()} onRetry={vi.fn()}/>;
   const view=render(overview(false));
-  expect(await screen.findByText("Started 17 of 30")).toBeVisible();
+  expect(await screen.findByText("9 of 30 meanings known")).toBeVisible();
   expect(screen.getByText("10 cards left")).toBeVisible();
   expect(screen.getByText("~3 min")).toBeVisible();
   view.rerender(overview(true));
-  expect(screen.queryByText("Started 17 of 30")).toBeNull();
+  expect(screen.queryByText("9 of 30 meanings known")).toBeNull();
   expect(screen.getByText("5 cards")).toBeVisible();
   expect(screen.getByText("~2 min")).toBeVisible();
-  expect(await screen.findByText("Started 4 of 12")).toBeVisible();
+  expect(await screen.findByText("2 of 12 meanings known")).toBeVisible();
   view.rerender(overview(false));
-  expect(await screen.findByText("Started 17 of 30")).toBeVisible();
+  expect(await screen.findByText("9 of 30 meanings known")).toBeVisible();
   expect(screen.getByText("10 cards left")).toBeVisible();
   expect(screen.getByText("~3 min")).toBeVisible();
  } finally { request.mockRestore(); }

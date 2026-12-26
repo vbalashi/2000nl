@@ -1,9 +1,12 @@
 import React from "react";
 import {afterEach,beforeAll, beforeEach, expect, test, vi} from "vitest";
-import {fireEvent, render, screen, waitFor, within} from "@testing-library/react";
+import {act, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {PersonalCollections} from "@/components/library/organization/PersonalCollections";
 import {LabelsRequestError} from "@/lib/collections/labels/client";
-const {request,create,detailsFetch,personalCatalog} = vi.hoisted(()=>({request:vi.fn(),create:vi.fn(),detailsFetch:vi.fn(),personalCatalog:vi.fn()}));
+const {request,create,detailsFetch,personalCatalog,readWords} = vi.hoisted(()=>({readWords:vi.fn(),request:vi.fn(),create:vi.fn(),detailsFetch:vi.fn(),personalCatalog:vi.fn()}));
+vi.mock("@/components/training/library-v2/LibraryWordDetail",()=>({LibraryWordDetail:({entryId}:{entryId:string})=><p>Article {entryId}</p>}));
+vi.mock("@/components/training/wordlist/WordDetailDrawer",()=>({WordDetailDrawer:()=>null}));
+vi.mock("@/lib/collections/useCollectionWords",()=>({useCollectionWords:readWords,useCollectionCoverage:readWords}));
 vi.mock('@/lib/platform/platformV2Http',()=>({platformV2AuthenticatedJsonHeaders:vi.fn().mockResolvedValue({})}));
 vi.mock('@/lib/platform/platformFetchWithTimeout',()=>({platformFetchWithTimeout:detailsFetch}));
 vi.mock("@/lib/collections/labels/client",()=>({requestLabels:request,LabelsRequestError:class extends Error {constructor(readonly code:string){super(code);}}}));
@@ -16,14 +19,14 @@ const collectionId="00000000-0000-4000-8000-000000000002";
 const snapshot={revision:4,labels:[{id:labelId,parent_id:null,name:"YouTube",description:null,created_at:"2026-10-25",updated_at:"2026-10-25"}],assignments:[{label_id:labelId,collection_id:collectionId}]};
 const props={active:true,userId:"owner",language:"nl",locale:"en" as const,collections:[{id:collectionId,name:"My lesson",type:"user" as const,item_count:2}],onReload:vi.fn().mockResolvedValue(undefined),onOpen:vi.fn()};
 beforeAll(()=>{HTMLDialogElement.prototype.showModal=function(){this.setAttribute("open","");};HTMLDialogElement.prototype.close=function(){this.removeAttribute("open");};});
-beforeEach(()=>{vi.clearAllMocks();personalCatalog.mockImplementation((input)=>({status:'ready',collections:input.query.scope==='group'?[{id:'00000000-0000-4000-8000-000000000098',name:'Group lesson',createdAt:'2026-01-01T00:00:00Z',ownership:'received',isShared:true,itemCount:2,labelIds:[]}]:[],revision:0,nextCursor:null,loadingMore:false,refresh:vi.fn(),loadMore:vi.fn()}));request.mockResolvedValue(snapshot);detailsFetch.mockResolvedValue(Response.json({id:collectionId,name:"My lesson",description:null,source:null,revision:"0",isOwner:true}));});
+beforeEach(()=>{vi.clearAllMocks();readWords.mockReturnValue({status:"ready",words:[],total:0,known:0});personalCatalog.mockImplementation((input)=>({status:'ready',collections:input.query.scope==='group'?[{id:'00000000-0000-4000-8000-000000000098',name:'Group lesson',createdAt:'2026-01-01T00:00:00Z',ownership:'received',isShared:true,itemCount:2,labelIds:[]}]:[],revision:0,nextCursor:null,loadingMore:false,refresh:vi.fn(),loadMore:vi.fn()}));request.mockResolvedValue(snapshot);detailsFetch.mockResolvedValue(Response.json({id:collectionId,name:"My lesson",description:null,source:null,revision:"0",isOwner:true}));});
 test("unlabelled projection changes only display; open keeps exact collection identity",async()=>{
  render(<PersonalCollections {...props}/>);await screen.findByText("My lesson");
  fireEvent.click(screen.getByRole("button",{name:"Unlabelled"}));expect(screen.queryByText("My lesson")).toBeNull();
  fireEvent.click(screen.getByRole("button",{name:"All collections"}));fireEvent.click(screen.getByRole("button",{name:"My lesson"}));
  expect(props.onOpen).not.toHaveBeenCalled();
  const details=screen.getByRole("complementary",{name:"Collections"});
- fireEvent.click(await within(details).findByRole("button",{name:"View words"}));
+ fireEvent.click(await within(details).findByRole("button",{name:"View in Words"}));
  expect(props.onOpen).toHaveBeenCalledWith(props.collections[0]);expect(request).toHaveBeenCalledTimes(1);
 });
 test("409 preserves draft and rereads without automatic write replay",async()=>{
@@ -96,7 +99,9 @@ test("saving labels leaves details open even after removing the current scope la
  render(<PersonalCollections {...props}/>);await screen.findByRole("button",{name:"My lesson"});
  fireEvent.click(screen.getByRole("button",{name:/^YouTube$/}));
  fireEvent.click(screen.getByRole("button",{name:"My lesson"}));
- fireEvent.click(await within(screen.getByRole("complementary",{name:"Collections"})).findByRole("button",{name:"Choose labels"}));
+ const pane=within(screen.getByRole("complementary",{name:"Collections"}));
+ fireEvent.click(await pane.findByRole("button",{name:"About"}));
+ fireEvent.click(pane.getByRole("button",{name:"Edit labels"}));
  const dialog=screen.getByRole("dialog");
  expect(screen.getByRole("complementary",{name:"Collections"})).toBeInTheDocument();
  fireEvent.click(within(dialog).getByRole("checkbox",{name:"YouTube"}));
@@ -111,7 +116,9 @@ test("label search preserves hidden selected assignments",async()=>{
  request.mockResolvedValue({...snapshot,labels:[...snapshot.labels,{...snapshot.labels[0],id:otherId,name:"Books"}]});
  render(<PersonalCollections {...props}/>);await screen.findByRole("button",{name:"My lesson"});
  fireEvent.click(screen.getByRole("button",{name:"My lesson"}));
- fireEvent.click(await within(screen.getByRole("complementary",{name:"Collections"})).findByRole("button",{name:"Choose labels"}));
+ const pane=within(screen.getByRole("complementary",{name:"Collections"}));
+ fireEvent.click(await pane.findByRole("button",{name:"About"}));
+ fireEvent.click(pane.getByRole("button",{name:"Edit labels"}));
  const dialog=screen.getByRole("dialog");
  expect(within(dialog).getByRole("searchbox",{name:"Search labels"})).toBeVisible();
  expect(within(dialog).getByRole("heading",{name:'Labels for “My lesson”'})).toBeInTheDocument();
@@ -187,4 +194,50 @@ test('View words on a received label closes the mobile picker and opens the full
  fireEvent.click(screen.getByRole('menuitem',{name:'View words'}));
  expect(screen.queryByRole('dialog')).toBeNull();
  expect(onOpenLabel).toHaveBeenCalledWith({id:'00000000-0000-4000-8000-000000000099',name:'Received group'});
+});
+
+test("ownership shortcuts filter the catalog before paging and never act as label IDs",async()=>{
+  vi.stubEnv("NEXT_PUBLIC_COLLECTION_SHARING_ENABLED","true");
+  render(<PersonalCollections {...props}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"My collections"}));
+  expect(personalCatalog.mock.calls.at(-1)?.[0].query).toMatchObject({ownership:"owned",scope:"all",labelId:null});
+  expect(screen.getByRole("button",{name:"New collection"})).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Added by me",pressed:false}));
+  expect(personalCatalog.mock.calls.at(-1)?.[0].query).toMatchObject({ownership:"received",scope:"all",labelId:null});
+  expect(screen.queryByRole("button",{name:"New collection"})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"YouTube"}));
+  expect(personalCatalog.mock.calls.at(-1)?.[0].query).toMatchObject({ownership:"all",scope:"label",labelId});
+});
+
+test("two Back and Forward steps restore the same collection filter and exact article", async () => {
+  await waitFor(()=>expect(history.state?.__backLayer).toBeFalsy());
+  readWords.mockReturnValue({status:"ready",total:2,known:1,words:[
+    {id:"meaning1",word:"bank",definition:"money",known:false},
+    {id:"meaning2",word:"bank",definition:"seat",known:true},
+  ]});
+  detailsFetch.mockImplementation(async()=>Response.json({id:collectionId,name:"My lesson",description:null,source:null,revision:"0",isOwner:true}));
+  render(<PersonalCollections {...props}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"My lesson"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Remaining 1"}));
+  fireEvent.click(screen.getByText("money"));
+  expect(screen.getByText("Article meaning1")).toBeVisible();
+  await waitFor(()=>expect(history.state?.__backLayer).toBe(2));
+  act(()=>history.back());
+  await waitFor(()=>expect(screen.queryByText("Article meaning1")).toBeNull());
+  act(()=>history.back());
+  await waitFor(()=>expect(screen.queryByRole("complementary",{name:"Collections"})).toBeNull());
+  act(()=>history.forward());
+  expect(await screen.findByRole("button",{name:"Remaining 1",pressed:true})).toBeVisible();
+  act(()=>history.forward());
+  expect(await screen.findByText("Article meaning1")).toBeVisible();
+  expect(screen.queryByText("Article meaning2")).toBeNull();
+});
+
+
+test("the pinned starter shows available unique meanings rather than the raw membership count",async()=>{
+ readWords.mockReturnValue({status:"ready",words:[],total:3,known:1});
+ render(<PersonalCollections {...props} collections={[]} editorialStarter={{id:collectionId,name:"Starter",type:"curated",item_count:389}}/>);
+ expect(await screen.findByText("3 meanings")).toBeVisible();
+ expect(screen.queryByText("389 meanings")).toBeNull();
+ expect(readWords).toHaveBeenCalledWith({owner:"owner",language:"nl",kind:"editorial",id:collectionId,enabled:true});
 });

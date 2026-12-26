@@ -30,7 +30,7 @@ function isAccessError(code?: string) {
   return code === "material_not_accessible" || code === "dictionary_search_access_changed" || code === "auth_account_changed";
 }
 
-export function LibraryCategoryResults({ emptyResult, hasMatchingDraft = false, pinnedEntryIds, query, languageCode, dictionaryId, selectedId, selectedResultKey, onSelect, onSelectGroup, tabsHost, countHost, interfaceLanguage, userId, filters, material, materialRevision, refreshRevision = 0, entryRevision = 0, enabled = true, category = "headwords", onCategoryChange, onWordResults, onAuthorizationReset, onSearchComplete, onWordCount, bulkSelected, bulkAll, bulkExcludedCount, onBulkSelect, appearance = "plain" }: {
+export function LibraryCategoryResults({ emptyResult, hasMatchingDraft = false, pinnedEntryIds, query, languageCode, dictionaryId, selectedId, selectedResultKey, onSelect, onSelectGroup, tabsHost, countHost, interfaceLanguage, userId, filters, material, materialRevision, refreshRevision = 0, entryRevision = 0, enabled = true, category = "headwords", onCategoryChange, onWordResults, onAuthorizationReset, onSearchComplete, onWordCount, onHasResults, bulkSelected, bulkAll, bulkExcludedCount, onBulkSelect, appearance = "plain" }: {
   query: string; languageCode: string; dictionaryId: string | null; selectedId?: string; selectedResultKey?: string; userId?: string;
   onSelect: (item: SearchItem) => void; onSelectGroup?: (group: LibraryHeadwordGroupResult) => void;
   tabsHost?: HTMLElement | null; countHost?: HTMLElement | null; interfaceLanguage: OnboardingLanguage;
@@ -43,6 +43,7 @@ export function LibraryCategoryResults({ emptyResult, hasMatchingDraft = false, 
   onWordResults?: (results: LibraryHeadwordGroupResult[]) => void;
   onAuthorizationReset?: (reason?: "search-start") => void;
   onSearchComplete?: () => void;
+  onHasResults?: (value:boolean)=>void;
   onWordCount?: (count:number|null)=>void;
   bulkSelected?: ReadonlySet<string>;bulkAll?:boolean;bulkExcludedCount?:number;
   onBulkSelect?: (id:string,selected:boolean)=>void;
@@ -197,6 +198,9 @@ export function LibraryCategoryResults({ emptyResult, hasMatchingDraft = false, 
   const showLoading = loading && !(isWords ? wordState?.results.length : hits?.length);
   const selectedGroupId = wordState?.results.find(result => result.group.entries.some(entry => (entry.kind === "sense-card" ? entry.entryId : entry.crossReferenceId) === selectedId))?.headwordGroupId ?? null;
   const wordGroupCount=current?.page?.wordGroupCount;
+  const hasResults = Boolean(enabled && currentScope && current?.complete && !loading && !failed &&
+    (isWords ? !wordState?.loading && wordState?.results.some(row => row.meaningCount > 0) : hits?.length));
+  React.useLayoutEffect(() => { onHasResults?.(hasResults); }, [hasResults,onHasResults]);
   React.useEffect(()=>{onWordCount?.(active==='headwords' && enabled && currentScope && current?.complete && !loading && !failed && typeof wordGroupCount==='number' && Number.isSafeInteger(wordGroupCount) ? wordGroupCount : null);},[active,enabled,currentScope,current?.complete,wordGroupCount,loading,failed,onWordCount]);
   React.useEffect(()=>{if(enabled && currentScope && current?.complete && !loading && !failed)onSearchComplete?.();},[enabled,currentScope,current?.complete,loading,failed,scopeKey,active,onSearchComplete]);
   const tabs = <div className={styles.tabs}><SegmentedControl standard label={copy.group}>
@@ -217,7 +221,7 @@ export function LibraryCategoryResults({ emptyResult, hasMatchingDraft = false, 
       {!enabled ? null : !query.trim() ? <p className={styles.empty}>{copy.prompt}</p> : <>
         {failed && <p role="alert" className={styles.empty}>{isAccessError(current?.error) ? getUiMessages(locale).library.materialUnavailable : copy.error} <button type="button" onClick={() => current?.error ? setRevision(value => value + 1) : setHydrationRevision(value => value + 1)}>{copy.retry}</button></p>}
         {showLoading && !failed && <DelayedReadNotice><ReadPlaceholder label={copy.busy} multiline/></DelayedReadNotice>}
-        {isWords ? wordState?.results.length ? <LibraryHeadwordGroupResultsList pinnedEntryIds={pinnedEntryIds} results={wordState.results} appearance={appearance} interfaceLanguage={locale} selectedHeadwordGroupId={selectedGroupId} bulkSelected={active==='headwords'?bulkSelected:undefined} bulkAll={bulkAll} bulkExcludedCount={bulkExcludedCount} onBulkSelect={active==='headwords'?onBulkSelect:undefined} onSelect={result => {
+        {isWords ? wordState?.results.length ? <LibraryHeadwordGroupResultsList moreAvailable={Boolean(moreAvailable)} knownOnly={material?.kind === "collection" && material.progress === "known"} userId={enabled && !failed ? userId : undefined} languageCode={languageCode} pinnedEntryIds={pinnedEntryIds} results={wordState.results} appearance={appearance} interfaceLanguage={locale} selectedHeadwordGroupId={selectedGroupId} bulkSelected={active==='headwords'?bulkSelected:undefined} bulkAll={bulkAll} bulkExcludedCount={bulkExcludedCount} onBulkSelect={active==='headwords'?onBulkSelect:undefined} onSelect={result => {
           if (onSelectGroup) onSelectGroup(result);
           else onSelect({ entry: { id: result.selectedEntryId, headword: result.headword, languageCode } });
         }}/> : null : currentScope && hits?.length ? <LibraryResultList appearance={appearance} language={locale} listing="preview" entrySelection hasDetail={Boolean(selectedId)} showSource={showSource}>

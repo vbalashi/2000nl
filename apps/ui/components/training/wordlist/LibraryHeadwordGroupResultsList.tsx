@@ -7,7 +7,9 @@ import {
   LibraryResultList,
   LibraryResultRow,
 } from "@/components/practice/library/LibraryResultList";
-import {Check} from "lucide-react";
+import {Check, CheckCheck} from "lucide-react";
+import { onPlatformV2CardStateChanged } from "@/lib/platform/platformV2CardStateChanges";
+import { readMeaningKnowledge } from "@/lib/platform/wordsKnownClient";
 import bulk from "./wordsBulk.module.css";
 import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
 import theme from "@/components/practice/ui/practiceTheme.module.css";
@@ -15,6 +17,10 @@ import type { LibraryHeadwordGroupResult } from "./libraryHeadwordGroupResults";
 
 type Props = {
   interfaceLanguage?: OnboardingLanguage;
+  userId?:string;
+  languageCode?:string;
+  moreAvailable?:boolean;
+  knownOnly?: boolean;
   appearance?: "plain" | "framed";
   pinnedEntryIds?:string[];
   results: LibraryHeadwordGroupResult[];
@@ -38,12 +44,31 @@ function coreVocabularyLabel(
 }
 
 export function LibraryHeadwordGroupResultsList({
-  results,pinnedEntryIds,
+  results,pinnedEntryIds,userId,languageCode,moreAvailable,knownOnly,
   appearance,
   interfaceLanguage = "nl",
   selectedHeadwordGroupId,
   onSelect, bulkSelected, bulkLocked, bulkAll, bulkExcludedCount, onBulkSelect,
 }: Props) {
+  const [revision, refresh] = React.useReducer(value => value + 1, 0);
+  const [snapshot, setSnapshot] = React.useState<{key:string; known:Set<string>}>();
+  const entries = JSON.stringify(results.flatMap(result => result.matchingSenseIds ?? []));
+  const key = JSON.stringify([userId,languageCode,entries,revision]);
+  React.useEffect(() => {
+    if (!userId || !languageCode || entries === "[]") return;
+    const controller = new AbortController();
+    const unsubscribe = onPlatformV2CardStateChanged((_, changed) => { if (changed) refresh(); });
+    void readMeaningKnowledge(userId,JSON.parse(entries),languageCode,controller.signal).then(statuses => {
+      if (!controller.signal.aborted) setSnapshot({key,known:new Set([...statuses].filter(([,state]) => state.known).map(([id]) => id))});
+    }).catch(() => { if (!controller.signal.aborted) setSnapshot(undefined); });
+    return () => { controller.abort(); unsubscribe(); };
+  },[userId,languageCode,entries,key]);
+  const known = snapshot?.key === key ? snapshot.known : undefined;
+  // A continuation can split a multi-meaning article. Wait until we know all
+  // matching siblings unless the server already limited matches to Known.
+  // Never count or claim knowledge of unrelated senses in the same article.
+  const isKnown = (row:LibraryHeadwordGroupResult) => Boolean(known && row.matchingSenseIds?.length &&
+    (knownOnly || !moreAvailable || row.matchingSenseIds.length === row.meaningCount) && row.matchingSenseIds.every(id => known.has(id)));
   return (
       <div className={theme.theme} data-colour-mode="app">
         <LibraryResultList
@@ -69,7 +94,8 @@ export function LibraryHeadwordGroupResultsList({
                 parts={result.partOfSpeechLabels}
                 source={result.dictionaryLabel}
                 core={result.group.header.personalKind === "expression" ? getUiMessages(interfaceLanguage).article.expression : coreVocabularyLabel(result, interfaceLanguage)}
-                meaningCount={result.meaningCount}
+                status={isKnown(result) ? <span className={bulk.known}><CheckCheck size={15} aria-hidden="true"/>{getUiMessages(interfaceLanguage).article.known}</span> : undefined}
+                meaningCount={knownOnly ? result.matchingSenseIds?.length ?? result.meaningCount : result.meaningCount}
                 referenceCount={result.referenceCount}
                 matchedForm={result.matchedForm}
                 homographNumber={result.homographNumber}
@@ -79,7 +105,9 @@ export function LibraryHeadwordGroupResultsList({
                 disabled={Boolean(onBulkSelect && (bulkLocked || result.meaningCount===0 || (bulkAll ? Boolean(bulkSelected?.has(result.headwordGroupId)) && (bulkExcludedCount ?? 0)>=200 : !bulkSelected?.has(result.headwordGroupId) && (bulkSelected?.size ?? 0)>=200)))}
                 onSelect={() => onBulkSelect ? onBulkSelect(result.headwordGroupId,!bulkSelected?.has(result.headwordGroupId)) : onSelect(result)}
               />
-              {onBulkSelect && bulkSelected?.has(result.headwordGroupId) && <Check className={bulk.mark} size={16} aria-hidden="true"/>}
+              {onBulkSelect && <span className={bulk.mark} aria-hidden="true">
+                {bulkSelected?.has(result.headwordGroupId) && <Check size={13}/>}
+              </span>}
             </div>
           ))}
         </LibraryResultList>

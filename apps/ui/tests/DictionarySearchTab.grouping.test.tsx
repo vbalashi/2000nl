@@ -1219,6 +1219,28 @@ test('whole-filter selection can exclude a row without a checkbox',async()=>{
  fireEvent.click(row);expect(row).toHaveAttribute('aria-pressed','false');
  expect(screen.getByRole('button',{name:'All − 1'})).toBeInTheDocument();
 });
+test("a late first translation preference keeps a Pick article mounted but a lost source removes it", async () => {
+  const { EditorialCatalog } = await import("@/components/library/catalog/EditorialCatalog");
+  const demo = {id:"pick",name:"Demo",type:"curated" as const,language_code:"nl",description:"A1 · Demo"};
+  const catalog = (translationLang:string|null) => <EditorialCatalog lists={[demo]} language="nl" locale="en"
+    previewUserId="user-1" translationLang={translationLang} onOpen={vi.fn()}/>;
+  const page = {groups:[firstGroup],selectedTierComplete:true,nextGroupCursor:null,
+    librarySearch:{totalGroups:1,totalMeanings:1,matchingEntryIds:["entry-goed-bn"]}};
+  fetchGroupPage.mockReset().mockResolvedValue(page);
+  const view = render(catalog(null));
+  fireEvent.click(screen.getByRole("button",{name:/Demo/}));
+  fireEvent.click(await screen.findByTestId("library-headword-group-group-goed-main"));
+  const article = screen.getByTestId("library-detail-all");
+  view.rerender(catalog("en"));
+  expect(article).toBeInTheDocument();
+  await waitFor(() => expect(fetchGroupPage.mock.calls.at(-1)?.[0].translationTargetLanguageCode).toBe("en"));
+  expect(screen.getByTestId("library-detail-all")).toBe(article);
+  fetchGroupPage.mockRejectedValueOnce({kind:"material-unavailable"});
+  view.rerender(catalog("es"));
+  await screen.findByRole("alert");
+  expect(screen.queryByTestId("library-detail-all")).toBeNull();
+});
+
 test("Library catalog opens the selected curated scope in Words and only hands it off on request", async () => {
   const { AccountMaterialProvider } = await import("@/components/practice/material/AccountMaterialProvider");
   const { LibraryDestination } = await import("@/components/navigation/LibraryDestination");
@@ -1268,8 +1290,11 @@ test("Library catalog opens the selected curated scope in Words and only hands i
     material: expect.objectContaining({materialMode: "collection", listValue: `curated:${demo.id}`}),
   }));
   fireEvent.click(catalogTab());
-  expect(opener).toBeVisible();
-  expect(opener).toHaveFocus();
+  const backToPicks = screen.getByRole("button", {name: "Back · " + catalogCopy("en").tab});
+  expect(backToPicks).toHaveFocus();
+  expect(screen.getByRole("region", {name: demo.name})).toBeVisible();
+  fireEvent.click(backToPicks);
+  await waitFor(() => expect(opener).toHaveFocus());
   expect(screen.getByRole("searchbox")).toHaveValue("Demo 01");
   fireEvent.click(screen.getByRole("button", {name: "Words"}));
   fireEvent.click(await screen.findByTestId("library-headword-group-group-goed-main"));
@@ -1422,4 +1447,131 @@ test("Back closes a bulk actions menu before cancelling selection", async () => 
   history.back();
   expect(await screen.findByRole("button", {name:"1 article"})).toBeVisible();
   expect(location.search).toBe("?destination=library");
+});
+
+describe("Words selection and protected meaning actions", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    sessionStorage.clear();
+  });
+
+  async function renderWords(initial:Partial<DictionarySearchTabState> = {}, onTrainSelection=vi.fn()) {
+    const {AccountMaterialProvider} = await import("@/components/practice/material/AccountMaterialProvider");
+    readableSources.mockReset().mockResolvedValue([source(scopeB,"Enabled B")]);
+    render(<AccountMaterialProvider userId="user-1" repository={materialRepository()}>
+      <Harness locale="en" collection onTrainSelection={onTrainSelection}
+        initial={{query:"",applyListFilter:true,collectionId:"owned-list", ...initial}}/>
+    </AccountMaterialProvider>);
+    return onTrainSelection;
+  }
+
+  const page = {groups:[firstGroup,nextPageGroup], selectedTierComplete:true, nextGroupCursor:null,
+    librarySearch:{totalGroups:2,totalMeanings:2,matchingEntryIds:["entry-goed-bn","entry-goed-next"]}};
+  const plan = {status:"preview" as const,planId:"00000000-0000-4000-8000-000000000003",articleCount:1,
+    meaningCount:1,changedMeaningCount:1,changedDirectionCount:1,knownBefore:0,knownAfter:1,knownInDirection:0,protectedDirectionCount:0};
+
+  test("clearing Remaining keeps the unique all-meanings projection on this collection", async () => {
+    fetchGroupPage.mockReset().mockResolvedValueOnce({...page,groups:[],
+      librarySearch:{totalGroups:0,totalMeanings:0,matchingEntryIds:[]}}).mockResolvedValue(page);
+    await renderWords({collectionProgress:"remaining",collectionContains:"goed"});
+    fireEvent.click(await screen.findByRole("button",{name:"All"}));
+    await screen.findByRole("button",{name:"2 articles"});
+    expect(fetchGroupPage.mock.calls.at(-1)?.[0].libraryScope.material).toEqual({
+      kind:"collection",collectionType:"user",id:"owned-list",progress:"all"});
+  });
+
+  test("Select, all minus one and Undo preserve the exact collection and refresh a completed Remaining list", async () => {
+    const client = await import("@/lib/platform/wordsKnownClient");
+    const prepare=vi.spyOn(client,"prepareWordsKnown").mockResolvedValue(plan);
+    const receipt=vi.spyOn(client,"wordsKnownReceipt").mockResolvedValueOnce({...plan,status:"committed"})
+      .mockResolvedValueOnce({...plan,status:"undone"});
+    const knowledge=vi.spyOn(client,"readMeaningKnowledge").mockResolvedValue(new Map());
+    fetchGroupPage.mockReset().mockResolvedValueOnce(page).mockResolvedValueOnce({...page,groups:[],
+      librarySearch:{totalGroups:0,totalMeanings:0,matchingEntryIds:[]}}).mockResolvedValue(page);
+    await renderWords({collectionProgress:"remaining",collectionContains:"goed"});
+    await screen.findByRole("button",{name:"2 articles"});
+    expect(fetchGroupPage.mock.calls[0][0].libraryScope.material).toMatchObject({progress:"remaining",contains:"goed"});
+    expect(knowledge).toHaveBeenCalledWith("user-1",["entry-goed-bn","entry-goed-next"],"nl",expect.any(AbortSignal));
+    fireEvent.click(screen.getByRole("button",{name:"Select"}));
+    expect(screen.getByRole("button",{name:"Train"})).toBeDisabled();
+    fireEvent.click(screen.getByRole("button",{name:"Selected: 0"}));
+    expect(screen.getByRole("menuitem",{name:"Mark as known"})).toBeDisabled();
+    fireEvent.click(screen.getByRole("menuitem",{name:"Select all in this filter (2)"}));
+    fireEvent.click(screen.getByTestId("library-headword-group-group-goed-next-page"));
+    fireEvent.click(screen.getByRole("button",{name:"All − 1"}));
+    fireEvent.click(screen.getByRole("menuitem",{name:"Mark as known"}));
+    fireEvent.click(await screen.findByRole("button",{name:"Mark 1 meaning as known"}));
+    expect(prepare.mock.calls[0][1]).toMatchObject({all:true,groups:["group-goed-next-page"],
+      material:{kind:"collection",collectionType:"user",id:"owned-list",progress:"remaining",contains:"goed"}});
+    expect(await screen.findByRole("button",{name:"All"})).toBeEnabled();
+    expect(screen.getByRole("button",{name:"Train"})).toBeDisabled();
+    fireEvent.click(screen.getByRole("button",{name:"Undo"}));
+    expect(await screen.findByRole("button",{name:"2 articles"})).toBeVisible();
+    expect(receipt.mock.calls).toEqual([["user-1",plan.planId,"confirm"],["user-1",plan.planId,"undo"]]);
+  });
+
+  test("browser Forward restores the same article selection without preparing or replaying a change", async () => {
+    await waitFor(()=>expect(history.state?.__backLayer).toBeUndefined());
+    history.pushState({},"","/?destination=library");
+    const client = await import("@/lib/platform/wordsKnownClient");
+    const prepare=vi.spyOn(client,"prepareWordsKnown").mockResolvedValue(plan);
+    const receipt=vi.spyOn(client,"wordsKnownReceipt");
+    fetchGroupPage.mockReset().mockResolvedValue(page);
+    await renderWords();
+    await screen.findByRole("button",{name:"2 articles"});
+    fireEvent.click(screen.getByRole("button",{name:"Select"}));
+    fireEvent.click(screen.getByTestId("library-headword-group-group-goed-main"));
+    await waitFor(()=>expect(history.state?.__backLayer).toBe(1));
+    expect(screen.getByRole("button",{name:"Selected: 1"})).toHaveFocus();
+    history.back();
+    await screen.findByRole("button",{name:"2 articles"});
+    history.forward();
+    await screen.findByRole("button",{name:"Selected: 1"});
+    expect(screen.getByTestId("library-headword-group-group-goed-main")).toHaveAttribute("aria-pressed","true");
+    expect(prepare).not.toHaveBeenCalled();
+    expect(receipt).not.toHaveBeenCalled();
+  });
+
+  test("partial pages cannot train until complete, and setup and quick start keep the same exact scope", async () => {
+    const pending = deferred<typeof page>();
+    fetchGroupPage.mockReset().mockImplementationOnce(input=>{input.onPartial(page);return pending.promise;});
+    const train=await renderWords({collectionProgress:"remaining",collectionContains:"goed"});
+    fireEvent.click(await screen.findByRole("button",{name:"2 articles"}));
+    expect(screen.getByRole("button",{name:"Train"})).toBeDisabled();
+    const setup=screen.getByRole("menuitem",{name:"Set up training with these words"});
+    expect(setup).toBeDisabled();
+    await act(async()=>pending.resolve(page));
+    expect(setup).toBeEnabled();
+    fireEvent.click(setup);
+    fireEvent.click(screen.getByRole("button",{name:"Train"}));
+    expect(train).toHaveBeenCalledTimes(2);
+    expect(train.mock.calls[0][0].material.librarySelection).toMatchObject({progress:"remaining",contains:"goed"});
+    expect(train.mock.calls[1][0].material).toEqual(train.mock.calls[0][0].material);
+    expect(train.mock.calls[1][0].start).toBeDefined();
+  });
+
+  test.each(["examples","definitions"] as const)("empty %s cannot launch or set up training",async category=>{
+    const empty = {id:category,total:0,page:{hasMore:false,nextCursor:null},items:[]};
+    vi.spyOn(categorySearch,"readDictionaryCategory").mockImplementation(async (_scope,_category,publish)=>{
+      publish(empty,true);return empty;
+    });
+    const train=await renderWords({query:"no match",searchCategory:category});
+    fireEvent.click(await screen.findByRole("button",{name:"Found: 0"}));
+    const setup=screen.getByRole("menuitem",{name:"Set up training with these words"});
+    expect(setup).toBeDisabled();
+    expect(screen.getByRole("button",{name:"Train"})).toBeDisabled();
+    fireEvent.click(setup);
+    expect(train).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button",{name:"Select"})).toBeNull();
+  });
+
+  test("Known requires every matching sense, ignoring the other meanings of the same article", async () => {
+    const client = await import("@/lib/platform/wordsKnownClient");
+    vi.spyOn(client,"readMeaningKnowledge").mockResolvedValue(new Map([["entry-goed-bn",{known:true,learningId:"one"}]]));
+    fetchGroupPage.mockReset().mockResolvedValue(page);
+    await renderWords();
+    const row=await screen.findByTestId("library-headword-group-group-goed-main");
+    expect(await within(row).findByText("Known")).toBeVisible();
+    expect(within(screen.getByTestId("library-headword-group-group-goed-next-page")).queryByText("Known")).toBeNull();
+  });
 });

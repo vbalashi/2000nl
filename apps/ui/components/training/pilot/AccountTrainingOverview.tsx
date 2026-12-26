@@ -31,6 +31,7 @@ type Props={
  dailyLimitReached?:boolean;
  pauseOverviewReads?:boolean;
  onBrowseEditorial?:(listId?:string)=>void;
+ onBrowseCollection?:(collection:{id:string; name:string; ownership:"owned"|"received"} | {editorialId:string}, language:string)=>void;
  onBrowseLabel?:(scope:LibraryLabelScope, language:string)=>void;
  preferSelected?:boolean; selectedTrainingId?:string|null; availability?:TrainingOverviewAvailability; onAvailabilityRetry?:()=>void; ownerId?:string; interfaceLanguage:OnboardingLanguage; languageCode:string;
  emptyTraining?:{trainingId:string;message:string;canReviewAhead?:boolean;draftKey?:string}; onEarlyReview?:(training:SavedTraining)=>void;
@@ -80,12 +81,17 @@ export function AccountTrainingOverview(p:Props){
  }) ? sessionTraining : trainings.find(t => t.id === selectedId) ?? defaultTraining;
  const active = previewFor(activeTraining.draft, activeTraining.languageCode);
  const activeList = p.lists.find(option => option.value === activeTraining.draft.listValue);
- const onMap = Boolean(active || (activeList?.value.startsWith("user:") && activeList.ownership !== "received"));
+ const source = activeTraining.draft;
+ const collectionSource = (source.materialMode ?? "collection") === "collection" && !source.librarySelection?.labelId &&
+   (activeList && !activeList.disabled || active) && /^(user|curated):[^:]+$/.test(source.listValue)
+   ? {id:source.listValue.split(":")[1], kind:source.listValue.startsWith("curated:") ? "editorial" as const
+     : activeList?.ownership === "received" ? "received" as const : "user" as const}
+   : undefined;
  const readsPaused = p.pauseOverviewReads || p.launchPending || p.accountStatus !== "ready" ||
    (p.sourcesSettled && activeTraining.languageCode === p.languageCode &&
      !isTrainingSetupMaterialAvailable(activeTraining.draft, p.lists, p.dictionaries));
  const stats = useCollectionStats(readsPaused ? undefined : p.ownerId,
-   activeTraining.languageCode, activeTraining.draft, onMap);
+   activeTraining.languageCode, activeTraining.draft, collectionSource);
  const coverBody = !active && !readsPaused && p.sourcesSettled && activeTraining.languageCode === p.languageCode
    && p.languageOptions.some(option => option.value === p.languageCode && !option.disabled)
    ? coverRequest(activeTraining.draft, p.languageCode, p.dictionaries.filter(d => !d.disabled).map(d => d.value))
@@ -127,9 +133,14 @@ export function AccountTrainingOverview(p:Props){
       article:draft.nounArticles?.length===1 ? draft.nounArticles[0] : null,
       vocabulary,
     }) : undefined;
-  const onBrowseSource=languageAvailable && materialAvailable && p.onBrowseLabel && labelFilters && label && labelId
-    ? () => p.onBrowseLabel?.({labelId,labelName:label.labelName,query:label.query,category:label.category,filters:labelFilters},training.languageCode)
-    : undefined;
+  const browseCollection = training !== activeTraining || !collectionSource ? undefined
+    : collectionSource.kind === "editorial" ? {editorialId:collectionSource.id}
+    : activeList ? {id:collectionSource.id, name:activeList.label, ownership:activeList.ownership ?? "owned" as const} : undefined;
+  const onBrowseSource = !languageAvailable || !materialAvailable ? undefined
+    : p.onBrowseLabel && labelFilters && label && labelId
+      ? () => p.onBrowseLabel?.({labelId,labelName:label.labelName,query:label.query,category:label.category,filters:labelFilters},training.languageCode)
+      : browseCollection && p.onBrowseCollection ? () => p.onBrowseCollection?.(browseCollection, training.languageCode)
+      : undefined;
   const frequencyRange=vocabulary?.mode==="frequency"
     ? [vocabulary.from,vocabulary.to].map(value=>value.toLocaleString(p.interfaceLanguage)).join("–") : undefined;
   return {onBrowseSource,dailyLimitReached:p.dailyLimitReached,...(training === activeTraining ? {...stats, personalCover} : {}),collection,editorial,materialTitle,frequencyRange,languageCode:training.languageCode,family:training.draft.family,sourceKind,sourceLabel,draftKey:JSON.stringify([training.languageCode,canonicalDraft(training.draft)]),id:training.id,name:training.name,language:language(training.languageCode),...metadata,accessibleSummary:[language(training.languageCode),sourceLabel,metadata.accessibleDescription].join(' · '),

@@ -10,6 +10,8 @@ vi.mock("@/lib/events/userEventHints",async importOriginal=>{
  }};
 });
 import React from "react";
+import { publishPlatformV2CardStateChanged } from "@/lib/platform/platformV2CardStateChanges";
+import { LibraryWordDetail } from "@/components/training/library-v2/LibraryWordDetail";
 import { LibraryActiveTrainingEntry, LibraryAssistantMeaning } from "@/components/training/wordlist/GlobalAssistantContext";
 import {
   act,
@@ -266,6 +268,90 @@ describe("LibrarySenseCardV2Session", () => {
     expect(image()).toBeNull();
     expect(screen.getByTestId("library-sense-card-unavailable")).toBeInTheDocument();
   });
+
+  test.each([false, true])("a bulk progress change revalidates the open article (foreground read pending: %s)", async (readPending) => {
+    const article = singleSenseGroup("aandacht", "aandacht", "de aandacht", "original definition");
+    const updated = singleSenseGroup("aandacht", "aandacht", "de aandacht", "updated definition");
+    const originalRead = deferred<PlatformHeadwordGroupV2>();
+    fetchGroup.mockReset().mockReturnValueOnce(originalRead.promise).mockResolvedValueOnce(updated);
+    fetchMemberships.mockResolvedValue(new Map());
+    render(<LibraryWordDetail
+      entryId="aandacht" headword="de aandacht" contentLanguageCode="nl"
+      translationTargetLanguageCode={null} interfaceLanguage="en" userId="collection-reader"
+    />);
+    if (!readPending) await act(async () => originalRead.resolve(article));
+
+    await act(async () => publishPlatformV2CardStateChanged());
+    if (readPending) {
+      expect(fetchGroup).toHaveBeenCalledTimes(1);
+      await act(async () => originalRead.resolve(article));
+    }
+    expect(await screen.findByText("updated definition")).toBeInTheDocument();
+    expect(fetchGroup).toHaveBeenCalledTimes(2);
+  });
+
+  test.each(["translated", "revoked", "different-account"] as const)(
+    "resolving the translation preference preserves only the current article (%s)",
+    async (result) => {
+      const row = singleSenseGroup("aandacht", "aandacht", "de aandacht", "zorg waarmee je ergens op let");
+      const rowEntry = row.entries[0];
+      if (rowEntry.kind !== "sense-card") throw new Error("Missing row fixture");
+      rowEntry.translation = null;
+      rowEntry.contentNodes = rowEntry.contentNodes.map(node => ({ ...node, translations: [] }));
+      const originalArticle = structuredClone(row);
+      const entry = originalArticle.entries[0];
+      if (entry.kind !== "sense-card") throw new Error("Missing article fixture");
+      const src = "/card-scenes/local-aandacht-fixture.webp";
+      entry.illustration = { src, provider: "owned", status: "context" };
+      const translatedArticle = structuredClone(originalArticle);
+      const translatedEntry = translatedArticle.entries[0];
+      if (translatedEntry.kind !== "sense-card") throw new Error("Missing translated fixture");
+      const [definition] = translatedEntry.contentNodes;
+      definition.translations = [{
+        translationId: "definition-en", targetLanguageCode: "en", status: "ready", text: "attention in English",
+        translationPolicyVersion: "fixture", sourceTextFingerprint: definition.sourceTextFingerprint,
+      }];
+      const exactRead = deferred<PlatformHeadwordGroupV2 | null>();
+      const newAccountRead = deferred<PlatformHeadwordGroupV2 | null>();
+      fetchGroup.mockReset()
+        .mockResolvedValueOnce(originalArticle)
+        .mockReturnValueOnce(exactRead.promise)
+        .mockReturnValueOnce(newAccountRead.promise);
+      fetchMemberships.mockResolvedValue(new Map());
+      const view = (translationTargetLanguageCode: string | null, userId = "collection-reader") => (
+        <LibraryWordDetail
+          entryId="aandacht" initialGroup={row} headword="de aandacht"
+          contentLanguageCode="nl" translationTargetLanguageCode={translationTargetLanguageCode}
+          interfaceLanguage="en" userId={userId}
+        />
+      );
+      const rendered = render(view(null));
+      const image = () => rendered.container.querySelector(`img[src="${src}"]`);
+      await waitFor(() => expect(image()).toBeInTheDocument());
+      const originalImage = image();
+
+      rendered.rerender(view("en"));
+      expect(fetchGroup).toHaveBeenNthCalledWith(2, expect.objectContaining({
+        entryId: "aandacht", translationTargetLanguageCode: "en", expectedUserId: "collection-reader",
+      }));
+      expect(image()).toBe(originalImage);
+
+      if (result === "different-account") {
+        rendered.rerender(view("en", "another-reader"));
+        expect(fetchGroup).toHaveBeenNthCalledWith(3, expect.objectContaining({ expectedUserId: "another-reader" }));
+        expect(image()).toBeNull();
+      }
+      await act(async () => exactRead.resolve(result === "revoked" ? null : translatedArticle));
+      if (result === "translated") {
+        expect(image()).toBe(originalImage);
+        expect(screen.getByText("attention in English")).toBeInTheDocument();
+      } else {
+        expect(image()).toBeNull();
+        expect(screen.queryByText("attention in English")).toBeNull();
+        if (result === "revoked") expect(screen.getByTestId("library-sense-card-unavailable")).toBeInTheDocument();
+      }
+    },
+  );
 
   test.each(["changed", "missing"] as const)(
     "a %s collection row revalidates the open article without an event",

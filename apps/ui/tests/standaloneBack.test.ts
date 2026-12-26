@@ -57,3 +57,16 @@ test("a cancelled, diagonal, multitouch or already navigated gesture cannot doub
   }
   expect(history.back).not.toHaveBeenCalled();
 });
+
+test("the right edge only revisits a known in-app browsing step", () => {
+  Object.defineProperty(navigator, "standalone", {configurable:true, value:true});
+  const forward = vi.spyOn(history, "forward").mockImplementation(() => {});
+  let available = false;
+  listenForStandaloneBack(controller.signal, () => available);
+  swipe(window.innerWidth - 3, window.innerWidth - 130);
+  expect(forward).not.toHaveBeenCalled();
+  available = true;
+  swipe(window.innerWidth - 3, window.innerWidth - 130);
+  expect(forward).toHaveBeenCalledOnce();
+  expect(history.back).not.toHaveBeenCalled();
+});

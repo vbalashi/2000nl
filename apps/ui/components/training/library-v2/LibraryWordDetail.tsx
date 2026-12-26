@@ -58,11 +58,24 @@ export function LibraryWordDetail({
     return () => media?.removeEventListener("change",change);
   },[media]);
   const matches = React.useSyncExternalStore(subscribe, () => !media || (viewport === "desktop" ? media.matches : !media.matches), () => viewport === "all");
+  const [translationMount, setTranslationMount] = React.useState({
+    language: translationTargetLanguageCode,
+    version: 0,
+  });
+  if (translationMount.language !== translationTargetLanguageCode) {
+    // Resolving an unset preference can refresh the original article in place.
+    const resolvingPreference = translationMount.language === null &&
+      translationTargetLanguageCode !== null && translationTargetLanguageCode !== "off";
+    setTranslationMount({
+      language: translationTargetLanguageCode,
+      version: translationMount.version + (resolvingPreference ? 0 : 1),
+    });
+  }
   if (!matches) return null;
 
   return (
     <LibrarySenseCardV2Session
-      key={JSON.stringify([userId,entryId,contentLanguageCode,translationTargetLanguageCode])}
+      key={JSON.stringify([userId, entryId, contentLanguageCode, translationMount.version])}
       revealActiveMeaning={revealActiveMeaning}
       entryId={entryId}
       initialGroup={initialGroup}

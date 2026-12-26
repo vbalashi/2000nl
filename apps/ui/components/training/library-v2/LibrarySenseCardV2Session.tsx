@@ -28,6 +28,7 @@ import {
 } from "@/lib/platform/platformV2LibraryClient";
 import { resolvePlatformV2Audio } from "@/lib/platform/platformV2TrainingClient";
 import { performPlatformV2LibraryAction } from "@/lib/platform/platformV2TrainingActionClient";
+import { onPlatformV2CardStateChanged } from "@/lib/platform/platformV2CardStateChanges";
 import { localizedField } from "@/lib/i18n/catalog";
 import {
   addWordsToUserList,
@@ -219,13 +220,12 @@ function SenseCardV2Session({
   const pendingActions = React.useRef(new Set<string>());
   const membershipGeneration = React.useRef(0);
   const pendingCollectionWrites = React.useRef(0);
-  const detailIdentity = JSON.stringify([
+  const articleScope = JSON.stringify([
     entryId,
     currentCollection?.id ?? null,
     userId ?? null,
     cardTypeId,
     contentLanguageCode,
-    translationLanguage,
     permittedCurrentCard?.sessionId ?? null,
     permittedCurrentCard?.permitId ?? null,
     activeReferenceTarget?.query ?? null,
@@ -233,6 +233,12 @@ function SenseCardV2Session({
     activeReferenceTarget?.targetHeadwordGroupId ?? null,
     activeReferenceTarget?.targetEntryId ?? null,
   ]);
+  const detailIdentity = JSON.stringify([articleScope, translationLanguage]);
+  const exactUntranslatedArticle = React.useRef<{
+    scope: string;
+    seedKey: string | null;
+    group: PlatformHeadwordGroupV2;
+  } | null>(null);
   useCardLoadDiagnostics(detailIdentity, loading ? "loading" : lookupError || !group ? "failed" : "ready");
   const detailIdentityRef = React.useRef(detailIdentity);
   const [ownNoteReceipts, setOwnNoteReceipts] = React.useState<{ scope: string; notes: Map<string, OwnNote> }>();
@@ -341,6 +347,9 @@ function SenseCardV2Session({
       ) {
         return null;
       }
+      exactUntranslatedArticle.current = context === "library" && !translationLanguage && next
+        ? { scope: articleScope, seedKey: libraryInitialGroupKey, group: next }
+        : null;
       setGroup(next);
       setNoteAuthority(next && noteVersion === noteInvalidation.current ? {scope:detailIdentity,group:next} : null);
       if (next && copyReviewGeneration.current === copyReviewAtStart) setCopyReviewRequired(false);
@@ -362,7 +371,10 @@ function SenseCardV2Session({
     },
     [
       activeReferenceTarget,
+      articleScope,
+      context,
       detailIdentity,
+      libraryInitialGroupKey,
       permittedCurrentCard,
       userId,
       cardTypeId,
@@ -376,7 +388,13 @@ function SenseCardV2Session({
     const controller = new AbortController();
     // An equivalent Library list result must not replace the exact article
     // with its preview. A changed or missing result still needs revalidation.
-    setGroup(activeReferenceTarget ? null : trainingInitialGroup ?? latestInitialGroup.current);
+    const previous = exactUntranslatedArticle.current;
+    exactUntranslatedArticle.current = null;
+    // The exact null-language lookup has no translations to carry forward.
+    const retainArticle = translationLanguage && previous?.scope === articleScope &&
+      previous.seedKey === libraryInitialGroupKey;
+    const displaySeed = activeReferenceTarget ? null : trainingInitialGroup ?? latestInitialGroup.current;
+    setGroup(current => retainArticle && current === previous.group ? current : displaySeed);
     setError(null);
     setLookupError(null);
     // initialGroup is a display seed, not evidence of the current server policy.
@@ -407,7 +425,7 @@ function SenseCardV2Session({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [activeReferenceTarget, libraryInitialGroupKey, trainingInitialGroup, load, lookupRetry]);
+  }, [activeReferenceTarget, articleScope, libraryInitialGroupKey, trainingInitialGroup, translationLanguage, load, lookupRetry]);
 
   const model = React.useMemo(() => {
     const matchesSelectedEntry = group?.entries.some((candidate) =>
@@ -646,6 +664,26 @@ function SenseCardV2Session({
       },
     });
   }, [publishMeaning, context, model, selectedMeaning, lookupError, loading, entryId, userId, group, contentLanguageCode, showOwnNoteReceipt, selectionKey, canCopyMeaning, selectedCardTypeId, exclusionKey, markKnown]);
+
+  const pendingBulkRefresh = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (context !== "library" || !userId) return;
+    const unsubscribe = onPlatformV2CardStateChanged((changedEntryId, actualChange) => {
+      // A bulk update may affect any of the meanings currently open.
+      if (changedEntryId !== undefined || !actualChange) return;
+      if (foregroundRead.current !== null) {
+        pendingBulkRefresh.current = detailIdentity;
+      } else {
+        void refreshCard({ changed: true });
+      }
+    });
+    return () => { unsubscribe(); };
+  }, [context, detailIdentity, refreshCard, userId]);
+  React.useEffect(() => {
+    if (loading || pendingBulkRefresh.current !== detailIdentity) return;
+    pendingBulkRefresh.current = null;
+    void refreshCard({ changed: true });
+  }, [detailIdentity, loading, refreshCard]);
 
   const flushCollectionHints = useUserEventHints(userId, ["collections.changed","notes.changed"], (actualChange = true) => {
     // Revoke old shared note authority before an invalidation can wait behind a read.

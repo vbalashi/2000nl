@@ -377,16 +377,22 @@ export function WordMap(props: WordMapProps) {
             {topic ? <>
               <div className={s.topicScore} ref={scoreRef} tabIndex={-1}>
                 <div role="status" aria-atomic="true">
-                  <span>{personal ? copy.known : copy.gamePractice.wordsKnown}</span>{" "}
-                  <strong>{copy.count(count, total)}</strong>
+                  {topic.personal ? <>
+                    <strong>{copy.known} {copy.count(count, total)}</strong>
+                    <span>{copy.catalog.features.collectionWords.remaining} {total - count}</span>
+                  </> : <>
+                    <span>{copy.gamePractice.wordsKnown}</span>{" "}
+                    <strong>{copy.count(count, total)}</strong>
+                  </>}
                 </div>
+                {topic.personal && <Track count={count} total={total} />}
                 <p>{copy.gamePractice.knownRule}</p>
                 {total > 0 && count === total && <p>{complete}</p>}
                 <TopicAction {...props} />
               </div>
               {props.onOpenTopicLibrary && <button type="button" className={s.topicLibrary} onClick={props.onOpenTopicLibrary}>
                 <LibraryBig size={18} aria-hidden />
-                <span>{copy.catalog.features.editorialCatalog.open}</span>
+                <span>{topic.personal ? copy.catalog.features.collectionWords.open : copy.catalog.features.editorialCatalog.open}</span>
                 <small>{formatPluralMessage(copy.locale, total, copy.catalog.features.trainingCollections.meanings)}</small>
                 <ChevronRight size={16} aria-hidden />
               </button>}

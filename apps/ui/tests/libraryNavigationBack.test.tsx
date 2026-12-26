@@ -73,3 +73,29 @@ test("a hidden invitation cannot consume another tab's Back and retains its draf
   await waitFor(() => expect(button("Words")).toHaveAttribute("aria-current", "page"));
   await waitFor(() => expect(history.state?.__backLayer).toBeFalsy());
 });
+
+test("Picks → preview → Words preserves the narrow preview and supports Forward one step at a time", async () => {
+  render(<LibraryDestination {...props} open />);
+  const picks = catalogCopy("en").tab;
+  const opened = () => screen.getByRole("region", {name:demo.name});
+  fireEvent.click(button(picks));
+  await waitFor(() => expect(history.state?.__backLayer).toBe(1));
+  fireEvent.click(button(/Demo 01/));
+  await waitFor(() => expect(history.state?.__backLayer).toBe(2));
+  fireEvent.click(button(catalogCopy("en").open));
+  expect(button("Words")).toHaveAttribute("aria-current", "page");
+  await back();
+  await waitFor(() => expect(opened()).toBeVisible());
+  expect(button("Back · " + picks)).toHaveFocus();
+  history.forward();
+  await waitFor(() => expect(button("Words")).toHaveAttribute("aria-current", "page"));
+  await back();
+  await waitFor(() => expect(opened()).toBeVisible());
+  await back();
+  await waitFor(() => expect(screen.queryByRole("region", {name:demo.name})).toBeNull());
+  expect(button(picks)).toHaveAttribute("aria-current", "page");
+  history.forward();
+  await waitFor(() => expect(opened()).toBeVisible());
+  history.forward();
+  await waitFor(() => expect(button("Words")).toHaveAttribute("aria-current", "page"));
+});

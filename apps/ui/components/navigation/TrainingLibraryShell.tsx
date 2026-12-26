@@ -1,6 +1,6 @@
 "use client";
 
-import {isBackLayerEvent, runAfterBackLayers, useBackLayerHistory} from "./useBackLayer";
+import {canRetainBrowseTrail, isBackLayerEvent, runAfterBackLayers, useBackLayerHistory} from "./useBackLayer";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { TrainingScreen } from "@/components/training/TrainingScreen";
@@ -54,7 +54,6 @@ type Props = {
 };
 
 export function TrainingLibraryShell({ user, startupSnapshot, invitationCode, onInvitationConsumed }: Props) {
-  useBackLayerHistory();
   const [destination, setDestination] = useState<AppDestination>(
     ()=>invitationCode?"library":destinationFromLocation(),
   );
@@ -62,6 +61,9 @@ export function TrainingLibraryShell({ user, startupSnapshot, invitationCode, on
     typeof window === "undefined" ? {view:"statistics"} : progressLocation(window.location.href));
   const [navigationBlocked, setNavigationBlocked] = useState(false);
   const historyPositionRef = useRef(0);
+  const lastPosition = useRef(0);
+  const canForward = useCallback(() => historyPositionRef.current < lastPosition.current, []);
+  useBackLayerHistory(canForward);
   const currentUrlRef = useRef(
     typeof window === "undefined" ? "" : window.location.href,
   );
@@ -98,8 +100,9 @@ export function TrainingLibraryShell({ user, startupSnapshot, invitationCode, on
         const nextPosition = historyPositionRef.current + 1;
         const parent = nested && (nextProgress.entry || nextProgress.topic)
           ? window.location.href : undefined;
-        window.history.pushState({ ...stateAtPosition(nextPosition), __wordParent: parent }, "", nextUrl);
-        historyPositionRef.current = nextPosition;
+        const {__backLayer: _layer, ...state} = stateAtPosition(nextPosition);
+        window.history.pushState({ ...state, __wordParent: parent }, "", nextUrl);
+        historyPositionRef.current = lastPosition.current = nextPosition;
       }
       currentUrlRef.current = nextUrl;
       if (nextDestination === "statistics") setProgress(progressLocation(window.location.href));
@@ -110,7 +113,11 @@ export function TrainingLibraryShell({ user, startupSnapshot, invitationCode, on
 
   const requestDestination = useCallback((next: AppDestination, location?: ProgressLocation, mode?: "replace") => {
     if (navigationBlocked || (next === destination && !location)) return;
-    runAfterBackLayers(() => changeDestination(next, location, mode));
+    if (destination === "library" && next !== destination && !mode && canRetainBrowseTrail()) {
+      changeDestination(next, location);
+    } else {
+      runAfterBackLayers(() => changeDestination(next, location, mode));
+    }
   }, [changeDestination, destination, navigationBlocked]);
 
   const lastInvitation=useRef<string|null>(null);
@@ -134,7 +141,7 @@ export function TrainingLibraryShell({ user, startupSnapshot, invitationCode, on
       );
       historyPositionRef.current = 0;
     } else {
-      historyPositionRef.current = existingPosition;
+      historyPositionRef.current = lastPosition.current = existingPosition;
     }
 
     const rawDestination = new URL(window.location.href).searchParams.get(

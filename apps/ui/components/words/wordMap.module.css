@@ -381,7 +381,7 @@
 .topicScore,.gameLaunch {background:var(--practice-selected-surface,var(--practice-surface-subtle))}
 .topicScore {border-radius:var(--practice-radius-dialog);padding:16px}
 .topicScore:focus {outline:none}
-.topicScore>div:first-child {display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.topicScore>div:first-child {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px}
 .topicScore strong {color:var(--practice-accent);font-size:var(--practice-text-title-sm);font-weight:500}
 .topicScore p,.gamePractice p,.gameGroups small,.topicLibrary small {color:var(--practice-text-muted);font-size:var(--practice-text-small)}
 .topicScore p {max-width:38ch;margin-block:12px 16px}

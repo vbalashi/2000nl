@@ -1,5 +1,5 @@
 /** First-party Library query scope; exact group reads never carry this selection. */
-import {parseVocabularySelection,type VocabularySelection} from "@/lib/vocabulary/selection";
+import {parseCollectionProgressFilter,type CollectionProgressFilter,parseVocabularySelection,type VocabularySelection} from "@/lib/vocabulary/selection";
 import {VOCABULARY_PARTS,type VocabularyPart} from "@/lib/vocabulary/partsOfSpeech";
 export const LIBRARY_PARTS = VOCABULARY_PARTS.map(part=>part.id);
 export type LibraryPart = VocabularyPart;
@@ -11,7 +11,7 @@ export type LibraryEntryFilters = {
 };
 export const EMPTY_LIBRARY_ENTRY_FILTERS: LibraryEntryFilters = { parts: [], article: null };
 export type LibraryMaterialScope =
-  | { kind: "collection"; id: string; collectionType: "user" | "curated" }
+  | ({ kind: "collection"; id: string; collectionType: "user" | "curated" } & CollectionProgressFilter)
   | { kind: "label"; id: string };
 export type LibrarySearchScope = {
   material?: LibraryMaterialScope;
@@ -76,8 +76,10 @@ export function parseLibraryMaterialScope(value: unknown): LibraryMaterialScope 
   if (record.kind === "label" && Object.keys(record).every(key => key === "kind" || key === "id"))
     return { kind: "label", id };
   if (record.kind === "collection" && (record.collectionType === "user" || record.collectionType === "curated") &&
-    Object.keys(record).every(key => ["kind", "id", "collectionType"].includes(key)))
-    return { kind: "collection", id, collectionType: record.collectionType };
+    Object.keys(record).every(key => ["kind", "id", "collectionType", "progress", "contains"].includes(key))) {
+    const projection = parseCollectionProgressFilter(record);
+    return projection && { kind: "collection", id, collectionType: record.collectionType, ...projection };
+  }
   return null;
 }
 

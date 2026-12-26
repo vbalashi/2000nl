@@ -1357,6 +1357,32 @@
       "previousReceived": "Abbiamo ricevuto la versione precedente. Le modifiche sono ancora in questa bozza.",
       "previousUnconfirmed": "La versione precedente non ha ancora una conferma di ricezione e potrebbe ancora arrivare. Puoi inviare le modifiche come richiesta separata.",
       "sendSeparate": "Invia come nuova richiesta"
+    },
+    "wordsKnown": {
+      "remove": "Rimuovi contrassegni manuali",
+      "markTitle": "Segnare come noti?",
+      "removeTitle": "Rimuovere i contrassegni manuali?",
+      "both": "Entrambe le direzioni",
+      "matching": "Significati corrispondenti",
+      "already": "Già noti in entrambe le direzioni",
+      "alreadySingle": "Già noti in questa direzione",
+      "stillKnown": "Ancora noti dopo la rimozione",
+      "toMark": "Da segnare come noti",
+      "toRemove": "Con contrassegni da rimuovere",
+      "change": "Direzioni da modificare",
+      "outcome": "Noti in entrambe le direzioni dopo la modifica: {count}",
+      "protected": "Direzioni saltate: {count}. Le schede nascoste, congelate e attive restano invariate.",
+      "markHelp": "In tutte le raccolte cambiano solo le direzioni ancora sconosciute. La cronologia dei ripassi viene conservata.",
+      "removeHelp": "I contrassegni manuali vengono rimossi in tutte le raccolte. I significati appresi possono restare noti. La cronologia dei ripassi viene conservata.",
+      "confirmMark": "Segna come noti ({meanings})",
+      "confirmSingle": "Segna in questa direzione ({meanings})",
+      "confirmRemove": "Rimuovi contrassegni ({meanings})",
+      "marked": "Segnati come noti: {meanings}",
+      "removed": "Contrassegni manuali rimossi: {meanings}",
+      "undone": "Ripristinato: {meanings}. Le modifiche successive sono state conservate.",
+      "unchanged": "Nessuna modifica",
+      "expired": "Questa azione è scaduta.",
+      "limit": "Seleziona fino a 2.500 voci di dizionario e 5.000 significati."
     }
   },
   "wordDetails": {
@@ -2812,6 +2838,22 @@
       "play": "Gioca con le parole",
       "playRemaining": "Giochi · Domande rimaste — {count}",
       "start": "Inizia"
+    },
+    "trainingSource": {
+      "viewCollection": "Visualizza raccolta",
+      "known": "Significati noti: {known} su {total}",
+      "wholeCollection": "Raccolta intera · {known} su {total} noti"
+    },
+    "collectionWords": {
+      "all": "Tutti",
+      "known": "Noti",
+      "remaining": "Rimanenti",
+      "about": "Informazioni sulla raccolta",
+      "open": "Visualizza in Parole",
+      "openSource": "Apri fonte",
+      "addLabels": "Aggiungi etichette",
+      "editLabels": "Modifica etichette",
+      "wholeCollection": "Questo filtro non è disponibile in Parole. Vuoi aprire l’intera raccolta?"
     }
   },
   "tour": {

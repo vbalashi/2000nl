@@ -29,6 +29,8 @@ export type DictionarySearchTabState = {
   searchCategory?: import("@/lib/platform/dictionaryCategorySearch").DictionarySearchCategory;
   applyListFilter: boolean;
   collectionId?: string | null;
+  collectionProgress?: "all" | "known" | "remaining";
+  collectionContains?: string;
   collectionOwnership?: "owned" | "received" | null;
   labelId?: string | null;
   labelName?: string | null;

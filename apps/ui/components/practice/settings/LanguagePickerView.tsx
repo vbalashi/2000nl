@@ -2,6 +2,7 @@
 import { SearchField } from "../ui/SearchField";
 import React, { useState, useRef, useEffect } from "react";
 import { getUiMessages, formatUiCount } from "@/lib/uiMessages";
+import { interfaceDirection } from "@/lib/i18n/registry";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import type { CatalogLanguage } from "@/lib/languages/languageCatalog";
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
@@ -41,6 +42,7 @@ export function LanguagePickerView({
       className={onboarding ? `${s.picker} ${s.showSelectionMark}` : s.picker}
       aria-label={title}
       lang={language}
+      dir={interfaceDirection(language)}
     >
       <header>
         <h2>{title}</h2>
