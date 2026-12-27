@@ -51,13 +51,49 @@ and fallback occur inside that one bounded operation, so reservation counts are
 not billed request counts. Ordinary output tokens are capped; dictionary jobs
 retain their existing profile/output limits and separate queue admission.
 
-Read-only consumer checks covered AudioFilms phrase/span translation and its
-dictionary-audio proxy; Pontix currently has no call to these APIs in its source.
+AudioFilms uses phrase/span translation and dictionary audio. Pontix Reader
+uses the authenticated text endpoint for account-backed reading.
 Allowed text purposes preserve established connected-client values:
 `youtube-phrase-practice`, `youtube-recall`, `youtube-span-translation`,
 `pontix-phrase`, `manual-dictionary-card`, `dictionary-headword`,
 `dictionary-meaning`. An arbitrary purpose cannot create another paid cache key.
 Audio keeps its existing purpose allowlist. Language/voice selection is unchanged.
+
+## Connected translation profiles
+
+Both clients use the same authenticated translation endpoint, admission and provider
+transport. Keep the two index spaces separate. In `Ik — bel je op.`, the two parts
+of the verb have indices 2 and 4 in a caption, and 1 and 3 in Reader. Reader
+numbers words inside the selection and segments the translation separately per
+target language. A caption groups source tokens into dictionary units. Do not
+reuse one profile's output or cache key for the other. The legacy plain text
+contract remains available without either profile.
+
+The read-only lookup checks the same `platform:write` translation grant before
+reading private artifacts. A miss returns `missing` without claiming work.
+It rejects Reader requests and plain `pontix-phrase` requests.
+Reader checks expiry during admission. A generic read would bypass that check.
+
+## Caption alignment
+
+A single `youtube-phrase-practice` text of at most 64 whitespace tokens can opt
+into `alignment: "caption-v1"`. Optional `contextText` supplies earlier dialogue.
+Only `text` contributes indices, including positions occupied by punctuation.
+Use `youtube-span-translation` separately to translate an exact selection.
+
+OpenAI returns one structured translation with optional contextual units.
+Each unit contains
+ascending, zero-based source token indices, a kind (`word`, `expression` or
+`separable`), a lemma and a gloss in the target language. Discontinuous units
+may skip intervening tokens. Invalid or overlapping links are discarded.
+Other providers can return just the translation.
+
+The requested format and OpenAI response schema participate in the private
+provider-work key. Translation and alignment share the same admission and
+artifact. The existing `/api/platform/v1/text-translation/lookup` endpoint reads
+the exact same account and input without scheduling work. No dictionary or
+learning mutations follow from a translation. The contract is covered by
+`tests/openaiTranslationContract.test.ts` and `tests/api/providerSafetyRoutes.test.ts`.
 
 ## Guest collection media
 
@@ -116,9 +152,9 @@ file cache duplicates these bytes for playback speed and is optional. Local disk
 failure cannot discard the committed shared result. Public and private audio
 remain separate artifact kinds and delivery namespaces.
 
-Ready artifacts currently retain the existing persistent-cache policy: there is
-no automatic expiry. Text and draft results are also retained until their account
-is deleted; an audio artifact is attached to its generating account. Account
+Ready artifacts other than newly tagged Pontix text translations retain the
+existing persistent-cache policy. Previously written text and draft results are
+retained until their account is deleted. An audio artifact is attached to its generating account. Account
 deletion cascades shared coordinator records. Local cache files have the existing
 operator-managed disk lifecycle and do not acquire an account-based expiry.
 Operators must budget and monitor DB/disk/backup growth before enabling this on a
@@ -196,3 +232,44 @@ Browser start, result and cancellation use a random per-action request ID.
 Count final outcomes at most once per actor and action and exclude pending or
 cancelled observations. These reports are unsampled within the existing shared
 telemetry budget and can be lost during disconnection, navigation or shutdown.
+
+## Pontix Reader translations
+
+Authenticated `POST /api/platform/v1/text-translation` requests with
+`purpose: "pontix-phrase"` and `format: "reader-v1"` require the same write scope
+as plain translation and a Pontix client or first-party session. Provide
+`text`, `contextText`, zero-based UTF-16 `start` within that context and
+`targets` (one to four distinct language codes). Clients supporting older
+single-language deployments may also send `targetLanguageCode` equal to the
+first target. Any other value is rejected before a provider call. The extra
+field has no effect on work identity. Sending `targets` or `start` without
+`format`, or mixing `alignment` with `pontix-phrase`, returns HTTP 400 before
+admission. Plain Pontix requests omit those fields. Selection and context limits
+are 2,000 and 4,000 UTF-16 units. Up to 25 words are numbered from zero in
+source order, including repeats. The worker validates the occurrence again.
+The server uses the configured OpenAI-compatible translation service. A missing
+configuration or an invalid structured result never triggers an extra plain
+translation. Plain translation remains a separate explicit request.
+
+A ready response includes the detected `source` and `translations` in the
+requested order. Each row has a `target`, `segments` (concatenate text in
+order, ids point back to source words), a contextual `glosses` array with one
+value per source word and a `note` (empty string when omitted). Segment text
+must reproduce the translation exactly, including spaces and punctuation.
+Empty IDs allow punctuation. Pending responses follow the existing retry
+protocol. Links and counts are checked
+before storage and after a cache hit. Semantic accuracy still depends on the
+model. No dictionary, card or history mutations occur.
+
+Reader results are keyed by authenticated account, exact selection, surrounding
+sentence, position, language set and generation configuration. Model output may
+quote original words. No input sentence, page URL or provider credentials are
+stored as separate cache fields. Changing display order reuses the same artifact.
+The database checks the 720-hour lifetime from completion on each claim.
+A cache hit neither extends it nor reserves generation quota. The same lifetime
+applies to new plain Pontix text translations. A partial index restricts cleanup
+to tagged ready text. Active public pg_cron installations sweep up to 1,000
+expired rows every five minutes. The guarded housekeeping function performs
+one such batch per invocation for operators with pg_cron disabled. An overdue
+sweep can delay physical deletion. Expired entries cannot satisfy a new claim.
+The migration leaves earlier untagged results and unrelated products alone.

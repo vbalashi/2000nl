@@ -1685,7 +1685,7 @@
   "features.connect.permissions.dictionary": {"source":"Dictionary and progress","translationHash":"c9df1ec8351bd85bc3866e67cfa045790296afea50b4cfe447db9c0facd703bd"},
   "features.connect.permissions.dictionaryDetail": {"source":"Read your dictionary and learning data.","translationHash":"fe6d4675ad9f6534770901973298ba54f9db53bb9ba4f211daaff7ec600081a8"},
   "features.connect.permissions.learning": {"source":"Learning updates","translationHash":"7abee235c7c628fe6e7bc55ff034c665d2262f04e6851c46b2dad9056194afc3"},
-  "features.connect.permissions.audioFilmsLearningDetail": {"source":"Add words to practice and record review results.","translationHash":"64061807bcc14418d913da8512be3f85c0a6576ec3375e85de61d3baea252245"},
+  "features.connect.permissions.audioFilmsLearningDetail": {"source":"Add words to practice, group them in personal collections by video and record review results.","translationHash":"c2d01abf8fbb7850fdc738636eb5fac50d02ef346d7bf811668a24cd0484d1ad"},
   "features.connect.permissions.persistent": {"source":"Access between visits","translationHash":"46ff00f70046d71f9f52cd431939763a8419397babf43e4d84bb0bed71f96caa"},
   "features.connect.permissions.persistentDetail": {"source":"The connection stays active after you close the browser.","translationHash":"aab46a08dd6ac96a9ce0e4fdf34de16babef5552563b99768c9ffa18f9e7bca7"},
   "features.overrideNotices.failed": {"source":"Could not load this word. Please try again.","translationHash":"1579810243405b365147c6f728611c2c28652ebb2c77eaf7cc30589c82905688"},

@@ -626,6 +626,25 @@ describe("trainingService list and preference characterization", () => {
     });
   });
 
+  test("a cancelled linked collection read does not report a list failure", async () => {
+    const { fetchListSummaryById } = await importService();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const controller = new AbortController();
+    try {
+      rpc.mockReturnValueOnce({ abortSignal: () => {
+        controller.abort();
+        return Promise.resolve({ data: null, error: { message: "AbortError" } });
+      } });
+      const result = await fetchListSummaryById({
+        userId: "user-1", listId: "list-1", listType: "user", signal: controller.signal,
+      });
+      expect(result).toBeNull();
+      expect(log).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   test("fetchListSummaryById reads summary through the explicit RPC", async () => {
     const { fetchListSummaryById } = await importService();
 

@@ -19,6 +19,7 @@ export type DictionaryMeaningTranslationProviderResult =
   };
 
 export type TranslationProviderTextResult = {
+  alignment?: import("./captionAlignment").CaptionUnit[];
   translations: string[];
   note?: string | null;
   literalTranslations?: string[];
@@ -26,6 +27,7 @@ export type TranslationProviderTextResult = {
 };
 
 export type TranslationProviderTextRequest = {
+  alignment?: "caption-v1";
   texts: string[];
   targetLanguageCode: string;
   sourceLanguageCode?: string;

@@ -1,9 +1,14 @@
 import type { AuthenticatedSupabase } from "./serverSupabase";
+import { isAudioFilmsWebClient } from "@/lib/connect/audioFilmsClient";
+import { parseVideoCollection, type VideoCollection } from "./audioFilmsVideoCollection";
 import { parseSourceContext } from "./sourceContext";
-import type {
-  PlatformAction,
-  PlatformActionBody,
-  PlatformOperationResult,
+import {
+  asRecord,
+  asString,
+  asUuid,
+  type PlatformAction,
+  type PlatformActionBody,
+  type PlatformOperationResult,
 } from "./platformApiContracts";
 
 const SUPPORTED_PLATFORM_ACTIONS: PlatformAction[] = [
@@ -30,6 +35,7 @@ type ValidatedPlatformAction = {
   clientEventId: string | null;
   sourceContext: Record<string, unknown> | null;
   sourceContextVersion: "none" | "legacy" | "v1" | "v2";
+  videoCollection?: VideoCollection;
 };
 
 export function validatePlatformActionEnvelope(
@@ -80,8 +86,21 @@ export function validatePlatformActionEnvelope(
       return { ok: false, result: { payload: { error: "v2_turn_id_mismatch" }, status: 400 } };
     }
   }
+  let videoCollection: VideoCollection | undefined;
+  if (body?.videoCollection !== undefined) {
+    if (auth.principal.authKind !== "connected_client" ||
+        !isAudioFilmsWebClient(auth.principal.connectedClientId)) {
+      return { ok: false, result: { payload: { error: "unauthorized" }, status: 403 } };
+    }
+    videoCollection = parseVideoCollection(body.videoCollection, sourceContext);
+    if (action !== "start-learning" || asString(body.cardTypeId) !== "word-to-definition" ||
+        !videoCollection) {
+      return { ok: false, result: { payload: { error: "invalid_video_collection" }, status: 400 } };
+    }
+  }
   if (auth.principal.authKind === "connected_client") {
-    const reportedClientId = sourceContextClientId(sourceContext);
+    // V2 normalization strips client hints. They can never grant access.
+    const reportedClientId = sourceContextClientId(videoCollection ? asRecord(body?.sourceContext) : sourceContext);
     if (
       reportedClientId &&
       reportedClientId !== auth.principal.connectedClientId
@@ -107,12 +126,9 @@ export function validatePlatformActionEnvelope(
       clientEventId,
       sourceContext,
       sourceContextVersion,
+      ...(videoCollection && { videoCollection }),
     },
   };
-}
-
-function asString(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
 function asClientEventId(value: unknown): string | null {
@@ -120,21 +136,7 @@ function asClientEventId(value: unknown): string | null {
   return eventId && /^[A-Za-z0-9._:-]{1,128}$/.test(eventId) ? eventId : null;
 }
 
-function asUuid(value: unknown): string | null {
-  const uuid = asString(value);
-  return uuid &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uuid)
-    ? uuid
-    : null;
-}
-
 function sourceContextClientId(sourceContext: Record<string, unknown> | null) {
   const client = asRecord(sourceContext?.client);
-  return asString(client?.id);
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
+  return asString(client.id);
 }

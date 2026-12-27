@@ -1,6 +1,7 @@
 import { recordProviderConfigurationFault } from "../providers/providerDiagnostics";
 import { providerFetch, providerOutputTokenLimit } from "../providers/providerTransport";
 import { planDictionaryExplanationRepair, mergeDictionaryExplanationRepair } from "./dictionaryExplanationRepair";
+import { captionFormatFor } from "./captionAlignment";
 import { dictionaryTranslationProfile } from "./dictionaryTranslationProfile";
 import { DICTIONARY_TRANSLATION_OPERATION_MS } from "./dictionaryTranslationBudgets";
 import { withTranslationRetries, safeProviderRequestId, retryAfterMs, type TranslationAttemptDiagnostic } from "./translationRetry";
@@ -40,6 +41,7 @@ type OpenAITranslatorOptions = {
 export type { OpenAITranslationContext } from "./openaiTranslationContract";
 
 export type OpenAITranslationResult = {
+  alignment?: import("./captionAlignment").CaptionUnit[];
   translations: string[];
   literalTranslations?: string[];
   note: string | null;
@@ -132,6 +134,7 @@ export class OpenAITranslator implements ITranslator {
         sourceLanguageCode: request.sourceLanguageCode,
         purpose: request.purpose,
         contextText: request.contextText ?? undefined,
+        alignment: request.alignment,
       },
     );
   }
@@ -167,6 +170,7 @@ export class OpenAITranslator implements ITranslator {
       throw new Error("OPENAI_API_KEY is not configured");
     }
 
+    const caption = context.alignment === "caption-v1" && texts.length === 1 ? texts[0] : undefined;
     const openaiKeyHash = keyHash(this.apiKey);
     let lastError: unknown = null;
     try {
@@ -174,9 +178,11 @@ export class OpenAITranslator implements ITranslator {
         parseOpenAITranslationResult(
           await this.requestChatContent(
             buildOpenAITranslationMessages(texts, targetLang, context),
-            diagnostic,
+            diagnostic, false, undefined, caption !== undefined ? { kind: "caption", format: captionFormatFor(context.contextText) } : undefined,
           ),
           texts.length,
+          caption,
+          context.contextText,
         ),
       );
       return {
@@ -205,7 +211,9 @@ export class OpenAITranslator implements ITranslator {
           failure: normalizeTranslationProviderError(lastError).failure,
         });
 
-        const fallbackResult = await this.fallback.translate(texts, targetLang);
+        const fallbackResult = context.purpose === "pontix-phrase" && context.contextText
+          ? (await this.fallback.translateText({ texts, targetLanguageCode: targetLang, purpose: context.purpose, contextText: context.contextText })).translations
+          : await this.fallback.translate(texts, targetLang);
         return {
           translations: fallbackResult,
           note: null,
@@ -307,11 +315,18 @@ export class OpenAITranslator implements ITranslator {
     });
   }
 
+  // One bounded attempt under the platform lease. A plain translation cannot supply alignment.
+  async translateReader(messages: OpenAITranslationMessage[], schema: Record<string, unknown>, singleWord: boolean) {
+    return this.requestChatContent(messages, { stage: "request" }, false, undefined, { kind: "reader", schema, singleWord });
+  }
+
   private async requestChatContent(
     messages: OpenAITranslationMessage[],
     diagnostic: TranslationAttemptDiagnostic,
     dictionary = false,
     deadlineAtMs?: number,
+    structured?: { kind: "reader"; schema: Record<string, unknown>; singleWord: boolean }
+      | { kind: "caption"; format: ReturnType<typeof captionFormatFor> },
   ): Promise<string> {
     if (/^[a-zA-Z0-9._-]{1,100}$/.test(this.model)) diagnostic.model = this.model;
     const controller = new AbortController();
@@ -326,6 +341,14 @@ export class OpenAITranslator implements ITranslator {
         temperature: 0,
         messages,
       };
+      if (structured) {
+        body.store = false;
+        body.response_format = structured.kind === "reader"
+          ? { type: "json_schema", json_schema: {
+            name: "reader_translation", strict: true, schema: structured.schema,
+          } }
+          : structured.format;
+      }
       if (includeModel) body.model = this.model;
       if (!dictionary) body.max_completion_tokens = providerOutputTokenLimit();
       if (dictionary && dictionaryTranslationProfile().id !== "legacy") {
@@ -335,7 +358,7 @@ export class OpenAITranslator implements ITranslator {
         Object.assign(body, profile.requestSettings);
       } else if (/^gpt-6/i.test(this.model)) {
         delete body.temperature;
-        body.reasoning_effort = "none";
+        body.reasoning_effort = structured?.kind === "reader" && !structured.singleWord ? "low" : "none";
       } else if (this.model.startsWith("gpt-5")) body.reasoning_effort = "none";
 
       const response = await providerFetch(this.apiUrl, {

@@ -115,3 +115,20 @@ test("collection sign-in keeps the same public destination for email and Google"
   fireEvent.click(screen.getByRole("button", { name: /send login code/i }));
   await waitFor(() => expect(signInWithOtp.mock.calls.at(-1)?.[0].options.emailRedirectTo).toContain(path));
 });
+
+test("personal library sign-in keeps the collection in this tab, outside the provider URL", async () => {
+  const { takeCollectionLogin } = await import("@/lib/collections/linkedCollection");
+  const path = "/?destination=library&collectionId=7d47ec82-b680-4777-a0c2-3953139bdd50";
+  history.replaceState({}, "", path);
+  try {
+    signInWithOtp.mockResolvedValue({error:null});
+    render(<AuthScreen/>);
+    fireEvent.change(screen.getByLabelText(/email address/i), {target:{value:"member@example.test"}});
+    fireEvent.click(screen.getByRole("button", {name:/send login code/i}));
+    await waitFor(() => expect(signInWithOtp).toHaveBeenCalledOnce());
+    expect(signInWithOtp.mock.calls[0][0].options.emailRedirectTo).toMatch(/\/auth\/callback$/);
+    expect(takeCollectionLogin()).toBe(path);
+  } finally {
+    history.replaceState({}, "", "/");
+  }
+});

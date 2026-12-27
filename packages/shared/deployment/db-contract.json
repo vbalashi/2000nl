@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "contractId": "2000nl-db-468",
+  "contractId": "2000nl-db-470",
   "rollout": {
     "status": "hold",
-    "requiredMigrationId": 468
+    "requiredMigrationId": 470
   },
   "baseline": {
     "migrationId": 287,
@@ -871,11 +871,21 @@
       "migrationId": 468,
       "file": "db/migrations/468_collection_words.sql",
       "sha256": "2417e99a83e6dc2c33ea4b32da38242d57beb6ea05ceedc851ef6a76577f9e04"
+    },
+    {
+      "migrationId": 469,
+      "file": "db/migrations/469_pontix_reader_cache.sql",
+      "sha256": "bc3378209f9726f0a99fd54a46f95f1deed0662a83b95a9aa867109dc425c685"
+    },
+    {
+      "migrationId": 470,
+      "file": "db/migrations/470_audiofilms_video_collections.sql",
+      "sha256": "0c08cc62b89b4a533d1a0e3a99211ddf30a5c267998420e8a835a12a97d5da6a"
     }
   ],
-  "postflightProbe": "db/deploy-contract/postflight-468.sql",
+  "postflightProbe": "db/deploy-contract/postflight-470.sql",
   "readOnlyPostflightProbe": {
-    "file": "db/deploy-contract/read-only-postflight-468.sql",
-    "sha256": "69a54f214b7238a7be6f974cf92fa195066a087ce29c2791b613c979f3346848"
+    "file": "db/deploy-contract/read-only-postflight-470.sql",
+    "sha256": "af289f43b08eed70778e2ff5a218e12bbde6cf90e561c0efc1ad526d3f4c8e59"
   }
 }

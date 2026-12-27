@@ -173,3 +173,5 @@
 \i db/migrations/466_guest_library_materialize_cards.sql
 \i db/migrations/467_words_known.sql
 \i db/migrations/468_collection_words.sql
+\i db/migrations/469_pontix_reader_cache.sql
+\i db/migrations/470_audiofilms_video_collections.sql

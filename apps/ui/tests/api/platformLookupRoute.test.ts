@@ -61,15 +61,17 @@ const mutationRpcNames = [
   "delete_user_dictionary_entry",
 ];
 
-function mockConnectedClientPrincipal(scopes: string[]) {
+function mockConnectedClientPrincipal(scopes: string[], clientId = "audiofilms_chrome", profileLanguage = "en") {
   connectedFixture = true;
   from.mockImplementation((table: string) => {
+    if (table === "user_settings") return chain({ data: { translation_lang: profileLanguage }, error: null });
+    if (table === "word_entry_translations") return chain({ data: [], error: null });
     if (table === "connected_client_sessions") {
       return chain({
         data: {
           ...connectedSessionFixture(),
           id: "session-1",
-          client_id: "audiofilms_chrome",
+          client_id: clientId,
           user_id: "user-1",
           scopes,
           revoked_at: null,
@@ -80,7 +82,7 @@ function mockConnectedClientPrincipal(scopes: string[]) {
     }
     if (table === "connected_clients") {
       return chain({
-        data: { allowed_scopes: ["platform:read", "platform:write", "offline_access"], client_id: "audiofilms_chrome", status: "active" },
+        data: { allowed_scopes: ["platform:read", "platform:write", "offline_access"], client_id: clientId, status: "active" },
         error: null,
       });
     }
@@ -171,6 +173,38 @@ describe("/api/platform/lookup", () => {
       request: { intent: null, languageCode: null, contextText: null },
       items: [],
     });
+  });
+
+  test.each([
+    ["audiofilms_web", "en", "ru", "ru"],
+    ["audiofilms_server", "en", "ru", "ru"],
+    ["audiofilms_web", "off", "ru", undefined],
+    ["audiofilms_web", "en", "invalid value", "en"],
+    ["audiofilms_web", "en", undefined, "en"],
+    ["audiofilms_chrome", "en", "ru", "en"],
+  ] as const)("reads only the requested cache for %s (profile %s, requested %s)", async (client, profile, targetLang, expected) => {
+    const { POST } = await import("@/app/api/platform/lookup/route");
+    mockConnectedClientPrincipal(["platform:read"], client, profile);
+    getUser.mockResolvedValueOnce({ data: { user: { id: "user-1" } }, error: null });
+    rpc.mockResolvedValueOnce({ data: [{
+      id: "entry-1", dictionary_id: "dict-1", dictionary_kind: "curated",
+      headword: "huis", language_code: "nl", meaning_id: 1,
+      raw: { meanings: [{ definition: "gebouw" }] },
+    }], error: null });
+    const response = await POST(request({
+      query: "huis", languageCode: "nl", intent: "external-click",
+      includeUserState: false, includeTranslations: true, targetLang,
+    }));
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(payload.items[0].translation.targetLanguageCode).toBe(expected);
+    expect(payload.items[0].translation.status).toBe("not_available");
+    const cache = from.mock.calls.findIndex(([table]) => table === "word_entry_translations");
+    if (expected) {
+      expect(cache).toBeGreaterThanOrEqual(0);
+      expect(from.mock.results[cache].value.eq).toHaveBeenCalledWith("target_lang", expected);
+    } else expect(cache).toBe(-1);
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(["lookup_dictionary_entries_v3"]);
   });
 
   test("returns a read-only lookup payload with dictionary metadata and user state", async () => {

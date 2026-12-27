@@ -2054,7 +2054,7 @@
         "dictionary": "Dictionnaire et progression",
         "dictionaryDetail": "Lire votre dictionnaire et vos données d’apprentissage.",
         "learning": "Mise à jour de la progression",
-        "audioFilmsLearningDetail": "Ajouter des mots à réviser et enregistrer les résultats des révisions.",
+        "audioFilmsLearningDetail": "Ajouter des mots à réviser, les regrouper par vidéo dans des collections personnelles et enregistrer les résultats des révisions.",
         "persistent": "Accès entre les visites",
         "persistentDetail": "La connexion reste active après la fermeture du navigateur."
       }

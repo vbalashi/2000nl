@@ -23,6 +23,7 @@ export type PlatformActionBody = {
   turnId?: unknown;
   clientEventId?: unknown;
   sourceContext?: unknown;
+  videoCollection?: unknown;
   listId?: unknown;
   targetDictionaryId?: unknown;
   dictionaryId?: unknown;
@@ -45,6 +46,14 @@ export type PlatformOperationResult = {
 
 export function asString(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+export function asUuid(value: unknown): string | null {
+  const uuid = asString(value);
+  return uuid &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uuid)
+    ? uuid
+    : null;
 }
 
 export function asRecord(value: unknown): Record<string, unknown> {

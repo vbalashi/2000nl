@@ -41,6 +41,7 @@ export async function resolveLookupTranslationContext(
   auth: AuthenticatedSupabase,
   service: ServiceSupabase,
   entries: DictionaryLookupPayload[],
+  requestedLanguage?: string | null,
 ): Promise<
   | {
       ok: true;
@@ -67,8 +68,8 @@ export async function resolveLookupTranslationContext(
     };
   }
 
-  const targetLanguageCode = settings?.translation_lang ?? "en";
-  if (targetLanguageCode === "off") {
+  const profileLanguage = settings?.translation_lang ?? "en";
+  if (profileLanguage === "off") {
     return {
       ok: true,
       targetLanguageCode: null,
@@ -81,6 +82,10 @@ export async function resolveLookupTranslationContext(
     };
   }
 
+  // Only select the cache to read. Never update settings or enqueue a translation here.
+  const requested = requestedLanguage ? normalizeLangForDb(requestedLanguage) : "";
+  const targetLanguageCode = requested !== "off" && /^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,3}$/.test(requested)
+    ? requested : profileLanguage;
   const provider = normalizeTranslationProvider(process.env.TRANSLATION_PROVIDER);
   const dbLang = normalizeLangForDb(targetLanguageCode);
   const { data: rows, error: translationError } = await service.supabase

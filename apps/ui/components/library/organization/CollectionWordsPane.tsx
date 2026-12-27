@@ -11,6 +11,7 @@ import { useAccountMaterial } from "@/components/practice/material/AccountMateri
 import { DialogSurface } from "@/components/practice/ui/DialogSurface";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { ActionButton } from "@/components/practice/ui/ActionButton";
+import { OverviewScroll } from "@/components/practice/ui/OverviewScroll";
 import { SearchField } from "@/components/practice/ui/SearchField";
 import { SettingsHelp } from "@/components/practice/settings/SettingsHelp";
 import { LibraryWordDetail } from "@/components/training/library-v2/LibraryWordDetail";
@@ -40,6 +41,7 @@ export type CollectionBrowser = CollectionArticleOptions & {
   language: string;
   active: boolean;
   collection: WordListSummary;
+  linkedSource?: string;
   onTrainSelection?: (selection: LibraryTrainingHandoff) => void;
   onViewWords: (collection: WordListSummary, filter?: CollectionWordFilter) => void;
   onMore?: (anchor: HTMLButtonElement, collection: WordListSummary, viewWords: () => void) => void;
@@ -112,6 +114,7 @@ export function CollectionWordsPane({browser, panel}: {browser: CollectionBrowse
   const [limit, setLimit] = useState(WORDS_PER_PAGE);
   const [articleId, setArticleId] = useState<string>();
   const articlePane = useRef<HTMLDivElement>(null);
+  const wordsScroll = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement>();
   const back = useRef<HTMLButtonElement>(null);
   const infoId = useId();
@@ -182,12 +185,17 @@ export function CollectionWordsPane({browser, panel}: {browser: CollectionBrowse
     else if (about) setAbout(false);
     else onClose();
   }}>
-    <div className={s.content} hidden={Boolean(selection && !mobile)}>
+    <div className={s.viewport} hidden={Boolean(selection && !mobile)}>
+      <OverviewScroll scrollRef={wordsScroll} label={details.name} hero={null}>
+      <div className={s.content}>
       <header className={s.header}>
         <button className={s.back} type="button" ref={back} onClick={onClose}>
           <ArrowLeft size={17} className="rtl:-scale-x-100" aria-hidden/>{t.collections}
         </button>
-        <h2 dir="auto">{details.name}</h2>
+        <h2 dir="auto">
+          {browser.linkedSource && <small className={s.linkedSource}>{browser.linkedSource}</small>}
+          {details.name}
+        </h2>
         {onMore && <button className={s.more} type="button" aria-label={t.more} aria-haspopup="menu" onClick={event => onMore(event.currentTarget, collection, viewWords)}>
           <MoreHorizontal size={19} aria-hidden/>
         </button>}
@@ -241,6 +249,8 @@ export function CollectionWordsPane({browser, panel}: {browser: CollectionBrowse
           {t.moreResults} · {numbers.format(limit)} / {numbers.format(rows.length)}
         </button>}
       </>}
+      </div>
+      </OverviewScroll>
     </div>
     {active && selection && <div className={s.article} ref={articlePane} tabIndex={-1} data-collection-article>
       {mobile ? <WordDetailDrawer {...article} selection={selection} open backEnabled={false} onClose={closeWord} translationLang={translationLang}/> :

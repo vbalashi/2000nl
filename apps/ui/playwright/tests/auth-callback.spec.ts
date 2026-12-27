@@ -110,7 +110,7 @@ for (const outcome of ["approve", "cancel"] as const) {
     expect(metadataReads).toBeGreaterThan(guestMetadataReads);
     expect(approvals).toBe(0);
     await expect(page.getByText("Dictionary and progress")).toBeVisible();
-    await expect(page.getByText("Add words to practice and record review results.")).toBeVisible();
+    await expect(page.getByText("Add words to practice, group them in personal collections by video and record review results.")).toBeVisible();
     await expect(page.getByText("Access between visits")).toBeVisible();
     const buttonName = outcome === "approve" ? "Connect AudioFilms Fixture" : "Don’t connect";
     await page.getByRole("button", { name: buttonName, exact: true }).click();

@@ -28,6 +28,7 @@ type LookupRequestBody = {
   contextText?: unknown;
   includeUserState?: unknown;
   includeTranslations?: unknown;
+  targetLang?: unknown;
   intent?: unknown;
 };
 
@@ -80,6 +81,7 @@ export async function POST(request: NextRequest) {
       query,
       includeUserState,
       includeTranslations,
+      targetLang: typeof body?.targetLang === "string" ? body.targetLang : null,
       languageCode,
       contextText,
       intent,

@@ -1,3 +1,4 @@
+import { readAudioFilmsVideoCollections } from "./audioFilmsVideoCollection";
 import type { AuthenticatedSupabase, ServiceSupabase } from "./serverSupabase";
 
 type QueryResult<T> = {
@@ -535,11 +536,16 @@ export async function readPlatformLearningActivity(
   const pageRows = rows.slice(0, limit);
   const nextRow = rows.length > limit ? pageRows[pageRows.length - 1] : null;
   try {
-    const maps = await fetchContextMaps(service, pageRows);
+    const [maps, collections] = await Promise.all([
+      fetchContextMaps(service, pageRows),
+      readAudioFilmsVideoCollections(auth, filters),
+    ]);
+    if ("status" in collections) return collections;
     return {
       payload: {
         items: pageRows.map((event) => mapEvent(event, maps)),
         nextCursor: nextRow ? encodeCursor({ createdAt: nextRow.created_at, id: nextRow.id }) : null,
+        ...collections,
       },
       status: 200,
     };

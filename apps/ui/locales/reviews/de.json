@@ -2221,7 +2221,7 @@
   "features.connect.permissions.dictionary": {"source":"Dictionary and progress","translationHash":"7574f0b0c28b662673393c3bdc04f40a2d4ed62152e2738a1717ea19f0c37507"},
   "features.connect.permissions.dictionaryDetail": {"source":"Read your dictionary and learning data.","translationHash":"7aacb18be7aeb87adaa474c857fe3e881815bb240c6106d6b3ea65dabb11b160"},
   "features.connect.permissions.learning": {"source":"Learning updates","translationHash":"4cd401b9336c4e668d4e38ff6baef3d3835bec9d85e587c9954a50a03f546d0e"},
-  "features.connect.permissions.audioFilmsLearningDetail": {"source":"Add words to practice and record review results.","translationHash":"69dbbe6a7fa9594da368c760a73dae929bdb31c006cf1123bae5de779aa8cb51"},
+  "features.connect.permissions.audioFilmsLearningDetail": {"source":"Add words to practice, group them in personal collections by video and record review results.","translationHash":"a6827494aa73ddc3e4c33408693f61b9bafef8e421f49d918a39444c03cd4a05"},
   "features.connect.permissions.persistent": {"source":"Access between visits","translationHash":"45642ea727c8eb874da3c4e4581338cc51aa2862f2a131c457395807adac1f0c"},
   "features.connect.permissions.persistentDetail": {"source":"The connection stays active after you close the browser.","translationHash":"9059f5f35a866d80805d1629331e81fe7185dfde7122ab73c297e3f9dc0c00c9"},
   "features.authPages.sessionUnavailable": {"source":"Your session is taking longer to check. If another 2000NL tab is open, switch to it briefly, then return here.","translationHash":"2bb9020a7dc86c52455414af89e4af0480ef21d9b42d88304e28ccd1163b3c09"},
