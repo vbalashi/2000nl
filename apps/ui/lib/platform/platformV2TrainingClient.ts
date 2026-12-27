@@ -1,5 +1,6 @@
 import {
   forwardAbortSignal,
+  withPlatformRequestTimeout,
 } from "./platformFetchWithTimeout";
 import { requestPlatformV2Lookup } from "./platformV2LookupTransport";
 import { onPlatformV2CardStateChanged } from "./platformV2CardStateChanges";
@@ -62,6 +63,7 @@ export type PlatformV2TrainingLookupResult =
 
 export type PlatformV2TrainingLookupInput = {
   entryId: string;
+  cacheOwnerId?: string;
   cardTypeId: CardTypeId;
   contentLanguageCode: string;
   translationTargetLanguageCode: string | null;
@@ -120,18 +122,38 @@ export async function fetchPlatformV2TrainingEntry(
   input: PlatformV2TrainingLookupInput,
 ): Promise<PlatformV2TrainingLookupResult> {
   const startedAt = performance.now();
-  const result = await requestPlatformV2Lookup({
-    signal: input.signal,
-    transitionId: input.transitionId,
-    body: {
-      entryId: input.entryId,
-      cardTypeId: input.cardTypeId,
-      contentLanguageCode: input.contentLanguageCode,
-      translationTargetLanguageCode: input.translationTargetLanguageCode,
-      intent: "training-review",
-      supportsTrainingPresentation: true,
-    },
-  });
+  const result = await withPlatformRequestTimeout(async signal => {
+    const read = (expectedUserId?: string) => requestPlatformV2Lookup({
+      signal,
+      expectedUserId,
+      transitionId: input.transitionId,
+      body: {
+        entryId: input.entryId,
+        cardTypeId: input.cardTypeId,
+        contentLanguageCode: input.contentLanguageCode,
+        translationTargetLanguageCode: input.translationTargetLanguageCode,
+        intent: "training-review",
+        supportsTrainingPresentation: true,
+      },
+    });
+    // Only the exact training lookup is read-only. Keep both attempts under
+    // one deadline and renew authentication against the same lesson owner.
+    const first = await read().catch(error => {
+      if (!(error instanceof TypeError)) throw error;
+      return null;
+    });
+    if (first) {
+      if (first.state !== "http-error" || first.response.headers.get("x-app-maintenance") === "active") return first;
+      if (first.status === 500) {
+        // Older servers did not distinguish a gateway failure from a failed RPC.
+        const payload = await first.response.clone().json().catch(() => null);
+        if (payload?.error !== "exact_group_lookup_failed") return first;
+      } else if (![502, 503, 504].includes(first.status)) return first;
+    }
+    await new Promise(resolve => setTimeout(resolve, 75));
+    signal.throwIfAborted();
+    return read(input.cacheOwnerId);
+  }, input.signal);
   if (input.transitionId) {
     recordTrainingTransitionResponse(
       input.transitionId,

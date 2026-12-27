@@ -999,6 +999,43 @@ describe("selectPlatformV2TrainingEntry", () => {
 });
 
 describe("fetchPlatformV2TrainingEntry", () => {
+  const readInput = { cacheOwnerId: "test-user", entryId: singleSenseEntry.entryId,
+    cardTypeId: "word-to-definition" as const, contentLanguageCode: "nl", translationTargetLanguageCode: "en" };
+  test.each([0, 500, 502, 503, 504])("recovers a failed read (%i) with the same target", async status => {
+    const fetchMock = vi.fn();
+    if (!status) fetchMock.mockRejectedValueOnce(new TypeError("disconnected"));
+    else fetchMock.mockResolvedValueOnce(Response.json({
+      error: status === 503 ? "session_authorization_unavailable" : "exact_group_lookup_failed",
+    }, {status}));
+    fetchMock.mockResolvedValueOnce(Response.json({
+      contractVersion: "platform-lookup-v2", query: "hand",
+      request: { contentLanguageCode: "nl", translationTargetLanguageCode: "en", cardTypeId: "word-to-definition", intent: "training-review" },
+      groups: [singleSenseGroup], page: { selectedTierComplete: true, nextGroupCursor: null },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await fetchPlatformV2TrainingEntry(readInput)).state).toBe("ready");
+    expect(fetchMock.mock.calls.map(([url, init]) => [url, init.body])).toEqual(
+      Array(2).fill(["/api/platform/v2/lookup", fetchMock.mock.calls[0][1].body]),
+    );
+  });
+
+  test.each([401, 403, 404, 502])("preserves HTTP %i and bounds retries", async status => {
+    const fetchMock = vi.fn().mockImplementation(async () => Response.json({}, {status}));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await prefetchPlatformV2TrainingEntry(readInput)).toEqual({state:"lookup-http-error", status});
+    expect(fetchMock).toHaveBeenCalledTimes(status === 502 ? 2 : 1);
+    expect(consumePrefetchedPlatformV2TrainingEntry(readInput)).toBeNull();
+  });
+
+  test("a retry shares the original deadline even with a stalled transport", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new TypeError()).mockReturnValueOnce(new Promise(() => {})));
+    const rejection = expect(fetchPlatformV2TrainingEntry(readInput)).rejects.toThrow("platform_request_timeout");
+    await vi.advanceTimersByTimeAsync(12_000);
+    await rejection;
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   test("records ordinary forwarded AbortSignal cancellation", async () => {
     const controller = new AbortController();
     const dispatch = vi.spyOn(window, "dispatchEvent");

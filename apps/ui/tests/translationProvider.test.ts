@@ -653,3 +653,25 @@ describe("GeminiTranslator", () => {
     );
   });
 });
+
+describe("durable dictionary dispatch", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(["openai", "gemini", "deepl"] as const)(
+    "does not retry, follow redirects or switch provider after ambiguous %s acceptance",
+    async (provider) => {
+      const send = vi.fn().mockRejectedValue(new TypeError("response lost"));
+      vi.stubGlobal("fetch", send);
+      const { translator } = createTranslator({
+        provider,
+        fallback: "deepl",
+        apiKeys: { openai: "test", gemini: "test", deepl: "test" },
+      }, { singleAttempt: true });
+      await expect(translator.translateText({
+        texts: ["woord"], targetLanguageCode: "en",
+      })).rejects.toThrow();
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[0][1].redirect).toBe("error");
+    },
+  );
+});

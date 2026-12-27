@@ -554,8 +554,8 @@ export function TrainingSenseCardV2Session({
     setAcceptedActionRecoveryPending(false);
   }, [cacheOwnerId, nextTransitionId, word.id]);
 
-  // A transient read failure must not hand an uncertain write to a new turn.
-  const retryKnownDisplay = knownChoiceOpen && lookup?.state === "lookup-http-error" &&
+  // A failed read says nothing about card eligibility. Keep this turn and retry only its display.
+  const retrySameDisplay = lookup?.state === "lookup-http-error" &&
     (lookup.status === 0 || lookup.status === 408 || lookup.status === 429 || lookup.status >= 500);
   React.useEffect(() => {
     if (wordInContext && contextResult?.state === "source-unavailable") {
@@ -563,9 +563,9 @@ export function TrainingSenseCardV2Session({
       return;
     }
     if (wordInContext && contextResult?.state !== "ready") return;
-    if (currentCard.failed || retryKnownDisplay || sessionState === "loading" || sessionState === "ready") return;
+    if (currentCard.failed || retrySameDisplay || sessionState === "loading" || sessionState === "ready") return;
     onLoadFailure?.(sessionState);
-  }, [contextResult, onLoadFailure, sessionState, wordInContext, currentCard.failed, retryKnownDisplay]);
+  }, [contextResult, onLoadFailure, sessionState, wordInContext, currentCard.failed, retrySameDisplay]);
 
   React.useEffect(() => {
     if (!handlePresentation) return;
@@ -1004,7 +1004,7 @@ export function TrainingSenseCardV2Session({
           onExit={onExit}
           onRetry={currentCard.missingTarget ? undefined : () => {
             if (currentCard.failed) { currentCard.retry(); return; }
-            if (retryKnownDisplay) { refreshDisplay(); return; }
+            if (retrySameDisplay) { refreshDisplay(); return; }
             if (onRetryAlternative) {
               void onRetryAlternative(failureState);
               return;

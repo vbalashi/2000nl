@@ -30,7 +30,8 @@ function providerHasKey(provider: TranslationProviderName, apiKeys: TranslationC
 
 function instantiateProvider(
   provider: TranslationProviderName,
-  config: TranslationConfig
+  config: TranslationConfig,
+  singleAttempt: boolean
 ): TranslationProviderResult | null {
   if (!supportedProviders.includes(provider)) return null;
   if (!providerHasKey(provider, config.apiKeys)) return null;
@@ -60,7 +61,8 @@ function instantiateProvider(
         apiKey: config.apiKeys.openai ?? "",
         apiUrl: config.apiUrls?.openai,
         model: config.models?.openai,
-        fallback,
+        fallback: singleAttempt ? undefined : fallback,
+        maxRetries: singleAttempt ? 0 : undefined,
       }),
     };
   }
@@ -80,7 +82,8 @@ function instantiateProvider(
         apiKey: config.apiKeys.gemini ?? "",
         apiUrl: config.apiUrls?.gemini,
         model: config.models?.gemini,
-        fallback,
+        fallback: singleAttempt ? undefined : fallback,
+        maxRetries: singleAttempt ? 0 : undefined,
       }),
     };
   }
@@ -88,12 +91,12 @@ function instantiateProvider(
   return null;
 }
 
-export function createTranslator(config: TranslationConfig): TranslationProviderResult {
+export function createTranslator(config: TranslationConfig, options: { singleAttempt?: boolean } = {}): TranslationProviderResult {
   const providersToTry = [config.provider, config.fallback].filter(Boolean) as TranslationProviderName[];
   const uniqueProviders = Array.from(new Set(providersToTry));
 
   for (const provider of uniqueProviders) {
-    const instance = instantiateProvider(provider, config);
+    const instance = instantiateProvider(provider, config, options.singleAttempt === true);
     if (instance) return instance;
   }
 

@@ -79,10 +79,9 @@ async function checkedCount(
   column: string,
   apply?: (query: any) => any,
 ) {
-  const base = supabase.from(table).select(column, {
-    count: "exact",
-    head: true,
-  });
+  // A HEAD response can race upstream connection reuse at the gateway.
+  // Limit the GET payload while retaining the full filtered Content-Range count.
+  const base = supabase.from(table).select(column, { count: "exact" }).limit(1);
   const query = apply ? apply(base) : base;
   const { count, error } = await query;
   if (error) throw new Error(error.message ?? String(error));

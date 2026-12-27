@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DictionaryMeaningTranslationRequestV1 } from "./dictionaryMeaningTranslationContract";
 import { dictionaryMeaningTranslationCoverage } from "./dictionaryMeaningTranslationReadiness";
 import type { TranslationOverlay } from "../types";
@@ -31,6 +33,37 @@ type RpcClient = {
     args?: Record<string, unknown>,
   ) => PromiseLike<{ data: any; error: unknown }>;
 };
+class DispatchAlreadyReserved extends Error {}
+
+/** A checkpoint key is unique for the lifetime of a job, including lease changes.
+ * Never upsert or remove the dispatch marker after an ambiguous provider result.
+ * Successful output checkpoints have their own part:* namespace.
+ */
+export async function reserveDictionaryDispatch(
+  client: SupabaseClient,
+  job: DictionaryTranslationJob,
+  partKey: string,
+) {
+  const confirmLease = async () => {
+    const { data, error } = await client.rpc("heartbeat_dictionary_translation_job_v1", {
+      p_job_id: job.id,
+      p_lease_token: job.lease_token,
+    });
+    if (error || data !== true) throw new Error("translation_dispatch_lease_lost");
+  };
+  await confirmLease();
+  const { error } = await client.from("dictionary_translation_job_parts").insert({
+    job_id: job.id,
+    part_key: "dispatch:" + partKey,
+    part_fingerprint: createHash("sha256").update(job.source_fingerprint).digest("hex"),
+    result: { dispatch: "reserved" },
+  });
+  if (error?.code === "23505")
+    throw new DispatchAlreadyReserved("translation_dispatch_already_reserved");
+  if (error) throw new Error("translation_dispatch_unconfirmed");
+  await confirmLease();
+}
+
 type ExecutionResult = {
   request: DictionaryMeaningTranslationRequestV1;
   overlay: TranslationOverlay;
@@ -167,6 +200,7 @@ export async function executeClaimedDictionaryTranslationJob(input: {
           ? "source_changed"
           : failure.code,
       p_retryable: !(
+        error instanceof DispatchAlreadyReserved ||
         error instanceof DictionaryTranslationJobSourceChangedError
       ),
     });

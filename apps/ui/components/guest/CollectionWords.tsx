@@ -34,8 +34,8 @@ function DetailHeading({ word, language, children }: {
 }) {
   const singleWord = !/\s/.test(word.trim());
   const fit = useHeadwordFit(word, singleWord);
-  // Long compounds need the whole line on phones. Keep the close target intact.
-  const stacked = singleWord && word.length > 18;
+  // Give long headings the whole line on phones so phrases can wrap at spaces.
+  const stacked = word.length > 18;
   const layout = stacked
     ? "flex-col-reverse items-end max-sm:-mx-2 sm:flex-row sm:items-start sm:gap-3"
     : "items-start gap-3";

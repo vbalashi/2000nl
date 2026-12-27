@@ -76,7 +76,7 @@ async function handlePOST(request: NextRequest) {
     "route.operation",
     () =>
       performPlatformV2Lookup(
-        { kind: "authenticated", auth, service },
+        { kind: "authenticated", auth, service, signal: parsed.request.intent === "training-review" ? request.signal : undefined },
         parsed.request,
       ),
   );

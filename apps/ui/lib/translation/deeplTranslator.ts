@@ -108,7 +108,7 @@ export class DeepLTranslator implements ITranslator {
 
     try {
       const res = await providerFetch(this.apiUrl, {
-        method: "POST",
+        method: "POST", redirect: "error",
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
           Authorization: `DeepL-Auth-Key ${this.apiKey}`,

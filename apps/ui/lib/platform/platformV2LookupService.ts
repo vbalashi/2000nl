@@ -86,7 +86,26 @@ type PlatformV2LookupContext = (
 type RpcResult = {
   data: unknown;
   error: unknown;
+  status?: number;
 };
+
+async function readTrainingGroup(context: Extract<PlatformV2LookupContext, { kind: "authenticated" }>, entryId: string): Promise<RpcResult> {
+  const deadline = AbortSignal.timeout(4000);
+  const signal = context.signal ? AbortSignal.any([deadline, context.signal]) : deadline;
+  const read = async (): Promise<RpcResult> => {
+    const operation = context.service.supabase.rpc("read_platform_v2_training_group", {
+      p_user_id: context.auth.user.id,
+      p_entry_id: entryId,
+      p_group_entry_bound: LOOKUP_GROUP_ENTRY_SAFETY_BOUND,
+    });
+    return await (typeof operation.abortSignal === "function" ? operation.abortSignal(AbortSignal.any([signal, AbortSignal.timeout(1900)])) : operation);
+  };
+  const first = await read();
+  if (!first.error || ![0, 502, 503, 504].includes(first.status ?? -1) || signal.aborted) return first;
+  await new Promise(resolve => setTimeout(resolve, 75));
+  if (signal.aborted) return first;
+  return read();
+}
 
 export async function performPlatformV2Lookup(
   context: PlatformV2LookupContext,
@@ -722,8 +741,7 @@ async function resolveExactReadableGroup(
       // Both readers are read-only and create no enrollment.
       currentCard ? await context.auth.supabase.rpc("read_current_training_entry_v1", {
         p_user_id: context.auth.user.id, p_session_id: currentCard.sessionId, p_permit_id: currentCard.permitId,
-      }) : await context.service.supabase.rpc(request.intent === "dictionary-lookup"
-        ? "read_platform_v2_library_group" : "read_platform_v2_training_group", {
+      }) : request.intent === "training-review" ? await readTrainingGroup(context, request.entryId!) : await context.service.supabase.rpc("read_platform_v2_library_group", {
         p_user_id: context.auth.user.id,
         p_entry_id: request.entryId,
         p_group_entry_bound: LOOKUP_GROUP_ENTRY_SAFETY_BOUND,
@@ -732,6 +750,12 @@ async function resolveExactReadableGroup(
   if (exactGroupResult.error) {
     if(currentCard && asRecord(exactGroupResult.error).code==="42501")
       return {ok:false,result:{payload:{error:"current_training_permit_invalid"},status:403}};
+    if (request.intent === "training-review" && !currentCard && [0, 502, 503, 504].includes(exactGroupResult.status ?? -1))
+      return { ok: false, result: { payload: { error: "training_read_exhausted" }, status: 500 } };
+    if (exactGroupResult.status === 401)
+      return { ok: false, result: { payload: { error: "unauthorized" }, status: 401 } };
+    if (exactGroupResult.status === 403 || asRecord(exactGroupResult.error).code === "42501")
+      return { ok: false, result: { payload: { error: "entry_not_accessible" }, status: 403 } };
     return {
       ok: false,
       result: {

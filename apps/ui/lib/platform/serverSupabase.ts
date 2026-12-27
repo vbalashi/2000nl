@@ -412,7 +412,12 @@ function platformServiceClient(): SupabaseClient | null {
 
 async function requireFirstPartySession(supabase: SupabaseClient): Promise<NextResponse | null> {
   try {
-    const { data, error } = await supabase.rpc("check_first_party_session_v1");
+    const { data, error, status } = await supabase.rpc("check_first_party_session_v1");
+    // PostgREST resolves network failures (status 0) and gateway errors as
+    // responses. Deny this request without telling the client to sign in again.
+    if (error && (status === 0 || status >= 500)) {
+      return jsonNoStore({ error: "session_authorization_unavailable" }, 503);
+    }
     if (error || data !== true) return jsonNoStore({ error: "session_reauthentication_required" }, 401);
     return null;
   } catch { return jsonNoStore({ error: "session_authorization_unavailable" }, 503); }

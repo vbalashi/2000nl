@@ -2,6 +2,7 @@ import { buildDictionaryMeaningTranslationRequest } from "@/lib/translation/dict
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   executeClaimedDictionaryTranslationJob as run,
+  reserveDictionaryDispatch,
   type DictionaryTranslationJob,
 } from "@/lib/translation/dictionaryTranslationJobWorker";
 const job: DictionaryTranslationJob = {
@@ -147,5 +148,31 @@ describe("translation worker execution lifetime", () => {
         },
       }),
     ).rejects.toThrow("translation_job_failure_unconfirmed");
+  });
+});
+
+describe("dispatch ownership", () => {
+  test.each([0, 1])("lost lease at check %i prevents execution", async (step) => {
+    let count = 0;
+    const insert = vi.fn(async () => ({error: null}));
+    const client = {
+      from: () => ({insert}),
+      rpc: async () => ({data: count++ !== step, error:null}),
+    } as unknown as Parameters<typeof reserveDictionaryDispatch>[0];
+    await expect(reserveDictionaryDispatch(client,job,"part:0")).rejects.toThrow("translation_dispatch_lease_lost");
+    expect(insert).toHaveBeenCalledTimes(step);
+  });
+
+  test("a lost insert acknowledgement cannot authorize a second send", async () => {
+    const insert = vi.fn().mockRejectedValueOnce(new Error("lost"))
+      .mockResolvedValueOnce({error:{code:"23505"}});
+    const client = {
+      from: () => ({insert}),
+      rpc: async () => ({data:true, error:null}),
+    } as unknown as Parameters<typeof reserveDictionaryDispatch>[0];
+    await expect(reserveDictionaryDispatch(client,job,"part:1")).rejects.toThrow("lost");
+    await expect(reserveDictionaryDispatch(client,{...job,lease_token:"next"},"part:1"))
+      .rejects.toThrow("translation_dispatch_already_reserved");
+    expect(insert.mock.calls[0]).toEqual(insert.mock.calls[1]);
   });
 });

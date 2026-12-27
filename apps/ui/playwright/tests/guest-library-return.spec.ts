@@ -71,6 +71,37 @@ test("@pilot guest Library retains its filter, search, scroll and opener after g
   expect(writes).toEqual([]);
 });
 
+test("@pilot guest browser Back restores focus after refresh unless search has resumed", async ({page}) => {
+  const {button, writes} = await visit(page);
+  await button("Library").tap();
+  const search = page.getByRole("textbox").filter({visible:true}).first();
+  const opener = button("Progress");
+  await search.fill("uitleg");
+  for (const resumeSearch of [false, true]) {
+    await opener.tap();
+    await expect(button("Back · Library")).toBeVisible();
+    let release!: () => void;
+    const refresh = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/api/guest/market?catalog=1", async route => {
+      await refresh;
+      await route.fallback();
+    }, {times:1});
+    await page.goBack();
+    const updated = page.waitForResponse("**/api/guest/market/library");
+    try {
+      await expect(opener).toBeDisabled();
+      if (resumeSearch) await search.fill("uitleg 53");
+    } finally {
+      release();
+    }
+    await updated;
+    await expect(opener).toBeEnabled();
+    await expect(resumeSearch ? search : opener).toBeFocused();
+    await expect(search).toHaveValue(resumeSearch ? "uitleg 53" : "uitleg");
+  }
+  expect(writes).toEqual([]);
+});
+
 test("@pilot standalone swipe returns to the previous guest collection", async ({page, browserName}) => {
   test.skip(browserName !== "chromium", "CDP delivers browser touch events in the standalone shell.");
   const {button, writes} = await visit(page);

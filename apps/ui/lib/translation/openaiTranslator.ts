@@ -339,7 +339,7 @@ export class OpenAITranslator implements ITranslator {
       } else if (this.model.startsWith("gpt-5")) body.reasoning_effort = "none";
 
       const response = await providerFetch(this.apiUrl, {
-        method: "POST",
+        method: "POST", redirect: "error",
         headers: {
           "Content-Type": "application/json",
           ...(isAzure

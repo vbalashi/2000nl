@@ -167,7 +167,7 @@ export class GeminiTranslator implements ITranslator {
 
         const prompt = buildPrompt(texts, targetLang);
         const res = await providerFetch(url.toString(), {
-          method: "POST",
+          method: "POST", redirect: "error",
           headers: {
             "Content-Type": "application/json",
           },

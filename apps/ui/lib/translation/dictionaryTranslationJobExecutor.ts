@@ -4,6 +4,7 @@ import type { DictionaryLookupPayload } from "../platform/lookupService";
 import { dictionaryMeaningTranslationIdentity } from "./dictionaryMeaningTranslationIdentity";
 import {
   DictionaryTranslationJobSourceChangedError,
+  reserveDictionaryDispatch,
   type DictionaryTranslationJob,
 } from "./dictionaryTranslationJobWorker";
 import {
@@ -30,6 +31,7 @@ export async function executeDictionaryTranslationJob(
 ) {
   const { provider, translator } = createTranslator(
     loadTranslationConfigFromEnv({ purpose: "dictionary" }),
+    { singleAttempt: true },
   );
   if (provider !== job.provider)
     throw new DictionaryTranslationJobSourceChangedError();
@@ -59,6 +61,7 @@ export async function executeDictionaryTranslationJob(
   };
   const identity = await readIdentity();
   if (!fullSourceDictionaryTranslationEnabled()) {
+    await reserveDictionaryDispatch(client, job, "legacy");
     const legacy = await resolveDictionaryMeaningTranslation(
       translator,
       identity.request,
@@ -105,6 +108,7 @@ export async function executeDictionaryTranslationJob(
   let meta: Awaited<ReturnType<typeof translateDictionaryMeaning>>["meta"] = {};
   if (missing !== -1) {
     const part = parts[missing];
+    await reserveDictionaryDispatch(client, job, part.key);
     const translated = await translateDictionaryMeaning(
       translator,
       part.request,
