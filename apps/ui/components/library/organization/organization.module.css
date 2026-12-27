@@ -104,6 +104,8 @@
 .collection[data-selected=true] .collectionName{color:var(--practice-accent)}
 .withDetails .sidebar {border-inline-end:1px solid var(--practice-border)}
 .withDetails .collection {padding:10px 6px}
+/* The scroll viewport is absolutely positioned. Its mobile flex column needs the remaining height. */
+@media(max-width:700px){.organizer>.catalog{flex:1}}
 .organizer .results {overflow:visible;flex:none}
 .withDetails .results {gap:4px}
 .detailsPane::-webkit-scrollbar{display:none}
