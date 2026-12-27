@@ -174,6 +174,11 @@ export async function clarifySelection(
 }
 
 export function selectionCompletion(signal: AbortSignal): Complete {
+  const complete = assistantJsonCompletion(signal);
+  return (messages, step) => complete(messages, step >= 3 ? "off" : step ? "optional" : "required");
+}
+
+export function assistantJsonCompletion(signal: AbortSignal) {
   const config = loadTranslationConfigFromEnv();
   const apiKey = config.apiKeys.openai;
   if (!apiKey) throw Error("provider_missing");
@@ -182,7 +187,7 @@ export function selectionCompletion(signal: AbortSignal): Complete {
     "/v1/chat/completions",
   );
   const model = config.models?.openai ?? "gpt-5.2";
-  return async (messages, step) => {
+  return async (messages: Message[], search: "required" | "optional" | "off"): Promise<Message> => {
     const response = await fetch(url, {
       method: "POST",
       cache: "no-store",
@@ -200,11 +205,11 @@ export function selectionCompletion(signal: AbortSignal): Complete {
         max_completion_tokens: 1200,
         response_format: { type: "json_object" },
         ...(/^gpt-6/i.test(model) ? { reasoning_effort: "none" } : {}),
-        ...(step < 3
+        ...(search !== "off"
           ? {
               tools: [librarySearchTool(true)],
               parallel_tool_calls: false,
-              tool_choice: step ? "auto" : "required",
+              tool_choice: search === "optional" ? "auto" : "required",
             }
           : {}),
       }),

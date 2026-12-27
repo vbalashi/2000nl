@@ -8,6 +8,7 @@ import React, { useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { noteCollectionLogin } from "@/lib/diagnostics/collectionMilestones";
+import { linkedCollectionId, rememberCollectionLogin } from "@/lib/collections/linkedCollection";
 import { collectionCallback } from "@/lib/collections/publicDestination";
 import { saveConnectLoginResume } from "@/lib/connect/connectLoginResume";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -70,6 +71,15 @@ export function AuthScreen({ footer, connectRequest, collectionSlug, premium, on
     }
   }, []);
 
+  const rememberLogin = () => {
+    saveConnectLoginResume(connectRequest);
+    rememberCollectionLogin(!connectRequest && !collectionSlug ? linkedCollectionId(new URL(window.location.href)) : undefined);
+  };
+  const clearLogin = () => {
+    saveConnectLoginResume();
+    rememberCollectionLogin();
+  };
+
   const handleSendOtp = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setMessage(null);
@@ -77,7 +87,7 @@ export function AuthScreen({ footer, connectRequest, collectionSlug, premium, on
 
     // OTP-only authentication (passwordless)
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
-    saveConnectLoginResume(connectRequest);
+    rememberLogin();
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: {
@@ -86,7 +96,7 @@ export function AuthScreen({ footer, connectRequest, collectionSlug, premium, on
     });
 
     if (error) {
-      saveConnectLoginResume();
+      clearLogin();
       setMessageType("error");
       setMessage("sendError");
     } else {
@@ -118,7 +128,7 @@ export function AuthScreen({ footer, connectRequest, collectionSlug, premium, on
       setMessageType("error");
       setMessage("verifyError");
     } else {
-      saveConnectLoginResume();
+      clearLogin();
       setMessageType("success");
       if (collectionSlug) noteCollectionLogin(data?.user);
       setMessage("loginSuccess");
@@ -139,7 +149,7 @@ export function AuthScreen({ footer, connectRequest, collectionSlug, premium, on
     setLoading(true);
 
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
-    saveConnectLoginResume(connectRequest);
+    rememberLogin();
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: {
@@ -148,7 +158,7 @@ export function AuthScreen({ footer, connectRequest, collectionSlug, premium, on
     });
 
     if (error) {
-      saveConnectLoginResume();
+      clearLogin();
       setMessageType("error");
       setMessage("sendError");
     } else {
@@ -169,7 +179,7 @@ export function AuthScreen({ footer, connectRequest, collectionSlug, premium, on
     }
 
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
-    saveConnectLoginResume();
+    clearLogin();
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
@@ -190,7 +200,7 @@ export function AuthScreen({ footer, connectRequest, collectionSlug, premium, on
     }
 
     if (data?.url) {
-      saveConnectLoginResume(connectRequest);
+      rememberLogin();
       window.location.assign(data.url);
       return;
     }

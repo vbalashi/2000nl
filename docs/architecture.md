@@ -285,7 +285,33 @@ upgrade procedure. A managed release needs separately reviewed operational
 forward migrations and release authorization; publishing this code does not
 change a managed database or application traffic.
 
+### AudioFilms video collections
+
+The AudioFilms web client can request a private collection when it submits
+a YouTube `start-learning` action. The verified source context supplies the
+video and learning language. The optional `videoCollection` object carries
+display metadata only. The DB470 operation records the action, its source,
+the selected meaning and the collection association atomically under the
+learner's session. A learner, video and language identify one collection.
+Its initial name and label path use the video title and channel when available.
+Existing actions without this request retain their behavior.
+
+The action receipt supplies the collection ID. The source-filtered
+`learning/activity` endpoint also returns owned collections for that video
+to a scoped AudioFilms client. Library consumes
+`?destination=library&collectionId=…` after authentication and resolves
+the requested personal collection under the current account. Training
+starts only on explicit selection. Older learning events are not backfilled.
+
 ### Caption selection in connected clients
+
+A single `youtube-phrase-practice` text with `alignment: "caption-v1"` can
+return groups of zero-based whitespace token indices. Expressions may include
+`wordGlosses`, one slot per group index. Missing or ambiguous component
+translations remain null. The provider sends source indices for individual
+components so that omissions cannot shift meanings to adjacent words. The
+response schema is part of the account cache identity. Only the opted-in
+caption request uses it. No selection, translation or cache read starts study.
 
 AudioFilms invokes `POST /api/platform/v1/clarify-selection` on an explicit
 learner request. The `audiofilms_server` (HTTPS) and `audiofilms_web` (local) grants need platform read and

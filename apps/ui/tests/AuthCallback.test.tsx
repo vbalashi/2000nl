@@ -121,3 +121,17 @@ test.each([
   render(<AuthCallbackPage />);
   await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith(path));
 });
+
+test.each([
+  ["?code=success", "/?destination=library&collectionId=7d47ec82-b680-4777-a0c2-3953139bdd50"],
+  ["?error=denied", "/?error=auth_failed"],
+  ["?code=success&collection=groceries", "/collections/groceries"],
+  ["", "/"],
+])("only a successful sign-in with no public collection resumes the private link (%s)", async (query, expected) => {
+  const {rememberCollectionLogin, takeCollectionLogin} = await import("@/lib/collections/linkedCollection");
+  rememberCollectionLogin("7d47ec82-b680-4777-a0c2-3953139bdd50");
+  history.replaceState({}, "", "/auth/callback" + query);
+  render(<AuthCallbackPage/>);
+  await waitFor(() => expect(navigation.replace).toHaveBeenCalledExactlyOnceWith(expected));
+  expect(takeCollectionLogin()).toBeUndefined();
+});

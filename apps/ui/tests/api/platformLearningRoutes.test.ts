@@ -241,17 +241,18 @@ describe("platform learning read routes", () => {
     queryResponder = () => ({ data: [], error: null });
   });
 
-  test("activity requires platform:read for connected clients", async () => {
+  function mockConnectedClient(clientId: string, scopes = ["platform:read"]) {
+    const respond = queryResponder;
     process.env.PLATFORM_PRINCIPAL_TEST_LOOKUP = "1";
-    queryResponder = (table) => {
+    queryResponder = (table, calls) => {
       if (table === "connected_client_sessions") {
         return {
           data: {
             ...connectedSessionFixture(),
             id: "session-1",
-            client_id: "client-1",
+            client_id: clientId,
             user_id: "user-1",
-            scopes: ["platform:write"],
+            scopes,
             revoked_at: null,
             access_token_expires_at: "2099-01-01T00:00:00.000Z",
           },
@@ -259,13 +260,17 @@ describe("platform learning read routes", () => {
         };
       }
       if (table === "connected_clients") {
-        return { data: { allowed_scopes: ["platform:read", "platform:write"], client_id: "client-1", status: "active" }, error: null };
+        return { data: { allowed_scopes: ["platform:read", "platform:write"], client_id: clientId, status: "active" }, error: null };
       }
       if (table === "connected_client_grants") {
-        return { data: { authority_revision:"fixture-grant", scopes: ["platform:write"], revoked_at: null }, error: null };
+        return { data: { authority_revision:"fixture-grant", scopes, revoked_at: null }, error: null };
       }
-      return { data: [], error: null };
+      return respond(table, calls);
     };
+  }
+
+  test("activity requires platform:read for connected clients", async () => {
+    mockConnectedClient("client-1", ["platform:write"]);
     mockAuthenticatedUser();
 
     const { GET } = await import("@/app/api/platform/learning/activity/route");
@@ -277,6 +282,101 @@ describe("platform learning read routes", () => {
       requiredScope: "platform:read",
     });
     expect(queryCalls.user_card_action_events).toBeUndefined();
+  });
+
+  describe("AudioFilms video collections on activity pages", () => {
+    const videoId = "4EE7m94mJpk";
+    const filter = new URLSearchParams({
+      sourceKind: "youtube_video", sourceProvider: "youtube", sourceExternalId: videoId,
+      action: "start-learning", limit: "1",
+    });
+    const collection = {
+      id: "39a2e8b3-8675-4db8-ae84-45e1d6401099", title: "Mijn woorden", videoId, languageCode: "nl",
+    };
+
+    async function read(clientId = "audiofilms_web", query = filter, scopes = ["platform:read"]) {
+      if (clientId) mockConnectedClient(clientId, scopes);
+      mockAuthenticatedUser();
+      const { GET } = await import("@/app/api/platform/v1/learning/activity/route");
+      return GET(getRequest("/api/platform/v1/learning/activity?" + query, clientId ? fixtureConnectToken : "token-1"));
+    }
+
+    test.each(["audiofilms_web", "audiofilms_server"])("adds scoped collections for %s without changing pagination", async (clientId) => {
+      queryResponder = (table) => {
+        if (table === "learning_sources") return { data: [{ ...sourceRow(), external_id: videoId }] };
+        if (table === "user_card_action_events") return { data: [
+          eventRow({ action: "start-learning" }), eventRow({ action: "start-learning", id: "event-2" }),
+        ] };
+        return { data: [] };
+      };
+      const en = { ...collection, id: "ddcf70ef-4a2d-4233-85b8-cf7e91fbcb08", languageCode: "en", title: "English" };
+      rpc.mockResolvedValueOnce({ data: [en, { ...collection, owner_id: "hidden", metadata: "hidden" }], error: null });
+      const response = await read(clientId);
+      expect(response.status).toBe(200);
+      const payload = await response.json();
+      expect(payload.items).toHaveLength(1);
+      expect(payload.nextCursor).toEqual(expect.any(String));
+      expect(payload.videoCollections).toEqual([en, collection]);
+      expect(rpc).toHaveBeenCalledExactlyOnceWith("get_audiofilms_video_collections_v1", {
+        p_user_id: "user-1", p_connected_client_id: clientId, p_video_id: videoId,
+      });
+    });
+
+    test("includes the same collection on an empty page with a cursor", async () => {
+      const cursor = Buffer.from(JSON.stringify({ createdAt: eventRow().created_at, id: "event-1" })).toString("base64url");
+      const query = new URLSearchParams(filter);
+      query.set("cursor", cursor);
+      rpc.mockResolvedValueOnce({ data: [collection], error: null });
+      const response = await read("audiofilms_web", query);
+      await expect(response.json()).resolves.toEqual({ items: [], nextCursor: null, videoCollections: [collection] });
+    });
+
+    test("returns an empty list when no personal collection remains", async () => {
+      const query = new URLSearchParams(filter);
+      query.delete("sourceProvider");
+      rpc.mockResolvedValueOnce({ data: [], error: null });
+      const response = await read("audiofilms_web", query);
+      await expect(response.json()).resolves.toEqual({ items: [], nextCursor: null, videoCollections: [] });
+    });
+
+    test.each(["", "audiofilms_chrome", "pontix"])("does not grant access via a client filter for '%s'", async (clientId) => {
+      const query = new URLSearchParams(filter);
+      query.set("connectedClientId", "audiofilms_web");
+      const response = await read(clientId, query);
+      await expect(response.json()).resolves.toEqual({ items: [], nextCursor: null });
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ["sourceKind", "web_page"], ["sourceProvider", "web"], ["sourceExternalId", ""],
+      ["sourceExternalId", "bad-id"], ["action", "record-view"], ["action", ""],
+    ])("does not fetch collections for %s=%s", async (key, value) => {
+      const query = new URLSearchParams(filter);
+      if (value) query.set(key, value);
+      else query.delete(key);
+      const response = await read("audiofilms_web", query);
+      await expect(response.json()).resolves.toEqual({ items: [], nextCursor: null });
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    test("rejects write-only AudioFilms grants before reading collection titles", async () => {
+      const response = await read("audiofilms_server", filter, ["platform:write"]);
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toMatchObject({ error: "insufficient_scope" });
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      [{ data: null, error: { message: "unauthorized" } }, 403, "unauthorized"],
+      [{ data: null, error: { message: "private diagnostic" } }, 503, "video_collection_unavailable"],
+      [{ data: [collection, { ...collection, videoId: "dQw4w9WgXcQ" }] }, 503, "video_collection_unavailable"],
+      [{ data: [{ ...collection, id: "invalid" }] }, 503, "video_collection_unavailable"],
+    ] as const)("fails closed on a denied or malformed collection read, case %#", async (result, status, error) => {
+      rpc.mockResolvedValueOnce(result);
+      const response = await read();
+      expect(response.status).toBe(status);
+      await expect(response.json()).resolves.toEqual({ error });
+    });
   });
 
   test("activity filters by canonical YouTube source and redacts raw context", async () => {

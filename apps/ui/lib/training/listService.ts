@@ -309,7 +309,7 @@ export async function fetchListSummaryById(params: {
   const { data, error } = await (params.signal ? query.abortSignal(params.signal) : query);
 
   if (error || !data) {
-    if (error) {
+    if (error && !params.signal?.aborted) {
       console.error("Error fetching list summary", error);
     }
     return null;

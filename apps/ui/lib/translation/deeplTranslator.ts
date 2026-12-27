@@ -80,6 +80,7 @@ export class DeepLTranslator implements ITranslator {
     const translations = await this.translate(
       request.texts,
       request.targetLanguageCode,
+      request.purpose === "pontix-phrase" ? request.contextText : undefined,
     );
     return {
       translations,
@@ -92,14 +93,15 @@ export class DeepLTranslator implements ITranslator {
   }
 
   async translate(text: string, targetLang: string): Promise<string>;
-  async translate(texts: string[], targetLang: string): Promise<string[]>;
-  async translate(textOrTexts: string | string[], targetLang: string) {
+  async translate(texts: string[], targetLang: string, context?: string | null): Promise<string[]>;
+  async translate(textOrTexts: string | string[], targetLang: string, context?: string | null) {
     const texts = Array.isArray(textOrTexts) ? textOrTexts : [textOrTexts];
     if (!this.apiKey) {
       throw new Error("DEEPL_API_KEY is not configured");
     }
 
     const params = new URLSearchParams();
+    if (context) params.set("context", context);
     params.set("target_lang", normalizeLang(targetLang));
     params.set("tag_handling", "xml");
     params.set("preserve_formatting", "1");

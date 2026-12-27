@@ -249,6 +249,24 @@ describe("OpenAITranslator", () => {
     expect(init.headers.Authorization).toBe("Bearer key");
   });
 
+  it("requests caption links together with the translation in one structured call", async () => {
+    const alignment = [{ indices: [1, 3], kind: "separable", lemma: "opbellen", gloss: "звоню" }];
+    fetchMock.mockResolvedValueOnce({
+      ok: true, status: 200,
+      json: async () => ({ choices: [{ message: {
+        content: JSON.stringify({ translations: ["Я ему звоню."], alignment }),
+      } }] }),
+    });
+    const translator = new OpenAITranslator({ apiKey: "key" });
+    const result = await translator.translateText({ texts: ["Ik bel hem op."], targetLanguageCode: "ru",
+      sourceLanguageCode: "nl", purpose: "youtube-phrase-practice", alignment: "caption-v1" });
+    expect(result.alignment).toEqual(alignment);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
+    expect(body.response_format).toMatchObject({ type: "json_schema", json_schema: { strict: true } });
+    expect(body.response_format.json_schema.schema.required).toContain("alignment");
+  });
+
   it("uses the Luna text request settings for draft and phrase translation", async () => {
     fetchMock.mockResolvedValueOnce({
       ok: true, status: 200,

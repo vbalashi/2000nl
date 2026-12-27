@@ -26,6 +26,7 @@ import { PersonalCollections, type CollectionCatalogScopeRequest } from "@/compo
 import { organizationCopy } from "@/components/library/organization/copy";
 import { BackLayerScope, retainedDetailCount, useBackLayer } from "./useBackLayer";
 import navigation from "./LibraryDestination.module.css";
+import { LinkedCollectionEntry } from "./LinkedCollectionEntry";
 import organization from "@/components/library/organization/organization.module.css";
 import { getUiMessages } from "@/lib/uiMessages";
 import theme from "@/components/practice/ui/practiceTheme.module.css";
@@ -94,7 +95,10 @@ type Props = {
 };
 
 export function LibraryDestination(props: Props) {
-  return <LibraryDestinationSession key={props.userId} {...props} />;
+  return <LinkedCollectionEntry key={props.userId} userId={props.userId}
+    open={props.open && !props.invitationCode} locale={props.interfaceLanguage}>
+    {initial => <LibraryDestinationSession {...props} linkedCollection={initial} />}
+  </LinkedCollectionEntry>;
 }
 
 function LibraryDestinationSession({
@@ -114,12 +118,16 @@ function LibraryDestinationSession({
   meaningIntent,
   premiumOfferOpen,
   onExplorePremium,
-  onboardingSearch,
-}: Props) {
-  const [searchState, setSearchState] = useState<DictionarySearchTabState>(() =>
-    createDictionarySearchTabState(),
-  );
+  onboardingSearch, linkedCollection,
+}: Props & {linkedCollection?:WordListSummary}) {
   const organizationEnabled = process.env.NEXT_PUBLIC_COLLECTION_ORGANIZATION_ENABLED === "true";
+  const linkedLanguage = linkedCollection?.primary_language_code || linkedCollection?.language_code || language;
+  const [searchState, setSearchState] = useState<DictionarySearchTabState>(() => {
+    const initial = createDictionarySearchTabState();
+    if (!linkedCollection || organizationEnabled) return initial;
+    return {...initial, languageCode:linkedLanguage, applyListFilter:true,
+      collectionId:linkedCollection.id, collectionOwnership:"owned", collectionProgress:"all"};
+  });
   const sharingEnabled=process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED==='true';
   const [pendingCode,setPendingCode]=useState(sharingEnabled?invitationCode??null:null);
   const [catalogLabel,setCatalogLabel]=useState<CollectionCatalogScopeRequest>();
@@ -127,7 +135,7 @@ function LibraryDestinationSession({
   const editorialEnabled = hasEditorialCollections(lists, language);
   // Only deliberate moves inside Library have a local parent. Entry from
   // training, a shared link or an assistant action starts a new trail.
-  const [tabs, setTabs] = useState<{tab:LibraryTab; details:number}[]>([{tab:pendingCode ? "shared" : "words", details:0}]);
+  const [tabs, setTabs] = useState<{tab:LibraryTab; details:number}[]>([{tab:pendingCode ? "shared" : linkedCollection && organizationEnabled ? "collections" : "words", details:0}]);
   const requestedTab = tabs[tabs.length - 1].tab;
   const setDestination = React.useCallback((tab: LibraryTab) => setTabs([{tab, details:0}]), []);
   const visitTab = React.useCallback((tab: LibraryTab) => {
@@ -243,7 +251,13 @@ function LibraryDestinationSession({
   }, [open]);
   const viewedList = activeList ?? lists[0] ?? null;
   const ownChoice=pickedOwn?.userId===userId&&pickedOwn.row.id===searchState.collectionId?pickedOwn:null;
-  const sourceLists=ownChoice?.pending&&ownChoice.fresh&&!lists.some(row=>row.id===ownChoice.row.id)?[...lists,ownChoice.row]:lists;
+  // A list in another language is absent from the current training catalogue.
+  // Limit the resolved link to its own Words filter, never the editing menus.
+  const wordSources = linkedCollection && linkedLanguage !== language &&
+    searchState.collectionId === linkedCollection.id && searchState.collectionOwnership === "owned" &&
+    !lists.some(row => row.id === linkedCollection.id) ? [...lists, linkedCollection] : lists;
+  const sourceLists = ownChoice?.pending && ownChoice.fresh && !wordSources.some(row => row.id === ownChoice.row.id)
+    ? [...wordSources, ownChoice.row] : wordSources;
   const editorialStarter = lists.find(list =>
     list.type === "curated" && list.language_code === language && list.is_starter,
   );
@@ -321,14 +335,14 @@ function LibraryDestinationSession({
         : receivedRead.status === "error" ? "error" : "loading",
       onRetry: () => void receivedRead.refresh(),
     };
-  } else if (ownChoice && !lists.some(row => row.id === ownChoice.row.id)) {
+  } else if (ownChoice && !wordSources.some(row => row.id === ownChoice.row.id)) {
     sourceRead = {
       collectionId: ownChoice.row.id, type: "user",
       status: ownChoice.pending ? "loading" : ownChoice.error ? "error" : "unavailable",
       onRetry: () => refreshOwnChoice(ownChoice),
     };
   } else if (searchState.applyListFilter && searchState.collectionId
-    && !lists.some(row => row.id === searchState.collectionId)) {
+    && !wordSources.some(row => row.id === searchState.collectionId)) {
     sourceRead = {
       collectionId: searchState.collectionId,
       type: searchState.collectionOwnership === "owned" ? "user" : "curated",
@@ -370,7 +384,7 @@ function LibraryDestinationSession({
         <BackLayerScope enabled={open && destination === "collections"}>
         {organizationEnabled && <div data-collections-active={destination === "collections" || undefined} className={destination === "collections" ? "min-h-0 flex-1 overflow-hidden" : "hidden"}>
           <LibraryActiveTrainingEntry.Provider value={activeTrainingEntryId ?? null}>
-          <PersonalCollections key={language} scopeRequest={catalogLabel} active={open && destination === "collections"}
+          <PersonalCollections key={language} initialCollection={linkedCollection} scopeRequest={catalogLabel} active={open && destination === "collections"}
             userId={userId} language={language} locale={interfaceLanguage} collections={userLists} editorialStarter={editorialStarter}
             onReload={onReloadLists} translationLang={translationLang} onTrainSelection={onTrainSelection} trainingNotice={trainingNotice}
             articleActions={{userLists, onListsUpdated:onReloadLists, onOpenListMembership, onTrainWord}}
@@ -380,7 +394,7 @@ function LibraryDestinationSession({
                 refreshOwnChoice({userId,row:collection,pending:true,error:false,fresh:true});
               } else setPickedOwn(null);
               setSearchState({
-                ...createDictionarySearchTabState(), languageCode:language, applyListFilter:true,
+                ...createDictionarySearchTabState(), languageCode:linkedCollection?.id === collection.id ? linkedLanguage : language, applyListFilter:true,
                 collectionId:collection.id, collectionOwnership:collection.type === "user" ? "owned" : null,
                 collectionProgress:filter?.progress, collectionContains:filter?.contains,
               });

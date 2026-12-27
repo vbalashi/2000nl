@@ -7,7 +7,7 @@ export function providerWorkFixture() {
     const key = `${args.p_kind}:${args.p_identity}`, row = rows.get(key);
     let data: unknown;
     if (name === "read_provider_work_v1") data = row?.status === "ready" ? row.result : null;
-    else if (name === "begin_provider_work_v1") {
+    else if (name === "begin_provider_work_v1" || name === "begin_reader_work_v1") {
       if (row?.status === "ready") data = { status: "ready", result: row.result };
       else if (row?.status === "pending") data = { status: "pending", retryAfterMs: 1000 };
       else { const token = `lease-${++sequence}`; rows.set(key, { token, status: "pending" }); data = { status: "claimed", leaseToken: token }; }

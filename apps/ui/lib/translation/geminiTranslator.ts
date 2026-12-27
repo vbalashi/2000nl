@@ -257,7 +257,9 @@ export class GeminiTranslator implements ITranslator {
           model: this.model,
           failure: normalizeTranslationProviderError(lastError).failure,
         });
-        const fallbackResult = await this.fallback.translate(texts, targetLang);
+        const fallbackResult = request.purpose === "pontix-phrase" && request.contextText
+          ? (await this.fallback.translateText({ texts, targetLanguageCode: targetLang, purpose: request.purpose, contextText: request.contextText })).translations
+          : await this.fallback.translate(texts, targetLang);
         const translations = Array.isArray(fallbackResult)
           ? fallbackResult
           : [fallbackResult];

@@ -85,10 +85,11 @@ export type ProviderWorkResult<T> = { status: "ready"; result: T; cached: boolea
  */
 export async function runProviderWork<T extends Record<string, unknown>>(input: {
   kind: ProviderWorkKind; identity: string; accountId: string; inputCharacters: number;
+  retention?: "reader-30d";
   execute: () => Promise<T>; failureCode?: (error: unknown) => string;
 }): Promise<ProviderWorkResult<T>> {
   const args = { p_kind: input.kind, p_identity: input.identity };
-  const claim = await rpc("begin_provider_work_v1", {
+  const claim = await rpc(input.retention === "reader-30d" ? "begin_reader_work_v1" : "begin_provider_work_v1", {
     ...args, p_account_id: input.accountId, p_input_characters: input.inputCharacters, p_limits: admissionLimits(input.kind),
   });
   if (claim?.status === "ready") return { status: "ready", result: claim.result as T, cached: true };

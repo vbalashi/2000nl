@@ -7,6 +7,7 @@ import { AuthSessionRecovery } from "@/components/auth/AuthSessionRecovery";
 import { browserSessionWaitMs, readBrowserSession } from "@/lib/auth/browserSession";
 import { supabase } from "@/lib/supabaseClient";
 import { noteCollectionLogin } from "@/lib/diagnostics/collectionMilestones";
+import { takeCollectionLogin } from "@/lib/collections/linkedCollection";
 import { publicDestination } from "@/lib/collections/publicDestination";
 import { takeConnectLoginResume } from "@/lib/connect/connectLoginResume";
 
@@ -45,7 +46,9 @@ function AuthCallbackPageContent() {
         // Keep provider details and credentials out of URLs and console logs.
       }
       if (active) {
-        const resume = takeConnectLoginResume();
+        const connect = takeConnectLoginResume();
+        const personal = takeCollectionLogin();
+        const resume = connect ?? personal;
         const collection = publicDestination(params.get("collection"));
         router.replace(collection ?? (destination === "/" && params.get("code") && resume ? resume : destination));
       }

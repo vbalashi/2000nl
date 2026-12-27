@@ -41,6 +41,7 @@ export async function performPlatformLookup(
     query: string;
     includeUserState: boolean;
     includeTranslations?: boolean;
+    targetLang?: string | null;
     languageCode?: string | null;
     contextText?: string | null;
     intent?: string | null;
@@ -131,6 +132,8 @@ export async function performPlatformLookup(
   }
 
   const translationService = params.service;
+  const playerTarget = intent === "external-click" && auth.principal?.authKind === "connected_client"
+    && isAudioFilmsWebClient(auth.principal.connectedClientId) ? params.targetLang : null;
   const userStatePromise = includeUserState
     ? measurePlatformTiming(timings, "lookup.user-state", () =>
         readLookupUserState(auth, entries),
@@ -142,6 +145,7 @@ export async function performPlatformLookup(
           auth,
           translationService,
           entries,
+          playerTarget,
         ),
       )
     : Promise.resolve(null);

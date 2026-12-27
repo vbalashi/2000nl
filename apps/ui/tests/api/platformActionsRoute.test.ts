@@ -56,17 +56,18 @@ function mockAccessibleEntry() {
 
 function mockConnectedClientPrincipal(
   scopes: string[],
-  options: { sessionRevoked?: boolean; clientStatus?: string; grantRevoked?: boolean } = {},
+  options: { clientId?: string; sessionRevoked?: boolean; clientStatus?: string; grantRevoked?: boolean } = {},
 ) {
   process.env.SUPABASE_SERVICE_ROLE_KEY = "service-key";
   connectedFixture = true;
+  const clientId = options.clientId ?? "audiofilms_chrome";
   from.mockImplementation((table: string) => {
     if (table === "connected_client_sessions") {
       return chain({
         data: {
           ...connectedSessionFixture(),
           id: "session-1",
-          client_id: "audiofilms_chrome",
+          client_id: clientId,
           user_id: "user-1",
           scopes,
           revoked_at: options.sessionRevoked ? new Date().toISOString() : null,
@@ -77,7 +78,7 @@ function mockConnectedClientPrincipal(
     }
     if (table === "connected_clients") {
       return chain({
-        data: { allowed_scopes: ["platform:read", "platform:write", "offline_access"], client_id: "audiofilms_chrome", status: options.clientStatus ?? "active" },
+        data: { allowed_scopes: ["platform:read", "platform:write", "offline_access"], client_id: clientId, status: options.clientStatus ?? "active" },
         error: null,
       });
     }
@@ -402,6 +403,190 @@ describe("/api/platform/actions", () => {
         },
       }),
     );
+  });
+
+  describe("AudioFilms video collections", () => {
+    const source = { kind: "youtube_video", provider: "youtube", externalId: "4EE7m94mJpk", languageCode: "NL" };
+    const sourceContext = {
+      contractVersion: "source-context-v2",
+      source,
+      location: { kind: "caption_phrase", startMs: 0, endMs: 2400 },
+      selection: { clickedForm: "huizen", contextText: "De huizen" },
+    };
+    const body = {
+      action: "start-learning",
+      cardTypeId: "word-to-definition",
+      entryId: "entry-1",
+      clientEventId: "8b9df84e-7956-4712-a39a-3ea8363be1cf",
+      sourceContext,
+      videoCollection: {
+        title: "  Wonen in Nederland  ",
+        channel: "NOS op 3",
+        channelId: "UC1234567890123456789012",
+      },
+    };
+    const collection = {
+      id: "39a2e8b3-8675-4db8-ae84-45e1d6401099",
+      name: "Wonen in Nederland (2)",
+      labelNames: ["YouTube", "NOS op 3"],
+    };
+    const provenance = { status: "accepted", eventId: "event-1", sourceId: "source-1" };
+
+    async function post(overrides = {}, clientId = "audiofilms_web", scopes = ["platform:write"]) {
+      const { POST } = await import("@/app/api/platform/v1/actions/route");
+      mockAuthenticatedUser();
+      if (clientId) mockConnectedClientPrincipal(scopes, { clientId });
+      return POST(request({ ...body, ...overrides }));
+    }
+
+    test.each(["audiofilms_web", "audiofilms_server"])("adds a word atomically for %s", async (clientId) => {
+      mockAccessibleEntry();
+      rpc.mockResolvedValueOnce({ data: { provenance, collection }, error: null });
+
+      const response = await post({
+        sourceContext: { ...sourceContext, source: { ...source, title: "ignored", url: "https://example.org" } },
+        userId: "ignore-this-id",
+      }, clientId);
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({
+        ok: true, action: body.action, entryId: body.entryId, cardTypeId: body.cardTypeId,
+        clientEventId: body.clientEventId, provenance,
+        videoCollection: { id: collection.id, title: collection.name, videoId: source.externalId },
+      });
+      expect(rpc).toHaveBeenCalledTimes(2);
+      expect(rpc).toHaveBeenNthCalledWith(1, "fetch_dictionary_entry_by_id_gated", { p_entry_id: body.entryId });
+      expect(rpc).toHaveBeenNthCalledWith(2, "start_audiofilms_video_learning_v1", {
+        p_user_id: "user-1",
+        p_entry_id: body.entryId,
+        p_card_type_id: body.cardTypeId,
+        p_client_event_id: body.clientEventId,
+        p_auth_kind: "connected_client",
+        p_connected_client_id: clientId,
+        p_video_title: "Wonen in Nederland",
+        p_channel_name: body.videoCollection.channel,
+        p_channel_id: body.videoCollection.channelId,
+        p_source_context: expect.objectContaining({
+          contractVersion: sourceContext.contractVersion,
+          source: { ...source, languageCode: "nl", url: "https://www.youtube.com/watch?v=4EE7m94mJpk" },
+          location: sourceContext.location,
+          context: { clickedForm: "huizen", text: "De huizen" },
+        }),
+      });
+    });
+
+    test("accepts explicit intent with no metadata and returns the stored name on replay", async () => {
+      mockAccessibleEntry();
+      const duplicate = { ...provenance, status: "duplicate" };
+      rpc.mockResolvedValueOnce({ data: { provenance: duplicate, collection }, error: null });
+      const response = await post({ videoCollection: {} });
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toMatchObject({
+        provenance: duplicate, videoCollection: { id: collection.id, title: collection.name },
+      });
+      expect(rpc).toHaveBeenLastCalledWith("start_audiofilms_video_learning_v1", expect.objectContaining({
+        p_video_title: null, p_channel_name: null, p_channel_id: null,
+      }));
+    });
+
+    test("does not create collections for ordinary start-learning", async () => {
+      mockAccessibleEntry();
+      rpc.mockResolvedValueOnce({ data: provenance, error: null });
+      const response = await post({ videoCollection: undefined });
+      expect(response.status).toBe(200);
+      expect(await response.json()).not.toHaveProperty("videoCollection");
+      expect(rpc).toHaveBeenCalledTimes(2);
+      expect(rpc).toHaveBeenLastCalledWith("perform_platform_card_action", expect.objectContaining({
+        p_action: "start-learning", p_connected_client_id: "audiofilms_web",
+      }));
+    });
+
+    test.each(["", "audiofilms_chrome", "pontix"])("rejects unapproved client '%s' even with a client hint", async (clientId) => {
+      const response = await post({ sourceContext: { ...sourceContext, client: { id: "audiofilms_web" } } }, clientId);
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toEqual({ error: "unauthorized" });
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    test("requires platform:write and refuses mismatched client hints", async () => {
+      const denied = await post({}, "audiofilms_web", ["platform:read"]);
+      expect(denied.status).toBe(403);
+      await expect(denied.json()).resolves.toMatchObject({ error: "insufficient_scope" });
+      const mismatch = await post({ sourceContext: { ...sourceContext, client: { id: "audiofilms_server" } } });
+      expect(mismatch.status).toBe(403);
+      await expect(mismatch.json()).resolves.toMatchObject({ error: "client_identity_mismatch" });
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      { action: "record-view" },
+      { action: "create-user-list" },
+      { cardTypeId: "listen-type" },
+      { clientEventId: undefined },
+      { sourceContext: undefined },
+      { sourceContext: { source } },
+      { sourceContext: { ...sourceContext, source: { ...source, externalId: "short" } } },
+      { sourceContext: { ...sourceContext, source: { ...source, languageCode: undefined } } },
+      { sourceContext: { ...sourceContext, source: { ...source, languageCode: "off" } } },
+      { sourceContext: { ...sourceContext, source: { ...source, kind: "web_page", url: "https://example.org" } } },
+      { videoCollection: null },
+      { videoCollection: true },
+      { videoCollection: [] },
+      { videoCollection: { id: collection.id } },
+      { videoCollection: { videoId: "dQw4w9WgXcQ" } },
+      { videoCollection: { title: "   " } },
+      { videoCollection: { title: "x".repeat(301) } },
+      { videoCollection: { title: "a\nb" } },
+      { videoCollection: { title: "\u202eabc" } },
+      { videoCollection: { channel: null } },
+      { videoCollection: { channel: "x".repeat(151) } },
+      { videoCollection: { channelId: "wrong" } },
+    ])("rejects invalid collection intent before any RPC, case %#", async (overrides) => {
+      const response = await post(overrides);
+      expect(response.status).toBe(400);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    test("does not bypass dictionary entry visibility", async () => {
+      rpc.mockResolvedValueOnce({ data: null, error: null });
+      const response = await post();
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toEqual({ error: "entry_not_accessible" });
+      expect(rpc).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+      ["collection_audience_confirmation_required", 409, "collection_audience_confirmation_required"],
+      ["video_collection_unavailable", 409, "video_collection_unavailable"],
+      ["platform_action_idempotency_conflict", 409, "idempotency_conflict"],
+      ["daily_exercise_limit_reached", 409, "daily_exercise_limit_reached"],
+      ["unauthorized", 403, "unauthorized"],
+      ["invalid_video_collection", 400, "invalid_video_collection"],
+      ["internal detail", 500, "start-learning_failed"],
+    ])("fails without a second write on %s", async (message, status, error) => {
+      mockAccessibleEntry();
+      rpc.mockResolvedValueOnce({ data: null, error: { message } });
+      const response = await post();
+      expect(response.status).toBe(status);
+      await expect(response.json()).resolves.toEqual({
+        error, ...(error === "idempotency_conflict" && { detail: message }),
+      });
+      expect(rpc).toHaveBeenCalledTimes(2);
+    });
+
+    test.each([
+      { provenance },
+      { collection },
+      { provenance, collection: { ...collection, id: "not-an-id" } },
+      { provenance, collection: { ...collection, name: " " } },
+    ])("refuses partial RPC success without falling back, case %#", async (data) => {
+      mockAccessibleEntry();
+      rpc.mockResolvedValueOnce({ data, error: null });
+      const response = await post();
+      expect(response.status).toBe(500);
+      await expect(response.json()).resolves.toEqual({ error: "start-learning_failed" });
+      expect(rpc).toHaveBeenCalledTimes(2);
+    });
   });
 
   test("blocks connected clients without platform:write from mutating cards", async () => {

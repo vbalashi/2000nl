@@ -1,6 +1,7 @@
 import { dailyExerciseLimitReached } from "@/lib/training/dailyExerciseAllowance";
 import type { AuthenticatedSupabase } from "./serverSupabase";
 import { validatePlatformActionEnvelope } from "./actionService";
+import { startAudioFilmsVideoLearning } from "./audioFilmsVideoCollection";
 import {
   isPlatformUserListAction,
   performPlatformUserListAction,
@@ -17,6 +18,7 @@ import {
 import {
   asRecord,
   asString,
+  asUuid,
   type PlatformActionBody,
   type PlatformOperationResult,
 } from "./platformApiContracts";
@@ -48,14 +50,6 @@ function asReviewResult(value: unknown): ReviewResult | null {
   const result = asString(value);
   return result && REVIEW_RESULTS.has(result as ReviewResult)
     ? (result as ReviewResult)
-    : null;
-}
-
-function asUuid(value: unknown): string | null {
-  const uuid = asString(value);
-  return uuid &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uuid)
-    ? uuid
     : null;
 }
 
@@ -292,6 +286,14 @@ export async function performPlatformAction(
 
   if (action === "record-view" || action === "start-learning") {
     if (clientEventId) {
+      if (validated.value.videoCollection) {
+        return startAudioFilmsVideoLearning(auth, {
+          entryId,
+          clientEventId,
+          sourceContext,
+          videoCollection: validated.value.videoCollection,
+        });
+      }
       const { data, error } = await performProvenanceAwareCardAction(auth, {
         entryId,
         mode,

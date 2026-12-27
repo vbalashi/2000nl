@@ -7,6 +7,7 @@ vi.mock("@/lib/platform/serverSupabase", () => ({ getAuthenticatedSupabase:mocks
 vi.mock("@/lib/translation/translationProvider", () => ({ loadTranslationConfigFromEnv:()=>({models:{openai:"test-model"}}),createTranslator:()=>({provider:"openai",translator:{translateText:mocks.translate}}) }));
 vi.mock("@/lib/translation/prompts/promptFingerprint", () => ({getTranslationPromptFingerprint:()=>"synthetic-prompt"}));
 vi.mock("@/lib/audio/audioProviderFactory", () => ({ createAudioProvider:()=>({id:"free",generateAudio:mocks.generate}) }));
+import { POST as textLookup } from "@/app/api/platform/v1/text-translation/lookup/route";
 import { POST as textPost } from "@/app/api/platform/text-translation/route";
 import { POST as draftPost } from "@/app/api/platform/translation/route";
 import { POST as ttsPost } from "@/app/api/tts/route";
@@ -21,7 +22,7 @@ beforeEach(()=>{
  mocks.generate.mockResolvedValue({audioMp3:Buffer.from([7,8])});
 });
 afterEach(()=>{vi.unstubAllEnvs();});
-test.each([textPost,draftPost,ttsPost,audioPost])("auth and scope failures precede cache/provider work",async post=>{
+test.each([textLookup,textPost,draftPost,ttsPost,audioPost])("auth and scope failures precede cache/provider work",async post=>{
  mocks.auth.mockResolvedValue(Response.json({error:"unauthorized"},{status:401}));
  expect((await post(request({text:"huis",targetLanguageCode:"en",item:{entry:{content:{headword:"huis"}}}}))).status).toBe(401);
  expect(work.rpc).not.toHaveBeenCalled();expect(mocks.translate).not.toHaveBeenCalled();expect(mocks.generate).not.toHaveBeenCalled();
@@ -115,4 +116,64 @@ test("malformed or null legacy TTS JSON is400 before cache/provider",async()=>{
    expect(response.status).toBe(400);
  }
  expect(work.rpc).not.toHaveBeenCalled();expect(mocks.generate).not.toHaveBeenCalled();
+});
+
+test("selection lookup only reads the same account, phrase, selection, purpose and language", async () => {
+  const body = { text: "erger", contextText: "Het wordt erger.", sourceLanguageCode: "nl",
+    targetLanguageCode: "ru", purpose: "youtube-span-translation" };
+  const lookup = async (changes = {}) => (await textLookup(request({ ...body, ...changes }))).json();
+  expect(await lookup()).toEqual({ status: "missing", cached: false });
+  expect(mocks.translate).not.toHaveBeenCalled();
+  expect(work.rpc.mock.calls.map(([name]) => name)).toEqual(["read_provider_work_v1"]);
+  expect(await (await textPost(request(body))).json()).toMatchObject({ cached: false });
+  expect(await lookup()).toEqual({ status: "ready", cached: true, translatedText: "translated:erger", translatorComment: "note" });
+  for (const change of [{ text: "wordt" }, { contextText: "Ik erger me." }, { targetLanguageCode: "en" },
+    { sourceLanguageCode: "de" }, { purpose: "youtube-phrase-practice" }]) {
+    expect(await lookup(change)).toEqual({ status: "missing", cached: false });
+  }
+  mocks.auth.mockResolvedValue({ user: { id: "another" }, principal: { authKind: "connected_client" } });
+  expect(await lookup()).toEqual({ status: "missing", cached: false });
+  expect(mocks.translate).toHaveBeenCalledTimes(1);
+  expect(work.rpc.mock.calls.filter(([name]) => name === "begin_provider_work_v1")).toHaveLength(1);
+});
+
+test("aligned captions share one account-private artifact across translate and read, isolated from ordinary texts", async () => {
+  const body = { text: "Ik bel hem op.", sourceLanguageCode: "nl", targetLanguageCode: "ru", purpose: "youtube-phrase-practice" };
+  const marked = { ...body, alignment: "caption-v1" };
+  const alignment = [{ indices: [1, 3], kind: "separable", lemma: "opbellen", gloss: "звоню" }];
+  const plain = await (await textPost(request(body))).json();
+  expect(await (await textLookup(request(marked))).json()).toEqual({ status: "missing", cached: false });
+  mocks.translate.mockResolvedValueOnce({ translations: ["Я ему звоню."], alignment });
+  const result = await (await textPost(request(marked))).json();
+  expect(result.translationId).not.toEqual(plain.translationId);
+  expect(result).toMatchObject({ cached: false, alignment, translatedText: "Я ему звоню." });
+  expect(await (await textLookup(request(marked))).json()).toEqual({ cached: true, status: "ready", alignment, translatedText: "Я ему звоню." });
+  expect(await (await textPost(request(marked))).json()).toMatchObject({ cached: true, alignment });
+  expect(await (await textLookup(request(body))).json()).not.toHaveProperty("alignment");
+  mocks.auth.mockResolvedValue({ user: { id: "another" }, principal: { authKind: "connected_client" } });
+  expect(await (await textLookup(request(marked))).json()).toEqual({ status: "missing", cached: false });
+  expect(mocks.translate).toHaveBeenCalledTimes(2);
+});
+
+test("a caption can use earlier lines without indexing them or sharing their cache across contexts", async () => {
+  const body = { text: "Ik bel hem op.", contextText: "De telefoon gaat.", sourceLanguageCode: "nl",
+    targetLanguageCode: "ru", purpose: "youtube-phrase-practice", alignment: "caption-v1" };
+  const alignment = [{ indices: [1, 3], kind: "separable", lemma: "opbellen", gloss: "звоню" }];
+  mocks.translate.mockResolvedValueOnce({ translations: ["Я ему звоню."], alignment });
+  expect(await (await textPost(request(body))).json()).toMatchObject({ cached: false, alignment });
+  expect(mocks.translate.mock.calls.at(-1)?.[0]).toMatchObject({
+    texts: [body.text], contextText: body.contextText, alignment: "caption-v1",
+  });
+  expect(await (await textLookup(request(body))).json()).toMatchObject({ cached: true, alignment });
+  expect(await (await textLookup(request({ ...body, contextText: "Een ander gesprek." }))).json()).toMatchObject({ status: "missing" });
+  expect(await (await textLookup(request({ ...body, contextText: null }))).json()).toMatchObject({ status: "missing" });
+});
+
+test("inapplicable alignment never changes span or long-text provider requests", async () => {
+  for (const fields of [{ text: "bel", contextText: "Ik bel.", purpose: "youtube-span-translation" },
+    { text: "het ".repeat(65), purpose: "youtube-phrase-practice" }]) {
+    const body = { ...fields, alignment: "caption-v1", sourceLanguageCode: "nl", targetLanguageCode: "ru" };
+    expect((await textPost(request(body))).status).toBe(200);
+    expect(mocks.translate.mock.calls.at(-1)?.[0]).not.toHaveProperty("alignment");
+  }
 });

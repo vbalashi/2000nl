@@ -14,6 +14,7 @@ import {formatMessage} from "@/lib/i18n/catalog";
 import { localizedField } from "@/lib/i18n/catalog";
 
 import {CollectionSortControl} from "@/components/library/organization/CollectionSortControl";
+import {OverviewScroll} from "@/components/practice/ui/OverviewScroll";
 import {SearchField} from "@/components/practice/ui/SearchField";
 import React, { useMemo, useState } from "react";
 import { FileText, Folder, Folders, LockKeyhole, Users, Share2, MoreHorizontal, Plus, Search, Tags, X, ChevronDown, ChevronRight } from "lucide-react";
@@ -31,7 +32,8 @@ import { type CollectionLabel, type CollectionLabelOperation } from "@/lib/colle
 import { createUserList, deleteUserList, updateUserList } from "@/lib/training/listService";
 import type { WordListSummary } from "@/lib/types";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
-import { collectionRows, labelRows as projectLabelRows, collectionLabelNames, type CollectionSort } from "@/lib/collections/labels/catalog";
+import { linkedVideoTrail } from "@/lib/collections/linkedCollection";
+import { collectionRows, labelRows as projectLabelRows, type CollectionSort } from "@/lib/collections/labels/catalog";
 import { organizationCopy } from "./copy";
 import { formatUiCount } from "@/lib/uiMessages";
 import { usePersonalLabels } from "./usePersonalLabels";
@@ -46,7 +48,7 @@ import s from "./organization.module.css";
 
 type CatalogCollection=WordListSummary&{ownership?:'owned'|'received';isShared?:boolean;accessDescription?:string;labelIds?:string[]};
 export type CollectionCatalogScopeRequest={userId:string;id:string;name:string;kind:'label'|'group';request:number};
-type Props = Pick<CollectionBrowser,"translationLang"|"articleActions"|"onTrainSelection"|"trainingNotice"> & {scopeRequest?:CollectionCatalogScopeRequest;active: boolean; userId: string; language: string; locale: OnboardingLanguage; collections: WordListSummary[]; editorialStarter?: WordListSummary; onReload: () => Promise<void>; onOpen: (collection: WordListSummary, filter?: CollectionWordFilter) => void; onOpenReceived?: (collection:WordListSummary, filter?: CollectionWordFilter)=>void; onOpenLabel?: (label:{id:string;name:string}) => void};
+type Props = Pick<CollectionBrowser,"translationLang"|"articleActions"|"onTrainSelection"|"trainingNotice"> & {initialCollection?:WordListSummary;scopeRequest?:CollectionCatalogScopeRequest;active: boolean; userId: string; language: string; locale: OnboardingLanguage; collections: WordListSummary[]; editorialStarter?: WordListSummary; onReload: () => Promise<void>; onOpen: (collection: WordListSummary, filter?: CollectionWordFilter) => void; onOpenReceived?: (collection:WordListSummary, filter?: CollectionWordFilter)=>void; onOpenLabel?: (label:{id:string;name:string}) => void};
 const editorialPublisher = "Dilum Labs";
 
 // The single pinned starter is outside the personal catalog RPC. Its raw
@@ -58,7 +60,7 @@ function StarterCount({userId,language,active,locale,id}:Pick<Props,"userId"|"la
 
 type Editor = {kind:"label"; id:string; existing?:CollectionLabel} | {kind:"collection"; existing?:WordListSummary} | {kind:"assign"; collection:WordListSummary} | {kind:"delete-label"; label:CollectionLabel} | {kind:"delete-collection"; collection:WordListSummary};
 
-export function PersonalCollections({active, userId, language, locale, collections, editorialStarter, onReload, onOpen, onOpenReceived, onOpenLabel, scopeRequest, translationLang, articleActions, onTrainSelection, trainingNotice}: Props) {
+export function PersonalCollections({active, userId, language, locale, collections, editorialStarter, onReload, onOpen, onOpenReceived, onOpenLabel, initialCollection, scopeRequest, translationLang, articleActions, onTrainSelection, trainingNotice}: Props) {
   const t = organizationCopy(locale);
   const labels = usePersonalLabels(active,userId);
   const [scope, setScope] = useState("all");
@@ -69,7 +71,9 @@ export function PersonalCollections({active, userId, language, locale, collectio
   const [collapsedLabels,setCollapsedLabels]=useState<Set<string>>(new Set());
   const [collapsedSections,setCollapsedSections]=useState<Set<string>>(new Set());
   const [labelSearchOpen,setLabelSearchOpen]=useState(false);
-  const [detailsSelection,setDetailsSelection]=useState<{userId:string;id:string;isShared:boolean;row:CatalogCollection;retained?:boolean}|null>(null);
+  const [detailsSelection,setDetailsSelection]=useState<{userId:string;id:string;isShared:boolean;row:CatalogCollection;retained?:boolean}|null>(() =>
+    initialCollection ? {userId, id:initialCollection.id, isShared:false, row:{...initialCollection, ownership:"owned"}} : null);
+  const resultsScroll = React.useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   React.useEffect(() => {
@@ -212,8 +216,24 @@ export function PersonalCollections({active, userId, language, locale, collectio
     window.addEventListener("keydown",key);
     return () => window.removeEventListener("keydown",key);
   }, [active,hasOpenDetails,editor,receivedEditor,menu]);
+  const labelsById = useMemo(() => new Map(snapshot?.labels.map(label => [label.id,label])),[snapshot]);
+  const assignmentIds = useMemo(() => {
+    const ids = new Map<string,string[]>();
+    for (const row of snapshot?.assignments ?? []) {
+      const list = ids.get(row.collection_id) ?? [];
+      list.push(row.label_id);
+      ids.set(row.collection_id,list);
+    }
+    return ids;
+  },[snapshot]);
+  const assignedIds = (collection:CatalogCollection) => collection.labelIds ?? assignmentIds.get(collection.id) ?? [];
+  const assignedLabels = (collection:CatalogCollection) => assignedIds(collection)
+    .map(id => labelsById.get(id)).filter((label): label is CollectionLabel => Boolean(label));
   const browser = (collection: CatalogCollection): CollectionBrowser => ({
-    userId, language, active:active && !retained, collection, translationLang, articleActions, onTrainSelection, trainingNotice,
+    userId, language:initialCollection?.id === collection.id
+      ? initialCollection.primary_language_code || initialCollection.language_code || language : language,
+    linkedSource:initialCollection?.id === collection.id ? linkedVideoTrail(assignedLabels(collection))?.source : undefined,
+    active:active && !retained, collection, translationLang, articleActions, onTrainSelection, trainingNotice,
     onMore: collection.type === "user" ? (anchor, row, viewWords) => setMenu({anchor,collection:row,viewWords}) : undefined,
     onViewWords: (row, filter) => {
       const open = row.ownership === "received" ? onOpenReceived : onOpen;
@@ -227,16 +247,16 @@ export function PersonalCollections({active, userId, language, locale, collectio
     for (const {label} of labelRows) counts.set(label.name, (counts.get(label.name) ?? 0) + 1);
     return counts;
   }, [labelRows]);
-  const namesByCollection = useMemo(() => collectionLabelNames(snapshot),[snapshot]);
   const filteredLabels = labelRows.filter(({label,path})=>labelQuery.trim()?path.toLocaleLowerCase(locale).includes(labelQuery.trim().toLocaleLowerCase(locale)):(()=>{let parent=label.parent_id;while(parent){if(collapsedLabels.has(parent))return false;parent=snapshot?.labels.find(row=>row.id===parent)?.parent_id??null;}return true;})());
   const toggleCollapsed=(setter:React.Dispatch<React.SetStateAction<Set<string>>>,id:string)=>setter(value=>{const next=new Set(value);if(next.has(id))next.delete(id);else next.add(id);return next;});
   const childLabels=labelRows.filter(({label})=>label.parent_id===effectiveScope);
-  const assignedIds=(collection:CatalogCollection)=>collection.labelIds??snapshot?.assignments.filter(item=>item.collection_id===collection.id).map(item=>item.label_id)??[];
   const belongsTo=(collection:CatalogCollection,id:string)=>assignedIds(collection).some(labelId=>{let next:string|null=labelId;while(next){if(next===id)return true;next=snapshot?.labels.find(row=>row.id===next)?.parent_id??null;}return false;});
   const sections=childLabels.length?childLabels.map(({label})=>({id:label.id,name:label.name,rows:visibleRows.filter(collection=>childLabels.find(child=>belongsTo(collection,child.label.id))?.label.id===label.id)})):[];
   const ungroupedRows=childLabels.length?visibleRows.filter(collection=>!childLabels.some(child=>belongsTo(collection,child.label.id))):visibleRows;
   const renderCollection=(collection:CatalogCollection)=>{
-    const names=publicationEnabled?(collection.labelIds??[]).map(id=>snapshot?.labels.find(label=>label.id===id)?.name).filter((name):name is string=>Boolean(name)):namesByCollection.get(collection.id)??[];
+    const assigned = assignedLabels(collection);
+    const video = collection.ownership === "received" ? undefined : linkedVideoTrail(assigned);
+    const names = video?.preview ?? assigned.map(label => label.name);
     const open=()=>collection.ownership==='received'?onOpenReceived?.(collection):onOpen(collection);
     return <PersonalCollectionRow key={collection.id} selected={!retained && collection.id === details?.id} collection={collection} names={names} locale={locale} onOpen={open} onDetails={()=>setDetails(collection)} onMore={event=>setMenu({anchor:event.currentTarget,collection})}/>;
   };
@@ -318,6 +338,7 @@ export function PersonalCollections({active, userId, language, locale, collectio
       {groupSharingEnabled&&sharedLabels.status==='error'&&<p role="alert">{t.sharingStatusError} <button onClick={()=>void sharedLabels.refresh()}>{t.retry}</button></p>}
       {groupSharingEnabled&&labels.audience?.hasPending&&labels.audience.state.status==='idle'&&<button onClick={labels.audience.resume}>{localizedField('collectionSharing','check')[locale]}</button>}
       {publicationEnabled&&catalog.status==='error'&&<p role="alert">{t.unavailable} <button onClick={()=>void catalog.refresh()}>{t.retry}</button></p>}
+      <OverviewScroll scrollRef={resultsScroll} label={scopeTitle} hero={null}>
       <div className={s.results} aria-busy={labels.loading||publicationEnabled&&catalog.status==='loading'}>
         {!visibleEditorial && !rows.length && (publicationEnabled && catalog.status === "loading"
           ? active && <DelayedReadNotice><ReadPlaceholder label={t.loading}/></DelayedReadNotice>
@@ -338,6 +359,7 @@ export function PersonalCollections({active, userId, language, locale, collectio
           : ungroupedRows.map(renderCollection)}
         {publicationEnabled?catalog.nextCursor&&<button className={s.loadMore} disabled={catalog.loadingMore} onClick={()=>void catalog.loadMore()}><PendingLabel pending={catalog.loadingMore}>{t.moreResults}</PendingLabel></button>:rows.length>pageSize&&<button className={s.loadMore} onClick={()=>setPageSize(value=>value+20)}>{t.moreResults} · {Math.min(pageSize,rows.length)} / {rows.length}</button>}
       </div>
+      </OverviewScroll>
     </section>
     <BackLayerScope enabled={!retained}>
     {editorialDetails && <aside {...previewEvents} hidden={retained} className={s.detailsPane} aria-label={t.collections}>
