@@ -34,7 +34,7 @@ function normalizeLang(lang: string) {
   return lang.trim().toLowerCase().replace("_", "-");
 }
 
-function targetLanguageLabel(targetLang: string) {
+export function targetLanguageLabel(targetLang: string) {
   const normalized = normalizeLang(targetLang);
   return LANGUAGE_LABELS[normalized] ?? targetLang.trim();
 }

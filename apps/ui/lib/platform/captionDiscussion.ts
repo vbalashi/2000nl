@@ -1,3 +1,4 @@
+import { targetLanguageLabel } from "../translation/openaiTranslationContract";
 import type { assistantJsonCompletion } from "./clarifySelection";
 
 type Turn = { selection: string; question: string; answer: string };
@@ -47,7 +48,7 @@ export async function discussCaption(
   search?: Search,
 ) {
   // A reusable explanation has no profile, previous chat or account-specific tools.
-  const language = { ru: "Russian (русский)", en: "English", nl: "Dutch" }[clip.locale];
+  const language = targetLanguageLabel(clip.locale) + (clip.locale === "ru" ? " (русский)" : "");
   const output = " Write the explanation strictly in " + language + ". Only quotes can be in the source language.";
   const messages: Record<string, unknown>[] = [
     { role: "system", content: contract + (followUp
