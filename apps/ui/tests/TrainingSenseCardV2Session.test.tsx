@@ -779,9 +779,25 @@ describe("TrainingSenseCardV2Session", () => {
     } finally { vi.unstubAllEnvs(); }
   });
 
+  test.each([0, 500, 503])("manual recovery after %i keeps the scheduled card without grading", async status => {
+    fetchSingleSense.mockResolvedValueOnce({state:"lookup-http-error", status})
+      .mockResolvedValue({state:"ready",group:singleSenseGroup,entry:{...singleSenseEntry,sourceVersion:1}});
+    const alternative = vi.fn(), failure = vi.fn(), accepted = vi.fn();
+    render(<TestTrainingSenseCardV2Session word={word} mode="word-to-definition" trainingSessionId="current-run"
+      contentLanguageCode="nl" translationTargetLanguageCode={null} interfaceLanguage="en"
+      onProgressActionAccepted={accepted} onRetryAlternative={alternative} onLoadFailure={failure} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "hand" })).toBeVisible();
+    expect(fetchSingleSense).toHaveBeenCalledTimes(2);
+    expect(failure).not.toHaveBeenCalled();
+    expect(alternative).not.toHaveBeenCalled();
+    expect(performAction).not.toHaveBeenCalled();
+    expect(accepted).not.toHaveBeenCalled();
+  });
+
   test("approved failed lookup keeps retry and exit separate without a review", async () => {
     try {
-      fetchSingleSense.mockResolvedValue({state:"lookup-http-error",status:503});
+      fetchSingleSense.mockResolvedValue({state:"lookup-http-error",status:404});
       const onRetryAlternative = vi.fn(), onExit = vi.fn();
       render(<TestTrainingSenseCardV2Session word={word} mode="word-to-definition"
         contentLanguageCode="nl" translationTargetLanguageCode={null} interfaceLanguage="ru" onProgressActionAccepted={vi.fn()}
