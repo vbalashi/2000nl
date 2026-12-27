@@ -54,6 +54,8 @@ const searchIndexFromMock = (options?: {
         error: null,
       })),
       then: (resolve: any, reject: any) => {
+        expect(query.select).toHaveBeenCalledWith(expect.any(String), { count: "exact" });
+        expect(query.limit).toHaveBeenCalledWith(1);
         const count = staleCountQuery
           ? staleDocumentCount
           : table === "dictionary_search_documents"

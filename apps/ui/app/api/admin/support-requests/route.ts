@@ -52,7 +52,7 @@ export async function GET(request: Request) {
     }
     const [{ data, error }, newItems] = await Promise.all([
       query.order("created_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + reportPageSize),
-      db.from("support_requests").select("id", { head: true, count: "exact" }).eq("status", "new").is("archived_at", null).gt("expires_at", now),
+      db.from("support_requests").select("id", { count: "exact" }).limit(1).eq("status", "new").is("archived_at", null).gt("expires_at", now),
     ]);
     if (error || newItems.error) throw error ?? newItems.error;
     const result = reportPage(data, page);
