@@ -91,6 +91,8 @@ test("one scoped lease and structured call cover all targets, keeping the select
   expect(provider).toHaveBeenCalledTimes(1);
   const payload = JSON.parse(provider.mock.calls[0][1].body);
   expect(payload.response_format.json_schema.strict).toBe(true);
+  const row = payload.response_format.json_schema.schema.properties.translations.items;
+  expect(row.properties.glosses.description).toMatch(/target language/i);
   expect(payload.store).toBe(false);
   expect(JSON.parse(payload.messages[1].content)).toEqual({
     before: "de deur, ",

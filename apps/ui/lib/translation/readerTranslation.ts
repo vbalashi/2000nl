@@ -86,7 +86,7 @@ const schema = object({
       glosses: {
         ...list(string),
         description:
-          "One concise contextual meaning or grammatical role for EVERY source word in numeric ID order, including repeated or untranslated words.",
+          "Write all glosses in this row's target language. Give one short contextual meaning or grammatical role per source word in numeric ID order, including repeats and untranslated words. Never copy a gloss list from a different target language.",
       },
       note: {
         ...string,
@@ -102,7 +102,7 @@ const instruction = [
   "Translate freely in natural TARGET language word order. The meaning and idiomatic quality come first. Once written, split the translation in target order and link the pieces back to source ids. Do not copy source word order.",
   "If the selection cuts off a clause, render the fragment alone, preserving the break with an ellipsis. Example: selecting 'but I did' in 'but I did not see him' gives 'но я…' or 'mais je…', never 'но я не…'. Explain the completed meaning separately in note.",
   "Use the smallest independently translatable units. Split possessives from nouns, articles from nouns, and individual verbs from their subjects. Give each a separate segment with its own id. Only use multiple ids where words cannot be translated separately.",
-  "For each target, give a short note explaining what is meant in this passage. Prefer a concrete contextual insight over repeating the translation or describing syntax. Write each gloss and note in its target language. Use the polite form when a narrator addresses an unfamiliar reader.",
+  "For each target, give a short note explaining what is meant in this passage. Prefer a concrete contextual insight over repeating the translation or describing syntax. Use the current target language for every field, including grammatical labels. Check each gloss list independently before returning it. For example, an article can have the gloss «артикль» in ru and «article» in en. Use the polite form when a narrator addresses an unfamiliar reader.",
 ].join(" ");
 const bad = (): never => {
   throw safeTranslationProviderError("provider_response_error", null);
