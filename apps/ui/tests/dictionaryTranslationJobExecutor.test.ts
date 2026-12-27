@@ -11,6 +11,16 @@ vi.mock("@/lib/translation/translationProvider", () => ({
   }),
   loadTranslationConfigFromEnv: () => ({}),
 }));
+function markerStore() {
+  const keys = new Set<string>();
+  return vi.fn(async (row: { job_id: string; part_key: string }) => {
+    const key = row.job_id + "/" + row.part_key;
+    if (keys.has(key)) return { error: { code: "23505" } };
+    keys.add(key);
+    return { error: null };
+  });
+}
+
 test("worker resumes durable parts after a failed part, then publishes only full aggregate", async () => {
   const word = {
     id: "entry",
@@ -50,13 +60,17 @@ test("worker resumes durable parts after a failed part, then publishes only full
     available_at: "",
   } as const;
   const saved = new Map<string, any>();
+  const insert = markerStore();
   const client: any = {
     from: () => ({
+      insert,
       select: () => ({
         eq: async () => ({ data: [...saved.values()], error: null }),
       }),
     }),
     rpc: vi.fn(async (name, args) => {
+      if (name === "heartbeat_dictionary_translation_job_v1")
+        return { data: true, error: null };
       if (name === "dictionary_translation_source_v1")
         return { data: { word, revision: "row" }, error: null };
       if (name === "checkpoint_dictionary_translation_part_v1") {
@@ -90,7 +104,7 @@ test("worker resumes durable parts after a failed part, then publishes only full
   const firstFields = provider.mock.calls[0][0].content.map(
     (f: any) => f.fieldId,
   );
-  provider.mockRejectedValueOnce(new Error("temporary"));
+  insert.mockRejectedValueOnce(new Error("temporary"));
   await expect(executeDictionaryTranslationJob(client, job)).rejects.toThrow(
     "temporary",
   );
@@ -122,7 +136,7 @@ test("worker resumes durable parts after a failed part, then publishes only full
   ).toBe(true);
 });
 
-test("coordinated emergency rollback retains v3 identity and bypasses the parts store", async () => {
+test("coordinated emergency rollback retains v3 identity and reserves one legacy dispatch without reading output parts", async () => {
   vi.stubEnv("DICTIONARY_TRANSLATION_FULL_SOURCE_ENABLED", "false");
   try {
     const word = {
@@ -163,23 +177,27 @@ test("coordinated emergency rollback retains v3 identity and bypasses the parts 
       provider_revision: identity.providerRevision,
       lease_token: "lease",
     };
-    const from = vi.fn();
+    const insert = markerStore();
+    const from = vi.fn(() => ({ insert }));
     const client: any = {
       from,
-      rpc: vi.fn(async () => ({
-        data: { word, revision: "row" },
+      rpc: vi.fn(async (name) => ({
+        data: name === "heartbeat_dictionary_translation_job_v1" ? true : { word, revision: "row" },
         error: null,
       })),
     };
     const result = await executeDictionaryTranslationJob(client, job);
     expect("request" in result).toBe(true);
-    expect(from).not.toHaveBeenCalled();
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({part_key:"dispatch:legacy"}));
+    const count = provider.mock.calls.length;
+    await expect(executeDictionaryTranslationJob(client, job)).rejects.toThrow("translation_dispatch_already_reserved");
+    expect(provider).toHaveBeenCalledTimes(count);
   } finally {
     vi.unstubAllEnvs();
   }
 });
 
-test("null ordinary headword is never persisted and a corrected retry can succeed", async () => {
+test("invalid output cannot dispatch twice, a new job can publish valid output", async () => {
   const word = {
     id: "entry",
     headword: "woord",
@@ -205,8 +223,10 @@ test("null ordinary headword is never persisted and a corrected retry can succee
     lease_token: "lease",
   };
   const saved: any[] = [];
+  const insert = markerStore();
   const client: any = {
     from: () => ({
+      insert,
       select: () => ({ eq: async () => ({ data: saved, error: null }) }),
     }),
     rpc: vi.fn(async (name, args) =>
@@ -240,6 +260,9 @@ test("null ordinary headword is never persisted and a corrected retry can succee
   ).toBe(false);
   const part=planDictionaryTranslationParts(identity.request)[0];
   saved.push({part_key:part.key,part_fingerprint:part.fingerprint,result:{output:{entryTranslation:null,contentTranslations:[{fieldId:"definition",text:"определение"}]}}});
-  const result = await executeDictionaryTranslationJob(client, job);
+  const count = provider.mock.calls.length;
+  await expect(executeDictionaryTranslationJob(client, {...job, lease_token:"replacement"})).rejects.toThrow("translation_dispatch_already_reserved");
+  expect(provider).toHaveBeenCalledTimes(count);
+  const result = await executeDictionaryTranslationJob(client, {...job, id:"new-job"});
   expect("overlay" in result && result.overlay?.headword).toBe("слово");
 });
