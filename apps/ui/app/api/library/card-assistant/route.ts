@@ -1,3 +1,4 @@
+import { chatFetch } from "@/lib/providers/textUsage";
 import { assistantLibrarySearch, librarySearchTool } from "@/lib/platform/assistantLibrarySearch";
 import { dictionarySearchTool, searchDictionaries, titleRequest } from "./dictionarySearch";
 import { assistantSubtitleQuestionLimit, assistantSubtitleTextLimit, looksLikeSubtitles } from "@/lib/platform/subtitleImportLimits";
@@ -456,7 +457,7 @@ Use the request language (learning language) in the card fields. Write the conve
   const providerTimeout = AbortSignal.timeout(45000);
   const deadline = AbortSignal.any([request.signal, providerTimeout]);
   async function complete(allowLookup: boolean, input = messages, maxTokens = 1800, format: Record<string, unknown> = {type:"json_object"}) {
-    return fetch(endpoint, {
+    return chatFetch(endpoint, config.models?.openai ?? "gpt-5.2", {
       method: "POST",
       cache: "no-store",
       signal: deadline,

@@ -1,3 +1,4 @@
+import { modelRequest } from "../providers/modelRequest";
 import { canDiscussReading } from "./translationAccess";
 import { isAudioFilmsWebClient } from "@/lib/connect/audioFilmsClient";
 import { randomUUID } from "node:crypto";
@@ -63,45 +64,53 @@ export function withReaderAllowance(request: Request, work: Parameters<typeof wi
 
 async function runWithAllowance(request: Request, kind: AssistantAllowanceKind,
   work: Parameters<typeof withAssistantAllowance>[2], audience: Audience) {
-  const caller = await authenticateAssistant(request, audience);
-  if (caller instanceof Response) return caller;
-  const operationId = request.headers.get(allowanceOperationHeader) ?? randomUUID();
-  if (!operationIdPattern.test(operationId)) return jsonNoStore({ error: "invalid_operation_id" }, 400);
+  const authenticated = await authenticateAssistant(request, audience);
+  if (authenticated instanceof Response) return authenticated;
+  const caller = authenticated;
+  if (kind !== "ai_reply") return execute();
+  const mode = audience === "first_party" ? "assistant" : audience === "pontix" ? "reader_discussion"
+    : new URL(request.url).pathname.endsWith("/caption-discussion") ? "caption_discussion" : "clarify_selection";
+  return modelRequest(caller.auth, mode, execute);
 
-  const rate = consumeAudioRateLimit("personal-assistant:" + caller.auth.user.id);
-  if (!rate.allowed) return jsonNoStore({ error: "rate_limited", retryAfterMs: rate.retryAfterMs }, 429);
+  async function execute() {
+    const operationId = request.headers.get(allowanceOperationHeader) ?? randomUUID();
+    if (!operationIdPattern.test(operationId)) return jsonNoStore({ error: "invalid_operation_id" }, 400);
 
-  const operation = { p_user: caller.auth.user.id, p_feature: kind, p_operation: operationId };
-  const { data, error } = await caller.service.rpc("reserve_assistant_allowance_v1", {
-    ...operation, p_allow_sandbox: caller.account.p_allow_sandbox,
-  });
-  if (error) return accessUnavailable();
-  if (data?.decision === "duplicate") return jsonNoStore({ error: "assistant_operation_already_used" }, 409);
-  if (data?.decision === "reserved" && data.commercialEnabled === false) {
-    return request.signal.aborted ? jsonNoStore({ error: "assistant_operation_cancelled" }, 499) : work(caller.auth);
-  }
-  const allowances = readAssistantAllowances(data);
-  if (!allowances) return accessUnavailable();
-  if (data.decision === "exhausted") return jsonNoStore({ error: "assistant_allowance_exhausted", allowances }, 403);
-  if (data.decision !== "reserved") return accessUnavailable();
+    const rate = consumeAudioRateLimit("personal-assistant:" + caller.auth.user.id);
+    if (!rate.allowed) return jsonNoStore({ error: "rate_limited", retryAfterMs: rate.retryAfterMs }, 429);
 
-  let response: Response | undefined;
-  let success = false;
-  try {
-    if (!request.signal.aborted) response = await work(caller.auth);
-    success = Boolean(response?.ok && !request.signal.aborted);
-    if (success && response && kind === "ai_reply") {
-      const reply = await response.clone().json().catch(() => null);
-      success = typeof reply?.message === "string" && Boolean(reply.message.trim())
-        && reply.outOfScope !== true && !request.signal.aborted;
+    const operation = { p_user: caller.auth.user.id, p_feature: kind, p_operation: operationId };
+    const { data, error } = await caller.service.rpc("reserve_assistant_allowance_v1", {
+      ...operation, p_allow_sandbox: caller.account.p_allow_sandbox,
+    });
+    if (error) return accessUnavailable();
+    if (data?.decision === "duplicate") return jsonNoStore({ error: "assistant_operation_already_used" }, 409);
+    if (data?.decision === "reserved" && data.commercialEnabled === false) {
+      return request.signal.aborted ? jsonNoStore({ error: "assistant_operation_cancelled" }, 499) : work(caller.auth);
     }
-  } finally {
-    const confirmed = await Promise.resolve(caller.service.rpc("settle_assistant_allowance_v1", {
-      ...operation, p_success: success,
-    })).then(result => !result.error && result.data === true, () => false);
-    if (success && !confirmed) {
-      response = jsonNoStore({ error: "assistant_operation_unconfirmed" }, 503);
+    const allowances = readAssistantAllowances(data);
+    if (!allowances) return accessUnavailable();
+    if (data.decision === "exhausted") return jsonNoStore({ error: "assistant_allowance_exhausted", allowances }, 403);
+    if (data.decision !== "reserved") return accessUnavailable();
+
+    let response: Response | undefined;
+    let success = false;
+    try {
+      if (!request.signal.aborted) response = await work(caller.auth);
+      success = Boolean(response?.ok && !request.signal.aborted);
+      if (success && response && kind === "ai_reply") {
+        const reply = await response.clone().json().catch(() => null);
+        success = typeof reply?.message === "string" && Boolean(reply.message.trim())
+          && reply.outOfScope !== true && !request.signal.aborted;
+      }
+    } finally {
+      const confirmed = await Promise.resolve(caller.service.rpc("settle_assistant_allowance_v1", {
+        ...operation, p_success: success,
+      })).then(result => !result.error && result.data === true, () => false);
+      if (success && !confirmed) {
+        response = jsonNoStore({ error: "assistant_operation_unconfirmed" }, 503);
+      }
     }
+    return response ?? jsonNoStore({ error: "assistant_operation_cancelled" }, 499);
   }
-  return response ?? jsonNoStore({ error: "assistant_operation_cancelled" }, 499);
 }

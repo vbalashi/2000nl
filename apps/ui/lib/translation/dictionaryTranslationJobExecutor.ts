@@ -1,3 +1,4 @@
+import { measureDictionaryJob } from "../providers/textUsage";
 import { fullSourceDictionaryTranslationEnabled } from "./dictionaryTranslationExecutionPolicy";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DictionaryLookupPayload } from "../platform/lookupService";
@@ -29,6 +30,10 @@ export async function executeDictionaryTranslationJob(
   client: SupabaseClient,
   job: DictionaryTranslationJob,
 ) {
+  return measureDictionaryJob(() => client, () => executeJob(client, job));
+}
+
+async function executeJob(client: SupabaseClient, job: DictionaryTranslationJob) {
   const { provider, translator } = createTranslator(
     loadTranslationConfigFromEnv({ purpose: "dictionary" }),
     { singleAttempt: true },

@@ -1,5 +1,6 @@
 import { readerWordLimit } from "./readerLimits";
-import { measureTextRequest, textResult, readerDimensions } from "../providers/textUsage";
+import { modelRequest } from "../providers/modelRequest";
+import { textResult, readerDimensions } from "../providers/textUsage";
 import type { AuthenticatedSupabase } from "./serverSupabase";
 import {
   canDiscussReading, enforceAudioFilmsTranslationAccess,
@@ -18,7 +19,7 @@ const hash = (text: string) => crypto.createHash("sha256").update(text).digest("
 export async function handleTextTranslation(request: NextRequest, mode: "lookup" | "translate") {
   const auth = await getAuthenticatedSupabase(request);
   if (auth instanceof Response) return withPlatformCors(request, auth);
-  return measureTextRequest(auth.principal, mode, () => translate(request, mode, auth));
+  return modelRequest(auth, mode, () => translate(request, mode, auth));
 }
 async function translate(request: NextRequest, mode: "lookup" | "translate", auth: AuthenticatedSupabase) {
   const reply = (payload: unknown, status = 200) => {

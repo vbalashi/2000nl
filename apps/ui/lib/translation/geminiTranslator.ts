@@ -190,7 +190,7 @@ export class GeminiTranslator implements ITranslator {
             },
           }),
           signal: controller.signal,
-        }, "gemini", [...prompt].length);
+        }, "gemini", [...prompt].length, this.model);
 
         if (!res.ok) {
           const body = await res.text().catch(() => "");
@@ -203,7 +203,7 @@ export class GeminiTranslator implements ITranslator {
 
         const data = (await res.json()) as GeminiResponse;
         const usage = data?.usageMetadata;
-        textTokens(this.model, usage?.promptTokenCount, usage?.candidatesTokenCount,
+        textTokens(res, this.model, usage?.promptTokenCount, usage?.candidatesTokenCount,
           usage?.cachedContentTokenCount, usage?.thoughtsTokenCount);
         if (data?.error?.message) {
           throw safeTranslationProviderError(

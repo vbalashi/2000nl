@@ -1,3 +1,4 @@
+import { chatFetch } from "@/lib/providers/textUsage";
 import {
   assistantLibrarySearch,
   librarySearchTool,
@@ -188,7 +189,7 @@ export function assistantJsonCompletion(signal: AbortSignal) {
   );
   const model = config.models?.openai ?? "gpt-5.2";
   return async (messages: Message[], search: "required" | "optional" | "off"): Promise<Message> => {
-    const response = await fetch(url, {
+    const response = await chatFetch(url, model, {
       method: "POST",
       cache: "no-store",
       redirect: "error",

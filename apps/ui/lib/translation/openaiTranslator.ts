@@ -379,7 +379,7 @@ export class OpenAITranslator implements ITranslator {
         },
         body: JSON.stringify(body),
         signal: controller.signal,
-      }, isAzure ? "azure_openai" : "openai", messages.reduce((sum, message) => sum + [...message.content].length, 0));
+      }, isAzure ? "azure_openai" : "openai", messages.reduce((sum, message) => sum + [...message.content].length, 0), this.model);
       diagnostic.stage = "response";
       diagnostic.status = response.status;
       diagnostic.requestId = safeProviderRequestId(response.headers?.get("x-request-id") ?? response.headers?.get("apim-request-id") ?? null);
@@ -407,7 +407,7 @@ export class OpenAITranslator implements ITranslator {
         prompt_tokens?: number; completion_tokens?: number;
         prompt_tokens_details?: { cached_tokens?: number }; completion_tokens_details?: { reasoning_tokens?: number };
       } })?.usage;
-      textTokens(this.model, usage?.prompt_tokens, usage?.completion_tokens,
+      textTokens(response, this.model, usage?.prompt_tokens, usage?.completion_tokens,
         usage?.prompt_tokens_details?.cached_tokens, usage?.completion_tokens_details?.reasoning_tokens);
       if (Number.isInteger(usage?.prompt_tokens) && usage!.prompt_tokens! >= 0) diagnostic.inputTokens = usage!.prompt_tokens;
       if (Number.isInteger(usage?.completion_tokens) && usage!.completion_tokens! >= 0) diagnostic.outputTokens = usage!.completion_tokens;

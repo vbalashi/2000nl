@@ -1,3 +1,4 @@
+import { chatFetch } from "@/lib/providers/textUsage";
 import crypto from "crypto";
 import type { AuthenticatedSupabase } from "./serverSupabase";
 import type { PlatformOperationResult } from "./platformApiContracts";
@@ -312,7 +313,7 @@ async function callOpenAiGeneratedEntry(params: {
   contextText: string | null;
 }) {
   const includeModel = !/\/openai\/deployments\//i.test(params.apiUrl);
-  const response = await fetch(params.apiUrl, {
+  const response = await chatFetch(params.apiUrl, params.model, {
     method: "POST",
     headers: {
       "content-type": "application/json",

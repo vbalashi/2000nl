@@ -11,16 +11,17 @@ export function providerOutputTokenLimit() {
 }
 export const PROVIDER_OPERATION_MS = 240_000; // lease is 300s, leaving DB publication margin
 /** All fetch-based primary/retry/fallback calls inherit this operation's deadline. */
-export function providerFetch(input: string | URL | Request, init: RequestInit = {}, provider?: MeasuredProvider, inputCharacters?: number) {
+export function providerFetch(input: string | URL | Request, init: RequestInit = {}, provider?: MeasuredProvider, inputCharacters?: number, model?: string) {
   const signal = deadlines.getStore()?.signal;
   if (signal?.aborted) throw new ProviderOperationTimeout("provider_timeout");
   const options = { ...init, ...(signal ? { signal: init.signal ? AbortSignal.any([signal, init.signal]) : signal } : {}) };
   if (options.signal?.aborted) throw new ProviderOperationTimeout("provider_timeout");
   const startedAt = performance.now();
-  if (provider) textAttempt(provider);
+  const record = provider && textAttempt(provider, inputCharacters, model);
   const attempted = fetch(input, options);
   if (!provider) return attempted;
   return attempted.then(response => {
+    record?.(response);
     recordProviderEvent({ kind: "transport_attempt", provider, inputCharacters, outcome: httpAttemptOutcome(response.status), durationMs: Math.round(performance.now() - startedAt) });
     return response;
   }, error => {
