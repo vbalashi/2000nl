@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "contractId": "2000nl-db-470",
+  "contractId": "2000nl-db-471",
   "rollout": {
     "status": "hold",
-    "requiredMigrationId": 470
+    "requiredMigrationId": 471
   },
   "baseline": {
     "migrationId": 287,
@@ -881,11 +881,16 @@
       "migrationId": 470,
       "file": "db/migrations/470_audiofilms_video_collections.sql",
       "sha256": "0c08cc62b89b4a533d1a0e3a99211ddf30a5c267998420e8a835a12a97d5da6a"
+    },
+    {
+      "migrationId": 471,
+      "file": "db/migrations/471_model_usage.sql",
+      "sha256": "71573fbe50a6c3f07d4b009373dd51f396e578b3a221f452206f41df8b5b4f3c"
     }
   ],
-  "postflightProbe": "db/deploy-contract/postflight-470.sql",
+  "postflightProbe": "db/deploy-contract/postflight-471.sql",
   "readOnlyPostflightProbe": {
-    "file": "db/deploy-contract/read-only-postflight-470.sql",
-    "sha256": "af289f43b08eed70778e2ff5a218e12bbde6cf90e561c0efc1ad526d3f4c8e59"
+    "file": "db/deploy-contract/read-only-postflight-471.sql",
+    "sha256": "10752033c4741bdcdc6116a14708399141b96a4d837fe37e370c11503410eba7"
   }
 }

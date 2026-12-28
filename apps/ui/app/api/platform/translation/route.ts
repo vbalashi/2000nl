@@ -1,3 +1,4 @@
+import { modelRequest } from "@/lib/providers/modelRequest";
 import { enforceAudioFilmsTranslationAccess, isPontixClient, requireContextTranslation } from "@/lib/platform/translationAccess";
 import { safeTextTranslation } from "@/lib/translation/safeTextTranslation";
 import { readProviderJson, assertProviderInput, providerErrorResponse } from "@/lib/providers/providerSafety";
@@ -85,103 +86,105 @@ export async function POST(request: NextRequest) {
       auth.status,
     );
   }
-  const scopeError = requirePlatformScope(auth, "platform:write");
-  if (scopeError) {
-    const payload = await scopeError.json().catch(() => null);
-    return reply(
-      {
-        entryId,
-        targetLang: explicitTargetLang,
-        ...(payload && typeof payload === "object" ? payload : { error: "translation_failed" }),
-      },
-      scopeError.status,
-    );
-  }
-
-  let requestedTargetLang = explicitTargetLang;
-  if (!requestedTargetLang) {
-    const { data, error } = await auth.supabase
-      .from("user_settings")
-      .select("translation_lang")
-      .eq("user_id", auth.user.id)
-      .maybeSingle();
-    if (error) {
+  return modelRequest(auth, item ? "draft" : "dictionary", async () => {
+    const scopeError = requirePlatformScope(auth, "platform:write");
+    if (scopeError) {
+      const payload = await scopeError.json().catch(() => null);
       return reply(
-        { entryId, targetLang: null, error: "translation_preference_failed", detail: error.message },
-        500,
+        {
+          entryId,
+          targetLang: explicitTargetLang,
+          ...(payload && typeof payload === "object" ? payload : { error: "translation_failed" }),
+        },
+        scopeError.status,
       );
     }
-    requestedTargetLang = data?.translation_lang ?? "en";
-  }
 
-  const language = normalizeTargetLanguage(requestedTargetLang ?? "en");
-  if ("error" in language) {
-    return reply(
-      { entryId, targetLang: requestedTargetLang, error: language.error },
-      400,
-    );
-  }
-  const { targetLang, dbLang } = language;
-
-  if (item) {
-    // Drafts contain caller-supplied free text. Existing dictionary entries below
-    // are fetched by ID under their own read policy.
-    if (isPontixClient(auth.principal) || enforceAudioFilmsTranslationAccess(auth.principal)) {
-      const denied = await requireContextTranslation(auth.user.id);
-      if (denied) return withPlatformCors(request, denied);
+    let requestedTargetLang = explicitTargetLang;
+    if (!requestedTargetLang) {
+      const { data, error } = await auth.supabase
+        .from("user_settings")
+        .select("translation_lang")
+        .eq("user_id", auth.user.id)
+        .maybeSingle();
+      if (error) {
+        return reply(
+          { entryId, targetLang: null, error: "translation_preference_failed", detail: error.message },
+          500,
+        );
+      }
+      requestedTargetLang = data?.translation_lang ?? "en";
     }
-    const draftTranslation = await translateDraftItem(item, targetLang, auth.user.id);
-    return reply(draftTranslation.payload, draftTranslation.status);
-  }
-  if (!entryId) {
-    return reply({ error: "missing_entry_id" }, 400);
-  }
 
-  const currentCard=body?.currentCard===undefined?undefined:parseCurrentTrainingCardRead(body.currentCard);
-  if(currentCard===null)return reply({error:"invalid_current_training_card_request"},400);
-  if(currentCard && (auth.principal.authKind!=="first_party" || process.env.NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED!=="true"))
-    return reply({error:"current_training_card_forbidden"},403);
-  const readCurrent=()=>auth.supabase.rpc("read_current_training_entry_v1",{
-    p_user_id:auth.user.id,p_session_id:currentCard!.sessionId,p_permit_id:currentCard!.permitId,
+    const language = normalizeTargetLanguage(requestedTargetLang ?? "en");
+    if ("error" in language) {
+      return reply(
+        { entryId, targetLang: requestedTargetLang, error: language.error },
+        400,
+      );
+    }
+    const { targetLang, dbLang } = language;
+
+    if (item) {
+      // Drafts contain caller-supplied free text. Existing dictionary entries below
+      // are fetched by ID under their own read policy.
+      if (isPontixClient(auth.principal) || enforceAudioFilmsTranslationAccess(auth.principal)) {
+        const denied = await requireContextTranslation(auth.user.id);
+        if (denied) return withPlatformCors(request, denied);
+      }
+      const draftTranslation = await translateDraftItem(item, targetLang, auth.user.id);
+      return reply(draftTranslation.payload, draftTranslation.status);
+    }
+    if (!entryId) {
+      return reply({ error: "missing_entry_id" }, 400);
+    }
+
+    const currentCard=body?.currentCard===undefined?undefined:parseCurrentTrainingCardRead(body.currentCard);
+    if(currentCard===null)return reply({error:"invalid_current_training_card_request"},400);
+    if(currentCard && (auth.principal.authKind!=="first_party" || process.env.NEXT_PUBLIC_AUTHOR_ENTRY_ARCHIVE_ENABLED!=="true"))
+      return reply({error:"current_training_card_forbidden"},403);
+    const readCurrent=()=>auth.supabase.rpc("read_current_training_entry_v1",{
+      p_user_id:auth.user.id,p_session_id:currentCard!.sessionId,p_permit_id:currentCard!.permitId,
+    });
+    let entry:DictionaryLookupPayload & {archived_at?:string|null};
+    if(currentCard){
+      const {data,error}=await readCurrent();
+      const item=Array.isArray(data?.items)?data.items.find((value:{id?:string})=>value.id===entryId):null;
+      if(error||!item)return reply({error:"current_training_permit_invalid"},403);
+      entry=item;
+    }else{
+      const {data,error}=await auth.supabase.rpc("fetch_dictionary_entry_by_id_gated",{p_entry_id:entryId});
+      if(error)return reply({entryId,targetLang,error:error.message},500);
+      entry=data;
+    }
+    if(!entry?.raw)return reply({entryId,targetLang,error:"word_entry_not_found"},404);
+    const translationInput={
+      wordEntryId:entryId,word:entry,targetLang,dbLang,
+      force:boolParam(body?.force),debug:boolParam(body?.debug),observeOnly:boolParam(body?.observeOnly),priority:body?.background===true?0:10,
+    };
+    const currentStillAuthorized = async () => {
+      const {data,error}=await readCurrent();
+      return !error && Array.isArray(data?.items) && data.items.some((value:{id?:string})=>value.id===entryId);
+    };
+    const result=currentCard && entry.archived_at
+      ? await requestCurrentTrainingCardTranslation(translationInput,currentStillAuthorized)
+      : await requestDictionaryMeaningTranslation(translationInput);
+    // A request can start before archive and outlive a takeover or permit expiry.
+    // Recheck every explicit current-card response, including the ordinary path.
+    if (currentCard && !await currentStillAuthorized()) {
+      return reply({error:"current_training_permit_invalid"},403);
+    }
+    if (!currentCard && !await dictionaryEntrySourceStillReadable(auth, entry)) {
+      return reply({error:"word_entry_not_found"},404);
+    }
+    const response = reply({ entryId, targetLang, ...result.payload }, result.httpStatus);
+    response.headers.set("X-Platform-Cache", result.cacheStatus);
+    response.headers.set(
+      "Server-Timing",
+      `route.total;dur=${Math.max(0, performance.now() - startedAt).toFixed(1)}`,
+    );
+    return response;
   });
-  let entry:DictionaryLookupPayload & {archived_at?:string|null};
-  if(currentCard){
-    const {data,error}=await readCurrent();
-    const item=Array.isArray(data?.items)?data.items.find((value:{id?:string})=>value.id===entryId):null;
-    if(error||!item)return reply({error:"current_training_permit_invalid"},403);
-    entry=item;
-  }else{
-    const {data,error}=await auth.supabase.rpc("fetch_dictionary_entry_by_id_gated",{p_entry_id:entryId});
-    if(error)return reply({entryId,targetLang,error:error.message},500);
-    entry=data;
-  }
-  if(!entry?.raw)return reply({entryId,targetLang,error:"word_entry_not_found"},404);
-  const translationInput={
-    wordEntryId:entryId,word:entry,targetLang,dbLang,
-    force:boolParam(body?.force),debug:boolParam(body?.debug),observeOnly:boolParam(body?.observeOnly),priority:body?.background===true?0:10,
-  };
-  const currentStillAuthorized = async () => {
-    const {data,error}=await readCurrent();
-    return !error && Array.isArray(data?.items) && data.items.some((value:{id?:string})=>value.id===entryId);
-  };
-  const result=currentCard && entry.archived_at
-    ? await requestCurrentTrainingCardTranslation(translationInput,currentStillAuthorized)
-    : await requestDictionaryMeaningTranslation(translationInput);
-  // A request can start before archive and outlive a takeover or permit expiry.
-  // Recheck every explicit current-card response, including the ordinary path.
-  if (currentCard && !await currentStillAuthorized()) {
-    return reply({error:"current_training_permit_invalid"},403);
-  }
-  if (!currentCard && !await dictionaryEntrySourceStillReadable(auth, entry)) {
-    return reply({error:"word_entry_not_found"},404);
-  }
-  const response = reply({ entryId, targetLang, ...result.payload }, result.httpStatus);
-  response.headers.set("X-Platform-Cache", result.cacheStatus);
-  response.headers.set(
-    "Server-Timing",
-    `route.total;dur=${Math.max(0, performance.now() - startedAt).toFixed(1)}`,
-  );
-  return response;
 }
 
 async function translateDraftItem(

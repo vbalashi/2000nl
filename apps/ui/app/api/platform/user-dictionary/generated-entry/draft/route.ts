@@ -1,3 +1,4 @@
+import { modelRequest } from "@/lib/providers/modelRequest";
 import { NextRequest } from "next/server";
 import { isPontixClient, requireContextTranslation } from "@/lib/platform/translationAccess";
 import {
@@ -36,14 +37,16 @@ export async function POST(request: NextRequest) {
   if (auth instanceof Response) {
     return withPlatformCors(request, auth);
   }
-  const scopeError = requirePlatformScope(auth, "platform:write");
-  if (scopeError) return withPlatformCors(request, scopeError);
+  return modelRequest(auth, "article", async () => {
+    const scopeError = requirePlatformScope(auth, "platform:write");
+    if (scopeError) return withPlatformCors(request, scopeError);
 
-  if (isPontixClient(auth.principal)) {
-    const denied = await requireContextTranslation(auth.user.id);
-    if (denied) return withPlatformCors(request, denied);
-  }
-  const body = await readJson(request);
-  const result = await draftGeneratedUserDictionaryEntry(auth, body);
-  return reply(result.payload, result.status);
+    if (isPontixClient(auth.principal)) {
+      const denied = await requireContextTranslation(auth.user.id);
+      if (denied) return withPlatformCors(request, denied);
+    }
+    const body = await readJson(request);
+    const result = await draftGeneratedUserDictionaryEntry(auth, body);
+    return reply(result.payload, result.status);
+  });
 }
