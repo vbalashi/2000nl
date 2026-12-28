@@ -277,7 +277,7 @@ export function AuthScreen({ footer, connectRequest, connectBrand, collectionSlu
     {onReturn && <button className={styles.back} onClick={leave}>{returnLabel ?? ui.trainingHistory.back}</button>}
     {!footer && <LegalLinks/>}
   </div>;
-  return <div className={`${theme.theme} ${styles.page}`} data-colour-mode="app" data-connect-brand={connectBrand}>
+  return <div className={`${theme.theme} ${styles.page}`} data-colour-mode={connectBrand === "audiofilms" ? undefined : "app"} data-connect-brand={connectBrand}>
     <div className={styles.wrap}>
       {header ?? <div className={styles.header}><BrandLogo className="text-xl font-medium" accentClassName="text-inherit"/></div>}
       {panel}

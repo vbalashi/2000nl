@@ -220,7 +220,7 @@ function ConnectAuthorizePageContent() {
     <TermsGate>
       <main
         className={`${theme.theme} ${brand ? accessStyles.connectPage : ""} flex min-h-screen flex-col gap-[38px] bg-[var(--practice-canvas)] px-6 pb-8 pt-5 sm:gap-[58px] sm:px-8 sm:pt-6`}
-        data-colour-mode="app"
+        data-colour-mode={brand === "audiofilms" ? undefined : "app"}
         data-connect-brand={brand}
       >
         <header className="flex min-h-9 items-center justify-between gap-4">
