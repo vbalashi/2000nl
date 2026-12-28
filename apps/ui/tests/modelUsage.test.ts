@@ -67,7 +67,18 @@ test("storage errors are bounded and never repeat billable work", async () => {
   expect(rpc.mock.calls[0][1].p_client).toBe("other");
   expect(warn.mock.calls).toEqual([["model_usage_write_failed"]]);
 });
-test.each([["production","1"],["staging","0"],["","1"]])("refuses collection in %s with switch %s",async (environment,flag)=>{
+test("production requires explicit opt-in for both server processes", async () => {
+  vi.stubEnv("DEPLOYMENT_ENV", "production");
+  vi.stubEnv("MODEL_USAGE_ENABLED", undefined);
+  await invoke(null, hit);
+  await measureDictionaryJob(writer, async () => 1);
+  expect(rpc).not.toHaveBeenCalled();
+  vi.stubEnv("MODEL_USAGE_ENABLED", "1");
+  await invoke(null, hit);
+  await measureDictionaryJob(writer, async () => 1);
+  expect(rpc.mock.calls.map(([, event]) => event.p_account)).toEqual(["verified", null]);
+});
+test.each([["production","0"],["staging","0"],["","1"],["preview","1"]])("refuses collection in %s with switch %s",async (environment,flag)=>{
   vi.stubEnv("DEPLOYMENT_ENV",environment);
   vi.stubEnv("MODEL_USAGE_ENABLED",flag);
   await invoke(null,hit);

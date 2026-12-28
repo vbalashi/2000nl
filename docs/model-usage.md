@@ -1,9 +1,9 @@
-# Model usage staging pilot
+# Account-level model usage
 
-The pilot is off by default. It requires the DB471 schema, DEPLOYMENT_ENV=staging
-and MODEL_USAGE_ENABLED=1 in each participating server process. The contract is
-on hold. Enabling this feature requires a separate managed rollout. It never
-changes allowances, payment decisions, retries or the provider budget.
+Collection requires DB471 and explicit MODEL_USAGE_ENABLED=1 in each
+participating server process with DEPLOYMENT_ENV set to staging or production.
+It defaults to off for standalone deployments. It never changes allowances,
+payment decisions, retries or the provider budget.
 
 The server resolves the account and connected client from the authenticated
 session. HTTP fields supplied by the caller cannot override them. The category
@@ -32,8 +32,10 @@ self-service endpoint must derive the account from the session. No access is
 granted directly to a browser. No prompt, response body, email, IP address,
 token value or bearer credential is stored. The account UUID is personal data.
 Deleting the account cascades to its records. Each successful new insert removes
-up to 100 requests older than 30 days and their attempts. This is a pilot
-default. If writes stop, schedule cleanup separately before any wider rollout.
+up to 100 requests older than 30 days and their attempts. Scheduled provider housekeeping
+also removes up to 1000 expired requests per run even on idle systems.
+Standalone installations must keep housekeeping or the retention schedule
+active. Monitor overdue rows to detect scheduling failures or a backlog.
 
 This query returns daily UTC totals by service for the last seven complete days.
 For a heatmap use hour_utc directly. For weekly totals use date_trunc('week',

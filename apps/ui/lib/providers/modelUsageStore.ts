@@ -9,8 +9,8 @@ export type Attempt = {
 };
 export type UsageWriter = () => SupabaseClient | null;
 export function usageEnabled() {
-  // Opt in only within the staging pilot. Never infer consent from existing provider keys.
-  return process.env.DEPLOYMENT_ENV === "staging" && process.env.MODEL_USAGE_ENABLED === "1";
+  const environment = process.env.DEPLOYMENT_ENV;
+  return (environment === "staging" || environment === "production") && process.env.MODEL_USAGE_ENABLED === "1";
 }
 
 export async function persistUsage(writer: UsageWriter, event: {

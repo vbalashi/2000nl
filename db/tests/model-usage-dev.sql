@@ -34,6 +34,13 @@ BEGIN
    RAISE EXCEPTION 'negative tokens accepted';
  EXCEPTION WHEN check_violation THEN NULL; END;
  IF EXISTS (SELECT FROM private.model_requests WHERE request_id=bad_id) THEN RAISE EXCEPTION 'partial insertion'; END IF;
+ INSERT INTO private.model_requests(request_id,account_id,started_at,client,operation,http_status,duration_ms,pending)
+ VALUES (bad_id,account,started-interval '31 days','2000nl','assistant',200,1,false);
+ INSERT INTO private.model_attempts(request_id,attempt,provider) VALUES (bad_id,1,'gemini');
+ PERFORM private.expire_model_usage_v1();
+ IF EXISTS (SELECT FROM private.model_attempts WHERE request_id=bad_id)
+    OR NOT EXISTS (SELECT FROM private.model_requests WHERE request_id=id)
+ THEN RAISE EXCEPTION 'idle_retention_failed'; END IF;
  PERFORM public.record_model_usage_v1(bad_id,NULL,started,'dictionary_worker','dictionary_job',200,3,NULL,false,sample_calls);
  PERFORM public.record_model_usage_v1(gen_random_uuid(),account,started,'audiofilms_server','translate',200,3,NULL,false,
    '[{"provider":"deepl","status":200,"inputCharacters":21}]');
