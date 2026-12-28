@@ -31,6 +31,8 @@ test("PKCE callback exchanges once and reaches the app without auth_failed", asy
 
 for (const outcome of ["approve", "cancel"] as const) {
   test(`first Google sign-in resumes Connect and can ${outcome}`, async ({ page, baseURL }) => {
+    const colorScheme = outcome === "approve" ? "dark" : "light";
+    await page.emulateMedia({ colorScheme });
     const callback = "https://audiofilms-fixture.invalid/callback";
     const params = new URLSearchParams({
       response_type: "code",
@@ -95,6 +97,10 @@ for (const outcome of ["approve", "cancel"] as const) {
     await page.goto(`/connect/authorize?${params}`);
     const google = page.getByRole("button", { name: /Google/ });
     await expect(google).toBeVisible();
+    const brandPage = page.locator('[data-connect-brand="audiofilms"]');
+    if (colorScheme === "dark") await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    await expect(brandPage.locator("form button")).toHaveCSS("background-color", "rgb(255, 209, 102)");
+    await expect(brandPage).toHaveCSS("background-color", "rgb(17, 18, 21)");
     const guestMetadataReads = metadataReads;
     // The callback loads another document before returning to Connect.
     // Verify the exchange and the resumed client read separately from rendering.
@@ -112,6 +118,9 @@ for (const outcome of ["approve", "cancel"] as const) {
     await expect(page.getByText("Dictionary and progress")).toBeVisible();
     await expect(page.getByText("Add words to practice, group them in personal collections by video and record review results.")).toBeVisible();
     await expect(page.getByText("Access between visits")).toBeVisible();
+    await expect(brandPage).toHaveCSS("background-color", "rgb(17, 18, 21)");
+    await expect(page.getByRole("button", { name: "Connect AudioFilms Fixture", exact: true }))
+      .toHaveCSS("background-color", "rgb(255, 209, 102)");
     const buttonName = outcome === "approve" ? "Connect AudioFilms Fixture" : "Don’t connect";
     await page.getByRole("button", { name: buttonName, exact: true }).click();
     await expect(page).toHaveURL((url) => url.origin + url.pathname === callback);
