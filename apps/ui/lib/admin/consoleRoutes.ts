@@ -12,6 +12,7 @@ export const adminConsolePermissions = {
   notifications: "notifications.manage",
   configuration: "owner",
   groups: "owner",
+  "model-usage": "owner",
 } as const;
 
 type ConsoleView = keyof typeof adminConsolePermissions;

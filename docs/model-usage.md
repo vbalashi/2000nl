@@ -64,3 +64,29 @@ views directly to count requests across multiple models.
 
 Run db/tests/model-usage-dev.sql only on an isolated database with a synthetic
 QA account. The test rolls back.
+
+## Owner report (DB472)
+
+The same-origin Admin console requests `GET /api/admin/model-usage`. Only a
+verified active operator session with the existing `owner` permission can read
+the report. Each delivery requires a successful `user.activity.read` audit
+event with target type `model_usage_report` or `model_usage_account`. An
+account-specific read identifies the target UUID in the protected audit log.
+The optional `X-Admin-Account-Id` header filters every section without putting
+the account in the request URL. Other filters are `days` (1, 7 or 30, default 7),
+`service`, `operation` and `page` (1-based, 25 accounts per page). Responses
+are private and uncached. Only the server service role can execute the aggregate
+RPC. The underlying tables and views stay private.
+
+All sections share a single query snapshot and a rolling window ending at
+statement start. UTC hour buckets at either boundary can be partial. Latency
+is the mean duration of a complete application request, including cache hits.
+Request failures use HTTP status 400 or above. Provider attempt failures also
+include missing status. A request can succeed after a failed attempt.
+Shared dictionary jobs count towards overall totals only when no account is
+selected. The account list excludes them and ranks by reported input plus
+output tokens. The model list includes the 100 most called provider/model
+pairs and returns the full pair count. Null means no measurement. A nonzero
+missing count indicates partial token coverage, even when sums are present.
+The report has no invoice or tariff data. Validate the DB472 report with
+`db/tests/admin-model-usage-dev.sql` on a disposable synthetic database.

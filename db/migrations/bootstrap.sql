@@ -176,3 +176,4 @@
 \i db/migrations/469_pontix_reader_cache.sql
 \i db/migrations/470_audiofilms_video_collections.sql
 \i db/migrations/471_model_usage.sql
+\i db/migrations/472_admin_model_usage.sql
