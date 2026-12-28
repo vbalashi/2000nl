@@ -890,7 +890,7 @@
     {
       "migrationId": 472,
       "file": "db/migrations/472_admin_model_usage.sql",
-      "sha256": "2002c7906c9914e388a3a15fe169985654334d8f95a5c42ca98fac15de8f7a65"
+      "sha256": "df373b5fe9e7a3da97d52594efd1fd95b710dde6af233af14ee1362b3836c7d1"
     }
   ],
   "postflightProbe": "db/deploy-contract/postflight-472.sql",

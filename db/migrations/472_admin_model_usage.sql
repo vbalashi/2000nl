@@ -26,16 +26,18 @@ BEGIN
     WHERE r.started_at >= since_at AND r.started_at < until_at
       AND (p_account IS NULL OR r.account_id=p_account)
       AND (p_operation IS NULL OR r.operation=p_operation)
-  ), selected AS MATERIALIZED (
-    SELECT * FROM requests WHERE p_service IS NULL OR service=p_service
   ), attempts AS MATERIALIZED (
-    SELECT a.* FROM private.model_attempts a JOIN selected USING (request_id)
+    SELECT r.*,a.attempt,a.provider,a.model,a.status,a.input_tokens,a.output_tokens,
+      a.input_characters,a.cached_input_tokens,a.reasoning_tokens
+    FROM requests r LEFT JOIN private.model_attempts a USING (request_id)
+    WHERE p_service IS NULL OR service=p_service
   ), per_request AS (
-    SELECT request_id,count(*) AS calls,
+    SELECT request_id,account_id,client,operation,duration_ms,cached,pending,http_status,utc_hour,service,
+      count(attempt) AS calls,
       count(*) FILTER (WHERE provider<>'deepl' AND (input_tokens IS NULL OR output_tokens IS NULL)) AS missing,
       sum(input_tokens) AS tokens_in,sum(output_tokens) AS tokens_out,
       sum(input_characters) FILTER (WHERE provider='deepl') AS chars
-    FROM attempts GROUP BY request_id
+    FROM attempts GROUP BY request_id,account_id,client,operation,duration_ms,cached,pending,http_status,utc_hour,service
   ), groups AS (
     SELECT CASE WHEN grouping(service)=0 THEN 'services' WHEN grouping(operation)=0 THEN 'operations'
         WHEN grouping(client)=0 THEN 'clients' WHEN grouping(account_id)=0 THEN 'accounts'
@@ -45,7 +47,7 @@ BEGIN
       count(*) FILTER (WHERE pending) AS pending,count(*) FILTER (WHERE http_status>=400) AS failed,
       round(avg(duration_ms)) AS avg_ms,coalesce(sum(calls),0) AS calls,coalesce(sum(missing),0) AS missing,
       sum(tokens_in) AS tokens_in,sum(tokens_out) AS tokens_out,sum(chars) AS chars
-    FROM selected LEFT JOIN per_request USING (request_id)
+    FROM per_request
     GROUP BY GROUPING SETS ((),(service),(operation),(client),(account_id),(utc_hour))
   ), accounts AS (
     SELECT * FROM groups WHERE dimension='accounts' AND key IS NOT NULL
@@ -58,7 +60,7 @@ BEGIN
       count(cached_input_tokens) AS cached_reports,count(input_characters) AS character_reports,
       sum(input_tokens) AS tokens_in,sum(output_tokens) AS tokens_out,
       sum(cached_input_tokens) AS cached_in,sum(reasoning_tokens) AS reasoning,sum(input_characters) AS chars
-    FROM attempts GROUP BY provider,model
+    FROM attempts WHERE attempt IS NOT NULL GROUP BY provider,model
   ), top_models AS (
     SELECT * FROM models ORDER BY calls DESC,provider,model LIMIT 100
   )
