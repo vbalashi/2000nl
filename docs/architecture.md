@@ -401,3 +401,26 @@ OpenAI reasoning is included in completion tokens. Gemini candidate and thought
 counts are separate. Use the per-attempt model and provider for pricing.
 This report covers platform text translations only, excluding assistant chats,
 article generation, direct browser translation and background dictionary work.
+
+### Reader alignment limits
+
+The default is 60 words. Set `PONTIX_ALIGNMENT_WORDS` to an integer from 1 through
+100 to change it. `PONTIX_ALIGNMENT_CONFIG` optionally contains private JSON such
+as `{"default":25,"accounts":{"<account UUID>":100}}`. Only the verified account
+ID is used. Keep real identifiers out of source control and logs.
+
+For live changes, configure `PONTIX_ALIGNMENT_CONFIG_FILE` with a server-only path
+in a read-only mounted directory outside the web root. This replaces the inline
+JSON. Atomically replace the file within that directory. The access and structured
+translation endpoints reread the policy on every request. Remove an override to
+return to the configured default. Invalid or unavailable JSON falls back to
+`PONTIX_ALIGNMENT_WORDS`, then 60. Use 25 as the fallback during a restricted trial.
+Changes to environment variables themselves require restarting the process.
+
+The access response exposes only the effective `alignmentWordLimit`. Existing
+Premium, character, output, timeout and quota checks still apply. The limit
+does not participate in the translation cache identity. For comparison pipe
+application logs through `node scripts/text-usage.mjs --by-limit`. Results group
+by client, format, effective limit, length band and targets per request. A plain
+translation requests one target at a time. Include failed attempts and compare
+similar lengths and target counts. No per-user analytics identifier is emitted.

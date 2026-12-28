@@ -14,3 +14,14 @@ test("separates clients and cache hits, deduplicates events, includes failed spe
     failed: 1, repaired: 0, attempts: 1, withoutUsage: 0, inputTokens: 10, outputTokens: 3, cachedInputTokens: 4, reasoningTokens: 1 });
   assert.equal(result.audiofilms_web.withoutUsage, 1);
 });
+test("separates experiment limits, actual word counts, target counts and plain requests", () => {
+  const rows = [[60,37,1,true], [100,37,1,true], [60,61,2,false]].map(([limit,words,targets,aligned], i) =>
+    JSON.stringify({ channel:"text_translation_usage", schema:1, client:"pontix_chrome", requestId:String(i),
+      attempts:[{inputTokens:123, outputTokens:86}], reader:{limit,words,targets,aligned} }));
+  const output = execFileSync(process.execPath, [fileURLToPath(new URL("text-usage.mjs", import.meta.url)), "--by-limit"],
+    { input: rows.join("\n") });
+  const result = JSON.parse(String(output));
+  assert.equal(result["pontix_chrome/aligned/limit-60/words-26-60/targets-1"].inputTokens, 123);
+  assert.equal(result["pontix_chrome/aligned/limit-100/words-26-60/targets-1"].attempts, 1);
+  assert.equal(result["pontix_chrome/plain/limit-60/words-61-100/targets-2"].outputTokens, 86);
+});

@@ -1,3 +1,4 @@
+import { DEFAULT_READER_WORDS, MAX_READER_WORDS } from "../platform/readerLimits";
 import { readerIssue, readerRepair } from "../providers/textUsage";
 import { activeReaderMeaning, readerContract } from "./readerMeaning";
 import {
@@ -20,7 +21,7 @@ const code = (v: unknown): v is string => typeof v === "string" && /^[a-z]{2,3}$
 const nonEmpty = (v: unknown, limit: number): v is string =>
   typeof v === "string" && !!v.trim() && v.length <= limit;
 
-export function parseReaderRequest(body: Record<string, unknown>) {
+export function parseReaderRequest(body: Record<string, unknown>, wordLimit = DEFAULT_READER_WORDS) {
   const { text, contextText, start, targets } = body;
   if (
     body.format !== READER_FORMAT ||
@@ -45,7 +46,9 @@ export function parseReaderRequest(body: Record<string, unknown>) {
     text.matchAll(/[\p{L}\p{M}\p{N}]+(?:['’\-][\p{L}\p{M}\p{N}]+)*/gu),
     (match, id) => ({ id, text: match[0] }),
   );
-  if (!words.length || words.length > 25) throw new ProviderWorkError("invalid_reader_selection", 400);
+  if (!words.length) throw new ProviderWorkError("invalid_reader_selection", 400);
+  if (!Number.isSafeInteger(wordLimit) || words.length > Math.min(MAX_READER_WORDS, wordLimit))
+    throw new ProviderWorkError("reader_alignment_limit", 400);
   return { selection: text, sentence: contextText, start, targets, words };
 }
 type RequestData = ReturnType<typeof parseReaderRequest>;

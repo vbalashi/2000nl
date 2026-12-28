@@ -64,7 +64,7 @@ test.each([
   const result = await GET(request());
   expect(result.headers.get("cache-control")).toBe("no-store");
   expect(result.headers.get("access-control-allow-origin")).toBe(origin);
-  expect(await result.json()).toEqual({ commercialEnabled, contextTranslation, readerDiscussion, aiRepliesRemaining });
+  expect(await result.json()).toEqual({ commercialEnabled, contextTranslation, readerDiscussion, aiRepliesRemaining, alignmentWordLimit: 60 });
   expect(rpc).toHaveBeenCalledExactlyOnceWith("read_assistant_allowances_v1", { p_user: "reader", p_allow_sandbox: false });
 });
 
@@ -164,4 +164,41 @@ test("creating a dictionary article keeps existing first-party and AudioFilms pe
   }
   expect(provider).toHaveBeenCalledTimes(2);
   expect(rpc).not.toHaveBeenCalled();
+});
+
+test("the verified account selects the limit at discovery and enforcement, before provider work", async () => {
+  vi.stubEnv("PONTIX_ALIGNMENT_CONFIG", JSON.stringify({ default: 25, accounts: { reader: 100 } }));
+  const words = (count: number) => {
+    const input = Array(count).fill("a").join(" ");
+    return request({ ...structured, text: input, contextText: input });
+  };
+  expect((await (await GET(request())).json()).alignmentWordLimit).toBe(100);
+  expect((await text(words(100))).status).toBe(403); // Valid selection still requires Premium.
+  expect((await (await text(words(101))).json()).error).toBe("reader_alignment_limit");
+  auth.mockResolvedValue({ user: { id: "another" }, principal });
+  expect((await (await GET(request())).json()).alignmentWordLimit).toBe(25);
+  expect((await (await text(words(26))).json()).error).toBe("reader_alignment_limit");
+  expect((await text(request({ ...structured, alignmentWordLimit: 100 }))).status).toBe(400);
+  vi.stubEnv("PONTIX_ALIGNMENT_CONFIG", '{"default":101}');
+  expect((await (await GET(request())).json()).alignmentWordLimit).toBe(60);
+  expect((await text(words(60))).status).toBe(403);
+  expect((await text(words(61))).status).toBe(400);
+});
+
+test("an operator can change the account limit without restarting the server", async () => {
+  const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = await mkdtemp(join(tmpdir(), "reader-limit-"));
+  const file = join(dir, "limits.json");
+  try {
+    vi.stubEnv("PONTIX_ALIGNMENT_WORDS", "25");
+    vi.stubEnv("PONTIX_ALIGNMENT_CONFIG_FILE", file);
+    await writeFile(file, '{"accounts":{"reader":100}}');
+    expect((await (await GET(request())).json()).alignmentWordLimit).toBe(100);
+    await writeFile(file, '{"accounts":{"reader":60}}');
+    expect((await (await GET(request())).json()).alignmentWordLimit).toBe(60);
+    await writeFile(file, 'invalid');
+    expect((await (await GET(request())).json()).alignmentWordLimit).toBe(25);
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });

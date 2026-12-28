@@ -141,7 +141,7 @@ test("reject ambiguous boundaries, unsupported fields and excessive output befor
     { provider: "x" },
     { format: "unknown" },
     { purpose: "manual-dictionary-card" },
-    { text: "a ".repeat(26), contextText: "a ".repeat(26), start: 0 },
+    { text: "a ".repeat(61), contextText: "a ".repeat(61), start: 0 },
   ]) {
     expect((await send(patch)).status).toBe(400);
   }
@@ -521,4 +521,16 @@ test("overlapping clients keep usage separate, including denied requests", async
     expect(events[1].attempts[0]).not.toHaveProperty("inputTokens");
     expect(events[0].requestId).not.toEqual(events[1].requestId);
   } finally { logger.mockRestore(); }
+});
+
+test.each([37, 60, 100])("Reader aligns all %i words including the last occurrence", async count => {
+  if (count === 100) vi.stubEnv("PONTIX_ALIGNMENT_CONFIG", '{"default":25,"accounts":{"reader":100}}');
+  const words = Array(count).fill("test");
+  const text = words.join(" ");
+  const segments = words.map((word, i) => ({ text: (i ? " " : "") + word, ids: [i] }));
+  provider.mockResolvedValueOnce(completion({source: "nl", translations: [{target:"en", segments, glosses: words}]}));
+  const result = await send({text, contextText:text, start:0, targets:["en"]});
+  expect(result.status).toBe(200);
+  expect((await result.json()).translations[0].segments.at(-1).ids).toEqual([count - 1]);
+  expect(provider).toHaveBeenCalledOnce();
 });

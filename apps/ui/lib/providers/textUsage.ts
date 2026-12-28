@@ -10,6 +10,7 @@ type Attempt = {
 };
 type Detail = { reason: string; row?: number; segment?: number; expected?: number; actual?: number };
 type Usage = {
+  reader?: { words: number; limit: number; targets: number; aligned: boolean };
   attempts: Attempt[]; validation?: Detail; repairs: string[];
   status?: "ready" | "pending" | "missing" | "failed"; cached?: boolean;
 };
@@ -68,4 +69,9 @@ export function readerIssue(reason: string, row?: number, segment?: number, expe
 export function readerRepair(reason: "target_order" | "segment_spacing") {
   const repairs = context.getStore()?.repairs;
   if (repairs && !repairs.includes(reason)) repairs.push(reason);
+}
+
+export function readerDimensions(words: number, limit: number, targets: number, aligned: boolean) {
+  const usage = context.getStore();
+  if (usage) usage.reader = { words, limit, targets, aligned };
 }
