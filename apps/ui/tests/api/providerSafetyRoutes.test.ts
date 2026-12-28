@@ -39,6 +39,8 @@ test("oversized text/context and draft items fail before any admission/provider"
 test("purpose nonce cannot bust cache; established connected purposes remain accepted",async()=>{
  expect((await textPost(request({text:"huis",purpose:"nonce-123",targetLanguageCode:"en"}))).status).toBe(400);
  expect(work.rpc).not.toHaveBeenCalled();
+ mocks.service.mockReturnValue({supabase:{rpc:(name:string,args:Record<string, unknown>)=>
+   name==="read_assistant_allowances_v1" ? {data:{commercialEnabled:false}} : work.rpc(name,args)}});
  for(const purpose of ["youtube-recall","youtube-span-translation","youtube-phrase-practice","pontix-phrase"]){
    expect((await textPost(request({text:"huis",purpose,targetLanguageCode:"en"}))).status).toBe(200);
  }

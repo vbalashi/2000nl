@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { isPontixClient, requireContextTranslation } from "@/lib/platform/translationAccess";
 import {
   getAuthenticatedSupabase,
   jsonNoStore,
@@ -38,6 +39,10 @@ export async function POST(request: NextRequest) {
   const scopeError = requirePlatformScope(auth, "platform:write");
   if (scopeError) return withPlatformCors(request, scopeError);
 
+  if (isPontixClient(auth.principal)) {
+    const denied = await requireContextTranslation(auth.user.id);
+    if (denied) return withPlatformCors(request, denied);
+  }
   const body = await readJson(request);
   const result = await draftGeneratedUserDictionaryEntry(auth, body);
   return reply(result.payload, result.status);

@@ -110,3 +110,27 @@ describe("opt-in caption alignment", () => {
     expect(parseOpenAITranslationResult(JSON.stringify({ translations: ["ok"], alignment: [unit] }), 1)).not.toHaveProperty("alignment");
   });
 });
+
+test("Pontix asks for an explanation in the original language even when the language is inferred", () => {
+  for (const sourceLanguageCode of ["auto", "ru"]) {
+    const [system, user] = buildOpenAITranslationMessages(["коса"], "ru", {
+      purpose: "pontix-phrase", sourceLanguageCode, contextText: "Песчаная коса уходила в море.",
+    });
+    expect(system.content).toContain("plain-language definition");
+    expect(JSON.parse(user.content)).toMatchObject({ texts: ["коса"], targetLanguageCode: "ru", sourceLanguageCode });
+  }
+  expect(buildOpenAITranslationMessages(["коса"], "ru", {
+    purpose: "youtube-phrase-practice",
+  })[0].content).not.toContain("plain-language definition");
+});
+
+test("Pontix asks for a real contrast before rendering a literal alternative", () => {
+  const [system, user] = buildOpenAITranslationMessages(["Kom langs bij onze voorstelling."], "ru", {
+    purpose: "pontix-phrase", sourceLanguageCode: "nl",
+  });
+  expect(system.content).toContain("real contrast in meaning");
+  expect(system.content).toContain("Do not copy the sentence");
+  expect(JSON.parse(user.content).responseFormat.literalTranslations).toContain("literal image");
+  const other = buildOpenAITranslationMessages(["Kom langs."], "ru", { purpose: "youtube-phrase-practice" });
+  expect(JSON.parse(other[1].content).responseFormat.literalTranslations).toEqual(["string"]);
+});

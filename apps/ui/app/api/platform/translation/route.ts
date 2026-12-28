@@ -1,3 +1,4 @@
+import { enforceAudioFilmsTranslationAccess, isPontixClient, requireContextTranslation } from "@/lib/platform/translationAccess";
 import { safeTextTranslation } from "@/lib/translation/safeTextTranslation";
 import { readProviderJson, assertProviderInput, providerErrorResponse } from "@/lib/providers/providerSafety";
 import { dictionaryEntrySourceStillReadable } from "@/lib/platform/dictionaryEntryReadAuthority";
@@ -123,6 +124,12 @@ export async function POST(request: NextRequest) {
   const { targetLang, dbLang } = language;
 
   if (item) {
+    // Drafts contain caller-supplied free text. Existing dictionary entries below
+    // are fetched by ID under their own read policy.
+    if (isPontixClient(auth.principal) || enforceAudioFilmsTranslationAccess(auth.principal)) {
+      const denied = await requireContextTranslation(auth.user.id);
+      if (denied) return withPlatformCors(request, denied);
+    }
     const draftTranslation = await translateDraftItem(item, targetLang, auth.user.id);
     return reply(draftTranslation.payload, draftTranslation.status);
   }

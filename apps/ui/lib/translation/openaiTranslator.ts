@@ -133,6 +133,7 @@ export class OpenAITranslator implements ITranslator {
       {
         sourceLanguageCode: request.sourceLanguageCode,
         purpose: request.purpose,
+        readerInstruction: request.readerInstruction,
         contextText: request.contextText ?? undefined,
         alignment: request.alignment,
       },

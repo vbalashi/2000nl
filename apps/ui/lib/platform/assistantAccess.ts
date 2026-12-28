@@ -1,3 +1,4 @@
+import { canDiscussReading } from "./translationAccess";
 import { isAudioFilmsWebClient } from "@/lib/connect/audioFilmsClient";
 import { randomUUID } from "node:crypto";
 import { getAuthenticatedSupabase, getPlatformServiceSupabase, jsonNoStore } from "./serverSupabase";
@@ -9,10 +10,13 @@ import {
   type AssistantAllowanceKind,
 } from "./assistantAllowanceContract";
 
-async function authenticateAssistant(request: Request, selection = false) {
+type Audience = "first_party" | "audiofilms" | "pontix";
+async function authenticateAssistant(request: Request, audience: Audience = "first_party") {
   const auth = await getAuthenticatedSupabase(request);
   if (auth instanceof Response) return auth;
-  if (selection) {
+  if (audience === "pontix") {
+    if (!canDiscussReading(auth.principal)) return jsonNoStore({ error: "insufficient_scope" }, 403);
+  } else if (audience === "audiofilms") {
     const {authKind, connectedClientId, scopes} = auth.principal;
     if (authKind !== "connected_client" || !isAudioFilmsWebClient(connectedClientId) ||
       !scopes.has("platform:read") || !scopes.has("platform:write")) return jsonNoStore({error:"insufficient_scope"},403);
@@ -46,16 +50,20 @@ export async function withAssistantAllowance(
   kind: AssistantAllowanceKind,
   work: (auth: Exclude<Awaited<ReturnType<typeof getAuthenticatedSupabase>>, Response>) => Promise<Response>,
 ) {
-  return runWithAllowance(request, kind, work, false);
+  return runWithAllowance(request, kind, work, "first_party");
 }
 
 export function withSelectionAllowance(request: Request, work: Parameters<typeof withAssistantAllowance>[2]) {
-  return runWithAllowance(request, "ai_reply", work, true);
+  return runWithAllowance(request, "ai_reply", work, "audiofilms");
+}
+
+export function withReaderAllowance(request: Request, work: Parameters<typeof withAssistantAllowance>[2]) {
+  return runWithAllowance(request, "ai_reply", work, "pontix");
 }
 
 async function runWithAllowance(request: Request, kind: AssistantAllowanceKind,
-  work: Parameters<typeof withAssistantAllowance>[2], selection: boolean) {
-  const caller = await authenticateAssistant(request, selection);
+  work: Parameters<typeof withAssistantAllowance>[2], audience: Audience) {
+  const caller = await authenticateAssistant(request, audience);
   if (caller instanceof Response) return caller;
   const operationId = request.headers.get(allowanceOperationHeader) ?? randomUUID();
   if (!operationIdPattern.test(operationId)) return jsonNoStore({ error: "invalid_operation_id" }, 400);
