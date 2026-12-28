@@ -280,6 +280,7 @@ assistant replies receives the following response.
   "commercialEnabled": true,
   "contextTranslation": "premium_required",
   "readerDiscussion": "allowed",
+  "alignmentWordLimit": 60,
   "aiRepliesRemaining": 2
 }
 ```
@@ -326,7 +327,9 @@ first target. Any other value is rejected before a provider call. The extra
 field has no effect on work identity. Sending `targets` or `start` without
 `format`, or mixing `alignment` with `pontix-phrase`, returns HTTP 400 before
 admission. Plain Pontix requests omit those fields. Selection and context limits
-are 2,000 and 4,000 UTF-16 units. Up to 25 words are numbered from zero in
+are 2,000 and 4,000 UTF-16 units. The server enforces the effective `alignmentWordLimit`
+(default 60, maximum 100). A longer selection returns HTTP 400 with
+`reader_alignment_limit` before provider work. Words are numbered from zero in
 source order, including repeats. The worker validates the occurrence again.
 The server uses the configured OpenAI-compatible translation service. A missing
 configuration or an invalid structured result never triggers an extra plain

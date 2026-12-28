@@ -47,8 +47,10 @@ export function parseReaderRequest(body: Record<string, unknown>, wordLimit = DE
     (match, id) => ({ id, text: match[0] }),
   );
   if (!words.length) throw new ProviderWorkError("invalid_reader_selection", 400);
-  if (!Number.isSafeInteger(wordLimit) || words.length > Math.min(MAX_READER_WORDS, wordLimit))
+  if (!Number.isSafeInteger(wordLimit) || words.length > Math.min(MAX_READER_WORDS, wordLimit)) {
+    readerIssue("reader_alignment_limit", undefined, undefined, wordLimit, words.length);
     throw new ProviderWorkError("reader_alignment_limit", 400);
+  }
   return { selection: text, sentence: contextText, start, targets, words };
 }
 type RequestData = ReturnType<typeof parseReaderRequest>;

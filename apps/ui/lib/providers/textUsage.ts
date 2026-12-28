@@ -30,6 +30,9 @@ export async function measureTextRequest<T extends Response>(
     const response = await context.run(usage, operation);
     httpStatus = response.status;
     response.headers.set("X-Translation-Id", requestId);
+    if (response.headers.has("Access-Control-Allow-Origin")) {
+      response.headers.append("Access-Control-Expose-Headers", "X-Translation-Id");
+    }
     return response;
   } finally {
     try {

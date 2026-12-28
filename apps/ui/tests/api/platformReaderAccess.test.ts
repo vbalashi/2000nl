@@ -84,6 +84,8 @@ test("free replies cannot pay for Reader or arbitrary Pontix drafts", async () =
         expect(response.status).toBe(403);
         expect(await response.json()).toEqual({ error: "premium_required" });
         expect(response.headers.get("access-control-allow-origin")).toBe(origin);
+        expect(response.headers.get("access-control-expose-headers")).toContain("X-Translation-Id");
+        expect(response.headers.get("x-translation-id")).toMatch(/^[a-f0-9-]{36}$/);
       }
     }
     if (connectedClientId) {

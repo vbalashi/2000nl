@@ -411,7 +411,10 @@ ID is used. Keep real identifiers out of source control and logs.
 
 For live changes, configure `PONTIX_ALIGNMENT_CONFIG_FILE` with a server-only path
 in a read-only mounted directory outside the web root. This replaces the inline
-JSON. Atomically replace the file within that directory. The access and structured
+JSON. When neither setting is present the server looks for
+`/diagnostics/pontix-alignment.json` in the optional read-only diagnostics mount.
+The production image includes `/app/scripts/text-usage.mjs`.
+Atomically replace the file within that directory. The access and structured
 translation endpoints reread the policy on every request. Remove an override to
 return to the configured default. Invalid or unavailable JSON falls back to
 `PONTIX_ALIGNMENT_WORDS`, then 60. Use 25 as the fallback during a restricted trial.

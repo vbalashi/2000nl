@@ -12,7 +12,8 @@ export async function readerWordLimit(accountId: string): Promise<number> {
   const fallback = valid(configured) ? configured : DEFAULT_READER_WORDS;
   try {
     const file = process.env.PONTIX_ALIGNMENT_CONFIG_FILE;
-    const raw = file ? await readFile(file, "utf8") : process.env.PONTIX_ALIGNMENT_CONFIG;
+    const raw = file ? await readFile(file, "utf8")
+      : process.env.PONTIX_ALIGNMENT_CONFIG ?? await readFile("/diagnostics/pontix-alignment.json", "utf8");
     if (!raw) return fallback;
     const config = JSON.parse(raw);
     const limit = valid(config?.default) ? config.default : fallback;
