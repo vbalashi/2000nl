@@ -1,3 +1,4 @@
+import { readerWordLimit } from "@/lib/platform/readerLimits";
 import { canDiscussReading, readTranslationAccess } from "@/lib/platform/translationAccess";
 import { getAuthenticatedSupabase, jsonNoStore, platformCorsPreflight, withPlatformCors } from "@/lib/platform/serverSupabase";
 
@@ -12,5 +13,5 @@ export async function GET(request: Request) {
     return withPlatformCors(request, jsonNoStore({ error: "insufficient_scope" }, 403));
   }
   const access = await readTranslationAccess(auth.user.id);
-  return withPlatformCors(request, access instanceof Response ? access : jsonNoStore(access));
+  return withPlatformCors(request, access instanceof Response ? access : jsonNoStore({ ...access, alignmentWordLimit: await readerWordLimit(auth.user.id) }));
 }

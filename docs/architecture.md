@@ -381,3 +381,49 @@ current activity before sending only eligible video IDs to YouTube oEmbed.
 Provider requests have bounded concurrency, response size and deadlines.
 Rate counters apply per server process. The editor keeps labels in memory for
 that account and saves only the filter, never the channel, video title or search.
+
+## Text translation usage
+
+Authenticated platform text translation and lookup handlers emit one JSON log event
+per request on the `text_translation_usage` channel. The verified registration
+identifies the client. The response carries the same random `X-Translation-Id`.
+No input text, provider response, page URL, account ID or session identifier is logged.
+Validation failures identify the rule and, where applicable, the row, part or counts.
+A missing separator at a segment boundary and a permutation of uniquely named
+target rows can be reconciled before validation without making a second call.
+
+From apps/ui, pipe a bounded interval of application logs into
+`node scripts/text-usage.mjs` for totals by client. Retention follows the application
+log policy. Count requests separately from provider attempts. Cache hits, denied
+requests and pending checks can have zero attempts. Failed responses may still
+consume tokens. Missing usage is unknown. Cached input is a subset of input tokens.
+OpenAI reasoning is included in completion tokens. Gemini candidate and thought
+counts are separate. Use the per-attempt model and provider for pricing.
+This report covers platform text translations only, excluding assistant chats,
+article generation, direct browser translation and background dictionary work.
+
+### Reader alignment limits
+
+The default is 60 words. Set `PONTIX_ALIGNMENT_WORDS` to an integer from 1 through
+100 to change it. `PONTIX_ALIGNMENT_CONFIG` optionally contains private JSON such
+as `{"default":25,"accounts":{"<account UUID>":100}}`. Only the verified account
+ID is used. Keep real identifiers out of source control and logs.
+
+For live changes, configure `PONTIX_ALIGNMENT_CONFIG_FILE` with a server-only path
+in a read-only mounted directory outside the web root. This replaces the inline
+JSON. When neither setting is present the server looks for
+`/diagnostics/pontix-alignment.json` in the optional read-only diagnostics mount.
+The production image includes `/app/scripts/text-usage.mjs`.
+Atomically replace the file within that directory. The access and structured
+translation endpoints reread the policy on every request. Remove an override to
+return to the configured default. Invalid or unavailable JSON falls back to
+`PONTIX_ALIGNMENT_WORDS`, then 60. Use 25 as the fallback during a restricted trial.
+Changes to environment variables themselves require restarting the process.
+
+The access response exposes only the effective `alignmentWordLimit`. Existing
+Premium, character, output, timeout and quota checks still apply. The limit
+does not participate in the translation cache identity. For comparison pipe
+application logs through `node scripts/text-usage.mjs --by-limit`. Results group
+by client, format, effective limit, length band and targets per request. A plain
+translation requests one target at a time. Include failed attempts and compare
+similar lengths and target counts. No per-user analytics identifier is emitted.

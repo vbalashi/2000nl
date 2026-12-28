@@ -1,3 +1,6 @@
+import { readerWordLimit } from "./readerLimits";
+import { measureTextRequest, textResult, readerDimensions } from "../providers/textUsage";
+import type { AuthenticatedSupabase } from "./serverSupabase";
 import {
   canDiscussReading, enforceAudioFilmsTranslationAccess,
   isPontixClient, requireContextTranslation,
@@ -13,14 +16,18 @@ import { readProviderJson, assertProviderInput, assertTranslationPurpose, provid
 
 const hash = (text: string) => crypto.createHash("sha256").update(text).digest("hex");
 export async function handleTextTranslation(request: NextRequest, mode: "lookup" | "translate") {
+  const auth = await getAuthenticatedSupabase(request);
+  if (auth instanceof Response) return withPlatformCors(request, auth);
+  return measureTextRequest(auth.principal, mode, () => translate(request, mode, auth));
+}
+async function translate(request: NextRequest, mode: "lookup" | "translate", auth: AuthenticatedSupabase) {
   const reply = (payload: unknown, status = 200) => {
+    textResult(payload);
     const response = withPlatformCors(request, jsonNoStore(payload, status));
     const retry = payload && typeof payload === "object" && "retryAfterMs" in payload ? payload.retryAfterMs : null;
     if (typeof retry === "number" && retry > 0) response.headers.set("Retry-After", String(Math.ceil(retry / 1000)));
     return response;
   };
-  const auth = await getAuthenticatedSupabase(request);
-  if (auth instanceof Response) return withPlatformCors(request, auth);
   const scopeError = requirePlatformScope(auth, "platform:write");
   if (scopeError) return withPlatformCors(request, scopeError);
   let body;
@@ -33,7 +40,9 @@ export async function handleTextTranslation(request: NextRequest, mode: "lookup"
       return reply({ error: "unsupported_reader_client" }, 403);
     }
     try {
-      const selection = parseReaderRequest(body);
+      const limit = await readerWordLimit(auth.user.id);
+      const selection = parseReaderRequest(body, limit);
+      readerDimensions(selection.words.length, limit, selection.targets.length, true);
       const denied = await requireContextTranslation(auth.user.id);
       if (denied) return withPlatformCors(request, denied);
       const result = await readerTranslation(auth.user.id, selection);
@@ -78,6 +87,10 @@ export async function handleTextTranslation(request: NextRequest, mode: "lookup"
   if (reader || enforceAudioFilmsTranslationAccess(auth.principal, purpose)) {
     const denied = await requireContextTranslation(auth.user.id);
     if (denied) return withPlatformCors(request, denied);
+  }
+  if (reader) {
+    const words = text.match(/[\p{L}\p{M}\p{N}]+(?:['’\-][\p{L}\p{M}\p{N}]+)*/gu)?.length ?? 0;
+    readerDimensions(words, await readerWordLimit(auth.user.id), 1, false);
   }
   // Context can disambiguate a quotation. Only the current text owns token
   // indices. A span translation never opts into whole-caption alignment.

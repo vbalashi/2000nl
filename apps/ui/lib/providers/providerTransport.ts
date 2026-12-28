@@ -1,3 +1,4 @@
+import { textAttempt } from "./textUsage";
 import { httpAttemptOutcome, recordProviderEvent, rpcAttemptOutcome, type MeasuredProvider } from "./providerDiagnostics";
 import { AsyncLocalStorage } from "node:async_hooks";
 
@@ -16,6 +17,7 @@ export function providerFetch(input: string | URL | Request, init: RequestInit =
   const options = { ...init, ...(signal ? { signal: init.signal ? AbortSignal.any([signal, init.signal]) : signal } : {}) };
   if (options.signal?.aborted) throw new ProviderOperationTimeout("provider_timeout");
   const startedAt = performance.now();
+  if (provider) textAttempt(provider);
   const attempted = fetch(input, options);
   if (!provider) return attempted;
   return attempted.then(response => {

@@ -141,7 +141,7 @@ test("reject ambiguous boundaries, unsupported fields and excessive output befor
     { provider: "x" },
     { format: "unknown" },
     { purpose: "manual-dictionary-card" },
-    { text: "a ".repeat(26), contextText: "a ".repeat(26), start: 0 },
+    { text: "a ".repeat(61), contextText: "a ".repeat(61), start: 0 },
   ]) {
     expect((await send(patch)).status).toBe(400);
   }
@@ -451,4 +451,86 @@ test("one server snapshot drives both the cache key and answer, including rollba
     expect(keys[2]).toBe(keys[0]);
     expect((await send({ readerInstruction: "not accepted" })).status).toBe(400);
   } finally { spy.mockRestore(); }
+});
+
+test("repair boundary spacing and target order without another call; measure once and never bill cache hits", async () => {
+  const logger = vi.spyOn(console, "info").mockImplementation(() => {});
+  try {
+    const [ru, en] = answer.translations;
+    provider.mockResolvedValueOnce(Response.json({
+      choices: [{ finish_reason: "stop", message: { content: JSON.stringify({
+        source: "nl", translations: [ru, { ...en, translation: "the door",
+          segments: [{ text: "the", ids: [0] }, { text: "door", ids: [1] }] }],
+      }) } }],
+      usage: { prompt_tokens: 123, completion_tokens: 19, prompt_tokens_details: { cached_tokens: 8 } },
+    }));
+    const response = await send();
+    expect(await response.json()).toMatchObject(answer);
+    rpc.mockReturnValueOnce(respond({ status: "ready", result: artifact }));
+    const hit = await send();
+    expect((await hit.json()).cached).toBe(true);
+    expect(provider).toHaveBeenCalledOnce();
+    const events = logger.mock.calls.filter(([line]) => String(line).includes("text_translation_usage")).map(([line]) => JSON.parse(line));
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({
+      client: principal.connectedClientId, requestId: response.headers.get("X-Translation-Id"),
+      repairs: ["target_order", "segment_spacing"], cached: false,
+      attempts: [{ provider: "openai", inputTokens: 123, outputTokens: 19, cachedInputTokens: 8 }],
+    });
+    expect(events[1]).toMatchObject({ cached: true, attempts: [] });
+    expect(JSON.stringify(events)).not.toContain("door");
+  } finally { logger.mockRestore(); }
+});
+
+test("rejected responses retain measured tokens and bounded validation details only", async () => {
+  const logger = vi.spyOn(console, "info").mockImplementation(() => {});
+  try {
+    const [en, ru] = artifact.translations;
+    provider.mockResolvedValueOnce(Response.json({
+      choices: [{ message: { content: JSON.stringify({ source: "nl", translations: [{ ...en, glosses: ["private"] }, ru] }) } }],
+      usage: { prompt_tokens: 100, completion_tokens: 14 },
+    }));
+    const response = await send();
+    expect(response.status).toBe(502);
+    const line = logger.mock.calls.find(([value]) => String(value).includes("text_translation_usage"))![0];
+    expect(line).not.toContain("private");
+    expect(JSON.parse(line)).toMatchObject({
+      httpStatus: 502, validation: { reason: "gloss_count", row: 0, expected: 2, actual: 1 },
+      attempts: [{ inputTokens: 100, outputTokens: 14 }],
+    });
+    expect(provider).toHaveBeenCalledOnce();
+  } finally { logger.mockRestore(); }
+});
+
+test("overlapping clients keep usage separate, including denied requests", async () => {
+  const logger = vi.spyOn(console, "info").mockImplementation(() => {});
+  try {
+    let finish!: (response: Response) => void;
+    provider.mockReturnValueOnce(new Promise<Response>(resolve => { finish = resolve; }));
+    const first = send();
+    await vi.waitFor(() => expect(provider).toHaveBeenCalledOnce());
+    connect("audiofilms_web");
+    const denied = await send();
+    expect(denied.status).toBe(403);
+    finish(completion(artifact));
+    const ok = await first;
+    const events = logger.mock.calls.filter(([line]) => String(line).includes("text_translation_usage")).map(([line]) => JSON.parse(line));
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({ client: "audiofilms_web", attempts: [], requestId: denied.headers.get("X-Translation-Id") });
+    expect(events[1]).toMatchObject({ client: principal.connectedClientId, attempts: [{ provider: "openai" }], requestId: ok.headers.get("X-Translation-Id") });
+    expect(events[1].attempts[0]).not.toHaveProperty("inputTokens");
+    expect(events[0].requestId).not.toEqual(events[1].requestId);
+  } finally { logger.mockRestore(); }
+});
+
+test.each([37, 60, 100])("Reader aligns all %i words including the last occurrence", async count => {
+  if (count === 100) vi.stubEnv("PONTIX_ALIGNMENT_CONFIG", '{"default":25,"accounts":{"reader":100}}');
+  const words = Array(count).fill("test");
+  const text = words.join(" ");
+  const segments = words.map((word, i) => ({ text: (i ? " " : "") + word, ids: [i] }));
+  provider.mockResolvedValueOnce(completion({source: "nl", translations: [{target:"en", segments, glosses: words}]}));
+  const result = await send({text, contextText:text, start:0, targets:["en"]});
+  expect(result.status).toBe(200);
+  expect((await result.json()).translations[0].segments.at(-1).ids).toEqual([count - 1]);
+  expect(provider).toHaveBeenCalledOnce();
 });

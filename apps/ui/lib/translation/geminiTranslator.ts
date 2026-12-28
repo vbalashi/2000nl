@@ -1,3 +1,4 @@
+import { textTokens } from "../providers/textUsage";
 import { recordProviderConfigurationFault } from "../providers/providerDiagnostics";
 import { providerFetch, providerOutputTokenLimit } from "../providers/providerTransport";
 import {
@@ -21,6 +22,7 @@ type GeminiTranslatorOptions = {
 };
 
 type GeminiResponse = {
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; cachedContentTokenCount?: number; thoughtsTokenCount?: number };
   candidates?: Array<{
     content?: {
       parts?: Array<{
@@ -200,6 +202,9 @@ export class GeminiTranslator implements ITranslator {
         }
 
         const data = (await res.json()) as GeminiResponse;
+        const usage = data?.usageMetadata;
+        textTokens(this.model, usage?.promptTokenCount, usage?.candidatesTokenCount,
+          usage?.cachedContentTokenCount, usage?.thoughtsTokenCount);
         if (data?.error?.message) {
           throw safeTranslationProviderError(
             "provider_response_error",
