@@ -381,3 +381,23 @@ current activity before sending only eligible video IDs to YouTube oEmbed.
 Provider requests have bounded concurrency, response size and deadlines.
 Rate counters apply per server process. The editor keeps labels in memory for
 that account and saves only the filter, never the channel, video title or search.
+
+## Text translation usage
+
+Authenticated platform text translation and lookup handlers emit one JSON log event
+per request on the `text_translation_usage` channel. The verified registration
+identifies the client. The response carries the same random `X-Translation-Id`.
+No input text, provider response, page URL, account ID or session identifier is logged.
+Validation failures identify the rule and, where applicable, the row, part or counts.
+A missing separator at a segment boundary and a permutation of uniquely named
+target rows can be reconciled before validation without making a second call.
+
+From apps/ui, pipe a bounded interval of application logs into
+`node scripts/text-usage.mjs` for totals by client. Retention follows the application
+log policy. Count requests separately from provider attempts. Cache hits, denied
+requests and pending checks can have zero attempts. Failed responses may still
+consume tokens. Missing usage is unknown. Cached input is a subset of input tokens.
+OpenAI reasoning is included in completion tokens. Gemini candidate and thought
+counts are separate. Use the per-attempt model and provider for pricing.
+This report covers platform text translations only, excluding assistant chats,
+article generation, direct browser translation and background dictionary work.

@@ -1,3 +1,5 @@
+import { measureTextRequest, textResult } from "../providers/textUsage";
+import type { AuthenticatedSupabase } from "./serverSupabase";
 import {
   canDiscussReading, enforceAudioFilmsTranslationAccess,
   isPontixClient, requireContextTranslation,
@@ -13,14 +15,18 @@ import { readProviderJson, assertProviderInput, assertTranslationPurpose, provid
 
 const hash = (text: string) => crypto.createHash("sha256").update(text).digest("hex");
 export async function handleTextTranslation(request: NextRequest, mode: "lookup" | "translate") {
+  const auth = await getAuthenticatedSupabase(request);
+  if (auth instanceof Response) return withPlatformCors(request, auth);
+  return measureTextRequest(auth.principal, mode, () => translate(request, mode, auth));
+}
+async function translate(request: NextRequest, mode: "lookup" | "translate", auth: AuthenticatedSupabase) {
   const reply = (payload: unknown, status = 200) => {
+    textResult(payload);
     const response = withPlatformCors(request, jsonNoStore(payload, status));
     const retry = payload && typeof payload === "object" && "retryAfterMs" in payload ? payload.retryAfterMs : null;
     if (typeof retry === "number" && retry > 0) response.headers.set("Retry-After", String(Math.ceil(retry / 1000)));
     return response;
   };
-  const auth = await getAuthenticatedSupabase(request);
-  if (auth instanceof Response) return withPlatformCors(request, auth);
   const scopeError = requirePlatformScope(auth, "platform:write");
   if (scopeError) return withPlatformCors(request, scopeError);
   let body;

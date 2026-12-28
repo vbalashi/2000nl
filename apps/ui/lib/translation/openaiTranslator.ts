@@ -1,3 +1,4 @@
+import { textTokens, readerIssue } from "../providers/textUsage";
 import { recordProviderConfigurationFault } from "../providers/providerDiagnostics";
 import { providerFetch, providerOutputTokenLimit } from "../providers/providerTransport";
 import { planDictionaryExplanationRepair, mergeDictionaryExplanationRepair } from "./dictionaryExplanationRepair";
@@ -318,7 +319,13 @@ export class OpenAITranslator implements ITranslator {
 
   // One bounded attempt under the platform lease. A plain translation cannot supply alignment.
   async translateReader(messages: OpenAITranslationMessage[], schema: Record<string, unknown>, singleWord: boolean) {
-    return this.requestChatContent(messages, { stage: "request" }, false, undefined, { kind: "reader", schema, singleWord });
+    const diagnostic: TranslationAttemptDiagnostic = { stage: "request" };
+    try {
+      return await this.requestChatContent(messages, diagnostic, false, undefined, { kind: "reader", schema, singleWord });
+    } catch (error) {
+      readerIssue(diagnostic.reason ?? "provider_envelope");
+      throw error;
+    }
   }
 
   private async requestChatContent(
@@ -396,7 +403,12 @@ export class OpenAITranslator implements ITranslator {
           data.error.message,
         );
       }
-      const usage = (data as { usage?: { prompt_tokens?: number; completion_tokens?: number } }).usage;
+      const usage = (data as { usage?: {
+        prompt_tokens?: number; completion_tokens?: number;
+        prompt_tokens_details?: { cached_tokens?: number }; completion_tokens_details?: { reasoning_tokens?: number };
+      } })?.usage;
+      textTokens(this.model, usage?.prompt_tokens, usage?.completion_tokens,
+        usage?.prompt_tokens_details?.cached_tokens, usage?.completion_tokens_details?.reasoning_tokens);
       if (Number.isInteger(usage?.prompt_tokens) && usage!.prompt_tokens! >= 0) diagnostic.inputTokens = usage!.prompt_tokens;
       if (Number.isInteger(usage?.completion_tokens) && usage!.completion_tokens! >= 0) diagnostic.outputTokens = usage!.completion_tokens;
       if (data?.choices?.[0]?.finish_reason && data.choices[0].finish_reason !== "stop") {
