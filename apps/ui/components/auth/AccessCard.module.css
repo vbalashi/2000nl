@@ -50,3 +50,92 @@
   border-radius:var(--practice-radius-control); font:500 var(--practice-text-body)/1.4 var(--practice-font-ui);
 }
 .learn:disabled { opacity:.65; }
+
+:is(.page, .connectPage)[data-connect-brand='pontix'] {
+  color-scheme: light;
+  --practice-canvas: #fcfbf8;
+  --practice-surface: #fcfbf8;
+  --practice-surface-subtle: #efede7;
+  --practice-text: #242529;
+  --practice-text-secondary: #60636b;
+  --practice-text-muted: #60636b;
+  --practice-border: #e4e1da;
+  --practice-accent: #0c614e;
+  --practice-accent-hover: #084c3c;
+  --practice-focus: #0c614e;
+  --practice-on-accent: #fff;
+  --connect-heading: var(--practice-font-reading);
+  --connect-width: 348px;
+}
+
+:is(.page, .connectPage)[data-connect-brand='audiofilms'] {
+  color-scheme: dark;
+  --practice-canvas: #111215;
+  --practice-surface: #111215;
+  --practice-surface-subtle: #25282d;
+  --practice-text: #f5f5f6;
+  --practice-text-secondary: #bec1ca;
+  --practice-text-muted: #bec1ca;
+  --practice-border: #303137;
+  --practice-accent: #ffd166;
+  --practice-accent-hover: #ffe193;
+  --practice-focus: #ffd166;
+  --practice-on-accent: #16171a;
+  --practice-danger: #ffb4a9;
+  --connect-heading: var(--practice-font-ui);
+  --connect-width: 493px;
+}
+
+.page[data-connect-brand] .wrap {
+  max-width: var(--connect-width);
+  padding-inline: 20px;
+}
+.page[data-connect-brand] .card {
+  gap: 12px;
+  padding: 14px 0 24px;
+  text-align: start;
+}
+.page[data-connect-brand] .card :is(p, form, button) { margin-top: 0; }
+.page[data-connect-brand] .card .google {
+  background: var(--practice-surface-subtle);
+  margin-bottom: 0;
+}
+.page[data-connect-brand] .card .primary { margin-top: 14px; }
+.page[data-connect-brand] .card .connectDivider { text-align: center; }
+.page[data-connect-brand] .card .connectKicker,
+.connectKicker {
+  color: var(--practice-accent);
+  font-size: var(--practice-text-small);
+  font-weight: 650;
+}
+.connectPage { color: var(--practice-text); }
+.page[data-connect-brand] .card h1,
+.connectConsent h1 {
+  font-family: var(--connect-heading);
+  font-size: var(--practice-text-title);
+  font-weight: 500;
+  line-height: 1.25;
+}
+.connectConsent {
+  display: grid;
+  width: 100%;
+  max-width: var(--connect-width);
+  gap: 14px;
+  margin-inline: auto;
+  color: var(--practice-text);
+}
+.connectAccount {
+  color: var(--practice-text-secondary);
+  font-size: var(--practice-text-body);
+  overflow-wrap: anywhere;
+}
+.connectPermissions li {
+  border-top: 1px solid var(--practice-border);
+  padding-block: 9px;
+}
+@media (min-width: 640px) {
+  .page[data-connect-brand='audiofilms'] .card h1,
+  [data-connect-brand='audiofilms'] .connectConsent h1 {
+    font-size: var(--practice-text-page);
+  }
+}

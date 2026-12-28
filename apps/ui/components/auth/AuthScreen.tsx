@@ -11,6 +11,7 @@ import { noteCollectionLogin } from "@/lib/diagnostics/collectionMilestones";
 import { linkedCollectionId, rememberCollectionLogin } from "@/lib/collections/linkedCollection";
 import { collectionCallback } from "@/lib/collections/publicDestination";
 import { saveConnectLoginResume } from "@/lib/connect/connectLoginResume";
+import type { ConnectAppearance } from "@/lib/connect/connectAppearance";
 import { BrandLogo } from "@/components/BrandLogo";
 
 import Image from "next/image";
@@ -38,7 +39,7 @@ const OTP_PLACEHOLDER = Array.from({ length: OTP_LENGTH }, (_, i) =>
 
 const translations = localizedSection("auth");
 
-export function AuthScreen({ footer, connectRequest, collectionSlug, premium, onReturn, returnLabel, art, header }: {
+export function AuthScreen({ footer, connectRequest, connectBrand, collectionSlug, premium, onReturn, returnLabel, art, header }: {
   onReturn?: () => void;
   returnLabel?: string;
   art?: string;
@@ -47,6 +48,7 @@ export function AuthScreen({ footer, connectRequest, collectionSlug, premium, on
   premium?: boolean;
   footer?: ReactNode;
   connectRequest?: string;
+  connectBrand?: ConnectAppearance;
 } = {}) {
 
   const [email, setEmail] = useState("");
@@ -238,11 +240,15 @@ export function AuthScreen({ footer, connectRequest, collectionSlug, premium, on
   const code = otpSent || showOtpEntry;
   const leave = () => { handleChangeEmail(); onReturn?.(); };
   useBackLayer(Boolean(onReturn) && !code, leave);
+  const google = <button className={styles.google} disabled={loading} onClick={handleGoogleSignIn}>{t.googleButton}</button>;
   const panel = <div className={`${styles.card} ${onReturn ? styles.embedded : ""}`}>
-    {onReturn && <button className={styles.close} aria-label={common.close} onClick={leave}><X size={18}/></button>}
-    <Image src={art || "/icons/learning-cards.svg"} unoptimized width={120} height={120} alt="" />
+    {onReturn && !connectBrand && <button className={styles.close} aria-label={common.close} onClick={leave}><X size={18}/></button>}
+    {connectBrand
+      ? <p className={styles.connectKicker}>{features.connect.brand}</p>
+      : <Image src={art || "/icons/learning-cards.svg"} unoptimized width={120} height={120} alt="" />}
     <h1>{code ? t.otpLabel : features.guestCollection.loginTitle}</h1>
     {code && !showOtpEntry ? <p>{otpSent && t.successMessage}<strong className="block" dir="ltr">{email}</strong></p> : <p>{t.title}</p>}
+    {!code && connectBrand && <>{google}<p className={styles.connectDivider}>{t.orDivider}</p></>}
     <form onSubmit={code ? handleVerifyOtp : handleSendOtp}>
       {showOtpEntry && <label>{t.emailLabel}
         <input required type="email" dir="ltr" autoComplete="email" value={email} disabled={loading}
@@ -257,7 +263,7 @@ export function AuthScreen({ footer, connectRequest, collectionSlug, premium, on
       </label>}
       {message && message !== "successMessage" && <p role={messageType === "error" ? "alert" : "status"}>{t[message]}</p>}
       <button className={styles.primary} disabled={loading || (code && otp.length !== OTP_LENGTH)}>
-        {code ? loading ? t.verifyLoading : onReturn && !premium ? features.guestCollection.save : t.verifyButton
+        {code ? loading ? t.verifyLoading : onReturn && !premium && !connectBrand ? features.guestCollection.save : t.verifyButton
           : loading ? t.submitLoading : t.submitButton}
       </button>
     </form>
@@ -266,13 +272,12 @@ export function AuthScreen({ footer, connectRequest, collectionSlug, premium, on
       <button disabled={loading} onClick={handleChangeEmail}>{t.changeEmail}</button>
     </> : <>
       <button disabled={loading} onClick={() => { setMessage(null); setShowOtpEntry(true); }}>{t.haveCodeToggle}</button>
-      <p>{t.orDivider}</p>
-      <button className={styles.google} disabled={loading} onClick={handleGoogleSignIn}>{t.googleButton}</button>
+      {!connectBrand && <><p>{t.orDivider}</p>{google}</>}
     </>}
     {onReturn && <button className={styles.back} onClick={leave}>{returnLabel ?? ui.trainingHistory.back}</button>}
     {!footer && <LegalLinks/>}
   </div>;
-  return <div className={`${theme.theme} ${styles.page}`} data-colour-mode="app">
+  return <div className={`${theme.theme} ${styles.page}`} data-colour-mode="app" data-connect-brand={connectBrand}>
     <div className={styles.wrap}>
       {header ?? <div className={styles.header}><BrandLogo className="text-xl font-medium" accentClassName="text-inherit"/></div>}
       {panel}
