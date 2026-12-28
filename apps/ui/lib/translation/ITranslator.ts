@@ -31,6 +31,8 @@ export type TranslationProviderTextRequest = {
   texts: string[];
   targetLanguageCode: string;
   sourceLanguageCode?: string;
+  /** Internal policy snapshot for this request, never read from a client. */
+  readerInstruction?: string;
   purpose?: string;
   contextText?: string | null;
 };

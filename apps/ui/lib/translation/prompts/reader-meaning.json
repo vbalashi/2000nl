@@ -1,0 +1,4 @@
+{
+  "scenario": "pontix-reader-meaning",
+  "instruction": "Give a plain-language definition for matching languages. Do not copy the sentence. For other languages translate naturally and use literal alternatives only for a real contrast in meaning."
+}

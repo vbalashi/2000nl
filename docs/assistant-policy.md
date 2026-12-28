@@ -53,3 +53,19 @@ unsupported operations. Verify the exact candidate digest before activation.
 
 The API still enforces access, allowance, tool calls, input and output shape,
 and card validation. Prompts cannot register new tools or change data schemas.
+
+### Pontix definitions and translations
+
+The optional `pontix-reader-meaning` scenario controls learner definitions
+and contextual translation in both Pontix OpenAI formats. Start from the
+release resource in `apps/ui/lib/translation/prompts/reader-meaning.json`.
+Keep common rules suitable for all scenarios. The effective instruction is
+captured once per request and included in the cache identity. Editing an
+unrelated scenario does not invalidate these answers. No private policy is
+sent to the extension. Selection scope and output checks stay in the API.
+
+Test the same word in two senses (a park bench and a financial institution
+for Dutch *bank*). Include an inflected verb, idiom, technical noun and a
+mixed target pair such as NL and RU for *keukentafel*. Look for direct,
+distinctive explanations with no language announcement, circular wording,
+or scene summary. Check the first and second targets independently.

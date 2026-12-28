@@ -1,3 +1,4 @@
+import { readerMeaning, plainReaderContract } from "./readerMeaning";
 import { captionTokens, parseCaptionUnits, type CaptionUnit } from "./captionAlignment";
 import { loadPromptText } from "./prompts/promptLoader";
 
@@ -6,6 +7,7 @@ export type OpenAITranslationContext = {
   partOfSpeech?: string | null;
   partOfSpeechCode?: string | null;
   sourceLanguageCode?: string | null;
+  readerInstruction?: string;
   purpose?: string | null;
   contextText?: string | null;
 };
@@ -50,6 +52,18 @@ export function buildOpenAITranslationMessages(
   const sourceLanguageCode = context?.sourceLanguageCode?.trim() || null;
   const purpose = context?.purpose?.trim() || null;
   const contextText = context?.contextText?.trim() || null;
+
+  // The generic translator also asks for literal alternatives. Give the
+  // reader its own output contract so its editorial policy is unambiguous.
+  if (purpose === "pontix-phrase") return [
+    { role: "system", content: (context?.readerInstruction ?? readerMeaning) + " " + plainReaderContract },
+    { role: "user", content: JSON.stringify({
+      targetLanguage: label, targetLanguageCode: targetLang, commentLanguage: label,
+      sourceLanguageCode, purpose, partOfSpeech: pos, partOfSpeechCode: posCode,
+      texts, contextText,
+      responseFormat: { translations: ["string"], literalTranslations: "[] or [literal image for an idiom]", note: "string | null" },
+    }) },
+  ];
 
   const indexedTokens = context?.alignment === "caption-v1" && texts.length === 1
     ? captionTokens(texts[0]).map((token, index) => [index, token]) : undefined;

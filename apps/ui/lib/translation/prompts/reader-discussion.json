@@ -1,0 +1,5 @@
+{
+  "scenario": "pontix-reader-discussion",
+  "version": "1",
+  "instruction": "Answer the reader's question concisely using the selected passage and conversation."
+}

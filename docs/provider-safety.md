@@ -74,6 +74,38 @@ reading private artifacts. A miss returns `missing` without claiming work.
 It rejects Reader requests and plain `pontix-phrase` requests.
 Reader checks expiry during admission. A generic read would bypass that check.
 
+### AudioFilms web translation access
+
+`GET /api/platform/v1/translation-access` requires a connected
+`audiofilms_server` or `audiofilms_web` session
+with both `platform:read` and `platform:write`. The no-store response
+contains only `accountId` from the authenticated user, `commercialEnabled`
+and `contextTranslation` (`allowed` or `premium_required`). Scope and
+registration checks apply in every rollout mode.
+
+By default, the endpoint reports `commercialEnabled: false` and
+`contextTranslation: "allowed"` for this product. Existing text and cache
+requests retain their prior behavior. Only the server setting
+`AUDIOFILMS_TRANSLATION_ACCESS_ENABLED=1` applies the 2000NL commercial
+policy to AudioFilms web. Any other value, including `true`, keeps the rollout
+disabled. Enable it only once all serving instances and the
+web player support this contract. The global commercial
+switch must also be on for the Premium requirement to apply.
+
+When enabled, the server resolves current access on every text generation,
+cache lookup and caller-supplied `item` draft translation, including legacy
+routes. The verified AudioFilms web registration selects this policy regardless
+of translation purpose. First-party text requests and lookups can address
+the same account's cached captions. They also require access for
+`youtube-phrase-practice` (the default), `youtube-span-translation` and
+`youtube-recall`. This leaves first-party dictionary translations and
+other connected clients unchanged. A free account receives
+`403 premium_required` before any artifact or generation work. An unavailable
+policy returns `503 access_unavailable`. These checks leave dictionary reads
+by `entryId`, assistant replies and prepared lessons under their own rules.
+Clients should stop background translation when access is denied and
+check the current account and entitlement before serving private local copies.
+
 ## Caption alignment
 
 A single `youtube-phrase-practice` text of at most 64 whitespace tokens can opt
@@ -235,6 +267,55 @@ telemetry budget and can be lost during disconnection, navigation or shutdown.
 
 ## Pontix Reader translations
 
+### Access
+
+`GET /api/platform/v1/reader-access` accepts a bearer token from
+`pontix_chrome` or `pontix_chrome_reader_test` with both `platform:read` and
+`platform:write`. A successful response is private to the current account and
+uses `Cache-Control: no-store`. For example, a free account with two unused
+assistant replies receives the following response.
+
+```json
+{
+  "commercialEnabled": true,
+  "contextTranslation": "premium_required",
+  "readerDiscussion": "allowed",
+  "aiRepliesRemaining": 2
+}
+```
+
+With commerce enabled, the server resolves effective Premium using the
+assistant access policy, including time-limited manual and group grants.
+Premium accounts and all accounts with commerce disabled receive
+`"allowed"` for both capabilities and `null` for the unmetered reply
+balance. A free account with zero replies receives `"allowance_exhausted"`
+for `readerDiscussion`. Discussion availability describes the independent
+assistant allowance. It grants no access to the translation itself.
+
+Check access again after account changes and returning from billing.
+Every translation request independently checks access before a cache hit,
+a pending job response or generation. This includes first-party requests
+for the Pontix profile, the legacy unversioned API and plain Pontix text.
+Connected Pontix clients must specify `purpose: "pontix-phrase"`. Other
+connected clients cannot select this profile. The generic cache lookup
+does not serve Reader results. The same entitlement applies to Pontix
+requests with free-form `item` drafts on `/api/platform/v1/translation`.
+Pontix also uses `contextTranslation` for creating a new AI dictionary
+article via `POST /api/platform/v1/user-dictionary/generated-entry/draft`
+and its unversioned alias. The server verifies access before calling the
+model. Searching, reading by `entryId` and explicitly saving an existing
+draft via `/user-dictionary/generated-entry` retain their own access checks.
+Neither translation nor AI article creation consumes assistant replies.
+
+Use `403 premium_required` to offer Premium. A missing or invalid session
+returns 401. Scope or client restrictions return 403 with a distinct error
+code. Failure to resolve entitlement returns `503 access_unavailable`.
+Clients should preserve basic translation on errors and avoid submitting
+text to an alternate paid profile. Provider throttling remains a separate
+429 response.
+
+### Request and response
+
 Authenticated `POST /api/platform/v1/text-translation` requests with
 `purpose: "pontix-phrase"` and `format: "reader-v1"` require the same write scope
 as plain translation and a Pontix client or first-party session. Provide
@@ -250,6 +331,12 @@ source order, including repeats. The worker validates the occurrence again.
 The server uses the configured OpenAI-compatible translation service. A missing
 configuration or an invalid structured result never triggers an extra plain
 translation. Plain translation remains a separate explicit request.
+
+The model identifies the language of the selection in context as part of the
+same call. For a target matching the source, it is asked for a short definition
+in context or a simpler restatement. Other rows still translate the selection.
+Changing the presentation order does not change the cache identity. Plain
+Pontix requests to OpenAI use the same instruction without word alignment.
 
 A ready response includes the detected `source` and `translations` in the
 requested order. Each row has a `target`, `segments` (concatenate text in
@@ -273,3 +360,19 @@ expired rows every five minutes. The guarded housekeeping function performs
 one such batch per invocation for operators with pg_cron disabled. An overdue
 sweep can delay physical deletion. Expired entries cannot satisfy a new claim.
 The migration leaves earlier untagged results and unrelated products alone.
+
+### Pontix reading questions
+
+When a ready Pontix translation includes `discussion: "v1"`, the connected
+reader may send an explicit question to `POST /api/platform/v1/reader-discussion`.
+This requires read and write scopes and the standard AI reply allowance.
+The request includes the exact selection and UTF-16 position in its sentence,
+the displayed answer, target, question and up to four previous question/answer
+pairs. The route has no dictionary tools, URL field or transcript store.
+Do not log request or response bodies. Automatic retries can use more allowance.
+
+Use the [shared policy publisher](assistant-policy.md) with the optional
+`pontix-reader-discussion` key to revise editorial guidance. Keep common
+instructions appropriate for all scenarios. The bundled resource is the
+default if the scenario is absent. Account access, input limits, tools,
+language selection and response validation remain server-controlled.

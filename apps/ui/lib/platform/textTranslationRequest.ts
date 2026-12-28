@@ -1,5 +1,9 @@
+import {
+  canDiscussReading, enforceAudioFilmsTranslationAccess,
+  isPontixClient, requireContextTranslation,
+} from "./translationAccess";
 import { captionTokens, MAX_CAPTION_TOKENS } from "@/lib/translation/captionAlignment";
-import { readerTranslation } from "@/lib/translation/readerTranslation";
+import { parseReaderRequest, readerTranslation } from "@/lib/translation/readerTranslation";
 import type { NextRequest } from "next/server";
 import crypto from "node:crypto";
 import { getAuthenticatedSupabase, jsonNoStore, requirePlatformScope, withPlatformCors } from "@/lib/platform/serverSupabase";
@@ -25,12 +29,16 @@ export async function handleTextTranslation(request: NextRequest, mode: "lookup"
   // The lookup endpoint is read-only and cannot acquire a Reader lease.
   if (body && Object.hasOwn(body, "format")) {
     if (mode === "lookup") return reply({ error: "unsupported_lookup_format" }, 400);
-    if (auth.principal.authKind === "connected_client" &&
-        !["pontix_chrome", "pontix_chrome_reader_test"].includes(auth.principal.connectedClientId ?? "")) {
+    if (auth.principal.authKind === "connected_client" && !isPontixClient(auth.principal)) {
       return reply({ error: "unsupported_reader_client" }, 403);
     }
     try {
-      return reply(await readerTranslation(auth.user.id, body));
+      const selection = parseReaderRequest(body);
+      const denied = await requireContextTranslation(auth.user.id);
+      if (denied) return withPlatformCors(request, denied);
+      const result = await readerTranslation(auth.user.id, selection);
+      return reply(result.status === "ready" && canDiscussReading(auth.principal)
+        ? { ...result, discussion: "v1" } : result);
     } catch (error) {
       const failure = providerErrorResponse(error);
       return reply(failure.payload, failure.status);
@@ -45,8 +53,13 @@ export async function handleTextTranslation(request: NextRequest, mode: "lookup"
   if (!text) return reply({ error: "missing_text" }, 400);
   const sourceLanguageCode = asString(body?.sourceLanguageCode) ?? "auto";
   const purpose = asString(body?.purpose) ?? "youtube-phrase-practice";
+  // Bind the profile to the authenticated client, including requests that omit purpose.
+  const reader = purpose === "pontix-phrase";
+  if (auth.principal.authKind === "connected_client" && reader !== isPontixClient(auth.principal)) {
+    return reply({ error: "unsupported_reader_client" }, 403);
+  }
   // Legacy Pontix results also expire. The generic cache read has no TTL check.
-  if (mode === "lookup" && purpose === "pontix-phrase") return reply({ error: "unsupported_lookup_format" }, 400);
+  if (mode === "lookup" && reader) return reply({ error: "unsupported_lookup_format" }, 400);
   const contextText = asString(body?.contextText);
   try {
     assertTranslationPurpose(purpose);
@@ -61,6 +74,11 @@ export async function handleTextTranslation(request: NextRequest, mode: "lookup"
   if (targetLanguageCode === "off") return reply({ error: "translation_disabled" }, 400);
   const target = (targetLanguageCode ?? "en").trim().replaceAll("_", "-").toLowerCase();
   if (!/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,3}$/.test(target) || (sourceLanguageCode !== "auto" && !/^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,3}$/.test(sourceLanguageCode))) return reply({ error: "invalid_language" }, 400);
+  // Use the verified registration for every AudioFilms purpose, including lookup and legacy plain.
+  if (reader || enforceAudioFilmsTranslationAccess(auth.principal, purpose)) {
+    const denied = await requireContextTranslation(auth.user.id);
+    if (denied) return withPlatformCors(request, denied);
+  }
   // Context can disambiguate a quotation. Only the current text owns token
   // indices. A span translation never opts into whole-caption alignment.
   const format = body?.alignment === "caption-v1" && purpose === "youtube-phrase-practice"
@@ -80,7 +98,9 @@ export async function handleTextTranslation(request: NextRequest, mode: "lookup"
     const work = await safeTextTranslation(auth.user.id, "text", input);
     if (work.status === "pending") return reply({ ...base, status: "pending", cached: false, retryAfterMs: work.retryAfterMs });
     const result = work.result;
-    return reply({ ...base, status: "ready", cached: work.cached, translatedText: result.translations[0],
+    return reply({ ...base, status: "ready",
+      ...(purpose === "pontix-phrase" && canDiscussReading(auth.principal) && { discussion: "v1" }),
+      cached: work.cached, translatedText: result.translations[0],
       ...(result.alignment && { alignment: result.alignment }),
       ...(result.literalTranslations[0] ? { literalTranslatedText: result.literalTranslations[0] } : {}),
       ...(result.note ? { translatorComment: result.note } : {}), providerUsed: result.providerUsed, usedFallback: result.usedFallback });
