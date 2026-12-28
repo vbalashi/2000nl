@@ -13,6 +13,8 @@ import theme from "@/components/practice/ui/practiceTheme.module.css";
 import { readBrowserSessionBeforeDeadline } from "@/lib/auth/browserSession";
 import { useBrowserSession } from "@/lib/auth/useBrowserSession";
 import { connectAuthorizePath } from "@/lib/connect/connectLoginResume";
+import { connectAppearance } from "@/lib/connect/connectAppearance";
+import accessStyles from "@/components/auth/AccessCard.module.css";
 
 import { useInterfaceLanguage } from "@/lib/i18n/useInterfaceLanguage";
 import { localizedSection, formatMessage, type MessageCatalog } from "@/lib/i18n/catalog";
@@ -205,39 +207,47 @@ function ConnectAuthorizePageContent() {
     );
   }
 
-  if (!user) return <AuthScreen connectRequest={connectRequest} />;
-
   const { metadata } = metadataState;
+  const brand = connectAppearance(metadata.clientId, metadata.clientType);
+  const cancel = () => declineRedirect(metadata.redirectUri, state);
+
+  if (!user) {
+    return <AuthScreen connectRequest={connectRequest} connectBrand={brand}
+      onReturn={brand ? cancel : undefined} returnLabel={copy.cancel} />;
+  }
 
   return (
     <TermsGate>
       <main
-        className={`${theme.theme} flex min-h-screen flex-col gap-[38px] bg-[var(--practice-canvas)] px-6 pb-8 pt-5 sm:gap-[58px] sm:px-8 sm:pt-6`}
+        className={`${theme.theme} ${brand ? accessStyles.connectPage : ""} flex min-h-screen flex-col gap-[38px] bg-[var(--practice-canvas)] px-6 pb-8 pt-5 sm:gap-[58px] sm:px-8 sm:pt-6`}
         data-colour-mode="app"
+        data-connect-brand={brand}
       >
         <header className="flex min-h-9 items-center justify-between gap-4">
           <BrandLogo
             className="shrink-0 text-[length:var(--practice-text-title-sm)] font-normal leading-none tracking-[-0.04em] sm:text-[length:var(--practice-brand-size)]"
             accentClassName="text-[var(--practice-accent)]"
           />
-          {user.email && (
+          {!brand && user.email && (
             <p className="min-w-0 break-all text-end text-[length:var(--practice-text-caption)] text-[var(--practice-text-muted)]">
               <bdi>{user.email}</bdi>
             </p>
           )}
         </header>
 
-        <section aria-labelledby="connect-title" className="mx-auto flex w-full max-w-[27rem] flex-col gap-7">
+        <section aria-labelledby="connect-title" className={brand ? accessStyles.connectConsent : "mx-auto flex w-full max-w-[27rem] flex-col gap-7"}>
+          {brand && <p className={accessStyles.connectKicker}>{copy.brand}</p>}
           <h1 id="connect-title" className="break-words text-[length:var(--practice-text-title)] font-semibold leading-tight tracking-tight sm:text-[length:var(--practice-text-page)]">
             {formatMessage(copy.title, { name: metadata.displayName })}
           </h1>
+          {brand && user.email && <p className={accessStyles.connectAccount}><bdi>{user.email}</bdi></p>}
 
-          <ul className="flex flex-col gap-5">
+          <ul className={brand ? accessStyles.connectPermissions : "flex flex-col gap-5"}>
             {metadata.scopes.map(({ id }) => {
               const { Icon, title, description } = permissionDetails(id, metadata.clientId, copy);
               return (
                 <li key={id} className="flex items-start gap-3">
-                  <Icon aria-hidden="true" size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-[var(--practice-accent)]" />
+                  {!brand && <Icon aria-hidden="true" size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-[var(--practice-accent)]" />}
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <p className="text-[length:var(--practice-text-body)] font-semibold leading-snug">{title}</p>
                     {description && (
@@ -267,7 +277,7 @@ function ConnectAuthorizePageContent() {
             </button>
             <button
               type="button"
-              onClick={() => declineRedirect(metadata.redirectUri, state)}
+              onClick={cancel}
               disabled={submitting}
               className="min-h-[var(--practice-action-height)] rounded-[var(--practice-action-radius)] px-4 py-2 text-[length:var(--practice-text-body)] font-medium text-[var(--practice-text-secondary)] hover:bg-[var(--practice-surface-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--practice-focus)] disabled:cursor-not-allowed disabled:opacity-70"
             >
