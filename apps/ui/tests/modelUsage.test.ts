@@ -100,3 +100,26 @@ test("interleaved clients cannot share attempts or account attribution", async (
     expect(event.p_account).toBe(event.p_client[0]);
   }
 });
+
+test("the server client posts the named SQL arguments using only verified identity", async () => {
+  const { modelRequest } = await import("@/lib/providers/modelRequest");
+  vi.stubEnv("SUPABASE_URL", "https://usage.invalid");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "synthetic");
+  const transport = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json(true));
+  vi.stubGlobal("fetch", transport);
+  const account = "00000000-0000-4000-8000-000000000001";
+  const auth = {
+    user: { id: account },
+    principal: { authKind: "connected_client", connectedClientId: "audiofilms_chrome", userId: account },
+  } as Parameters<typeof modelRequest>[0];
+  const response = await modelRequest(auth, "translate", hit);
+  expect(transport).toHaveBeenCalledOnce();
+  const [url, init] = transport.mock.calls[0];
+  expect(String(url)).toBe("https://usage.invalid/rest/v1/rpc/record_model_usage_v1");
+  expect(init?.method).toBe("POST");
+  expect(JSON.parse(String(init?.body))).toEqual({
+    p_request:response.headers.get("X-Translation-Id"), p_account:account, p_client:"audiofilms_chrome",
+    p_operation:"translate", p_started:expect.any(String), p_duration:expect.any(Number), p_status:200,
+    p_cached:true, p_pending:false, p_attempts:[],
+  });
+});

@@ -885,7 +885,7 @@
     {
       "migrationId": 471,
       "file": "db/migrations/471_model_usage.sql",
-      "sha256": "71573fbe50a6c3f07d4b009373dd51f396e578b3a221f452206f41df8b5b4f3c"
+      "sha256": "0bc5805133e099532f7dac3d40edcac0fd2e194bfcf6def3899cf102f5483dbf"
     }
   ],
   "postflightProbe": "db/deploy-contract/postflight-471.sql",

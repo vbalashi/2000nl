@@ -44,4 +44,35 @@ BEGIN
  DELETE FROM private.model_requests WHERE request_id=bad_id;
  IF EXISTS (SELECT FROM private.model_attempts WHERE request_id=bad_id) THEN RAISE EXCEPTION 'orphan attempts'; END IF;
 END $test$;
+-- Exercise the exposed signature as the restricted service role.
+DO $fixture$
+DECLARE account uuid;
+BEGIN
+ SELECT id INTO STRICT account FROM auth.users WHERE raw_app_meta_data->>'is_qa_test_user'='true' LIMIT 1;
+ PERFORM set_config('test.usage_account',account::text,true);
+END $fixture$;
+SET LOCAL ROLE service_role;
+DO $rpc$
+BEGIN
+ IF public.record_model_usage_v1(
+   p_request => gen_random_uuid(), p_account => current_setting('test.usage_account')::uuid,
+   p_client => 'audiofilms_chrome', p_operation => 'translate', p_started => now(),
+   p_duration => 23, p_status => 200, p_cached => true, p_pending => false, p_attempts => '[]'::jsonb
+ ) IS NOT TRUE THEN RAISE EXCEPTION 'service_record_failed'; END IF;
+ BEGIN
+   PERFORM 1 FROM private.model_requests LIMIT 1;
+   RAISE EXCEPTION 'service_direct_read_access';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $rpc$;
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+DO $deny$
+BEGIN
+ BEGIN
+   PERFORM public.record_model_usage_v1(gen_random_uuid(),current_setting('test.usage_account')::uuid,
+     now(),'2000nl','assistant',200,1,NULL,false,'[]');
+   RAISE EXCEPTION 'client_insert_allowed';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $deny$;
+RESET ROLE;
 ROLLBACK;

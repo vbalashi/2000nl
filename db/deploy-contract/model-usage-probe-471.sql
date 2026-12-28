@@ -15,6 +15,8 @@ BEGIN
   IF NOT EXISTS (SELECT FROM pg_proc WHERE oid=writer AND prosecdef AND proconfig=ARRAY['search_path=pg_catalog'])
     OR has_function_privilege('anon',writer,'EXECUTE')
     OR has_function_privilege('authenticated',writer,'EXECUTE')
+    OR has_function_privilege('authenticator',writer,'EXECUTE')
+    OR has_function_privilege('supabase_auth_admin',writer,'EXECUTE')
     OR NOT has_function_privilege('service_role',writer,'EXECUTE') THEN
     RAISE EXCEPTION 'unexpected_model_usage_writer';
   END IF;

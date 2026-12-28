@@ -32,7 +32,7 @@ CREATE TABLE private.model_attempts (
 );
 ALTER TABLE private.model_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.model_attempts ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON private.model_requests,private.model_attempts FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON private.model_requests,private.model_attempts FROM PUBLIC,anon,authenticated,service_role,authenticator,supabase_auth_admin;
 
 CREATE FUNCTION public.record_model_usage_v1(
   p_request uuid,p_account uuid,p_started timestamptz,p_client text,p_operation text,
@@ -65,7 +65,7 @@ BEGIN
   RETURN true;
 END $$;
 REVOKE ALL ON FUNCTION public.record_model_usage_v1(uuid,uuid,timestamptz,text,text,integer,integer,boolean,boolean,jsonb)
- FROM PUBLIC,anon,authenticated,service_role;
+ FROM PUBLIC,anon,authenticated,service_role,authenticator,supabase_auth_admin;
 GRANT EXECUTE ON FUNCTION public.record_model_usage_v1(uuid,uuid,timestamptz,text,text,integer,integer,boolean,boolean,jsonb)
  TO service_role;
 
@@ -103,5 +103,6 @@ CREATE VIEW private.model_attempt_hours AS
  sum(a.input_characters) AS input_characters
  FROM private.model_requests r JOIN private.model_attempts a USING (request_id)
  GROUP BY 1,2,3,4,5,6;
-REVOKE ALL ON private.model_request_hours,private.model_attempt_hours FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON private.model_request_hours,private.model_attempt_hours FROM PUBLIC,anon,authenticated,service_role,authenticator,supabase_auth_admin;
+NOTIFY pgrst,'reload schema';
 COMMIT;
