@@ -130,7 +130,10 @@ export function normalizeDictionaryContent(
 
   return {
     ...content,
-    summary: buildContentSummary(content.sections),
+    summary: {
+      ...buildContentSummary(content.sections),
+      ...(translationOverlay && translation?.shortLabel ? { shortLabel: translation.shortLabel } : {}),
+    },
   };
 }
 

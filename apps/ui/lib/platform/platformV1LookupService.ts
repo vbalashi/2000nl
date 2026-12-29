@@ -1,3 +1,4 @@
+import { isPontixClient } from "./translationAccess";
 import { isAudioFilmsWebClient } from "@/lib/connect/audioFilmsClient";
 import { preparedAudioAvailability } from "../audio/preparedDictionaryAudio";
 import { projectForms } from "./platformV2RichContent";
@@ -132,8 +133,10 @@ export async function performPlatformLookup(
   }
 
   const translationService = params.service;
-  const playerTarget = intent === "external-click" && auth.principal?.authKind === "connected_client"
-    && isAudioFilmsWebClient(auth.principal.connectedClientId) ? params.targetLang : null;
+  const useClientTarget = auth.principal?.authKind === "connected_client" && (
+    (intent === "external-click" && isAudioFilmsWebClient(auth.principal.connectedClientId)) ||
+    (intent === "dictionary-lookup" && isPontixClient(auth.principal))
+  );
   const userStatePromise = includeUserState
     ? measurePlatformTiming(timings, "lookup.user-state", () =>
         readLookupUserState(auth, entries),
@@ -145,7 +148,7 @@ export async function performPlatformLookup(
           auth,
           translationService,
           entries,
-          playerTarget,
+          useClientTarget ? params.targetLang : null,
         ),
       )
     : Promise.resolve(null);

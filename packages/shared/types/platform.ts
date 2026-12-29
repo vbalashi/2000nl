@@ -84,6 +84,8 @@ export type DictionaryContentSection = {
 };
 
 export type DictionaryContentSummary = {
+  /** Optional disambiguation for repeated translated headings, in translation.targetLanguageCode. */
+  shortLabel?: string;
   definition: string;
   definitionTranslation?: string;
   example?: string;
