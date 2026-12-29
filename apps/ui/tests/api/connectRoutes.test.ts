@@ -42,7 +42,7 @@ function mutationChain(result: { data?: unknown; error?: unknown } = { error: nu
   return query;
 }
 
-describe("2000NL Connect API", () => {
+describe("2000nl Connect API", () => {
   beforeEach(() => {
     vi.resetModules();
     createClient.mockReset();

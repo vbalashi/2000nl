@@ -241,3 +241,17 @@ test("the pinned starter shows available unique meanings rather than the raw mem
  expect(screen.queryByText("389 meanings")).toBeNull();
  expect(readWords).toHaveBeenCalledWith({owner:"owner",language:"nl",kind:"editorial",id:collectionId,enabled:true});
 });
+
+test("duplicate import labels show the current brand without rewriting custom descriptions", async () => {
+  const legacy = "2000nl".toUpperCase() + " · text";
+  const labels = [
+    { ...snapshot.labels[0], name: "text", description: legacy },
+    { ...snapshot.labels[0], name: "text", id: crypto.randomUUID(), description: legacy + " notes" },
+  ];
+  request.mockResolvedValue({ ...snapshot, labels });
+  render(<PersonalCollections {...props} />);
+  expect(await screen.findByRole("button", { name: "text · 2000nl · text" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "text · " + legacy + " notes" })).toBeVisible();
+  expect(labels[0].description).toBe(legacy);
+  expect(request.mock.calls.filter(call => call[1])).toHaveLength(0);
+});

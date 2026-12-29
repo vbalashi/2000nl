@@ -266,6 +266,31 @@ export function startTrainingGradeDelivery(
   };
 }
 
+/** Only settled receipts may be discarded, under the same cross-tab lock
+ * used by grading. Never submit an answer as a side effect of clearing data. */
+export async function withRemovableGradeHistory<T>(
+  userId: string,
+  work: (keys: string[]) => Promise<T>,
+): Promise<T | "pending"> {
+  const run = async () => {
+    const keys = gradeLanes.map(lane => storageKey(userId, lane));
+    for (const key of keys) {
+      const raw = localStorage.getItem(key);
+      if (raw === null) continue;
+      const stored = JSON.parse(raw);
+      const settled = stored?.state === "settled" && stored.result && !("pending" in stored);
+      if (!settled && !(Array.isArray(stored?.pending) && stored.pending.length === 0 && Array.isArray(stored.settled))) {
+        return "pending" as const;
+      }
+    }
+    return work([...keys, rejectionKey(userId)]);
+  };
+  // persistTrainingGrade never admits a new answer without Web Locks.
+  if (!navigator.locks) return run();
+  return navigator.locks.request(replacementLock(userId), { ifAvailable: true }, lock =>
+    lock ? run() : "pending" as const);
+}
+
 /** Drain all families before sending a replacement Start. Durable grades cannot
  * enter the queues while the replacement request is in flight in this browser. */
 export async function withTrainingGradeStartBarrier<T>(

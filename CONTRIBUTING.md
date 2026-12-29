@@ -41,6 +41,8 @@ spacing config or its browser check, editing any other path alongside the
 config, and selection errors use the full profile. The existing browser
 profile for isolated release information changes also remains available.
 
+Always write **2000nl** as one word with lowercase **nl**, including in headings and translations. See the [design guide](https://style-guide.dilum.io/).
+
 All learner-facing interface text belongs in `apps/ui/locales`, including page
 routes, buttons, table headers, tooltips, accessibility text, validation and
 failure notices. Add a message with `npm run i18n:add -- --key ... --text ...`,

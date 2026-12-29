@@ -1,4 +1,6 @@
 "use client";
+import { AppInstall } from "@/components/system/AppInstall";
+import { useOnboardingActive } from "@/components/onboarding/Onboarding";
 import { SelectedCollection } from "@/components/guest/CollectionContinuation";
 import { defaultSessionLength } from "@/lib/preferences/sessionLength";
 import {canContinueTrainingSession} from "@/lib/training/sessionLifecycle";
@@ -52,6 +54,7 @@ type Props={
  * language's catalog and is checked again by the existing start controller. */
 export function AccountTrainingOverview(p:Props){
  const entry=React.useContext(SelectedCollection);
+ const onboarding = useOnboardingActive();
  const previews=useCollectionPreviews();
  const copy=getUiMessages(p.interfaceLanguage).trainingOverview;
  const accountCopy=getUiMessages(p.interfaceLanguage).accountTrainingSetups;
@@ -181,6 +184,8 @@ export function AccountTrainingOverview(p:Props){
  };
  return <div className={s.viewport}><div className={s.reading}><ProductionArticleReading>
   <TrainingOverview key={p.ownerId}
+   footer={!onboarding && !entry && !p.ownedSession && !p.launchPending && !p.dailyLimitReached &&
+     <AppInstall language={p.interfaceLanguage} home />}
    trainingLanguages={p.languageOptions.filter(option=>!option.disabled).map(option=>({id:option.value,label:language(option.value)}))}
    compactRows={Boolean(entry||previews.length)} onBrowseEditorial={p.onBrowseEditorial} wordProgress={p.wordProgress}
    launchPending={p.launchPending} interfaceLanguage={p.interfaceLanguage}

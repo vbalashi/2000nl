@@ -946,6 +946,8 @@ class DeterministicBrowserLocks {
     ).finally(() => this.held.delete(name));
   };
 
+  query = async () => ({ held: Array.from(this.held, name => ({ name })) });
+
   holdExternally(name: string) {
     this.held.add(name);
   }
@@ -2680,6 +2682,114 @@ test("a fresh tab does not adopt another tab's resumable session", async () => {
   expect(
     window.localStorage.getItem("2000nl:training-session:user-1"),
   ).not.toBeNull();
+});
+
+async function closedTrainingFixture() {
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, "locks");
+  const locks = new DeterministicBrowserLocks();
+  Object.defineProperty(navigator, "locks", { configurable: true, value: { request: locks.request, query: locks.query } });
+  onTestFinished(() => {
+    releaseTrainingSessionOwner();
+    if (descriptor) Object.defineProperty(navigator, "locks", descriptor);
+    else Reflect.deleteProperty(navigator, "locks");
+  });
+  const sessionId = "closed-training";
+  await writeTrainingSessionResume({
+    sessionId, userId: user.id, languageCode: "nl", sessionName: "Evening practice",
+    listId: "list-1", listType: "curated", scenarioId: "understanding",
+    modes: ["word-to-definition"], cardFilter: "both", newReviewRatio: 2,
+    focusFilter: { dateWindow: "all" }, sessionSize: 5,
+  });
+  const owner = window.sessionStorage.getItem("2000nl:training-session-owner");
+  releaseTrainingSessionOwner();
+  window.sessionStorage.clear();
+  await Promise.resolve();
+  await Promise.resolve();
+  const snapshot: TrainingSessionSnapshot = {
+    sessionId, runStatus: "active", runGeneration: 1, sessionSize: 5,
+    plannedNew: 2, plannedReview: 0, plannedPractice: 0, plannedTotal: 2,
+    plannedAt: "2026-09-10T12:00:00.000Z",
+    members: [1, 2].map(ordinal => ({
+      ordinal, entryId: "word-" + ordinal, cardTypeId: "word-to-definition", queueSource: "new",
+      consumedAt: ordinal === 1 ? "2026-09-10T12:01:00.000Z" : null, unavailableAt: null,
+    })),
+  };
+  fetchTrainingSessionSnapshot.mockResolvedValue(snapshot);
+  return { snapshot, occupy: () => locks.holdExternally("2000nl:training-session-owner:" + owner) };
+}
+
+test("a cold launch previews progress and waits for Continue before reclaiming and selecting a card", async () => {
+  const { snapshot } = await closedTrainingFixture();
+  await act(async () => { render(<React.StrictMode><TrainingScreen user={user} trainingTodaySetupEnabled /></React.StrictMode>); });
+  const resume = await screen.findByRole("button", { name: "Continue training" });
+  await waitFor(() => expect(resume).toBeEnabled());
+  expect(fetchTrainingSessionSnapshot).toHaveBeenCalledWith(user.id, snapshot.sessionId);
+  expect(await readTrainingSessionResume(user.id)).toBeNull();
+  expect(fetchNextTrainingWordByScenario).not.toHaveBeenCalled();
+  expect(screen.queryByTestId("mock-training-sense-card-v2")).toBeNull();
+  await act(async () => { fireEvent.click(resume); });
+  expect(await screen.findByTestId("mock-training-sense-card-v2")).toHaveAttribute("data-training-session-id", snapshot.sessionId);
+  expect(await readTrainingSessionResume(user.id)).toMatchObject({sessionId:snapshot.sessionId});
+  expect(fetchTrainingSessionSnapshot).toHaveBeenCalledTimes(2);
+  expect(startTrainingSession).not.toHaveBeenCalled();
+});
+
+test("a live window's session is not previewed or claimed by a new window", async () => {
+  const { occupy } = await closedTrainingFixture();
+  occupy();
+  await act(async () => { render(<TrainingScreen user={user} trainingTodaySetupEnabled />); });
+  await screen.findByRole("button", {name: /Start training|Calculate training/});
+  expect(screen.queryByRole("button", {name:"Continue training"})).toBeNull();
+  expect(fetchTrainingSessionSnapshot).not.toHaveBeenCalled();
+  expect(await readTrainingSessionResume(user.id)).toBeNull();
+});
+
+test.each(["occupied", "completed", "replaced"] as const)("Continue rechecks a now %s preview before presenting", async reason => {
+  const { snapshot, occupy } = await closedTrainingFixture();
+  await act(async () => { render(<TrainingScreen user={user} trainingTodaySetupEnabled />); });
+  const resume = await screen.findByRole("button", {name:"Continue training"});
+  await waitFor(() => expect(resume).toBeEnabled());
+  if (reason === "occupied") occupy();
+  if (reason === "completed") fetchTrainingSessionSnapshot.mockResolvedValue({...snapshot,completionReason:"completed"});
+  if (reason === "replaced") window.localStorage.removeItem("2000nl:training-session:" + user.id);
+  await act(async () => { fireEvent.click(resume); });
+  await waitFor(() => expect(screen.queryByRole("button", {name:"Continue training"})).toBeNull());
+  await screen.findByRole("button", {name: /Start training|Calculate training/});
+  expect(screen.queryByTestId("mock-training-sense-card-v2")).toBeNull();
+  expect(startTrainingSession).not.toHaveBeenCalled();
+  expect(fetchNextTrainingWordByScenario).not.toHaveBeenCalled();
+  expect(await readTrainingSessionResume(user.id)).toBeNull();
+});
+
+test("another run replacing the record during Continue cancels the stale snapshot", async () => {
+  const { snapshot } = await closedTrainingFixture();
+  await act(async () => { render(<TrainingScreen user={user} trainingTodaySetupEnabled />); });
+  const resume = await screen.findByRole("button", {name:"Continue training"});
+  await waitFor(() => expect(resume).toBeEnabled());
+  let finish!: (value: TrainingSessionSnapshot) => void;
+  fetchTrainingSessionSnapshot.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await act(async () => { fireEvent.click(resume); });
+  const key = "2000nl:training-session:" + user.id;
+  const replacement = JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), sessionId:"replacement", ownerId:"other" });
+  localStorage.setItem(key, replacement);
+  await act(async () => { finish(snapshot); });
+  await screen.findByRole("button", {name: /Start training|Calculate training/});
+  expect(fetchNextTrainingWordByScenario).not.toHaveBeenCalled();
+  expect(startTrainingSession).not.toHaveBeenCalled();
+  expect(localStorage.getItem(key)).toBe(replacement);
+});
+
+test("a prior account's closed training preview cannot appear after switching accounts", async () => {
+  const { snapshot } = await closedTrainingFixture();
+  let finish!: (value: TrainingSessionSnapshot) => void;
+  fetchTrainingSessionSnapshot.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const app = render(<TrainingScreen user={user} trainingTodaySetupEnabled />);
+  await waitFor(() => expect(fetchTrainingSessionSnapshot).toHaveBeenCalledWith(user.id, snapshot.sessionId));
+  await act(async () => { app.rerender(<TrainingScreen user={{ ...user, id:"another" }} trainingTodaySetupEnabled />); });
+  await act(async () => { finish(snapshot); });
+  expect(screen.queryByRole("button", {name:"Continue training"})).toBeNull();
+  expect(fetchNextTrainingWordByScenario).not.toHaveBeenCalled();
+  expect(startTrainingSession).not.toHaveBeenCalled();
 });
 
 test("BFCache restore drops the active queue when another tab acquired its owner lease", async () => {
@@ -4540,7 +4650,10 @@ test("US-094.3: after grading multiple cards, all graded card keys are in the ex
 
 test("learner logout preserves the same user's separate admin session", async () => {
   vi.mocked(supabase.auth.signOut).mockResolvedValue({ error: null });
-  window.localStorage.setItem("sb-example-auth-token", "learner-session");
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.invalid");
+  onTestFinished(() => { vi.unstubAllEnvs(); });
+  window.localStorage.setItem("sb-example-auth-token", JSON.stringify({user}));
+  window.localStorage.setItem("sb-other-auth-token", "separate-session");
   window.localStorage.setItem("unrelated-setting", "keep");
   document.cookie = "2000nl-admin-auth=admin-session; path=/";
   render(<TrainingScreen user={user} destination="settings" />);
@@ -4549,6 +4662,7 @@ test("learner logout preserves the same user's separate admin session", async ()
   await waitFor(() => expect(supabase.auth.signOut).toHaveBeenCalledWith({ scope: "local" }));
   expect(supabase.auth.signOut).not.toHaveBeenCalledWith({ scope: "global" });
   await waitFor(() => expect(window.localStorage.getItem("sb-example-auth-token")).toBeNull());
+  expect(window.localStorage.getItem("sb-other-auth-token")).toBe("separate-session");
   expect(window.localStorage.getItem("unrelated-setting")).toBe("keep");
   expect(document.cookie).toContain("2000nl-admin-auth=admin-session");
   document.cookie = "2000nl-admin-auth=; max-age=0; path=/";

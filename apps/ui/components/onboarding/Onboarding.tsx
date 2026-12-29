@@ -90,7 +90,8 @@ function useTour(userId:string,autoStart:boolean,language:OnboardingLanguage,por
  const {destination,interrupted}=port;
  const previousDestination=useRef(destination);
  useEffect(()=>{const previous=previousDestination.current;previousDestination.current=destination;if(previous!==undefined&&previous!==destination&&record?.status==='running'&&interrupted?.(record.topic,record.step))pause();},[record,destination,interrupted,pause]);
- return {record,ready,saveError,completionError,completing,initialLanguagesChosen: record?.skipLanguageSteps ?? initialLanguagesChosen,start,pause,suspend,advance,resume,skipInvitation,copy,language};
+ const active = !ready || !!pending || (autoStart && !record) || record?.status === "running";
+ return {record,ready,active,saveError,completionError,completing,initialLanguagesChosen: record?.skipLanguageSteps ?? initialLanguagesChosen,start,pause,suspend,advance,resume,skipInvitation,copy,language};
 }
 export function OnboardingProvider({userId,autoStart,language,port,children,initialLanguagesChosen=false}:{userId:string;autoStart:boolean;language:OnboardingLanguage;port:TourPort;children:React.ReactNode;initialLanguagesChosen?:boolean}){
  const tour=useTour(userId,autoStart,language,port,initialLanguagesChosen);return <TourContext.Provider value={tour}>{children}<TourOverlay/></TourContext.Provider>;
@@ -149,6 +150,9 @@ function Tooltip({step,tooltipProps}:TooltipRenderProps){
   <button className={s.skipInvitation} onClick={tour.skipInvitation}>{tour.copy.skipInvitation}</button>}
  {tour.completionError&&<p role="alert">{getUiMessages(tour.language).materialPreferences.saveError}</p>}
  {tour.saveError&&<p role="alert">{tour.copy.storageError}</p>}</div>;
+}
+export function useOnboardingActive() {
+ return React.useContext(TourContext)?.active ?? false;
 }
 export function useOnboardingQueryLocked(){const tour=React.useContext(TourContext);return tour?.record?.status==='running'&&['collections','stats'].includes(tour.record.topic);}
 function TourOverlay(){

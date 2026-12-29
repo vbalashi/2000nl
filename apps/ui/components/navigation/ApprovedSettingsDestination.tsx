@@ -1,4 +1,5 @@
 "use client";
+import { AppInstall } from "@/components/system/AppInstall";
 import { LegalLinks } from "@/components/legal/LegalLinks";
 import {DelayedReadNotice} from "@/components/system/DelayedReadNotice";
 import { interfaceLanguages } from "@/lib/i18n/registry";
@@ -28,6 +29,7 @@ import { ActionMenu } from "@/components/practice/ui/ActionMenu";
 import {SegmentedControl} from "@/components/practice/ui/SegmentedControl";
 import s from "@/components/practice/settings/settings.module.css";
 import {SettingsHelp} from "@/components/practice/settings/SettingsHelp";
+import { RemoveDeviceData } from "@/components/practice/settings/RemoveDeviceData";
 import { SupportFeedback } from "@/components/feedback/SupportFeedback";
 import { SandboxBillingSection } from "./SandboxBillingSection";
 const TranslationLanguagePicker = React.lazy(() =>
@@ -40,6 +42,7 @@ export function ApprovedSettingsDestination(props: SettingsDestinationProps) {
   const copy = getUiMessages(props.interfaceLanguage).settings;
   const commercialEnabled = useCommercialEnabled();
   const updates = useReleaseUpdates();
+  const [feedbackDirty, setFeedbackDirty] = React.useState(false);
   const sections = [
     ...(props.onboarding ? [{ id: "onboarding" as const, label: props.onboarding.title, Icon: Compass }] : []),
     { id: "languages", label: copy.languages, Icon: Languages },
@@ -79,9 +82,9 @@ export function ApprovedSettingsDestination(props: SettingsDestinationProps) {
       onSectionChange={props.onSectionChange}
     >
       {(section, visible) => {
-        if (section === "feedback" && props.userId) return <SupportFeedback key={props.userId} visible={visible} language={props.interfaceLanguage} userId={props.userId} email={props.userEmail} origin={props.feedbackOrigin} draft={props.feedbackDraft} onCancel={props.onCancelFeedback} />;
+        if (section === "feedback" && props.userId) return <SupportFeedback key={props.userId} onDirtyChange={setFeedbackDirty} visible={visible} language={props.interfaceLanguage} userId={props.userId} email={props.userEmail} origin={props.feedbackOrigin} draft={props.feedbackDraft} onCancel={props.onCancelFeedback} />;
         if (section === "onboarding") return props.onboarding?.content;
-        if (section === "updates") return <><ReleaseUpdatesSection language={props.interfaceLanguage} visible={visible} /><LegalLinks /></>;
+        if (section === "updates") return <><ReleaseUpdatesSection language={props.interfaceLanguage} visible={visible} /><AppInstall language={props.interfaceLanguage} /><LegalLinks /></>;
         if (section === "languages")
           return (
             <>
@@ -193,6 +196,9 @@ export function ApprovedSettingsDestination(props: SettingsDestinationProps) {
                 {copy.signOut}
               </button>
             </SettingsRow>
+            {props.userId && <RemoveDeviceData key={props.userId} userId={props.userId}
+              language={props.interfaceLanguage} onSignOut={props.onSignOut}
+              unsaved={feedbackDirty || Boolean(props.languageSaving || props.retryLanguageSave)} />}
           </SettingsPanel>
         );
       }}

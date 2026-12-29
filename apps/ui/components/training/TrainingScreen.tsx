@@ -2,6 +2,7 @@
 import { BackLayerScope, replaceBackLayerRoute } from "@/components/navigation/useBackLayer";
 import { PickSavingContext } from "@/components/library/catalog/SavePick";
 import { useAccountTrainingSetups } from "@/lib/training/setups/useAccountTrainingSetups";
+import { captureLearnerSessionCleanup } from "@/lib/auth/learnerSessionCleanup";
 import { useTrainingAvailability } from "@/lib/training/availability/useTrainingAvailability";
 import { invalidateTrainingAvailability } from "@/lib/training/availability/cache";
 import { selectionDraft } from "@/lib/training/setups/selectionDraft";
@@ -25,6 +26,7 @@ import { localizedField } from "@/lib/i18n/catalog";
 
 import { useTrainingOperationScope } from "./useTrainingOperationScope";
 import { recoverTrainingRun } from "@/lib/training/trainingRunRecovery";
+import { previewClosedTraining, type ClosedTrainingPreview } from "@/lib/training/closedTrainingSession";
 import { TrainingGradeDeliveryNotice } from "./TrainingGradeDeliveryNotice";
 import { TrainingSourceResult } from "@/components/words/TrainingSourceResult";
 import { GameInvitation } from "./GameInvitation";
@@ -356,6 +358,7 @@ function TrainingScreenContent({
   const [sessionResumeRecord, setSessionResumeRecord] = useState<
     TrainingSessionResumeRecord | null | undefined
   >(() => (trainingTodaySetupEnabled ? undefined : null));
+  const [closedPreview, setClosedPreview] = useState<ClosedTrainingPreview | null>(null);
   const [sessionDisplayName, setSessionDisplayName] = useState<string | undefined>();
   const [sessionResumeError, setSessionResumeError] = useState(false);
   const [sessionReplacementWarning, setSessionReplacementWarning] =
@@ -1676,6 +1679,7 @@ function TrainingScreenContent({
     reportCardError: setTrainingLoadError,
     onSessionReady: (session, context) => {
       setCandidate(undefined);
+      setClosedPreview(null);
       setTrainingLoadError(null);
       if (context.languageCode !== currentTrainingLanguage) {
         trainingLanguageManuallyChangedRef.current = true;
@@ -1726,6 +1730,7 @@ function TrainingScreenContent({
   const handleSignOut = async () => {
     // End this learner session only: the same identity can have an independent
     // operator session. A normal logout must not revoke other sessions.
+    const clearStaleSession = captureLearnerSessionCleanup(user.id);
     const { error: localError } = await supabase.auth.signOut({
       scope: "local",
     });
@@ -1736,22 +1741,8 @@ function TrainingScreenContent({
       }
     }
 
-    // Fallback: nuke any persisted Supabase auth tokens so we never get stuck
-    // "logged in" client-side due to a missing server session record.
     if (typeof window !== "undefined") {
-      try {
-        const keys = Array.from(
-          { length: window.localStorage.length },
-          (_, index) => window.localStorage.key(index),
-        );
-        for (const k of keys) {
-          if (k?.startsWith("sb-") && k.includes("-auth-token")) {
-            window.localStorage.removeItem(k);
-          }
-        }
-      } catch (e) {
-        console.warn("[Auth] failed clearing localStorage tokens:", e);
-      }
+      clearStaleSession();
 
       // Rotate a retired trial before returning to anonymous browsing.
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -1920,7 +1911,11 @@ function TrainingScreenContent({
     sessionResumeAttemptedRef.current = false;
     let cancelled = false;
     const resumeOperation = recoveryOperations.capture("restore");
-    void readTrainingSessionResume(user.id).then((record) => {
+    void readTrainingSessionResume(user.id).then(async (record) => {
+      if (cancelled || !resumeOperation.isCurrent()) return;
+      // A new window gets the existing Continue button, never automatic play.
+      // A failed optional preview must not prevent starting a different run.
+      const preview = record ? null : await previewClosedTraining(user.id, resumeOperation).catch(() => null);
       if (
         cancelled ||
         !componentMountedRef.current ||
@@ -1928,6 +1923,7 @@ function TrainingScreenContent({
       ) {
         return;
       }
+      setClosedPreview(preview);
       setSessionResumeRecord(record);
       setSessionDisplayName(record?.sessionName);
       setSessionTrainingId(record?.trainingId);
@@ -2039,6 +2035,17 @@ function TrainingScreenContent({
         return;
       }
       if(restored.kind==="cancelled")return;
+      // A newer window can replace the run during the snapshot read. A
+      // suspended page can also lose its lease before authority events mount.
+      if (restored.kind === "resumable") {
+        const owner = await readTrainingSessionResume(user.id);
+        if (!componentMountedRef.current || !resumeOperation.isCurrent()) return;
+        if (owner?.sessionId !== record.sessionId || restored.snapshot.sessionId !== record.sessionId) {
+          setSessionResumeScopeResolved(true);
+          setSessionResumeResolved(true);
+          return;
+        }
+      }
       // Resume owns its run modes. The deferred setup still needs the
       // language-specific word directions when this run is translation.
       const setupModes = record.family === "word-in-context"
@@ -2253,9 +2260,46 @@ function TrainingScreenContent({
     // A domain hint can cover several changed entries in one transaction.
     publishPlatformV2CardStateChanged(undefined, actualChange);
   });
+  useEffect(() => {
+    if (!closedPreview) return;
+    const dismissIfChanged = () => {
+      if (!closedPreview.isCurrent()) setClosedPreview(null);
+    };
+    dismissIfChanged();
+    window.addEventListener("storage", dismissIfChanged);
+    window.addEventListener("pageshow", dismissIfChanged);
+    return () => {
+      window.removeEventListener("storage", dismissIfChanged);
+      window.removeEventListener("pageshow", dismissIfChanged);
+    };
+  }, [closedPreview]);
+
+  const reopening = closedPreview && closedPreview.record.userId === user.id &&
+    !runSelection && !trainingSessionId && !specializedSessionId &&
+    trainingLanguageCodes.includes(closedPreview.record.languageCode) ? closedPreview : null;
   const handleContinueTrainingSession = useCallback(() => {
     setCandidate(undefined);
     setStartError(null);
+    if (reopening) {
+      if (!sessionResumeResolved || sessionResumeAttemptedRef.current) return;
+      const operation = recoveryOperations.begin("restore");
+      sessionResumeAttemptedRef.current = true;
+      setSessionResumeResolved(false);
+      setSessionResumeScopeResolved(false);
+      return reopening.claim(operation.isCurrent).then(claimed => {
+        if (!operation.isCurrent()) return;
+        sessionResumeAttemptedRef.current = false;
+        setClosedPreview(null);
+        if (!claimed) {
+          setSessionResumeResolved(true);
+          setSessionResumeScopeResolved(true);
+          return;
+        }
+        // Re-run the ordinary language, material and server checks on intent.
+        materialSetupRequested.current = false;
+        setSessionResumeRecord(reopening.record);
+      });
+    }
     if(specializedSessionId){
       return resumeAfterValidation(validateTrainingSessionAuthority);
     }
@@ -2285,6 +2329,9 @@ function TrainingScreenContent({
     });
   }, [
     specializedSessionId,
+    reopening,
+    recoveryOperations,
+    sessionResumeResolved,
     resumeAfterValidation,
     currentWord,
     resetFocusQueueState,
@@ -2935,7 +2982,7 @@ function TrainingScreenContent({
             }
             continueDisabled={
               dailyLimitReached || navigationBlocked || navigationGuardBlocked || trainingPilot.startPending ||
-              cardPreparationStatus !== "ready" ||
+              (reopening ? !sessionResumeResolved : cardPreparationStatus !== "ready") ||
               (!trainingSessionId &&
                 (trainingSetupPrerequisites !== "ready" ||
                   trainingPilot.scenarioLoading ||
@@ -2951,10 +2998,10 @@ function TrainingScreenContent({
             startPending={trainingPilot.startPending}
             scenarioLoading={trainingPilot.scenarioLoading}
             replacementWarning={sessionReplacementWarning}
-            hasOwnedSession={hasResumableSession}
+            hasOwnedSession={hasResumableSession || Boolean(reopening)}
             emptyTraining={emptyTraining}
-            ownedSession={activeExerciseFamily === "idiom" && idiomSession ? {languageCode:currentTrainingLanguage,trainingId:sessionTrainingId,draft:restartDraft,reviewTiming:trainingFocusFilter.reviewTiming,id:idiomSession.sessionId,completed:idiomSession.completedActions,total:idiomSession.plannedTotal} : activeExerciseFamily === "sentence" && sentenceSession ? {languageCode:currentTrainingLanguage,trainingId:sessionTrainingId,draft:restartDraft,reviewTiming:trainingFocusFilter.reviewTiming,id:sentenceSession.sessionId,completed:sentenceSession.completedActions,total:sentenceSession.plannedTotal} : trainingSessionId ? {languageCode:currentTrainingLanguage,trainingId:sessionTrainingId,draft:restartDraft,reviewTiming:trainingFocusFilter.reviewTiming,id:trainingSessionId,completed:sessionCompletedActions,total:latchedSessionPlan?.plannedTotal??sessionPlannedTotal} : undefined}
-            activeSessionLabel={sessionDisplayName || (
+            ownedSession={reopening ? reopening.overview : activeExerciseFamily === "idiom" && idiomSession ? {languageCode:currentTrainingLanguage,trainingId:sessionTrainingId,draft:restartDraft,reviewTiming:trainingFocusFilter.reviewTiming,id:idiomSession.sessionId,completed:idiomSession.completedActions,total:idiomSession.plannedTotal} : activeExerciseFamily === "sentence" && sentenceSession ? {languageCode:currentTrainingLanguage,trainingId:sessionTrainingId,draft:restartDraft,reviewTiming:trainingFocusFilter.reviewTiming,id:sentenceSession.sessionId,completed:sentenceSession.completedActions,total:sentenceSession.plannedTotal} : trainingSessionId ? {languageCode:currentTrainingLanguage,trainingId:sessionTrainingId,draft:restartDraft,reviewTiming:trainingFocusFilter.reviewTiming,id:trainingSessionId,completed:sessionCompletedActions,total:latchedSessionPlan?.plannedTotal??sessionPlannedTotal} : undefined}
+            activeSessionLabel={reopening ? reopening.record.sessionName : sessionDisplayName || (
               activeExerciseFamily === "idiom"
                 ? localizedField("trainingScreen", "idiomTraining")[onboardingLang]
                 : trainingFocusFilter.dictionaryScope

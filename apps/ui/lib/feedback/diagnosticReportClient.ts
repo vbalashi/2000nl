@@ -575,11 +575,45 @@ function purgeExpiredIndexedDbRecord(
     transaction.onabort = () => reject(transaction.error ?? new Error("diagnostic_outbox_failed"));
   }));
 }
-function openOutboxDb() {
+/** Check and remove terminal reports in one transaction. Retryable reports
+ * and active leases always survive, even when another tab is delivering. */
+export async function removeFinishedDiagnosticReports(principalId: string, isCurrent: () => boolean) {
+  const db = await openOutboxDb({ failWhenBlocked: true });
+  try {
+    return await new Promise<boolean>((resolve, reject) => {
+      const tx = db.transaction("reports", "readwrite");
+      const store = tx.objectStore("reports");
+      const read = store.getAll();
+      let cleared = false;
+      read.onsuccess = () => {
+        if (!isCurrent()) return;
+        const own = (read.result as DiagnosticReportOutboxRecord[]).filter(row => row.principalId === principalId);
+        const now = Date.now();
+        if (own.some(row => (row.leaseUntil !== null && row.leaseUntil > now) ||
+            (row.status !== "rejected" && !(row.expiresAt <= now)))) return;
+        for (const row of own) store.delete(row.reportId);
+        cleared = true;
+      };
+      tx.oncomplete = () => resolve(cleared);
+      tx.onabort = tx.onerror = () => reject(new Error("diagnostic_outbox_failed"));
+    });
+  } finally { db.close(); }
+}
+
+function openOutboxDb({ failWhenBlocked = false } = {}) {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open("2000nl-diagnostic-report-outbox", 1);
     request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains("reports")) request.result.createObjectStore("reports", { keyPath: "reportId" }); };
-    request.onsuccess = () => resolve(request.result);
+    let blocked = false;
+    request.onblocked = () => {
+      if (!failWhenBlocked) return;
+      blocked = true;
+      reject(new Error("diagnostic_outbox_blocked"));
+    };
+    request.onsuccess = () => {
+      if (blocked) request.result.close();
+      else resolve(request.result);
+    };
     request.onerror = () => reject(request.error ?? new Error("diagnostic_outbox_unavailable"));
   });
 }

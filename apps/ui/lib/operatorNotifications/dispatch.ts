@@ -33,7 +33,7 @@ export async function dispatchOne(): Promise<'disabled'|'idle'|Outcome> {
    else if(!host || !user || !pass || !from || !Number.isInteger(port) || port<1 || port>65535) outcome='retry';
    else {
     const smtp=nodemailer.createTransport({host,port,secure:port===465,requireTLS:port!==465,auth:{user,pass},connectionTimeout:10000,greetingTimeout:10000,socketTimeout:15000});
-    await smtp.sendMail({from,to:event.email,subject:'Your 2000NL access is ready',text:`Your request has been approved. You can now sign in at ${siteUrl.origin}/`});
+    await smtp.sendMail({from,to:event.email,subject:'Your 2000nl access is ready',text:`Your request has been approved. You can now sign in at ${siteUrl.origin}/`});
     outcome='sent';
    }
   } else if(event.kind==='admission-request' && event.admissionStatus!=='pending') outcome='sent';

@@ -34,7 +34,7 @@ test("the smoke sends only synthetic data and checks the ingest acknowledgment",
 test("production is rejected before the project token is read", async () => {
   await assert.rejects(sendStagingAnalyticsSmoke({ ...env, DEPLOYMENT_ENV: "production" }, () => {
     assert.fail("Production must not read the token");
-  }), /deployed 2000NL staging image/);
+  }), /deployed 2000nl staging image/);
 });
 
 test("a missing ingest acknowledgment fails the check", async () => {

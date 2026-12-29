@@ -7,7 +7,7 @@
   "onboarding": {
     "steps": [
       {
-        "title": "Bienvenue dans 2000NL",
+        "title": "Bienvenue dans 2000nl",
         "content": "Prêt à commencer ? Découvrez en cinq étapes comment apprendre des mots."
       },
       {
@@ -705,7 +705,7 @@
         "liveCheckPayment": "Vérifier le paiement",
         "liveNewCheckout": "Lancer un autre paiement",
         "publicPricingTitle": "Tarifs Dilum Premium",
-        "publicPricingIntro": "Tarifs de lancement de l’abonnement à 2000 NL.",
+        "publicPricingIntro": "Tarifs de lancement de l’abonnement à 2000nl.",
         "publicMonthlyPrice": "6 € par mois",
         "publicAnnualPrice": "60 € par an",
         "publicPriceDetails": "Les prix incluent les taxes applicables. Une conversion dans votre devise peut s’appliquer.",
@@ -1360,7 +1360,7 @@
       "previousReceived": "Nous avons reçu la version précédente. Vos modifications restent enregistrées dans ce brouillon.",
       "previousUnconfirmed": "La réception de la version précédente reste à confirmer. Vous pouvez envoyer vos modifications dans une demande séparée.",
       "sendSeparate": "Envoyer dans une demande séparée",
-      "recipient": "À l’équipe d’assistance de 2000NL",
+      "recipient": "À l’équipe d’assistance de 2000nl",
       "addToDraft": "Ajouter au brouillon"
     },
     "wordsKnown": {
@@ -1428,7 +1428,7 @@
       "unconfirmed": "Confirmez votre adresse e-mail",
       "revoked": "L’accès a été révoqué",
       "rejected": "Demande d’accès refusée",
-      "body": "Vous êtes connecté. Pour accéder à 2000NL, votre adresse e-mail confirmée doit être approuvée.",
+      "body": "Vous êtes connecté. Pour accéder à 2000nl, votre adresse e-mail confirmée doit être approuvée.",
       "retry": "Vérifier l’accès",
       "out": "Se déconnecter"
     },
@@ -2015,7 +2015,7 @@
       "selected": "sélection"
     },
     "authPages": {
-      "sessionUnavailable": "La vérification de votre session prend plus de temps. Si 2000NL est ouvert dans un autre onglet, passez-y un instant, puis revenez ici.",
+      "sessionUnavailable": "La vérification de votre session prend plus de temps. Si 2000nl est ouvert dans un autre onglet, passez-y un instant, puis revenez ici.",
       "signingIn": "Connexion en cours…",
       "title": "Réinitialiser le mot de passe",
       "description": "Saisissez votre nouveau mot de passe.",
@@ -2030,9 +2030,9 @@
       "updateError": "Impossible de mettre à jour le mot de passe. Réessayez."
     },
     "connect": {
-      "brand": "2000NL Connect",
+      "brand": "2000nl Connect",
       "title": "Connecter {name} ?",
-      "request": "{name} souhaite accéder à votre compte 2000NL.",
+      "request": "{name} souhaite accéder à votre compte 2000nl.",
       "loading": "Chargement…",
       "cancel": "Ne pas connecter",
       "approve": "Connecter {name}",
@@ -2046,8 +2046,8 @@
         "failed": "Impossible de terminer la demande de connexion."
       },
       "scopes": {
-        "platform:read": "Consulter votre dictionnaire 2000NL et votre progression",
-        "platform:write": "Mettre à jour votre progression dans 2000NL",
+        "platform:read": "Consulter votre dictionnaire 2000nl et votre progression",
+        "platform:write": "Mettre à jour votre progression dans 2000nl",
         "offline_access": "Rester connecté après la fermeture du navigateur"
       },
       "permissions": {
@@ -2066,7 +2066,7 @@
       "queued": "Ce mot sera chargé sur la prochaine carte."
     },
     "appMetadata": {
-      "title": "2000NL",
+      "title": "2000nl",
       "description": "Créez votre bibliothèque de vocabulaire et mémorisez les mots grâce aux révisions espacées."
     },
     "libraryFilters": {
@@ -2528,7 +2528,7 @@
       "terms": "Conditions d’utilisation (en anglais)",
       "privacy": "Avis de confidentialité (en anglais)",
       "loading": "Chargement du compte",
-      "welcome": "Bienvenue dans 2000NL",
+      "welcome": "Bienvenue dans 2000nl",
       "explanation": "Lisez les conditions avant de continuer. L’avis de confidentialité explique comment nous utilisons les données de compte, d’apprentissage et d’abonnement.",
       "error": "Impossible d’enregistrer votre acceptation. Réessayez.",
       "accept": "J’accepte les conditions d’utilisation",
@@ -2867,10 +2867,29 @@
       "addLabels": "Ajouter des étiquettes",
       "editLabels": "Modifier les étiquettes",
       "wholeCollection": "Ce filtre est indisponible dans Mots. Ouvrir la collection entière ?"
+    },
+    "pwa": {
+      "installTitle": "Installer 2000nl",
+      "installAction": "Installer",
+      "installDismiss": "Masquer le conseil d’installation",
+      "installApple": "Dans Safari, touchez « Partager » → « Sur l’écran d’accueil ». Activez « Ouvrir comme app web » si l’option est disponible, puis touchez « Ajouter ». Vous devrez peut-être vous reconnecter.",
+      "installChrome": "Dans le menu de Chrome, choisissez « Installer et créer un raccourci » → « Installer ». Un raccourci peut s’ouvrir dans un onglet du navigateur.",
+      "installEdge": "Dans le menu d’Edge, choisissez « Ajouter au téléphone ». Si seul un raccourci est proposé, essayez d’installer l’application avec Chrome.",
+      "installOther": "Cherchez « Installer l’application » dans le menu du navigateur. Si l’option n’apparaît pas, essayez Chrome ou, sur iPhone ou iPad, Safari.",
+      "installDetail": "Ouvrez 2000nl dans une fenêtre dédiée. Une connexion Internet est nécessaire."
+    },
+    "deviceData": {
+      "title": "Supprimer mes données de cet appareil",
+      "confirm": "Supprimer de ce navigateur les entraînements, recherches et brouillons enregistrés et vous déconnecter ? Votre compte et vos données sur le serveur seront conservés.",
+      "remove": "Supprimer et se déconnecter",
+      "cancel": "Annuler",
+      "pending": "Attendez que vos réponses, signalements et modifications soient enregistrés avant de supprimer les données locales.",
+      "failed": "Certaines données locales n’ont pas pu être supprimées. Vérifiez votre connexion et le stockage du navigateur, puis réessayez.",
+      "busy": "Vérification des données locales…"
     }
   },
   "tour": {
-    "welcomeTitle": "Bienvenue sur 2000NL !",
+    "welcomeTitle": "Bienvenue sur 2000nl !",
     "welcomeBody": "Explorez l’application et commencez à apprendre la langue que vous avez choisie.",
     "noStarterBody": "Il n’y a pas encore d’entraînement de démarrage pour cette langue. Ouvrez la bibliothèque pour ajouter vos mots ou choisissez une autre langue à apprendre.",
     "progress": "PRISE EN MAIN · {step} SUR {total}",

@@ -1,4 +1,5 @@
 "use client";
+import { AppInstallProvider } from "@/components/system/AppInstall";
 import { GuestInterfaceLanguageBoundary } from "@/lib/i18n/GuestInterfaceLanguageBoundary";
 import { clearGuestTranslation, guestTranslationIntent } from "@/lib/guest/translationPreference";
 import { ensureInterfaceLanguage } from "@/lib/i18n/clientSnapshot";
@@ -34,7 +35,12 @@ import type { TrainingStartupSnapshot } from "@/lib/training/trainingStartupSnap
 
 import {readAcceptJournal,tabAcceptStore} from '@/lib/collections/sharing/acceptJournal';
 import {forgetShareInvitation,readPendingShareInvitation,rememberAccountSharePreview,readAccountSharePreview,forgetAccountSharePreview} from '@/lib/collections/sharing/shareInvitationIntake';
-export default function HomePage({invitationCode, publicLinks, collectionSlug}: {collectionSlug?: string; invitationCode?: string | null; publicLinks?: ReactNode} = {}) {
+type HomeProps = {collectionSlug?: string; invitationCode?: string | null; publicLinks?: ReactNode};
+export default function HomePage(props: HomeProps = {}) {
+  return <AppInstallProvider><HomePageContent {...props} /></AppInstallProvider>;
+}
+
+function HomePageContent({invitationCode, publicLinks, collectionSlug}: HomeProps) {
   const [admission, setAdmission] = useState<AdmissionState | null>(null);
   const [pendingInvitation,setPendingInvitation]=useState<string|null>(process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED==='true'?invitationCode??null:null);
   useEffect(()=>{if(collectionSlug||process.env.NEXT_PUBLIC_COLLECTION_SHARING_ENABLED!=='true')return;try{setPendingInvitation(invitationCode===undefined?readPendingShareInvitation(window.sessionStorage):invitationCode);}catch{}},[invitationCode,collectionSlug]);

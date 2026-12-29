@@ -32,7 +32,7 @@ admission, recoverable text leases, TTS deduplication and storage limits.
 
 **Connected applications** can offer other ways to encounter and save words.
 AudioFilms focuses on listening and shadowing; Pontix focuses on browser
-translation. 2000NL is intended to keep vocabulary and learning progress together
+translation. 2000nl is intended to keep vocabulary and learning progress together
 as these connections develop.
 
 ## Learner configuration

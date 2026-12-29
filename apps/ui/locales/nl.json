@@ -7,7 +7,7 @@
   "onboarding": {
     "steps": [
       {
-        "title": "Welkom bij 2000NL",
+        "title": "Welkom bij 2000nl",
         "content": "Klaar om te starten? In 5 korte stappen ontdek je hoe je woorden leert."
       },
       {
@@ -705,7 +705,7 @@
         "liveCheckPayment": "Betaling controleren",
         "liveNewCheckout": "Opnieuw afrekenen",
         "publicPricingTitle": "Prijzen van Dilum Premium",
-        "publicPricingIntro": "Early-birdprijzen voor een abonnement op 2000 NL.",
+        "publicPricingIntro": "Early-birdprijzen voor een abonnement op 2000nl.",
         "publicMonthlyPrice": "€6 per maand",
         "publicAnnualPrice": "€60 per jaar",
         "publicPriceDetails": "Prijzen zijn inclusief toepasselijke belastingen. Omrekening naar lokale valuta kan van toepassing zijn.",
@@ -1330,7 +1330,7 @@
       "offerNo": "Ik ontdek het zelf"
     },
     "supportFeedback": {
-      "recipient": "Aan het supportteam van 2000NL",
+      "recipient": "Aan het supportteam van 2000nl",
       "addToDraft": "Toevoegen aan concept",
       "title": "Feedback",
       "description": "Beschrijf wat er gebeurde of wat je wilt veranderen",
@@ -1428,7 +1428,7 @@
       "unconfirmed": "Bevestig je e-mailadres",
       "revoked": "De toegang is ingetrokken",
       "rejected": "Je aanvraag is afgewezen",
-      "body": "Je bent ingelogd. Toegang tot 2000NL vereist goedkeuring voor je bevestigde e-mailadres.",
+      "body": "Je bent ingelogd. Toegang tot 2000nl vereist goedkeuring voor je bevestigde e-mailadres.",
       "retry": "Toegang controleren",
       "out": "Uitloggen"
     },
@@ -2015,7 +2015,7 @@
       "selected": "gekozen"
     },
     "authPages": {
-      "sessionUnavailable": "Het controleren van je sessie duurt langer. Als 2000NL in een ander tabblad openstaat, ga dan even naar dat tabblad en keer hier terug.",
+      "sessionUnavailable": "Het controleren van je sessie duurt langer. Als 2000nl in een ander tabblad openstaat, ga dan even naar dat tabblad en keer hier terug.",
       "signingIn": "Inloggen…",
       "title": "Wachtwoord herstellen",
       "description": "Voer je nieuwe wachtwoord in.",
@@ -2030,9 +2030,9 @@
       "updateError": "Het wachtwoord kon niet worden bijgewerkt. Probeer opnieuw."
     },
     "connect": {
-      "brand": "2000NL Connect",
+      "brand": "2000nl Connect",
       "title": "{name} koppelen?",
-      "request": "{name} vraagt toegang tot je 2000NL-account.",
+      "request": "{name} vraagt toegang tot je 2000nl-account.",
       "loading": "Laden…",
       "cancel": "Niet koppelen",
       "approve": "{name} koppelen",
@@ -2046,8 +2046,8 @@
         "failed": "De verbinding kon niet worden voltooid."
       },
       "scopes": {
-        "platform:read": "Je 2000NL-woordenboek en leergegevens lezen",
-        "platform:write": "Je leervoortgang in 2000NL bijwerken",
+        "platform:read": "Je 2000nl-woordenboek en leergegevens lezen",
+        "platform:write": "Je leervoortgang in 2000nl bijwerken",
         "offline_access": "Verbonden blijven nadat je de browser sluit"
       },
       "permissions": {
@@ -2066,7 +2066,7 @@
       "queued": "Dit woord wordt als volgende kaart geladen."
     },
     "appMetadata": {
-      "title": "2000NL",
+      "title": "2000nl",
       "description": "Bouw je persoonlijke woordenbibliotheek op en oefen woorden met gespreide herhaling."
     },
     "libraryFilters": {
@@ -2528,7 +2528,7 @@
       "terms": "Gebruiksvoorwaarden (Engels)",
       "privacy": "Privacyverklaring (Engels)",
       "loading": "Account laden",
-      "welcome": "Welkom bij 2000NL",
+      "welcome": "Welkom bij 2000nl",
       "explanation": "Lees de gebruiksvoorwaarden voordat je doorgaat. De privacyverklaring legt uit hoe we accountgegevens, leergegevens en abonnementsgegevens gebruiken.",
       "error": "Je akkoord kon niet worden opgeslagen. Probeer het opnieuw.",
       "accept": "Ik ga akkoord met de gebruiksvoorwaarden",
@@ -2867,10 +2867,29 @@
       "addLabels": "Labels toevoegen",
       "editLabels": "Labels bewerken",
       "wholeCollection": "Dit filter is niet beschikbaar in Woorden. De hele collectie openen?"
+    },
+    "pwa": {
+      "installTitle": "2000nl installeren",
+      "installAction": "Installeren",
+      "installDismiss": "Installatietip verbergen",
+      "installApple": "Tik in Safari op ‘Deel’ → ‘Zet op beginscherm’. Schakel ‘Open als webapp’ in als die optie er is en tik op ‘Voeg toe’. Mogelijk moet je opnieuw inloggen.",
+      "installChrome": "Kies in het Chrome-menu ‘Installeren en snelkoppeling maken’ → ‘Installeren’. Een snelkoppeling kan in een browsertabblad openen.",
+      "installEdge": "Kies in het Edge-menu ‘Toevoegen aan telefoon’. Zie je alleen een snelkoppeling? Probeer de app dan via Chrome te installeren.",
+      "installOther": "Zoek ‘App installeren’ in het menu van je browser. Zie je die optie niet? Probeer Chrome of, op een iPhone of iPad, Safari.",
+      "installDetail": "Open 2000nl in een eigen venster. Je hebt een internetverbinding nodig."
+    },
+    "deviceData": {
+      "title": "Mijn gegevens van dit apparaat verwijderen",
+      "confirm": "Wil je je opgeslagen training, zoekopdrachten en concepten uit deze browser verwijderen en uitloggen? Je account en je gegevens op de server blijven behouden.",
+      "remove": "Verwijderen en uitloggen",
+      "cancel": "Annuleren",
+      "pending": "Wacht tot je antwoorden, meldingen en wijzigingen zijn opgeslagen voordat je de lokale gegevens verwijdert.",
+      "failed": "Niet alle lokale gegevens konden worden verwijderd. Controleer je verbinding en de opslag van je browser en probeer het opnieuw.",
+      "busy": "Lokale gegevens controleren…"
     }
   },
   "tour": {
-    "welcomeTitle": "Welkom bij 2000NL!",
+    "welcomeTitle": "Welkom bij 2000nl!",
     "welcomeBody": "Ontdek de app en begin met het leren van de taal die je hebt gekozen.",
     "noStarterBody": "Er is nog geen starttraining voor deze taal. Open de bibliotheek om eigen woorden toe te voegen of kies een andere leertaal.",
     "progress": "INTRODUCTIE · {step} VAN {total}",

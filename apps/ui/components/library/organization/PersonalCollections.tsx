@@ -60,6 +60,17 @@ function StarterCount({userId,language,active,locale,id}:Pick<Props,"userId"|"la
 
 type Editor = {kind:"label"; id:string; existing?:CollectionLabel} | {kind:"collection"; existing?:WordListSummary} | {kind:"assign"; collection:WordListSummary} | {kind:"delete-label"; label:CollectionLabel} | {kind:"delete-collection"; collection:WordListSummary};
 
+// Only the original root labels from the import service have this exact caption.
+// Keep the stored description intact when the learner edits a label.
+function displayLabelDescription(label: CollectionLabel, product: string) {
+  if (
+    label.parent_id === null &&
+    ["text", "web", "video", "subtitles", "youtube"].includes(label.name) &&
+    label.description === `${"2000nl".toUpperCase()} · ${label.name}`
+  ) return `${product} · ${label.name}`;
+  return label.description?.trim();
+}
+
 export function PersonalCollections({active, userId, language, locale, collections, editorialStarter, onReload, onOpen, onOpenReceived, onOpenLabel, initialCollection, scopeRequest, translationLang, articleActions, onTrainSelection, trainingNotice}: Props) {
   const t = organizationCopy(locale);
   const labels = usePersonalLabels(active,userId);
@@ -308,7 +319,7 @@ export function PersonalCollections({active, userId, language, locale, collectio
       </>}
       <button type="button" aria-pressed={effectiveScope === "unlabelled"} onClick={()=>changeScope("unlabelled")}><FileText size={18}/><span>{t.unlabelled}</span></button>
       {filteredLabels.map(({label,depth,path,parents}) => {
-        const description = (labelNameCounts.get(label.name) ?? 0) > 1 ? label.description?.trim() : "";
+        const description = (labelNameCounts.get(label.name) ?? 0) > 1 ? displayLabelDescription(label, localizedField("appMetadata", "title")[locale]) : "";
         const optionName = description ? label.name + " · " + description : label.name;
         return <div className={s.labelRow} key={label.id} style={{paddingInlineStart:Math.min(depth,4)*12}}>
           {snapshot?.labels.some(row=>row.parent_id===label.id)?<button className={s.treeDisclosure} type="button" aria-label={optionName} aria-expanded={!collapsedLabels.has(label.id)} onClick={()=>toggleCollapsed(setCollapsedLabels,label.id)}>{collapsedLabels.has(label.id)?<ChevronRight size={14} className="rtl:-scale-x-100"/>:<ChevronDown size={14}/>}</button>:<span className={s.treeSpacer} aria-hidden="true"/>}

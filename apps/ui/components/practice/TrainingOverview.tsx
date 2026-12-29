@@ -50,6 +50,7 @@ export type TrainingOverviewState=
  |{status:"error";message:string}
  |{status:"ready";trainings:TrainingOverviewItem[];mainId:string|null;preferSelected?:boolean;availability?:TrainingOverviewAvailability;resume?:{pace?:number;sessionId:string;trainingId:string;completed:number;total:number|null;training?:TrainingOverviewItem};emptyTraining?:{trainingId:string;message:string;canReviewAhead?:boolean;draftKey?:string}};
 export type TrainingOverviewProps={
+ footer?: React.ReactNode;
  wordProgress?:React.ReactNode;trainingLanguages?:TrainingLanguage[];
  compactRows?:boolean;onBrowseEditorial?:(listId?:string)=>void;onBrowseSource?:()=>void;
  state:TrainingOverviewState;launchPending?:boolean;interfaceLanguage?:OnboardingLanguage;
@@ -119,7 +120,7 @@ function CompactTrainingRow({item,onSelect,language,disabled}:{
   </div>
  </div>;
 }
-export function TrainingOverview({state:incomingState,wordProgress,trainingLanguages=[],compactRows=false,onBrowseEditorial,onBrowseSource,launchPending=false,interfaceLanguage="en",onSelect,onLaunch,onResume,onEdit,onCreate,onRetry,onEarlyReview,onAvailabilityRetry,onManageLanguages,onOpenLibrary,recoveryOptions}:TrainingOverviewProps){
+export function TrainingOverview({state:incomingState,footer,wordProgress,trainingLanguages=[],compactRows=false,onBrowseEditorial,onBrowseSource,launchPending=false,interfaceLanguage="en",onSelect,onLaunch,onResume,onEdit,onCreate,onRetry,onEarlyReview,onAvailabilityRetry,onManageLanguages,onOpenLibrary,recoveryOptions}:TrainingOverviewProps){
  const extra=getInterfaceCatalog(interfaceLanguage).features.trainingCollections.overview;
  const reasonId=React.useId();
  const [filter,setFilter]=useState<TrainingListFilter>({query:"",language:""});
@@ -244,6 +245,7 @@ export function TrainingOverview({state:incomingState,wordProgress,trainingLangu
     <IconAction className={`${s.icon} ${s.rowAction}`} label={formatUiMessage(copy.edit,{name:item.name})} onClick={()=>onEdit(item.id)}><EditGlyph/></IconAction>
    </div>):<p className={s.emptySaved} role="status">{compact ? currentMatch ? extra.currentMatch : extra.noResults : copy.noSaved}</p>}
   </section>}
+  {footer}
   </OverviewScroll>
  </div>;
 }

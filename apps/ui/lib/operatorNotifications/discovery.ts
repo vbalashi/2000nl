@@ -63,5 +63,5 @@ export async function recordDiscovery(update: unknown, botId: string, version: s
   });
   if (error) throw new Error('Telegram destination unavailable');
   if (action === 'link' && recorded === true) return {method: 'sendMessage', chat_id: chat.id,
-    ...(topic ? {message_thread_id: topic} : {}), text: 'Назначение подключено к 2000NL. Обновите список в админке.'};
+    ...(topic ? {message_thread_id: topic} : {}), text: 'Назначение подключено к 2000nl. Обновите список в админке.'};
 }

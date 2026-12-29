@@ -6,6 +6,8 @@ training, library and sharing, sign-in, onboarding tours and app-level notices.
 The existing English, Russian and Dutch catalogs were consolidated without
 changing saved preference identifiers.
 
+Always write **2000nl** as one word with lowercase **nl**, including in headings and translations. See the [design guide](https://style-guide.dilum.io/).
+
 ## Three independent language choices
 
 - **Interface language** selects UI messages, plural rules, number formatting and

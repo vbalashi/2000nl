@@ -1,4 +1,4 @@
-# Run 2000NL locally
+# Run 2000nl locally
 
 This walkthrough creates a disposable development installation using the public
 repository and synthetic fixture dictionaries. It does not need the hosted

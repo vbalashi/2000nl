@@ -64,7 +64,7 @@ for (const width of [390, 1240]) {
     await expect(statistics).toHaveAttribute("aria-pressed", "true");
     await openFromChat();
     await expect(description).toHaveValue(draft);
-    await expect(form.getByText("To the 2000NL support team", { exact: true })).toBeVisible();
+    await expect(form.getByText("To the 2000nl support team", { exact: true })).toBeVisible();
     await description.fill(edited);
     const capture = await page.screenshot({ path: info.outputPath("review-feedback.png") });
     expect(submissions).toEqual([]);

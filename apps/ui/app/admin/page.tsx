@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 export const metadata = {
-  title: "2000NL Admin",
+  title: "2000nl Admin",
   robots: { index: false, follow: false },
 };
 
