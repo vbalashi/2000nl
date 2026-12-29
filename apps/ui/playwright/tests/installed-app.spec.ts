@@ -67,8 +67,13 @@ test("@pilot local cleanup waits for pending changes and keeps another account's
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Finish saving");
   expect(await page.evaluate(key => localStorage.getItem(key), chat)).toBe("mine");
   await page.evaluate(key => sessionStorage.removeItem(key), journal);
-  await confirm.click();
-  await expect.poll(() => page.evaluate(key =>
+  // Sign-out replaces the settings document. Check storage in the new page.
+  await Promise.all([
+    page.waitForEvent("domcontentloaded"),
+    confirm.click(),
+  ]);
+  await expect(page).toHaveURL("/");
+  expect(await page.evaluate(key =>
     [localStorage.getItem(key),localStorage.getItem(key+"2")], chat)).toEqual([null, "keep"]);
 });
 
