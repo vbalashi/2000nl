@@ -3015,6 +3015,9 @@
     "storageError": "Não foi possível guardar o ponto onde ficou neste dispositivo. Pode continuar a introdução, mas poderá perder a posição se recarregar a página.",
     "deviceHint": "O ponto onde ficou na introdução é guardado neste dispositivo. Fechar as dicas mantém as suas coleções e o seu progresso de aprendizagem.",
     "returnTrainingTitle": "Abra Treino",
-    "returnTrainingBody": "Volte a Treino através do botão de navegação destacado."
+    "returnTrainingBody": "Volte a Treino através do botão de navegação destacado.",
+    "guestOfferTitle": "Quer conhecer o 2000nl?",
+    "guestOfferBody": "Descubra como criar a sua biblioteca, preparar treinos e acompanhar o seu progresso.",
+    "guestOfferStart": "Iniciar visita guiada"
   }
 }

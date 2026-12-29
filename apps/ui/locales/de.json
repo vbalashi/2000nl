@@ -3015,6 +3015,9 @@
     "storageError": "Deine Stelle konnte auf diesem Gerät nicht gespeichert werden. Du kannst die Einführung fortsetzen. Nach dem Neuladen kann die Stelle verloren gehen.",
     "deviceHint": "Deine Stelle in der Einführung wird auf diesem Gerät gespeichert. Deine Sammlungen und dein Lernfortschritt bleiben erhalten, wenn du die Tipps schließt.",
     "returnTrainingTitle": "Öffne „Üben“",
-    "returnTrainingBody": "Kehre über die hervorgehobene Schaltfläche zu „Üben“ zurück."
+    "returnTrainingBody": "Kehre über die hervorgehobene Schaltfläche zu „Üben“ zurück.",
+    "guestOfferTitle": "Möchtest du 2000nl kennenlernen?",
+    "guestOfferBody": "Erfahre, wie du deine eigene Bibliothek aufbaust, Übungen erstellst und deinen Fortschritt verfolgst.",
+    "guestOfferStart": "Tour starten"
   }
 }

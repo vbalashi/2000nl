@@ -1,7 +1,13 @@
 export const ADMISSION_MODES = ["invite-only", "approval-required", "open"] as const;
 export type AdmissionMode = typeof ADMISSION_MODES[number];
 export type AdmissionStatus = "pending" | "approved" | "rejected" | "revoked" | "unconfirmed";
-export type AdmissionState = { enabled: boolean; status: AdmissionStatus; mode: AdmissionMode };
+export type GuestRegistration = { translationAdopted: boolean };
+export type AdmissionState = {
+  enabled: boolean;
+  status: AdmissionStatus;
+  mode: AdmissionMode;
+  guestRegistration?: GuestRegistration;
+};
 export type AdmissionRow = { email: string; user_id: string | null; status: AdmissionStatus; created_at: string; updated_at: string };
 export type AdmissionPage = { items: AdmissionRow[]; enabled: boolean; mode: AdmissionMode; page: number };
 export const ADMISSION_ACTIONS = ["approve", "reject", "revoke", "invite", "mode"] as const;

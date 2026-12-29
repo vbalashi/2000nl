@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import { GuestIntroduction } from "./GuestIntroduction";
+import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 import { AppFrame } from "@/components/navigation/AppFrame";
 import { WordGamesContext } from "@/components/navigation/WordGamesContext";
 import { TrainingOverview, type TrainingOverviewItem } from "@/components/practice/TrainingOverview";
@@ -133,9 +135,16 @@ export function CollectionHome({ topic, busy, start, login, upgrade, games, coll
                     }}
                     onLaunch={start} onResume={start} onSelect={onSelect} onBrowseSource={showWords}
                     onEdit={login} onCreate={login} onRetry={start}
-                    wordProgress={topic.started !== undefined && <WordGlimpse
-                      collection={{ title: topic.title, language: topic.language, started: topic.started, total: topic.count }}
-                      onOpen={() => onWords(true)} />}
+                    wordProgress={<>
+                      {active.canLaunch && !topic.completed && !topic.gameCompleted && !topic.allowance?.used &&
+                        <GuestIntroduction language={language} />}
+                      <button type="button" className="min-h-11 text-sm underline" disabled={busy} onClick={login}>
+                        {getInterfaceCatalog(language).features.guestCollection.loginTitle}
+                      </button>
+                      {topic.started !== undefined && <WordGlimpse
+                        collection={{ title: topic.title, language: topic.language, started: topic.started, total: topic.count }}
+                        onOpen={() => onWords(true)} />}
+                    </>}
                   />
                 </ProductionArticleReading>
               </div>

@@ -3015,6 +3015,9 @@
     "storageError": "Tanıtımda kaldığınız yer bu cihaza kaydedilemedi. Devam edebilirsiniz ancak sayfayı yenilerseniz aynı yerden başlamayabilir.",
     "deviceHint": "Tanıtımda kaldığınız yer bu cihaza kaydedildi. İpuçlarını kapatsanız da koleksiyonlarınız ve öğrenme ilerlemeniz korunur.",
     "returnTrainingTitle": "Alıştırma bölümünü açın",
-    "returnTrainingBody": "Vurgulanan gezinme düğmesiyle Alıştırma bölümüne dönün."
+    "returnTrainingBody": "Vurgulanan gezinme düğmesiyle Alıştırma bölümüne dönün.",
+    "guestOfferTitle": "2000nl’yi tanımak ister misiniz?",
+    "guestOfferBody": "Kendi kitaplığınızı nasıl oluşturacağınızı, alıştırmaları nasıl hazırlayacağınızı ve ilerlemenizi nasıl takip edeceğinizi öğrenin.",
+    "guestOfferStart": "Turu başlat"
   }
 }

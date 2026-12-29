@@ -3015,6 +3015,9 @@
     "storageError": "Je plek kon niet worden opgeslagen op dit apparaat. Je kunt doorgaan, maar na herladen kan je plek verloren gaan.",
     "deviceHint": "Je plek in de rondleiding wordt op dit apparaat bewaard. Sluiten bewaart je collecties en leervoortgang.",
     "returnTrainingTitle": "Open Training",
-    "returnTrainingBody": "Ga via de gemarkeerde navigatieknop terug naar Training."
+    "returnTrainingBody": "Ga via de gemarkeerde navigatieknop terug naar Training.",
+    "guestOfferTitle": "Wil je een rondleiding door 2000nl?",
+    "guestOfferBody": "Ontdek hoe je je eigen bibliotheek opbouwt, trainingen maakt en je voortgang bijhoudt.",
+    "guestOfferStart": "Rondleiding starten"
   }
 }

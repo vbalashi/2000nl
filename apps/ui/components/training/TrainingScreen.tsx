@@ -70,7 +70,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 const ACCEPTED_STATS_REFRESH_DELAY_MS = 1_500;
 const ACCEPTED_STATS_REFRESH_MIN_INTERVAL_MS = 10_000;
 import type { User } from "@supabase/supabase-js";
-import {OnboardingProvider,OnboardingSettings} from "@/components/onboarding/Onboarding";
+import { dismissGuestRegistration } from "@/lib/guest/registration";
+import {GuestRegistrationTour,OnboardingProvider,OnboardingSettings} from "@/components/onboarding/Onboarding";
 import {tourCopy,tourFlows,type TourTopic} from "@/lib/onboarding/model";
 import { supabase } from "@/lib/supabaseClient";
 import { trainingDebug } from "@/lib/trainingDebug";
@@ -2468,8 +2469,15 @@ function TrainingScreenContent({
     replaceBackLayerRoute(() => finishCollectionEntry(entry.slug));
   };
   const [launchEntry,setLaunchEntry] = useState(false);
-  const requestedTopic = entry && (entry.resume || launchEntry) && !dailyLimitReached && learnerConfiguration.ready &&
-    !learnerConfiguration.learningLanguageChoices && !languageConfirmation ? entry : null;
+  const [guestChoice, setGuestChoice] = useState<"tour" | "continue">();
+  const guestRegistration = Boolean(startupSnapshot.guestRegistration && continuation);
+  // Claiming guest progress happens before this shell mounts. Keep the selected
+  // collection on screen until the learner decides who initiates the first Start.
+  const offerPending = guestRegistration && !guestChoice && !launchEntry && !invitationCode &&
+    !wordId && !hasResumableSession && !runSelection && dailyAllowance?.remaining !== 1;
+  const entryReady = learnerConfiguration.ready && !learnerConfiguration.learningLanguageChoices && !languageConfirmation;
+  const resumeEntry = entry?.resume && !guestRegistration;
+  const requestedTopic = entry && (launchEntry || resumeEntry) && !dailyLimitReached && entryReady ? entry : null;
   const libraryPractice = destination === "library" && practiceRequest?.owner === user.id &&
     practiceRequest.collection.language === currentTrainingLanguage ? practiceRequest.collection : undefined;
   const practice = requestedTopic ?? (dailyLimitReached ? undefined : libraryPractice);
@@ -2489,7 +2497,7 @@ function TrainingScreenContent({
     topicDraft({id:collection.listId, personal:false}, practiceModes, defaultSessionSize);
   const practiceDraft = practice && ("material" in practice
     ? meaningPracticeDraft(practice.material, practiceModes, defaultSessionSize)
-    : requestedTopic?.resume ? { ...pickDraft(practice), modes:["word-to-definition" as const], cardFilter:"new" as const } : pickDraft(practice));
+    : requestedTopic && (requestedTopic.resume || guestRegistration) ? { ...pickDraft(practice), modes:["word-to-definition" as const], cardFilter:"new" as const } : pickDraft(practice));
   const startTopic = async (draft:TrainingSetupDraft, title:string): Promise<"started" | "empty" | "failed"> => {
     emptyWordPlan.current = false;
     const started = await trainingPilot.startSession(draft, title);
@@ -2661,6 +2669,10 @@ function TrainingScreenContent({
 
   const finishCoreOnboarding = async () => {
     await completeOnboarding();
+    if (guestChoice === "tour") {
+      onRequestDestination("training");
+      return true;
+    }
     if (!commercialEnabled || initialPreferences.preferences.onboardingCompleted || sawOnboardingOffer.current) return false;
     sawOnboardingOffer.current = true;
     setPremiumEntry("checking");
@@ -3365,6 +3377,17 @@ function TrainingScreenContent({
     </TrainingMediaPinsProvider>
     </TrainingShortcutContext.Provider>
     </TrainingStartupGate>
+      {guestRegistration && <GuestRegistrationTour
+        offer={Boolean(offerPending && entry && entryReady && sessionResumeResolved && trainingStartupVisible &&
+          showsTrainingOverview && !openTrainingEditor && !navigationBlocked && !navigationGuardBlocked &&
+          !premiumOpen && !gamesActive && !restartWizard && !assistantOpen)}
+        exhausted={dailyLimitReached}
+        onChoose={choice => {
+          dismissGuestRegistration(user.id);
+          setGuestChoice(choice);
+          if (choice === "continue") setLaunchEntry(true);
+        }}
+      />}
       {restartWizard && <LearningLanguageWelcome language={restartWizard.language}
         options={(accountMaterial?.catalog ?? []).filter(item => item.dictionaryCount > 0)
           .map(({code}) => ({code, paused:false}))}

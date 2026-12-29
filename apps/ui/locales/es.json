@@ -3015,6 +3015,9 @@
     "storageError": "No se pudo guardar el punto de la guía en este dispositivo. Puedes seguir, aunque quizá se pierda al recargar la página.",
     "deviceHint": "Guardamos el punto de la guía en este dispositivo. Si cierras las sugerencias, conservarás tus colecciones y tu progreso de aprendizaje.",
     "returnTrainingTitle": "Abre Práctica",
-    "returnTrainingBody": "Vuelve a Práctica con el botón destacado en la navegación."
+    "returnTrainingBody": "Vuelve a Práctica con el botón destacado en la navegación.",
+    "guestOfferTitle": "¿Quieres conocer 2000nl?",
+    "guestOfferBody": "Descubre cómo crear tu propia biblioteca, preparar prácticas y seguir tu progreso.",
+    "guestOfferStart": "Iniciar el recorrido"
   }
 }

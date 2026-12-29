@@ -3015,6 +3015,9 @@
     "storageError": "Could not save your place on this device. The guide can continue, but may not resume after reloading.",
     "deviceHint": "Your place in the guide is saved on this device. Closing tips keeps your collections and learning progress.",
     "returnTrainingTitle": "Open Training",
-    "returnTrainingBody": "Return to Training using the highlighted navigation button."
+    "returnTrainingBody": "Return to Training using the highlighted navigation button.",
+    "guestOfferTitle": "Want a tour of 2000nl?",
+    "guestOfferBody": "Learn how to build your own library, create training sessions and track your progress.",
+    "guestOfferStart": "Start tour"
   }
 }

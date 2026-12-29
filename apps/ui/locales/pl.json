@@ -3015,6 +3015,9 @@
     "storageError": "Nie udało się zapisać miejsca na tym urządzeniu. Możesz kontynuować, ale po odświeżeniu wprowadzenie może się nie wznowić.",
     "deviceHint": "Twoje miejsce we wprowadzeniu jest zapisywane na tym urządzeniu. Po zamknięciu podpowiedzi kolekcje i postępy zostaną zachowane.",
     "returnTrainingTitle": "Otwórz Trening",
-    "returnTrainingBody": "Wróć do Treningu za pomocą wyróżnionego przycisku nawigacyjnego."
+    "returnTrainingBody": "Wróć do Treningu za pomocą wyróżnionego przycisku nawigacyjnego.",
+    "guestOfferTitle": "Chcesz poznać możliwości 2000nl?",
+    "guestOfferBody": "Dowiedz się, jak tworzyć własną bibliotekę, układać treningi i śledzić postępy.",
+    "guestOfferStart": "Rozpocznij samouczek"
   }
 }

@@ -2574,5 +2574,8 @@
   "features.deviceData.cancel": {"source":"Cancel","translationHash":"bb9dbb406dcbd5248babc609bb3d021d384398f83dbdb8d53c9b0e32c2aad915"},
   "features.deviceData.pending": {"source":"Finish saving your answers, reports or changes before removing local data.","translationHash":"a6122622817af91cc8422ecfb2e5f2a77959f37085ce66dc1bb3281120565277"},
   "features.deviceData.failed": {"source":"Could not finish removing local data. Check your connection and browser storage, then try again.","translationHash":"ad775d89bc05cc30c17946f263ebd6d1464e5aabdf76f249af68740dbe980109"},
-  "features.deviceData.busy": {"source":"Checking local data…","translationHash":"38e61b78dd3a0587e9d9dcdd3b47b30abfb385ed31257fcabc9808ab3ca407bf"}
+  "features.deviceData.busy": {"source":"Checking local data…","translationHash":"38e61b78dd3a0587e9d9dcdd3b47b30abfb385ed31257fcabc9808ab3ca407bf"},
+  "tour.guestOfferTitle": {"source":"Want a tour of 2000nl?","translationHash":"92eb118d0e26144e0a4d01f65ce16d3470bdec43722911d3223879745f73aa49"},
+  "tour.guestOfferBody": {"source":"Learn how to build your own library, create training sessions and track your progress.","translationHash":"ecd4edd66c0f9ec13d236151e1dc3cf79a344766edfc768b5d27e7e65af63dbb"},
+  "tour.guestOfferStart": {"source":"Start tour","translationHash":"82cf7e4c9faaa3aa04f3a13f9cbe99d142d4b7c2fe2a10e47cc15074cefc7988"}
 }
