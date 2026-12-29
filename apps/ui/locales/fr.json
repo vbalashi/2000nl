@@ -2854,8 +2854,7 @@
     },
     "trainingSource": {
       "viewCollection": "Voir la collection",
-      "known": "Sens connus : {known} sur {total}",
-      "wholeCollection": "Collection entière · {known} sur {total} connus"
+      "known": "{known} sur {total} connus"
     },
     "collectionWords": {
       "all": "Tous",

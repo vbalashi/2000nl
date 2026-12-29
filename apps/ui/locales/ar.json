@@ -2854,8 +2854,7 @@
     },
     "trainingSource": {
       "viewCollection": "عرض المجموعة",
-      "known": "المعاني المعروفة: {known} من {total}",
-      "wholeCollection": "المجموعة كاملة · معروف {known} من {total}"
+      "known": "معروف {known} من {total}"
     },
     "collectionWords": {
       "all": "الكل",

@@ -2756,8 +2756,7 @@
     },
     "trainingSource": {
       "viewCollection": "View collection",
-      "known": "{known} of {total} meanings known",
-      "wholeCollection": "Whole collection · {known} of {total} known"
+      "known": "{known} of {total} known"
     },
     "trainingCollections": {
       "catalog": {

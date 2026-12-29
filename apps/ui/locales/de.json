@@ -2854,8 +2854,7 @@
     },
     "trainingSource": {
       "viewCollection": "Sammlung ansehen",
-      "known": "Bekannte Bedeutungen: {known} von {total}",
-      "wholeCollection": "Gesamte Sammlung · {known} von {total} bekannt"
+      "known": "{known} von {total} bekannt"
     },
     "collectionWords": {
       "all": "Alle",

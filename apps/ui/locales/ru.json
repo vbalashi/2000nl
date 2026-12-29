@@ -2854,8 +2854,7 @@
     },
     "trainingSource": {
       "viewCollection": "Открыть подборку",
-      "known": "Знакомые значения: {known} из {total}",
-      "wholeCollection": "Вся подборка · знакомых {known} из {total}"
+      "known": "знакомых {known} из {total}"
     },
     "collectionWords": {
       "all": "Все",

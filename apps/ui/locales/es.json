@@ -2854,8 +2854,7 @@
     },
     "trainingSource": {
       "viewCollection": "Ver colección",
-      "known": "Significados aprendidos: {known} de {total}",
-      "wholeCollection": "Colección completa · {known} de {total} aprendidos"
+      "known": "{known} de {total} aprendidos"
     },
     "collectionWords": {
       "all": "Todos",

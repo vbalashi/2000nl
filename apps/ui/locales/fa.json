@@ -2854,8 +2854,7 @@
     },
     "trainingSource": {
       "viewCollection": "مشاهدهٔ مجموعه",
-      "known": "معنی‌هایی که بلدی: {known} از {total}",
-      "wholeCollection": "کل مجموعه · {known} از {total} را بلدی"
+      "known": "{known} از {total} را بلدی"
     },
     "collectionWords": {
       "all": "همه",
