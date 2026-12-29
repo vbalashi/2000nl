@@ -203,7 +203,7 @@ function TourOverlay(){
   const layout={width:document.documentElement.clientWidth,height:document.documentElement.clientHeight};
   const reference=state.elements.reference.getBoundingClientRect();
   const interactive=state.elements.reference instanceof HTMLElement&&(state.elements.reference.matches('button,input,a,[role=button]')||Boolean(state.elements.reference.querySelector('button,input,a,[role=button]')));
-  const bounded=(step?.next!=='continue'||interactive)&&step?.id!=='done'
+  const bounded=(step?.next!=='continue'||interactive||step.id==='answer')&&step?.id!=='done'
    ?actionTooltipBounds(viewport,layout,safe,rect,desired,reference)
    :{...tooltipBounds(viewport,layout,safe,rect,desired),maxHeight:Math.min(viewport.top+viewport.height,layout.height-safe.bottom)-Math.max(viewport.top,safe.top)-24};
   if(tooltip){
@@ -228,7 +228,11 @@ function TourOverlay(){
    if(armed&&isStepReady(step)){advance();return;}
    setTopLayer(visible('dialog[open]')??visible('[popover]:popover-open'));
    setCanContinue(isStepReady(step));
-   const el=visible(step.target);
+   // The answer scroller can fill the screen. Keep the definition in view
+   // while leaving room for the guide and its Continue button.
+   const el=step.id==='answer'
+    ? visible(step.target+' [data-kind="definition"]')??visible(step.target)
+    : visible(step.target);
    if(el){const r=el.getBoundingClientRect();const key=[r.x,r.y,r.width,r.height].map(Math.round).join(':');stable=previous===key?stable+1:0;previous=key;
     if(stable===3){el.scrollIntoView({block:'nearest',behavior:'instant'});setTarget(el);setWaiting(false);}
    }else{stable=0;previous='';setTarget(null);}
