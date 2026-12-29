@@ -214,17 +214,28 @@ test("a delayed PKCE callback uses its code once and returns to Connect consent"
   expect(approvals).toEqual([]);
 });
 
-for (const flow of ["ordinary", "connect"] as const) {
+for (const flow of ["ordinary", "guest home", "connect"] as const) {
   test(`email code sign-in still works in the ${flow} flow`, async ({ context, page, baseURL }) => {
     const { authRequests, approvals } = await setup(context, baseURL!);
-    if (flow === "ordinary") {
+    if (flow !== "connect") {
       const owner = await context.newPage();
       await owner.goto("/synthetic-auth-lock-owner");
       await holdAuthLock(owner);
+      // The home page checks the starter before showing the signed-out screen.
+      await page.route("**/api/guest/dilum-nl-starter*", route => flow === "ordinary"
+        ? route.fulfill({ status: 401, json: { error: "login_required" } })
+        : route.fulfill({ json: {
+            slug: "dilum-nl-starter", title: "Dilum 100 NL", count: 389, language: "nl",
+            level: "A1", started: 0, completed: 0, startedToday: 0, collections: [],
+            card: { id: "word-1", word: "appel", definition: "fruit", example: null },
+          } }));
       await page.goto("/");
       await waitForQueuedAuthLock(page);
       await expect(page.getByRole("status").filter({ hasText: "Your session is taking longer" })).toBeVisible({ timeout: 12_000 });
       await owner.evaluate(() => window.dispatchEvent(new Event("release-test-auth-lock")));
+      if (flow === "guest home") {
+        await page.getByRole("button", { name: "Sign in to 2000nl" }).click();
+      }
     } else {
       await page.goto(connectUrl);
     }
@@ -232,7 +243,7 @@ for (const flow of ["ordinary", "connect"] as const) {
     await page.getByRole("button", { name: "Send Login Code" }).click();
     await page.getByLabel("Enter your code").fill("12345678");
     await page.getByRole("button", { name: "Verify Code" }).click();
-    if (flow === "ordinary") {
+    if (flow !== "connect") {
       await expect(page.getByRole("heading", { name: "Your access request is awaiting approval" })).toBeVisible();
     } else {
       await expect(page.getByRole("heading", { name: "Connect AudioFilms?" })).toBeVisible();
