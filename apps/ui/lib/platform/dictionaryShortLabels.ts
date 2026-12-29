@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import type { TranslationOverlay } from "../types";
 import type { DictionaryLookupPayload } from "./lookupService";
 
@@ -22,13 +22,35 @@ function record(value: unknown): Record<string, unknown> {
     ? value as Record<string, unknown> : {};
 }
 
-// One optional, partial inventory per lookup. A missing or stale binding
-// must never affect translation readiness or trigger a translation request.
-export async function readDictionaryShortLabels(target: string): Promise<ResolveLabel | undefined> {
-  const file = process.env.DICTIONARY_SHORT_LABELS_FILE?.trim();
-  if (!file || target !== "ru") return;
+// A full edition contains thousands of records. Share the parse across requests
+// and concurrent readers, with at most one file per supported target.
+const inventories = new Map<string, {
+  version: string;
+  data: Promise<Record<string, unknown>>;
+}>();
+
+async function inventory(target: string, file: string) {
+  const info = await stat(file, { bigint: true });
+  const version = JSON.stringify([file, String(info.dev), String(info.ino), String(info.ctimeNs), String(info.size)]);
+  const cached = inventories.get(target);
+  if (cached?.version === version) return cached.data;
+  const data = readFile(file, "utf8").then(text => record(JSON.parse(text)));
+  inventories.set(target, { version, data });
   try {
-    const data = record(JSON.parse(await readFile(file, "utf8")));
+    return await data;
+  } catch (error) {
+    if (inventories.get(target)?.data === data) inventories.delete(target);
+    throw error;
+  }
+}
+
+// Missing or stale bindings never affect readiness or trigger a translation.
+export async function readDictionaryShortLabels(target: string): Promise<ResolveLabel | undefined> {
+  const file = target === "ru" ? process.env.DICTIONARY_SHORT_LABELS_FILE?.trim()
+    : target === "en" ? process.env.DICTIONARY_SHORT_LABELS_EN_FILE?.trim() : undefined;
+  if (!file) return;
+  try {
+    const data = await inventory(target, file);
     if (data.schema !== "dictionary-short-labels-v1" || data.target !== target ||
         data.source !== "nl" || typeof data.dictionarySlug !== "string" || !data.dictionarySlug ||
         typeof data.scheme !== "string" || !data.scheme) return;

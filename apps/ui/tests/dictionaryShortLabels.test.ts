@@ -80,3 +80,32 @@ test("portable labels exclude private copies, other dictionaries and stale or in
     expect((await readDictionaryShortLabels("ru"))?.(entry, revision, overlay)).toBeUndefined();
   }
 });
+
+test("each language has an independent inventory, even for the same source key", async () => {
+  const ru = fixture("Лист растения");
+  const en = join(dirs[dirs.length - 1], "en.json");
+  const english = { headword: "leaf", meanings: [{ definition: "A green part of a tree." }] };
+  const binding = {
+    digest: shortLabelDigest(revision, english.headword, english.meanings[0].definition),
+    label: "Tree leaf",
+  };
+  vi.stubEnv("DICTIONARY_SHORT_LABELS_EN_FILE", en);
+  expect(await readDictionaryShortLabels("en")).toBeUndefined();
+  writeFileSync(en, JSON.stringify({
+    schema: "dictionary-short-labels-v1", source: "nl", target: "en", dictionarySlug: "sample",
+    scheme: "sample-v1", entries: { leaf: binding },
+  }));
+  const [first, second, russian] = await Promise.all([
+    readDictionaryShortLabels("en"), readDictionaryShortLabels("en"), readDictionaryShortLabels("ru"),
+  ]);
+  expect(first?.(entry, revision, english)).toBe("Tree leaf");
+  expect(second?.(entry, revision, english)).toBe("Tree leaf");
+  expect(first?.(entry, revision, overlay)).toBeUndefined();
+  expect(russian?.(entry, revision, overlay)).toBe("Лист растения");
+  expect(await readDictionaryShortLabels("de")).toBeUndefined();
+  writeFileSync(en, "{}");
+  expect(await readDictionaryShortLabels("en")).toBeUndefined();
+  vi.stubEnv("DICTIONARY_SHORT_LABELS_EN_FILE", ru);
+  expect(await readDictionaryShortLabels("en")).toBeUndefined();
+  expect((await readDictionaryShortLabels("ru"))?.(entry, revision, overlay)).toBe("Лист растения");
+});

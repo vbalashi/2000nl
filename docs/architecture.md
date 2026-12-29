@@ -436,8 +436,9 @@ language, and keeps the full definition and original entry ID. A Pontix Reader
 `dictionary-lookup` can select an existing cache with `targetLang`. The profile
 setting `off` still takes precedence. Neither operation schedules work.
 
-The optional server file `DICTIONARY_SHORT_LABELS_FILE` has schema
-`dictionary-short-labels-v1`, source `nl`, target `ru`, dictionarySlug, scheme
+The server optionally reads `DICTIONARY_SHORT_LABELS_FILE` for Russian and
+`DICTIONARY_SHORT_LABELS_EN_FILE` for English. Each file has schema
+`dictionary-short-labels-v1`, source `nl`, its own target (`ru` or `en`), dictionarySlug, scheme
 and an entries object keyed by portable source entry key. Each reviewed record
 contains a label (one to three words, up to 24 characters, or null) and a digest
 from `shortLabelDigest` of the source content revision, translated headword and
