@@ -93,16 +93,16 @@ test("changing the active cover updates the source progress, available count and
    materialUnavailable="" partialMaterialNotice="" setupUnavailable="" translationUnavailable="" translationLanguage="en"
    onSelect={vi.fn()} onCreate={vi.fn()} onDefaultLaunch={vi.fn()} onContinue={vi.fn()} onRetry={vi.fn()}/>;
   const view=render(overview(false));
-  expect(await screen.findByText("9 of 30 meanings known")).toBeVisible();
+  expect(await screen.findByText("9 of 30 known")).toBeVisible();
   expect(screen.getByText("10 cards left")).toBeVisible();
   expect(screen.getByText("~3 min")).toBeVisible();
   view.rerender(overview(true));
-  expect(screen.queryByText("9 of 30 meanings known")).toBeNull();
+  expect(screen.queryByText("9 of 30 known")).toBeNull();
   expect(screen.getByText("5 cards")).toBeVisible();
   expect(screen.getByText("~2 min")).toBeVisible();
-  expect(await screen.findByText("2 of 12 meanings known")).toBeVisible();
+  expect(await screen.findByText("2 of 12 known")).toBeVisible();
   view.rerender(overview(false));
-  expect(await screen.findByText("9 of 30 meanings known")).toBeVisible();
+  expect(await screen.findByText("9 of 30 known")).toBeVisible();
   expect(screen.getByText("10 cards left")).toBeVisible();
   expect(screen.getByText("~3 min")).toBeVisible();
  } finally { request.mockRestore(); }

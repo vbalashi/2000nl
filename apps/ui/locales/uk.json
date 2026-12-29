@@ -2854,8 +2854,7 @@
     },
     "trainingSource": {
       "viewCollection": "Переглянути колекцію",
-      "known": "Відомі значення: {known} з {total}",
-      "wholeCollection": "Уся колекція · відомо {known} з {total}"
+      "known": "відомо {known} з {total}"
     },
     "collectionWords": {
       "all": "Усі",

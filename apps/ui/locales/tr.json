@@ -2854,8 +2854,7 @@
     },
     "trainingSource": {
       "viewCollection": "Koleksiyonu görüntüle",
-      "known": "Bilinen anlamlar: {known} / {total}",
-      "wholeCollection": "Koleksiyonun tamamı · bilinen {known} / {total}"
+      "known": "bilinen {known} / {total}"
     },
     "collectionWords": {
       "all": "Tümü",

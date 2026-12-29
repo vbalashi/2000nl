@@ -54,7 +54,7 @@ export type TrainingOverviewProps={
  compactRows?:boolean;onBrowseEditorial?:(listId?:string)=>void;onBrowseSource?:()=>void;
  state:TrainingOverviewState;launchPending?:boolean;interfaceLanguage?:OnboardingLanguage;
  onSelect?:(id:string)=>void;onLaunch:(id:string)=>void;onResume:(sessionId:string)=>void;
- onAvailabilityRetry?:()=>void;onEarlyReview?:(id:string)=>void;onEdit:(id:string,section?:"session")=>void;onCreate:()=>void;onRetry:()=>void;
+ onEarlyReview?:(id:string)=>void;onEdit:(id:string,section?:"session")=>void;onCreate:()=>void;onRetry:()=>void;
  onManageLanguages?:()=>void;onOpenLibrary?:()=>void;
  recoveryOptions?:TrainingRecoveryOptions;
 };
@@ -119,7 +119,7 @@ function CompactTrainingRow({item,onSelect,language,disabled}:{
   </div>
  </div>;
 }
-export function TrainingOverview({state:incomingState,wordProgress,trainingLanguages=[],compactRows=false,onBrowseEditorial,onBrowseSource,launchPending=false,interfaceLanguage="en",onSelect,onLaunch,onResume,onEdit,onCreate,onRetry,onEarlyReview,onAvailabilityRetry,onManageLanguages,onOpenLibrary,recoveryOptions}:TrainingOverviewProps){
+export function TrainingOverview({state:incomingState,wordProgress,trainingLanguages=[],compactRows=false,onBrowseEditorial,onBrowseSource,launchPending=false,interfaceLanguage="en",onSelect,onLaunch,onResume,onEdit,onCreate,onRetry,onEarlyReview,onManageLanguages,onOpenLibrary,recoveryOptions}:TrainingOverviewProps){
  const extra=getInterfaceCatalog(interfaceLanguage).features.trainingCollections.overview;
  const reasonId=React.useId();
  const [filter,setFilter]=useState<TrainingListFilter>({query:"",language:""});
@@ -198,8 +198,7 @@ export function TrainingOverview({state:incomingState,wordProgress,trainingLangu
    pageLabels={compact ? undefined : {top:copy.previousSaved, bottom:copy.moreSaved}}
    hero={main?<section className={s.hero} data-recipe="selected" data-resuming={resume ? "true" : undefined} aria-label={resume?copy.currentTraining:copy.mainTraining}>
    <CollectionCover language={interfaceLanguage} item={main} availability={summaryAvailability} empty={Boolean(emptyMessage)}
-     resume={resume && {completed,total,pace:resume.pace}} onBrowse={launchPending ? undefined : browseSource}
-     onRetry={onAvailabilityRetry}>
+     resume={resume && {completed,total,pace:resume.pace}} onBrowse={launchPending ? undefined : browseSource}>
      {main.onDismiss && !launchPending && <IconAction className={s.icon}
        label={formatUiMessage(getUiMessages(interfaceLanguage).common.closePanel,{title:main.name})}
        onClick={main.onDismiss}><X size={16} aria-hidden /></IconAction>}

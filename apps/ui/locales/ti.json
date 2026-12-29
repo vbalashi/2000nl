@@ -2854,8 +2854,7 @@
     },
     "trainingSource": {
       "viewCollection": "እኩብ ርአ",
-      "known": "ዝተፈልጡ ትርጉማት፦ {known} ካብ {total}",
-      "wholeCollection": "ምሉእ እኩብ · {known} ካብ {total} ዝተፈልጡ"
+      "known": "{known} ካብ {total} ዝተፈልጡ"
     },
     "collectionWords": {
       "all": "ኩሎም",

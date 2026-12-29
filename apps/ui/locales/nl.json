@@ -2854,8 +2854,7 @@
     },
     "trainingSource": {
       "viewCollection": "Collectie bekijken",
-      "known": "Bekende betekenissen: {known} van {total}",
-      "wholeCollection": "Hele collectie · {known} van {total} bekend"
+      "known": "{known} van {total} bekend"
     },
     "collectionWords": {
       "all": "Alles",

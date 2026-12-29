@@ -104,7 +104,7 @@ test.each(["owned", "received"] as const)("the %s source opens before coverage a
   expect(request).toHaveBeenCalledWith("/api/library/collection-words?id="+id+"&kind="+kind+"&language=nl&view=summary","owner",expect.anything());
   expect(screen.getByText("15 cards left")).toBeVisible();
   resolve(Response.json({id,kind,language:"nl",started:12,known:6,total:18}));
-  fireEvent.click(await screen.findByRole("button",{name:"Whole collection · 6 of 18 known"}));
+  fireEvent.click(await screen.findByRole("button",{name:"6 of 18 known"}));
   expect(browse).toHaveBeenCalledTimes(2);
   expect(resume).not.toHaveBeenCalled();
   expect(screen.getByText("15 cards left")).toBeVisible();

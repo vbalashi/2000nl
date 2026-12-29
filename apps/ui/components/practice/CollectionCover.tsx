@@ -18,7 +18,6 @@ type Props = {
   empty: boolean;
   resume?: {completed: number; total: number | null; pace?: number};
   onBrowse?: () => void;
-  onRetry?: () => void;
   children: React.ReactNode;
 };
 
@@ -82,7 +81,7 @@ function CoverArt({src, initials, personal}: {src?: string; initials: string; pe
   </div>;
 }
 
-export function CollectionCover({ language, item, availability, empty, resume, onBrowse, onRetry, children }: Props) {
+export function CollectionCover({ language, item, availability, empty, resume, onBrowse, children }: Props) {
   const {features, ui} = getInterfaceCatalog(language);
   const {cover, meanings} = features.trainingCollections;
   const {preferences} = useTrainingInteractions();
@@ -91,7 +90,7 @@ export function CollectionCover({ language, item, availability, empty, resume, o
   const {started, total} = sourceProgress(item, availability);
   const known = item.coverage?.status === "ready" && "known" in item.coverage ? item.coverage.known : undefined;
   const progress = known !== undefined && total !== undefined
-    ? formatMessage(item.wholeCollection || total === 1 ? features.trainingSource.wholeCollection : features.trainingSource.known,
+    ? formatMessage(features.trainingSource.known,
         {known:known.toLocaleString(language), total:total.toLocaleString(language)})
     : !total ? undefined : started === undefined
     ? formatPluralMessage(language, total, meanings)
@@ -121,9 +120,6 @@ export function CollectionCover({ language, item, availability, empty, resume, o
         {resume && cards && !item.dailyLimitReached ? <div className={styles.session}>{ui.builder.session}</div> : null}
         <div className={styles.activity} aria-live="polite" aria-busy={calculating}>
           {item.dailyLimitReached ? null : calculating ? <ReadPlaceholder label={features.trainingSetup.calculating} inline/>
-            : !resume && availability?.status === "error"
-              ? <>{availability.message ?? ui.trainingOverview.availabilityFailed} {onRetry &&
-                  <button type="button" onClick={onRetry}>{ui.trainingOverview.retry}</button>}</>
               : cards ? <>
                   <span>{formatPluralMessage(language, cards, resume ? cover.cardsLeft : cover.cards)}</span>
                   {time && <span className={styles.duration}><Clock size={15} aria-hidden />{time}</span>}
