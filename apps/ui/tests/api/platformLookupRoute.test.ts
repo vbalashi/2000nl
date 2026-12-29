@@ -176,6 +176,25 @@ describe("/api/platform/lookup", () => {
   });
 
   test.each([
+    ["pontix_chrome", "en", "ru"],
+    ["pontix_chrome_reader_test", "en", "ru"],
+    ["pontix_chrome", "off", undefined],
+    ["audiofilms_chrome", "en", "en"],
+  ] as const)("selects only the Reader cache for %s with profile %s", async (client, profile, expected) => {
+    const { POST } = await import("@/app/api/platform/lookup/route");
+    mockConnectedClientPrincipal(["platform:read"], client, profile);
+    getUser.mockResolvedValueOnce({ data: { user: { id: "user-1" } }, error: null });
+    rpc.mockResolvedValueOnce({ data: [{ id: "entry-1", headword: "huis", language_code: "nl", raw: {} }], error: null });
+    const response = await POST(request({
+      query: "huis", languageCode: "nl", intent: "dictionary-lookup", targetLang: "ru",
+      includeUserState: false, includeTranslations: true,
+    }));
+    expect(response.status).toBe(200);
+    expect((await response.json()).items[0].translation.targetLanguageCode).toBe(expected);
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(["lookup_dictionary_entries_v3"]);
+  });
+
+  test.each([
     ["audiofilms_web", "en", "ru", "ru"],
     ["audiofilms_server", "en", "ru", "ru"],
     ["audiofilms_web", "off", "ru", undefined],

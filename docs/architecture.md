@@ -427,3 +427,21 @@ application logs through `node scripts/text-usage.mjs --by-limit`. Results group
 by client, format, effective limit, length band and targets per request. A plain
 translation requests one target at a time. Include failed attempts and compare
 similar lengths and target counts. No per-user analytics identifier is emitted.
+
+### Short labels for repeated dictionary translations
+
+The v1 lookup can include `entry.content.summary.shortLabel` for a ready translated
+curated entry. A client uses it only for repeated headings in the same lemma and
+language, and keeps the full definition and original entry ID. A Pontix Reader
+`dictionary-lookup` can select an existing cache with `targetLang`. The profile
+setting `off` still takes precedence. Neither operation schedules work.
+
+The server reads `short-labels-<target>.json` in the optional
+`DICTIONARY_SHORT_LABELS_DIR`, using the normalized lookup target code.
+Without a directory, the earlier Russian and English file settings still work.
+Each file has schema `dictionary-short-labels-v1`, source `nl`, its own target, dictionarySlug, scheme
+and an entries object keyed by portable source entry key. Each reviewed record
+contains a label (one to three words, up to 24 characters, or null) and a digest
+from `shortLabelDigest` of the source content revision, translated headword and
+translated definition. Publish it with the matching dictionary edition.
+Missing or outdated records leave the normal lookup intact.

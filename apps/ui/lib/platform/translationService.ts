@@ -1,4 +1,5 @@
 import type { AuthenticatedSupabase, ServiceSupabase } from "./serverSupabase";
+import { readDictionaryShortLabels } from "./dictionaryShortLabels";
 import type { DictionaryLookupPayload } from "./lookupService";
 import { dictionaryMeaningTranslationIdentity } from "../translation/dictionaryMeaningTranslationIdentity";
 import { dictionaryMeaningTranslationCoverage } from "../translation/dictionaryMeaningTranslationReadiness";
@@ -34,6 +35,7 @@ export type LookupTranslationMetadata = {
 
 export type LookupTranslationArtifact = {
   metadata: LookupTranslationMetadata;
+  shortLabel?: string;
   overlay?: Record<string, unknown> | null;
 };
 
@@ -113,6 +115,7 @@ export async function resolveLookupTranslationContext(
     if (row?.word_entry_id) rowsByEntryId.set(row.word_entry_id, row);
   }
 
+  const labelFor = rowsByEntryId.size ? await readDictionaryShortLabels(dbLang) : undefined;
   const artifactsByEntryId = new Map<string, LookupTranslationArtifact>();
   for (const entryId of entryIds) {
     const row = rowsByEntryId.get(entryId);
@@ -150,6 +153,7 @@ export async function resolveLookupTranslationContext(
           ...base,
         },
         overlay,
+        shortLabel: labelFor?.(entry, identity.sourceContentRevision, overlay),
       });
       continue;
     }
