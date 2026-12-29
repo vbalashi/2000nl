@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import type { TranslationOverlay } from "../types";
@@ -23,7 +24,7 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 // A full edition contains thousands of records. Share the parse across requests
-// and concurrent readers, with at most one file per supported target.
+// and concurrent readers. Only cache existing files, with a bounded working set.
 const inventories = new Map<string, {
   version: string;
   data: Promise<Record<string, unknown>>;
@@ -35,6 +36,10 @@ async function inventory(target: string, file: string) {
   const cached = inventories.get(target);
   if (cached?.version === version) return cached.data;
   const data = readFile(file, "utf8").then(text => record(JSON.parse(text)));
+  if (inventories.size >= 12 && !cached) {
+    const oldest = inventories.keys().next().value;
+    if (oldest) inventories.delete(oldest);
+  }
   inventories.set(target, { version, data });
   try {
     return await data;
@@ -46,7 +51,11 @@ async function inventory(target: string, file: string) {
 
 // Missing or stale bindings never affect readiness or trigger a translation.
 export async function readDictionaryShortLabels(target: string): Promise<ResolveLabel | undefined> {
-  const file = target === "ru" ? process.env.DICTIONARY_SHORT_LABELS_FILE?.trim()
+  if (!/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,3}$/.test(target) || target === "off") return;
+  const directory = process.env.DICTIONARY_SHORT_LABELS_DIR?.trim();
+  // Older deployments supply individual paths instead of a directory.
+  const file = directory ? join(directory, `short-labels-${target}.json`)
+    : target === "ru" ? process.env.DICTIONARY_SHORT_LABELS_FILE?.trim()
     : target === "en" ? process.env.DICTIONARY_SHORT_LABELS_EN_FILE?.trim() : undefined;
   if (!file) return;
   try {

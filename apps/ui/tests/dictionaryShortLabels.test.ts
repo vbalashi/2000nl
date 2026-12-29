@@ -109,3 +109,25 @@ test("each language has an independent inventory, even for the same source key",
   expect(await readDictionaryShortLabels("en")).toBeUndefined();
   expect((await readDictionaryShortLabels("ru"))?.(entry, revision, overlay)).toBe("Лист растения");
 });
+
+test("a new target needs only a matching inventory in the configured directory", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "dictionary-labels-"));
+  dirs.push(dir);
+  vi.stubEnv("DICTIONARY_SHORT_LABELS_DIR", dir);
+  const german = { headword: "Blatt", meanings: [{ definition: "Ein Teil einer Pflanze." }] };
+  const binding = {
+    digest: shortLabelDigest(revision, german.headword, german.meanings[0].definition),
+    label: "Pflanzenblatt",
+  };
+  const file = JSON.stringify({
+    schema: "dictionary-short-labels-v1", source: "nl", target: "de", dictionarySlug: "sample",
+    scheme: "sample-v1", entries: { leaf: binding },
+  });
+  expect(await readDictionaryShortLabels("de")).toBeUndefined();
+  writeFileSync(join(dir, "short-labels-de.json"), file);
+  writeFileSync(join(dir, "short-labels-fr.json"), file);
+  expect((await readDictionaryShortLabels("de"))?.(entry, revision, german)).toBe("Pflanzenblatt");
+  for (const language of ["fr", "off", "../de", "de/../../de", "unknown", "de\n"]) {
+    expect(await readDictionaryShortLabels(language)).toBeUndefined();
+  }
+});
