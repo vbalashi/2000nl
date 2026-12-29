@@ -59,6 +59,10 @@ async function saveAfterFive(
       guestRegistration: registered && admissions.length === 1 ? { translationAdopted: true } : undefined,
     } });
   });
+  await page.route("**/api/library/collection-words?*", route => route.fulfill({ json: {
+    id: "list-attribution", kind: "editorial", language: topic.language, total: topic.count,
+    started: writes.length + requests.progressActions.length, known: 0,
+  } }));
   await page.route("**/api/collections/" + slug, async route => {
     if (route.request().method() === "POST") {
       claims.push(slug);
