@@ -7,7 +7,7 @@
   "onboarding": {
     "steps": [
       {
-        "title": "Witamy w 2000NL",
+        "title": "Witamy w 2000nl",
         "content": "Zaczynamy? W 5 krótkich krokach dowiesz się, jak uczyć się słów."
       },
       {
@@ -2030,7 +2030,7 @@
       "updateError": "Nie udało się zaktualizować hasła. Spróbuj ponownie."
     },
     "connect": {
-      "brand": "2000NL Connect",
+      "brand": "2000nl Connect",
       "title": "Połączyć z {name}?",
       "request": "{name} prosi o dostęp do Twojego konta 2000nl.",
       "loading": "Wczytywanie…",
@@ -2066,7 +2066,7 @@
       "queued": "To słowo pojawi się na następnej fiszce."
     },
     "appMetadata": {
-      "title": "2000NL",
+      "title": "2000nl",
       "description": "Twórz własną bibliotekę słownictwa i ćwicz słowa z powtórkami rozłożonymi w czasie."
     },
     "libraryFilters": {
@@ -2528,7 +2528,7 @@
       "terms": "Warunki korzystania z usługi (po angielsku)",
       "privacy": "Informacja o prywatności (po angielsku)",
       "loading": "Wczytywanie konta",
-      "welcome": "Witamy w 2000NL",
+      "welcome": "Witamy w 2000nl",
       "explanation": "Przeczytaj warunki przed kontynuowaniem. Informacja o prywatności wyjaśnia, jak wykorzystujemy dane konta, nauki i subskrypcji.",
       "error": "Nie udało się zapisać zgody. Spróbuj ponownie.",
       "accept": "Akceptuję warunki korzystania z usługi",
@@ -2854,8 +2854,7 @@
     },
     "trainingSource": {
       "viewCollection": "Pokaż kolekcję",
-      "known": "Znane znaczenia: {known} z {total}",
-      "wholeCollection": "Cała kolekcja · znane {known} z {total}"
+      "known": "znane {known} z {total}"
     },
     "collectionWords": {
       "all": "Wszystkie",
@@ -2867,6 +2866,25 @@
       "addLabels": "Dodaj etykiety",
       "editLabels": "Edytuj etykiety",
       "wholeCollection": "Ten filtr jest niedostępny w sekcji Słowa. Otworzyć całą kolekcję?"
+    },
+    "pwa": {
+      "installTitle": "Zainstaluj 2000nl",
+      "installAction": "Zainstaluj",
+      "installDismiss": "Ukryj wskazówkę dotyczącą instalacji",
+      "installApple": "W Safari stuknij „Udostępnij” → „Do ekranu głównego”. Włącz opcję „Otwórz jako aplikację www”, jeśli jest dostępna, i stuknij „Dodaj”. Może być konieczne ponowne logowanie.",
+      "installChrome": "W menu Chrome wybierz „Zainstaluj i utwórz skrót” → „Zainstaluj”. Skrót może otwierać stronę w karcie przeglądarki.",
+      "installEdge": "W menu Edge wybierz „Dodaj do telefonu”. Jeśli możesz tylko utworzyć skrót, spróbuj zainstalować aplikację w Chrome.",
+      "installOther": "W menu przeglądarki poszukaj opcji „Zainstaluj aplikację”. Jeśli jej nie ma, wypróbuj Chrome lub Safari na iPhonie albo iPadzie.",
+      "installDetail": "Otwieraj 2000nl w osobnym oknie. Wymagane jest połączenie z internetem."
+    },
+    "deviceData": {
+      "title": "Usuń moje dane z tego urządzenia",
+      "confirm": "Usunąć zapisany trening, wyszukiwania i kopie robocze z tej przeglądarki i wylogować się? Konto i dane na serwerze pozostaną bez zmian.",
+      "remove": "Usuń i wyloguj się",
+      "cancel": "Anuluj",
+      "pending": "Przed usunięciem danych lokalnych dokończ zapisywanie odpowiedzi, zgłoszeń lub zmian.",
+      "failed": "Nie udało się dokończyć usuwania danych lokalnych. Sprawdź połączenie z internetem i pamięć przeglądarki, a następnie spróbuj ponownie.",
+      "busy": "Sprawdzanie danych lokalnych…"
     }
   },
   "tour": {
@@ -2997,6 +3015,9 @@
     "storageError": "Nie udało się zapisać miejsca na tym urządzeniu. Możesz kontynuować, ale po odświeżeniu wprowadzenie może się nie wznowić.",
     "deviceHint": "Twoje miejsce we wprowadzeniu jest zapisywane na tym urządzeniu. Po zamknięciu podpowiedzi kolekcje i postępy zostaną zachowane.",
     "returnTrainingTitle": "Otwórz Trening",
-    "returnTrainingBody": "Wróć do Treningu za pomocą wyróżnionego przycisku nawigacyjnego."
+    "returnTrainingBody": "Wróć do Treningu za pomocą wyróżnionego przycisku nawigacyjnego.",
+    "guestOfferTitle": "Chcesz poznać możliwości 2000nl?",
+    "guestOfferBody": "Dowiedz się, jak tworzyć własną bibliotekę, układać treningi i śledzić postępy.",
+    "guestOfferStart": "Rozpocznij samouczek"
   }
 }

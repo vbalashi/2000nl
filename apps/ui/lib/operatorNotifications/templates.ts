@@ -12,8 +12,8 @@ export type TemplateKind = keyof typeof templateFields;
 export const defaultTemplates: Record<TemplateKind, string> = {
   feedback: 'New card report: {{report_id}}\n{{report_url}}',
   'admission-request': 'New access request: {{email}}',
-  'deployment-staging': '2000NL · Staging · {{status}}\nВерсия: {{version}}\nКоммит: {{commit}}\n{{run_url}}',
-  'deployment-production': '2000NL · Production · {{status}}\nВерсия: {{version}}\nКоммит: {{commit}}\nStaging: {{candidate_url}}\n{{run_url}}',
+  'deployment-staging': '2000nl · Staging · {{status}}\nВерсия: {{version}}\nКоммит: {{commit}}\n{{run_url}}',
+  'deployment-production': '2000nl · Production · {{status}}\nВерсия: {{version}}\nКоммит: {{commit}}\nStaging: {{candidate_url}}\n{{run_url}}',
 };
 
 export function isTemplateKind(value: unknown): value is TemplateKind {

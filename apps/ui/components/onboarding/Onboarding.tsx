@@ -2,6 +2,7 @@
 import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { localizedField, localizedSection } from "@/lib/i18n/catalog";
 
+import { GuestTourOffer } from "./GuestTourOffer";
 import {Check} from 'lucide-react';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {Joyride,type TooltipRenderProps} from 'react-joyride';
@@ -90,11 +91,34 @@ function useTour(userId:string,autoStart:boolean,language:OnboardingLanguage,por
  const {destination,interrupted}=port;
  const previousDestination=useRef(destination);
  useEffect(()=>{const previous=previousDestination.current;previousDestination.current=destination;if(previous!==undefined&&previous!==destination&&record?.status==='running'&&interrupted?.(record.topic,record.step))pause();},[record,destination,interrupted,pause]);
- return {record,ready,saveError,completionError,completing,initialLanguagesChosen: record?.skipLanguageSteps ?? initialLanguagesChosen,start,pause,suspend,advance,resume,skipInvitation,copy,language};
+ const active = !ready || !!pending || (autoStart && !record) || record?.status === "running";
+ return {record,ready,active,saveError,completionError,completing,initialLanguagesChosen: record?.skipLanguageSteps ?? initialLanguagesChosen,start,pause,suspend,advance,resume,skipInvitation,copy,language};
 }
 export function OnboardingProvider({userId,autoStart,language,port,children,initialLanguagesChosen=false}:{userId:string;autoStart:boolean;language:OnboardingLanguage;port:TourPort;children:React.ReactNode;initialLanguagesChosen?:boolean}){
  const tour=useTour(userId,autoStart,language,port,initialLanguagesChosen);return <TourContext.Provider value={tour}>{children}<TourOverlay/></TourContext.Provider>;
 }
+// A registration is an explicit choice, independent of automatic onboarding.
+// Language adoption may already have marked initial setup complete.
+export function GuestRegistrationTour({ offer, exhausted, onChoose }: {
+  offer: boolean;
+  exhausted: boolean;
+  onChoose: (choice: "tour" | "continue") => void;
+}) {
+  const tour = React.useContext(TourContext);
+  const suspend = tour?.suspend;
+  const running = tour?.record?.topic === "core" && tour.record.status === "running";
+  useEffect(() => {
+    if (exhausted && running) suspend?.();
+  }, [exhausted, running, suspend]);
+  if (!offer || exhausted || !tour?.ready || running) return null;
+  return <GuestTourOffer language={tour.language}
+    onContinue={() => onChoose("continue")}
+    onStart={() => {
+      onChoose("tour");
+      tour.start("core", [], true);
+    }} />;
+}
+
 export function OnboardingSettings({sharing,collections,onRestart}:{sharing:boolean;collections:boolean;onRestart?:(start:()=>void)=>void}){
  const tour=React.useContext(TourContext);if(!tour)return null;const {copy,record}=tour;
  const available=topics.filter(topic=>(collections||topic!=='collections')&&(sharing||!['sharing','incoming'].includes(topic))&&(collections||topic!=='sharing'));
@@ -150,6 +174,9 @@ function Tooltip({step,tooltipProps}:TooltipRenderProps){
  {tour.completionError&&<p role="alert">{getUiMessages(tour.language).materialPreferences.saveError}</p>}
  {tour.saveError&&<p role="alert">{tour.copy.storageError}</p>}</div>;
 }
+export function useOnboardingActive() {
+ return React.useContext(TourContext)?.active ?? false;
+}
 export function useOnboardingQueryLocked(){const tour=React.useContext(TourContext);return tour?.record?.status==='running'&&['collections','stats'].includes(tour.record.topic);}
 function TourOverlay(){
  const tour=React.useContext(TourContext)!;const {record,copy,advance,pause,suspend}=tour;
@@ -176,7 +203,7 @@ function TourOverlay(){
   const layout={width:document.documentElement.clientWidth,height:document.documentElement.clientHeight};
   const reference=state.elements.reference.getBoundingClientRect();
   const interactive=state.elements.reference instanceof HTMLElement&&(state.elements.reference.matches('button,input,a,[role=button]')||Boolean(state.elements.reference.querySelector('button,input,a,[role=button]')));
-  const bounded=(step?.next!=='continue'||interactive)&&step?.id!=='done'
+  const bounded=(step?.next!=='continue'||interactive||step.id==='answer')&&step?.id!=='done'
    ?actionTooltipBounds(viewport,layout,safe,rect,desired,reference)
    :{...tooltipBounds(viewport,layout,safe,rect,desired),maxHeight:Math.min(viewport.top+viewport.height,layout.height-safe.bottom)-Math.max(viewport.top,safe.top)-24};
   if(tooltip){
@@ -201,7 +228,11 @@ function TourOverlay(){
    if(armed&&isStepReady(step)){advance();return;}
    setTopLayer(visible('dialog[open]')??visible('[popover]:popover-open'));
    setCanContinue(isStepReady(step));
-   const el=visible(step.target);
+   // The answer scroller can fill the screen. Keep the definition in view
+   // while leaving room for the guide and its Continue button.
+   const el=step.id==='answer'
+    ? visible(step.target+' [data-kind="definition"]')??visible(step.target)
+    : visible(step.target);
    if(el){const r=el.getBoundingClientRect();const key=[r.x,r.y,r.width,r.height].map(Math.round).join(':');stable=previous===key?stable+1:0;previous=key;
     if(stable===3){el.scrollIntoView({block:'nearest',behavior:'instant'});setTarget(el);setWaiting(false);}
    }else{stable=0;previous='';setTarget(null);}

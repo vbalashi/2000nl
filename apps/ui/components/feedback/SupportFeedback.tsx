@@ -79,7 +79,8 @@ function AttachmentPreview({ file }: { file: File }) {
   return url ? <img src={url} alt="" width={60} height={48} /> : null;
 }
 
-export function SupportFeedback({ language, userId, email, origin, visible, draft, onCancel }: {
+export function SupportFeedback({ language, userId, email, origin, visible, draft, onCancel, onDirtyChange }: {
+  onDirtyChange?: (dirty: boolean) => void;
   draft?: { userId: string; text: string };
   onCancel?: () => void;
   language: OnboardingLanguage; userId: string; email: string; origin?: string; visible: boolean;
@@ -113,6 +114,8 @@ export function SupportFeedback({ language, userId, email, origin, visible, draf
   const controllerRef = useRef<AbortController | null>(null);
   const [pending, setPending] = useState<SupportSubmission | null>(null);
   const [previousReceipt, setPreviousReceipt] = useState<"received" | "unconfirmed" | null>(null);
+  const dirty = Boolean(description.trim() || attachments.length || pending || busy);
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
   const lastDraft = useRef<typeof draft>();
   const [suggestion, setSuggestion] = useState("");
   useEffect(() => {

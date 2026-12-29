@@ -1,6 +1,6 @@
 # Run your own copy
 
-2000NL can run on your own infrastructure. You choose where to host it,
+2000nl can run on your own infrastructure. You choose where to host it,
 which dictionaries to load and which optional services to connect.
 
 For a disposable local installation with public demonstration data, follow the

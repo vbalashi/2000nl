@@ -7,7 +7,7 @@
   "onboarding": {
     "steps": [
       {
-        "title": "Ti diamo il benvenuto in 2000NL",
+        "title": "Ti diamo il benvenuto in 2000nl",
         "content": "Vuoi iniziare? In 5 brevi passaggi scoprirai come imparare le parole."
       },
       {
@@ -1330,7 +1330,7 @@
       "offerNo": "Preferisco esplorare in autonomia"
     },
     "supportFeedback": {
-      "recipient": "Al team di assistenza di 2000NL",
+      "recipient": "Al team di assistenza di 2000nl",
       "addToDraft": "Aggiungi alla bozza",
       "title": "Feedback",
       "description": "Descrivi cosa è successo o cosa vorresti cambiare",
@@ -1428,7 +1428,7 @@
       "unconfirmed": "Conferma il tuo indirizzo email",
       "revoked": "L’accesso è stato revocato",
       "rejected": "Richiesta di accesso rifiutata",
-      "body": "Hai effettuato l’accesso. Per usare 2000NL serve l’approvazione del tuo indirizzo email confermato.",
+      "body": "Hai effettuato l’accesso. Per usare 2000nl serve l’approvazione del tuo indirizzo email confermato.",
       "retry": "Verifica l’accesso",
       "out": "Esci"
     },
@@ -2015,7 +2015,7 @@
       "selected": "selezionati"
     },
     "authPages": {
-      "sessionUnavailable": "La verifica della sessione richiede più tempo del previsto. Se hai un’altra scheda di 2000NL aperta, passa brevemente a quella e poi torna qui.",
+      "sessionUnavailable": "La verifica della sessione richiede più tempo del previsto. Se hai un’altra scheda di 2000nl aperta, passa brevemente a quella e poi torna qui.",
       "signingIn": "Accesso in corso…",
       "title": "Reimposta la password",
       "description": "Inserisci la nuova password.",
@@ -2030,9 +2030,9 @@
       "updateError": "Impossibile aggiornare la password. Riprova."
     },
     "connect": {
-      "brand": "2000NL Connect",
+      "brand": "2000nl Connect",
       "title": "Collegare {name}?",
-      "request": "{name} vuole accedere al tuo account 2000NL.",
+      "request": "{name} vuole accedere al tuo account 2000nl.",
       "loading": "Caricamento…",
       "cancel": "Non collegare",
       "approve": "Collega {name}",
@@ -2046,8 +2046,8 @@
         "failed": "Impossibile completare la richiesta di collegamento."
       },
       "scopes": {
-        "platform:read": "Leggere il tuo dizionario e i tuoi dati di apprendimento in 2000NL",
-        "platform:write": "Aggiornare i tuoi progressi in 2000NL",
+        "platform:read": "Leggere il tuo dizionario e i tuoi dati di apprendimento in 2000nl",
+        "platform:write": "Aggiornare i tuoi progressi in 2000nl",
         "offline_access": "Restare collegata dopo la chiusura del browser"
       },
       "permissions": {
@@ -2066,7 +2066,7 @@
       "queued": "Questa parola sarà caricata come prossima scheda."
     },
     "appMetadata": {
-      "title": "2000NL",
+      "title": "2000nl",
       "description": "Crea il tuo vocabolario personale ed esercitati con la ripetizione dilazionata."
     },
     "libraryFilters": {
@@ -2528,7 +2528,7 @@
       "terms": "Condizioni di servizio (in inglese)",
       "privacy": "Informativa sulla privacy (in inglese)",
       "loading": "Caricamento dell’account",
-      "welcome": "Ti diamo il benvenuto in 2000NL",
+      "welcome": "Ti diamo il benvenuto in 2000nl",
       "explanation": "Leggi le condizioni prima di continuare. L’informativa sulla privacy spiega come usiamo i dati dell’account, dell’apprendimento e dell’abbonamento.",
       "error": "Impossibile registrare l’accettazione. Riprova.",
       "accept": "Accetto le condizioni di servizio",
@@ -2854,8 +2854,7 @@
     },
     "trainingSource": {
       "viewCollection": "Visualizza raccolta",
-      "known": "Significati noti: {known} su {total}",
-      "wholeCollection": "Raccolta intera · {known} su {total} noti"
+      "known": "{known} su {total} noti"
     },
     "collectionWords": {
       "all": "Tutti",
@@ -2867,10 +2866,29 @@
       "addLabels": "Aggiungi etichette",
       "editLabels": "Modifica etichette",
       "wholeCollection": "Questo filtro non è disponibile in Parole. Vuoi aprire l’intera raccolta?"
+    },
+    "pwa": {
+      "installTitle": "Installa 2000nl",
+      "installAction": "Installa",
+      "installDismiss": "Nascondi suggerimento di installazione",
+      "installApple": "In Safari, tocca “Condividi” → “Aggiungi alla schermata Home”. Attiva “Apri come app web” se disponibile, poi tocca “Aggiungi”. Potresti dover accedere di nuovo.",
+      "installChrome": "Nel menu di Chrome, scegli “Installa e crea scorciatoia” → “Installa”. Una scorciatoia può aprirsi in una scheda del browser.",
+      "installEdge": "Nel menu di Edge, scegli “Aggiungi al telefono”. Se puoi solo creare una scorciatoia, prova a installare l’app con Chrome.",
+      "installOther": "Cerca “Installa app” nel menu del browser. Se l’opzione non compare, prova Chrome oppure Safari su iPhone o iPad.",
+      "installDetail": "Apri 2000nl in una finestra dedicata. È necessaria una connessione a Internet."
+    },
+    "deviceData": {
+      "title": "Elimina i miei dati da questo dispositivo",
+      "confirm": "Vuoi eliminare da questo browser gli allenamenti, le ricerche e le bozze salvate e uscire? Il tuo account e i dati sul server resteranno invariati.",
+      "remove": "Elimina ed esci",
+      "cancel": "Annulla",
+      "pending": "Attendi che le risposte, le segnalazioni e le modifiche vengano salvate prima di eliminare i dati locali.",
+      "failed": "Non è stato possibile eliminare tutti i dati locali. Controlla la connessione e lo spazio di archiviazione del browser, poi riprova.",
+      "busy": "Verifica dei dati locali…"
     }
   },
   "tour": {
-    "welcomeTitle": "Ti diamo il benvenuto in 2000NL!",
+    "welcomeTitle": "Ti diamo il benvenuto in 2000nl!",
     "welcomeBody": "Esplora l’app e inizia a imparare la lingua che hai scelto.",
     "noStarterBody": "Non c’è ancora un allenamento iniziale per questa lingua. Apri la Libreria per aggiungere le tue parole oppure scegli un’altra lingua di studio.",
     "progress": "INTRODUZIONE · {step} DI {total}",
@@ -2997,6 +3015,9 @@
     "storageError": "Impossibile salvare il punto in cui sei su questo dispositivo. Puoi continuare la guida, ma dopo aver ricaricato potresti non ritrovarti nello stesso punto.",
     "deviceHint": "Il punto raggiunto nella guida viene salvato su questo dispositivo. Chiudere i suggerimenti conserva raccolte e progressi.",
     "returnTrainingTitle": "Apri Allenamento",
-    "returnTrainingBody": "Torna in Allenamento con il pulsante di navigazione evidenziato."
+    "returnTrainingBody": "Torna in Allenamento con il pulsante di navigazione evidenziato.",
+    "guestOfferTitle": "Vuoi scoprire come funziona 2000nl?",
+    "guestOfferBody": "Scopri come costruire la tua libreria, creare allenamenti e tenere traccia dei tuoi progressi.",
+    "guestOfferStart": "Inizia la visita guidata"
   }
 }

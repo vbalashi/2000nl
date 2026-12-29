@@ -284,3 +284,9 @@ test("restoring a daily budget while viewing results returns to the overview wit
   expect(screen.queryByText("Show answer")).toBeNull();
   expect(fetcher.mock.calls.filter(([,init])=>init.method==="POST")).toHaveLength(1);
 });
+
+test.each([401, 403, 404, 503])("home keeps ordinary login when the starter is unavailable (%i)", async status => {
+  stubCollectionFetch(async () => new Response(null, {status}));
+  render(<CollectionEntry slug="dilum-nl-starter" homeFallback={<div>Ordinary login</div>} />);
+  expect(await screen.findByText("Ordinary login")).toBeVisible();
+});

@@ -4,6 +4,8 @@ Use existing presentation components and semantic theme roles before adding scre
 
 ## Source of truth
 
+Always write **2000nl** as one word with lowercase **nl**, including in headings and translations. See the [design guide](https://style-guide.dilum.io/).
+
 - `apps/ui/components/practice/ui/practiceTheme.module.css`: semantic typography, palette, surfaces, borders, focus and radii; resolved account preferences supply their values.
 - `apps/ui/lib/reading/textScale.ts`: account text-size scaling. Use semantic roles instead of fixed pixel sizes.
 - `SegmentedControl standard`: existing shared choices, including Settings and Shared collection sections. Use `navigation` only for primary app navigation.

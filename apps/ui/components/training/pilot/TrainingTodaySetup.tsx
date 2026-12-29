@@ -299,7 +299,8 @@ export function AccountTrainingTodaySetup({
     // Recipe identity already tracks saved setup changes; renames and main-selection
     // writes do not change the candidate pool. Material and learning revisions do.
     refresh:JSON.stringify([accountMaterial?.snapshot?.revision,ownedSession?.id,ownedSession?.completed,stats.reviewCardsDone,stats.newCardsToday,translationTargetLanguageCode])});
-  const availability = availabilityRecipe && availabilityResult.status !== "idle" ? {trainingId:selectedTrainingId??"current-setup",status:availabilityResult.status === "ready"?"ready" as const:availabilityResult.status === "error"?"error" as const:"loading" as const,
+  const availability = availabilityRecipe && availabilityResult.status !== "idle" &&
+    !(availabilityResult.status === "ready" && availabilityResult.refreshFailed) ? {trainingId:selectedTrainingId??"current-setup",status:availabilityResult.status === "ready"?"ready" as const:availabilityResult.status === "error"?"error" as const:"loading" as const,
     totalMeanings:availabilityResult.status === "ready"?availabilityResult.value.totalMeanings:undefined,
     totalCards:availabilityResult.status === "ready"?availabilityResult.value.totalCards:undefined,
     dueToday:availabilityResult.status === "ready"?availabilityResult.value.dueToday:null,
@@ -692,7 +693,7 @@ export function AccountTrainingTodaySetup({
   }
 
   if (screen === "today") {
-    return <TrainingScreenTransition screen="today"><AccountTrainingOverview key={overviewRevision} pauseOverviewReads={pauseOverviewReads} wordProgress={wordProgress} onBrowseEditorial={onBrowseEditorial && (listId=>onBrowseEditorial(listId,trainingLanguageCode))} availability={availability} onAvailabilityRetry={availabilityResult.reload} selectedTrainingId={selectedTrainingId} ownerId={userId} emptyTraining={emptyTraining} onEarlyReview={training=>void requestStart({...training.draft,cardFilter:"review"},training.name,{...(training.id === "current-setup" ? {} : {trainingId:training.id}),reviewTiming:"early"})} interfaceLanguage={interfaceLanguage} languageCode={trainingLanguageCode??"nl"}
+    return <TrainingScreenTransition screen="today"><AccountTrainingOverview key={overviewRevision} pauseOverviewReads={pauseOverviewReads} wordProgress={wordProgress} onBrowseEditorial={onBrowseEditorial && (listId=>onBrowseEditorial(listId,trainingLanguageCode))} availability={availability} selectedTrainingId={selectedTrainingId} ownerId={userId} emptyTraining={emptyTraining} onEarlyReview={training=>void requestStart({...training.draft,cardFilter:"review"},training.name,{...(training.id === "current-setup" ? {} : {trainingId:training.id}),reviewTiming:"early"})} interfaceLanguage={interfaceLanguage} languageCode={trainingLanguageCode??"nl"}
       languageOptions={trainingLanguageOptions} lists={lists} dictionaries={dictionaries} scenarios={scenarios}
       sourcesSettled={material.status==="ready"&&!trainingLanguageLoading&&!dictionariesLoading}
       onBrowseLabel={onBrowseLabel} onBrowseCollection={onBrowseCollection}

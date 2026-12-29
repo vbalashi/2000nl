@@ -7,7 +7,7 @@
   "onboarding": {
     "steps": [
       {
-        "title": "Welcome to 2000NL",
+        "title": "Welcome to 2000nl",
         "content": "Ready to start? In 5 short steps you'll discover how to learn words."
       },
       {
@@ -705,7 +705,7 @@
         "liveCheckPayment": "Check payment",
         "liveNewCheckout": "Start another checkout",
         "publicPricingTitle": "Dilum Premium pricing",
-        "publicPricingIntro": "Early-bird subscription prices for 2000 NL.",
+        "publicPricingIntro": "Early-bird subscription prices for 2000nl.",
         "publicMonthlyPrice": "€6 per month",
         "publicAnnualPrice": "€60 per year",
         "publicPriceDetails": "Prices include applicable sales tax. Local currency conversion may apply.",
@@ -1356,7 +1356,7 @@
       "offerNo": "I’ll explore on my own"
     },
     "supportFeedback": {
-      "recipient": "To the 2000NL support team",
+      "recipient": "To the 2000nl support team",
       "addToDraft": "Add to draft",
       "title": "Feedback",
       "description": "Describe what happened or what you’d like to change",
@@ -1428,7 +1428,7 @@
       "unconfirmed": "Confirm your email",
       "revoked": "Access has been revoked",
       "rejected": "Access request declined",
-      "body": "You are signed in. Access to 2000NL requires approval for your confirmed email address.",
+      "body": "You are signed in. Access to 2000nl requires approval for your confirmed email address.",
       "retry": "Check access",
       "out": "Sign out"
     },
@@ -2015,7 +2015,7 @@
       "selected": "selected"
     },
     "authPages": {
-      "sessionUnavailable": "Your session is taking longer to check. If another 2000NL tab is open, switch to it briefly, then return here.",
+      "sessionUnavailable": "Your session is taking longer to check. If another 2000nl tab is open, switch to it briefly, then return here.",
       "signingIn": "Signing in…",
       "title": "Reset password",
       "description": "Enter your new password.",
@@ -2030,9 +2030,9 @@
       "updateError": "Could not update your password. Please try again."
     },
     "connect": {
-      "brand": "2000NL Connect",
+      "brand": "2000nl Connect",
       "title": "Connect {name}?",
-      "request": "{name} wants access to your 2000NL account.",
+      "request": "{name} wants access to your 2000nl account.",
       "loading": "Loading…",
       "cancel": "Don’t connect",
       "approve": "Connect {name}",
@@ -2046,8 +2046,8 @@
         "failed": "Could not complete the connection request."
       },
       "scopes": {
-        "platform:read": "Read your 2000NL dictionary and learning state",
-        "platform:write": "Update your 2000NL learning progress",
+        "platform:read": "Read your 2000nl dictionary and learning state",
+        "platform:write": "Update your 2000nl learning progress",
         "offline_access": "Stay connected after closing the browser"
       },
       "permissions": {
@@ -2066,7 +2066,7 @@
       "queued": "This word will be loaded as the next card."
     },
     "appMetadata": {
-      "title": "2000NL",
+      "title": "2000nl",
       "description": "Build your personal vocabulary library and practise words with spaced repetition."
     },
     "libraryFilters": {
@@ -2539,7 +2539,7 @@
       "terms": "Terms of service (English)",
       "privacy": "Privacy notice (English)",
       "loading": "Loading account",
-      "welcome": "Welcome to 2000NL",
+      "welcome": "Welcome to 2000nl",
       "explanation": "Please read the terms before continuing. The privacy notice explains how we use account, learning and subscription data.",
       "error": "Your acceptance could not be saved. Please try again.",
       "accept": "I accept the terms of service",
@@ -2756,8 +2756,7 @@
     },
     "trainingSource": {
       "viewCollection": "View collection",
-      "known": "{known} of {total} meanings known",
-      "wholeCollection": "Whole collection · {known} of {total} known"
+      "known": "{known} of {total} known"
     },
     "trainingCollections": {
       "catalog": {
@@ -2867,10 +2866,29 @@
       "play": "Play word games",
       "playRemaining": "Games · Questions left — {count}",
       "start": "Start"
+    },
+    "pwa": {
+      "installTitle": "Install 2000nl",
+      "installAction": "Install",
+      "installDismiss": "Hide installation tip",
+      "installApple": "In Safari, tap Share → Add to Home Screen. Turn on Open as Web App if available, then tap Add. You may need to sign in again.",
+      "installChrome": "In the Chrome menu, choose Install and create shortcut → Install. A shortcut may open in a browser tab.",
+      "installEdge": "In the Edge menu, choose Add to phone. If you only see a shortcut, try Chrome to install the app.",
+      "installOther": "Look for Install app in your browser menu. If it’s missing, try Chrome, or Safari on iPhone or iPad.",
+      "installDetail": "Open 2000nl in its own window. Internet access is required."
+    },
+    "deviceData": {
+      "title": "Remove my data from this device",
+      "confirm": "Remove saved training, searches and drafts from this browser and sign out? Your account and server data will stay intact.",
+      "remove": "Remove and sign out",
+      "cancel": "Cancel",
+      "pending": "Finish saving your answers, reports or changes before removing local data.",
+      "failed": "Could not finish removing local data. Check your connection and browser storage, then try again.",
+      "busy": "Checking local data…"
     }
   },
   "tour": {
-    "welcomeTitle": "Welcome to 2000NL!",
+    "welcomeTitle": "Welcome to 2000nl!",
     "welcomeBody": "Explore the app and start learning the language you chose.",
     "noStarterBody": "There is no starter training for this language yet. Open Library to add your own words, or choose another learning language.",
     "progress": "INTRODUCTION · {step} OF {total}",
@@ -2997,6 +3015,9 @@
     "storageError": "Could not save your place on this device. The guide can continue, but may not resume after reloading.",
     "deviceHint": "Your place in the guide is saved on this device. Closing tips keeps your collections and learning progress.",
     "returnTrainingTitle": "Open Training",
-    "returnTrainingBody": "Return to Training using the highlighted navigation button."
+    "returnTrainingBody": "Return to Training using the highlighted navigation button.",
+    "guestOfferTitle": "Want a tour of 2000nl?",
+    "guestOfferBody": "Learn how to build your own library, create training sessions and track your progress.",
+    "guestOfferStart": "Start tour"
   }
 }

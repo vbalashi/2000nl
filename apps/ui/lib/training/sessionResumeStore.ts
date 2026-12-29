@@ -66,21 +66,24 @@ export function createTrainingSessionOwnerCoordinator({
   createOwnerId: createId = createOwnerId,
   previousOwnerId = null,
   onOwnerIdChanged,
+  requiredOwnerId,
 }: {
   storage: TrainingSessionOwnerStorage;
   requestLock?: TrainingSessionOwnerLockRequester;
   createOwnerId?: () => string;
   previousOwnerId?: string | null;
+  /** Reopening a closed tab may only claim its original, now idle lease. */
+  requiredOwnerId?: string;
   onOwnerIdChanged?: (change: TrainingSessionOwnerChange) => void;
 }): TrainingSessionOwnerCoordinator {
-  let candidate = storage.getItem(ownerStorageKey) ?? createId();
-  storage.setItem(ownerStorageKey, candidate);
+  let candidate = requiredOwnerId ?? storage.getItem(ownerStorageKey) ?? createId();
+  if (!requiredOwnerId) storage.setItem(ownerStorageKey, candidate);
   let ownerPromise: Promise<string> | null = null;
   let releaseLease: (() => void) | null = null;
   let disposed = false;
 
   const resolveCandidate = () => {
-    storage.setItem(ownerStorageKey, candidate);
+    if (!requiredOwnerId) storage.setItem(ownerStorageKey, candidate);
     if (previousOwnerId && previousOwnerId !== candidate) {
       onOwnerIdChanged?.({
         previousOwnerId,
@@ -93,7 +96,7 @@ export function createTrainingSessionOwnerCoordinator({
   const claimCandidate = (ownerId: string) =>
     new Promise<TrainingSessionOwnerClaim>((resolve) => {
       if (!requestLock) {
-        resolve("acquired");
+        resolve(requiredOwnerId ? "unavailable" : "acquired");
         return;
       }
       let settled = false;
@@ -126,6 +129,7 @@ export function createTrainingSessionOwnerCoordinator({
         if (claim === "acquired" && !disposed) {
           return resolveCandidate();
         }
+        if (requiredOwnerId) throw new Error("Training owner is unavailable");
         candidate = createId();
         storage.setItem(ownerStorageKey, candidate);
         if (claim === "unavailable") return resolveCandidate();
@@ -310,6 +314,63 @@ export async function readTrainingSessionResume(
     const { ownerId: _ownerId, ...resumeRecord } = record;
     return resumeRecord;
   } catch {
+    return null;
+  }
+}
+
+/**
+ * A closed window leaves the record but releases its Web Lock. Previewing that
+ * record must neither reserve the session nor change normal reload behaviour.
+ * The returned claim rechecks both the exact record and the exclusive lease.
+ */
+export async function findClosedTrainingSession(userId: string) {
+  if (typeof window === "undefined" || !navigator.locks) return null;
+  try {
+    const key = storageKey(userId);
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const saved = parseResumeRecord(JSON.parse(raw));
+    if (!saved?.ownerId || saved.userId !== userId || !saved.sessionId) return null;
+    const { ownerId, ...record } = saved;
+    if (ownerId === await getTrainingSessionOwnerId()) return null;
+    const lockName = ownerLockKey(ownerId);
+    const isCurrent = () => {
+      try { return window.localStorage.getItem(key) === raw; }
+      catch { return false; }
+    };
+    const available = navigator.locks.query
+      ? !(await navigator.locks.query()).held?.some(lock => lock.name === lockName)
+      : await navigator.locks.request(
+          lockName, { mode: "exclusive", ifAvailable: true }, lock => Boolean(lock),
+        );
+    if (!available || !isCurrent()) return null;
+    const claim = async (canCommit: () => boolean) => {
+      const previous = browserOwnerCoordinator;
+      if (!previous || !canCommit() || !isCurrent()) return false;
+      // Stage the lease without changing sessionStorage while admission is
+      // pending. A pagehide, account change or concurrent Start cancels it.
+      const next = createTrainingSessionOwnerCoordinator({
+        requiredOwnerId: ownerId,
+        storage: window.sessionStorage,
+        requestLock: createBrowserLockRequester(),
+      });
+      try {
+        await next.resolveOwnerId();
+        if (previous !== browserOwnerCoordinator || !canCommit() || !isCurrent()) return false;
+        window.sessionStorage.setItem(ownerStorageKey, ownerId);
+        browserOwnerCoordinator = next;
+        browserResolvedOwnerId = ownerId;
+        previous.dispose();
+        return true;
+      } catch {
+        return false;
+      } finally {
+        if (browserOwnerCoordinator !== next) next.dispose();
+      }
+    };
+    return { record, claim, isCurrent };
+  } catch {
+    // No reliable lock or storage means the other window may still be alive.
     return null;
   }
 }

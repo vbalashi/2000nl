@@ -16,10 +16,12 @@ export function OfflineBanner() {
 
     updateStatus();
 
+    window.addEventListener("pageshow", updateStatus);
     window.addEventListener("online", updateStatus);
     window.addEventListener("offline", updateStatus);
 
     return () => {
+      window.removeEventListener("pageshow", updateStatus);
       window.removeEventListener("online", updateStatus);
       window.removeEventListener("offline", updateStatus);
     };
@@ -31,7 +33,7 @@ export function OfflineBanner() {
 
   return (
     <div
-      className="fixed inset-x-0 top-0 z-50 flex items-center justify-center bg-amber-100 px-4 py-2 text-sm font-semibold text-amber-900 shadow-sm"
+      className="pointer-events-none fixed inset-x-0 top-0 z-50 flex items-center justify-center bg-amber-100 px-4 pb-2 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] text-center text-sm font-semibold text-amber-900 shadow-sm"
       role="status"
       aria-live="polite"
     >

@@ -7,7 +7,7 @@
   "onboarding": {
     "steps": [
       {
-        "title": "2000NL'ye hoş geldiniz",
+        "title": "2000nl'ye hoş geldiniz",
         "content": "Başlamaya hazır mısınız? 5 kısa adımda kelime öğrenmeyi keşfedeceksiniz."
       },
       {
@@ -705,7 +705,7 @@
         "liveCheckPayment": "Ödemeyi kontrol et",
         "liveNewCheckout": "Yeni ödeme başlat",
         "publicPricingTitle": "Dilum Premium fiyatları",
-        "publicPricingIntro": "2000 NL için erken abonelik fiyatları.",
+        "publicPricingIntro": "2000nl için erken abonelik fiyatları.",
         "publicMonthlyPrice": "Ayda 6 €",
         "publicAnnualPrice": "Yılda 60 €",
         "publicPriceDetails": "Fiyatlara geçerli satış vergisi dahildir. Yerel para birimine dönüşüm uygulanabilir.",
@@ -1360,7 +1360,7 @@
       "previousReceived": "Önceki sürüm bize ulaştı. Değişiklikleriniz bu taslakta duruyor.",
       "previousUnconfirmed": "Önceki isteğin ulaştığı henüz doğrulanmadı. Hâlâ ulaşabilir. Değişikliklerinizi ayrı bir istek olarak gönderebilirsiniz.",
       "sendSeparate": "Ayrı bir istek olarak gönder",
-      "recipient": "2000NL destek ekibine",
+      "recipient": "2000nl destek ekibine",
       "addToDraft": "Taslağa ekle"
     },
     "wordsKnown": {
@@ -1428,7 +1428,7 @@
       "unconfirmed": "E-posta adresinizi doğrulayın",
       "revoked": "Erişim kaldırıldı",
       "rejected": "Erişim isteği reddedildi",
-      "body": "Oturumunuz açık. 2000NL'ye erişmek için doğrulanmış e-posta adresinize onay verilmesi gerekiyor.",
+      "body": "Oturumunuz açık. 2000nl'ye erişmek için doğrulanmış e-posta adresinize onay verilmesi gerekiyor.",
       "retry": "Erişimi kontrol et",
       "out": "Oturumu kapat"
     },
@@ -2015,7 +2015,7 @@
       "selected": "seçildi"
     },
     "authPages": {
-      "sessionUnavailable": "Oturumunuzun kontrol edilmesi uzadı. 2000NL başka bir sekmede açıksa kısa bir süre o sekmeye geçip buraya dönün.",
+      "sessionUnavailable": "Oturumunuzun kontrol edilmesi uzadı. 2000nl başka bir sekmede açıksa kısa bir süre o sekmeye geçip buraya dönün.",
       "signingIn": "Oturum açılıyor…",
       "title": "Parolayı sıfırla",
       "description": "Yeni parolanızı girin.",
@@ -2030,9 +2030,9 @@
       "updateError": "Parolanız güncellenemedi. Lütfen yeniden deneyin."
     },
     "connect": {
-      "brand": "2000NL Connect",
+      "brand": "2000nl Connect",
       "title": "{name} bağlansın mı?",
-      "request": "{name}, 2000NL hesabınıza erişmek istiyor.",
+      "request": "{name}, 2000nl hesabınıza erişmek istiyor.",
       "loading": "Yükleniyor…",
       "cancel": "Bağlama",
       "approve": "{name} uygulamasını bağla",
@@ -2046,8 +2046,8 @@
         "failed": "Bağlantı isteği tamamlanamadı."
       },
       "scopes": {
-        "platform:read": "2000NL sözlüğünüzü ve öğrenme durumunuzu okuma",
-        "platform:write": "2000NL öğrenme ilerlemenizi güncelleme",
+        "platform:read": "2000nl sözlüğünüzü ve öğrenme durumunuzu okuma",
+        "platform:write": "2000nl öğrenme ilerlemenizi güncelleme",
         "offline_access": "Tarayıcı kapandıktan sonra da bağlı kalma"
       },
       "permissions": {
@@ -2066,7 +2066,7 @@
       "queued": "Bu kelime sıradaki kart olarak yüklenecek."
     },
     "appMetadata": {
-      "title": "2000NL",
+      "title": "2000nl",
       "description": "Kendi kelime kitaplığınızı oluşturun ve kelimeleri aralıklı tekrarlarla pekiştirin."
     },
     "libraryFilters": {
@@ -2528,7 +2528,7 @@
       "terms": "Hizmet koşulları (İngilizce)",
       "privacy": "Gizlilik bildirimi (İngilizce)",
       "loading": "Hesap yükleniyor",
-      "welcome": "2000NL'ye hoş geldiniz",
+      "welcome": "2000nl'ye hoş geldiniz",
       "explanation": "Devam etmeden önce koşulları okuyun. Gizlilik bildirimi hesap, öğrenme ve abonelik verilerini nasıl kullandığımızı açıklar.",
       "error": "Onayınız kaydedilemedi. Lütfen yeniden deneyin.",
       "accept": "Hizmet koşullarını kabul ediyorum",
@@ -2854,8 +2854,7 @@
     },
     "trainingSource": {
       "viewCollection": "Koleksiyonu görüntüle",
-      "known": "Bilinen anlamlar: {known} / {total}",
-      "wholeCollection": "Koleksiyonun tamamı · bilinen {known} / {total}"
+      "known": "bilinen {known} / {total}"
     },
     "collectionWords": {
       "all": "Tümü",
@@ -2867,10 +2866,29 @@
       "addLabels": "Etiket ekle",
       "editLabels": "Etiketleri düzenle",
       "wholeCollection": "Bu filtre Kelimeler’de kullanılamıyor. Koleksiyonun tamamı açılsın mı?"
+    },
+    "pwa": {
+      "installTitle": "2000nl uygulamasını yükle",
+      "installAction": "Yükle",
+      "installDismiss": "Yükleme ipucunu gizle",
+      "installApple": "Safari’de Paylaş → Ana Ekrana Ekle’ye dokunun. Varsa Web Uygulaması Olarak Aç seçeneğini etkinleştirin ve Ekle’ye dokunun. Tekrar oturum açmanız gerekebilir.",
+      "installChrome": "Chrome menüsünde Yükle ve kısayol oluştur → Yükle’yi seçin. Kısayol, siteyi bir tarayıcı sekmesinde açabilir.",
+      "installEdge": "Edge menüsünde Telefona ekle’yi seçin. Yalnızca kısayol oluşturabiliyorsanız uygulamayı Chrome’dan yüklemeyi deneyin.",
+      "installOther": "Tarayıcı menüsünde Uygulamayı yükle seçeneğini arayın. Bulamazsanız Chrome’u veya iPhone ve iPad’de Safari’yi deneyin.",
+      "installDetail": "2000nl uygulamasını ayrı bir pencerede açın. İnternet bağlantısı gerekir."
+    },
+    "deviceData": {
+      "title": "Verilerimi bu cihazdan sil",
+      "confirm": "Kayıtlı alıştırma, aramalar ve taslaklar bu tarayıcıdan silinsin ve oturum kapatılsın mı? Hesabınız ve sunucudaki verileriniz değişmez.",
+      "remove": "Sil ve oturumu kapat",
+      "cancel": "İptal",
+      "pending": "Yerel verileri silmeden önce yanıtlarınızı, sorun bildirimlerinizi veya değişikliklerinizi kaydetmeyi tamamlayın.",
+      "failed": "Yerel veriler tamamen silinemedi. Bağlantınızı ve tarayıcının depolama alanını kontrol edip yeniden deneyin.",
+      "busy": "Yerel veriler kontrol ediliyor…"
     }
   },
   "tour": {
-    "welcomeTitle": "2000NL’ye hoş geldiniz!",
+    "welcomeTitle": "2000nl’ye hoş geldiniz!",
     "welcomeBody": "Uygulamayı keşfedin ve seçtiğiniz dili öğrenmeye başlayın.",
     "noStarterBody": "Bu dil için henüz başlangıç alıştırması yok. Kendi kelimelerinizi eklemek için kütüphaneyi açın veya öğrenmek için başka bir dil seçin.",
     "progress": "TANITIM · {step} / {total}",
@@ -2997,6 +3015,9 @@
     "storageError": "Tanıtımda kaldığınız yer bu cihaza kaydedilemedi. Devam edebilirsiniz ancak sayfayı yenilerseniz aynı yerden başlamayabilir.",
     "deviceHint": "Tanıtımda kaldığınız yer bu cihaza kaydedildi. İpuçlarını kapatsanız da koleksiyonlarınız ve öğrenme ilerlemeniz korunur.",
     "returnTrainingTitle": "Alıştırma bölümünü açın",
-    "returnTrainingBody": "Vurgulanan gezinme düğmesiyle Alıştırma bölümüne dönün."
+    "returnTrainingBody": "Vurgulanan gezinme düğmesiyle Alıştırma bölümüne dönün.",
+    "guestOfferTitle": "2000nl’yi tanımak ister misiniz?",
+    "guestOfferBody": "Kendi kitaplığınızı nasıl oluşturacağınızı, alıştırmaları nasıl hazırlayacağınızı ve ilerlemenizi nasıl takip edeceğinizi öğrenin.",
+    "guestOfferStart": "Turu başlat"
   }
 }

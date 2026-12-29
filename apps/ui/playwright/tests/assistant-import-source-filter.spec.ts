@@ -27,7 +27,7 @@ for (const width of [390, 1240]) {
       visualProfile: "answer", settingsOverrides: { preferences: { onboardingCompleted: true, onboardingLanguage: "en" } },
     });
     const labels = Object.entries(labelIds).map(([name, id]) => ({
-      name, id, parent_id: null, description: "2000NL · " + name, created_at: timestamp, updated_at: timestamp,
+      name, id, parent_id: null, description: "2000nl · " + name, created_at: timestamp, updated_at: timestamp,
     }));
     labels.push({ name: "text", id: personalTextId, parent_id:null, description:"Class notes", created_at:timestamp, updated_at:timestamp });
     await page.route("**/api/library/collection-labels", route => route.fulfill({ json: {

@@ -8,7 +8,7 @@ const event = "2000nl_staging_analytics_smoke";
 export async function sendStagingAnalyticsSmoke(env, readToken, send = fetch) {
   const { DEPLOYMENT_ENV: environment, NEXT_PUBLIC_APP_COMMIT: revision } = env;
   if (environment !== "staging" || !/^[0-9a-f]{40}$/.test(revision ?? "")) {
-    throw new Error("Run this command inside a deployed 2000NL staging image");
+    throw new Error("Run this command inside a deployed 2000nl staging image");
   }
 
   const token = readToken().trim();

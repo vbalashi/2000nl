@@ -97,9 +97,8 @@ test("a second direction cannot be counted as a second meaning",()=>{
  expect(screen.getByText('19 meanings')).toBeVisible();
  expect(screen.queryByText(/Started/)).toBeNull();
 });
-test("the activity slot survives a delayed read, retry and loaded result",()=>{
- const retry=vi.fn();
- const props={onAvailabilityRetry:retry,onBrowseEditorial:vi.fn(),onLaunch:vi.fn(),onResume:vi.fn(),onEdit:vi.fn(),onCreate:vi.fn(),onRetry:vi.fn()};
+test("the activity slot survives a delayed read, silent failure and loaded result",()=>{
+ const props={onBrowseEditorial:vi.fn(),onLaunch:vi.fn(),onResume:vi.fn(),onEdit:vi.fn(),onCreate:vi.fn(),onRetry:vi.fn()};
  const state={status:'ready' as const,trainings:[{...items[0],cardFilter:'both' as const}],mainId:'a'};
  const pending={trainingId:'a',status:'loading' as const,dueToday:null,totalReviews:null,stillNew:null};
  const view=render(<TrainingOverview {...props} state={{...state,availability:pending}}/>);
@@ -109,8 +108,8 @@ test("the activity slot survives a delayed read, retry and loaded result",()=>{
  expect(screen.queryByText('0')).toBeNull();
  expect(screen.getByRole('button',{name:'Picks'})).toBeVisible();
  view.rerender(<TrainingOverview {...props} state={{...state,availability:{...pending,status:'error'}}}/>);
- fireEvent.click(within(slot).getByRole('button',{name:'Try again'}));
- expect(retry).toHaveBeenCalledOnce();
+ expect(slot).toBeEmptyDOMElement();
+ expect(screen.getByRole('button',{name:'Start training'})).toBeEnabled();
  view.rerender(<TrainingOverview {...props} state={{...state,availability:{...pending,status:'ready',dueToday:1,totalReviews:1,stillNew:4}}}/>);
  expect(slot).toHaveTextContent('5 cards');
  expect(slot).toHaveAttribute('aria-busy','false');

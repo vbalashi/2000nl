@@ -20,7 +20,7 @@ export default async function Page() {
   const home = <CollectionPreviewProvider value={collections}>
     <GamesAvailability enabled={Boolean(process.env.WORD_GAMES_DIR)}>
       <JourneyProvider ticket={journeyTicket("home")}>
-        <HomePage publicLinks={publicLinks} />
+        <HomePage guestHomeSlug="dilum-nl-starter" publicLinks={publicLinks} />
       </JourneyProvider>
     </GamesAvailability>
   </CollectionPreviewProvider>;

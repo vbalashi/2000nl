@@ -263,7 +263,7 @@ export function AuthScreen({ footer, connectRequest, connectBrand, collectionSlu
       </label>}
       {message && message !== "successMessage" && <p role={messageType === "error" ? "alert" : "status"}>{t[message]}</p>}
       <button className={styles.primary} disabled={loading || (code && otp.length !== OTP_LENGTH)}>
-        {code ? loading ? t.verifyLoading : onReturn && !premium && !connectBrand ? features.guestCollection.save : t.verifyButton
+        {code ? loading ? t.verifyLoading : onReturn && collectionSlug && !premium && !connectBrand ? features.guestCollection.save : t.verifyButton
           : loading ? t.submitLoading : t.submitButton}
       </button>
     </form>

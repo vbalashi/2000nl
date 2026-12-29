@@ -29,7 +29,7 @@ describe.skipIf(!enabled)('isolated SMTP delivery', () => {
   const response=await fetch(`http://127.0.0.1:${httpPort}/api/v1/messages`);
   expect(response.ok).toBe(true);
   const mailbox=await response.json() as {messages: Array<{Subject:string;To:Array<{Address:string}>}>};
-  expect(mailbox.messages).toEqual(expect.arrayContaining([expect.objectContaining({Subject:'Your 2000NL access is ready',To:expect.arrayContaining([expect.objectContaining({Address:'recipient@example.test'})])})]));
+  expect(mailbox.messages).toEqual(expect.arrayContaining([expect.objectContaining({Subject:'Your 2000nl access is ready',To:expect.arrayContaining([expect.objectContaining({Address:'recipient@example.test'})])})]));
   expect(mocks.rpc.mock.calls[1][1]).toMatchObject({p_outcome:'sent',p_lease:'lease'});
  });
 });

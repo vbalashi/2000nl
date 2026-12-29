@@ -7,7 +7,7 @@
   "onboarding": {
     "steps": [
       {
-        "title": "Willkommen bei 2000NL",
+        "title": "Willkommen bei 2000nl",
         "content": "Bereit? In fünf kurzen Schritten erfährst du, wie du Wörter lernst."
       },
       {
@@ -444,7 +444,7 @@
       "statistics": "Statistik",
       "settings": "Einstellungen",
       "history": "Verlauf",
-      "appLabel": "2000NL: {destination}",
+      "appLabel": "2000nl: {destination}",
       "portraitRequired": "Drehe dein Smartphone ins Hochformat, um fortzufahren."
     },
     "trainingOverview": {
@@ -705,7 +705,7 @@
         "liveCheckPayment": "Zahlung prüfen",
         "liveNewCheckout": "Neue Zahlung starten",
         "publicPricingTitle": "Preise für Dilum Premium",
-        "publicPricingIntro": "Einführungspreise für das Abo von 2000 NL.",
+        "publicPricingIntro": "Einführungspreise für das Abo von 2000nl.",
         "publicMonthlyPrice": "6 € pro Monat",
         "publicAnnualPrice": "60 € pro Jahr",
         "publicPriceDetails": "Die Preise enthalten die anfallende Umsatzsteuer. Eine Umrechnung in die Landeswährung ist möglich.",
@@ -1360,7 +1360,7 @@
       "previousReceived": "Die frühere Fassung ist angekommen. Deine Änderungen bleiben in diesem Entwurf erhalten.",
       "previousUnconfirmed": "Für die frühere Fassung liegt noch keine Empfangsbestätigung vor. Sie kann noch ankommen. Du kannst deine Änderungen als separate Anfrage senden.",
       "sendSeparate": "Als separate Anfrage senden",
-      "recipient": "An das Supportteam von 2000NL",
+      "recipient": "An das Supportteam von 2000nl",
       "addToDraft": "Zum Entwurf hinzufügen"
     },
     "wordsKnown": {
@@ -1428,7 +1428,7 @@
       "unconfirmed": "Bestätige deine E-Mail-Adresse",
       "revoked": "Der Zugriff wurde widerrufen",
       "rejected": "Die Zugriffsanfrage wurde abgelehnt",
-      "body": "Du bist angemeldet. Für den Zugriff auf 2000NL muss deine bestätigte E-Mail-Adresse freigegeben werden.",
+      "body": "Du bist angemeldet. Für den Zugriff auf 2000nl muss deine bestätigte E-Mail-Adresse freigegeben werden.",
       "retry": "Zugriff prüfen",
       "out": "Abmelden"
     },
@@ -2015,7 +2015,7 @@
       "selected": "ausgewählt"
     },
     "authPages": {
-      "sessionUnavailable": "Die Prüfung deiner Sitzung dauert länger. Wenn 2000NL in einem anderen Tab geöffnet ist, wechsle kurz dorthin und kehre dann hierher zurück.",
+      "sessionUnavailable": "Die Prüfung deiner Sitzung dauert länger. Wenn 2000nl in einem anderen Tab geöffnet ist, wechsle kurz dorthin und kehre dann hierher zurück.",
       "signingIn": "Anmeldung läuft …",
       "title": "Passwort zurücksetzen",
       "description": "Gib dein neues Passwort ein.",
@@ -2030,9 +2030,9 @@
       "updateError": "Dein Passwort konnte nicht aktualisiert werden. Versuche es erneut."
     },
     "connect": {
-      "brand": "2000NL Connect",
+      "brand": "2000nl Connect",
       "title": "{name} verbinden?",
-      "request": "{name} möchte auf dein 2000NL-Konto zugreifen.",
+      "request": "{name} möchte auf dein 2000nl-Konto zugreifen.",
       "loading": "Wird geladen …",
       "cancel": "Nicht verbinden",
       "approve": "{name} verbinden",
@@ -2046,8 +2046,8 @@
         "failed": "Die Verbindungsanfrage konnte nicht abgeschlossen werden."
       },
       "scopes": {
-        "platform:read": "Dein 2000NL-Wörterbuch und deinen Lernstand lesen",
-        "platform:write": "Deinen Lernfortschritt in 2000NL aktualisieren",
+        "platform:read": "Dein 2000nl-Wörterbuch und deinen Lernstand lesen",
+        "platform:write": "Deinen Lernfortschritt in 2000nl aktualisieren",
         "offline_access": "Nach dem Schließen des Browsers verbunden bleiben"
       },
       "permissions": {
@@ -2066,7 +2066,7 @@
       "queued": "Dieses Wort wird als nächste Karte geladen."
     },
     "appMetadata": {
-      "title": "2000NL",
+      "title": "2000nl",
       "description": "Baue deinen eigenen Wortschatz auf und übe Wörter mit gezielten Wiederholungen."
     },
     "libraryFilters": {
@@ -2528,7 +2528,7 @@
       "terms": "Nutzungsbedingungen (Englisch)",
       "privacy": "Datenschutzhinweise (Englisch)",
       "loading": "Konto wird geladen",
-      "welcome": "Willkommen bei 2000NL",
+      "welcome": "Willkommen bei 2000nl",
       "explanation": "Lies die Nutzungsbedingungen, bevor du fortfährst. In den Datenschutzhinweisen erfährst du, wie wir Konto-, Lern- und Abodaten verwenden.",
       "error": "Deine Zustimmung konnte nicht gespeichert werden. Versuche es erneut.",
       "accept": "Ich akzeptiere die Nutzungsbedingungen",
@@ -2854,8 +2854,7 @@
     },
     "trainingSource": {
       "viewCollection": "Sammlung ansehen",
-      "known": "Bekannte Bedeutungen: {known} von {total}",
-      "wholeCollection": "Gesamte Sammlung · {known} von {total} bekannt"
+      "known": "{known} von {total} bekannt"
     },
     "collectionWords": {
       "all": "Alle",
@@ -2867,10 +2866,29 @@
       "addLabels": "Schlagwörter hinzufügen",
       "editLabels": "Schlagwörter bearbeiten",
       "wholeCollection": "Dieser Filter ist unter „Wörter“ nicht verfügbar. Die gesamte Sammlung öffnen?"
+    },
+    "pwa": {
+      "installTitle": "2000nl installieren",
+      "installAction": "Installieren",
+      "installDismiss": "Installationshinweis ausblenden",
+      "installApple": "Tippe in Safari auf „Teilen“ → „Zu Home-Bildschirm hinzufügen“. Aktiviere „Als Web-App öffnen“, falls verfügbar, und tippe auf „Hinzufügen“. Eventuell musst du dich erneut anmelden.",
+      "installChrome": "Wähle im Chrome-Menü „Installieren und Verknüpfung erstellen“ → „Installieren“. Eine Verknüpfung öffnet sich eventuell in einem Browser-Tab.",
+      "installEdge": "Wähle im Edge-Menü „Zum Smartphone hinzufügen“. Wenn du nur eine Verknüpfung erstellen kannst, versuche, die App über Chrome zu installieren.",
+      "installOther": "Suche im Browsermenü nach „App installieren“. Fehlt die Option, probiere Chrome oder auf dem iPhone oder iPad Safari.",
+      "installDetail": "Öffne 2000nl in einem eigenen Fenster. Du brauchst eine Internetverbindung."
+    },
+    "deviceData": {
+      "title": "Meine Daten von diesem Gerät löschen",
+      "confirm": "Gespeicherte Übungen, Suchanfragen und Entwürfe aus diesem Browser löschen und abmelden? Dein Konto und deine Daten auf dem Server bleiben erhalten.",
+      "remove": "Löschen und abmelden",
+      "cancel": "Abbrechen",
+      "pending": "Warte, bis deine Antworten, Meldungen und Änderungen gespeichert sind, bevor du lokale Daten löschst.",
+      "failed": "Die lokalen Daten konnten nicht vollständig gelöscht werden. Prüfe deine Verbindung und den Browserspeicher und versuche es erneut.",
+      "busy": "Lokale Daten werden geprüft…"
     }
   },
   "tour": {
-    "welcomeTitle": "Willkommen bei 2000NL!",
+    "welcomeTitle": "Willkommen bei 2000nl!",
     "welcomeBody": "Entdecke die App und lerne die Sprache, die du ausgewählt hast.",
     "noStarterBody": "Für diese Sprache gibt es noch kein Einstiegstraining. Öffne die Bibliothek, um eigene Wörter hinzuzufügen, oder wähle eine andere Lernsprache.",
     "progress": "EINFÜHRUNG · {step} VON {total}",
@@ -2997,6 +3015,9 @@
     "storageError": "Deine Stelle konnte auf diesem Gerät nicht gespeichert werden. Du kannst die Einführung fortsetzen. Nach dem Neuladen kann die Stelle verloren gehen.",
     "deviceHint": "Deine Stelle in der Einführung wird auf diesem Gerät gespeichert. Deine Sammlungen und dein Lernfortschritt bleiben erhalten, wenn du die Tipps schließt.",
     "returnTrainingTitle": "Öffne „Üben“",
-    "returnTrainingBody": "Kehre über die hervorgehobene Schaltfläche zu „Üben“ zurück."
+    "returnTrainingBody": "Kehre über die hervorgehobene Schaltfläche zu „Üben“ zurück.",
+    "guestOfferTitle": "Möchtest du 2000nl kennenlernen?",
+    "guestOfferBody": "Erfahre, wie du deine eigene Bibliothek aufbaust, Übungen erstellst und deinen Fortschritt verfolgst.",
+    "guestOfferStart": "Tour starten"
   }
 }

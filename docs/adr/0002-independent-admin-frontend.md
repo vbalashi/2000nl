@@ -2,7 +2,7 @@
 
 Accepted 2026-11-16 by the owner. Public work: #156.
 
-Admin has its own repository and build, separate from the learning application and Editor. The first extraction moves the reports screen. The 2000NL backend retains administrative sessions, report APIs, role/capability enforcement, database access and mandatory audit. Admin has no direct database credentials.
+Admin has its own repository and build, separate from the learning application and Editor. The first extraction moves the reports screen. The 2000nl backend retains administrative sessions, report APIs, role/capability enforcement, database access and mandatory audit. Admin has no direct database credentials.
 
 Initially mount the independent artifact at `/admin/reports/` on the backend origin. Existing `/admin` login and `/api/admin/*` remain served by the backend. This preserves host-only HttpOnly cookies and avoids cross-origin token transfer. Ingress must route both the page and its asset prefix explicitly. Remaining legacy administrative screens are a later extraction.
 

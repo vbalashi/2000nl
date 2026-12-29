@@ -7,6 +7,12 @@ identity, including installations that do not enable optional admission. Its GET
 continues to serve only public 16-hex keys; entry audio has a separate 64-hex
 namespace and retains its live source/access checks before and after resolution.
 
+Only send text suitable for public audio to `POST /api/tts` or
+`POST /api/platform/v1/audio/resolve`. A generated URL can serve audio
+without a login and can be cached publicly for a year. For personal entries
+use `POST /api/platform/v2/audio` with the entry identity. Keep its response
+private and out of persistent browser caches.
+
 ## Input and technical admission
 
 All generation inputs are bounded before provider calls. Streaming JSON reads
@@ -86,7 +92,7 @@ registration checks apply in every rollout mode.
 By default, the endpoint reports `commercialEnabled: false` and
 `contextTranslation: "allowed"` for this product. Existing text and cache
 requests retain their prior behavior. Only the server setting
-`AUDIOFILMS_TRANSLATION_ACCESS_ENABLED=1` applies the 2000NL commercial
+`AUDIOFILMS_TRANSLATION_ACCESS_ENABLED=1` applies the 2000nl commercial
 policy to AudioFilms web. Any other value, including `true`, keeps the rollout
 disabled. Enable it only once all serving instances and the
 web player support this contract. The global commercial

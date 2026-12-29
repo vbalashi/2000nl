@@ -73,7 +73,7 @@ for (const mobile of [true,false]) {
       const button = (name:string | RegExp) => page.getByRole("button",{name,exact:typeof name === "string"});
       const words = page.getByRole("navigation",{name:"Library",exact:true}).getByRole("button",{name:"Words",exact:true});
       const row = page.getByTestId("library-headword-group-group-bank").filter({visible:true});
-      await button("6 of 18 meanings known").click();
+      await button("6 of 18 known").click();
       await expect(words).toHaveAttribute("aria-current","page");
       await expect.poll(() => requests.at(-1)).toMatchObject({id:own,collectionType:"user",progress:"all"});
       await expect(row).toBeVisible();
@@ -163,10 +163,10 @@ test.describe("touch history", () => {
       }
       await session.send("Input.dispatchTouchEvent", {type:"touchEnd",touchPoints:[]});
     }
-    await button("6 of 18 meanings known").tap();
+    await button("6 of 18 known").tap();
     await expect(button("Words")).toHaveAttribute("aria-current","page");
     await swipe(true);
-    await expect(button("6 of 18 meanings known")).toBeVisible();
+    await expect(button("6 of 18 known")).toBeVisible();
     await swipe(false);
     await button("Picks").tap();
     await button(/Winkelen/).tap();
@@ -193,7 +193,7 @@ test("@pilot opening source progress after Back keeps the same session resumable
   await expect.poll(() => page.evaluate(() => history.state?.__backLayer)).toBe(1);
   await page.goBack();
   await expect(button("Continue training")).toBeEnabled();
-  await button("6 of 18 meanings known").click();
+  await button("6 of 18 known").click();
   await expect(button("Words")).toHaveAttribute("aria-current","page");
   await page.goBack();
   await button("Continue training").click();
@@ -206,14 +206,14 @@ test("@pilot returning from Training to a Pick keeps the browser Forward destina
   await page.setViewportSize({width:390,height:844});
   await install(page);
   const button = (name:string | RegExp) => page.getByRole("button",{name,exact:typeof name === "string"});
-  await button("6 of 18 meanings known").click();
+  await button("6 of 18 known").click();
   await button("Picks").click();
   await button(/Winkelen/).click();
   await expect(button("Show in Library")).toBeVisible();
   await button("Training").click();
-  await expect(button("6 of 18 meanings known")).toBeVisible();
+  await expect(button("6 of 18 known")).toBeVisible();
   await page.goBack();
   await expect(button("Show in Library")).toBeVisible();
   await page.goForward();
-  await expect(button("6 of 18 meanings known")).toBeVisible();
+  await expect(button("6 of 18 known")).toBeVisible();
 });

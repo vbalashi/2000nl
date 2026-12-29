@@ -1,0 +1,39 @@
+.tip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  border-radius: var(--practice-radius-panel);
+  background: var(--practice-surface-subtle);
+  color: var(--practice-selected-text);
+  padding-inline: 14px 4px;
+  overflow-wrap: anywhere;
+}
+.title, .dismiss {
+  min-height: var(--practice-action-height);
+  cursor: pointer;
+  border: none;
+  border-radius: var(--practice-radius-control);
+  background: transparent;
+  color: inherit;
+}
+.title {
+  display: flex;
+  align-items: center;
+  text-align: start;
+  gap: 8px;
+  padding: 6px 0;
+  font: 500 var(--practice-text-small)/1.5 var(--practice-font-ui);
+}
+.title::-webkit-details-marker { display: none; }
+.title svg { flex: none; }
+.title:focus-visible { outline: 2px solid var(--practice-focus); outline-offset: -2px; }
+.tip details[open] .title svg:last-child { transform: rotate(180deg); }
+.tip .dismiss { width: var(--practice-action-height); color: var(--practice-text-muted); }
+.instructions {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+  font: 400 var(--practice-text-small)/1.5 var(--practice-font-ui);
+  color: var(--practice-text-secondary);
+}
+.instructions p { margin: 0; }
