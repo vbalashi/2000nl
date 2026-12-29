@@ -58,8 +58,10 @@ afterEach(() => {
 
 test("clears only confirmed account records, terminal reports and settled receipts", async () => {
   const selected = "2000nl:last-selected-training:learner";
+  const guestDecision = "2000nl:guest-registration:v1:dismissed:learner";
+  localStorage.setItem(guestDecision, "1");
   const draft = '2000nl.personal-card-drafts.v1.["learner","nl"]';
-  const keep = [chatKey + "2", sessionKey + "2", gradeKey + "2", "sb-other-auth-token", "unrelated"];
+  const keep = [guestDecision + "2", chatKey + "2", sessionKey + "2", gradeKey + "2", "sb-other-auth-token", "unrelated"];
   for (const key of keep) localStorage.setItem(key, "untouched");
   for (const key of [gradeKey, gradeKey + ":idiom", gradeKey + ":translation"])
     localStorage.setItem(key, JSON.stringify({ pending: [], settled: [{}] }));
@@ -72,7 +74,7 @@ test("clears only confirmed account records, terminal reports and settled receip
   expect(await remove()).toBe("removed");
   expect([...reports.keys()]).toEqual(["two"]);
   expect(signOut).toHaveBeenCalledOnce();
-  for (const key of [chatKey, sessionKey, selected, gradeKey, gradeKey + ":idiom", gradeKey + ":translation"])
+  for (const key of [chatKey, sessionKey, selected, guestDecision, gradeKey, gradeKey + ":idiom", gradeKey + ":translation"])
     expect(localStorage.getItem(key)).toBeNull();
   for (const key of keep) expect(localStorage.getItem(key)).toBe("untouched");
   expect(sessionStorage.getItem(draft)).toBeNull();

@@ -120,7 +120,7 @@ function CompactTrainingRow({item,onSelect,language,disabled}:{
   </div>
  </div>;
 }
-export function TrainingOverview({state:incomingState,footer,wordProgress,trainingLanguages=[],compactRows=false,onBrowseEditorial,onBrowseSource,launchPending=false,interfaceLanguage="en",onSelect,onLaunch,onResume,onEdit,onCreate,onRetry,onEarlyReview,onAvailabilityRetry,onManageLanguages,onOpenLibrary,recoveryOptions}:TrainingOverviewProps){
+export function TrainingOverview({state:incomingState,footer,wordProgress,trainingLanguages=[],compactRows=false,onBrowseEditorial,onBrowseSource,launchPending=false,interfaceLanguage="en",onSelect,onLaunch,onResume,onEdit,onCreate,onRetry,onEarlyReview,onManageLanguages,onOpenLibrary,recoveryOptions}:TrainingOverviewProps){
  const extra=getInterfaceCatalog(interfaceLanguage).features.trainingCollections.overview;
  const reasonId=React.useId();
  const [filter,setFilter]=useState<TrainingListFilter>({query:"",language:""});

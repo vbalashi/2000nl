@@ -18,6 +18,7 @@ function deviceRecords(userId: string) {
     `2000nl.last-search-chat.v1.${userId}`, `2000nl:recent-collections:${userId}`,
     `2000nl:library-recent:${userId}`, `2000nl:training-shortcuts:v1:${userId}`,
     `2000nl.assistant-allowance-dismissed.v1.${userId}`, `2000nl:onboarding:v1:${id}`,
+    `2000nl:guest-registration:v1:dismissed:${id}`,
     `2000nl:releases:${userId}:seen`, `2000nl:releases:${userId}:dismissed`,
     ...keys(localStorage).filter(key => key.startsWith(`2000nl:words:${userId}:`)),
   ];
