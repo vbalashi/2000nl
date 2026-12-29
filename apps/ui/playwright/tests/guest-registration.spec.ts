@@ -1,12 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Locator } from "@playwright/test";
 import { setupAuthenticatedTrainingAttributionPage } from "../support/trainingAttributionHarness";
 import { buildFakeSupabaseSession } from "../utils/supabaseTestSession";
-import en from "../../locales/en.json";
-import tr from "../../locales/tr.json";
-import ar from "../../locales/ar.json";
-import nl from "../../locales/nl.json";
+import { interfaceCatalogs as messages } from "../../lib/i18n/catalogs.generated";
+import registry from "../../locales/registry.json";
 
-const messages = { en, tr, ar, nl };
 const principal = { id: "training-attribution-user", email: "test@2000nl.test" };
 const starter = "dilum-nl-starter";
 const market = "dilum-nl-supermarkt";
@@ -26,6 +23,18 @@ async function saveAfterFive(
       preferences: { onboardingCompleted: true, onboardingLanguage: registered ? undefined : "en", onboardingInitialLanguagesChosen: false },
     },
     sessionPlannedTotal: 15,
+    // The visual fixture defaults to reviews. A resumed guest run requests new cards.
+    transformLookupGroup: group => ({
+      ...group, entries: group.entries.map(entry => {
+        if (entry.kind !== "sense-card") return entry;
+        const review = entry.capabilities.find(capability => capability.actionId === "review-card");
+        if (!review) throw new Error("Missing practice target");
+        return { ...entry, card: null, capabilities: [
+          { actionId: "start-learning", elementId: "sense-card.learning.start", messageKey: "senseCard.learning.start", target: review.target },
+          ...entry.capabilities.filter(capability => capability.actionId !== "review-card"),
+        ] };
+      }),
+    }),
   });
   const topic = { slug, title: slug === starter ? "Dilum 100 NL" : "In de supermarkt", count: 39, language: "nl", level: "A1" };
   const writes: number[] = [];
@@ -127,40 +136,93 @@ for (const [locale, ui, slug] of [
   });
 }
 
-test("a new learner can start the full tour on the same collection without repeating language setup", async ({ page }) => {
-  const { requests, claims } = await saveAfterFive(page, market, true);
-  const offer = page.getByTestId("guest-tour-offer");
-  await offer.getByRole("button", { name: en.tour.guestOfferStart }).click();
-  await expect(offer).toHaveCount(0);
-  const guide = page.locator('[data-training-hotkeys-suspended="true"]');
-  await expect(guide.getByRole("heading")).toHaveText(en.tour.returnTrainingTitle);
-  expect(requests.sessionStarts).toHaveLength(0);
-  await page.locator('[data-onboarding="nav-training"]:visible').click();
-  await expect(guide.getByRole("heading")).toHaveText(en.tour.startTitle);
-  await page.locator('[data-onboarding="launch"]').click();
-  await expect(guide.getByRole("heading")).toHaveText(en.tour.wordTitle);
-  await expect(page.getByRole("heading", { name: "bank" })).toBeVisible();
-  expect(claims).toEqual([market]);
-  expect(requests.sessionStarts).toEqual([resumeRequest]);
-  const next = guide.getByRole("button", { name: en.tour.continue, exact: true });
-  await next.click();
-  await expect(guide.getByRole("heading")).toHaveText(en.tour.revealTitle);
-  await page.locator('[data-onboarding="reveal"]').click();
-  await expect(guide.getByRole("heading")).toHaveText(en.tour.answerTitle);
-  await next.click();
-  await expect(guide.getByRole("heading")).toHaveText(en.tour.liveLearnTitle);
-  await page.locator('[data-onboarding="learn"], [data-testid="training-review-grid"] button').first().click();
-  await expect(guide.getByRole("heading")).toHaveText(en.tour.exitTitle);
-  await page.locator('[data-onboarding="session-close"]').click();
-  await expect(guide.getByRole("heading")).toHaveText(en.tour.basicDoneTitle);
-  await guide.getByRole("button", { name: en.tour.done, exact: true }).click();
-  await expect(guide).toHaveCount(0);
-  const resume = page.getByRole("button", { name: en.ui.trainingOverview.continue, exact: true });
-  await expect(resume).toBeVisible();
-  await expect(page.getByRole("heading", { name: "In de supermarkt" })).toBeVisible();
-  await resume.click();
-  await expect(page.getByTestId("training-sense-card-stage")).toBeVisible();
-  await expect(offer).toHaveCount(0);
-  expect(requests.sessionStarts).toHaveLength(1);
-  expect(requests.progressActions).toHaveLength(1);
-});
+const widths = [
+  { ui: "ar", width: 320, height: 568 },
+  { ui: "ar", width: 360, height: 800 },
+  ...(Object.keys(registry) as Array<keyof typeof registry>).map(ui => ({ ui, width: 390, height: 844 })),
+] as const;
+
+async function checkStep(page: Page, panel: Locator, action: Locator, label: string, subject?: Locator) {
+  await expect(action).toBeVisible();
+  if (process.env.GUEST_TOUR_SCREENSHOTS) {
+    await page.screenshot({path: process.env.GUEST_TOUR_SCREENSHOTS + "/" + label + ".png", animations: "disabled"});
+  }
+  // A click alone will scroll a clipped popover into view, hiding a broken first impression.
+  const layout = await panel.evaluate(element => ({
+    height: element.clientHeight, content: element.scrollHeight, width: element.clientWidth, bodyWidth: element.scrollWidth,
+  }));
+  expect.soft(layout.content, JSON.stringify({ label, layout })).toBeLessThanOrEqual(layout.height + 1);
+  expect.soft(layout.bodyWidth, JSON.stringify({ label, layout })).toBeLessThanOrEqual(layout.width + 1);
+  await expect.soft(action).toBeInViewport({ ratio: 0.99, timeout: 500 });
+  await action.scrollIntoViewIfNeeded();
+  await expect.poll(() => action.evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    return button.contains(hit);
+  }), { message: label + " action must be tappable" }).toBe(true);
+  await action.click({ trial: true });
+  await expect.poll(() => panel.evaluate(element => {
+    const r = element.getBoundingClientRect();
+    return r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+  }), { message: label + " guide fits viewport" }).toBe(true);
+  if (subject) {
+    await expect(subject).toBeVisible();
+    const target = await subject.boundingBox();
+    const guide = await panel.boundingBox();
+    expect.soft(target && guide && (
+      target.y + target.height <= guide.y + 1 || guide.y + guide.height <= target.y + 1 ||
+      target.x + target.width <= guide.x + 1 || guide.x + guide.width <= target.x + 1
+    ), JSON.stringify({label, target, guide})).toBe(true);
+  }
+}
+
+for (const {ui, width, height} of widths) {
+  test.describe(`full tour ${ui} ${width}x${height}`, () => {
+    test.use({
+      locale: registry[ui].formatLocale, viewport: {width, height}, isMobile: true, hasTouch: true,
+      ...(width === 360 ? {userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36"} : {}),
+    });
+    test("fifth card to full tour and same-session resume", async ({ page }) => {
+      const { requests, claims } = await saveAfterFive(page, market, true, ui);
+      const copy = messages[ui];
+      const offer = page.getByTestId("guest-tour-offer");
+      const start = offer.getByRole("button", { name: copy.tour.guestOfferStart });
+      const prefix = ui + "-" + width + "-";
+      await expect(offer).toHaveCSS("direction", registry[ui].direction);
+      await checkStep(page, offer, start, prefix + "0-offer");
+      await start.tap();
+      await expect(offer).toHaveCount(0);
+      const guide = page.locator('[data-training-hotkeys-suspended="true"]');
+      const next = guide.getByRole("button", { name: copy.tour.continue, exact: true });
+      const word = page.getByRole("heading", { name: "bank", exact: true });
+      const definition = page.getByText("een zitmeubel voor meerdere mensen", { exact: true }).first();
+      const steps: [string, string, Locator, Locator?][] = [
+        ["1-training", copy.tour.returnTrainingTitle, page.locator('[data-onboarding="nav-training"]:visible')],
+        ["2-launch", copy.tour.startTitle, page.locator('[data-onboarding="launch"]')],
+        ["3-word", copy.tour.wordTitle, next, word],
+        ["4-reveal", copy.tour.revealTitle, page.locator('[data-onboarding="reveal"]')],
+        ["5-answer", copy.tour.answerTitle, next, definition],
+        ["6-learn", copy.tour.liveLearnTitle, page.locator('[data-onboarding="learn"]')],
+        ["7-close", copy.tour.exitTitle, page.locator('[data-onboarding="session-close"]')],
+        ["8-done", copy.tour.basicDoneTitle, guide.getByRole("button", { name: copy.tour.done, exact: true })],
+      ];
+      for (const [step, title, action, subject] of steps) {
+        await expect(guide.getByRole("heading")).toHaveText(title);
+        await expect(guide).toHaveCSS("direction", registry[ui].direction);
+        await checkStep(page, guide, action, prefix + step, subject ?? (step === "8-done" ? undefined : action));
+        if (step === "2-launch") expect(requests.sessionStarts).toHaveLength(0);
+        await action.tap();
+      }
+      await expect(guide).toHaveCount(0);
+      const resume = page.getByRole("button", { name: copy.ui.trainingOverview.continue, exact: true });
+      await expect(resume).toBeVisible();
+      await expect(page.getByRole("heading", { name: "In de supermarkt" })).toBeVisible();
+      await resume.tap();
+      await expect(page.getByTestId("training-sense-card-stage")).toBeVisible();
+      await expect(offer).toHaveCount(0);
+      expect(claims).toEqual([market]);
+      expect(requests.sessionStarts).toEqual([resumeRequest]);
+      expect(requests.progressActions).toEqual([expect.objectContaining({ actionId: "start-learning" })]);
+    });
+  });
+}
