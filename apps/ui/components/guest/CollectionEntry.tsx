@@ -41,6 +41,10 @@ function pending(slug: string, key: typeof saveKey | typeof premiumKey) {
     return value?.slug === slug && value.until > Date.now();
   } catch { return false; }
 }
+export function hasPendingCollectionAction(slug: string) {
+  return pending(slug, saveKey) || pending(slug, premiumKey);
+}
+
 function intent(slug?: string, key: typeof saveKey | typeof premiumKey = saveKey) {
   try {
     // Older tabs also understand the save key. Never store an upgrade under it.
@@ -53,7 +57,8 @@ type View = "home" | "run" | "result" | "complete" | "prompt" | "all" | "started
 type Action = "load" | "start" | "reveal" | "save" | number;
 
 
-export function CollectionEntry({ slug, userId, children }: { slug: string; userId?: string; children?: ReactNode }) {
+export function CollectionEntry({ slug, userId, children, homeFallback }: { homeFallback?: ReactNode; slug: string; userId?: string; children?: ReactNode }) {
+  const isHome = Boolean(homeFallback);
   const journey = useJourney();
   const language = useInterfaceLanguage();
   const { features: { guestCollection: copy, libraryOrganization }, ui } = getInterfaceCatalog(language);
@@ -114,7 +119,7 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
       const conflict = response.status === 409 && !userId;
       if (conflict) response = await fetch(url, options);
       if (controller.signal.aborted) return;
-      if (!userId && [401, 403, 503].includes(response.status)) {
+      if (!userId && ([401, 403, 503].includes(response.status) || (isHome && response.status === 404))) {
         closeAccess();
         return;
       }
@@ -198,7 +203,7 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
         setBusy(false);
       }
     }
-  }, [slug, userId, closeAccess, journey]);
+  }, [slug, userId, closeAccess, journey, isHome]);
 
   useEffect(() => {
     if (login || games) return;
@@ -277,7 +282,9 @@ export function CollectionEntry({ slug, userId, children }: { slug: string; user
   const art = preview && previewArtUrl(preview);
   const returnLabel = words ? libraryOrganization.back + " · " + ui.navigation.library :
     view === "result" ? libraryOrganization.back : undefined;
-  const signInScreen = login && <AuthScreen collectionSlug={slug} premium={overlay === "premium"} art={art} returnLabel={returnLabel}
+  if (homeFallback && login && !topic) return homeFallback;
+  const loginSlug = login && isHome && !hasPendingCollectionAction(slug) ? undefined : slug;
+  const signInScreen = login && <AuthScreen collectionSlug={loginSlug} premium={overlay === "premium"} art={art} returnLabel={returnLabel}
     header={topic ? <TopicHeader topic={topic}/> : preview &&
       <header className="py-4 font-medium" lang={preview.language} dir="auto">{preview.title}</header>}
     onReturn={topic ? () => { journey.click("login_back"); intent(); prepareGuestTranslation(); closeOverlay(); } : undefined} />;

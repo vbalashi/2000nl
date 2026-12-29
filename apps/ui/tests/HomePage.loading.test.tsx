@@ -28,7 +28,7 @@ const getSession = vi.fn(
 );
 const unsubscribe = vi.fn();
 const fetchUserPreferences = vi.fn();
-vi.mock("@/lib/admission/client", () => ({ requestAdmission: vi.fn().mockResolvedValue({ enabled: false, status: "approved", mode: "open" }) }));
+vi.mock("@/lib/admission/client", () => ({ setGuestTimezoneHeader: vi.fn(), requestAdmission: vi.fn().mockResolvedValue({ enabled: false, status: "approved", mode: "open" }) }));
 
 vi.mock("@/lib/supabaseClient", () => ({
   supabase: {
@@ -539,4 +539,37 @@ test("pending admission preserves sharing intake and resumes only after explicit
   await waitFor(() => expect(screen.getByTestId("authenticated-training-shell")).toHaveAttribute("data-invitation-code", code));
   expect(fetchUserPreferences).toHaveBeenCalledTimes(1);
  } finally { vi.unstubAllEnvs(); }
+});
+
+test("a private library link still asks for login on a guest-enabled home", async () => {
+  window.history.replaceState({}, "", "/?destination=library&collectionId=36158c21-3a2a-486f-a418-825d779d9bf9");
+  try {
+    render(<HomePage guestHomeSlug="dilum-nl-starter" />);
+    await act(async () => resolveSession({ data: { session: null } }));
+    expect(await screen.findByText("Auth")).toBeInTheDocument();
+  } finally {
+    window.history.replaceState({}, "", "/");
+  }
+});
+
+test("an in-place login honours an explicit request to save guest home progress", async () => {
+  const slug = "dilum-nl-starter";
+  const session = { user: { id: "learner" } as User, access_token: "test" };
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({
+    title: "Dilum 100 NL", language: "nl", count: 389, completed: 5, collectionId: "starter",
+  })).mockResolvedValueOnce(Response.json({ saved: 5 }));
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+    url.startsWith("/api/interface-catalog") ? Promise.resolve(new Response(null, {status: 404})) : fetcher(url, init));
+  try {
+    sessionStorage.setItem("collection:save", JSON.stringify({ slug, until: Date.now() + 60000 }));
+    getSession.mockResolvedValue({ data: { session } });
+    render(<HomePage guestHomeSlug={slug} />);
+    await screen.findByTestId("authenticated-training-shell");
+    expect(fetcher.mock.calls.map(([url, init]) => [url, init.method ?? "GET"])).toEqual([
+      ["/api/collections/" + slug, "GET"], ["/api/collections/" + slug, "POST"],
+    ]);
+    expect(sessionStorage.getItem("collection:save")).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

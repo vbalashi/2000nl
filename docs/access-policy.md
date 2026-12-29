@@ -128,3 +128,11 @@ private. The server rechecks admission, the current step and the approved
 card before accepting each answer. The one-time admission meter adds current-day
 game usage to the account separately from training. Guest question IDs
 are local to the publication and never become account game history.
+
+## Guest home
+
+The anonymous home page opens the published Dutch starter with public slug
+`dilum-nl-starter`. If guests are disabled or that publication is absent,
+the ordinary login screen remains available. A direct public collection URL
+keeps its own selection. The introductory hint is shared across collections
+in browser storage. Account onboarding and saved training remain separate.
