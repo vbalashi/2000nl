@@ -9,6 +9,7 @@ import actions from "@/components/training/DailyExerciseLimit.module.css";
 import theme from "@/components/practice/ui/practiceTheme.module.css";
 import Link from "next/link";
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { recordGuestVisit } from "@/lib/guest/registration";
 import { prepareGuestTranslation } from "@/lib/guest/translationPreference";
 import { setGuestTimezoneHeader } from "@/lib/admission/client";
 import { CollectionResult } from "./CollectionResult";
@@ -161,8 +162,10 @@ export function CollectionEntry({ slug, userId, children, homeFallback }: { home
         opened.current = true;
         const milestone = userId ? takeCollectionLogin() : next.completed ? "returned" : "opened";
         collectionEvent(milestone, slug);
-        if (!userId) journey.report({ event: "guest_opened" });
-        else if (milestone !== "account_opened") journey.report({ event: "guest_signin_completed" });
+        if (!userId) {
+          recordGuestVisit(response.headers.get("date"));
+          journey.report({ event: "guest_opened" });
+        } else if (milestone !== "account_opened") journey.report({ event: "guest_signin_completed" });
       }
       if (!conflict && typeof action === "number" && [1, 5].includes(next.completed)) {
         collectionEvent(next.completed === 1 ? "first_step" : "fifth_step", slug);

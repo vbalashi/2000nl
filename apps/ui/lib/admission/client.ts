@@ -1,3 +1,4 @@
+import { guestVisitStartedAt } from "@/lib/guest/registration";
 import type { GuestTranslationIntent } from "@/lib/guest/translationPreference";
 import type { AdmissionState } from "./contract";
 
@@ -9,6 +10,8 @@ export function setGuestTimezoneHeader(headers: Headers) {
 export async function requestAdmission(token: string, guest?: GuestTranslationIntent): Promise<AdmissionState> {
   const headers = new Headers({ Authorization: `Bearer ${token}` });
   setGuestTimezoneHeader(headers);
+  const guestVisit = guestVisitStartedAt();
+  if (guestVisit) headers.set("X-Guest-Opened", guestVisit);
   if (guest) {
     headers.set("X-Guest-Collection", guest.slug);
     headers.set("X-Guest-Translation", guest.language);

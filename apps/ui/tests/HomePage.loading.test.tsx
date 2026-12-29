@@ -64,6 +64,7 @@ vi.mock("@/components/navigation/TrainingLibraryShell", () => ({
     startupSnapshot: {
       transitionId: string;
       interfaceLanguage: "en" | "nl" | "ru";
+      guestRegistration?: { translationAdopted: boolean };
     };
   }) => {
     shellInvitations.push({userId:user.id,code:invitationCode??null});
@@ -79,6 +80,7 @@ vi.mock("@/components/navigation/TrainingLibraryShell", () => ({
         data-user-id={user.id}
         data-invitation-code={invitationCode??''}
         data-interface-language={interfaceLanguage}
+        data-adopted={startupSnapshot.guestRegistration?.translationAdopted}
         data-transition-id={transitionId}
       >
         <h1>{heading}</h1>
@@ -571,5 +573,50 @@ test("an in-place login honours an explicit request to save guest home progress"
     expect(sessionStorage.getItem("collection:save")).toBeNull();
   } finally {
     vi.unstubAllGlobals();
+  }
+});
+
+test.each([true, false])("a new guest account resumes the starter in the device language even without a save (adopted %s)", async translationAdopted => {
+  const { requestAdmission } = await import("@/lib/admission/client");
+  vi.mocked(requestAdmission).mockResolvedValueOnce({
+    enabled: false, status: "approved", mode: "open", guestRegistration: { translationAdopted },
+  });
+  const languages = vi.spyOn(navigator, "languages", "get").mockReturnValue(["tr-TR"]);
+  const session = { user: { id: "new-learner" } as User, access_token: "test" };
+  getSession.mockResolvedValue({ data: { session } });
+  fetchUserPreferences.mockResolvedValue({ preferences: { onboardingCompleted: translationAdopted } });
+  const fetcher = vi.fn(async () => Response.json({
+    title: "Dilum 100 NL", language: "nl", count: 389, completed: 0, collectionId: "starter",
+  }));
+  vi.stubGlobal("fetch", (url: string) =>
+    url.startsWith("/api/interface-catalog") ? Promise.resolve(new Response(null, {status: 404})) : fetcher());
+  try {
+    for (let visit = 0; visit < 2; visit++) {
+      const current = render(<HomePage guestHomeSlug="dilum-nl-starter" />);
+      const shell = await screen.findByTestId("authenticated-training-shell");
+      expect(shell).toHaveAttribute("data-adopted", String(translationAdopted));
+      expect(shell).toHaveAttribute("data-interface-language", "tr");
+      current.unmount();
+    }
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  } finally {
+    languages.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
+test("an account deep link takes priority over an unfinished guest offer or save", async () => {
+  const slug = "dilum-nl-starter";
+  const { pendingGuestRegistration } = await import("@/lib/guest/registration");
+  pendingGuestRegistration("learner", slug, { translationAdopted: true });
+  sessionStorage.setItem("collection:save", JSON.stringify({ slug, until: Date.now() + 60000 }));
+  window.history.replaceState({}, "", "/?destination=library");
+  try {
+    render(<HomePage guestHomeSlug={slug} />);
+    await act(async () => resolveSession({ data: { session: { user: { id: "learner" } as User } } }));
+    expect(await screen.findByTestId("authenticated-training-shell")).not.toHaveAttribute("data-adopted");
+    expect(sessionStorage.getItem("collection:save")).not.toBeNull();
+  } finally {
+    window.history.replaceState({}, "", "/");
   }
 });

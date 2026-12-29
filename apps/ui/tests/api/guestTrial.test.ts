@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { NextRequest, NextResponse } from "next/server";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { GET, POST } from "@/app/api/guest/[slug]/route";
 import { GET as readTopic, POST as claim } from "@/app/api/collections/[slug]/route";
 import { admitTrial } from "@/lib/guest/trial";
@@ -163,10 +163,10 @@ it("meters accepted usage for the verified learner before optional history impor
     p_user:"learner", p_digest:expect.stringMatching(/^[a-f0-9]{64}$/),
   });
   auth.mockResolvedValueOnce({principal:{userId:"learner",authKind:"connected"}});
-  expect((await meterGuestTrial(request({})))?.status).toBe(403);
+  expect(await meterGuestTrial(request({}))).toMatchObject({ status: 403 });
   expect(rpc).toHaveBeenCalledTimes(1);
   rpc.mockResolvedValueOnce({error:{}});
-  expect((await meterGuestTrial(request({})))?.status).toBe(503);
+  expect(await meterGuestTrial(request({}))).toMatchObject({ status: 503 });
 });
 
 it("sends the browser zone at admission without a translation choice", async ({ onTestFinished }) => {
@@ -214,7 +214,7 @@ it("adopts a confirmed language only for the owner of the metered trial", async 
   await meterGuestTrial(incoming);
   expect(rpc).toHaveBeenCalledTimes(1);
   rpc.mockResolvedValueOnce({data:{metered:true}}).mockResolvedValueOnce({data:{adopted:true}});
-  expect(await meterGuestTrial(incoming)).toBeUndefined();
+  expect(await meterGuestTrial(incoming)).toEqual({ translationAdopted: true });
   expect(rpc).toHaveBeenLastCalledWith("guest_adopt_translation", {
     p_user:"learner", p_digest:rpc.mock.calls[0][1].p_digest, p_language:"ru", p_slug:"market",
   });
@@ -270,4 +270,27 @@ it("resolves editorial links after sign-in only through the learner's curated ca
     expect((await readTopic(request(),context)).status).toBe(404);
     expect(account).not.toHaveBeenCalled();
   } finally { catalog.mockRestore(); }
+});
+
+it.each([
+  { offset: 1_000, metered: true, offer: true },
+  { offset: -1_000, metered: true, offer: false },
+  { offset: 1_000, metered: false, offer: false },
+])("only offers an introduction to an account created during a metered guest visit ($offset, $metered)", async ({ offset, metered, offer }) => {
+  vi.stubEnv("ADMISSION_REQUIRED", "false");
+  onTestFinished(() => { vi.unstubAllEnvs(); });
+  const { POST: admit } = await import("@/app/api/admission/route");
+  const started = Date.now() - 10_000;
+  const incoming = request({});
+  incoming.headers.set("X-Guest-Opened", String(started));
+  auth.mockResolvedValueOnce({
+    principal: { userId: "learner", authKind: "first_party" },
+    user: { created_at: new Date(started + offset).toISOString() },
+  });
+  rpc.mockResolvedValueOnce({ data: { metered } });
+  const result = await admit(incoming);
+  expect(await result.json()).toEqual({
+    enabled: false, status: "approved", mode: "open",
+    ...(offer && { guestRegistration: { translationAdopted: false } }),
+  });
 });

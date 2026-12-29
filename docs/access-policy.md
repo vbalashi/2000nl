@@ -136,3 +136,21 @@ The anonymous home page opens the published Dutch starter with public slug
 the ordinary login screen remains available. A direct public collection URL
 keeps its own selection. The introductory hint is shared across collections
 in browser storage. Account onboarding and saved training remain separate.
+
+## After registration
+
+The offer to start the account tour appears after a requested import succeeds
+and before the first account session starts. If a translation language is
+missing, only that choice is requested. Continue starts practice on the selected
+collection. The guided path uses the same collection and skips the language
+steps. A guided answer counts as a real exercise. Finishing the guide returns
+to the training overview where the same session can be resumed. Further topics
+remain available in Settings → Getting started.
+
+The account tour decision is separate from language adoption. A successful
+adoption identifies a new registration. Without it, an optional browser hint
+compares the first guest response time in this tab with the verified account
+creation time for a metered trial. This hint affects only the introduction.
+It never grants access, claims progress or changes settings. The pending offer
+can survive a refresh for 30 minutes in the same tab. A decision is remembered
+per account on the device. Existing sessions and invitations take priority.

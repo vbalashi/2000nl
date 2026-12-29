@@ -2997,6 +2997,9 @@
     "storageError": "Impossible d’enregistrer votre position sur cet appareil. Vous pouvez poursuivre le guide, mais la reprise après rechargement peut échouer.",
     "deviceHint": "Votre position dans le guide est enregistrée sur cet appareil. Fermer les conseils conserve vos collections et votre progression.",
     "returnTrainingTitle": "Ouvrez Entraînement",
-    "returnTrainingBody": "Revenez à Entraînement avec le bouton de navigation mis en évidence."
+    "returnTrainingBody": "Revenez à Entraînement avec le bouton de navigation mis en évidence.",
+    "guestOfferTitle": "Envie de découvrir 2000nl ?",
+    "guestOfferBody": "Découvrez comment constituer votre bibliothèque, créer des entraînements et suivre vos progrès.",
+    "guestOfferStart": "Démarrer la visite"
   }
 }

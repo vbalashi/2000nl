@@ -1,5 +1,6 @@
 "use client";
 import { GuestInterfaceLanguageBoundary } from "@/lib/i18n/GuestInterfaceLanguageBoundary";
+import { finishGuestVisit, forgetGuestRegistration, pendingGuestRegistration } from "@/lib/guest/registration";
 import { clearGuestTranslation, guestTranslationIntent } from "@/lib/guest/translationPreference";
 import { ensureInterfaceLanguage } from "@/lib/i18n/clientSnapshot";
 import { TermsGate } from "@/components/legal/ManagedTerms";
@@ -41,6 +42,11 @@ type HomeProps = {
   collectionSlug?: string;
   guestHomeSlug?: string;
 };
+
+function isAccountLink() {
+  const params = new URLSearchParams(window.location.search);
+  return params.has("destination") || params.has("error");
+}
 
 export default function HomePage({invitationCode, publicLinks, collectionSlug, guestHomeSlug}: HomeProps = {}) {
   const [continuation, setContinuation] = useState<string>();
@@ -106,14 +112,20 @@ export default function HomePage({invitationCode, publicLinks, collectionSlug, g
 
         rememberIntroduction();
         // An OTP can complete in place, without visiting the collection callback URL.
-        const resume = guestHomeSlug && hasPendingCollectionAction(guestHomeSlug) ? guestHomeSlug : undefined;
-        setContinuation(resume);
-        const access = await requestAdmission(data.session?.access_token ?? "", guestTranslationIntent(collectionSlug ?? guestHomeSlug));
+        const homeSlug = isAccountLink() ? undefined : guestHomeSlug;
+        const slug = collectionSlug ?? homeSlug;
+        const resume = homeSlug && hasPendingCollectionAction(homeSlug) ? homeSlug : undefined;
+        const access = await requestAdmission(data.session?.access_token ?? "", guestTranslationIntent(slug));
         if (bootstrapRequestRef.current !== requestId) return;
         setAdmission(access);
         if (access.status !== "approved") {
           currentUserIdRef.current = authenticatedUser.id; setUser(authenticatedUser); setStartupSnapshot(null); setBootstrapStatus("ready"); return;
         }
+        const pending = slug
+          ? pendingGuestRegistration(authenticatedUser.id, slug, access.guestRegistration)
+          : undefined;
+        setContinuation(resume ?? pending?.slug);
+        finishGuestVisit();
         clearGuestTranslation();
         const browserLanguage = getStoredOnboardingLanguage();
         const preferences = await measureTrainingTransitionStage(
@@ -128,7 +140,7 @@ export default function HomePage({invitationCode, publicLinks, collectionSlug, g
           : null;
         const resolvedLanguage =
           accountLanguage ??
-          (collectionSlug ? null : browserLanguage) ??
+          (collectionSlug || pending ? null : browserLanguage) ??
           detectOnboardingLanguage();
         await ensureInterfaceLanguage(resolvedLanguage);
         if (bootstrapRequestRef.current !== requestId) return;
@@ -138,6 +150,7 @@ export default function HomePage({invitationCode, publicLinks, collectionSlug, g
         setStartupSnapshot({
           transitionId,
           interfaceLanguage: resolvedLanguage,
+          guestRegistration: pending?.registration,
           preferences,
         });
         currentUserIdRef.current = authenticatedUser.id;
@@ -189,7 +202,10 @@ export default function HomePage({invitationCode, publicLinks, collectionSlug, g
       if (event === "INITIAL_SESSION") return;
       const nextUserId = session?.user?.id ?? null;
       const previousUserId = currentUserIdRef.current ?? requestedUserIdRef.current;
-      if (previousUserId && previousUserId !== nextUserId) clearGuestTranslation();
+      if (previousUserId && previousUserId !== nextUserId) {
+        clearGuestTranslation();
+        forgetGuestRegistration();
+      }
       if (requestedUserIdRef.current === undefined) {
         loadSession(createTrainingTransitionId());
         return;
@@ -224,8 +240,7 @@ export default function HomePage({invitationCode, publicLinks, collectionSlug, g
   if (user && admission && admission.status !== "approved") return <PendingAdmission state={admission} language={interfaceLanguage} onRetry={() => loadSession(createTrainingTransitionId())} onSignOut={() => { void supabase.auth.signOut().then(() => loadSession(createTrainingTransitionId())); }} />;
 
   if (!user || !startupSnapshot) {
-    const params = new URLSearchParams(window.location.search);
-    const needsAccount = pendingInvitation || params.has("destination") || params.has("error");
+    const needsAccount = pendingInvitation || isAccountLink();
     const guestSlug = collectionSlug ?? (needsAccount ? undefined : guestHomeSlug);
     const auth = <AuthScreen footer={publicLinks} />;
     return guestSlug

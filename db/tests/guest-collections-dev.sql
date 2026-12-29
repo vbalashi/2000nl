@@ -337,3 +337,54 @@ BEGIN
     WHERE user_id IN (manual_english,existing_account,configured,completed) AND translation_lang<>'en');
 END $translation$;
 ROLLBACK;
+
+-- Saving the first five guest cards keeps the next eligible card first in the account plan.
+BEGIN;
+SET LOCAL plpgsql.check_asserts=on;
+SET LOCAL request.jwt.claim.role='service_role';
+DO $body$
+DECLARE
+ topic text := 'nl-test-lexicon-all';
+ collection uuid;
+ chosen text;
+ token text;
+ learner uuid;
+ detail jsonb;
+ receipt jsonb;
+ expected uuid;
+ actual uuid;
+BEGIN
+ SELECT id INTO STRICT collection FROM public.word_lists WHERE slug=topic;
+ INSERT INTO private.guest_collections VALUES(topic,collection,'A1',7);
+ INSERT INTO private.guest_cards(collection_id,position,entry_id,word,definition)
+    SELECT collection,i.rank,e.id,e.headword,'approved sample' FROM public.word_list_items i
+      JOIN public.word_entries e ON i.word_id=e.id WHERE i.list_id=collection AND i.rank<=7;
+ UPDATE private.access_policy SET commercial_enabled=true,guests_enabled=true,daily_limit=20;
+ UPDATE private.new_learner_defaults SET offer_language_choice=true;
+ FOREACH chosen IN ARRAY ARRAY['tr','ar','en','ja'] LOOP
+  learner := gen_random_uuid();
+  token := encode(sha256(convert_to(learner::text,'UTF8')),'hex');
+  detail := public.guest_trial(topic,token,NULL,NULL,NULL);
+  FOR i IN 1..5 LOOP
+   detail := public.guest_trial(topic,token,i,(detail#>>'{card,id}')::uuid,0);
+   ASSERT (detail->>'completed')::int=i;
+  END LOOP;
+  SELECT entry_id INTO STRICT expected FROM private.guest_cards WHERE collection_id=collection AND position=6 AND id=(detail#>>'{card,id}')::uuid;
+  INSERT INTO auth.users(id,created_at) VALUES (learner,now());
+  ASSERT public.guest_meter_trial_v2(token,learner,'Europe/Amsterdam')='{"metered":true}'::jsonb;
+  ASSERT public.guest_adopt_translation(token,learner,topic,chosen)='{"adopted":true}'::jsonb;
+  ASSERT EXISTS (SELECT FROM public.user_settings WHERE user_id=learner AND language_code='nl' AND translation_lang=chosen AND preferences @> '{"onboardingCompleted":true}');
+  ASSERT NOT EXISTS (SELECT FROM private.pending_learning_language_choices WHERE user_id=learner);
+  receipt := public.resolve_trial_collection_v2(topic,token,learner,true,'Europe/Amsterdam');
+  ASSERT receipt='{"saved":5,"skipped":0}'::jsonb, receipt::text;
+  ASSERT receipt=public.resolve_trial_collection_v2(topic,token,learner,true,'Europe/Amsterdam');
+  ASSERT (SELECT count(*) FROM public.user_card_action_events WHERE user_id=learner AND action='start-learning')=5;
+  ASSERT private.daily_exercise_allowance(learner) @> '{"used":5,"remaining":15}';
+  ASSERT private.claimed_guest_successor(learner,collection)=expected;
+  SELECT entry_id INTO STRICT actual FROM private.training_session_members_v1(learner,ARRAY['word-to-definition'],
+    collection,'curated','new','{}','15',2,ARRAY[]::text[],ARRAY[]::uuid[]) WHERE session_ordinal=1;
+  ASSERT actual=expected;
+  RAISE NOTICE 'OK language=%, completed=5, imported_once=5, first_plan_card=6, remaining=15',chosen;
+ END LOOP;
+END $body$;
+ROLLBACK;

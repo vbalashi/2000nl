@@ -2997,6 +2997,9 @@
     "storageError": "Impossibile salvare il punto in cui sei su questo dispositivo. Puoi continuare la guida, ma dopo aver ricaricato potresti non ritrovarti nello stesso punto.",
     "deviceHint": "Il punto raggiunto nella guida viene salvato su questo dispositivo. Chiudere i suggerimenti conserva raccolte e progressi.",
     "returnTrainingTitle": "Apri Allenamento",
-    "returnTrainingBody": "Torna in Allenamento con il pulsante di navigazione evidenziato."
+    "returnTrainingBody": "Torna in Allenamento con il pulsante di navigazione evidenziato.",
+    "guestOfferTitle": "Vuoi scoprire come funziona 2000nl?",
+    "guestOfferBody": "Scopri come costruire la tua libreria, creare allenamenti e tenere traccia dei tuoi progressi.",
+    "guestOfferStart": "Inizia la visita guidata"
   }
 }

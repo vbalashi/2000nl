@@ -2,6 +2,7 @@
 import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { localizedField, localizedSection } from "@/lib/i18n/catalog";
 
+import { GuestTourOffer } from "./GuestTourOffer";
 import {Check} from 'lucide-react';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {Joyride,type TooltipRenderProps} from 'react-joyride';
@@ -95,6 +96,28 @@ function useTour(userId:string,autoStart:boolean,language:OnboardingLanguage,por
 export function OnboardingProvider({userId,autoStart,language,port,children,initialLanguagesChosen=false}:{userId:string;autoStart:boolean;language:OnboardingLanguage;port:TourPort;children:React.ReactNode;initialLanguagesChosen?:boolean}){
  const tour=useTour(userId,autoStart,language,port,initialLanguagesChosen);return <TourContext.Provider value={tour}>{children}<TourOverlay/></TourContext.Provider>;
 }
+// A registration is an explicit choice, independent of automatic onboarding.
+// Language adoption may already have marked initial setup complete.
+export function GuestRegistrationTour({ offer, exhausted, onChoose }: {
+  offer: boolean;
+  exhausted: boolean;
+  onChoose: (choice: "tour" | "continue") => void;
+}) {
+  const tour = React.useContext(TourContext);
+  const suspend = tour?.suspend;
+  const running = tour?.record?.topic === "core" && tour.record.status === "running";
+  useEffect(() => {
+    if (exhausted && running) suspend?.();
+  }, [exhausted, running, suspend]);
+  if (!offer || exhausted || !tour?.ready || running) return null;
+  return <GuestTourOffer language={tour.language}
+    onContinue={() => onChoose("continue")}
+    onStart={() => {
+      onChoose("tour");
+      tour.start("core", [], true);
+    }} />;
+}
+
 export function OnboardingSettings({sharing,collections,onRestart}:{sharing:boolean;collections:boolean;onRestart?:(start:()=>void)=>void}){
  const tour=React.useContext(TourContext);if(!tour)return null;const {copy,record}=tour;
  const available=topics.filter(topic=>(collections||topic!=='collections')&&(sharing||!['sharing','incoming'].includes(topic))&&(collections||topic!=='sharing'));

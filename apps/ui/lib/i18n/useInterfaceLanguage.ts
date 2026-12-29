@@ -10,11 +10,11 @@ import { GuestInterfaceLanguage } from "./guestInterfaceContext";
 export function useInterfaceLanguage(): InterfaceLanguage {
   const guestLanguage = useContext(GuestInterfaceLanguage);
   const language = useResolvedInterfaceLanguage(guestLanguage === null ? "saved" : "inherited");
-  return guestLanguage ?? language;
+  return guestLanguage ?? language ?? defaultInterfaceLanguage;
 }
 
-export function useResolvedInterfaceLanguage(source: "saved" | "device" | "inherited"): InterfaceLanguage {
-  const [language, setLanguage] = useState(defaultInterfaceLanguage);
+export function useResolvedInterfaceLanguage(source: "saved" | "device" | "inherited"): InterfaceLanguage | null {
+  const [language, setLanguage] = useState<InterfaceLanguage | null>(null);
   useEffect(() => {
     if (source === "inherited") return;
     let version = 0;

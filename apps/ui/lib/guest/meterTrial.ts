@@ -1,3 +1,4 @@
+import type { GuestRegistration } from "@/lib/admission/contract";
 import type { NextRequest } from "next/server";
 import { getAuthenticatedSupabase, getPlatformServiceSupabase, jsonNoStore } from "@/lib/platform/serverSupabase";
 import catalog from "@/lib/languages/languageCatalog.json";
@@ -9,7 +10,7 @@ export function guestTimezoneHint(request: NextRequest) {
   return timezone && /^[A-Za-z][A-Za-z0-9_+/-]{0,63}$/.test(timezone) ? timezone : null;
 }
 
-export async function meterGuestTrial(request: NextRequest) {
+export async function meterGuestTrial(request: NextRequest): Promise<Response | GuestRegistration | undefined> {
   const identity = trialIdentity(request);
   if (!identity.existing) return;
   const auth = await getAuthenticatedSupabase(request);
@@ -35,5 +36,15 @@ export async function meterGuestTrial(request: NextRequest) {
     if (transfer.error || typeof transfer.data?.adopted !== "boolean") {
       return jsonNoStore({ error: "unavailable" }, 503);
     }
+    if (transfer.data.adopted) return { translationAdopted: true };
+  }
+
+  // With no language choice, guest_adopt_translation cannot identify the
+  // registration. This non-authoritative hint only chooses introductory UI.
+  const opened = request.headers.get("X-Guest-Opened");
+  const created = Date.parse(auth.user?.created_at ?? "");
+  if (data.metered && opened && /^\d{13}$/.test(opened) && Number(opened) <= created &&
+      Date.now() - Number(opened) <= 86_400_000) {
+    return { translationAdopted: false };
   }
 }

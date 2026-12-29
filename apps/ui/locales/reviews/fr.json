@@ -2560,5 +2560,8 @@
   "ui.dictionaryGames.synonym": {"source":"Use both definitions and the letter clue to find a word close in meaning to {word}","translationHash":"6a3ec5c0f894add9d89a14473895e3bac842d0549079f325aecdba492ae3b2cc"},
   "ui.dictionaryGames.inside": {"source":"Synonyms only within this selection","translationHash":"e88b48a882603b95089f17ec434eabb740029866c4ecfdbb12d9aad678aff8f7"},
   "ui.dictionaryGames.unavailable": {"source":"Dictionary exercises are unavailable. Try a smaller selection or use the prepared questions.","translationHash":"61ecc8aca1064ca292ee02e6f027ab1dbd9fb41254be1b812b0436ee732ce406"},
-  "ui.dictionaryGames.tryAgain": {"source":"The dictionary gives a different word. Try again or show the answer.","translationHash":"4e0f10122a77f4666da156e5670f483088e66b698fb59d9f5dd7bc60643083ec"}
+  "ui.dictionaryGames.tryAgain": {"source":"The dictionary gives a different word. Try again or show the answer.","translationHash":"4e0f10122a77f4666da156e5670f483088e66b698fb59d9f5dd7bc60643083ec"},
+  "tour.guestOfferTitle": {"source":"Want a tour of 2000nl?","translationHash":"671576754378edaf8bd51991d8f321b92d8ae4c847227a36728eacfe0d694775"},
+  "tour.guestOfferBody": {"source":"Learn how to build your own library, create training sessions and track your progress.","translationHash":"386f600ca17ab92df06eec7b1d9ceb936e9098452301bacd65bda50c35845dd2"},
+  "tour.guestOfferStart": {"source":"Start tour","translationHash":"e80df64bf2524dea5d646f7284173632c90ef5865b09a461c09420a6d207e23f"}
 }

@@ -5,14 +5,15 @@ import { admissionRequired } from "@/lib/admission/server";
 export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest) {
   const reply = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
-  async function approved(data: unknown) {
+  async function approved(data: object) {
     // Bind confirmed anonymous usage before the first account allowance read.
     // The optional decision to import learning history is a separate action.
     if (request.cookies?.has("nl_trial")) {
       try {
         const { meterGuestTrial } = await import("@/lib/guest/meterTrial");
-        const denied = await meterGuestTrial(request);
-        if (denied) return denied;
+        const result = await meterGuestTrial(request);
+        if (result instanceof Response) return result;
+        if (result) return reply({ ...data, guestRegistration: result });
       } catch {
         return reply({ error: "admission_unavailable" }, 503);
       }
