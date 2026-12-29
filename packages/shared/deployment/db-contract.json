@@ -895,7 +895,7 @@
     {
       "migrationId": 473,
       "file": "db/migrations/473_idiom_registry_lookup.sql",
-      "sha256": "586b7a8b6f26919133433063d7977a67b75ce899049c57c333af20b8161f2862"
+      "sha256": "b8d59e56a94a9c9189463ffbc25e7f4097960f2977dc8f4ca992fe706ad8884e"
     }
   ],
   "postflightProbe": "db/deploy-contract/postflight-473.sql",

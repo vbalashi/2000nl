@@ -1,3 +1,5 @@
+BEGIN;
+
 CREATE OR REPLACE VIEW private.active_standalone_idioms_v1 AS
 SELECT n.id AS node_id, e.id AS entry_id, r.source_entry_key, r.manifest_checksum,
        r.definition_fingerprint, r.classification_revision
@@ -22,3 +24,5 @@ WHERE e.raw#>>'{_source,source_entry_key}'=r.source_entry_key
  AND NULLIF(btrim(n.canonical_source_text),'') IS NOT NULL
  AND n.canonical_source_text=normalize(btrim(e.raw#>>'{meanings,0,definition}'), NFC)
  AND NOT private.dictionary_entry_reference_only_v1(e.management_kind,e.raw);
+
+COMMIT;
