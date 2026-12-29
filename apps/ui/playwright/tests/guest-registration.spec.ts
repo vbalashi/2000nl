@@ -183,7 +183,7 @@ async function checkStep(page: Page, panel: Locator, action: Locator, label: str
 for (const {ui, width, height} of widths) {
   test.describe(`full tour ${ui} ${width}x${height}`, () => {
     test.use({
-      locale: registry[ui].formatLocale, viewport: {width, height}, isMobile: true, hasTouch: true,
+      locale: (registry[ui] as { formatLocale?: string }).formatLocale ?? ui, viewport: {width, height}, isMobile: true, hasTouch: true,
       ...(width === 360 ? {userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36"} : {}),
     });
     test("fifth card to full tour and same-session resume", async ({ page }) => {
