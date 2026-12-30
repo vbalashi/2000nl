@@ -392,7 +392,9 @@ export async function performPlatformV2Lookup(
   crossReferencePromise.catch(() => undefined);
   const lexicalTargetsPromise = measure(timings, "lookup.lexical-targets", () =>
     resolvePlatformLexicalTargets(context.service, {
-      entries: batch ? [] : entries,
+      // Article batches render lexical links directly. Unlike free-text references,
+      // their declared targets share a bounded, access-checked RPC.
+      entries,
       userId: context.kind === "authenticated" ? context.auth.user.id : null,
       catalog: context.kind === "catalog",
       signal: context.signal,
