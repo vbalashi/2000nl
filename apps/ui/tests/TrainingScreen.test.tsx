@@ -5243,7 +5243,11 @@ test.each(["restored first", "snapshot pending", "restored card pending", "quick
     const { catalogCopy } = await import("@/components/library/catalog/copy");
     try {
       const {CollectionPreviewProvider} = await import("@/lib/collectionPreview");
-      const app = <TrainingScreen user={user} trainingTodaySetupEnabled />;
+      // During snapshot recovery the Training startup gate covers navigation.
+      // Enter via the Library route to exercise the handoff while the read is pending.
+      const pendingSnapshot = timing === "snapshot pending";
+      const app = <TrainingScreen user={user} trainingTodaySetupEnabled
+        destination={pendingSnapshot ? "library" : "training"} />;
       const {container} = render(saving ? <CollectionPreviewProvider value={{
         listId:newList.id,title:newList.name,language:"nl",level:"A1",count:18,slug:"travel",version:"v1",
       }}>{app}</CollectionPreviewProvider> : app);
@@ -5255,7 +5259,11 @@ test.each(["restored first", "snapshot pending", "restored card pending", "quick
       if (timing === "restored card pending") {
         await waitFor(() => expect(fetchNextTrainingWordByScenario.mock.calls[0]?.[11]).toBe(oldSnapshot.sessionId));
       }
-      fireEvent.click(within(getPrimaryNavigation()).getByRole("button", {name: "Library"}));
+      if (pendingSnapshot) {
+        expect(within(screen.getByTestId("app-header")).getByRole("button", {name:/Learning language/})).toBeDisabled();
+      } else {
+        fireEvent.click(within(getPrimaryNavigation()).getByRole("button", {name: "Library"}));
+      }
       const library = within(await screen.findByTestId("library-workspace"));
       fireEvent.click(await library.findByRole("button", {name: catalogCopy("en").tab}));
       fireEvent.click(await library.findByRole("button", {name: saving ? /^All words.*Travel & transport/ : /Travel & transport/}));
