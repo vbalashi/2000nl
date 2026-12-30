@@ -39,3 +39,13 @@ test("invalid or expired preferences are never offered", () => {
     expect(readGuestTranslationLanguage()).toBeNull();
   } finally { now.mockRestore(); }
 });
+
+test("a previous guest choice survives while new choices are bounded", () => {
+  localStorage.setItem("2000nl:guest-translation:v1", JSON.stringify({ code: "zz", until: Date.now() + 10000 }));
+  saveGuestTranslationLanguage("krc");
+  expect(readGuestTranslationLanguage()).toBeNull();
+  localStorage.setItem("2000nl:guest-translation:v1", JSON.stringify({ code: "krc", until: Date.now() + 1000 }));
+  expect(readGuestTranslationLanguage()).toBe("krc");
+  prepareGuestTranslation("market");
+  expect(guestTranslationIntent("market")?.language).toBe("krc");
+});

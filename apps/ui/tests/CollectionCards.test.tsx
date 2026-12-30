@@ -237,6 +237,9 @@ test("matching source locale opens search and language changes keep interface an
 
   const search = screen.getByRole("searchbox", { name: "Search languages" });
   expect(search).toHaveFocus();
+  expect(screen.getByRole("button", { name: /^Japanese/ })).toBeVisible();
+  fireEvent.change(search, { target: { value: "Ghotuo" } });
+  expect(screen.queryByRole("button", { name: /Ghotuo/ })).toBeNull();
   fireEvent.change(search, { target: { value: "Dutch" } });
   expect(screen.queryByRole("button", { name: /^Dutch(?: Nederlands)?$/i })).toBeNull();
   fireEvent.change(search, { target: { value: "English" } });

@@ -1,14 +1,9 @@
 "use client";
 import React, { useMemo } from "react";
 import { LanguagePickerView, type LanguagePickerProps } from "@/components/practice/settings/LanguagePickerView";
-import { interfaceLanguages } from "@/lib/i18n/registry";
+import { translationCodes } from "@/lib/languages/translationChoices";
 import { languageAutonym, languageDisplayName } from "@/lib/languages/languageDisplayName";
 
-// This is a shortlist for setup, not a provider capability table. Settings retains the full catalog.
-const translationLanguages = [
-  "bg", "bn", "ca", "cs", "da", "el", "et", "fi", "he", "hi", "hu", "id", "ja", "ko",
-  "lt", "lv", "ms", "nb", "ro", "sk", "sl", "sr", "sv", "th", "ur", "vi", "zh",
-];
 const normalize = (value: string) =>
   value.trim().normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -19,7 +14,7 @@ export function WelcomeLanguagePicker({learningCodes, savedCode, ...props}: Lang
   const { language, selectedCode, purpose } = props;
   const items = useMemo(() => {
     const codes = new Set(purpose === "learning" ? learningCodes :
-      [...interfaceLanguages.map(item => item.code), ...translationLanguages]);
+      translationCodes());
     // Replaying setup must not discard an existing choice outside the shortlist.
     for (const code of [savedCode, selectedCode]) {
       if (code && code !== "off") codes.add(code);
