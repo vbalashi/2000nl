@@ -20,7 +20,6 @@ const nativeAliases: Record<string, string> = {
 };
 export const normalizeLanguageSearch = (text: string) =>
   text.normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase();
-const localized = interfaceLanguages.map(({code}) => code);
 function nativeName(code: string) {
   try {
     return (
@@ -32,29 +31,35 @@ function nativeName(code: string) {
     return "";
   }
 }
-export const catalogLanguages: CatalogLanguage[] = catalog.map((item) => {
-  const native = nativeName(item.code);
+// The learning-language picker is loaded separately. Its first render only
+// needs native labels for the visible rows. Index one locale on demand.
+export const catalogLanguages: CatalogLanguage[] = catalog.map(item => {
+  let native: string | undefined;
   return {
     ...item,
-    native,
+    get native() { return native ??= nativeName(item.code); },
     search: normalizeLanguageSearch(
-      `${item.name} ${item.codes.join(" ")} ${localized.map((locale) => languageDisplayName(locale, item.code, "")).join(" ")} ${native} ${nativeAliases[item.code] ?? ""}`,
+      [item.name, ...item.codes, nativeAliases[item.code] ?? ""].join(" "),
     ),
   };
 });
 const runtimeNames = new Map<string, string[]>();
+function localizedNames(locale: string) {
+  let names = runtimeNames.get(locale);
+  if (!names) {
+    names = catalogLanguages.map(item => normalizeLanguageSearch(languageDisplayName(locale, item.code, "")));
+    runtimeNames.set(locale, names);
+  }
+  return names;
+}
 export function searchCatalogLanguages(query: string, locale?: OnboardingLanguage) {
   const term = normalizeLanguageSearch(query.trim());
-  let translated:string[]|undefined;
-  if(locale&&!localized.includes(locale)) {
-    translated=runtimeNames.get(locale);
-    if(!translated){translated=catalogLanguages.map(item=>normalizeLanguageSearch(languageDisplayName(locale,item.code,"")));runtimeNames.set(locale,translated);}
-  }
+  if (!term) return catalogLanguages;
+  const labels = (locale ? [locale] : interfaceLanguages.map(item => item.code)).map(localizedNames);
   return catalogLanguages
-    .filter((item,index) => item.search.includes(term)||translated?.[index].includes(term))
-    .sort(
-      (a, b) => Number(b.codes.includes(term)) - Number(a.codes.includes(term)),
-    );
+    .filter((item, index) => item.search.includes(term) || labels.some(names => names[index].includes(term)) ||
+      normalizeLanguageSearch(item.native).includes(term))
+    .sort((a, b) => Number(b.codes.includes(term)) - Number(a.codes.includes(term)));
 }
 export function catalogLanguageLabel(
   locale: OnboardingLanguage,

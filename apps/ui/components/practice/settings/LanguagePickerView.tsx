@@ -61,7 +61,7 @@ export function LanguagePickerView({
         }}
       /></SearchField>
       <p>
-        {formatUiCount(language, results.length, copy, "language")}{!onboarding && <span> · ISO 639-3</span>}
+        {formatUiCount(language, results.length, copy, "language")}{!onboarding && purpose === "learning" && <span> · ISO 639-3</span>}
       </p>
       <div className={s.results}>
         {results.slice(0, limit).map((item) => (

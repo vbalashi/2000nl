@@ -33,8 +33,8 @@ import { RemoveDeviceData } from "@/components/practice/settings/RemoveDeviceDat
 import { SupportFeedback } from "@/components/feedback/SupportFeedback";
 import { SandboxBillingSection } from "./SandboxBillingSection";
 const TranslationLanguagePicker = React.lazy(() =>
-  import("@/components/practice/settings/LanguagePicker").then((module) => ({
-    default: module.LanguagePicker,
+  import("@/components/practice/settings/TranslationLanguagePicker").then((module) => ({
+    default: module.TranslationLanguagePicker,
   })),
 );
 /** Account preference callbacks remain owned by the production controller. */

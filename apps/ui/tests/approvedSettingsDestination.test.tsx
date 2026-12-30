@@ -181,15 +181,15 @@ afterAll(() => {
   else Reflect.deleteProperty(dialogPrototype, "close");
 });
 test("searching another translation language emits its canonical code and restores picker focus", async () => {
-  // This interaction contract uses the real lazy picker. Finish its cold
-  // catalog module initialization before the role query's 1s polling window.
-  await import("@/components/practice/settings/LanguagePicker");
   const p = props();
   render(<SettingsDestination {...p} />);
   const opener = screen.getByRole("button",{name:"Translation language"});
   opener.focus();
   fireEvent.click(opener);
   const search = await screen.findByRole("textbox");
+  expect(screen.queryByText("ISO 639-3")).toBeNull();
+  fireEvent.change(search, { target: { value: "Ghotuo" } });
+  expect(screen.queryByText("Ghotuo")).toBeNull();
   fireEvent.change(search, { target: { value: "pol" } });
   const dialog = screen.getByRole("dialog");
   fireEvent.click(
