@@ -43,9 +43,10 @@ test("the next reveal rechecks admission and drops the cached card on closure", 
 });
 
 test("stale answers reload the current step without replaying the rating", async () => {
+  const conflict = Response.json({ error: "stale" }, { status: 409 });
   const fetcher = vi.fn().mockImplementation(async () => preview(4));
   fetcher.mockResolvedValueOnce(preview(4)).mockResolvedValueOnce(preview(4)).mockResolvedValueOnce(preview(4))
-    .mockResolvedValueOnce(new Response(null, { status: 409 })).mockResolvedValueOnce(preview(5));
+    .mockResolvedValueOnce(conflict).mockResolvedValueOnce(preview(5));
   stubCollectionFetch(fetcher);
   render(<CollectionEntry slug="market" />);
   fireEvent.click(await screen.findByText("Continue training"));
@@ -55,6 +56,7 @@ test("stale answers reload the current step without replaying the rating", async
   const writes = fetcher.mock.calls.filter(([, init]) => init.method === "POST");
   expect(writes).toHaveLength(1);
   expect(JSON.parse(writes[0][1].body)).toEqual({ step: 5, cardId: "item-4", rating: 0 });
+  expect(conflict.bodyUsed).toBe(true);
 });
 
 function Training() {
@@ -286,7 +288,9 @@ test("restoring a daily budget while viewing results returns to the overview wit
 });
 
 test.each([401, 403, 404, 503])("home keeps ordinary login when the starter is unavailable (%i)", async status => {
-  stubCollectionFetch(async () => new Response(null, {status}));
+  const denied = Response.json({ error: "login_required" }, {status});
+  stubCollectionFetch(async () => denied);
   render(<CollectionEntry slug="dilum-nl-starter" homeFallback={<div>Ordinary login</div>} />);
   expect(await screen.findByText("Ordinary login")).toBeVisible();
+  expect(denied.bodyUsed).toBe(true);
 });
