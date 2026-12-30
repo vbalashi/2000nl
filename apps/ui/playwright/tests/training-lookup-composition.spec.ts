@@ -47,6 +47,9 @@ test("@latency models serialized versus overlapped exact lookup composition with
         .click();
       const card = page.getByTestId("training-sense-card-v2");
       await expect(card).toBeVisible();
+      const action = page.getByTestId("training-sense-card-dock").getByRole("button", {
+        name: /^(?:Begin met leren|Учить|Start learning|Learn|Goed|Хорошо|Good)$/i,
+      });
       fixture.beginMeasuredTransitions();
       const durationsMs: number[] = [];
       const actionEntryIds: string[] = [];
@@ -63,9 +66,6 @@ test("@latency models serialized versus overlapped exact lookup composition with
         const before = await headword.getAttribute("aria-label");
         expect(before).toBeTruthy();
         displayedHeadwords.add(before!);
-        const action = page.getByRole("button", {
-          name: /Begin met leren|Учить|Start learning|Learn|Goed|Хорошо|Good/i,
-        });
         const startedAt = performance.now();
         await action.click();
         await page.waitForTimeout(100);

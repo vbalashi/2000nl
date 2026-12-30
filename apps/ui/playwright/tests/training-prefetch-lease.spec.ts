@@ -41,21 +41,6 @@ async function waitForPreparedCount(page: Page, count: number) {
   );
 }
 
-async function acceptCurrentCard(page: Page) {
-  const reveal = page.getByRole("button", {
-    name: /Antwoord Tonen|Показать ответ|Show answer/i,
-  });
-  await reveal.click();
-  const learn = page.getByRole("button", {
-    name: /Begin met leren|Учить|Start learning|Learn/i,
-  });
-  if (await learn.isVisible().catch(() => false)) {
-    await learn.click();
-  } else {
-    await page.getByRole("button", { name: /Goed|Хорошо|Good/i }).click();
-  }
-}
-
 async function readEventsAfter(
   page: Page,
   eventCount: number,
@@ -108,12 +93,20 @@ test("@latency prepared card lease survives immediate and delayed answers", asyn
       })
       .click();
     await expect(page.getByTestId("training-sense-card-v2")).toBeVisible();
+    const dock = page.getByTestId("training-sense-card-dock");
+    const reveal = dock.getByRole("button", {
+      name: /^(?:Antwoord Tonen|Показать ответ|Show answer)$/i,
+    });
+    const action = dock.getByRole("button", {
+      name: /^(?:Begin met leren|Учить|Start learning|Learn|Goed|Хорошо|Good)$/i,
+    });
     await waitForPreparedCount(page, 1);
     await page.waitForTimeout(350);
 
     let capture = await readTrainingAttributionCapture(page);
     const immediateStart = capture.timings.length;
-    await acceptCurrentCard(page);
+    await reveal.click();
+    await action.click();
     await page.waitForFunction(
       (start) => {
         const timings = (
@@ -150,9 +143,7 @@ test("@latency prepared card lease survives immediate and delayed answers", asyn
 
     await waitForPreparedCount(page, 2);
     await page.waitForTimeout(350);
-    await page.getByRole("button", {
-      name: /Antwoord Tonen|Показать ответ|Show answer/i,
-    }).click();
+    await reveal.click();
     await page.evaluate(() => {
       const clock = window as typeof window & {
         __trainingLeaseClockOffsetMs?: number;
@@ -182,14 +173,7 @@ test("@latency prepared card lease survives immediate and delayed answers", asyn
     });
     capture = await readTrainingAttributionCapture(page);
     const delayedStart = capture.timings.length;
-    const learn = page.getByRole("button", {
-      name: /Begin met leren|Учить|Start learning|Learn/i,
-    });
-    if (await learn.isVisible().catch(() => false)) {
-      await learn.click();
-    } else {
-      await page.getByRole("button", { name: /Goed|Хорошо|Good/i }).click();
-    }
+    await action.click();
     await page.waitForFunction(
       (start) => {
         const timings = (
