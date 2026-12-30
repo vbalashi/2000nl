@@ -122,3 +122,33 @@ test("caps a burst per ticket and leaves card access independent", () => {
   expect(pending).toHaveLength(120);
   expect(send).not.toHaveBeenCalled();
 });
+
+test("entry vitals only forward bounded numbers and fixed dimensions for the document", async () => {
+  for (const raw of ["CLS:narrow:0", "LCP:wide:1234", "INP:narrow:48", "CLS:wide:27", "FCP:wide:107", "TTFB:wide:90"]) {
+    report(request("app_web_vital:" + raw, { cookie: "" }));
+  }
+  const events = await flush();
+  expect(events).toHaveLength(6);
+  expect(events.map(e => e.properties.value)).toEqual([0, 1234, 48, 0.027, 107, 90]);
+  expect(events[1].properties).toEqual({ entry: "collection", metric: "LCP", viewport: "wide",
+    environment: "production", value: 1234, app_version: expect.any(String), $geoip_disable: true });
+  expect(new Set(events.map(e => e.distinct_id)).size).toBe(1);
+  expect(events.every(e => e.event === "app_web_vital" && !e.options.process_person_profile)).toBe(true);
+  for (const value of [ticket, "private", secret, "https://"]) expect(JSON.stringify(events)).not.toContain(value);
+});
+
+test("rejects malformed, arbitrary, disabled and cross-site vital reports", () => {
+  for (const value of ["LCP:wide:001", "CLS:wide:-1", "INP:narrow:1.5", "LCP:wide:Infinity",
+    "CLS:narrow:10001", "LCP:wide:300001", "FCP:wide:1:extra", "text:wide:2", "INP:private:18", "LCP:wide:"]) {
+    report(request("app_web_vital:" + value));
+  }
+  const signal = "app_web_vital:INP:wide:32";
+  const rejected: Record<string, string>[] = [{ "x-journey-ticket": "fake" }, { "sec-fetch-site": "cross-site" },
+    { "sec-gpc": "1" }, { dnt: "1" }, { "content-length": "1" }];
+  for (const extra of rejected) {
+    report(request(signal, extra));
+  }
+  vi.stubEnv("APP_JOURNEY_ANALYTICS_ENABLED", "false");
+  report(request(signal));
+  expect(pending).toHaveLength(0);
+});
