@@ -87,6 +87,7 @@ import {
   type TrainingScenarioCatalog,
   type TrainingSession,
   type TrainingSessionSnapshot,
+  saveLearningLanguagePreference,
 } from "@/lib/trainingService";
 import type {
   ActiveTrainingScope,
@@ -172,7 +173,6 @@ import { AppFrame } from "@/components/navigation/AppFrame";
 import { DevDatabaseWarning } from "@/components/DevDatabaseWarning";
 import { hasEditorialCollections } from "@/components/library/catalog/model";
 import { materialLearningLanguages } from "@/lib/training/material/selection";
-import { updateUserPreferences } from "@/lib/trainingService";
 import { LearningLanguageSwitcher } from "@/components/navigation/LearningLanguageSwitcher";
 import { LibraryDestination, type LibraryTab } from "@/components/navigation/LibraryDestination";
 import { AppReleaseContext } from "@/components/releases/AppReleaseContext";
@@ -2833,8 +2833,7 @@ function TrainingScreenContent({
         save={async code => {
           setLanguageSwitchPending(true);
           try {
-            const result = await updateUserPreferences({userId:user.id, languageCode:code});
-            if (result?.error) throw result.error;
+            await saveLearningLanguagePreference(user.id, code);
           } finally {
             setLanguageSwitchPending(false);
           }

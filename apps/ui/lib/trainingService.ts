@@ -1,5 +1,6 @@
 export {
   fetchUserPreferences,
+  saveLearningLanguagePreference,
   updateUserPreferences,
   type UserPreferences,
 } from "./training/preferencesService";

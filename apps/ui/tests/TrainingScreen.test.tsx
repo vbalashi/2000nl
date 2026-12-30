@@ -588,6 +588,7 @@ const fetchUserPreferences = vi.fn().mockResolvedValue({
   translationLang: null,
 });
 const updateUserPreferences = vi.fn().mockResolvedValue(undefined);
+const saveLearningLanguagePreference = vi.fn().mockResolvedValue(undefined);
 const createTrainingSessionPlanKey = vi.fn(
   (userId: string, modes: string[], scope: unknown) =>
     JSON.stringify({ userId, modes, scope }),
@@ -651,6 +652,7 @@ vi.mock("@/lib/trainingService", () => ({
   fetchTrainingWordByLookup,
   fetchUserPreferences,
   updateUserPreferences,
+  saveLearningLanguagePreference,
 }));
 
 vi.mock("@/lib/training/trainingHistoryService", () => ({
@@ -3325,7 +3327,7 @@ test("the header changes the dictionary and training language together", async (
   fireEvent.click(within(dialog).getByRole("button", { name: getUiMessages("en").builder.cancel }));
   const header = within(screen.getByTestId("app-header"));
   let finishLanguageSave!: () => void;
-  updateUserPreferences.mockImplementationOnce(() => new Promise<void>(resolve => { finishLanguageSave = resolve; }));
+  saveLearningLanguagePreference.mockImplementationOnce(() => new Promise<void>(resolve => { finishLanguageSave = resolve; }));
   startTrainingSession.mockClear();
   fireEvent.click(header.getByRole("button", {name:/Learning language.*Dutch/}));
   fireEvent.click(await screen.findByRole("menuitemradio", {name:"English"}));
