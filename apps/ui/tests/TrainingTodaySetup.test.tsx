@@ -1343,7 +1343,9 @@ test.each([
       ownedSession: {id: "run", languageCode: "nl", trainingId: old.id, completed: 3, total: 10, draft: old.draft},
       onTrainingLanguageChange: vi.fn(), onStart: vi.fn()};
     const view = render(<TrainingTodaySetup {...props}/>);
-    fireEvent.click(await screen.findByRole("button", {name: next.name}));
+    await screen.findByRole("button", {name: "Continue training"});
+    view.rerender(<TrainingTodaySetup {...props} savedPickIntent={{userId,trainingId:next.id}}/>);
+    await screen.findByRole("heading", {name:next.name, level:2});
     expect(props.onTrainingLanguageChange).not.toHaveBeenCalled();
     const preview = availabilityRequests.mock.lastCall?.[0];
     expect(preview.recipe.languageCode).toBe("en");
