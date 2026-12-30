@@ -170,3 +170,36 @@ test("AudioFilms reads only prepared headwords, with authorization checked again
     expect(resolve).not.toHaveBeenCalled();
   } finally { await rm(root,{recursive:true,force:true}); }
 });
+
+test("the authorized entry selects its catalog pack and a changed package cannot trigger paid speech", async () => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { createHash } = await import("node:crypto");
+  const sha = (v: string | Buffer) => createHash("sha256").update(v).digest("hex");
+  const root = await mkdtemp(tmpdir() + "/entry-audio-catalog-");
+  const item = { ...entry, language_code: "fr", dictionary_slug: "fixture", headword: "chat",
+    raw: { _source: { source_entry_key: "native" } } };
+  serviceRpc.mockResolvedValue({ data: { items: [item] }, error: null });
+  try {
+    vi.stubEnv("PREPARED_DICTIONARY_AUDIO_ROOT", root);
+    await mkdir(root + "/release");
+    const manifest = JSON.stringify({ schema: "prepared-dictionary-audio-v1", dictionarySlug: "fixture",
+      bindings: { native: { assetPath: "test.mp3", sha256: sha(bytes), textSha256: sha("chat") } } });
+    await writeFile(root + "/release/manifest.json", manifest);
+    await writeFile(root + "/release/test.mp3", bytes);
+    await writeFile(root + "/manifest.json", JSON.stringify({
+      schema: "prepared-dictionary-audio-catalog-v1",
+      dictionaries: [{ dictionarySlug: "fixture", language: "fr", defaultLocale: "fr-CA",
+        variants: [{ locale: "fr-CA", directory: "release", manifestSha256: sha(manifest) }] }],
+    }));
+    const response = await POST(request());
+    expect(response.status).toBe(200);
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes);
+    expect(serviceRpc).toHaveBeenCalledTimes(2);
+    await writeFile(root + "/release/manifest.json", manifest + " ");
+    expect((await POST(request())).status).toBe(502);
+    expect(resolve).not.toHaveBeenCalled();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

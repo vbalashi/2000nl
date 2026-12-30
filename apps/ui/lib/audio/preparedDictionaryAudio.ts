@@ -1,22 +1,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import crypto from "node:crypto";
+import {checkLanguage, dictionarySlug, hash, openAudioCatalog, type AudioBundle} from "./preparedAudioCatalog";
 import type {DictionaryLookupPayload} from "../platform/lookupService";
-const hash=(value:string|Buffer)=>crypto.createHash("sha256").update(value).digest("hex");
-async function loadBundle() {
-  const root=process.env.PREPARED_DICTIONARY_AUDIO_ROOT;
-  if(!root)return null;
-  const realRoot=await fs.realpath(root);
-  const manifest=JSON.parse(await fs.readFile(path.join(realRoot,"manifest.json"),"utf8"));
-  if(manifest.schema!=="prepared-dictionary-audio-v1"||typeof manifest.dictionarySlug!=="string")throw new Error("invalid_audio_manifest");
-  return {realRoot,manifest};
-}
-
-function bindingFor(bundle:NonNullable<Awaited<ReturnType<typeof loadBundle>>>,entry:DictionaryLookupPayload,text:string) {
+function bindingFor(bundle: AudioBundle,entry:DictionaryLookupPayload,text:string) {
   const {manifest}=bundle;
-  if(entry.dictionary&&entry.dictionary.id!==entry.dictionary_id)throw new Error("invalid_audio_dictionary_identity");
-  const dictionarySlug=entry.dictionary?.slug??entry.dictionary_slug;
-  if(dictionarySlug!==manifest.dictionarySlug)return null;
+  if(dictionarySlug(entry)!==manifest.dictionarySlug)return null;
+  checkLanguage(bundle, entry);
   const raw=entry.raw as Record<string,unknown>;
   const source=raw?._source as Record<string,unknown>|undefined;
   const key=source?.source_entry_key;
@@ -28,18 +17,31 @@ function bindingFor(bundle:NonNullable<Awaited<ReturnType<typeof loadBundle>>>,e
   return binding as {assetPath:string;sha256:string};
 }
 
-// Read the index once per lookup. Only an availability bit leaves the server.
-export async function preparedAudioAvailability() {
-  const bundle=await loadBundle().catch(()=>null);
-  return (entry:DictionaryLookupPayload)=>{
-    try { return Boolean(bundle && bindingFor(bundle,entry,entry.headword)); }
-    catch { return false; }
+// Load at most one default bundle per dictionary in this lookup.
+export async function preparedAudioAvailability(entries?: readonly DictionaryLookupPayload[]) {
+  const catalog = await openAudioCatalog().catch(() => null);
+  const bundles = new Map<string, AudioBundle>();
+  if (catalog) {
+    const wanted = new Set(entries?.map(e => e.dictionary?.slug ?? e.dictionary_slug) ?? catalog.slugs);
+    await Promise.all(catalog.slugs.filter(slug => wanted.has(slug)).map(async slug => {
+      const selected = await catalog.get(slug).catch(() => null);
+      if (selected) bundles.set(slug, selected);
+    }));
+  }
+  return (entry: DictionaryLookupPayload) => {
+    try {
+      const selected = bundles.get(dictionarySlug(entry) ?? "");
+      return Boolean(selected && bindingFor(selected, entry, entry.headword));
+    } catch { return false; }
   };
 }
 
 /** Caller must authorize the source before resolution and reauthorize before delivery. */
-export async function resolvePreparedDictionaryAudio(entry:DictionaryLookupPayload,text:string):Promise<{audio:Buffer;cached:true}|null>{
-  const bundle=await loadBundle();
+export async function resolvePreparedDictionaryAudio(entry:DictionaryLookupPayload,text:string,locale?:string):Promise<{audio:Buffer;cached:true}|null>{
+  const catalog = await openAudioCatalog();
+  if (!catalog) return null;
+  const slug = dictionarySlug(entry);
+  const bundle = slug ? await catalog.get(slug, locale) : null;
   if(!bundle)return null;
   const {realRoot}=bundle;
   const binding=bindingFor(bundle,entry,text);

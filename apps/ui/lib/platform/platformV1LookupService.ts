@@ -184,7 +184,7 @@ export async function performPlatformLookup(
 
   const hasRecording = auth.principal?.authKind === "connected_client" &&
     isAudioFilmsWebClient(auth.principal.connectedClientId)
-    ? await preparedAudioAvailability() : null;
+    ? await preparedAudioAvailability(entries) : null;
   const items = await measurePlatformTiming(timings, "lookup.projection", async () => Promise.all(entries.map(async (entry) => {
     const referenceOnly = isReferenceOnlyLexicalEntry(entry);
     const availableActions: PlatformAction[] = referenceOnly ? [

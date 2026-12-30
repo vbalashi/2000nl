@@ -27,6 +27,49 @@ Native source metadata must survive import; otherwise add a trusted server
 projection before enabling this feature. Client audioId is a presentation/cache
 identity; it is not a file path and is not accepted as arbitrary server input.
 
+## Multiple dictionaries and regional voices
+
+The same root can contain a catalog instead of a single bundle. Place each
+immutable v1 bundle in its own direct child directory. For example, the
+following synthetic catalog selects the French Canadian recording for one
+dictionary. Replace each placeholder digest with the lowercase SHA-256 of
+that child's exact manifest bytes before publishing.
+
+```json
+{
+  "schema": "prepared-dictionary-audio-catalog-v1",
+  "dictionaries": [{
+    "dictionarySlug": "sample-dictionary",
+    "language": "fr",
+    "defaultLocale": "fr-CA",
+    "variants": [
+      {"locale":"fr-CA","directory":"sample-ca-r1","manifestSha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+      {"locale":"fr-FR","directory":"sample-fr-r1","manifestSha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+    ]
+  }]
+}
+```
+
+Add an entry per dictionary. The language tag matches the authorized entry's
+language code. Variant locales must be the same tag or a more specific tag.
+The loader normalizes tags with Intl and has no list of supported languages.
+A single variant is sufficient. Existing clients use the declared default.
+An internal request for an unavailable locale returns no prepared recording.
+No client can provide a filename. The single-manifest format still works.
+
+Selection uses the authorized dictionary slug, native entry key and text hash.
+Keep slugs unique, give each variant its own directory, and use directory
+names starting with an ASCII letter or digit followed by letters, digits,
+dots, underscores or hyphens. No symlinked child directories or manifests.
+A malformed root catalog fails closed. A damaged child affects only that
+bundle. Partial bundles without a binding preserve the caller's existing
+missing-recording behavior. Each lookup loads only the default manifests of
+the dictionaries it actually returns.
+
+This format covers prepared headwords. It does not configure on-demand
+speech providers, add languages to other application features or deliver
+exercise recordings.
+
 ## AudioFilms Connect
 
 Only authenticated AudioFilms web clients with platform read access can request
