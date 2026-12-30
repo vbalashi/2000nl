@@ -2564,7 +2564,18 @@
       "practiceNamed": "تمرین · {title}",
       "allTopics": "همهٔ موضوع‌ها",
       "allLevels": "همهٔ سطح‌ها",
-      "saveTraining": "ذخیره در تمرین"
+      "saveTraining": "ذخیره در تمرین",
+      "goals": "هدف‌ها",
+      "allGoals": "همهٔ هدف‌ها",
+      "skills": "مهارت‌ها",
+      "allSkills": "همهٔ مهارت‌ها",
+      "writing": "نوشتن",
+      "reading": "خواندن",
+      "speaking": "گفتار",
+      "listening": "شنیدن",
+      "task": "تمرین",
+      "selfCheck": "خودارزیابی",
+      "searchGoals": "جست‌وجو در هدف‌ها و مجموعه‌ها"
     },
     "dictionaryMorphology": {
       "shortSlots": {

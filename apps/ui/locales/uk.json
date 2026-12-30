@@ -2564,7 +2564,18 @@
       "practiceNamed": "Тренувати · {title}",
       "allTopics": "Усі теми",
       "allLevels": "Усі рівні",
-      "saveTraining": "Додати до тренувань"
+      "saveTraining": "Додати до тренувань",
+      "goals": "За цілями",
+      "allGoals": "Усі цілі",
+      "skills": "Навички",
+      "allSkills": "Усі навички",
+      "writing": "Письмо",
+      "reading": "Читання",
+      "speaking": "Говоріння",
+      "listening": "Аудіювання",
+      "task": "Завдання",
+      "selfCheck": "Самоперевірка",
+      "searchGoals": "Пошук за цілями й добірками"
     },
     "dictionaryMorphology": {
       "shortSlots": {

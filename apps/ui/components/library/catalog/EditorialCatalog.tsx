@@ -2,7 +2,8 @@
 
 import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, Play, BookOpen, ShoppingBasket, HeartPulse, BriefcaseBusiness, House, Landmark, TrainFront, CookingPot, Users, Wallet, GraduationCap, MessagesSquare, Trees, Layers, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, Play, BookOpen, ShoppingBasket, HeartPulse, BriefcaseBusiness, House, Landmark, TrainFront, CookingPot, Users, Wallet, GraduationCap, MessagesSquare, Trees, Layers, Target, type LucideIcon } from "lucide-react";
+import { skillIcon } from "./EditorialExercise";
 import { CollectionOutline } from "./CollectionOutline";
 import { CollectionPane, type CollectionArticleOptions } from "./CollectionPane";
 import { IconAction } from "@/components/practice/ui/IconAction";
@@ -31,7 +32,7 @@ type Props = CollectionArticleOptions & {
   onOpen: (collection: WordListSummary, opener: HTMLButtonElement) => void;
 };
 
-type GroupMode = Exclude<CatalogMode, "knm">;
+const noFilters = { topics: "", levels: "", skills: "" };
 
 const topicIcons = new Map<string, LucideIcon>([
   ["Winkelen", ShoppingBasket],
@@ -72,11 +73,12 @@ function Disclosure({ label, count, expanded, onToggle, children, icon: Icon }: 
   );
 }
 
-function CollectionRow({ collection, language, locale, meta, openLabel, featured, selected, opener, onOpen, onPractice }: {
+function CollectionRow({ collection, language, locale, meta, skill, openLabel, featured, selected, opener, onOpen, onPractice }: {
   collection: WordListSummary;
   language: string;
   locale: InterfaceLanguage;
   meta: string;
+  skill?: string;
   openLabel?: string;
   featured?: CollectionPreview;
   selected?: boolean;
@@ -86,6 +88,7 @@ function CollectionRow({ collection, language, locale, meta, openLabel, featured
 }) {
   const id = useId();
   const copy = catalogCopy(locale);
+  const SkillIcon = skill && !featured ? skillIcon(skill) : null;
   const practiceLabel = featured && formatMessage(copy.practiceNamed, { title: featured.title });
   return (
     <li className={s.item}>
@@ -96,7 +99,7 @@ function CollectionRow({ collection, language, locale, meta, openLabel, featured
         onClick={event => onOpen(collection, event.currentTarget)}>
         {!featured && selected === undefined && openLabel && <span className="sr-only">{openLabel}</span>}
         <span className={s.thumbnailSlot}>
-          <CollectionOutline slug={featured?.slug} />
+          {SkillIcon ? <SkillIcon size={22} strokeWidth={1.6} aria-hidden /> : <CollectionOutline slug={featured?.slug} />}
         </span>
         <span className={s.caption}>
           <bdi lang={language}>{collection.name}</bdi>
@@ -124,13 +127,14 @@ function CatalogBrowser({ previewUserId, pickRequest, articleActions, translatio
   // Only the catalog subtitles are Russian. Artwork and practice are language-neutral.
   const subtitles = locale === "ru" ? artwork : undefined;
   const entries = useMemo(() => catalogEntries(lists, language), [lists, language]);
+  const hasExercises = entries.some(entry => entry.exercise);
   const [selected, setSelected] = useState<CatalogMode>("topics");
   const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState<Record<GroupMode, string>>({ topics: "", levels: "" });
+  const [filters, setFilters] = useState(noFilters);
   const [disclosures, setDisclosures] = useState<Record<string, boolean>>({});
   const [matchingDisclosures, setMatchingDisclosures] = useState<Record<string, boolean>>({});
   const search = useListSearch({
-    label:copy.search, clear:copy.clear, value:query, onChange:updateQuery,
+    label:hasExercises ? copy.searchGoals : copy.search, clear:copy.clear, value:query, onChange:updateQuery,
     enabled:entries.length>1, collapsible:Boolean(subtitles?.size),
   });
   const opener = useRef<HTMLButtonElement>(null);
@@ -158,16 +162,27 @@ function CatalogBrowser({ previewUserId, pickRequest, articleActions, translatio
   if (entries.some(entry => entry.topic === null)) modes.push("knm");
   const mode = modes.includes(selected) ? selected : modes[0];
   const compact = entries.length === 1;
-  const filterMode = mode === "topics" ? "levels" : "topics";
-  const filterOptions = mode === "knm" ? [] : catalogGroups(entries.filter(entry => entry.topic !== null), filterMode, formatLocale, copy.topicLabel);
-  const filter = !compact && mode !== "knm" && filterOptions.some(option => option.key === filters[mode]) ? filters[mode] : "";
-  const visible = filterCatalog(entries, mode, compact ? "" : query, copy.topicLabel, subtitles)
-    .filter(entry => !filter || (mode === "topics" ? entry.badge : entry.topic) === filter);
+  const exercises = hasExercises && mode !== "knm";
+  const regular = compact || mode === "knm" ? [] : entries.filter(entry => entry.topic !== null);
+  // Goals can offer different levels and exam sections. Only present
+  // skills that the learner can actually open for the current selection.
+  const topicOptions = exercises || mode === "levels" ? catalogGroups(regular, "topics", formatLocale, copy.topicLabel) : [];
+  const topic = topicOptions.some(option => option.key === filters.topics) ? filters.topics : "";
+  const byGoal = topic ? regular.filter(entry => entry.topic === topic) : regular;
+  const levelOptions = exercises || mode === "topics" ? catalogGroups(byGoal, "levels", formatLocale, copy.topicLabel) : [];
+  const level = levelOptions.length > 1 && levelOptions.some(option => option.key === filters.levels) ? filters.levels : "";
+  const byLevel = level ? byGoal.filter(entry => entry.badge === level) : byGoal;
+  const skillOptions = Array.from(new Set(byLevel.flatMap(entry => entry.exercise ? [entry.exercise.skill] : [])),
+    key => ({ key, label: copy.skillLabel(key) })).sort((a, b) => a.label.localeCompare(b.label, formatLocale));
+  const skill = skillOptions.some(option => option.key === filters.skills) ? filters.skills : "";
+  const rows = compact || mode === "knm" ? entries : byLevel;
+  const visible = filterCatalog(rows, mode, compact ? "" : query, copy.topicLabel, subtitles, copy.skillLabel)
+    .filter(entry => !skill || entry.exercise?.skill === skill);
   const groups = mode === "knm" || compact ? [] : catalogGroups(visible, mode, formatLocale, copy.topicLabel);
   const numbers = new Intl.NumberFormat(formatLocale);
   const count = (value: number) => `${copy.collections} ${numbers.format(value)}`;
   const searchCopy = getInterfaceCatalog(locale).ui.librarySearch;
-  const narrowed = Boolean(query.trim() || filter);
+  const narrowed = Boolean(query.trim() || level || topic || skill);
 
   const expandedGroups = groups.filter((group, index) => {
     const key = mode + ":" + group.key;
@@ -197,7 +212,7 @@ function CatalogBrowser({ previewUserId, pickRequest, articleActions, translatio
     setQuery("");
     setMatchingDisclosures({});
     if (target.topic !== null) {
-      setFilters(current => ({ ...current, topics: "" }));
+      setFilters(noFilters);
       setDisclosures(current => ({ ...current, ["topics:" + target.topic]: true }));
     }
   }, [pickRequest, entries, selectedId, current]);
@@ -216,6 +231,15 @@ function CatalogBrowser({ previewUserId, pickRequest, articleActions, translatio
     setMatchingDisclosures({});
   }
 
+  function changeFilter(dimension: keyof typeof noFilters, value: string) {
+    setFilters(current => {
+      if (!exercises) return { ...current, [dimension]: value };
+      if (dimension === "topics") return { ...noFilters, topics: value };
+      return { ...current, skills: "", [dimension]: value };
+    });
+    setMatchingDisclosures({});
+  }
+
   function renderRow(entry: CatalogEntry) {
     const { collection, badge, topic } = entry;
     const available = collection.available_item_count;
@@ -228,11 +252,16 @@ function CatalogBrowser({ previewUserId, pickRequest, articleActions, translatio
         many: searchCopy.meaningCountMany, other: searchCopy.meaningCountOther,
       })
       : quantity == null ? "" : `${available != null ? copy.available : copy.meanings} ${numbers.format(quantity)}`;
-    const detail = mode === "levels" && topic ? copy.topicLabel(topic) : badge;
+    const detail = [
+      !compact && mode === "levels" && topic ? copy.topicLabel(topic) : badge,
+      compact && entry.exercise?.goal,
+      entry.exercise && copy.skillLabel(entry.exercise.skill),
+      meaningCount,
+    ].filter(Boolean).join(" · ");
     const canPractice = featured && onPracticeFeatured && canPracticeFeatured?.(featured) !== false;
     return (
       <CollectionRow key={collection.id} collection={collection} language={language} locale={locale} featured={featured}
-        openLabel={previewUserId ? undefined : copy.open} onOpen={previewUserId ? () => setSelectedId(collection.id) : onOpen} meta={meaningCount ? `${detail} · ${meaningCount}` : detail}
+        openLabel={previewUserId ? undefined : copy.open} onOpen={previewUserId ? () => setSelectedId(collection.id) : onOpen} meta={detail} skill={entry.exercise?.skill}
         selected={split ? current === entry : undefined} opener={current === entry ? opener : undefined}
         onPractice={canPractice ? () => onPracticeFeatured(featured) : undefined} />
     );
@@ -251,22 +280,27 @@ function CatalogBrowser({ previewUserId, pickRequest, articleActions, translatio
                   if ((option === "knm") !== (mode === "knm")) updateQuery("");
                   setSelected(option);
                 }}>
-                {copy[option]}
+                {option === "topics" && hasExercises ? copy.goals : copy[option]}
               </button>
             ))}
           </SegmentedControl>
         )}
         <div className={s.toolbar}>
-          {mode !== "knm" && filterOptions.length > 1 && (
-            <CatalogFilter key={mode} locale={locale} dimension={filterMode} value={filter}
-              options={filterOptions} onChange={value => {
-                setFilters(current => ({ ...current, [mode]: value }));
-                setMatchingDisclosures({});
-              }} />
-          )}
+          {levelOptions.length > 1 && <CatalogFilter locale={locale} dimension="levels"
+            value={level} options={levelOptions} onChange={value => changeFilter("levels", value)} />}
+          {!exercises && topicOptions.length > 1 && <CatalogFilter locale={locale} dimension="topics"
+            value={topic} options={topicOptions} onChange={value => changeFilter("topics", value)} />}
           {search.toggle}
         </div>
       </header>}
+      {exercises && (topicOptions.length > 1 || skillOptions.length > 0) && (
+        <div className={s.facets}>
+          {topicOptions.length > 1 && <CatalogFilter locale={locale} dimension="goals"
+            value={topic} options={topicOptions} onChange={value => changeFilter("topics", value)} />}
+          {skillOptions.length > 0 && <CatalogFilter locale={locale} dimension="skills"
+            value={skill} options={skillOptions} onChange={value => changeFilter("skills", value)} />}
+        </div>
+      )}
       {search.field}
       {!compact && (
         <p className={visible.length ? "sr-only" : s.meta} role="status">
@@ -278,7 +312,7 @@ function CatalogBrowser({ previewUserId, pickRequest, articleActions, translatio
           const key = `${mode}:${group.key}`;
           const expanded = expandedGroups.includes(group);
           return (
-            <Disclosure key={key} icon={mode === "topics" ? topicIcons.get(group.key) ?? BookOpen : Layers} label={group.label} count={count(group.rows.length)} expanded={expanded}
+            <Disclosure key={key} icon={mode === "levels" ? Layers : exercises ? Target : topicIcons.get(group.key) ?? BookOpen} label={group.label} count={count(group.rows.length)} expanded={expanded}
               onToggle={() => {
                 const setExpanded = narrowed ? setMatchingDisclosures : setDisclosures;
                 setExpanded(current => ({ ...current, [key]: !expanded }));

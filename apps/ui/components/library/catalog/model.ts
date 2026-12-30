@@ -1,3 +1,4 @@
+import { parseEditorialExercise, type Exercise } from "@/lib/collections/editorialExercise";
 import type { WordListSummary } from "@/lib/types";
 
 export type CatalogMode = "topics" | "levels" | "knm";
@@ -7,6 +8,7 @@ export type CatalogEntry = {
   badge: string;
   // KNM sections are numbered, with no CEFR level or topic.
   topic: string | null;
+  exercise?: Exercise;
 };
 
 export function parseEntry(collection: WordListSummary, language: string): CatalogEntry | null {
@@ -19,7 +21,10 @@ export function parseEntry(collection: WordListSummary, language: string): Catal
   const section = /^KNM *· *([1-8])$/.exec(description);
   if (section) return { collection, badge: `KNM ${section[1]}`, topic: null };
 
-  const match = /^(A[12]|B[12]|C1) *· *([^·\r\n]+)$/.exec(description);
+  const exercise = parseEditorialExercise(collection.description);
+  if (exercise) return { collection, badge: exercise.level, topic: exercise.goal, exercise };
+
+  const match = /^([ABC][12]) *· *([^·\r\n]+)$/.exec(description);
   if (!match) return null;
   return { collection, badge: match[1], topic: match[2].trim() };
 }
@@ -51,13 +56,16 @@ export function filterCatalog(
   query: string,
   topicLabel: (topic: string) => string,
   featured?: ReadonlyMap<string, { subtitle?: string }>,
+  skillLabel: (skill: string) => string = skill => skill,
 ) {
   const terms = fold(query.trim()).split(/[\s·]+/).filter(Boolean);
-  return entries.filter(({ collection, topic, badge }) => {
+  return entries.filter(({ collection, topic, badge, exercise }) => {
     if ((topic === null) !== (mode === "knm")) return false;
+    if (!terms.length) return true;
     const topicText = topic ? `${topic} ${topicLabel(topic)}` : "";
     const subtitle = featured?.get(collection.id)?.subtitle ?? "";
-    const text = fold(`${collection.name} ${badge} ${topicText} ${subtitle}`);
+    const practice = exercise ? `${exercise.skill} ${skillLabel(exercise.skill)} ${exercise.task}` : "";
+    const text = fold(`${collection.name} ${badge} ${topicText} ${subtitle} ${practice}`);
     return terms.every(term => text.includes(term));
   });
 }

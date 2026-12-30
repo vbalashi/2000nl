@@ -17,6 +17,13 @@ const topicKeys = new Map<string, keyof ReturnType<typeof messages>>([
   ["Vrije tijd en natuur", "leisure"],
 ]);
 
+const skillKeys = new Map<string, keyof ReturnType<typeof messages>>([
+  ["Writing", "writing"],
+  ["Reading", "reading"],
+  ["Speaking", "speaking"],
+  ["Listening", "listening"],
+]);
+
 function messages(locale: InterfaceLanguage) {
   return getInterfaceCatalog(locale).features.editorialCatalog;
 }
@@ -25,6 +32,10 @@ export function catalogCopy(locale: InterfaceLanguage) {
   const local = messages(locale);
   return {
     ...local,
+    skillLabel(skill: string) {
+      const key = skillKeys.get(skill);
+      return key ? local[key] : skill;
+    },
     topicLabel(topic: string) {
       const key = topicKeys.get(topic);
       return key ? local[key] : topic;

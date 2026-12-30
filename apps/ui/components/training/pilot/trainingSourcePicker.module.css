@@ -47,3 +47,17 @@
 .empty{margin:0;padding:9px;color:var(--practice-text-muted);font:400 var(--practice-text-caption)/1.5 var(--practice-font-ui)}
 .loadingNotice{position:absolute;inset-block-start:0;inset-inline-end:0;z-index:2;margin:0;padding:4px 8px;border-radius:8px;background:var(--practice-surface);color:var(--practice-text-muted);font:400 var(--practice-text-caption)/1.5 var(--practice-font-ui);pointer-events:none}
 .collectionName { min-width:0; overflow-wrap:anywhere; }
+
+.exerciseFilters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  container-type: inline-size;
+}
+.exerciseMeta {
+  display: block;
+  color: var(--practice-text-muted);
+  font-size: var(--practice-text-label);
+  margin-block-start: 2px;
+}

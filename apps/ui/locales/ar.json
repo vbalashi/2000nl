@@ -2564,7 +2564,18 @@
       "practiceNamed": "تدرّب · {title}",
       "allTopics": "جميع المواضيع",
       "allLevels": "جميع المستويات",
-      "saveTraining": "حفظ في التدريب"
+      "saveTraining": "حفظ في التدريب",
+      "goals": "الأهداف",
+      "allGoals": "جميع الأهداف",
+      "skills": "المهارات",
+      "allSkills": "جميع المهارات",
+      "writing": "الكتابة",
+      "reading": "القراءة",
+      "speaking": "التحدث",
+      "listening": "الاستماع",
+      "task": "تمرين",
+      "selfCheck": "التقييم الذاتي",
+      "searchGoals": "البحث في الأهداف والمجموعات"
     },
     "dictionaryMorphology": {
       "shortSlots": {
