@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from "vitest";
 import {
   clearTrainingSessionResume,
+  parkTrainingSession,
+  canRestoreTraining,
   createTrainingSessionOwnerCoordinator,
   readTrainingSessionResume,
   releaseTrainingSessionOwner,
@@ -145,6 +147,15 @@ describe("training session resume store", () => {
 
     secondPage.dispose();
     restoredFirstPage.dispose();
+  });
+
+  test("switching away preserves a run without overriding the new language on reload", async () => {
+    await writeTrainingSessionResume(record);
+    expect(canRestoreTraining(record, "en")).toBe(true);
+    parkTrainingSession(record.userId);
+    expect(canRestoreTraining(record, "en")).toBe(false);
+    expect(canRestoreTraining(record, "nl")).toBe(true);
+    expect(await readTrainingSessionResume(record.userId)).toEqual(record);
   });
 
   test("round-trips the exact session context per user", async () => {

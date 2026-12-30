@@ -22,6 +22,7 @@ type ActionMenuProps = {
   anchor: HTMLButtonElement;
   title: string;
   notice?: string;
+  showTitle?: boolean;
   /** Keep a card menu anchored while its scrollable sheet settles. */
   followAnchor?: boolean;
   language: string;
@@ -40,7 +41,7 @@ export function ActionMenu(props: ActionMenuProps) {
 }
 
 /** Anchored native popover stays above dialogs and inherits their theme. */
-function VisibleActionMenu({ anchor, title, language, items, onClose, notice, followAnchor = false }: ActionMenuProps) {
+function VisibleActionMenu({ anchor, title, language, items, onClose, notice, showTitle, followAnchor = false }: ActionMenuProps) {
   useBackLayer(true, onClose, 3);
   const descriptionId = useId();
   const ref = useRef<HTMLDivElement>(null);
@@ -54,12 +55,13 @@ function VisibleActionMenu({ anchor, title, language, items, onClose, notice, fo
     const menu = ref.current;
     if (!menu) return;
     const box = menu.getBoundingClientRect(), trigger = anchor.getBoundingClientRect();
-    const inlineEnd = getComputedStyle(anchor).direction === "rtl" ? trigger.left : trigger.right - box.width;
+    const alignLeft = (getComputedStyle(anchor).direction === "rtl") !== Boolean(showTitle);
+    const inlineEnd = alignLeft ? trigger.left : trigger.right - box.width;
     const left = Math.max(12, Math.min(inlineEnd, window.innerWidth - box.width - 12));
     const top = trigger.bottom + 8 + box.height <= window.innerHeight - 12
       ? trigger.bottom + 8 : Math.max(12, trigger.top - box.height - 8);
     setPosition(current => current?.left === left && current.top === top ? current : {left,top});
-  }, [anchor]);
+  }, [anchor, showTitle]);
   useLayoutEffect(() => {
     const menu = ref.current!;
     focused.current = false;
@@ -129,7 +131,7 @@ function VisibleActionMenu({ anchor, title, language, items, onClose, notice, fo
     }
   }, [availability]);
   return createPortal(<div ref={ref} popover="auto" role="menu" aria-label={title} lang={language}
-    className={s.menu} style={{...position, visibility: position ? "visible" : "hidden"}}
+    data-titled={showTitle || undefined} className={s.menu} style={{...position, visibility: position ? "visible" : "hidden"}}
     onClick={event => event.stopPropagation()}
     onFocusCapture={event => {
       if (event.target instanceof HTMLButtonElement) lastFocusedItem.current = event.target;
@@ -147,7 +149,8 @@ function VisibleActionMenu({ anchor, title, language, items, onClose, notice, fo
       buttons[event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1
         : (index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length]?.focus();
     }}>
-    {notice && <p className={s.menuNotice} aria-hidden="true">{notice}</p>}
+    {showTitle && <strong className={s.menuTitle}>{title}</strong>}
+    {notice && <p className={s.menuNotice} aria-hidden={!showTitle} role={showTitle ? "status" : undefined}>{notice}</p>}
     {items.map(item => <React.Fragment key={item.id}>{item.separatorBefore && <div role="separator" className={s.menuSeparator}/>}<button type="button" role={item.checked===undefined?"menuitem":"menuitemradio"} aria-checked={item.checked} data-menu-action={item.id} disabled={item.disabled} aria-label={item.label} aria-describedby={item.description ? `${descriptionId}-${item.id}` : undefined} onClick={item.onSelect}>
       {item.icon}<span className={s.menuCopy}>{item.label}{item.description && <span id={`${descriptionId}-${item.id}`} className={s.menuDescription}>{item.description}</span>}</span>{item.trailingIcon && <span className={s.menuTrailing}>{item.trailingIcon}</span>}
     </button></React.Fragment>)}

@@ -18,7 +18,6 @@ import {searchRecoveryCopy} from "./searchRecoveryCopy";
 import {ChoiceSelect} from "@/components/library/organization/ChoiceSelect";
 import {SearchField} from "@/components/practice/ui/SearchField";
 import {formatLibraryCounts} from "@/lib/platform/libraryCountLabel";
-import { languageAutonym } from "@/lib/languages/languageDisplayName";
 import { AssistantDestinationCard } from "./AssistantDestinationCard";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
 
@@ -62,12 +61,10 @@ import workspace from "@/components/practice/library/libraryWorkspace.module.css
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchAvailableDictionarySources,
-  fetchAvailableLearningLanguages,
   fetchDictionaryEntryById,
 } from "@/lib/trainingService";
 import type {
   AvailableDictionarySource,
-  AvailableLearningLanguage,
   DictionaryEntry,
   EntryLearningListMembership,
   WordListSummary,
@@ -129,7 +126,6 @@ type Props = {
   >;
 };
 
-const languageLabel = languageAutonym;
 
 const firstDefinition = (entry: DictionaryEntry, fallback: string) => {
   const meaning = getAllMeanings(entry.raw, fallback)[0] as
@@ -263,9 +259,6 @@ export function DictionarySearchTab({
   const mobile = useLibraryMobile();
   const [scopeAnchor, setScopeAnchor] = useState<HTMLButtonElement | null>(null);
   const closeCount = () => { setCountAnchor(null); countAnchor?.focus({preventScroll:true}); };
-  const [availableLanguages, setAvailableLanguages] = useState<
-    AvailableLearningLanguage[]
-  >([]);
   const [dictionarySources, setDictionarySources] = useState<
     AvailableDictionarySource[]
   >([]);
@@ -311,7 +304,6 @@ export function DictionarySearchTab({
   const copy = getUiMessages(interfaceLanguage).library;
   const number = (value: number) =>
     new Intl.NumberFormat(interfaceLanguage).format(value);
-  const scopeLanguages = material ? material.languages : availableLanguages;
   const scopeDictionaries = material
     ? material.dictionaries
     : dictionarySources;
@@ -535,23 +527,6 @@ export function DictionarySearchTab({
   }, [language, searchEnabled, searchState.languageCode, updateSearchState]);
 
   useEffect(() => {
-    if (!searchEnabled || materialEnabled) return;
-    let cancelled = false;
-    const loadSearchScope = async () => {
-      try {
-        const languages = await fetchAvailableLearningLanguages(userId);
-        if (!cancelled) setAvailableLanguages(languages);
-      } catch {
-        if (!cancelled) setAvailableLanguages([]);
-      }
-    };
-    void loadSearchScope();
-    return () => {
-      cancelled = true;
-    };
-  }, [searchEnabled, userId, materialEnabled]);
-
-  useEffect(() => {
     if (!searchEnabled || materialEnabled || !searchLanguage) return;
     let cancelled = false;
     const loadSources = async () => {
@@ -726,7 +701,7 @@ export function DictionarySearchTab({
       : current);
     rememberHistory();
   }, [onSearchStateChange, rememberHistory]);
-  const historyChoices=recentItems.filter(item=>recentLibraryScopeKey(item)!==recentLibraryScopeKey(historyScope)).slice(0,5);
+  const historyChoices=recentItems.filter(item=>item.languageCode===searchLanguage && recentLibraryScopeKey(item)!==recentLibraryScopeKey(historyScope)).slice(0,5);
   const historySource=(item:RecentLibraryScope)=>item.dictionaryId || item.collectionId || item.labelId ? item.sourceName : copy.allSources;
   const historyDescription=(item:RecentLibraryScope)=>{
     const vocab=item.filters.vocabulary, text=localizedSection('vocabularySelection')[interfaceLanguage];
@@ -1156,11 +1131,7 @@ export function DictionarySearchTab({
           >
             {copy.searchScope}
           </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <ChoiceSelect label={copy.learningLanguage} value={searchLanguage} locale={interfaceLanguage}
-              disabled={useViewedListFilter || (Boolean(material) && !materialReady)}
-              options={(scopeLanguages.length?scopeLanguages:material?[]:[{code:searchLanguage,label:languageLabel(searchLanguage)}]).map(option=>({id:option.code,label:option.label}))}
-              onChange={value=>updateSearchState({languageCode:value,dictionaryId:null,page:1,groupPageCursors:[null],groupHasMore:false})}/>
+          <div>
             <ChoiceSelect label={copy.dictionarySource} value={dictionaryId??"all"} locale={interfaceLanguage}
               disabled={useViewedListFilter || (Boolean(material) && !materialReady)}
               options={[{id:"all",label:copy.allSources},...scopeDictionaries.map(source=>({id:source.id,label:source.name}))]}

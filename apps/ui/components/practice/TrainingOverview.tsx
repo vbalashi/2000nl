@@ -17,7 +17,7 @@ import {SessionMix,SessionSizeIcon} from "@/components/training/pilot/SessionSum
 import {DirectionIcon} from "@/components/training/pilot/ExerciseSummaryIcons";
 import type {TrainingExerciseFamily, TrainingMode} from "@/lib/types";
 import { CollectionOutline } from "@/components/library/catalog/CollectionOutline";
-import {SavedTrainingTools, matchesTraining, type TrainingLanguage, type TrainingListFilter} from "./SavedTrainingTools";
+import {SavedTrainingTools, matchesTraining, type TrainingListFilter} from "./SavedTrainingTools";
 import {AddAction} from "./ui/AddAction";
 import {OverviewScroll} from "./ui/OverviewScroll";
 import {Play,Plus,ListOrdered,BookOpen,Layers,Share2,X} from "lucide-react";
@@ -51,7 +51,7 @@ export type TrainingOverviewState=
  |{status:"ready";trainings:TrainingOverviewItem[];mainId:string|null;preferSelected?:boolean;availability?:TrainingOverviewAvailability;resume?:{pace?:number;sessionId:string;trainingId:string;completed:number;total:number|null;training?:TrainingOverviewItem};emptyTraining?:{trainingId:string;message:string;canReviewAhead?:boolean;draftKey?:string}};
 export type TrainingOverviewProps={
  footer?: React.ReactNode;
- wordProgress?:React.ReactNode;trainingLanguages?:TrainingLanguage[];
+ wordProgress?:React.ReactNode;
  compactRows?:boolean;onBrowseEditorial?:(listId?:string)=>void;onBrowseSource?:()=>void;
  state:TrainingOverviewState;launchPending?:boolean;interfaceLanguage?:OnboardingLanguage;
  onSelect?:(id:string)=>void;onLaunch:(id:string)=>void;onResume:(sessionId:string)=>void;
@@ -120,10 +120,10 @@ function CompactTrainingRow({item,onSelect,language,disabled}:{
   </div>
  </div>;
 }
-export function TrainingOverview({state:incomingState,footer,wordProgress,trainingLanguages=[],compactRows=false,onBrowseEditorial,onBrowseSource,launchPending=false,interfaceLanguage="en",onSelect,onLaunch,onResume,onEdit,onCreate,onRetry,onEarlyReview,onManageLanguages,onOpenLibrary,recoveryOptions}:TrainingOverviewProps){
+export function TrainingOverview({state:incomingState,footer,wordProgress,compactRows=false,onBrowseEditorial,onBrowseSource,launchPending=false,interfaceLanguage="en",onSelect,onLaunch,onResume,onEdit,onCreate,onRetry,onEarlyReview,onManageLanguages,onOpenLibrary,recoveryOptions}:TrainingOverviewProps){
  const extra=getInterfaceCatalog(interfaceLanguage).features.trainingCollections.overview;
  const reasonId=React.useId();
- const [filter,setFilter]=useState<TrainingListFilter>({query:"",language:""});
+ const [filter,setFilter]=useState<TrainingListFilter>({query:""});
  // Accepted session data must not replace the launch hero during preparation.
  const settledState=useRef(incomingState);
  React.useLayoutEffect(()=>{if(!launchPending)settledState.current=incomingState;},[incomingState,launchPending]);
@@ -165,18 +165,17 @@ export function TrainingOverview({state:incomingState,footer,wordProgress,traini
  const selectRow=(id:string)=>{
    if (launchPending) return;
    if (compact && home.current) home.current.scrollTop = 0;
-   setFilter({query:"",language:""});
+   setFilter({query:""});
    onSelect?.(id);
  };
  const canFilter=compact && alternatives.length>0;
  const selection={
    query:canFilter ? filter.query : "",
-   language:canFilter && trainingLanguages.length>1 && trainingLanguages.some(item=>item.id===filter.language) ? filter.language : "",
  };
  const saved=canFilter ? alternatives.filter(item=>matchesTraining(item,selection)) : alternatives;
  const currentMatch=main && main.saved!==false && selection.query.trim() && matchesTraining(main,selection);
  const actions=compact&&<SavedTrainingTools language={interfaceLanguage} filter={selection} onChange={setFilter} canFilter={canFilter}
-    languages={trainingLanguages} create={copy.create} onCreate={onCreate} onBrowse={onBrowseEditorial ? () => onBrowseEditorial() : undefined} />;
+    create={copy.create} onCreate={onCreate} onBrowse={onBrowseEditorial ? () => onBrowseEditorial() : undefined} />;
  // An edited saved setup can retain the same ID as an older, accepted session.
  const sameRecipe = !resume?.training || (main?.draftKey &&
    state.trainings.some(saved => saved.id === main.id && saved.draftKey === main.draftKey));

@@ -59,7 +59,7 @@ export function AccountTrainingOverview(p:Props){
  const previews=useCollectionPreviews();
  const copy=getUiMessages(p.interfaceLanguage).trainingOverview;
  const accountCopy=getUiMessages(p.interfaceLanguage).accountTrainingSetups;
- const trainings=p.snapshot.document.trainings;
+ const trainings=p.snapshot.document.trainings.filter(item => item.languageCode === p.languageCode);
  const language=(code:string)=>new Intl.DisplayNames([p.interfaceLanguage],{type:"language"}).of(code)??p.languageOptions.find(item=>item.value===code)?.label??code.toUpperCase();
  const [selected,setSelected]=useState<{ownerId:string|undefined;id:string|null}>(()=>({ownerId:p.ownerId,id:readLastSelectedTraining(p.ownerId)}));
  useEffect(()=>{setSelected({ownerId:p.ownerId,id:readLastSelectedTraining(p.ownerId)});},[p.ownerId]);
@@ -188,7 +188,6 @@ export function AccountTrainingOverview(p:Props){
   <TrainingOverview key={p.ownerId}
    footer={!onboarding && !entry && !p.ownedSession && !p.launchPending && !p.dailyLimitReached &&
      <AppInstall language={p.interfaceLanguage} home />}
-   trainingLanguages={p.languageOptions.filter(option=>!option.disabled).map(option=>({id:option.value,label:language(option.value)}))}
    compactRows={Boolean(entry||previews.length)} onBrowseEditorial={p.onBrowseEditorial} wordProgress={p.wordProgress}
    launchPending={p.launchPending} interfaceLanguage={p.interfaceLanguage}
    onManageLanguages={p.onManageLanguages} onOpenLibrary={p.onOpenLibrary} recoveryOptions={p.recoveryOptions}

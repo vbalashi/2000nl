@@ -191,14 +191,19 @@ test("source choices omit labels and collections without readable material in th
     retry: vi.fn(),
   }));
   mocked.fetchPage.mockResolvedValue({librarySearch:{totalGroups:1}});
-  render(<AccountLibraryFilters {...props} collections={[
+  const view=render(<AccountLibraryFilters {...props} collections={[
     {id:"dutch",name:"Dutch lesson",type:"curated",created_at:""},
     {id:"german",name:"German lesson",type:"curated",created_at:""},
   ]}/>);
   fireEvent.click(screen.getByRole("button",{name:/^Source/}));
   expect(screen.getByRole("button",{name:"YouTube"})).toBeInTheDocument();
   expect(screen.getByRole("button",{name:"Dutch lesson"})).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button",{name:"German"}));
+  expect(screen.queryByRole("button",{name:"German"})).toBeNull();
+  view.rerender(<AccountLibraryFilters key="de" {...props} value={{...value,languageCode:"de"}} collections={[
+    {id:"dutch",name:"Dutch lesson",type:"curated",created_at:""},
+    {id:"german",name:"German lesson",type:"curated",created_at:""},
+  ]}/>);
+  fireEvent.click(screen.getByRole("button",{name:/^Source/}));
   expect(screen.queryByRole("button",{name:"YouTube"})).toBeNull();
   expect(screen.queryByRole("button",{name:"Dutch lesson"})).toBeNull();
   expect(screen.getByRole("button",{name:"German lesson"})).toBeInTheDocument();

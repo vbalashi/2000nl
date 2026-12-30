@@ -29,6 +29,7 @@ const formatTime = (language: OnboardingLanguage, value: string) => {
 };
 
 type Props = {
+  languageCode?: string;
   open: boolean;
   userId: string;
   interfaceLanguage: OnboardingLanguage;
@@ -38,6 +39,7 @@ type Props = {
 
 export function TrainingHistoryDestination({
   open,
+  languageCode,
   userId,
   interfaceLanguage,
   onReturnToTraining,
@@ -55,7 +57,7 @@ export function TrainingHistoryDestination({
     : { ...read, items: [] as RecentTrainingHistoryItem[], hasMore: false };
   const refreshFailed = read.status === "ready" && read.refreshFailed;
   const tones = { learning_started: "Started", review_fail: "Again", review_hard: "Hard", review_success: "Good", review_easy: "Easy", known: "Known", restored: "Started", excluded: "Excluded" } as const;
-  const items: ActivityRow[] = visibleLoadState.items.map((item) => ({
+  const items: ActivityRow[] = visibleLoadState.items.filter(item => !languageCode || item.contentLanguageCode === languageCode).map((item) => ({
     id: item.activityId,
     word: item.exercise?.text ?? item.headword,
     meaning: item.meaningText,

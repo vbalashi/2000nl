@@ -207,7 +207,7 @@ export function AccountTrainingTodaySetup({
   onStart,
   onRetry,
 }: Props & { account: ReturnType<typeof useAccountTrainingSetups> }) {
-  const [highlighted, setHighlighted] = useState<{ownerId:string|undefined;id:string|null; pausedId?:string}>(()=>({ownerId:userId,id:readLastSelectedTraining(userId)}));
+  const [highlighted, setHighlighted] = useState<{ownerId:string|undefined;id:string|null; pausedId?:string}>(()=>({ownerId:userId,id:readLastSelectedTraining(userId, actualTrainingLanguage)}));
   const pausedId = hasOwnedSession ? ownedSession?.id : undefined;
   // Only an explicit selection made during this run can take precedence over Continue.
   const preview = pausedId && highlighted.ownerId === userId && highlighted.pausedId === pausedId
@@ -273,14 +273,13 @@ export function AccountTrainingTodaySetup({
   const collectionValue=(recipe:TrainingSetupDraft)=>!recipe.materialMode||recipe.materialMode==='collection'?recipe.listValue:'';
   const collectionReferences=useTrainingSourceReferences([collectionValue(draft),collectionValue(initialDraft),...presets.map(item=>collectionValue(item.draft))]);
   const canSaveAccount = Boolean(userId && trainingLanguageCode);
-  const highlightedOptions = chosenTrainingLanguage && chosenTrainingLanguage === trainingLanguageCode
-    ? presets : account.snapshot.document.trainings;
+  const highlightedOptions = presets;
   const selectedTrainingId = preview?.id ?? resolveHighlightedTraining(highlightedOptions,
-    highlighted.ownerId === userId ? highlighted.id : readLastSelectedTraining(userId), account.snapshot.document.mainTrainingId);
+    highlighted.ownerId === userId ? highlighted.id : readLastSelectedTraining(userId, actualTrainingLanguage), account.snapshot.document.mainTrainingId);
   useEffect(() => {
     if (userId && account.status === "ready" && chosenTrainingLanguage &&
         chosenTrainingLanguage === trainingLanguageCode && selectedTrainingId) {
-      writeLastSelectedTraining(userId, selectedTrainingId);
+      writeLastSelectedTraining(userId, selectedTrainingId, trainingLanguageCode);
     }
   }, [userId, account.status, chosenTrainingLanguage, trainingLanguageCode, selectedTrainingId]);
   const selectedTraining = account.snapshot.document.trainings.find(training=>training.id===selectedTrainingId);
@@ -327,7 +326,7 @@ export function AccountTrainingTodaySetup({
       setHighlighted({ownerId:userId, id, pausedId});
       // Clear any saved-list search and bring the new cover back into view.
       setOverviewRevision(revision => revision + 1);
-      writeLastSelectedTraining(userId, id);
+      writeLastSelectedTraining(userId, id, actualTrainingLanguage);
       setSelectedIntent(null);
       setEditorLanguage(null);
       setQueuedLanguageStart(null);
@@ -337,7 +336,7 @@ export function AccountTrainingTodaySetup({
       setScreen("today");
     }
     onSavedPickConsumed?.();
-  }, [savedPickIntent, onSavedPickConsumed, userId, pausedId]);
+  }, [savedPickIntent, onSavedPickConsumed, userId, pausedId, actualTrainingLanguage]);
   const editorOwner=useRef(userId);
   useEffect(() => {
     if(editorOwner.current===userId)return;
@@ -415,7 +414,7 @@ export function AccountTrainingTodaySetup({
   const selectTraining = useCallback((training: SavedTraining, action: TrainingSelectionAction) => {
     if (action === "load" || action === "launch") {
       setHighlighted({ownerId:userId,id:training.id,pausedId});
-      writeLastSelectedTraining(userId,training.id);
+      writeLastSelectedTraining(userId,training.id,training.languageCode);
     }
     if (action === "load") {
       setQueuedLanguageStart(null);
@@ -808,7 +807,7 @@ export function AccountTrainingTodaySetup({
     <ApprovedTrainingBuilder key={userId} ownerId={userId}
     sourceUnavailable={collectionUnavailable}
     initialSection={editorSection} needsSource={needsSource} availability={draftMaterialAvailable ? availabilityResult : undefined} onAvailabilityRetry={availabilityResult.reload}
-    interfaceLanguage={interfaceLanguage} draft={draft} languageCode={trainingLanguageCode??"nl"} languageOptions={trainingLanguageOptions}
+    interfaceLanguage={interfaceLanguage} draft={draft} languageCode={trainingLanguageCode??"nl"} languageOptions={hasOwnedSession && material.currentLanguageAllowed ? trainingLanguageOptions.filter(item => item.value === trainingLanguageCode) : trainingLanguageOptions}
     lists={lists} dictionaries={dictionaries} sources={sources} scenarios={scenarios}
     sourceLoading={sourceLoading}
     languagePending={trainingLanguageLoading||Boolean(pendingLanguage)||Boolean(queuedLanguageStart)||startPending} dictionariesLoading={dictionariesLoading||foreignLanguage&&editorCatalog.status==="loading"} translationLanguage={translationTargetLanguageCode}

@@ -60,7 +60,7 @@ export type LibraryNavigationIntent = {
   ownerId: string; key: string; contentLanguageCode: string; labelScope: LibraryLabelScope;
 } | LibraryMeaningIntent | {ownerId:string;key:string;dictionaryId:string;contentLanguageCode:string} | {ownerId:string; key:string; editorDrafts:KeyedEditorDraft[]; query:string; contentLanguageCode:string} | { ownerId:string; key:string; collection:{id:string;name:string;ownership?:'owned'|'received'}; contentLanguageCode:string };
 
-type LibraryTab = "words" | "editorial" | "collections" | "shared";
+export type LibraryTab = "words" | "editorial" | "collections" | "shared";
 
 // Render one entry for each actual step so a second quick Back can still
 // return to the preceding tab without waiting for a replacement entry.
@@ -70,6 +70,9 @@ function LibraryTabBackStep({onBack, onForward, hiddenSteps}: {onBack: () => voi
 }
 
 type Props = {
+  listsPending?: boolean;
+  collectionIds?: Map<string, string>;
+  retainedTab?: React.MutableRefObject<LibraryTab>;
   activeTrainingEntryId?: string | null;
   onboardingSearch?:{key:string;query:string}|null;
   invitationCode?: string | null;
@@ -102,7 +105,7 @@ export function LibraryDestination(props: Props) {
 }
 
 function LibraryDestinationSession({
-  activeTrainingEntryId, open,
+  listsPending, retainedTab, collectionIds, activeTrainingEntryId, open,
   invitationCode,
   onInvitationConsumed,
   userId,
@@ -135,8 +138,9 @@ function LibraryDestinationSession({
   const editorialEnabled = hasEditorialCollections(lists, language);
   // Only deliberate moves inside Library have a local parent. Entry from
   // training, a shared link or an assistant action starts a new trail.
-  const [tabs, setTabs] = useState<{tab:LibraryTab; details:number}[]>([{tab:pendingCode ? "shared" : linkedCollection && organizationEnabled ? "collections" : "words", details:0}]);
+  const [tabs, setTabs] = useState<{tab:LibraryTab; details:number}[]>([{tab:pendingCode ? "shared" : linkedCollection && organizationEnabled ? "collections" : retainedTab?.current ?? "words", details:0}]);
   const requestedTab = tabs[tabs.length - 1].tab;
+  useEffect(() => { if (retainedTab) retainedTab.current = requestedTab; }, [requestedTab, retainedTab]);
   const setDestination = React.useCallback((tab: LibraryTab) => setTabs([{tab, details:0}]), []);
   const visitTab = React.useCallback((tab: LibraryTab) => {
     const details = retainedDetailCount();
@@ -149,10 +153,10 @@ function LibraryDestinationSession({
   }, []);
   const destination = requestedTab === "editorial" && !editorialEnabled ? "words" : requestedTab;
   useEffect(() => {
-    if (!editorialEnabled && tabs.some(step => step.tab === "editorial")) {
+    if (!listsPending && !editorialEnabled && tabs.some(step => step.tab === "editorial")) {
       setTabs(current => current.length > 1 ? current.filter(step => step.tab !== "editorial") : [{tab:"words", details:0}]);
     }
-  }, [editorialEnabled, tabs]);
+  }, [editorialEnabled, tabs, listsPending]);
   const previousTab = () => setTabs(current => current.length > 1 ? current.slice(0, -1) : current);
   const lastInvitation=React.useRef<string|null>(pendingCode);
   useEffect(()=>{if(sharingEnabled&&invitationCode&&lastInvitation.current!==invitationCode){lastInvitation.current=invitationCode;setPendingCode(invitationCode);setDestination('shared');}},[sharingEnabled,invitationCode,setDestination]);
@@ -384,7 +388,7 @@ function LibraryDestinationSession({
         <BackLayerScope enabled={open && destination === "collections"}>
         {organizationEnabled && <div data-collections-active={destination === "collections" || undefined} className={destination === "collections" ? "min-h-0 flex-1 overflow-hidden" : "hidden"}>
           <LibraryActiveTrainingEntry.Provider value={activeTrainingEntryId ?? null}>
-          <PersonalCollections key={language} initialCollection={linkedCollection} scopeRequest={catalogLabel} active={open && destination === "collections"}
+          <PersonalCollections key={language} collectionIds={collectionIds} initialCollection={linkedCollection} scopeRequest={catalogLabel} active={open && destination === "collections"}
             userId={userId} language={language} locale={interfaceLanguage} collections={userLists} editorialStarter={editorialStarter}
             onReload={onReloadLists} translationLang={translationLang} onTrainSelection={onTrainSelection} trainingNotice={trainingNotice}
             articleActions={{userLists, onListsUpdated:onReloadLists, onOpenListMembership, onTrainWord}}

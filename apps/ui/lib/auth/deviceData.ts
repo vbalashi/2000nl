@@ -20,7 +20,8 @@ function deviceRecords(userId: string) {
     `2000nl.assistant-allowance-dismissed.v1.${userId}`, `2000nl:onboarding:v1:${id}`,
     `2000nl:guest-registration:v1:dismissed:${id}`,
     `2000nl:releases:${userId}:seen`, `2000nl:releases:${userId}:dismissed`,
-    ...keys(localStorage).filter(key => key.startsWith(`2000nl:words:${userId}:`)),
+    ...keys(localStorage).filter(key => key.startsWith(`2000nl:words:${userId}:`) ||
+      key.startsWith(`2000nl:last-selected-training:${userId}:`)),
   ];
   const tab = [`2000nl.pending-share-preview.v1.${id}`];
   const pending = new Set([

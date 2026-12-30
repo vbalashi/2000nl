@@ -1146,6 +1146,11 @@
         "source": "Keine passenden Quellen."
       }
     },
+    "languageSwitcher": {
+      "learning": "Ich lerne",
+      "manage": "Sprachen verwalten",
+      "hint": "Wörterbuch, Übungen und Sammlungen wechseln. Dein Fortschritt bleibt für jede Sprache erhalten."
+    },
     "statistics": {
       "learningLanguage": "Lernsprache",
       "more": "Mehr",

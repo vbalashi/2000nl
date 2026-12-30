@@ -199,7 +199,7 @@ export function AccountLibraryFilters({ value, query, locale, collection, collec
       <p className={f.help} role="alert">{labelCopy.error} <button type="button" className={f.reset} onClick={sourceKeys.retry}>{labelCopy.retry}</button></p>}{labelsEnabled && labels.error ? <p className={f.help} role="alert">{labelCopy.error} <button type="button" className={f.reset} onClick={() => void labels.refresh()}>{labelCopy.retry}</button></p> : null}{sharedLabels.status==='error'&&<p className={f.help} role="alert">{labelCopy.sharingStatusError} <button type="button" onClick={()=>void sharedLabels.refresh()}>{labelCopy.retry}</button></p>}</>}
     showLabels={labelsEnabled||sharedLabelsEnabled}
     labelOptions={labelOptions}
-    languageOptions={(material?.languages ?? []).map(language => ({ id: language.code, label: language.label }))}
+    languageOptions={[]}
     sourceOptions={(material?.dictionaries ?? []).map(source => ({ id: source.id, label: source.name }))}
   />;
 }

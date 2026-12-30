@@ -3304,7 +3304,7 @@ test("pilot normalizes a card mode omitted by the authoritative scenario", async
   await clickTrainingAction(normalizedStart);
   await waitFor(()=>expect(updateActiveTrainingScope).toHaveBeenCalledWith(expect.objectContaining({modesEnabled:["word-to-definition"]})));
 });
-test("dictionary search scope changes lookup language without changing training", async () => {
+test("the header changes the dictionary and training language together", async () => {
   updateActiveTrainingScope.mockClear();
   searchDictionaryGroups.mockClear();
 
@@ -3321,12 +3321,14 @@ test("dictionary search scope changes lookup language without changing training"
   fireEvent.click(screen.getByTitle(copy.filters));
   fireEvent.click(screen.getByRole("menuitem", { name: copy.filters }));
   const dialog = screen.getByRole("dialog", { name: copy.filterTitle });
-  const languages = within(dialog).getByRole("group", { name: getUiMessages("en").builder.language });
-  fireEvent.click(within(languages).getByRole("button", { name: "English" }));
-  const apply = within(dialog.querySelector("footer")!).getByRole("button", { name: copy.showResults });
-  await waitFor(() => expect(apply).toBeEnabled());
-  fireEvent.click(apply);
-
+  expect(within(dialog).queryByRole("group", { name: getUiMessages("en").builder.language })).toBeNull();
+  fireEvent.click(within(dialog).getByRole("button", { name: getUiMessages("en").builder.cancel }));
+  const header = within(screen.getByTestId("app-header"));
+  fireEvent.click(header.getByRole("button", {name:/Learning language.*Dutch/}));
+  fireEvent.click(await screen.findByRole("menuitemradio", {name:"English"}));
+  await waitFor(() => expect(fetchAvailableLists).toHaveBeenCalledWith("user-1","en"));
+  const english = await screen.findByRole("textbox", { name: "Search words" });
+  fireEvent.change(english, {target:{value:"bank"}});
   await waitFor(() =>
     expect(fetchPlatformV2LibraryGroupPage).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -1146,6 +1146,11 @@
         "source": "Eşleşen kaynak yok."
       }
     },
+    "languageSwitcher": {
+      "learning": "Öğreniyorum",
+      "manage": "Dilleri yönet",
+      "hint": "Sözlük, alıştırmalar ve koleksiyonlar değişir. İlerlemen her dil için ayrı kaydedilir."
+    },
     "statistics": {
       "learningLanguage": "Öğrenilen dil",
       "more": "Daha fazla",

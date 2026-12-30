@@ -1146,6 +1146,11 @@
         "source": "No hay fuentes que coincidan."
       }
     },
+    "languageSwitcher": {
+      "learning": "Estudio",
+      "manage": "Gestionar idiomas",
+      "hint": "Cambian el diccionario, los entrenamientos y las colecciones. Se guarda tu progreso en cada idioma."
+    },
     "statistics": {
       "learningLanguage": "Idioma de aprendizaje",
       "more": "Más",

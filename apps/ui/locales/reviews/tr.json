@@ -2577,5 +2577,8 @@
   "features.deviceData.busy": {"source":"Checking local data…","translationHash":"dade8fca732cda0eb62a852d4d65cb3ed971173fb973ab6e9602749e9f6bbf88"},
   "tour.guestOfferTitle": {"source":"Want a tour of 2000nl?","translationHash":"8dbb09e58f6f8160612d069c474d9ba779e62f9f75cdd675d4e6fe27739d7f44"},
   "tour.guestOfferBody": {"source":"Learn how to build your own library, create training sessions and track your progress.","translationHash":"1385b4aff967fefc499e3427bdd8f0e719b39cac6c0d2ce943a8e82ad518d4de"},
-  "tour.guestOfferStart": {"source":"Start tour","translationHash":"5d8716da604dd06d28038c697c5dbca5441c403bdd15134c1200ce0041f07894"}
+  "tour.guestOfferStart": {"source":"Start tour","translationHash":"5d8716da604dd06d28038c697c5dbca5441c403bdd15134c1200ce0041f07894"},
+  "ui.languageSwitcher.learning": {"source":"Learning","translationHash":"1c84c913b43a6ac6bb95e25a565a10624d4f806c62f7a7ce2a5ce6f50ceb45fc"},
+  "ui.languageSwitcher.manage": {"source":"Manage languages","translationHash":"e757adcb8fd7c64d32b5aaa0828ca03709ddd07b61673ff32b8bedb1685f2581"},
+  "ui.languageSwitcher.hint": {"source":"Switch dictionaries, training and collections. Your progress is saved for each language.","translationHash":"75593fac59070592f7bd1b05437d1696981efca282ca278e88210bbf4e30c8ef"}
 }

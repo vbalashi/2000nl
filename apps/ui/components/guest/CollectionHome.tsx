@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { GuestIntroduction } from "./GuestIntroduction";
 import { getInterfaceCatalog } from "@/lib/i18n/catalog";
+import { LearningLanguageSwitcher } from "@/components/navigation/LearningLanguageSwitcher";
 import { AppFrame } from "@/components/navigation/AppFrame";
 import { WordGamesContext } from "@/components/navigation/WordGamesContext";
 import { TrainingOverview, type TrainingOverviewItem } from "@/components/practice/TrainingOverview";
@@ -91,7 +92,8 @@ export function CollectionHome({ topic, busy, start, login, upgrade, games, coll
     ...publishedTraining(topic), sessionSize: total,
     canLaunch: !limited && Boolean(topic.card) && total > position,
   };
-  const alternatives = collections.filter(item => item.slug !== topic.slug).map(publishedTraining);
+  const languages = [...new Set([topic.language, ...collections.map(item => item.language)])];
+  const alternatives = collections.filter(item => item.language === topic.language && item.slug !== topic.slug).map(publishedTraining);
   const showWords = () => onWords(false);
 
   return (
@@ -99,6 +101,12 @@ export function CollectionHome({ topic, busy, start, login, upgrade, games, coll
       data-practice-palette={palette} data-account-palette={palette}>
       <WordGamesContext.Provider value={games ? { active: false, onOpen: games } : null}>
         <AppFrame activeDestination={library ? "library" : "training"} interfaceLanguage={language}
+          learningLanguage={languages.length > 1 && <LearningLanguageSwitcher
+            locale={language} value={topic.language} languages={languages} disabled={busy || !!immersive}
+            onChange={code => {
+              const next = collections.find(item => item.language === code);
+              if (next) onSelect(next.slug);
+            }}/>}
           immersive={immersive} navigationDisabled={busy} utilitiesDisabled={busy} themePreference={mode}
           onCycleTheme={cycle} onOpenSettings={login}
           onNavigate={destination => {

@@ -1146,6 +1146,11 @@
         "source": "Geen bronnen gevonden."
       }
     },
+    "languageSwitcher": {
+      "learning": "Ik leer",
+      "manage": "Talen beheren",
+      "hint": "Je wisselt van woordenboek, trainingen en collecties. Je voortgang blijft per taal bewaard."
+    },
     "statistics": {
       "learningLanguage": "Leertaal",
       "more": "Meer",

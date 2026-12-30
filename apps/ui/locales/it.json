@@ -1146,6 +1146,11 @@
         "source": "Nessuna fonte corrispondente."
       }
     },
+    "languageSwitcher": {
+      "learning": "Studio",
+      "manage": "Gestisci lingue",
+      "hint": "Cambiano il dizionario, gli esercizi e le raccolte. I progressi vengono salvati per ogni lingua."
+    },
     "statistics": {
       "learningLanguage": "Lingua di studio",
       "more": "Altro",

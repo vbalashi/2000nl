@@ -13,12 +13,12 @@ const lists: WordListSummary[] = [
 /** Real components with synthetic data; no user session or database required. */
 export function SearchComparisonPreview() {
   const [mode, setMode] = useState("light");
-  const [filter, setFilter] = useState({ query: "", language: "" });
+  const [filter, setFilter] = useState({ query: "" });
   return <main className={theme.theme} data-colour-mode={mode} style={{padding: 20, minHeight: "100vh", background: "var(--practice-canvas)", color: "var(--practice-text)"}}>
     <h1>Search component comparison · demo data</h1>
     <button onClick={() => setMode("light")}>Light</button> <button onClick={() => setMode("dark")}>Dark</button>
     <section data-testid="reference"><h2>Library · reference</h2><SearchField><input aria-label="Reference search" placeholder="Search topics and collections" /></SearchField></section>
     <section data-testid="picks"><h2>Library Picks</h2><EditorialCatalog lists={lists} locale="en" language="nl" onOpen={() => {}} /></section>
-    <section data-testid="training"><h2>Training</h2><SavedTrainingTools language="en" filter={filter} onChange={setFilter} languages={[]} canFilter create="Create" onCreate={() => {}} /></section>
+    <section data-testid="training"><h2>Training</h2><SavedTrainingTools language="en" filter={filter} onChange={setFilter} canFilter create="Create" onCreate={() => {}} /></section>
   </main>;
 }

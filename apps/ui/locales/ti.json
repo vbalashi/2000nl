@@ -1146,6 +1146,11 @@
         "source": "ዝሰማማዕ ምንጪ የለን።"
       }
     },
+    "languageSwitcher": {
+      "learning": "ይመሃር ኣለኹ",
+      "manage": "ቋንቋታት ኣመሓድር",
+      "hint": "መዝገበ ቃላት፣ ልምምዳትን እኩባትን ይቕየሩ። ናይ ነፍሲ ወከፍ ቋንቋ ምዕባለኻ ይዕቀብ።"
+    },
     "statistics": {
       "learningLanguage": "ቋንቋ መምሃሪ",
       "more": "ተወሳኺ",

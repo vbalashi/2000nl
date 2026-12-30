@@ -171,7 +171,10 @@ import { useWordGames } from "@/components/navigation/useWordGames";
 import { AppFrame } from "@/components/navigation/AppFrame";
 import { DevDatabaseWarning } from "@/components/DevDatabaseWarning";
 import { hasEditorialCollections } from "@/components/library/catalog/model";
-import { LibraryDestination } from "@/components/navigation/LibraryDestination";
+import { materialLearningLanguages } from "@/lib/training/material/selection";
+import { updateUserPreferences } from "@/lib/trainingService";
+import { LearningLanguageSwitcher } from "@/components/navigation/LearningLanguageSwitcher";
+import { LibraryDestination, type LibraryTab } from "@/components/navigation/LibraryDestination";
 import { AppReleaseContext } from "@/components/releases/AppReleaseContext";
 import { useAppRelease } from "@/components/releases/useAppRelease";
 import { SettingsDestination } from "@/components/navigation/SettingsDestination";
@@ -195,6 +198,8 @@ import {
 } from "./pilot/useTrainingPilotController";
 import {
   clearTrainingSessionResume,
+  canRestoreTraining,
+  parkTrainingSession,
   readTrainingSessionResume,
   type TrainingSessionResumeRecord,
   writeTrainingSessionResume,
@@ -241,12 +246,19 @@ const fallbackLanguageLabel = (code: string) =>
   code ? code.toUpperCase() : getUiMessages("en").common.unknownLanguage;
 
 export function TrainingScreen(props: Props) {
+  // A new language starts a fresh set of reads and discards stale search,
+  // editor and assistant intents. Keep the route and Library tab outside it.
+  const [selection, setSelection] = useState<{owner:string; revision:number; snapshot:TrainingStartupSnapshot}>();
+  const libraryTab = useRef<LibraryTab>("words");
+  const collectionIds = useRef(new Map<string, string>());
+  const selected = selection?.owner === props.user.id ? selection.snapshot : undefined;
   return (
     <ReadingPreferencesProvider userId={props.user.id}>
       <TrainingInteractionPreferencesProvider userId={props.user.id} startupSize={props.startupSnapshot.preferences.preferences?.defaultSessionSize}><AccountPracticeAppearanceProvider userId={props.user.id}>
         <AccountCardSpacingProvider userId={props.user.id}><AccountPresentationReady language={props.startupSnapshot?.interfaceLanguage}><AccountMaterialProvider userId={props.user.id}>
-          <GlobalAssistantContextProvider key={props.user.id}>
-            <TrainingScreenContent {...props} />
+          <GlobalAssistantContextProvider key={JSON.stringify([props.user.id, selection?.revision])}>
+            <TrainingScreenContent {...props} startupSnapshot={selected ?? props.startupSnapshot}
+              libraryTab={libraryTab} collectionIds={collectionIds.current} onSwitchLanguage={snapshot => setSelection(previous => ({owner:props.user.id,revision:(previous?.revision ?? 0)+1,snapshot}))} />
           </GlobalAssistantContextProvider>
         </AccountMaterialProvider></AccountPresentationReady></AccountCardSpacingProvider>
       </AccountPracticeAppearanceProvider></TrainingInteractionPreferencesProvider>
@@ -259,6 +271,7 @@ export function TrainingScreen(props: Props) {
 const GameHost = React.lazy(() => import("@/app/games/host"));
 
 function TrainingScreenContent({
+  onSwitchLanguage, libraryTab, collectionIds,
   invitationCode,
   onInvitationConsumed,
   user,
@@ -272,7 +285,11 @@ function TrainingScreenContent({
   navigationGuardBlocked = false,
   trainingTodaySetupEnabled = process.env
     .NEXT_PUBLIC_TRAINING_TODAY_SETUP_V1 === "true",
-}: Props) {
+}: Props & {
+  libraryTab: React.MutableRefObject<LibraryTab>;
+  collectionIds: Map<string, string>;
+  onSwitchLanguage: (snapshot: TrainingStartupSnapshot) => void;
+}) {
   useEffect(() => startTrainingDiagnostics(user.id, () => authenticatedJsonHeaders(user.id)), [user.id]);
   const wordMapCopy = useWordMapCopy();
   const previewCollections = useCollectionPreviews();
@@ -1232,10 +1249,11 @@ function TrainingScreenContent({
 
   const handleTrainingLanguageChange = useCallback((code: string) => {
     setDeferredReplayLanguage(null);
+    setLanguage(code);
     setChosenTrainingLanguage({ owner: user.id, code });
     announceStarterLanguageSelection(user.id, code);
     applyTrainingLanguageChange(code);
-  }, [applyTrainingLanguageChange, user.id]);
+  }, [applyTrainingLanguageChange, setLanguage, user.id]);
 
   useEffect(() => {
     const nextKey = `${currentTrainingLanguage}|${enabledModesKey}`;
@@ -1915,11 +1933,13 @@ function TrainingScreenContent({
     sessionResumeAttemptedRef.current = false;
     let cancelled = false;
     const resumeOperation = recoveryOperations.capture("restore");
-    void readTrainingSessionResume(user.id).then(async (record) => {
+    void readTrainingSessionResume(user.id).then(async (saved) => {
+      // Switching alone never ends the server run. Only a new Start supersedes it.
+      const record = saved && canRestoreTraining(saved, initialPreferences.languageCode) ? saved : null;
       if (cancelled || !resumeOperation.isCurrent()) return;
       // A new window gets the existing Continue button, never automatic play.
       // A failed optional preview must not prevent starting a different run.
-      const preview = record ? null : await previewClosedTraining(user.id, resumeOperation).catch(() => null);
+      const preview = saved ? null : await previewClosedTraining(user.id, resumeOperation).catch(() => null);
       if (
         cancelled ||
         !componentMountedRef.current ||
@@ -1927,7 +1947,7 @@ function TrainingScreenContent({
       ) {
         return;
       }
-      setClosedPreview(preview);
+      setClosedPreview(preview && canRestoreTraining(preview.record, initialPreferences.languageCode) ? preview : null);
       setSessionResumeRecord(record);
       setSessionDisplayName(record?.sessionName);
       setSessionTrainingId(record?.trainingId);
@@ -1937,6 +1957,7 @@ function TrainingScreenContent({
     };
   }, [
     recoveryOperations,
+    initialPreferences.languageCode,
     sessionResumeRecord,
     sessionResumeResolved,
     trainingTodaySetupEnabled,
@@ -2755,10 +2776,10 @@ function TrainingScreenContent({
   const firstRunConfirmation = languageConfirmation?.owner === user.id ? languageConfirmation : undefined;
   const learningLanguages = accountMaterial?.snapshot?.document.learningLanguages;
   useEffect(() => {
-    if (destination !== "training" || accountMaterial?.status !== "ready" ||
+    if (accountMaterial?.status !== "ready" ||
         !sessionResumeResolved || hasResumableSession || runSelection || navigationBlocked ||
         openTrainingEditor || trainingPilot.surface === "session" || languageChoices || firstRunConfirmation) return;
-    if (!learningLanguages?.some(item => item.code === setupTrainingLanguage && item.paused)) return;
+    if (!learningLanguages?.length || learningLanguages.some(item => item.code === setupTrainingLanguage && !item.paused)) return;
     const activeLanguage = learningLanguages.find(item => !item.paused);
     if (activeLanguage) handleTrainingLanguageChange(activeLanguage.code);
   }, [accountMaterial?.status, destination, firstRunConfirmation, handleTrainingLanguageChange,
@@ -2803,6 +2824,31 @@ function TrainingScreenContent({
     <TrainingGradeDeliveryNotice key={user.id} userId={user.id} language={onboardingLang} />
     <WordGamesContext.Provider value={games.access}>
     <AppFrame
+      learningLanguage={<LearningLanguageSwitcher locale={onboardingLang} value={currentTrainingLanguage}
+        languages={accountMaterial?.snapshot
+          ? materialLearningLanguages(accountMaterial.snapshot.document, accountMaterial.catalog)
+              .filter(item => !item.paused).map(item => item.code)
+          : []}
+        save={async code => {
+          const result = await updateUserPreferences({userId:user.id, languageCode:code});
+          if (result?.error) throw result.error;
+        }}
+        disabled={accountMaterial?.status !== "ready" || accountMaterial.saveStatus === "saving" ||
+          navigationBlocked || navigationGuardBlocked || !sessionResumeResolved || games.pending ||
+          games.playing || trainingPilot.startPending || openTrainingEditor || !!languageChoices ||
+          (visibleDestination === "training" && v2SessionLayoutVisible)}
+        onManage={openLearningLanguages}
+        onChange={code => {
+          if (gamesActive) games.close();
+          parkTrainingSession(user.id);
+          announceStarterLanguageSelection(user.id, code);
+          onSwitchLanguage({
+            ...startupSnapshot, interfaceLanguage:onboardingLang,
+            preferences:{...initialPreferences, languageCode:code, themePreference, audioQuality,
+              translationLang, secondaryTranslationLang, preferences:{...initialPreferences.preferences,
+                onboardingLanguage:onboardingLang, onboardingCompleted}},
+          });
+        }}/>}
       assistantOpen={assistantOpen}
       trainingAssistant={destination === "training" && Boolean(sessionChrome || specializedSessionId)}
       onCloseAssistant={closeAssistant}
@@ -3252,6 +3298,10 @@ function TrainingScreenContent({
       }}>
       <BackLayerScope enabled={!gamesActive && destination === "library"}>
       <LibraryDestination
+        key={currentTrainingLanguage}
+        listsPending={!listHydrated || hydratedLanguage !== currentTrainingLanguage}
+        retainedTab={libraryTab}
+        collectionIds={collectionIds}
         catalogRequest={catalogRequest}
         canPracticeFeatured={canPracticeFeatured}
         onPracticeFeatured={trainingTodaySetupEnabled ? collection => {
@@ -3320,6 +3370,7 @@ function TrainingScreenContent({
       />
       </BackLayerScope>
       <TrainingHistoryDestination
+        languageCode={currentTrainingLanguage}
         onOpenMeaning={item=>{setHistoryMeaningIntent({ownerId:user.id,key:crypto.randomUUID(),entryId:item.entryId,headword:item.headword,contentLanguageCode:item.contentLanguageCode ?? currentTrainingLanguage});onRequestDestination("library");}}
         open={!gamesActive && destination === TRAINING_HISTORY_DESTINATION}
         userId={user.id}

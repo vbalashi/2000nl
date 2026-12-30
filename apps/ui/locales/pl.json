@@ -1146,6 +1146,11 @@
         "source": "Brak pasujących źródeł."
       }
     },
+    "languageSwitcher": {
+      "learning": "Uczę się",
+      "manage": "Zarządzaj językami",
+      "hint": "Zmienią się słownik, ćwiczenia i kolekcje. Postępy są zapisywane osobno dla każdego języka."
+    },
     "statistics": {
       "learningLanguage": "Język nauki",
       "more": "Więcej",

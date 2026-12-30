@@ -1146,6 +1146,11 @@
         "source": "Aucune source correspondante."
       }
     },
+    "languageSwitcher": {
+      "learning": "J’apprends",
+      "manage": "Gérer les langues",
+      "hint": "Le dictionnaire, les exercices et les collections changent. Votre progression est conservée pour chaque langue."
+    },
     "statistics": {
       "learningLanguage": "Langue d’apprentissage",
       "more": "Plus",

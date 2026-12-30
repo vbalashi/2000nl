@@ -7,14 +7,12 @@ import { History, ChevronRight } from "lucide-react";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import { formatUiCount, formatUiMessage, getUiMessages } from "@/lib/uiMessages";
 import { languageDisplayName } from "@/lib/languages/languageDisplayName";
-import { useAccountMaterial } from "@/components/practice/material/AccountMaterialProvider";
-import { materialLearningLanguages } from "@/lib/training/material/selection";
 import { parseActivityCalendar } from "@/lib/training/activity/model";
 import { materialKey, parseMaterialProgress, type MaterialProgress } from "@/lib/training/activity/material";
 import { useAccountRead } from "@/lib/training/activity/useAccountRead";
 import { StatisticsActivity } from "@/components/practice/statistics/StatisticsActivity";
 import { StatisticsCoverage, StatisticsQueue } from "@/components/practice/statistics/StatisticsMaterial";
-import { StatisticsLanguageTabs, StatisticsMaterialPicker } from "@/components/practice/statistics/StatisticsScope";
+import { StatisticsMaterialPicker } from "@/components/practice/statistics/StatisticsScope";
 import s from "@/components/practice/statistics/statistics.module.css";
 
 const parseCalendar = (body: unknown) => parseActivityCalendar(body);
@@ -26,20 +24,14 @@ export function AccountStatistics({ userId, languageCode, open, interfaceLanguag
 }) {
   const ui = getUiMessages(interfaceLanguage);
   const copy = ui.statistics;
-  const account = useAccountMaterial();
-  const configured = account?.snapshot ? materialLearningLanguages(account.snapshot.document, account.catalog) : [];
-  const activeConfigured=configured.filter(item=>!item.paused);
-  const languages=activeConfigured.length?activeConfigured:[{code:languageCode,paused:false}];
-  const [chosenLanguage, setChosenLanguage] = useState<string | null>(null);
-  const scope = languages.find(item => item.code === chosenLanguage) ?? languages.find(item => item.code === languageCode) ?? languages[0];
   const [refresh, setRefresh] = useState(0);
   const retry = () => setRefresh(n => n + 1);
-  const query = new URLSearchParams({ language: scope.code }).toString();
+  const query = new URLSearchParams({ language: languageCode }).toString();
   const activity = useAccountRead(`/api/training/activity?${query}`, userId, parseCalendar, open, refresh);
-  const parseMaterial = useCallback((body: unknown) => parseMaterialProgress(body, scope.code), [scope.code]);
+  const parseMaterial = useCallback((body: unknown) => parseMaterialProgress(body, languageCode), [languageCode]);
   const progress = useAccountRead(`/api/training/material-progress?${query}`, userId, parseMaterial, open, refresh);
   const [chosenMaterial, setChosenMaterial] = useState("all");
-  const languageLabel = languageDisplayName(interfaceLanguage, scope.code);
+  const languageLabel = languageDisplayName(interfaceLanguage, languageCode);
   const materials = progress.status === "ready" ? progress.value.materials.filter(item =>
     // Legacy full-dictionary mirror is redundant when its dictionary scope is present.
     !(item.kind === "collection" &&
@@ -53,11 +45,8 @@ export function AccountStatistics({ userId, languageCode, open, interfaceLanguag
   </div>;
   return <div className={`${s.statistics} ${s.page}`} lang={interfaceLanguage}>
     <h1 className={s.srOnly}>{ui.navigation.statistics}</h1>
-    {<StatisticsLanguageTabs interfaceLanguage={interfaceLanguage} value={scope.code}
-      languages={languages.map(item => ({ id: item.code, label: languageDisplayName(interfaceLanguage, item.code) }))}
-      onChange={code => { setChosenLanguage(code); setChosenMaterial("all"); }} />}
     {activity.status === "ready"
-      ? <StatisticsActivity key={scope.code} interfaceLanguage={interfaceLanguage} calendar={activity.value} recentActivity={recentActivity} />
+      ? <StatisticsActivity key={languageCode} interfaceLanguage={interfaceLanguage} calendar={activity.value} recentActivity={recentActivity} />
       : <>{status(activity.status === "loading" ? copy.activityLoading : copy.activityUnavailable, activity.status === "error")}{recentActivity}</>}
     {progress.status !== "ready" || !selected
       ? status(progress.status === "loading" ? copy.materialLoading : copy.materialUnavailable, progress.status !== "loading")
@@ -68,7 +57,7 @@ export function AccountStatistics({ userId, languageCode, open, interfaceLanguag
         <StatisticsQueue interfaceLanguage={interfaceLanguage} due={selected.due}
           description={selected.kind === "all" ? formatUiMessage(copy.allMaterial, { language: languageLabel }) : `${languageLabel} · ${name(selected)}`}
           practiseLabel={selected.kind === "all" ? copy.practiseAll : formatUiMessage(copy.practise, { material: name(selected) })}
-          onPractise={scope.paused ? undefined : () => onPractiseMaterial(scope.code, selected)} />
+          onPractise={() => onPractiseMaterial(languageCode, selected)} />
         <StatisticsCoverage interfaceLanguage={interfaceLanguage} started={selected.started} total={selected.total} scopeLabel={selected.kind === "all" ? languageLabel : name(selected)} />
       </>}
     {((activity.status === "ready" && activity.refreshFailed) || (progress.status === "ready" && progress.refreshFailed)) &&

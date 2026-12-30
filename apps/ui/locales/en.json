@@ -1146,6 +1146,11 @@
         "source": "No matching sources."
       }
     },
+    "languageSwitcher": {
+      "learning": "Learning",
+      "manage": "Manage languages",
+      "hint": "Switch dictionaries, training and collections. Your progress is saved for each language."
+    },
     "statistics": {
       "learningLanguage": "Learning language",
       "more": "More",
