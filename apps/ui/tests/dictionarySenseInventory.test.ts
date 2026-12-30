@@ -53,6 +53,17 @@ test("reviewed omissions travel across installations but never across meanings, 
   expect(() => readSenseInventory(file, "idioms")).toThrow("invalid_sense_inventory");
 });
 
+test("a standalone unit display spelling keeps its original translation request and fingerprint", async () => {
+  fixture("idioms");
+  const identity = (unit_headword?: string) => dictionaryMeaningTranslationIdentity({
+    wordEntryId: word.id, dbLang: "en", provider: "openai", localSourceOnly: true,
+    word: { ...word, management_kind: "source", raw: { ...word.raw, lexical_v1: { reference_only: false, unit_headword } } },
+  });
+  const original = await identity();
+  expect(original.request.content).toContainEqual({ fieldId: "headword:idiom", role: "idiom", text: word.headword });
+  expect(await identity("een test doorstaan")).toEqual(original);
+});
+
 test("translation worker and UI agree on a portable idiom and expose no source metadata", async () => {
   fixture("idioms");
   vi.stubEnv("TRANSLATION_PROVIDER", "openai");

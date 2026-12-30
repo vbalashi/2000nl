@@ -2,6 +2,8 @@ import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { ExerciseReading, exactCue } from "@/components/training/v2/ExerciseReading";
+import { projectPlatformLexicalDetails } from "@/lib/platform/platformV2LexicalDetails";
+import { projectPlatformV2WordDetails } from "@/lib/platform/platformV2RichContent";
 import { buildIdiomCardPresentation } from "@/lib/training/idiomCardPresentation";
 import { resolveIdiomExerciseContent } from "@/lib/training/idiomExerciseContent";
 import { singleSenseGroup, singleSenseEntry } from "./platformV2TrainingFixture";
@@ -17,6 +19,37 @@ const target = {entryId:entry.entryId,contentNodeId:definition.contentNodeId,sou
   expressionSourcePath:"headword",explanationSourcePath:"raw.meanings[0].definition"};
 const content = resolveIdiomExerciseContent(target,group)!;
 const defaults = {language:"en" as const,busy:false,translationVisible:false};
+
+const source = { id: entry.entryId, headword: "zout", management_kind: "source" };
+function withSpelling(unit_headword?: unknown) {
+  return { ...source, raw: { lexical_v1: { reference_only: false, unit_headword } } };
+}
+
+test("the optional unit spelling falls back to the source headword and ignores personal data", () => {
+  for (const value of [undefined, null, "  ", ["wrong"]]) {
+    expect(projectPlatformLexicalDetails(withSpelling(value))?.unitHeadword).toBe(source.headword);
+  }
+  const personal = { ...withSpelling(group.header.text), dictionary_kind: "user" };
+  expect(projectPlatformLexicalDetails(personal)).toBeUndefined();
+});
+
+test.each(["direct", "reverse"] as const)("standalone %s displays the full expression inside a lemma group", direction => {
+  const phrase = group.header.text;
+  const row = withSpelling(`  ${phrase}  `);
+  const wordDetails = projectPlatformV2WordDetails(row, [], projectPlatformLexicalDetails(row))!;
+  const lemmaGroup = { ...group, header: { ...group.header, text: row.headword }, entries: [{ ...entry, wordDetails }] };
+  expect(resolveIdiomExerciseContent({ ...target, expressionSourcePath: undefined }, lemmaGroup)).toBeNull();
+  const resolved = resolveIdiomExerciseContent(target, lemmaGroup)!;
+  expect(resolved.group.header.text).toBe(row.headword);
+  const view = buildIdiomCardPresentation({ content: resolved, direction, interfaceLanguage: "en", translationTargetLanguageCode: null });
+  const props = { ...defaults, ...view.standaloneIdiom, model: view.answer };
+  const { rerender } = render(<ExerciseReading {...props} revealed={false}/>);
+  expect(screen.getByText(direction === "direct" ? phrase : definition.text)).toBeVisible();
+  expect(screen.queryByText(direction === "direct" ? definition.text : phrase)).toBeNull();
+  rerender(<ExerciseReading {...props} revealed/>);
+  expect(screen.getByText(phrase)).toBeVisible();
+  expect(screen.queryByText(row.headword)).toBeNull();
+});
 
 test("a standalone idiom needs the server classification and its unique live definition", () => {
   expect(content.standalone).toBe(true);
