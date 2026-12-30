@@ -65,7 +65,7 @@ export function LearningLanguageSwitcher({ locale, value, disabled, languages, o
   };
   return <div ref={slot} className={s.languageSlot} data-size={size}>
     <span ref={measure} className={s.languageMeasure} aria-hidden>
-      <span>{ui.languageSwitcher.learning}</span><span>{name}</span>
+      <span className={s.learning}>{ui.languageSwitcher.learning}</span><span className={s.languageName}>{name}</span>
     </span>
     <button className={s.languageButton} disabled={disabled} type="button"
       aria-label={title + " · " + name} title={title + " · " + name}
