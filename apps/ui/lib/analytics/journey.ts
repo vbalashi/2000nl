@@ -1,3 +1,5 @@
+import { parseEntryVital, type EntryVital } from "./entryVitals";
+
 // Fixed vocabulary shared by the UI and the first-party ingestion boundary.
 // Accepted steps are server-only. Never add a generic properties parameter.
 export const guestActions = [
@@ -16,12 +18,14 @@ export const limitEvents = [
 ] as const;
 
 export type JourneySignal =
+  | EntryVital
   | { event: "app_opened"; source: "landing" | "other" }
   | { event: typeof guestEvents[number] }
   | { event: "guest_action"; action: GuestAction }
   | { event: typeof limitEvents[number]; audience: "guest" | "account" };
 
 export function parseJourneySignal(raw: string): JourneySignal | undefined {
+  if (raw.startsWith("app_web_vital:")) return parseEntryVital(raw);
   const [event, value, ...extras] = raw.split(":");
   if (extras.length) return;
   if (event === "app_opened" && (value === "landing" || value === "other")) return { event, source: value };

@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { after, type NextRequest } from "next/server";
+import { appVersionInfo } from "@/lib/appVersion";
 import { cookieName } from "@/lib/guest/trial";
 import { deliverAnalytics, readProductAnalyticsConfig } from "./productAnalyticsServer";
 import { parseJourneySignal } from "./journey";
@@ -74,6 +75,12 @@ export function queueJourney(request: NextRequest, accepted?: Accepted) {
       if (!signal) return;
       event = signal.event;
       guest = event.startsWith("guest_") || ("audience" in signal && signal.audience === "guest");
+      if (signal.event === "app_web_vital") {
+        properties.metric = signal.metric;
+        properties.viewport = signal.viewport;
+        properties.value = signal.metric === "CLS" ? signal.units / 1000 : signal.units;
+        properties.app_version = appVersionInfo().version;
+      }
       if ("action" in signal) properties.action = signal.action;
       if ("source" in signal) properties.source = signal.source;
       if ("audience" in signal) properties.audience = signal.audience;
