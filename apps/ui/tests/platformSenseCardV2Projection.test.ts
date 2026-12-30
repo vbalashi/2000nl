@@ -909,3 +909,18 @@ test.each([
   expect(entry.entryId).toBe(source.id);
   expect(Object.prototype.hasOwnProperty.call(entry,"meaningCount")).toBe(expected!==undefined);
 });
+
+test("the lookup runtime checks contextual relation translations when supplied", () => {
+  const response = projectPlatformLookupV2(projectionInput({ stateRevision: "state", knownMark: null }));
+  const entry = response.groups[0].entries[0];
+  if (entry.kind !== "sense-card") throw new Error("Expected sense card");
+  const gloss = { targetLanguageCode: "en", text: "bench", note: "For sitting." };
+  entry.wordDetails = {
+    entryId: entry.entryId, lexicalRelations: [], labels: [], grammarNotes: [], usageNotes: [],
+    pronunciationNotes: [], forms: [], references: [],
+    lexical: { referenceOnly: false, variants: [], relations: [{ kind: "compare", text: "bank", gloss }] },
+  };
+  expect(isPlatformLookupV2Response(response)).toBe(true);
+  gloss.note = "";
+  expect(isPlatformLookupV2Response(response)).toBe(false);
+});

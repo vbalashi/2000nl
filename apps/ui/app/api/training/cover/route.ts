@@ -42,8 +42,8 @@ export async function POST(request: Request) {
         (scope.dictionaryIds && !scope.dictionaryIds.includes(entry.dictionary_id)) ||
         isReferenceOnlyLexicalEntry(entry)) continue;
     const scene = sceneBinding(entry, scenes);
-    // Decorative covers have no attribution line. Credited art stays in articles.
-    if (scene?.provider === "owned") return jsonNoStore({src:scene.src});
+    // A decorative cover has neither a definition nor an attribution line.
+    if (scene?.provider === "owned" && scene.status === "accept") return jsonNoStore({src:scene.src});
   }
   return jsonNoStore({src:null});
 }

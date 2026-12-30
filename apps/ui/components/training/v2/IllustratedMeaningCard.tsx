@@ -156,7 +156,7 @@ export function IllustratedMeaningCard({
             onChange={setTranslated} enabled={showMeaning && !busy} motion={preferences.animation}/> :
           <ArticleContentNode lead sourceOnly={!guestMedia} interfaceLanguage={interfaceLanguage} contentLanguage={contentLanguage}
             {...translation} node={{...displayPrompt, children: [], translation: guestMedia ? displayPrompt.translation : undefined}}/>}
-          {scene && <MeaningScene key={scene.src} scene={scene}/>}
+          {scene && <MeaningScene key={scene.src} scene={scene} visibleDefinition={showMeaning ? displayPrompt : null}/>}
         </div>}
         {example && !reverse && inlineDetails && (
           <section className={`${article.contentSection} ${styles.context}`} data-section="examples">

@@ -1,9 +1,20 @@
 "use client";
 import React from "react";
+import type { PlatformV2SenseContentNode } from "@/lib/platform/projections/platformV2SenseContent";
 import type { IllustrationScene } from "../../../../../packages/shared/types/platformV2";
 import styles from "./illustration.module.css";
 
-export function MeaningScene({ scene }: { scene: IllustrationScene }) {
+// A hidden answer, example or headword cannot stand in for the visible definition.
+export function MeaningScene({ scene, visibleDefinition }: {
+  scene: IllustrationScene;
+  visibleDefinition: Pick<PlatformV2SenseContentNode, "kind" | "text"> | null | undefined;
+}) {
+  if (scene.status !== "accept" && (scene.status !== "context" ||
+      visibleDefinition?.kind !== "definition" || !visibleDefinition.text.trim())) return null;
+  return <SceneImage scene={scene}/>;
+}
+
+function SceneImage({ scene }: { scene: IllustrationScene }) {
   const [decoded, setDecoded] = React.useState<string>();
   const [failed, setFailed] = React.useState<string>();
   const image = React.useRef<HTMLImageElement>(null);

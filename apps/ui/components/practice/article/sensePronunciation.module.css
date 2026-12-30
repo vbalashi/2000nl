@@ -1,0 +1,25 @@
+.note,
+.accents {
+  margin: 0 0 var(--practice-space-pair);
+  color: var(--practice-text-secondary);
+  font-family: var(--practice-font-ui);
+  font-size: var(--practice-reading-small);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.accents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--practice-space-pair) var(--practice-content-inset);
+}
+.accents > span {
+  min-width: 0;
+  unicode-bidi: isolate;
+}
+.region {
+  color: var(--practice-text-muted);
+  font-size: var(--practice-text-label);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}

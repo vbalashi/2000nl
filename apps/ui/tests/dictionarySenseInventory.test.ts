@@ -16,18 +16,22 @@ const word = { id: "local", language_code: "nl", headword: "een test", raw: {
 const definition = word.raw.meanings[0].definition;
 const folders: string[] = [];
 
-function fixture(purpose: "idioms" | "recall") {
+function install(purpose: "idioms" | "recall", data: unknown) {
   const folder = mkdtempSync(join(tmpdir(), "sense-test-"));
   folders.push(folder);
   const file = join(folder, "inventory.json");
-  const fingerprint = purpose === "idioms" ? contentFingerprint(normalizeDictionaryContent(word))
-    : createHash("sha256").update(JSON.stringify([word.headword, definition])).digest("hex");
-  writeFileSync(file, JSON.stringify({
-    schemaVersion: 2, purpose, language: "nl", identitySchemeVersion: "sample-v1",
-    entries: { "meaning-1": fingerprint },
-  }));
+  writeFileSync(file, JSON.stringify(data));
   vi.stubEnv(purpose === "idioms" ? "DICTIONARY_IDIOMS_FILE" : "DICTIONARY_RECALL_FILE", file);
   return file;
+}
+
+function fixture(purpose: "idioms" | "recall") {
+  const fingerprint = purpose === "idioms" ? contentFingerprint(normalizeDictionaryContent(word))
+    : createHash("sha256").update(JSON.stringify([word.headword, definition])).digest("hex");
+  return install(purpose, {
+    schemaVersion: 2, purpose, language: "nl", identitySchemeVersion: "sample-v1",
+    entries: { "meaning-1": fingerprint },
+  });
 }
 
 afterEach(() => {
@@ -79,4 +83,131 @@ test("translation worker and UI agree on a portable idiom and expose no source m
     wordEntryId:changed.id, word:changed, dbLang:"en", provider:"openai",
   });
   expect(identity.request.content.some(item => item.fieldId === "headword:idiom")).toBe(false);
+});
+
+const part = {
+  language: "nl",
+  identitySchemeVersion: "sample-v1",
+  entries: { "meaning-1": "a".repeat(64) },
+};
+const bundle = { schemaVersion: 3, purpose: "idioms", inventories: [part] };
+
+test("v3 scopes a shared key by language and scheme, with no row-ID fallback", () => {
+  const file = install("idioms", {
+    ...bundle,
+    inventories: [
+      part,
+      { ...part, language: "en", entries: { "meaning-1": "b".repeat(64) } },
+      { ...part, identitySchemeVersion: "sample-v2", entries: { "meaning-1": "c".repeat(64) } },
+    ],
+  });
+  const find = readSenseInventory(file, "idioms");
+  expect(find("moved", word)).toBe("a".repeat(64));
+  expect(find("moved", { ...word, language_code: "en" })).toBe("b".repeat(64));
+  const otherScheme = { _source: { ...source, identity_scheme_version: "sample-v2" } };
+  expect(find("moved", { ...word, raw: otherScheme })).toBe("c".repeat(64));
+  expect(find("meaning-1")).toBeUndefined();
+  for (const entry of [
+    { ...word, language_code: "fr" },
+    { ...word, language_code: "en", raw: otherScheme },
+    { ...word, raw: { _source: { ...source, source_entry_key: "unknown" } } },
+    { ...word, raw: { _source: { source_entry_key: "meaning-1" } } },
+    { ...word, management_kind: "user" },
+    { ...word, dictionary_kind: "user" },
+    { ...word, raw: {} },
+  ]) expect(find("meaning-1", entry)).toBeUndefined();
+  expect(() => readSenseInventory(file, "recall")).toThrow("invalid_sense_inventory");
+});
+
+test("v3 rejects invalid or ambiguous bundles in full", () => {
+  for (const data of [
+    { ...bundle, schemaVersion: 4 },
+    { ...bundle, entries: part.entries },
+    { ...bundle, inventories: {} },
+    { ...bundle, inventories: [] },
+    { ...bundle, inventories: [part, null] },
+    { ...bundle, inventories: [part, { ...part, entries: {} }] },
+    { ...bundle, inventories: [{ ...part, purpose: "recall" }] },
+    { ...bundle, inventories: [{ ...part, language: " " }] },
+    { ...bundle, inventories: [{ ...part, identitySchemeVersion: "" }] },
+    { ...bundle, inventories: [{ ...part, entries: [] }] },
+  ]) {
+    const file = install("idioms", data);
+    expect(() => readSenseInventory(file, "idioms")).toThrow("invalid_sense_inventory");
+  }
+  for (const entries of [
+    { "": "a".repeat(64) },
+    { " ": "a".repeat(64) },
+    { other: "A".repeat(64) },
+    { other: null },
+  ]) {
+    const file = install("idioms", {
+      ...bundle, inventories: [part, { ...part, language: "en", entries }],
+    });
+    expect(() => readSenseInventory(file, "idioms")).toThrow("invalid_sense_binding");
+  }
+});
+
+test("v3 recall keeps review decisions separate from idiom bindings", () => {
+  const expected = createHash("sha256").update(JSON.stringify([word.headword, definition])).digest("hex");
+  const file = install("recall", {
+    ...bundle,
+    purpose: "recall",
+    inventories: [{ ...part, entries: { "meaning-1": expected } }],
+  });
+  expect(definitionRecallText("other", word.headword, definition, word)).toBe("Dit is …");
+  expect(definitionRecallText("other", word.headword, definition + " Extra.", word)).toBeUndefined();
+  expect(() => readSenseInventory(file, "idioms")).toThrow("invalid_sense_inventory");
+});
+
+test.each(["true", "false"])("bulk, worker and app keep v2 identities under v3 (full source %s)", async full => {
+  vi.stubEnv("TRANSLATION_PROVIDER", "openai");
+  vi.stubEnv("DICTIONARY_TRANSLATION_FULL_SOURCE_ENABLED", full);
+  const words = [word, {
+    id: "another",
+    language_code: "en",
+    headword: "a test",
+    raw: { _source: source, meanings: [{ definition: "This is a test." }] },
+  }];
+  const inventories = words.map(entry => ({
+    ...part,
+    language: entry.language_code,
+    entries: { "meaning-1": contentFingerprint(normalizeDictionaryContent(entry)) },
+  }));
+  const dbLang = "fr";
+  const before: Awaited<ReturnType<typeof dictionaryMeaningTranslationIdentity>>[] = [];
+  for (const [i, entry] of words.entries()) {
+    install("idioms", { schemaVersion: 2, purpose: "idioms", ...inventories[i] });
+    before.push(await dictionaryMeaningTranslationIdentity({
+      wordEntryId: entry.id, word: { ...entry, management_kind: "source" }, dbLang, provider: "openai",
+    }));
+  }
+  install("idioms", { ...bundle, inventories });
+  for (const [i, entry] of words.entries()) {
+    // The worker RPC carries raw and language_code, without management_kind.
+    const identity = await dictionaryMeaningTranslationIdentity({
+      wordEntryId: entry.id, word: entry, dbLang, provider: "openai",
+    });
+    expect(identity).toEqual(before[i]);
+    expect(identity.request.content.map(field => field.fieldId)).toContain("headword:idiom");
+  }
+  const translations = words.map((entry, i) => ({
+    id: "translation-" + i, word_entry_id: entry.id, status: "ready",
+    source_content_revision: before[i].sourceContentRevision,
+    translation_policy_version: before[i].policyVersion,
+    overlay: { headword: "meaning", headwordIdiom: { text: "meaning", literalText: "literal-" + i } },
+  }));
+  const query = { select: () => query, in: () => query, eq: () => query,
+    then: (resolve: (value: unknown) => void) => resolve({ data: translations, error: null }) };
+  const result = await resolvePlatformV2Translations(
+    { supabase: { from: () => query } } as never,
+    { entries: words.map(w => ({ ...w, dictionary_kind: "curated" })),
+      bindingsByEntryId: new Map(), targetLanguageCode: dbLang },
+  );
+  if (!result.ok) throw new Error(result.error);
+  for (const [i, entry] of words.entries()) {
+    const projection = result.byEntryId.get(entry.id);
+    expect(projection?.entryTranslation?.literalText).toBe("literal-" + i);
+    expect(JSON.stringify(projection)).not.toContain("meaning-1");
+  }
 });

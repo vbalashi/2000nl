@@ -33,6 +33,14 @@ describe("LibrarySenseCardGroup", () => {
     const card = screen.getByTestId("library-sense-card-entry-bank-finance");
     fireEvent.click(within(card).getByRole("button", { name: "Expand meaning" }));
     expect(card).toContainElement(scene());
+    // A stale illustration alone must never suffice, even after projection.
+    const model = buildLibrarySenseCardGroupModel(group, "en");
+    const meaning = model.meanings.find(item => item.entryId === entry.entryId)!;
+    meaning.definition = { ...meaning.definition!, text: "   ", translation: "A translation alone" };
+    view.rerender(<LibrarySenseCardGroup model={model} interfaceLanguage="en" onAction={vi.fn()} />);
+    expect(scene()).toBeNull();
+    view.rerender(article());
+    expect(card).toContainElement(scene());
     entry.contentNodes = entry.contentNodes.filter(node => node.kind !== "definition");
     view.rerender(article());
     expect(scene()).toBeNull();

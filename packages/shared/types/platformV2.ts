@@ -460,7 +460,7 @@ export type PlatformLexicalVariantV2 = {
 };
 
 export type PlatformLexicalRelationV2 = {
-  gloss?: { targetLanguageCode: string; text: string };
+  gloss?: { targetLanguageCode: string; text: string; note?: string };
   kind: string;
   text: string;
   note?: string;

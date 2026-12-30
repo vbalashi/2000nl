@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { ArrowLeftRight, ArrowUpRight, ChevronDown, Link2, BookOpen, Table2 } from "lucide-react";
+import { ArrowLeftRight, ArrowUpRight, ChevronDown, GitCompareArrows, Link2, List, Quote, BookOpen, Table2 } from "lucide-react";
 import {
   PLATFORM_LEXICAL_FORM_SLOTS,
   type PlatformLexicalDetailsV2,
@@ -15,9 +15,9 @@ import { platformV2Message } from "@/lib/platform/platformV2ClientI18n";
 import { getUiMessages } from "@/lib/uiMessages";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import type { ExactLexicalRelationTarget } from "./ArticleLexicalDetails";
-import { RelationDefinitions, relationKey } from "./ArticleLayout";
+import { RelationDefinitions, RelationOrdinals, relationKey } from "./ArticleLayout";
 import { FormGloss, FormValues, sharedGloss } from "./FormGloss";
-import { RelationTranslation } from "./RelationTranslation";
+import { RelationNoteTranslation, RelationTranslation } from "./RelationTranslation";
 import reading from "./articleContent.module.css";
 import details from "./wordDetails.module.css";
 import lexicalStyles from "./lexicalDetails.module.css";
@@ -64,6 +64,22 @@ function presentation(relation: PlatformLexicalRelationV2, exactDefinition?: str
   return { definition, preview: comment, extra: "" };
 }
 
+function relationSection(kind: string) {
+  switch (kind) {
+    case "compare":
+    case "sense":
+    case "confusable":
+      return "compare";
+    case "synonym":
+    case "antonym":
+    case "phrase":
+    case "usage":
+      return kind;
+    default:
+      return "other";
+  }
+}
+
 export function CompactArticle({
   prompts = [],
   showLocalForms = false,
@@ -85,11 +101,15 @@ export function CompactArticle({
   const t = (key: string, values?: Record<string, string>) =>
     platformV2Message(interfaceLanguage, "features.dictionaryMorphology." + key, values);
   const groups = [
+    ["compare", platformV2Message(interfaceLanguage, "features.personalAssistant.compare"), GitCompareArrows],
     ["synonym", copy.wordDetails.synonyms, Link2],
     ["antonym", copy.wordDetails.antonyms, ArrowLeftRight],
+    ["phrase", copy.article.expressions, Quote],
+    ["usage", copy.article.usage, List],
     ["other", t("references"), BookOpen],
   ] as const;
   const definitions = React.useContext(RelationDefinitions);
+  const ordinals = React.useContext(RelationOrdinals);
   const [open, setOpen] = React.useState<number[]>([]);
   const id = React.useId();
   const items = lexical.relations.map((r, i) => {
@@ -98,11 +118,11 @@ export function CompactArticle({
     );
     const exact =
       duplicate && r.targetEntryId && r.targetHeadwordGroupId ? definitions.get(relationKey(r.targetEntryId, r.targetHeadwordGroupId)) : undefined;
-    return { ...r, i, duplicate, ...presentation(r, exact) };
+    const ordinal = r.targetEntryId && r.targetHeadwordGroupId
+      ? ordinals.get(relationKey(r.targetEntryId, r.targetHeadwordGroupId)) : undefined;
+    return { ...r, i, duplicate, ordinal, section: relationSection(r.kind), ...presentation(r, exact) };
   });
-  const firstGroup = groups.find(([kind]) => items.some(item =>
-    kind === "other" || item.kind === kind,
-  ))?.[0];
+  const firstGroup = groups.find(([kind]) => items.some(item => item.section === kind))?.[0];
   const notes = items.filter((item) => item.extra).map((item) => item.i);
   const all = notes.every((i) => open.includes(i));
   const variants = lexical.variants.filter(
@@ -281,9 +301,7 @@ export function CompactArticle({
       {items.length > 0 && (
         <section aria-label={copy.wordDetails.relations} data-lexical-relations>
           {groups.map(([kind, title, Icon]) => {
-            const group = items.filter((r) =>
-              kind === "other" ? !["synonym", "antonym"].includes(r.kind) : r.kind === kind,
-            );
+            const group = items.filter(item => item.section === kind);
             if (!group.length) return null;
             return (
               <div key={kind} className={`${reading.contentSection} ${s.group}`} data-relation={kind}>
@@ -305,6 +323,7 @@ export function CompactArticle({
                     targetHeadwordGroupId,
                     i,
                     duplicate,
+                    ordinal,
                     definition,
                     preview,
                     extra,
@@ -317,17 +336,19 @@ export function CompactArticle({
                         previous.includes(i) ? previous.filter((index) => index !== i) : [...previous, i],
                       );
                     const detailId = id + "-" + i;
-                    const label = [text, definition || preview].filter(Boolean).join(" — ");
+                    const targetLabel = ordinal == null ? text : text + " · " + ordinal;
+                    const label = [targetLabel, definition || preview].filter(Boolean).join(" — ");
                     return (
                       <div key={i} className={s.item} data-lexical-relation={relationKind}>
                         <div className={`${reading.literary} ${s.word}`} lang={contentLanguage} dir="auto">
                           {targetEntryId && targetHeadwordGroupId && onFollow ? (
                             <button
                               type="button"
-                              aria-label={duplicate ? label : undefined}
+                              aria-label={duplicate ? label : targetLabel}
+                              aria-describedby={!duplicate && preview ? detailId + "-preview" : undefined}
                               onClick={() => onFollow({ text, targetEntryId, targetHeadwordGroupId })}
                             >
-                              {text}
+                              {text}{ordinal != null && <sup>{ordinal}</sup>}
                               <ArrowUpRight size={12} aria-hidden />
                             </button>
                           ) : (
@@ -353,7 +374,7 @@ export function CompactArticle({
                           </p>
                         )}
                         {preview && (
-                          <p className={s.explanation} lang={contentLanguage} dir="auto">
+                          <p id={detailId + "-preview"} className={s.explanation} lang={contentLanguage} dir="auto">
                             {preview}
                           </p>
                         )}
@@ -364,6 +385,7 @@ export function CompactArticle({
                             </p>
                           </SenseCardReveal>
                         )}
+                        {(!extra || expanded) && <RelationNoteTranslation gloss={gloss}/>}
                       </div>
                     );
                   },

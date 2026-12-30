@@ -42,6 +42,28 @@ test.each(["direct","reverse"] as const)("standalone %s shows only the question 
   expect(container.querySelector("img")).toHaveAttribute("src",entry.illustration.src);
 });
 
+test.each(["direct","reverse","sentence"] as const)("%s keeps contextual art with a real, visible definition", mode => {
+  const scene = {...entry.illustration, status:"context" as const};
+  const view = buildIdiomCardPresentation({content, direction:mode === "reverse" ? "reverse" : "direct",
+    interfaceLanguage:"en", translationTargetLanguageCode:null});
+  const model = view.answer;
+  const context = mode === "sentence" ? {text:"Her umbrella is blue.",sourceText:"Haar paraplu is blauw.",
+    recallTarget:"umbrella",contentNodeId:"one",sourceTextFingerprint:"one"} : undefined;
+  const props = {...defaults, model, scene, context, reverse:mode === "reverse"};
+  const {container,rerender} = render(<ExerciseReading {...props} revealed={false}/>);
+  const image = () => container.querySelector("img");
+  expect(image()).toBeNull();
+  rerender(<ExerciseReading {...props} revealed/>);
+  expect(image()).toHaveAttribute("src",scene.src);
+  const text = screen.getByText(definition.text);
+  expect(text.closest('[aria-hidden="true"]')).toBeNull();
+  if (context) expect(text.parentElement).toContainElement(image());
+  for (const definitions of [[], model.definitions.map(node => ({...node,text:"  ",translation:"Only a translation"})), model.examples]) {
+    rerender(<ExerciseReading {...props} model={{...model, definitions}} revealed/>);
+    expect(image()).toBeNull();
+  }
+});
+
 test("context highlights only unique literal targets and falls back when the phrase changes", () => {
   const model = {headword:"paraplu",definitions:[],examples:[],repeatCount:0};
   const context = {text:"Her umbrella is blue.",sourceText:"Haar paraplu is blauw.",recallTarget:"umbrella",contentNodeId:"one",sourceTextFingerprint:"one"};
