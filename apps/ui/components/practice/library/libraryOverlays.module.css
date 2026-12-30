@@ -80,3 +80,7 @@
 .menuSeparator{margin:4px 8px;border-top:1px solid var(--practice-border)}
 
 .sheet .collectionSearch > input:focus-visible { outline: none; }
+.menu[data-titled] { width:min(350px,calc(100vw - 24px)); padding:8px; }
+.menuTitle { display:block; padding:8px 12px 0; font-size:var(--practice-text-body-lg); color:var(--practice-text); }
+.menu[data-titled] button { min-height:48px; font-size:var(--practice-text-body); }
+.menu[data-titled] button[aria-checked=true] { background:var(--practice-surface-subtle); color:var(--practice-selected-text); }

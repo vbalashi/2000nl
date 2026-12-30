@@ -106,12 +106,12 @@ export function LibraryFilters({ value, languageOptions, sourceOptions, locale, 
         <div className={f.page}>
           <div className={`session-builder-standard ${f.sections}`}>
           <div className="builder-section-group">
-          <div className={f.languageRow}>
+          {languageOptions.length > 0 && <div className={f.languageRow}>
             <h3>{builder.language}</h3>
             <LanguageScopeControl label={builder.language} menuLabel={copy.searchLanguages} language={locale}
               options={languageOptions.flatMap(option => option.id ? [{ id: option.id, label: option.label }] : [])}
               value={draft.languageCode} onChange={selectLanguage}/>
-          </div>
+          </div>}
           <BuilderSection title={builder.source} summary={sourceName} open={sourceOpen} onToggle={() => {if(sourceOpen){setSearchOpen(false);setQuery("");}setSourceOpen(!sourceOpen);}}>
             <div className={f.sourceToolbar}>
               <button ref={searchButton} type="button" className={f.icon}

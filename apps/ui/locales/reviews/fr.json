@@ -2578,15 +2578,7 @@
   "tour.guestOfferTitle": {"source":"Want a tour of 2000nl?","translationHash":"671576754378edaf8bd51991d8f321b92d8ae4c847227a36728eacfe0d694775"},
   "tour.guestOfferBody": {"source":"Learn how to build your own library, create training sessions and track your progress.","translationHash":"386f600ca17ab92df06eec7b1d9ceb936e9098452301bacd65bda50c35845dd2"},
   "tour.guestOfferStart": {"source":"Start tour","translationHash":"e80df64bf2524dea5d646f7284173632c90ef5865b09a461c09420a6d207e23f"},
-  "features.editorialCatalog.goals": {"source":"Goals","translationHash":"336d169afeecd1ce1a4f3b3cb7db99ee51d5a6992f94852813aa3dbfa9d1e7d9"},
-  "features.editorialCatalog.allGoals": {"source":"All goals","translationHash":"c99ae18e59894805653a4f2c1770decce36154961c2b1252aa73a926617c168a"},
-  "features.editorialCatalog.skills": {"source":"Skills","translationHash":"413923285a15674416c3f5de88ea3d55d5fc867f0e37662e848ba733b50661d3"},
-  "features.editorialCatalog.allSkills": {"source":"All skills","translationHash":"8af1b902c89ba691205248b7b7203e3fd0538caa019f8d0bbd87eab39ceca8e8"},
-  "features.editorialCatalog.writing": {"source":"Writing","translationHash":"5089ae55d913c2e0d3013b8d72b1066c8ae8af4cf47d6f9ef94170b3f576ff9f"},
-  "features.editorialCatalog.reading": {"source":"Reading","translationHash":"2de030d3cd705f85f39251d5aef0229e5351d6da65c74980f3e83f59d90cb40a"},
-  "features.editorialCatalog.speaking": {"source":"Speaking","translationHash":"a5dcfc120dacda491e726b50996c9ef4c2ea48f2628346e7f6aff253e3a21dd1"},
-  "features.editorialCatalog.listening": {"source":"Listening","translationHash":"070463c8a8c5e0fa32a3b5c449fa06a3b6f7af6559a712743eab223cdd8b681f"},
-  "features.editorialCatalog.task": {"source":"Practice task","translationHash":"ae9ea75eee0671cafadb7307b5b05c73907e46e91f0320c89b80ece7a4bafa74"},
-  "features.editorialCatalog.selfCheck": {"source":"Self-check","translationHash":"28750a3e2577db4a930c4639d3cf3c12551adf7805877a5cae7000da67882602"},
-  "features.editorialCatalog.searchGoals": {"source":"Search goals and collections","translationHash":"5d34b45cf8f1be7e3e1c25e8666e7b9bf31083dcf8e8c743c1d3b57d58b4f76f"}
+  "ui.languageSwitcher.learning": {"source":"Learning","translationHash":"4cf3c8cd25847c9ed7c03589a578bbfe4a1c6becbd8a0ec989f2db936fa7c3ff"},
+  "ui.languageSwitcher.manage": {"source":"Manage languages","translationHash":"8e5fe89e3724abc9787050035bda2d1c689b789a9e8bc27e033329344e2f4bd6"},
+  "ui.languageSwitcher.hint": {"source":"Switch dictionaries, training and collections. Your progress is saved for each language.","translationHash":"4668bb4e7569da7ece48e15c9c3ded374444ec94374c38857a6de0ae9eb8efd4"}
 }

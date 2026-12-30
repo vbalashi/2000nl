@@ -61,11 +61,12 @@ test("clears only confirmed account records, terminal reports and settled receip
   const guestDecision = "2000nl:guest-registration:v1:dismissed:learner";
   localStorage.setItem(guestDecision, "1");
   const draft = '2000nl.personal-card-drafts.v1.["learner","nl"]';
-  const keep = [guestDecision + "2", chatKey + "2", sessionKey + "2", gradeKey + "2", "sb-other-auth-token", "unrelated"];
+  const keep = [selected + "2:en", guestDecision + "2", chatKey + "2", sessionKey + "2", gradeKey + "2", "sb-other-auth-token", "unrelated"];
   for (const key of keep) localStorage.setItem(key, "untouched");
   for (const key of [gradeKey, gradeKey + ":idiom", gradeKey + ":translation"])
     localStorage.setItem(key, JSON.stringify({ pending: [], settled: [{}] }));
   localStorage.setItem(selected, "training");
+  localStorage.setItem(selected + ":en", "english-training");
   sessionStorage.setItem(draft, JSON.stringify([{ word: "word" }]));
   sessionStorage.setItem(draft.replace("learner", "learner2"), "untouched");
   reports.set("one", { ...report, status: "rejected" });
@@ -74,7 +75,7 @@ test("clears only confirmed account records, terminal reports and settled receip
   expect(await remove()).toBe("removed");
   expect([...reports.keys()]).toEqual(["two"]);
   expect(signOut).toHaveBeenCalledOnce();
-  for (const key of [chatKey, sessionKey, selected, guestDecision, gradeKey, gradeKey + ":idiom", gradeKey + ":translation"])
+  for (const key of [chatKey, sessionKey, selected, selected + ":en", guestDecision, gradeKey, gradeKey + ":idiom", gradeKey + ":translation"])
     expect(localStorage.getItem(key)).toBeNull();
   for (const key of keep) expect(localStorage.getItem(key)).toBe("untouched");
   expect(sessionStorage.getItem(draft)).toBeNull();

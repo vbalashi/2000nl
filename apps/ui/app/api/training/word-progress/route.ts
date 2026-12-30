@@ -33,7 +33,21 @@ export async function GET(request: NextRequest) {
     : new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
   try {
     const [previews, { catalogs }] = await Promise.all([readPreviews(), getRequestInterfaceSnapshot()]);
-    const covers = previews.filter(item => item.language === scope.language);
+    const localized = previews.filter(item => item.language === scope.language);
+    // Level collections may be published without public artwork or preview pages.
+    // The progress RPC still decides which collections and entries are readable.
+    let covers: Parameters<typeof wordProgress>[1] = localized;
+    if (!localized.length) {
+      const levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
+      const slugs = levels.map(level => `dilum-${scope.language}-level-${level.toLowerCase()}`);
+      const lists = await auth.supabase.from("word_lists").select("id,slug,name")
+        .eq("language_code", scope.language).in("slug", slugs);
+      if (lists.error) return jsonNoStore({ error: "word_progress_unavailable" }, 503);
+      covers = slugs.flatMap((slug, index) => {
+        const list = lists.data?.find(item => item.slug === slug);
+        return list ? [{ listId: list.id, title: list.name, subtitle: levels[index], level: levels[index] }] : [];
+      });
+    }
     const { data, error } = await auth.supabase.rpc("get_word_progress_v1", {
       p_language_code: scope.language,
       p_list_ids: covers.map(item => item.listId),
@@ -49,7 +63,7 @@ export async function GET(request: NextRequest) {
     const result = wordProgress(data, covers, scope, catalog.features.wordProgress.goals);
     if (!result) return empty();
     if (scope.history && "word" in result) return jsonNoStore(await wordHistory(auth, result.id));
-    return jsonNoStore(await withWordMapArt(result, covers));
+    return jsonNoStore(await withWordMapArt(result, localized));
   } catch {
     return jsonNoStore({ error: "word_progress_unavailable" }, 503);
   }

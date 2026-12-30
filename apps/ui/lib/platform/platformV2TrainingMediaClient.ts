@@ -1,3 +1,4 @@
+import { isPronunciationId, type PronunciationOption } from "../audio/pronunciationOptions";
 import type { CurrentTrainingCardContext } from "./trainingCurrentCardClient";
 import { platformV2AuthenticatedJsonHeaders } from "./platformV2Http";
 import { observeDictionaryMeaningTranslation } from "@/lib/translation/dictionaryTranslationObservation";
@@ -26,6 +27,7 @@ type PlatformV2AudioRequest = {
   capability: PlatformAudioCapabilityV2;
   text: string;
   entryId?: string;
+  pronunciationId?: string;
   sourceVersion?: number;
   node?: {contentNodeId:string;sourceTextFingerprint:string};
   currentCard?: CurrentTrainingCardContext;
@@ -95,6 +97,9 @@ async function requestPlatformV2TranslationUncached(
 export async function resolvePlatformV2Audio(
   input: PlatformV2AudioRequest,
 ): Promise<string> {
+  if (input.pronunciationId !== undefined && (!input.entryId || input.node || !isPronunciationId(input.pronunciationId))) {
+    throw new Error("invalid_entry_audio_request");
+  }
   if(input.entryId)return resolveEntryAudio(input,false);
   const key = platformAudioKey(input);
   const prefetched = validPreload(preloadedAudio, key);
@@ -116,6 +121,9 @@ export async function resolvePlatformV2Audio(
 export async function preloadPlatformV2Audio(
   input: PlatformV2AudioRequest,
 ): Promise<string> {
+  if (input.pronunciationId !== undefined && (!input.entryId || input.node || !isPronunciationId(input.pronunciationId))) {
+    throw new Error("invalid_entry_audio_request");
+  }
   if(input.entryId)return prepareEntryAudio(input);
   const key = platformAudioKey(input);
   const existing = validPreload(preloadedAudio, key);
@@ -213,7 +221,7 @@ async function resolvePlatformV2AudioUncached(
 
 const entryAudioPreparations=new Map<string,PreloadedPromise<string>>();
 function prepareEntryAudio(input:PlatformV2AudioRequest):Promise<string>{
-  const key=JSON.stringify([platformAudioKey(input),input.entryId,input.sourceVersion??null,input.node??null,input.currentCard??null]);
+  const key=JSON.stringify([platformAudioKey(input),input.entryId,input.pronunciationId??null,input.sourceVersion??null,input.node??null,input.currentCard??null]);
   const existing=validPreload(entryAudioPreparations,key);
   if(existing)return existing.promise;
   const controller=new AbortController();
@@ -228,6 +236,34 @@ function prepareEntryAudio(input:PlatformV2AudioRequest):Promise<string>{
 
 const entryAudioUrls=new Map<string,{owner:string;expiresAt:number}>();
 const entryAudioRequests=new Map<AbortController,string>();
+export async function listPlatformV2Pronunciations(
+  input: Pick<PlatformV2AudioRequest, "cacheOwnerId" | "sourceVersion" | "currentCard" | "signal"> & { entryId: string },
+): Promise<PronunciationOption[]> {
+  const controller = new AbortController();
+  entryAudioRequests.set(controller, input.cacheOwnerId);
+  const detach = forwardAbortSignal(input.signal, controller);
+  try {
+    const response = await platformFetchWithTimeout("/api/platform/v2/audio", {
+      method: "POST", credentials: "same-origin", cache: "no-store", signal: controller.signal,
+      headers: await platformV2AuthenticatedJsonHeaders(input.cacheOwnerId),
+      body: JSON.stringify({ entryId: input.entryId, sourceVersion: input.sourceVersion,
+        currentCard: input.currentCard, listPronunciations: true }),
+    });
+    if (!response.ok) throw new Error("entry_audio_not_available");
+    const { pronunciations } = await response.json();
+    if (!Array.isArray(pronunciations) || pronunciations.some(p => !isPronunciationId(p?.id)
+      || (p.locale !== null && typeof p.locale !== "string") || typeof p.isDefault !== "boolean")) {
+      throw new Error("invalid_entry_audio_response");
+    }
+    await platformV2AuthenticatedJsonHeaders(input.cacheOwnerId);
+    if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
+    return pronunciations;
+  } finally {
+    detach();
+    entryAudioRequests.delete(controller);
+  }
+}
+
 async function resolveEntryAudio(input:PlatformV2AudioRequest,prepareOnly:boolean):Promise<string> {
   const startedAt=performance.now();
   const controller=new AbortController();
@@ -237,7 +273,7 @@ async function resolveEntryAudio(input:PlatformV2AudioRequest,prepareOnly:boolea
   const response=await platformFetchWithTimeout("/api/platform/v2/audio",{
     method:"POST",credentials:"same-origin",cache:"no-store",signal:controller.signal,
     headers:await platformV2AuthenticatedJsonHeaders(input.cacheOwnerId),
-    body:JSON.stringify({entryId:input.entryId,...(input.sourceVersion!==undefined?{sourceVersion:input.sourceVersion}:{}),...(input.node?{node:input.node}:{}),...(input.currentCard?{currentCard:input.currentCard}:{}),prepareOnly}),
+    body:JSON.stringify({entryId:input.entryId,pronunciationId:input.pronunciationId,...(input.sourceVersion!==undefined?{sourceVersion:input.sourceVersion}:{}),...(input.node?{node:input.node}:{}),...(input.currentCard?{currentCard:input.currentCard}:{}),prepareOnly}),
   });
   if(input.transitionId)recordTrainingTransitionResponse(input.transitionId,
     response.headers.get("x-platform-cache")==="hit"?"audio.cache":"audio.provider",startedAt,response,

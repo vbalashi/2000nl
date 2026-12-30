@@ -35,9 +35,15 @@ const map = async (suffix = ""): Promise<WordPage> => {
   return response.json();
 };
 
+const levels = vi.fn();
+const languageFilter = vi.fn();
+const from = vi.fn();
 beforeEach(() => {
   vi.resetAllMocks();
-  auth.mockResolvedValue({ supabase: { rpc }, principal: { authKind: "first_party" } });
+  levels.mockResolvedValue({ data: [], error: null });
+  languageFilter.mockReturnValue({ in: levels });
+  from.mockReturnValue({ select: () => ({ eq: languageFilter }) });
+  auth.mockResolvedValue({ supabase: { rpc, from }, principal: { authKind: "first_party" } });
   rpc.mockResolvedValue({ data: rows, error: null });
   previews.mockResolvedValue(covers);
 });
@@ -61,6 +67,7 @@ test("rejects duplicate or malformed scope and caller-controlled identities or l
 
 test("home reads no text or cards and returns only a private summary using authorized rows", async () => {
   const response = await query();
+  expect(from).not.toHaveBeenCalled();
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.json()).toEqual({
     goal: { key: "uA1", label: "Уровень A1", section: "По программе", known: 1, total: 2 },
@@ -406,4 +413,27 @@ test("the session gain is first-party, scoped only to a single run, and has no c
   rpc.mockResolvedValueOnce({error:{message:"private"}});
   expect((await request()).status).toBe(503);
   expect(previews).not.toHaveBeenCalled();
+});
+
+test.each(["de", "en"])("uses only authorized %s levels without creating a public preview", async language => {
+  levels.mockResolvedValueOnce({ data: [
+    { id: hidden, slug: `dilum-${language}-level-c2`, name: "Restricted" },
+    { id: a, slug: `dilum-${language}-level-a1`, name: "Vocabulary" },
+  ] });
+  rpc.mockResolvedValueOnce({ data: [row(11, [a], 3, 3)] });
+  const result = await query(`language=${language}&view=map&goal=all`);
+  expect(languageFilter).toHaveBeenCalledWith("language_code", language);
+  expect(levels).toHaveBeenCalledWith("slug", ["a1","a2","b1","b2","c1","c2"].map(l => `dilum-${language}-level-${l}`));
+  expect(rpc).toHaveBeenCalledWith("get_word_progress_v1", expect.objectContaining({ p_list_ids: [a, hidden] }));
+  expect((await result.json()).topics).toEqual([
+    { id: a, title: "Vocabulary", subtitle: "A1", personal: false, known: 1, total: 1 },
+  ]);
+});
+
+test("does not report missing progress when the level catalog is unavailable", async () => {
+  levels.mockResolvedValueOnce({ data: null, error: { message: "private" } });
+  const result = await query("language=de");
+  expect(result.status).toBe(503);
+  expect(await result.json()).toEqual({ error: "word_progress_unavailable" });
+  expect(rpc).not.toHaveBeenCalled();
 });

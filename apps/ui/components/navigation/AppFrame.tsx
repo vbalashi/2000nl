@@ -28,6 +28,7 @@ export type AppFrameProps = {
   onCycleTheme: AppUtilityNavProps["onCycleTheme"];
   onOpenSettings: AppUtilityNavProps["onOpenSettings"];
   children: React.ReactNode;
+  learningLanguage?: React.ReactNode;
   diagnostics?: React.ReactNode;
   assistantPanel?: React.ReactNode;
   assistantOpen?: boolean;
@@ -44,6 +45,7 @@ const primaryDestination = (destination: AppDestination) =>
     : null;
 
 function AppHeader({
+  learningLanguage,
   activeDestination,
   interfaceLanguage,
   themePreference,
@@ -60,11 +62,14 @@ function AppHeader({
       data-testid="app-header"
       data-app-header="true"
     >
+      <div className={styles.brandGroup}>
       <button type="button" className={styles.brandLink}
         aria-label={formatUiMessage(getUiMessages(interfaceLanguage).navigation.appLabel,{destination:appDestinationLabel(interfaceLanguage,"training")})}
         disabled={navigationDisabled} onClick={() => onNavigate("training")}>
         <BrandLogo as="span" className={styles.brand} accentClassName={styles.brandAccent} />
       </button>
+      {learningLanguage}
+      </div>
       <div className={styles.desktopNav} data-app-primary-navigation="desktop">
         <AppDestinationNav
           active={

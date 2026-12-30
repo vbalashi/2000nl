@@ -1,5 +1,3 @@
-import { EditorialExercise } from "@/components/library/catalog/EditorialExercise";
-import { useExerciseFilters } from "./useExerciseFilters";
 
 import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
@@ -76,7 +74,6 @@ export function TrainingSourcePicker({
   const editorial = new Set(previews
     .filter(item => item.language === languageCode)
     .map(item => `curated:${item.listId}`));
-  for (const list of lists) if (list.exercise) editorial.add(list.value);
   const hasEditorial = editorial.size > 0;
   const [search, setSearch] = useState(false),
     [query, setQuery] = useState(""),
@@ -133,21 +130,12 @@ export function TrainingSourcePicker({
     const bottom = list.scrollTop + list.clientHeight < list.scrollHeight - 1;
     setEdges(previous => previous.top === top && previous.bottom === bottom ? previous : { top, bottom });
   }, []);
-  const exercises = useExerciseFilters(
-    lists.filter(x => x.exercise && (!scoped || eligibility.keys?.has(x.value))),
-    locale, JSON.stringify([userId,languageCode]), kind === "all",
-    () => {
-      setSelectedKind("editorial");
-      if (listRef.current) listRef.current.scrollTop = 0;
-    },
-  );
   const visible = entries.filter(x =>
-    exercises.matches(x) &&
     (!scoped || eligibility.keys?.has(x.kind === "collection" ? x.value : x.kind + ":" + x.value)) &&
     (showEditorial ? x.kind === "collection" && editorial.has(x.value) :
       showPersonal ? x.kind === "collection" && x.value.startsWith("user:") && x.ownership !== "received" :
       sourceTypeMatches(kind,x.kind,x.ownership==='received')) &&
-    (!search||x.server||[x.label, exercises.subtitle(x)].join(" ").toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale))),
+    (!search||x.server||x.label.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale))),
   );
   if (hasEditorial) {
     // Surface the learner's own collections before a long editorial catalog.
@@ -158,7 +146,7 @@ export function TrainingSourcePicker({
   const loading = materialLoading || labelLoading ||
     (scoped && eligibility.keys === undefined) ||
     (showCollections && remote.active && remote.status === "loading");
-  const viewKey = JSON.stringify([userId, locale, kind, showEditorial, query, search, exercises.key]);
+  const viewKey = JSON.stringify([userId, locale, kind, showEditorial, query, search]);
   const settledView = useRef<{
     key: string;
     language: string | undefined;
@@ -195,7 +183,7 @@ export function TrainingSourcePicker({
     observer.observe(list);
     measure();
     return () => observer.disconnect();
-  }, [query, kind, showEditorial, search, entryKey, exercises.key, eligibility.keys, expanded, loading, updateEdges]);
+  }, [query, kind, showEditorial, search, entryKey, eligibility.keys, expanded, loading, updateEdges]);
   const scrollLabel=localizedField("sourcePicker", "scroll")[locale];
   const searchAction = (
     <IconAction
@@ -234,7 +222,6 @@ export function TrainingSourcePicker({
             <BuilderChoice key={value} active={selectedKind === value} disabled={controlsDisabled}
               className={s.collectionChoice} aria-label={label} title={label} onClick={() => {
                 if (selectedKind === value) return;
-                exercises.reset();
                 setSelectedKind(value);
                 if (listRef.current) listRef.current.scrollTop = 0;
               }}>
@@ -246,8 +233,6 @@ export function TrainingSourcePicker({
       </SegmentedControl>
     </div>
   ) : <SourceTypeControl locale={locale} value={kind} onChange={setSelectedKind} disabled={controlsDisabled} showLabels={showLabels}/>;
-  const selectedExercise = draft.materialMode === "collection" && !draft.librarySelection?.labelId &&
-    !loading && visible.find(row => row.value === draft.listValue)?.exercise;
   const content = (
     <div data-onboarding="source-picker" className={s.source}>
       <div
@@ -276,7 +261,6 @@ export function TrainingSourcePicker({
           /></SearchField>
         </div>
       </div>
-      {!controlsDisabled && !loading && exercises.controls}
       <div className={s.source_window}>
       {edges.top&&<button type="button" className={`${s.edge} ${s.edgeTop}`} aria-label={scrollLabel[0]} onClick={()=>listRef.current?.scrollBy({top:-180,behavior:"smooth"})}><ChevronUp size={14}/></button>}
       <div ref={listRef} className={s.source_list} aria-busy={loading} style={loading && settledListHeight.current ? {minHeight: settledListHeight.current} : undefined} onScroll={updateEdges}>
@@ -300,7 +284,7 @@ export function TrainingSourcePicker({
               type="button"
               data-onboarding="source-option" data-source-value={x.value}
               key={x.kind + ":" + x.value}
-              aria-label={hasEditorial ? [x.label, exercises.subtitle(x), typeLabel].filter(Boolean).join(", ") : x.label}
+              aria-label={hasEditorial ? `${x.label}, ${typeLabel}` : x.label}
               aria-pressed={Boolean(active)}
               onClick={() => {
                 if(remote.active&&'server'in x&&x.server){const row=remote.page.collections.find(row=>'user:'+row.id===x.value);if(row)remote.scope?.onTrainingResolved?.([row.id],[row]);}
@@ -324,7 +308,7 @@ export function TrainingSourcePicker({
               }}
             >
               {!hasEditorial && (x.kind==="dictionary"?<BookOpen size={14}/>:x.kind==="label"?<Folder size={14}/>:x.ownership==="received"?<Share2 size={14}/>:<Layers size={14}/>)}
-              <span className={hasEditorial ? s.collectionName : undefined}>{x.label}{x.exercise && <span className={s.exerciseMeta}>{exercises.subtitle(x)}</span>}</span>
+              <span className={hasEditorial ? s.collectionName : undefined}>{x.label}</span>
               <span className={s.sourceMeta}><Check size={14} className={active ? s.checkVisible : s.checkHidden} aria-hidden="true"/><small>{typeLabel}</small></span>
             </button>
           );
@@ -335,9 +319,6 @@ export function TrainingSourcePicker({
       {retained && retained.rows.length > 0 && <DelayedReadNotice><ReadPlaceholder inline className={s.loadingNotice} label={loadingMessage}/></DelayedReadNotice>}
       {edges.bottom&&<button type="button" className={`${s.edge} ${s.edgeBottom}`} aria-label={scrollLabel[1]} onClick={()=>listRef.current?.scrollBy({top:180,behavior:"smooth"})}><ChevronDown size={14}/></button>}
       </div>
-      {selectedExercise && languageCode && (
-        <EditorialExercise key={draft.listValue} exercise={selectedExercise} language={languageCode} locale={locale} />
-      )}
     </div>
   );
   const toolbar=<div className={`${s.source_toolbar} ${hasEditorial ? s.collectionToolbar : ""}`}>{searchAction}{filters}</div>;

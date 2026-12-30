@@ -1146,6 +1146,11 @@
         "source": "Источники не найдены."
       }
     },
+    "languageSwitcher": {
+      "learning": "Изучаю",
+      "manage": "Управление языками",
+      "hint": "Сменятся словарь, тренировки и коллекции. Прогресс по каждому языку сохранится."
+    },
     "statistics": {
       "learningLanguage": "Изучаемый язык",
       "more": "Ещё",
@@ -2564,18 +2569,7 @@
       "practiceNamed": "Тренироваться · {title}",
       "allTopics": "Все темы",
       "allLevels": "Все уровни",
-      "saveTraining": "Сохранить в тренировки",
-      "goals": "По целям",
-      "allGoals": "Все цели",
-      "skills": "Навыки",
-      "allSkills": "Все навыки",
-      "writing": "Письмо",
-      "reading": "Чтение",
-      "speaking": "Говорение",
-      "listening": "Аудирование",
-      "task": "Задание",
-      "selfCheck": "Самопроверка",
-      "searchGoals": "Поиск по целям и подборкам"
+      "saveTraining": "Сохранить в тренировки"
     },
     "dictionaryMorphology": {
       "shortSlots": {

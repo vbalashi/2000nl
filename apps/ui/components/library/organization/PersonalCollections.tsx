@@ -48,7 +48,7 @@ import s from "./organization.module.css";
 
 type CatalogCollection=WordListSummary&{ownership?:'owned'|'received';isShared?:boolean;accessDescription?:string;labelIds?:string[]};
 export type CollectionCatalogScopeRequest={userId:string;id:string;name:string;kind:'label'|'group';request:number};
-type Props = Pick<CollectionBrowser,"translationLang"|"articleActions"|"onTrainSelection"|"trainingNotice"> & {initialCollection?:WordListSummary;scopeRequest?:CollectionCatalogScopeRequest;active: boolean; userId: string; language: string; locale: OnboardingLanguage; collections: WordListSummary[]; editorialStarter?: WordListSummary; onReload: () => Promise<void>; onOpen: (collection: WordListSummary, filter?: CollectionWordFilter) => void; onOpenReceived?: (collection:WordListSummary, filter?: CollectionWordFilter)=>void; onOpenLabel?: (label:{id:string;name:string}) => void};
+type Props = Pick<CollectionBrowser,"translationLang"|"articleActions"|"onTrainSelection"|"trainingNotice"> & {collectionIds?: Map<string,string>;initialCollection?:WordListSummary;scopeRequest?:CollectionCatalogScopeRequest;active: boolean; userId: string; language: string; locale: OnboardingLanguage; collections: WordListSummary[]; editorialStarter?: WordListSummary; onReload: () => Promise<void>; onOpen: (collection: WordListSummary, filter?: CollectionWordFilter) => void; onOpenReceived?: (collection:WordListSummary, filter?: CollectionWordFilter)=>void; onOpenLabel?: (label:{id:string;name:string}) => void};
 const editorialPublisher = "Dilum Labs";
 
 // The single pinned starter is outside the personal catalog RPC. Its raw
@@ -71,7 +71,7 @@ function displayLabelDescription(label: CollectionLabel, product: string) {
   return label.description?.trim();
 }
 
-export function PersonalCollections({active, userId, language, locale, collections, editorialStarter, onReload, onOpen, onOpenReceived, onOpenLabel, initialCollection, scopeRequest, translationLang, articleActions, onTrainSelection, trainingNotice}: Props) {
+export function PersonalCollections({collectionIds, active, userId, language, locale, collections, editorialStarter, onReload, onOpen, onOpenReceived, onOpenLabel, initialCollection, scopeRequest, translationLang, articleActions, onTrainSelection, trainingNotice}: Props) {
   const t = organizationCopy(locale);
   const labels = usePersonalLabels(active,userId);
   const [scope, setScope] = useState("all");
@@ -171,7 +171,11 @@ export function PersonalCollections({active, userId, language, locale, collectio
   const visibleEditorial = ownership === "all" && effectiveScope === "all" && editorialStarter &&
     editorialStarter.name.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale))
     ? editorialStarter : null;
-  const autoChoice = wide && !detailsSelection && !dismissed ? visibleEditorial ?? visibleRows[0] : null;
+  // Restore only an ID that is still in the current, authorised language catalogue.
+  const collectionKey = JSON.stringify([userId,language]);
+  const rememberedId = collectionIds?.get(collectionKey);
+  const autoChoice = wide && !detailsSelection && !dismissed
+    ? visibleRows.find(row => row.id === rememberedId) ?? visibleEditorial ?? visibleRows[0] : null;
   const editorialDetails = autoChoice?.type === "curated" ? autoChoice : editorialStarter && detailsSelection?.userId === userId && detailsSelection.id === editorialStarter.id
     ? editorialStarter : null;
   const details: CatalogCollection | null = autoChoice?.type === "user" ? autoChoice :
@@ -180,6 +184,8 @@ export function PersonalCollections({active, userId, language, locale, collectio
       ? {...selectedOwnCollection,ownership:"owned",isShared:detailsSelection.isShared} : detailsSelection.row);
   const detailsFocus=React.useRef<HTMLElement|null>(null);
   const setDetails = (row: CatalogCollection | null) => {
+    if (row) collectionIds?.set(collectionKey, row.id);
+    else collectionIds?.delete(collectionKey);
     setDismissed(!row);
     if (row) detailsFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setDetailsSelection(row ? {userId,id:row.id,isShared:row.isShared===true,row} : null);

@@ -1146,6 +1146,11 @@
         "source": "Eşleşen kaynak yok."
       }
     },
+    "languageSwitcher": {
+      "learning": "Öğreniyorum",
+      "manage": "Dilleri yönet",
+      "hint": "Sözlük, alıştırmalar ve koleksiyonlar değişir. İlerlemen her dil için ayrı kaydedilir."
+    },
     "statistics": {
       "learningLanguage": "Öğrenilen dil",
       "more": "Daha fazla",
@@ -2564,18 +2569,7 @@
       "practiceNamed": "Alıştırma · {title}",
       "allTopics": "Tüm konular",
       "allLevels": "Tüm seviyeler",
-      "saveTraining": "Alıştırma’ya kaydet",
-      "goals": "Hedefler",
-      "allGoals": "Tüm hedefler",
-      "skills": "Beceriler",
-      "allSkills": "Tüm beceriler",
-      "writing": "Yazma",
-      "reading": "Okuma",
-      "speaking": "Konuşma",
-      "listening": "Dinleme",
-      "task": "Alıştırma",
-      "selfCheck": "Kendini kontrol et",
-      "searchGoals": "Hedef ve koleksiyon ara"
+      "saveTraining": "Alıştırma’ya kaydet"
     },
     "dictionaryMorphology": {
       "shortSlots": {

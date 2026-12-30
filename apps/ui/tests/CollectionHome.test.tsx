@@ -159,3 +159,14 @@ test("an in-flight card submission disables settings and desktop navigation", ()
   expect(handlers.games).not.toHaveBeenCalled();
   expect(handlers.login).not.toHaveBeenCalled();
 });
+
+test("the guest picker switches to a published topic without mixing languages in the list", () => {
+  const handlers = props(0);
+  const english = {...handlers.topic, slug:"dilum-en-shop", title:"At the shop", language:"en"};
+  render(<CollectionHome {...handlers} collections={[handlers.topic, english]}/>);
+  expect(screen.queryByText(english.title)).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name:/Learning language.*Dutch/}));
+  fireEvent.click(screen.getByRole("menuitemradio", {name:"English"}));
+  expect(handlers.onSelect).toHaveBeenCalledWith(english.slug);
+  expect(handlers.start).not.toHaveBeenCalled();
+});

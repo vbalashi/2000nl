@@ -460,22 +460,24 @@ test("approved overview launches the account main training rather than the curre
  await waitFor(()=>expect(onStart).toHaveBeenCalledWith(savedDraft, "My five words",{trainingId:"main"}));
 });
 
-test("approved overview waits for the saved language catalog before launching", async()=>{
+test("a foreign main training is hidden until its language is selected", async()=>{
  const savedDraft={...initialDraft,listValue:"english-list",sessionSize:5};
  accounts.set("multilingual",{revision:1,document:{schemaVersion:1,mainTrainingId:"english",trainings:[{id:"english",name:"English words",languageCode:"en",draft:savedDraft}]}});
  const onStart=vi.fn(),onTrainingLanguageChange=vi.fn();
  const props={...baseProps,userId:"multilingual",trainingLanguageCode:"nl",hasOwnedSession:false,onStart,onTrainingLanguageChange,trainingLanguageOptions:[{value:"nl",label:"Dutch"},{value:"en",label:"English"}]};
  const view=render(<TrainingTodaySetup {...props}/>);
- await screen.findByRole("heading",{name:"English words",level:2});
- await calculateAndStart();
- expect(onTrainingLanguageChange).toHaveBeenCalledWith("en");expect(onStart).not.toHaveBeenCalled();
+ await screen.findByRole("button",{name:"Create training"});
+ expect(screen.queryByText("English words")).toBeNull();
+ expect(onTrainingLanguageChange).not.toHaveBeenCalled();
  view.rerender(<TrainingTodaySetup {...props} trainingLanguageCode="en" trainingLanguageLoading lists={[]}/>);
  expect(onStart).not.toHaveBeenCalled();
  view.rerender(<TrainingTodaySetup {...props} trainingLanguageCode="en" lists={[{value:"english-list",label:"English source"}]}/>);
+ await screen.findByRole("heading",{name:"English words",level:2});
+ await calculateAndStart();
  await waitFor(()=>expect(onStart).toHaveBeenCalledWith(savedDraft, "English words",{trainingId:"english"}));
 });
 
-test("choosing a language highlights its saved training while the account main remains available", async () => {
+test("choosing a language highlights its saved training and hides the other languages", async () => {
   const nl = { id: "dutch", name: "Dutch starter", languageCode: "nl", draft: initialDraft };
   const en = { id: "english", name: "English starter", languageCode: "en", draft: initialDraft };
   accounts.set("chosen-language", { revision: 1, document: { schemaVersion: 1, mainTrainingId: nl.id, trainings: [nl, en] } });
@@ -485,7 +487,7 @@ test("choosing a language highlights its saved training while the account main r
   await screen.findByRole("heading", { name: nl.name, level: 2 });
   view.rerender(<TrainingTodaySetup {...props} trainingLanguageCode="en" chosenTrainingLanguage="en" />);
   expect(screen.getByRole("heading", { name: en.name, level: 2 })).toBeVisible();
-  expect(screen.getByRole("button", { name: nl.name })).toBeVisible();
+  expect(screen.queryByRole("button", { name: nl.name })).toBeNull();
   view.unmount();
   render(<TrainingTodaySetup {...props} trainingLanguageCode="en" />);
   await screen.findByRole("heading", { name: en.name, level: 2 });
@@ -577,14 +579,14 @@ test("approved overview discloses unavailable dictionaries without losing saved 
  expect(accounts.get("partial-overview")?.document.trainings[0].draft.dictionaryIds).toEqual([dictionaryA,dictionaryLost]);
 });
 
-test("a queued language switch cannot launch a previous account's training",async()=>{
+test("a language switch cannot expose a previous account's training",async()=>{
  const savedDraft={...initialDraft,listValue:"english-list",sessionSize:5};
  accounts.set("old-owner",{revision:1,document:{schemaVersion:1,mainTrainingId:"english",trainings:[{id:"english",name:"Old owner's training",languageCode:"en",draft:savedDraft}]}});
  const onStart=vi.fn(),onTrainingLanguageChange=vi.fn();
  const props={...baseProps,userId:"old-owner",trainingLanguageCode:"nl",hasOwnedSession:false,onStart,onTrainingLanguageChange,trainingLanguageOptions:[{value:"nl",label:"Dutch"},{value:"en",label:"English"}]};
  const view=render(<TrainingTodaySetup {...props}/>);
- await screen.findByRole("heading",{name:"Old owner's training",level:2});
- await calculateAndStart();
+ await screen.findByRole("button",{name:"Create training"});
+ expect(screen.queryByText("Old owner's training")).toBeNull();
  view.rerender(<TrainingTodaySetup {...props} userId="new-owner" trainingLanguageCode="en" lists={[{value:"english-list",label:"English source"}]}/>);
  await screen.findByRole("button",{name:"Create training"});
  expect(onStart).not.toHaveBeenCalled();
@@ -1298,13 +1300,7 @@ test("Save to Training previews a Pick during a quick run and respects the pendi
  expect(onContinue).not.toHaveBeenCalled();
 });
 
-test.each(["ready","error"] as const)("previewing another language waits for Start and catalog (%s)",async catalogStatus=>{
- const catalog=await import("@/components/training/pilot/useTrainingEditorMaterial");
- const foreignLists=[{value:"curated:english",label:"English"}];
- const localCatalog=vi.spyOn(catalog,"useTrainingEditorMaterial").mockReturnValue({
-   lists:foreignLists,dictionaries:[],status:"ready",reload:vi.fn(),
- });
- try {
+test("a paused session cannot preview or launch a saved training from another language", async()=>{
   const owner="preview-other-language";
   const old={id:"old",name:"Daily Dutch",languageCode:"nl",draft:initialDraft};
   const next={id:"new",name:"Daily English",languageCode:"en",draft:{...initialDraft,listValue:"curated:english",sessionSize:5}};
@@ -1314,32 +1310,13 @@ test.each(["ready","error"] as const)("previewing another language waits for Sta
     onBrowseEditorial:vi.fn(),trainingLanguageOptions:[{value:"nl",label:"Dutch"},{value:"en",label:"English"}],
     ownedSession:{id:"run",languageCode:"nl",trainingId:old.id,completed:3,total:10,draft:old.draft},
     onTrainingLanguageChange,onStart,onLoadTraining};
-  const view=render(<TrainingTodaySetup {...props}/>);
-  fireEvent.click(await screen.findByRole("button",{name:next.name}));
-  expect(screen.getByText("5 cards")).toBeVisible();
-  expect(availabilityRequests.mock.lastCall?.[0]).toMatchObject({enabled:true,recipe:{languageCode:"en",draft:next.draft}});
-  fireEvent.click(screen.getByRole("button",{name:old.name}));
+  render(<TrainingTodaySetup {...props}/>);
+  expect(await screen.findByRole("button",{name:"Continue training"})).toBeEnabled();
   expect(screen.getByText("7 cards left")).toBeVisible();
-  fireEvent.click(screen.getByRole("button",{name:next.name}));
+  expect(screen.queryByText(next.name)).toBeNull();
   expect(onTrainingLanguageChange).not.toHaveBeenCalled();
   expect(onLoadTraining).not.toHaveBeenCalled();
-  await calculateAndStart();
-  await waitFor(()=>expect(onTrainingLanguageChange).toHaveBeenCalledExactlyOnceWith("en"));
   expect(onStart).not.toHaveBeenCalled();
-  expect(screen.getByRole("button",{name:old.name})).toBeDisabled();
-  if (catalogStatus==="error") {
-    view.rerender(<TrainingTodaySetup {...props} trainingLanguageCode="en" status="error" startBlocked/>);
-    expect(screen.getByRole("button",{name:old.name})).toBeEnabled();
-    fireEvent.click(screen.getByRole("button",{name:old.name}));
-    view.rerender(<TrainingTodaySetup {...props} trainingLanguageCode="en" lists={foreignLists}/>);
-    expect(screen.getByText("7 cards left")).toBeVisible();
-    expect(screen.getByRole("button",{name:"Continue training"})).toBeEnabled();
-    expect(onStart).not.toHaveBeenCalled();
-    return;
-  }
-  view.rerender(<TrainingTodaySetup {...props} trainingLanguageCode="en" lists={foreignLists}/>);
-  await waitFor(()=>expect(onStart).toHaveBeenCalledExactlyOnceWith(next.draft,next.name,{trainingId:next.id}));
- } finally { localCatalog.mockRestore(); }
 });
 
 test.each([
@@ -1366,7 +1343,9 @@ test.each([
       ownedSession: {id: "run", languageCode: "nl", trainingId: old.id, completed: 3, total: 10, draft: old.draft},
       onTrainingLanguageChange: vi.fn(), onStart: vi.fn()};
     const view = render(<TrainingTodaySetup {...props}/>);
-    fireEvent.click(await screen.findByRole("button", {name: next.name}));
+    await screen.findByRole("button", {name: "Continue training"});
+    view.rerender(<TrainingTodaySetup {...props} savedPickIntent={{userId,trainingId:next.id}}/>);
+    await screen.findByRole("heading", {name:next.name, level:2});
     expect(props.onTrainingLanguageChange).not.toHaveBeenCalled();
     const preview = availabilityRequests.mock.lastCall?.[0];
     expect(preview.recipe.languageCode).toBe("en");

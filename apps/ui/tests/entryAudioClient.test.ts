@@ -1,7 +1,7 @@
 import {afterEach,beforeEach,expect,test,vi} from "vitest";
 const {headers}=vi.hoisted(()=>({headers:vi.fn()}));
 vi.mock("@/lib/platform/platformV2Http",()=>({platformV2AuthenticatedJsonHeaders:headers}));
-import {clearPlatformV2TrainingMediaCache,preloadPlatformV2Audio,resolvePlatformV2Audio} from "@/lib/platform/platformV2TrainingMediaClient";
+import {listPlatformV2Pronunciations,clearPlatformV2TrainingMediaCache,preloadPlatformV2Audio,resolvePlatformV2Audio} from "@/lib/platform/platformV2TrainingMediaClient";
 const input={cacheOwnerId:"viewer",entryId:"entry-1",capability:{audioId:"header-1",actionId:"play-audio" as const,contentLanguageCode:"nl"},text:"untrusted text"};
 const currentCard={sessionId:"session",permitId:"permit"};
 const response=()=>new Response(new Uint8Array([1,2]),{headers:{"content-type":"audio/mpeg"}});
@@ -59,4 +59,22 @@ test("node playback submits only its entry/node binding and exact permit, never 
   const node={contentNodeId:"example-id",sourceTextFingerprint:"fingerprint"};
   await resolvePlatformV2Audio({...input,node,currentCard});
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({entryId:input.entryId,node,currentCard,prepareOnly:false});
+});
+
+test("list uses the entry and permit only and never creates an audio URL",async()=>{
+  const pronunciations = [{id:"nl-BE",locale:"nl-BE",isDefault:true}];
+  const fetch=vi.fn().mockResolvedValue(Response.json({pronunciations}));
+  vi.stubGlobal("fetch",fetch);
+  expect(await listPlatformV2Pronunciations({...input,currentCard,sourceVersion:3})).toEqual(pronunciations);
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({entryId:input.entryId,currentCard,sourceVersion:3,listPronunciations:true});
+  expect(URL.createObjectURL).not.toHaveBeenCalled();
+});
+
+test("different pronunciation choices have separate preparations and the selected ID reaches playback",async()=>{
+  const fetch=vi.fn().mockImplementation(async()=>response());
+  vi.stubGlobal("fetch",fetch);
+  const a={...input,pronunciationId:"nl-NL"},b={...input,pronunciationId:"nl-BE"};
+  await Promise.all([preloadPlatformV2Audio(a),preloadPlatformV2Audio(b),preloadPlatformV2Audio(a)]);
+  await resolvePlatformV2Audio(b);
+  expect(fetch.mock.calls.map(([,init])=>JSON.parse(init.body).pronunciationId)).toEqual(["nl-NL","nl-BE","nl-BE"]);
 });

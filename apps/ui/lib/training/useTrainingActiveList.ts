@@ -1,4 +1,3 @@
-import { trainingListOption } from "@/lib/collections/editorialExercise";
 import { isDictionarySourceList } from "@/lib/dictionary/sourceProfile";
 import type {OnboardingLanguage} from '@/lib/onboardingI18n';
 import {unavailableReceivedSelection} from '@/lib/collections/sharing/sharedTrainingSelection';
@@ -491,7 +490,12 @@ export function useTrainingActiveList(params: {
 
   const listOptions = useMemo(
     () =>
-      trainingAvailableLists.map(trainingListOption),
+      trainingAvailableLists.map((list) => ({
+        value: `${list.type}:${list.id}`,
+        label: list.name,
+        ...(list.ownership?{ownership:list.ownership}:{}),
+        ...(list.ownership==='received'&&list.available_item_count===0?{disabled:true}:{}),
+      })),
     [trainingAvailableLists],
   );
 

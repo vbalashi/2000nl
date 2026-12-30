@@ -1146,6 +1146,11 @@
         "source": "Keine passenden Quellen."
       }
     },
+    "languageSwitcher": {
+      "learning": "Ich lerne",
+      "manage": "Sprachen verwalten",
+      "hint": "Wörterbuch, Übungen und Sammlungen wechseln. Dein Fortschritt bleibt für jede Sprache erhalten."
+    },
     "statistics": {
       "learningLanguage": "Lernsprache",
       "more": "Mehr",
@@ -2564,18 +2569,7 @@
       "practiceNamed": "Üben · {title}",
       "allTopics": "Alle Themen",
       "allLevels": "Alle Stufen",
-      "saveTraining": "Unter „Üben“ speichern",
-      "goals": "Ziele",
-      "allGoals": "Alle Ziele",
-      "skills": "Fertigkeiten",
-      "allSkills": "Alle Fertigkeiten",
-      "writing": "Schreiben",
-      "reading": "Lesen",
-      "speaking": "Sprechen",
-      "listening": "Hören",
-      "task": "Übung",
-      "selfCheck": "Selbstkontrolle",
-      "searchGoals": "Ziele und Sammlungen suchen"
+      "saveTraining": "Unter „Üben“ speichern"
     },
     "dictionaryMorphology": {
       "shortSlots": {

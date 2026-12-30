@@ -531,20 +531,14 @@ test("saved search only filters rows, handles accents, current and no matches, a
  expect(onSelect).not.toHaveBeenCalled();
 });
 
-test("filtering saved trainings by language cannot interrupt a paused session", async()=>{
+test("saved trainings have no separate language menu and keep the resume action", async()=>{
  const user=userEvent.setup(), onResume=vi.fn(), onSelect=vi.fn(), onLaunch=vi.fn();
- const languages=[{id:"nl",label:"Нидерландский"},{id:"en",label:"Английский"}];
  const trainings=[{...items[0],languageCode:"nl"},{...items[1],languageCode:"nl"},
    {...items[1],id:"english",languageCode:"en",name:"Shopping",language:"English"}];
- render(<TrainingOverview interfaceLanguage="ru" compactRows trainingLanguages={languages}
+ render(<TrainingOverview interfaceLanguage="ru" compactRows
    state={{status:"ready",mainId:"a",trainings,resume:{sessionId:"keep",trainingId:"a",completed:2,total:5}}}
    onResume={onResume} onSelect={onSelect} onLaunch={onLaunch} onEdit={vi.fn()} onCreate={vi.fn()} onRetry={vi.fn()}/>);
- const filter=screen.getByRole("button",{name:/Язык тренировок.*Все языки/});
- await user.click(filter);
- await user.click(screen.getByRole("menuitemradio",{name:"Английский"}));
- expect(filter).toHaveFocus();
- expect(screen.getByRole("button",{name:"Shopping"})).toBeVisible();
- expect(screen.queryByRole("button",{name:"Idioms"})).toBeNull();
+ expect(screen.queryByRole("button",{name:/Язык тренировок/})).toBeNull();
  expect(onSelect).not.toHaveBeenCalled();
  expect(onLaunch).not.toHaveBeenCalled();
  await user.click(screen.getByRole("button",{name:"Продолжить тренировку"}));

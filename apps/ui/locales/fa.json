@@ -1146,6 +1146,11 @@
         "source": "منبعی با این مشخصات پیدا نشد."
       }
     },
+    "languageSwitcher": {
+      "learning": "در حال یادگیری",
+      "manage": "مدیریت زبان‌ها",
+      "hint": "فرهنگ لغت، تمرین‌ها و مجموعه‌ها تغییر می‌کنند. پیشرفت شما برای هر زبان جداگانه ذخیره می‌شود."
+    },
     "statistics": {
       "learningLanguage": "زبان یادگیری",
       "more": "بیشتر",
@@ -2564,18 +2569,7 @@
       "practiceNamed": "تمرین · {title}",
       "allTopics": "همهٔ موضوع‌ها",
       "allLevels": "همهٔ سطح‌ها",
-      "saveTraining": "ذخیره در تمرین",
-      "goals": "هدف‌ها",
-      "allGoals": "همهٔ هدف‌ها",
-      "skills": "مهارت‌ها",
-      "allSkills": "همهٔ مهارت‌ها",
-      "writing": "نوشتن",
-      "reading": "خواندن",
-      "speaking": "گفتار",
-      "listening": "شنیدن",
-      "task": "تمرین",
-      "selfCheck": "خودارزیابی",
-      "searchGoals": "جست‌وجو در هدف‌ها و مجموعه‌ها"
+      "saveTraining": "ذخیره در تمرین"
     },
     "dictionaryMorphology": {
       "shortSlots": {

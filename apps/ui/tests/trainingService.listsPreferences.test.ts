@@ -95,6 +95,7 @@ const importService = async () => {
     searchWordEntries: service.searchWordEntries,
     updateActiveList: service.updateActiveList,
     updateActiveTrainingScope: service.updateActiveTrainingScope,
+    saveLearningLanguagePreference: service.saveLearningLanguagePreference,
     updateUserPreferences: service.updateUserPreferences,
   };
 };
@@ -1091,6 +1092,26 @@ describe("trainingService list and preference characterization", () => {
       },
       { onConflict: "user_id" },
     );
+  });
+
+  test("a learning language save uses only the bounded learning preferences RPC", async () => {
+    const { saveLearningLanguagePreference } = await importService();
+    const timeout = new Error("request aborted");
+    const abortSignal = vi.fn((signal: AbortSignal) => new Promise(resolve => {
+      signal.addEventListener("abort", () => resolve({ error: timeout }), { once: true });
+    }));
+    rpc.mockReturnValueOnce({ abortSignal });
+    vi.useFakeTimers();
+    try {
+      const result = expect(saveLearningLanguagePreference("user-1", "de")).rejects.toBe(timeout);
+      expect(rpc).toHaveBeenCalledExactlyOnceWith("update_learning_preferences",
+        { p_user_id:"user-1", p_language_code:"de" });
+      expect(queries).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await result;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("updateUserPreferences sends learning settings through the explicit RPC", async () => {

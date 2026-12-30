@@ -28,6 +28,28 @@ export type TrainingSessionResumeRecord = {
 };
 
 const storageKey = (userId: string) => `2000nl:training-session:${userId}`;
+// Older records predate the global picker and still own their startup language.
+// Only an explicit switch away from that run should suppress auto-resume.
+export function parkTrainingSession(userId: string) {
+  try {
+    const key = storageKey(userId);
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (parseResumeRecord(saved)?.userId === userId && !saved.parked)
+      window.localStorage.setItem(key, JSON.stringify({...saved, parked:true}));
+  } catch { /* Optional local recovery must not prevent changing language. */ }
+}
+
+export function canRestoreTraining(record: TrainingSessionResumeRecord, language: string) {
+  if (record.languageCode === language) return true;
+  try {
+    const raw = window.localStorage.getItem(storageKey(record.userId));
+    const saved = raw && JSON.parse(raw);
+    return saved?.sessionId === record.sessionId && !saved.parked;
+  } catch { return false; }
+}
+
 const ownerStorageKey = "2000nl:training-session-owner";
 const ownerLockKey = (ownerId: string) =>
   `2000nl:training-session-owner:${ownerId}`;

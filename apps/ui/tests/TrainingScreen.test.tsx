@@ -588,6 +588,7 @@ const fetchUserPreferences = vi.fn().mockResolvedValue({
   translationLang: null,
 });
 const updateUserPreferences = vi.fn().mockResolvedValue(undefined);
+const saveLearningLanguagePreference = vi.fn().mockResolvedValue(undefined);
 const createTrainingSessionPlanKey = vi.fn(
   (userId: string, modes: string[], scope: unknown) =>
     JSON.stringify({ userId, modes, scope }),
@@ -651,6 +652,7 @@ vi.mock("@/lib/trainingService", () => ({
   fetchTrainingWordByLookup,
   fetchUserPreferences,
   updateUserPreferences,
+  saveLearningLanguagePreference,
 }));
 
 vi.mock("@/lib/training/trainingHistoryService", () => ({
@@ -3304,7 +3306,7 @@ test("pilot normalizes a card mode omitted by the authoritative scenario", async
   await clickTrainingAction(normalizedStart);
   await waitFor(()=>expect(updateActiveTrainingScope).toHaveBeenCalledWith(expect.objectContaining({modesEnabled:["word-to-definition"]})));
 });
-test("dictionary search scope changes lookup language without changing training", async () => {
+test("the header changes the dictionary and training language together", async () => {
   updateActiveTrainingScope.mockClear();
   searchDictionaryGroups.mockClear();
 
@@ -3321,12 +3323,24 @@ test("dictionary search scope changes lookup language without changing training"
   fireEvent.click(screen.getByTitle(copy.filters));
   fireEvent.click(screen.getByRole("menuitem", { name: copy.filters }));
   const dialog = screen.getByRole("dialog", { name: copy.filterTitle });
-  const languages = within(dialog).getByRole("group", { name: getUiMessages("en").builder.language });
-  fireEvent.click(within(languages).getByRole("button", { name: "English" }));
-  const apply = within(dialog.querySelector("footer")!).getByRole("button", { name: copy.showResults });
-  await waitFor(() => expect(apply).toBeEnabled());
-  fireEvent.click(apply);
-
+  expect(within(dialog).queryByRole("group", { name: getUiMessages("en").builder.language })).toBeNull();
+  fireEvent.click(within(dialog).getByRole("button", { name: getUiMessages("en").builder.cancel }));
+  const header = within(screen.getByTestId("app-header"));
+  let finishLanguageSave!: () => void;
+  saveLearningLanguagePreference.mockImplementationOnce(() => new Promise<void>(resolve => { finishLanguageSave = resolve; }));
+  startTrainingSession.mockClear();
+  fireEvent.click(header.getByRole("button", {name:/Learning language.*Dutch/}));
+  fireEvent.click(await screen.findByRole("menuitemradio", {name:"English"}));
+  expect(screen.getByRole("menuitemradio", {name:"English"})).toBeDisabled();
+  const training = within(getPrimaryNavigation()).getByRole("button", {name:"Training"});
+  expect(training).toBeDisabled();
+  expect(screen.getByTestId("app-header").closest("[data-app-frame]")).toHaveAttribute("inert");
+  fireEvent.click(training);
+  expect(startTrainingSession).not.toHaveBeenCalled();
+  await act(async () => finishLanguageSave());
+  await waitFor(() => expect(fetchAvailableLists).toHaveBeenCalledWith("user-1","en"));
+  const english = await screen.findByRole("textbox", { name: "Search words" });
+  fireEvent.change(english, {target:{value:"bank"}});
   await waitFor(() =>
     expect(fetchPlatformV2LibraryGroupPage).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -5241,7 +5255,11 @@ test.each(["restored first", "snapshot pending", "restored card pending", "quick
     const { catalogCopy } = await import("@/components/library/catalog/copy");
     try {
       const {CollectionPreviewProvider} = await import("@/lib/collectionPreview");
-      const app = <TrainingScreen user={user} trainingTodaySetupEnabled />;
+      // During snapshot recovery the Training startup gate covers navigation.
+      // Enter via the Library route to exercise the handoff while the read is pending.
+      const pendingSnapshot = timing === "snapshot pending";
+      const app = <TrainingScreen user={user} trainingTodaySetupEnabled
+        destination={pendingSnapshot ? "library" : "training"} />;
       const {container} = render(saving ? <CollectionPreviewProvider value={{
         listId:newList.id,title:newList.name,language:"nl",level:"A1",count:18,slug:"travel",version:"v1",
       }}>{app}</CollectionPreviewProvider> : app);
@@ -5253,7 +5271,11 @@ test.each(["restored first", "snapshot pending", "restored card pending", "quick
       if (timing === "restored card pending") {
         await waitFor(() => expect(fetchNextTrainingWordByScenario.mock.calls[0]?.[11]).toBe(oldSnapshot.sessionId));
       }
-      fireEvent.click(within(getPrimaryNavigation()).getByRole("button", {name: "Library"}));
+      if (pendingSnapshot) {
+        expect(within(screen.getByTestId("app-header")).getByRole("button", {name:/Learning language/})).toBeDisabled();
+      } else {
+        fireEvent.click(within(getPrimaryNavigation()).getByRole("button", {name: "Library"}));
+      }
       const library = within(await screen.findByTestId("library-workspace"));
       fireEvent.click(await library.findByRole("button", {name: catalogCopy("en").tab}));
       fireEvent.click(await library.findByRole("button", {name: saving ? /^All words.*Travel & transport/ : /Travel & transport/}));

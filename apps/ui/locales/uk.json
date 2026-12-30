@@ -1146,6 +1146,11 @@
         "source": "Джерела не знайдено."
       }
     },
+    "languageSwitcher": {
+      "learning": "Вивчаю",
+      "manage": "Керування мовами",
+      "hint": "Зміняться словник, тренування й колекції. Прогрес для кожної мови збережеться."
+    },
     "statistics": {
       "learningLanguage": "Мова навчання",
       "more": "Ще",
@@ -2564,18 +2569,7 @@
       "practiceNamed": "Тренувати · {title}",
       "allTopics": "Усі теми",
       "allLevels": "Усі рівні",
-      "saveTraining": "Додати до тренувань",
-      "goals": "За цілями",
-      "allGoals": "Усі цілі",
-      "skills": "Навички",
-      "allSkills": "Усі навички",
-      "writing": "Письмо",
-      "reading": "Читання",
-      "speaking": "Говоріння",
-      "listening": "Аудіювання",
-      "task": "Завдання",
-      "selfCheck": "Самоперевірка",
-      "searchGoals": "Пошук за цілями й добірками"
+      "saveTraining": "Додати до тренувань"
     },
     "dictionaryMorphology": {
       "shortSlots": {

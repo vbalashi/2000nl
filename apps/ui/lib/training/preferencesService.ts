@@ -111,6 +111,16 @@ export async function saveOnboardingPreferences(
   return data;
 }
 
+export async function saveLearningLanguagePreference(userId: string, languageCode: string): Promise<void> {
+  const { error } = await withPreferenceDeadline(signal =>
+    supabase.rpc("update_learning_preferences", {
+      p_user_id: userId,
+      p_language_code: languageCode,
+    }).abortSignal(signal),
+  );
+  if (error) throw error;
+}
+
 export async function updateUserPreferences(params: {
   userId: string;
   themePreference?: "light" | "dark" | "system";

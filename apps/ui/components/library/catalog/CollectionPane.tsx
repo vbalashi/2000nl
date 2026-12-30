@@ -21,7 +21,6 @@ import { getUiMessages } from "@/lib/uiMessages";
 import { previewArtUrl } from "@/lib/preview";
 import { EMPTY_LIBRARY_ENTRY_FILTERS } from "@/lib/platform/librarySearchScope";
 import { fetchPlatformV2LibraryGroupPage, type PlatformV2LibraryGroupPage } from "@/lib/platform/platformV2LibraryClient";
-import { EditorialExercise } from "./EditorialExercise";
 import { SavePick } from "./SavePick";
 import { catalogCopy } from "./copy";
 import type { CatalogEntry } from "./model";
@@ -172,7 +171,7 @@ export function CollectionPane({
           {art && url && failed !== url && <Image key={url} src={url} alt="" width={576} height={500}
             unoptimized className={s.art} onError={hideFailedCover} />}
           <div className={s.title}>
-            <p>{entry.exercise ? copy.tab : copy.tab + " · " + (topic ? copy.topicLabel(topic) : badge)}</p>
+            <p>{copy.tab} · {topic ? copy.topicLabel(topic) : badge}</p>
             <h2 lang={language} dir="auto">{collection.name}</h2>
             <button type="button" className={s.open} onClick={event => onOpen(event.currentTarget)}>
               {copy.open}<ChevronRight aria-hidden size={14} className="rtl:-scale-x-100" />
@@ -186,7 +185,6 @@ export function CollectionPane({
             {art && <SavePick collection={art} locale={locale} />}
           </div>}
         </div>
-        {entry.exercise && <EditorialExercise exercise={entry.exercise} language={language} locale={locale} />}
         {read.unavailable && <p role="status">{library.unavailableCollectionSource}</p>}
         {read.rows.length > 0 && <LibraryHeadwordGroupResultsList appearance="plain" interfaceLanguage={locale}
           results={read.rows} selectedHeadwordGroupId={selected}

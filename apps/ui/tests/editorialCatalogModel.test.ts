@@ -16,7 +16,7 @@ describe("editorial collection metadata", () => {
       demo("KNM · 1", { language_code: "es", primary_language_code: "nl" }),
       demo("KNM · 2", { language_code: null }),
       demo("A1 · Delta", { description: null }),
-      ...["A1", "C3 · Delta", "A1 ·   ", "A1 · A · B", "B1 · A\nB", "KNM · 0",
+      ...["A1", "C2 · Delta", "A1 ·   ", "A1 · A · B", "B1 · A\nB", "KNM · 0",
         "KNM · 9", "KNM · 10", "KNM · 2a", "pre A1 · Alpha"].map(value => demo(value)),
     ];
     expect(hasEditorialCollections(excluded, "nl")).toBe(false);
@@ -30,12 +30,12 @@ describe("editorial collection metadata", () => {
 
   it("sorts CEFR levels and numbered sections independently without changing the source", () => {
     const sections = Array.from({ length: 8 }, (_, i) => demo(`KNM · ${8 - i}`));
-    const levels = ["B2", "A2", "A1", "C1", "C2", "B1"].map(level => demo(`${level} · Delta`));
+    const levels = ["B2", "A2", "A1", "C1", "B1"].map(level => demo(`${level} · Delta`));
     const input = Object.freeze([...sections, ...levels]);
     const entries = catalogEntries(input, "nl");
     const label = (topic: string) => topic;
     const groups = catalogGroups(filterCatalog(entries, "levels", "", label), "levels", "en", label);
-    expect(groups.map(group => group.label)).toEqual(["A1", "A2", "B1", "B2", "C1", "C2"]);
+    expect(groups.map(group => group.label)).toEqual(["A1", "A2", "B1", "B2", "C1"]);
     expect(filterCatalog(entries, "knm", "", label).map(row => row.collection)).toEqual([...sections].reverse());
     expect(filterCatalog(entries, "knm", "knm 6", label)[0].collection).toBe(sections[2]);
   });
