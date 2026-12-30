@@ -161,7 +161,7 @@ test("AudioFilms reads only prepared headwords, with authorization checked again
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes);
-    for(const extra of [{node:{}},{currentCard},{prepareOnly:true},{text:"other"}])
+    for(const extra of [{node:{}},{currentCard},{prepareOnly:true},{text:"other"},{listPronunciations:true},{pronunciationId:"fr-CA"}])
       expect((await POST(request({entryId:id,...extra}))).status).toBe(400);
     serviceRpc.mockResolvedValueOnce({data:{items:[item]}}).mockResolvedValueOnce({data:{items:[]}});
     expect((await POST(request())).status).toBe(404);
@@ -196,10 +196,39 @@ test("the authorized entry selects its catalog pack and a changed package cannot
     expect(response.status).toBe(200);
     expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes);
     expect(serviceRpc).toHaveBeenCalledTimes(2);
+    const list = await POST(request({entryId: id, listPronunciations: true}));
+    expect(list.status).toBe(200);
+    expect(await list.json()).toEqual({pronunciations: [{id:"fr-CA",locale:"fr-CA",isDefault:true}]});
+    expect((await POST(request({entryId:id, pronunciationId:"fr-FR"}))).status).toBe(404);
+    const chosen = await POST(request({entryId:id, pronunciationId:"fr-CA"}));
+    expect(Buffer.from(await chosen.arrayBuffer())).toEqual(bytes);
+    for (const extra of [{pronunciationId:"fr-CA"}, {listPronunciations:true}]) {
+      serviceRpc.mockResolvedValueOnce({data:{items:[item]}})
+        .mockResolvedValueOnce({data:{items:[{...item,raw:{_source:{source_entry_key:"another"}}}]}});
+      expect((await POST(request({entryId:id,...extra}))).status).toBe(404);
+    }
     await writeFile(root + "/release/manifest.json", manifest + " ");
     expect((await POST(request())).status).toBe(502);
     expect(resolve).not.toHaveBeenCalled();
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test.each([
+  {pronunciationId:"../file"}, {pronunciationId:""}, {pronunciationId:null},
+  {pronunciationId:"fr-FR",node:{}}, {pronunciationId:"fr-FR",listPronunciations:true},
+  {listPronunciations:false}, {listPronunciations:true,prepareOnly:true}, {listPronunciations:true,node:{}},
+])("rejects ambiguous pronunciation request %j before reading an entry", async extra => {
+  expect((await POST(request({entryId:id,...extra}))).status).toBe(400);
+  expect(serviceRpc).not.toHaveBeenCalled();
+  expect(resolve).not.toHaveBeenCalled();
+});
+
+test("discovery and explicit requests never trigger speech for an unconfigured entry", async () => {
+  vi.stubEnv("PREPARED_DICTIONARY_AUDIO_ROOT", "");
+  const r = await POST(request({entryId:id,listPronunciations:true}));
+  expect(await r.json()).toEqual({pronunciations:[]});
+  expect((await POST(request({entryId:id,pronunciationId:"en-GB"}))).status).toBe(404);
+  expect(resolve).not.toHaveBeenCalled();
 });

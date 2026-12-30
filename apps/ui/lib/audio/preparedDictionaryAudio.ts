@@ -1,3 +1,4 @@
+import type { PronunciationOption } from "./pronunciationOptions";
 import fs from "node:fs/promises";
 import path from "node:path";
 import {checkLanguage, dictionarySlug, hash, openAudioCatalog, type AudioBundle} from "./preparedAudioCatalog";
@@ -36,18 +37,44 @@ export async function preparedAudioAvailability(entries?: readonly DictionaryLoo
   };
 }
 
+async function assetFile(root: string, assetPath: string) {
+  const file = await fs.realpath(path.resolve(root, assetPath));
+  if (!file.startsWith(root + path.sep) || !file.endsWith(".mp3")) throw new Error("invalid_audio_path");
+  return file;
+}
+
+// Inspect indexes and file metadata only. Verify the selected bytes on delivery.
+export async function listPreparedPronunciations(entry: DictionaryLookupPayload, text: string) {
+  const catalog = await openAudioCatalog();
+  const slug = dictionarySlug(entry);
+  const available: PronunciationOption[] = [];
+  if (!catalog || !slug) return available;
+  for (const option of catalog.options(slug)) {
+    try {
+      const selected = await catalog.get(slug, option.id);
+      if (!selected) continue;
+      const binding = bindingFor(selected, entry, text);
+      if (!binding || !/^[a-f0-9]{64}$/.test(binding.sha256)) continue;
+      const stat = await fs.stat(await assetFile(selected.realRoot, binding.assetPath));
+      if (stat.isFile() && stat.size > 0) available.push(option);
+    } catch {
+      // A damaged or outdated variant must not hide another valid variant.
+    }
+  }
+  return available;
+}
+
 /** Caller must authorize the source before resolution and reauthorize before delivery. */
-export async function resolvePreparedDictionaryAudio(entry:DictionaryLookupPayload,text:string,locale?:string):Promise<{audio:Buffer;cached:true}|null>{
+export async function resolvePreparedDictionaryAudio(entry:DictionaryLookupPayload,text:string,pronunciationId?:string):Promise<{audio:Buffer;cached:true}|null>{
   const catalog = await openAudioCatalog();
   if (!catalog) return null;
   const slug = dictionarySlug(entry);
-  const bundle = slug ? await catalog.get(slug, locale) : null;
+  const bundle = slug ? await catalog.get(slug, pronunciationId) : null;
   if(!bundle)return null;
   const {realRoot}=bundle;
   const binding=bindingFor(bundle,entry,text);
   if(!binding)return null;
-  const file=await fs.realpath(path.resolve(realRoot,binding.assetPath));
-  if(!file.startsWith(realRoot+path.sep)||!file.endsWith(".mp3"))throw new Error("invalid_audio_path");
+  const file = await assetFile(realRoot, binding.assetPath);
   const audio=await fs.readFile(file);
   if(hash(audio)!==binding.sha256)throw new Error("corrupt_prepared_audio");
   return {audio,cached:true};

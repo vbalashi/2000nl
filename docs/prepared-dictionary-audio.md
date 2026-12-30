@@ -70,6 +70,48 @@ This format covers prepared headwords. It does not configure on-demand
 speech providers, add languages to other application features or deliver
 exercise recordings.
 
+## Discover and choose a prepared pronunciation
+
+First-party clients can request metadata for an authorized headword with
+`POST /api/platform/v2/audio`. The usual source version and current-card
+permit checks apply. The following example uses a synthetic entry.
+
+```json
+{"entryId":"75600000-0000-4000-8000-000000000001","listPronunciations":true}
+```
+
+```json
+{"pronunciations":[
+  {"id":"fr-CA","locale":"fr-CA","isDefault":true},
+  {"id":"fr-FR","locale":"fr-FR","isDefault":false}
+]}
+```
+
+Each variant can supply an optional stable `variant` suffix, for example
+`"variant":"second"`. This adds another pronunciation within a locale,
+with an ID such as `fr-FR:second`. Suffixes use letters A–Z, a–z, digits,
+underscores and hyphens. The complete ID may contain up to 160 characters.
+Keep one unsuffixed variant for the default locale. Legacy single bundles
+return ID `default` with a null locale. Clients should reuse the returned
+ID and avoid deriving it from the displayed label.
+
+The list uses matching indexes and file metadata. It skips missing and
+stale entries, so a word may have no default or no recordings at all.
+The server checks audio bytes against their digest on playback. File paths,
+provider settings and text do not appear in the response.
+
+```json
+{"entryId":"75600000-0000-4000-8000-000000000001","pronunciationId":"fr-FR"}
+```
+
+The latter request returns one private MP3 after authorization is checked
+again. Explicit selection and discovery never invoke speech generation.
+Omitting both fields preserves the existing playback path. The options
+do not apply to example nodes, and only playback permits `prepareOnly`.
+The first-party media client exposes `listPlatformV2Pronunciations` and
+keeps separate preparation keys for different choices. UI controls and
+preference storage are independent of this protocol.
+
 ## AudioFilms Connect
 
 Only authenticated AudioFilms web clients with platform read access can request

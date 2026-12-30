@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { preparedAudioAvailability, resolvePreparedDictionaryAudio } from "../lib/audio/preparedDictionaryAudio";
+import { listPreparedPronunciations, preparedAudioAvailability, resolvePreparedDictionaryAudio } from "../lib/audio/preparedDictionaryAudio";
 
 const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 let root: string;
@@ -109,4 +109,50 @@ it("rejects symlinks to another pack or its assets even inside the catalog", asy
   await fs.rename(path.join(root, "a-fr"), path.join(root, "other"));
   await fs.symlink(path.join(root, "other"), path.join(root, "a-fr"));
   await expect(resolvePreparedDictionaryAudio(entry("a", "fr"), "chat")).rejects.toThrow("invalid_audio_path");
+});
+
+it("lists every matching recording including distinct pronunciations within one locale", async () => {
+  const row = await pack("sample", "en", "en-AU", "en-GB", "en-US", "en-NZ", "en-CA");
+  row.defaultLocale = "en-GB";
+  const variant = { ...row.variants[4], locale: "en-GB", variant: "second" };
+  row.variants[4] = variant;
+  await publish(row);
+  const item = entry("sample", "en");
+  const files = vi.spyOn(fs, "readFile");
+  try {
+    expect(await listPreparedPronunciations(item, "chat")).toEqual([
+      { id: "en-AU", locale: "en-AU", isDefault: false },
+      { id: "en-GB", locale: "en-GB", isDefault: true },
+      { id: "en-US", locale: "en-US", isDefault: false },
+      { id: "en-NZ", locale: "en-NZ", isDefault: false },
+      { id: "en-GB:second", locale: "en-GB", isDefault: false },
+    ]);
+    expect(files.mock.calls.some(([p]) => String(p).endsWith(".mp3"))).toBe(false);
+  } finally {
+    files.mockRestore();
+  }
+  expect((await resolvePreparedDictionaryAudio(item, "chat", "en-GB:second"))?.audio.toString()).toBe(variant.directory);
+  expect((await resolvePreparedDictionaryAudio(item, "chat"))?.audio.toString()).toBe("sample-en-GB");
+  expect(await listPreparedPronunciations(item, "changed")).toEqual([]);
+  expect(await listPreparedPronunciations(entry("sample", "fr"), "chat")).toEqual([]);
+  expect(await listPreparedPronunciations({...item,raw:{_source:{source_entry_key:"other"}}}, "chat")).toEqual([]);
+});
+
+it("keeps other options when the default file is absent and a sibling manifest is stale", async () => {
+  const row = await pack("sample", "fr", "fr-FR", "fr-BE", "fr-CA");
+  await publish(row);
+  await fs.unlink(path.join(root, "sample-fr-FR", "test.mp3"));
+  await fs.appendFile(path.join(root, "sample-fr-BE", "manifest.json"), " ");
+  expect(await listPreparedPronunciations(entry("sample","fr"), "chat")).toEqual([
+    { id: "fr-CA", locale: "fr-CA", isDefault: false },
+  ]);
+});
+
+it("keeps legacy recordings selectable without guessing their locale", async () => {
+  await pack("legacy", "fr", "fr-CA");
+  vi.stubEnv("PREPARED_DICTIONARY_AUDIO_ROOT", path.join(root, "legacy-fr-CA"));
+  const item = entry("legacy", "fr");
+  expect(await listPreparedPronunciations(item, "chat")).toEqual([{id:"default",locale:null,isDefault:true}]);
+  expect((await resolvePreparedDictionaryAudio(item, "chat", "default"))?.audio.toString()).toBe("legacy-fr-CA");
+  expect(await resolvePreparedDictionaryAudio(item, "chat", "fr-FR")).toBeNull();
 });

@@ -8,7 +8,9 @@ import {getAuthenticatedSupabase,jsonNoStore,requirePlatformScope} from "@/lib/p
 import {parseCurrentTrainingCardRead} from "@/lib/platform/currentTrainingCardRequest";
 import {readEntryAudioSource} from "@/lib/audio/entryAudioSource";
 import {contentFingerprint,normalizeDictionaryContent} from "@/lib/platform/projections/dictionaryContent";
-import {resolvePreparedDictionaryAudio} from "@/lib/audio/preparedDictionaryAudio";
+import {isPronunciationId} from "@/lib/audio/pronunciationOptions";
+import {dictionarySlug} from "@/lib/audio/preparedAudioCatalog";
+import {listPreparedPronunciations,resolvePreparedDictionaryAudio} from "@/lib/audio/preparedDictionaryAudio";
 import {resolvePrivateEntryTtsAudio} from "@/lib/audio/ttsCache";
 
 export const runtime="nodejs";
@@ -31,7 +33,10 @@ export async function POST(request:NextRequest) {
   if(connected&&(!body||Object.keys(body).some(key=>key!=="entryId")))
     return jsonNoStore({error:"invalid_entry_audio_request"},400);
   if(!body||Array.isArray(body)||typeof body!=="object"||!uuid(body.entryId)
-    ||Object.keys(body).some(key=>!["entryId","currentCard","prepareOnly","node","sourceVersion"].includes(key))
+    ||Object.keys(body).some(key=>!["entryId","currentCard","prepareOnly","node","sourceVersion","listPronunciations","pronunciationId"].includes(key))
+    ||(body.listPronunciations!==undefined && (body.listPronunciations!==true || body.prepareOnly!==undefined
+        || body.pronunciationId!==undefined || body.node!==undefined))
+    ||(body.pronunciationId!==undefined && (!isPronunciationId(body.pronunciationId) || body.node!==undefined))
     ||(body.sourceVersion!==undefined&&(!Number.isSafeInteger(body.sourceVersion)||body.sourceVersion<1))
     ||(body.prepareOnly!==undefined&&typeof body.prepareOnly!=="boolean"))
     return jsonNoStore({error:"invalid_entry_audio_request"},400);
@@ -48,19 +53,28 @@ export async function POST(request:NextRequest) {
   if(!source||(body.sourceVersion!==undefined&&String(source.entry.content_version)!==String(body.sourceVersion)))return denied;
   const entry=source.entry;
   try {
-    const prepared=body.node?null:await resolvePreparedDictionaryAudio(entry,source.text);
-    if(connected&&!prepared)return denied;
-    const result=prepared??await resolvePrivateEntryTtsAudio(source.text,auth.user.id,entry.language_code);
-    const latest=await read();
-    const stillReadable=Boolean(latest&&latest.text===source.text
-      &&String(latest.entry.content_version)===String(entry.content_version)
-      &&latest.entry.dictionary_id===entry.dictionary_id&&latest.entry.language_code===entry.language_code
-      &&contentFingerprint(normalizeDictionaryContent(latest.entry))===contentFingerprint(normalizeDictionaryContent(entry)));
-    if(!stillReadable)return denied;
-    if(connected&&latest){
-      const key=(value:typeof entry)=> (value.raw as {_source?:{source_entry_key?:string}})?._source?.source_entry_key;
-      if(!key(entry)||key(latest.entry)!==key(entry))return denied;
+    const stillAuthorized = async (checkBinding: boolean) => {
+      const latest = await read();
+      if (!latest || latest.text !== source.text
+        || String(latest.entry.content_version) !== String(entry.content_version)
+        || latest.entry.dictionary_id !== entry.dictionary_id || latest.entry.language_code !== entry.language_code
+        || contentFingerprint(normalizeDictionaryContent(latest.entry)) !== contentFingerprint(normalizeDictionaryContent(entry))) {
+        return false;
+      }
+      if (!checkBinding) return true;
+      const key = (value: typeof entry) => (value.raw as {_source?:{source_entry_key?:string}})?._source?.source_entry_key;
+      return Boolean(key(entry) && key(latest.entry) === key(entry) && dictionarySlug(latest.entry) === dictionarySlug(entry)
+        && latest.entry.dictionary?.language_code === entry.dictionary?.language_code);
+    };
+    if (body.listPronunciations) {
+      const pronunciations = await listPreparedPronunciations(entry, source.text);
+      if (!await stillAuthorized(pronunciations.length > 0)) return denied;
+      return jsonNoStore({ pronunciations });
     }
+    const prepared = body.node ? null : await resolvePreparedDictionaryAudio(entry, source.text, body.pronunciationId);
+    if ((connected || body.pronunciationId !== undefined) && !prepared) return denied;
+    const result = prepared ?? await resolvePrivateEntryTtsAudio(source.text, auth.user.id, entry.language_code);
+    if (!await stillAuthorized(Boolean(prepared))) return denied;
     recordProviderEvent({ kind: "audio_resolution", source: prepared ? "prepared" : result.cached ? "cache" : "generated", purpose: body.prepareOnly ? "prepare" : "resolve" });
     if(body.prepareOnly){
       const response=jsonNoStore({status:"ready"});
