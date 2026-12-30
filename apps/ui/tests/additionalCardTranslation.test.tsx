@@ -243,3 +243,33 @@ test("standalone literal belongs to its own language even when the primary has n
   expect(container.querySelector('[data-translation-language="en"]')).not.toHaveTextContent("соли");
   expect(container.querySelector('[data-translation-language="ru"]')).toHaveTextContent("Скептически (буквально: с крупинкой соли)");
 });
+
+test("training keeps the original definition and example without a cached same-language translation", async () => {
+  const group = {...singleSenseGroup, dictionary: {...singleSenseGroup.dictionary, sourceLanguageCode: "en"}};
+  const entry = {...singleSenseEntry, contentNodes: singleSenseEntry.contentNodes.map(node => ({
+    ...node, text: node.translations[0].text!,
+  }))};
+  const model = buildTrainingSenseCardModel({group, entry, interfaceLanguage: "ru"});
+  expect(model.entryTranslation).toBeUndefined();
+  expect(model.definitions[0].translation).toBeUndefined();
+  expect(model.examples[0].translation).toBeUndefined();
+  expect(model.examples[0].text).toBe(entry.contentNodes[1].text);
+  const {container} = render(<CardTranslationLanguagesProvider primary="en" secondary={null}>
+    <TrainingSenseCardStage model={model} mode="word-to-definition" contentLanguage="en"
+      interfaceLanguage="en" side="answer" onSideChange={vi.fn()} onAction={vi.fn()}/>
+  </CardTranslationLanguagesProvider>);
+  expect(screen.getByText(entry.contentNodes[0].text)).toBeVisible();
+  expect(screen.queryByRole("button", {name: /Translate|Translation is off/})).toBeNull();
+  expect(container.querySelector("[data-translation-language]")).toBeNull();
+  expect(lookup).not.toHaveBeenCalled();
+  expect(request).not.toHaveBeenCalled();
+});
+
+test("a secondary matching the material never preloads or creates an extra translation row", async () => {
+  const {container} = render(<Article primary="en" secondary="nl"/>);
+  await act(async () => {});
+  expect(container.querySelector('[data-translation-language="en"]')).toHaveTextContent("hand");
+  expect(container.querySelector('[data-translation-language="nl"]')).toBeNull();
+  expect(lookup).not.toHaveBeenCalled();
+  expect(request).not.toHaveBeenCalled();
+});

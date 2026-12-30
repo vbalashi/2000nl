@@ -2564,7 +2564,18 @@
       "practiceNamed": "ልምምድ · {title}",
       "allTopics": "ኩሎም ኣርእስቲታት",
       "allLevels": "ኩሎም ደረጃታት",
-      "saveTraining": "ኣብ ልምምድ ዓቅብ"
+      "saveTraining": "ኣብ ልምምድ ዓቅብ",
+      "goals": "ዕላማታት",
+      "allGoals": "ኩሎም ዕላማታት",
+      "skills": "ክእለታት",
+      "allSkills": "ኩሎም ክእለታት",
+      "writing": "ምጽሓፍ",
+      "reading": "ምንባብ",
+      "speaking": "ምዝራብ",
+      "listening": "ምስማዕ",
+      "task": "ልምምድ",
+      "selfCheck": "ርእሰ ገምጋም",
+      "searchGoals": "ዕላማታትን እኩባትን ድለ"
     },
     "dictionaryMorphology": {
       "shortSlots": {

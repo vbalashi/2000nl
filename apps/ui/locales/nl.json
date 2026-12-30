@@ -2564,7 +2564,18 @@
       "practiceNamed": "Oefenen · {title}",
       "allTopics": "Alle onderwerpen",
       "allLevels": "Alle niveaus",
-      "saveTraining": "Opslaan in Training"
+      "saveTraining": "Opslaan in Training",
+      "goals": "Doelen",
+      "allGoals": "Alle doelen",
+      "skills": "Vaardigheden",
+      "allSkills": "Alle vaardigheden",
+      "writing": "Schrijven",
+      "reading": "Lezen",
+      "speaking": "Spreken",
+      "listening": "Luisteren",
+      "task": "Oefenopdracht",
+      "selfCheck": "Controleer jezelf",
+      "searchGoals": "Zoek doelen en collecties"
     },
     "dictionaryMorphology": {
       "shortSlots": {

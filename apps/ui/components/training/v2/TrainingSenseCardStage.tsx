@@ -94,7 +94,7 @@ export function TrainingSenseCardStage({
   guestMedia,
   onAction,
 }: Props) {
-  const additionalLanguage = useAdditionalTranslationLanguage();
+  const additionalLanguage = useAdditionalTranslationLanguage(contentLanguage);
   const answerVisible = side === "answer";
   const [hintVisible, setHintVisible] = React.useState(false);
   const toggleHint = React.useCallback(() => {
@@ -315,7 +315,7 @@ export function TrainingSenseCardStage({
               translationPending={translationState === "pending"}
               translationFailed={translationState === "failed"}
               onRetryTranslation={onRetryTranslation}
-              translationAvailable={translationAvailable}
+              contentLanguage={contentLanguage} translationAvailable={translationAvailable}
               translationLabel={t(translationAvailable ? "senseCard.translation.request" : "senseCard.translation.disabled")}
               audioLabel={t("senseCard.audio.play")}
               busy={busy || moving}

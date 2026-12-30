@@ -2564,7 +2564,18 @@
       "practiceNamed": "Practicar · {title}",
       "allTopics": "Todos los temas",
       "allLevels": "Todos los niveles",
-      "saveTraining": "Guardar en Práctica"
+      "saveTraining": "Guardar en Práctica",
+      "goals": "Objetivos",
+      "allGoals": "Todos los objetivos",
+      "skills": "Destrezas",
+      "allSkills": "Todas las destrezas",
+      "writing": "Escritura",
+      "reading": "Lectura",
+      "speaking": "Expresión oral",
+      "listening": "Comprensión auditiva",
+      "task": "Ejercicio",
+      "selfCheck": "Autoevaluación",
+      "searchGoals": "Buscar objetivos y colecciones"
     },
     "dictionaryMorphology": {
       "shortSlots": {

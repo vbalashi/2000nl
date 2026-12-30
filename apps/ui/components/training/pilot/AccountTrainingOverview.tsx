@@ -1,4 +1,5 @@
 "use client";
+import { cardTranslationLanguages } from "@/lib/translation/cardTranslationLanguages";
 import { AppInstall } from "@/components/system/AppInstall";
 import { useOnboardingActive } from "@/components/onboarding/Onboarding";
 import { SelectedCollection } from "@/components/guest/CollectionContinuation";
@@ -44,7 +45,7 @@ type Props={
  launchPending?:boolean; pending:boolean; ready:boolean; continueDisabled:boolean;
  sourcesSettled?:boolean; onManageLanguages?:()=>void; onOpenLibrary?:()=>void;
  recoveryOptions?:TrainingRecoveryOptions;
- materialUnavailable:string; partialMaterialNotice:string; setupUnavailable:string; translationUnavailable:string; translationLanguage:string|null|undefined;
+ materialUnavailable:string; partialMaterialNotice:string; setupUnavailable:string; translationUnavailable:string; translationLanguage:string|null|undefined; secondaryTranslationLanguage?:string|null;
  onSelect:(training:SavedTraining,action:"edit"|"edit-session"|"load"|"launch")=>void;
  onCreate:()=>void; onEditCurrentSession?:()=>void; onDefaultLaunch:()=>void; onContinue:()=>void; onRetry:()=>void;
  children?:React.ReactNode;
@@ -109,7 +110,8 @@ export function AccountTrainingOverview(p:Props){
   const partial=local&&materialAvailable&&training.draft.materialMode==="selected-dictionaries"&&training.draft.dictionaryIds?.some(id=>!p.dictionaries.some(source=>source.value===id));
   const supported=!local||isTrainingSetupDraftSupported(training.draft,p.scenarios);
   const sentencePaused=training.draft.family==="sentence"||training.draft.scenarioId==="sentences";
-  const translationAvailable=training.draft.family!=="word-in-context"||p.translationLanguage!==null;
+  const translationAvailable = training.draft.family !== "word-in-context" || p.translationLanguage === undefined ||
+    cardTranslationLanguages(training.languageCode, p.translationLanguage, p.secondaryTranslationLanguage).primary !== null;
   const size=training.draft.sessionSize??defaultSessionLength;
   const sourceKind=training.draft.materialMode==='all-dictionaries'||training.draft.materialMode==='selected-dictionaries'?'dictionary':p.lists.find(option=>option.value===training.draft.listValue)?.ownership==='received'?'shared':'collection';
   const sourceLabel=training.draft.librarySelection?.labelName

@@ -115,7 +115,7 @@ export function TrainingIdiomSession({
     exercise: candidate.direction === "direct" ? {prompt:idiomText(content),answer:content.explanation.text}
       : {prompt:content.explanation.text,answer:idiomText(content)}, cardSide: revealed ? "back" : "front", currentCard: currentCard.context } : null, onCurrentCardContextChange);
   React.useLayoutEffect(()=>{currentReadRef.current = currentCard.context && candidate ? {targetId:candidate.targetId,context:currentCard.context} : null;},[candidate,currentCard.context]);
-  const additionalTranslationLanguage = useAdditionalTranslationLanguage();
+  const additionalTranslationLanguage = useAdditionalTranslationLanguage(contentLanguageCode);
   useLatchedTranslationBuffer({ ownerId: userId, sessionId: session.sessionId, generation: session.runGeneration, currentEntryId: candidate?.entryId, currentOrdinal: session.members.find(member => member.targetId === candidate?.targetId)?.ordinal, targetLanguageCode: translationTargetLanguageCode, additionalTargetLanguageCode: additionalTranslationLanguage, members: session.members });
 
   const [choiceIdentity,setChoiceIdentity]=React.useState<string|null>(null);

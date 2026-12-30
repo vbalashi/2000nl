@@ -2577,5 +2577,16 @@
   "features.deviceData.busy": {"source":"Checking local data…","translationHash":"733b9fbfdf3ffa53fea410f35ff54d5082867cf300faf8a29e4ff653b76a043d"},
   "tour.guestOfferTitle": {"source":"Want a tour of 2000nl?","translationHash":"f3d00060518a0aa28175d0d79f9f6b98b6b3d42475c2ef707e4d17eccf72c5ae"},
   "tour.guestOfferBody": {"source":"Learn how to build your own library, create training sessions and track your progress.","translationHash":"79a24fe2cce8f895f35f37978bd6781136e909b3b9599a15c31ef1a249658518"},
-  "tour.guestOfferStart": {"source":"Start tour","translationHash":"3bd938440ffe103a22023f1b8b5ebdfcb32eedd924a547b918a62f392d7d5aa2"}
+  "tour.guestOfferStart": {"source":"Start tour","translationHash":"3bd938440ffe103a22023f1b8b5ebdfcb32eedd924a547b918a62f392d7d5aa2"},
+  "features.editorialCatalog.goals": {"source":"Goals","translationHash":"ddbe8fd7d4ee12fcaeca3dfce2501954d02af7aaf11a8007cb55fefed6118f42"},
+  "features.editorialCatalog.allGoals": {"source":"All goals","translationHash":"6f4997bdebf8fc68f4637d2b03fa942c586d03e7243a143d7428de754ca82061"},
+  "features.editorialCatalog.skills": {"source":"Skills","translationHash":"3600c9098aea0f35101493b769348ed3f8c66774c6f18794549c990e04ad5efb"},
+  "features.editorialCatalog.allSkills": {"source":"All skills","translationHash":"efd9a3482551f6693416b466fd0a485c4ab5c27b3c931324505da59be1567362"},
+  "features.editorialCatalog.writing": {"source":"Writing","translationHash":"69baac0f2d2dac99054f3b9e7226ef3233ed09f412cb589c9bc12e67b50e8b4b"},
+  "features.editorialCatalog.reading": {"source":"Reading","translationHash":"dca8f64910cbbb3687a8afb56b22bebeddded20f979fa48f73af3a9bb4d9df72"},
+  "features.editorialCatalog.speaking": {"source":"Speaking","translationHash":"8399b3f4f927eb8dd552dc2e178a5e0f5df1c2e1c400620bc3626dc8b09b24b4"},
+  "features.editorialCatalog.listening": {"source":"Listening","translationHash":"f104b826a03112c4daae620dc2611f79041046bbf95d466545be5dafd3eb8df1"},
+  "features.editorialCatalog.task": {"source":"Practice task","translationHash":"c9ebdab83b919cf453ade3d55351be0e66c57ec6643a21bbe74bd79bf5ce858d"},
+  "features.editorialCatalog.selfCheck": {"source":"Self-check","translationHash":"1348ef684461c0a949ac30bc428095e32255bdf80ee2b14bf672d1d90f933866"},
+  "features.editorialCatalog.searchGoals": {"source":"Search goals and collections","translationHash":"da421f15aa707cb9e9788bc7af84d5602609236404bc4b531ddf774f2313fdda"}
 }

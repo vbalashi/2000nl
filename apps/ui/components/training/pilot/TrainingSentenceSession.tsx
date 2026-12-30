@@ -81,7 +81,7 @@ export function TrainingSentenceSession(props: Props) {
       sourceVersion: content.entry.sourceVersion ?? 0, stateRevision: candidate.state?.stateRevision ?? "untracked" } : null });
   useTrainingExerciseLookahead(runtime, currentCard);
   React.useLayoutEffect(()=>{currentReadRef.current = currentCard.context && candidate ? {targetId:candidate.targetId,context:currentCard.context} : null;},[candidate,currentCard.context]);
-  const additionalTranslationLanguage = useAdditionalTranslationLanguage();
+  const additionalTranslationLanguage = useAdditionalTranslationLanguage(contentLanguageCode);
   useLatchedTranslationBuffer({ ownerId: userId, sessionId: session.sessionId, generation: session.runGeneration, currentEntryId: candidate?.entryId, currentOrdinal: candidate?.ordinal, targetLanguageCode: translationTargetLanguageCode, additionalTargetLanguageCode: additionalTranslationLanguage, members: session.members });
   const stats = useTranslationTrainingStats(session.sessionId, completed);
 

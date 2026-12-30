@@ -1,3 +1,4 @@
+import { withoutSourceTranslations } from "@/lib/translation/cardTranslationLanguages";
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
 import {
   localizePlatformSemanticTerm,
@@ -76,6 +77,7 @@ export function buildTrainingSenseCardModel({
   entry: PlatformSenseCardEntryV2;
   interfaceLanguage: OnboardingLanguage;
 }): TrainingSenseCardModel {
+  entry = withoutSourceTranslations(entry, group.dictionary.sourceLanguageCode);
   const display = entry.trainingPresentation;
   const { rootNodes: rootContent, orderedNodes } = projectPlatformV2SenseContent(
     display ? { contentNodes: display.contentNodes, capabilities: [] } : entry,

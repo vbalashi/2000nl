@@ -2564,7 +2564,18 @@
       "practiceNamed": "Allenati · {title}",
       "allTopics": "Tutti gli argomenti",
       "allLevels": "Tutti i livelli",
-      "saveTraining": "Salva in Allenamento"
+      "saveTraining": "Salva in Allenamento",
+      "goals": "Obiettivi",
+      "allGoals": "Tutti gli obiettivi",
+      "skills": "Abilità",
+      "allSkills": "Tutte le abilità",
+      "writing": "Scrittura",
+      "reading": "Lettura",
+      "speaking": "Produzione orale",
+      "listening": "Ascolto",
+      "task": "Esercizio",
+      "selfCheck": "Autovalutazione",
+      "searchGoals": "Cerca obiettivi e raccolte"
     },
     "dictionaryMorphology": {
       "shortSlots": {

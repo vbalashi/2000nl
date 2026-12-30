@@ -135,7 +135,7 @@ export function IllustratedMeaningCard({
         headerActions={guestMedia?.headerActions}
         isolateHeaderActivation={Boolean(guestMedia)}
         translationPending={guestMedia?.translationPending ?? translationPending}
-        translationAvailable={Boolean(toggleTranslation)}
+        contentLanguage={contentLanguage} translationAvailable={Boolean(toggleTranslation)}
         translationLabel={guestMedia?.translationLabel ?? t("senseCard.translation.request")}
         audioLabel={t("senseCard.audio.play")}
         moreLabel={t("senseCard.wordDetails.open")}

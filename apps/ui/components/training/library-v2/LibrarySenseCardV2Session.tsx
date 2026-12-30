@@ -1,4 +1,5 @@
 "use client";
+import { usePrimaryTranslationLanguage } from "@/components/practice/article/AdditionalCardTranslation";
 import { dailyExerciseLimitReached } from "@/lib/training/dailyExerciseAllowance";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import {beginLibraryRefresh, beginProviderAction, type FinishProviderAction} from "@/lib/diagnostics/client";
@@ -156,10 +157,9 @@ function SenseCardV2Session({
   onOpenListMembership,
 }: Props & { context: DetailsContext }) {
   const permittedCurrentCard = context === "training-more" ? currentCard : undefined;
-  const translationLanguage =
-    translationTargetLanguageCode === "off"
-      ? null
-      : translationTargetLanguageCode;
+  const translationLanguage = usePrimaryTranslationLanguage(
+    initialGroup?.dictionary.sourceLanguageCode ?? contentLanguageCode, translationTargetLanguageCode,
+  );
   const compatibleInitialGroup = React.useMemo(() => {
     const selectedEntry = initialGroup?.entries.find((entry) =>
       entry.kind === "sense-card"

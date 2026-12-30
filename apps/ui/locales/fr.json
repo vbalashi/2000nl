@@ -2564,7 +2564,18 @@
       "practiceNamed": "S’entraîner · {title}",
       "allTopics": "Tous les thèmes",
       "allLevels": "Tous les niveaux",
-      "saveTraining": "Ajouter à « Entraînement »"
+      "saveTraining": "Ajouter à « Entraînement »",
+      "goals": "Objectifs",
+      "allGoals": "Tous les objectifs",
+      "skills": "Compétences",
+      "allSkills": "Toutes les compétences",
+      "writing": "Expression écrite",
+      "reading": "Compréhension écrite",
+      "speaking": "Expression orale",
+      "listening": "Compréhension orale",
+      "task": "Exercice",
+      "selfCheck": "Autoévaluation",
+      "searchGoals": "Rechercher des objectifs et des collections"
     },
     "dictionaryMorphology": {
       "shortSlots": {
