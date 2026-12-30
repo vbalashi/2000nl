@@ -11,8 +11,10 @@ Manifest shape (synthetic example):
 {"schema":"prepared-dictionary-audio-v1","dictionarySlug":"example-dictionary","bindings":{"native-entry-key":{"textSha256":"sha256-of-trimmed-text","assetPath":"assets/immutable-id.mp3","sha256":"sha256-of-file"}}}
 ```
 
-Bindings use the authorized entry's `raw._source.source_entry_key` and exact
-trimmed text hash. The dictionary slug must match the installed dictionary.
+Bindings use the authorized entry's `raw._source.source_entry_key` and the
+trimmed text hash of either its headword or its persisted
+`raw.lexical_v1.unit_headword` when the recording reads the complete
+expression. The dictionary slug must match the installed dictionary.
 Never use a headword-only cross-dictionary lookup. Missing/stale/corrupt assets
 for the configured dictionary fail closed, without provider generation. Other
 dictionaries and example-node audio retain the existing path. Authorization
@@ -62,9 +64,9 @@ Keep slugs unique, give each variant its own directory, and use directory
 names starting with an ASCII letter or digit followed by letters, digits,
 dots, underscores or hyphens. No symlinked child directories or manifests.
 A malformed root catalog fails closed. A damaged child affects only that
-bundle. Partial bundles without a binding preserve the caller's existing
-missing-recording behavior. Each lookup loads only the default manifests of
-the dictionaries it actually returns.
+bundle. A missing headword binding returns HTTP 404 for a configured dictionary.
+Each lookup loads only the default manifests of the dictionaries it actually
+returns.
 
 This format covers prepared headwords. It does not configure on-demand
 speech providers, add languages to other application features or deliver
@@ -121,4 +123,4 @@ dictionary, native source key and headword hash match. This hint grants no
 access. The audio route checks the current Library entry before and after the
 read, including the native source key. A missing, changed or invalid asset
 returns no recording. The connected path cannot synthesize speech, select a node,
-provide text or use training permits. The first-party path is unchanged.
+provide text or use training permits.

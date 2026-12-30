@@ -3,6 +3,13 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import {checkLanguage, dictionarySlug, hash, openAudioCatalog, type AudioBundle} from "./preparedAudioCatalog";
 import type {DictionaryLookupPayload} from "../platform/lookupService";
+
+export function preparedUnitHeadword(entry: DictionaryLookupPayload) {
+  const lexical = (entry.raw as { lexical_v1?: { unit_headword?: unknown } } | null)?.lexical_v1;
+  const text = typeof lexical?.unit_headword === "string" ? lexical.unit_headword.trim() : "";
+  return text && text.length <= 160 ? text : null;
+}
+
 function bindingFor(bundle: AudioBundle,entry:DictionaryLookupPayload,text:string) {
   const {manifest}=bundle;
   if(dictionarySlug(entry)!==manifest.dictionarySlug)return null;
@@ -14,7 +21,12 @@ function bindingFor(bundle: AudioBundle,entry:DictionaryLookupPayload,text:strin
   if(typeof key!=="string"||!key.trim())throw new Error("prepared_audio_missing_identity");
   if(!Object.hasOwn(manifest.bindings,key))return null;
   const binding=manifest.bindings[key];
-  if(binding.textSha256!==hash(text.trim())||typeof binding.assetPath!=="string"||typeof binding.sha256!=="string")throw new Error("prepared_audio_stale");
+  // Older packages use the index headword. An expression can have its own recording.
+  const sourceTexts = [text.trim(), preparedUnitHeadword(entry)];
+  if (!sourceTexts.some(sourceText => sourceText && binding.textSha256 === hash(sourceText)) ||
+    typeof binding.assetPath !== "string" || typeof binding.sha256 !== "string") {
+    throw new Error("prepared_audio_stale");
+  }
   return binding as {assetPath:string;sha256:string};
 }
 
@@ -64,6 +76,8 @@ export async function listPreparedPronunciations(entry: DictionaryLookupPayload,
   return available;
 }
 
+export class PreparedAudioMissing extends Error {}
+
 /** Caller must authorize the source before resolution and reauthorize before delivery. */
 export async function resolvePreparedDictionaryAudio(entry:DictionaryLookupPayload,text:string,pronunciationId?:string):Promise<{audio:Buffer;cached:true}|null>{
   const catalog = await openAudioCatalog();
@@ -73,7 +87,7 @@ export async function resolvePreparedDictionaryAudio(entry:DictionaryLookupPaylo
   if(!bundle)return null;
   const {realRoot}=bundle;
   const binding=bindingFor(bundle,entry,text);
-  if(!binding)return null;
+  if (!binding) throw new PreparedAudioMissing("prepared_audio_missing_binding");
   const file = await assetFile(realRoot, binding.assetPath);
   const audio=await fs.readFile(file);
   if(hash(audio)!==binding.sha256)throw new Error("corrupt_prepared_audio");

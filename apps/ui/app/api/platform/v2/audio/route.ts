@@ -10,7 +10,7 @@ import {readEntryAudioSource} from "@/lib/audio/entryAudioSource";
 import {contentFingerprint,normalizeDictionaryContent} from "@/lib/platform/projections/dictionaryContent";
 import {isPronunciationId} from "@/lib/audio/pronunciationOptions";
 import {dictionarySlug} from "@/lib/audio/preparedAudioCatalog";
-import {listPreparedPronunciations,resolvePreparedDictionaryAudio} from "@/lib/audio/preparedDictionaryAudio";
+import {listPreparedPronunciations,PreparedAudioMissing,preparedUnitHeadword,resolvePreparedDictionaryAudio} from "@/lib/audio/preparedDictionaryAudio";
 import {resolvePrivateEntryTtsAudio} from "@/lib/audio/ttsCache";
 
 export const runtime="nodejs";
@@ -64,7 +64,8 @@ export async function POST(request:NextRequest) {
       if (!checkBinding) return true;
       const key = (value: typeof entry) => (value.raw as {_source?:{source_entry_key?:string}})?._source?.source_entry_key;
       return Boolean(key(entry) && key(latest.entry) === key(entry) && dictionarySlug(latest.entry) === dictionarySlug(entry)
-        && latest.entry.dictionary?.language_code === entry.dictionary?.language_code);
+        && latest.entry.dictionary?.language_code === entry.dictionary?.language_code
+        && preparedUnitHeadword(latest.entry) === preparedUnitHeadword(entry));
     };
     if (body.listPronunciations) {
       const pronunciations = await listPreparedPronunciations(entry, source.text);
@@ -83,7 +84,7 @@ export async function POST(request:NextRequest) {
     }
     return new Response(new Uint8Array(result.audio),{headers:{"Content-Type":"audio/mpeg","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","X-Platform-Cache":result.cached?"hit":"miss"}});
   } catch(error) {
-    if(connected)return denied;
+    if(connected || error instanceof PreparedAudioMissing)return denied;
     if(error instanceof ProviderWorkError)return jsonNoStore({error:error.code,retryAfterMs:error.retryAfterMs},error.httpStatus);
     return jsonNoStore({error:"entry_audio_unavailable"},502);
   }

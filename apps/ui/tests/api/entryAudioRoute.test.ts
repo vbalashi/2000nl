@@ -109,7 +109,7 @@ test("library audio reads the versioned library source used by its presentation"
   expect(rpc).not.toHaveBeenCalled();
 });
 
-test("a missing recording in a partial bundle falls back to private speech for a training card", async () => {
+test("a missing prepared headword in a partial bundle never triggers speech", async () => {
   const {mkdtemp,writeFile,rm}=await import("node:fs/promises");
   const {tmpdir}=await import("node:os");
   const root=await mkdtemp(tmpdir()+"/entry-audio-");
@@ -120,16 +120,21 @@ test("a missing recording in a partial bundle falls back to private speech for a
     await writeFile(root+"/manifest.json",JSON.stringify({
       schema:"prepared-dictionary-audio-v1",dictionarySlug:"synthetic",bindings:{},
     }));
-    const preparation=await POST(request({entryId:id,currentCard,prepareOnly:true}));
-    expect(preparation.status).toBe(200);
-    expect(await preparation.json()).toEqual({status:"ready"});
+    for (const extra of [{prepareOnly:true}, {}, {pronunciationId:"default"}]) {
+      const response=await POST(request({entryId:id,currentCard,...extra}));
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({error:"entry_audio_not_available"});
+    }
+    const list=await POST(request({entryId:id,currentCard,listPronunciations:true}));
+    expect(await list.json()).toEqual({pronunciations:[]});
+    expect(resolve).not.toHaveBeenCalled();
+
+    rpc.mockResolvedValue({data:{items:[{...item,dictionary_slug:"unconfigured"}]},error:null});
     const playback=await POST(request({entryId:id,currentCard}));
     expect(playback.status).toBe(200);
     expect(playback.headers.get("cache-control")).toBe("private, no-store");
     expect(Buffer.from(await playback.arrayBuffer())).toEqual(bytes);
-    expect(resolve).toHaveBeenCalledTimes(2);
-    expect(resolve).toHaveBeenCalledWith("huis","viewer","nl");
-    expect(rpc).toHaveBeenCalledTimes(4);
+    expect(resolve).toHaveBeenCalledExactlyOnceWith("huis","viewer","nl");
   } finally {
     await rm(root,{recursive:true,force:true});
   }
@@ -178,13 +183,13 @@ test("the authorized entry selects its catalog pack and a changed package cannot
   const sha = (v: string | Buffer) => createHash("sha256").update(v).digest("hex");
   const root = await mkdtemp(tmpdir() + "/entry-audio-catalog-");
   const item = { ...entry, language_code: "fr", dictionary_slug: "fixture", headword: "chat",
-    raw: { _source: { source_entry_key: "native" } } };
+    raw: { _source: { source_entry_key: "native" }, lexical_v1: { unit_headword:"chat noir" } } };
   serviceRpc.mockResolvedValue({ data: { items: [item] }, error: null });
   try {
     vi.stubEnv("PREPARED_DICTIONARY_AUDIO_ROOT", root);
     await mkdir(root + "/release");
     const manifest = JSON.stringify({ schema: "prepared-dictionary-audio-v1", dictionarySlug: "fixture",
-      bindings: { native: { assetPath: "test.mp3", sha256: sha(bytes), textSha256: sha("chat") } } });
+      bindings: { native: { assetPath: "test.mp3", sha256: sha(bytes), textSha256: sha("chat noir") } } });
     await writeFile(root + "/release/manifest.json", manifest);
     await writeFile(root + "/release/test.mp3", bytes);
     await writeFile(root + "/manifest.json", JSON.stringify({
@@ -196,17 +201,26 @@ test("the authorized entry selects its catalog pack and a changed package cannot
     expect(response.status).toBe(200);
     expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes);
     expect(serviceRpc).toHaveBeenCalledTimes(2);
+    const {preparedAudioAvailability}=await import("@/lib/audio/preparedDictionaryAudio");
+    const hasRecording=await preparedAudioAvailability([item]);
+    expect(hasRecording(item)).toBe(true);
+    const changed={...item,raw:{...item.raw,lexical_v1:{unit_headword:"chat sauvage"}}};
+    expect(hasRecording(changed)).toBe(false);
     const list = await POST(request({entryId: id, listPronunciations: true}));
     expect(list.status).toBe(200);
     expect(await list.json()).toEqual({pronunciations: [{id:"fr-CA",locale:"fr-CA",isDefault:true}]});
     expect((await POST(request({entryId:id, pronunciationId:"fr-FR"}))).status).toBe(404);
     const chosen = await POST(request({entryId:id, pronunciationId:"fr-CA"}));
     expect(Buffer.from(await chosen.arrayBuffer())).toEqual(bytes);
-    for (const extra of [{pronunciationId:"fr-CA"}, {listPronunciations:true}]) {
-      serviceRpc.mockResolvedValueOnce({data:{items:[item]}})
-        .mockResolvedValueOnce({data:{items:[{...item,raw:{_source:{source_entry_key:"another"}}}]}});
-      expect((await POST(request({entryId:id,...extra}))).status).toBe(404);
+    for (const extra of [{}, {pronunciationId:"fr-CA"}, {listPronunciations:true}]) {
+      for (const latest of [changed, {...item,raw:{...item.raw,_source:{source_entry_key:"another"}}}]) {
+        serviceRpc.mockResolvedValueOnce({data:{items:[item]}})
+          .mockResolvedValueOnce({data:{items:[latest]}});
+        expect((await POST(request({entryId:id,...extra}))).status).toBe(404);
+      }
     }
+    serviceRpc.mockResolvedValueOnce({data:{items:[{...item,raw:{_source:{source_entry_key:"missing"}}}]}});
+    expect((await POST(request())).status).toBe(404);
     await writeFile(root + "/release/manifest.json", manifest + " ");
     expect((await POST(request())).status).toBe(502);
     expect(resolve).not.toHaveBeenCalled();
