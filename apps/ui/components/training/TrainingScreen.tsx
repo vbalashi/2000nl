@@ -1,4 +1,5 @@
 "use client";
+import { cardTranslationLanguages, withoutSourceTranslations } from "@/lib/translation/cardTranslationLanguages";
 import { BackLayerScope, replaceBackLayerRoute } from "@/components/navigation/useBackLayer";
 import { PickSavingContext } from "@/components/library/catalog/SavePick";
 import { useAccountTrainingSetups } from "@/lib/training/setups/useAccountTrainingSetups";
@@ -497,6 +498,9 @@ function TrainingScreenContent({
   useFirstAccountStep(entryStatus === "started" ? continuation : null, trainingSessionId, sessionCompletedActions);
   const catalogLanguage = entry?.language ?? (candidate && candidate.sessionId === runSelection?.sessionId && destination === "training"
     ? candidate.language : currentTrainingLanguage);
+  const targetsFor = (source: string) => cardTranslationLanguages(source, translationLang, secondaryTranslationLang);
+  const trainingTargets = targetsFor(currentTrainingLanguage);
+  const setupTarget = targetsFor(catalogLanguage).primary;
   const games = useWordGames(user.id, destination, onRequestDestination, currentTrainingLanguage === "nl");
   const gamesActive = games.active;
   const visibleDestination = gamesActive ? "games" : destination === "history"
@@ -1098,8 +1102,7 @@ function TrainingScreenContent({
     setCurrentWord,
     enabledModes,
     contentLanguageCode: currentTrainingLanguage,
-    translationTargetLanguageCode:
-      translationLang === "off" ? null : translationLang,
+    translationTargetLanguageCode: trainingTargets.primary,
     cardFilter,
     newReviewRatio,
     recoverLoadErrors: trainingTodaySetupEnabled,
@@ -1800,7 +1803,7 @@ function TrainingScreenContent({
   const trainingPilot = useTrainingPilotController({
     enabled: trainingTodaySetupEnabled,
     presentationActive: visibleDestination === "training",
-    translationTargetLanguageCode: translationLang === "off" ? null : translationLang,
+    translationTargetLanguageCode: setupTarget,
     interfaceLanguage: onboardingLang,
     setupPrerequisites: trainingSetupPrerequisites,
     activeScenario: setupActiveScenario,
@@ -2575,8 +2578,8 @@ function TrainingScreenContent({
     sessionId: destination === "training" && (activeExerciseFamily === "meaning" || activeExerciseFamily === "word-in-context") ? trainingSessionId : null,
     currentEntryId: currentWord?.id,
     currentCardTypeId: currentMode,
-    targetLanguageCode: translationLang === "off" ? null : translationLang,
-    additionalTargetLanguageCode: secondaryTranslationLang,
+    targetLanguageCode: trainingTargets.primary,
+    additionalTargetLanguageCode: trainingTargets.secondary,
   });
 
   const trainingSessionChrome = sessionChrome;
@@ -2719,9 +2722,10 @@ function TrainingScreenContent({
       // Until reveal, project only the visible side of specialized exercises.
       const promptOnly = specializedSessionId && presentedCard.cardSide === "front" && presentedCard.exercise;
       const word = promptOnly ? promptOnly.prompt : presentedCard.group.header.text;
-      const nodes = promptOnly ? [] : projectPlatformV2SenseContent(trainingEntry).orderedNodes;
+      const material = withoutSourceTranslations(trainingEntry, languageCode);
+      const nodes = promptOnly ? [] : projectPlatformV2SenseContent(material).orderedNodes;
       const definition = nodes.find(node => node.contentNodeId === trainingEntry.summaryContentNodeId) ?? nodes.find(node => node.kind === "definition");
-      const translation = !promptOnly && trainingEntry.translation?.status === "ready" && trainingEntry.translation.isFresh ? trainingEntry.translation : null;
+      const translation = !promptOnly && material.translation?.status === "ready" && material.translation.isFresh ? material.translation : null;
       const editable = Boolean(presentedCard.group.dictionary.isOwnPersonal);
       return {
         entryId: trainingEntry.entryId, word, languageCode, definition: definition?.text ?? "",
@@ -2807,7 +2811,7 @@ function TrainingScreenContent({
         <div hidden={Boolean(shortcutOwner)} className="h-full min-h-0">
         <GlobalAssistantPanel active={assistantOpen && !shortcutOwner} userId={user.id} interfaceLanguage={onboardingLang}
           destinationLabel={appDestinationLabel(onboardingLang, destination)}
-          translationLanguage={translationLang === "off" ? null : translationLang}
+          translationLanguage={targetsFor(assistantContext?.languageCode ?? currentTrainingLanguage).primary}
           languageCode={assistantContext?.languageCode ?? currentTrainingLanguage}
           context={assistantContext}
           trainingFacts={destination === "training" ? assistantTrainingFacts : undefined}
@@ -2977,7 +2981,7 @@ function TrainingScreenContent({
             }}
             onOpenLibrary={() => onRequestDestination("library")}
             interfaceLanguage={onboardingLang}
-            translationTargetLanguageCode={translationLang === "off" ? null : translationLang}
+            translationTargetLanguageCode={setupTarget}
             status={trainingPilot.status}
             startError={startError ?? trainingLoadError}
             initialDraft={trainingPilot.initialDraft}
@@ -3045,9 +3049,7 @@ function TrainingScreenContent({
             session={idiomSession}
             cardFilter={cardFilter}
             contentLanguageCode={currentTrainingLanguage}
-            translationTargetLanguageCode={
-              translationLang === "off" ? null : translationLang
-            }
+            translationTargetLanguageCode={trainingTargets.primary}
             interfaceLanguage={onboardingLang}
             pending={trainingPilot.startPending} startFailed={Boolean(startError || trainingLoadError)}
             sessionSize={nextSessionSize} onRestart={restartCompletedSession}
@@ -3059,8 +3061,8 @@ function TrainingScreenContent({
             onPlayResolvedAudio={(url, label) => playAudio(url, label)}
             onOpenDetails={handleShowCurrentWordDetails} onCurrentCardContextChange={handleCurrentCardContextChange}
           />
-        ) : activeExerciseFamily === "sentence" && sentenceSession && typeof translationLang === "string" && translationLang !== "off" ? (
-          <TrainingSentenceSession interactionDisabled={dailyLimitReached || sessionAuthorityChecking} limitSpeculation={limitExerciseSpeculation} authorityRefreshing={sessionAuthorityRefreshing} presentationActive={visibleDestination === "training" && !dailyLimitReached} pending={trainingPilot.startPending} startFailed={Boolean(startError || trainingLoadError)} sessionSize={nextSessionSize} onRestart={restartCompletedSession} onEdit={() => { setOpenTrainingEditor(true); trainingPilot.returnToToday(); }} sessionName={displayedSessionName} studyTimeEnabled={studyTimeEnabled} key={sentenceSession.sessionId} userId={user.id} session={sentenceSession} contentLanguageCode={currentTrainingLanguage} translationTargetLanguageCode={translationLang} interfaceLanguage={onboardingLang} onExit={exitIdiomSession} onProgress={handleExerciseProgress} onSessionSuperseded={()=>handleTrainingSessionSuperseded(runSelection??undefined)} onHistory={openTrainingHistory} onPlayResolvedAudio={(url, label) => playAudio(url, label)} onOpenDetails={handleShowCurrentWordDetails} onCurrentCardContextChange={handleCurrentCardContextChange} />
+        ) : activeExerciseFamily === "sentence" && sentenceSession && trainingTargets.primary ? (
+          <TrainingSentenceSession interactionDisabled={dailyLimitReached || sessionAuthorityChecking} limitSpeculation={limitExerciseSpeculation} authorityRefreshing={sessionAuthorityRefreshing} presentationActive={visibleDestination === "training" && !dailyLimitReached} pending={trainingPilot.startPending} startFailed={Boolean(startError || trainingLoadError)} sessionSize={nextSessionSize} onRestart={restartCompletedSession} onEdit={() => { setOpenTrainingEditor(true); trainingPilot.returnToToday(); }} sessionName={displayedSessionName} studyTimeEnabled={studyTimeEnabled} key={sentenceSession.sessionId} userId={user.id} session={sentenceSession} contentLanguageCode={currentTrainingLanguage} translationTargetLanguageCode={trainingTargets.primary} interfaceLanguage={onboardingLang} onExit={exitIdiomSession} onProgress={handleExerciseProgress} onSessionSuperseded={()=>handleTrainingSessionSuperseded(runSelection??undefined)} onHistory={openTrainingHistory} onPlayResolvedAudio={(url, label) => playAudio(url, label)} onOpenDetails={handleShowCurrentWordDetails} onCurrentCardContextChange={handleCurrentCardContextChange} />
         ) : (
           <TrainingSessionFrame chrome={trainingSessionChrome}>
           {v2SessionOwned && currentWord && v2SessionMode ? (
@@ -3069,16 +3071,14 @@ function TrainingScreenContent({
             presentationActive={visibleDestination === "training" && !dailyLimitReached}
             studyTimeEnabled={studyTimeEnabled}
             key={JSON.stringify([user.id, trainingSessionId, currentPresentationIdentity ??
-              `${currentWord.id}:${currentMode}`, activeExerciseFamily === "word-in-context" ? translationLang : null])}
+              `${currentWord.id}:${currentMode}`, activeExerciseFamily === "word-in-context" ? trainingTargets.primary : null])}
             cacheOwnerId={user.id}
             nextTransitionId={nextTransitionId ?? undefined}
             presentationIdentity={currentPresentationIdentity}
             word={currentWord}
             mode={v2SessionMode}
             contentLanguageCode={currentTrainingLanguage}
-            translationTargetLanguageCode={
-              translationLang === "off" ? null : translationLang
-            }
+            translationTargetLanguageCode={trainingTargets.primary}
             interfaceLanguage={onboardingLang}
             trainingSessionId={trainingSessionId}
             wordInContext={activeExerciseFamily === "word-in-context"}
@@ -3189,9 +3189,7 @@ function TrainingScreenContent({
                     detailSelection.contentLanguageCode ??
                     currentTrainingLanguage
                   }
-                  translationTargetLanguageCode={
-                    translationLang === "off" ? null : translationLang
-                  }
+                  translationTargetLanguageCode={translationLang}
                   interfaceLanguage={onboardingLang}
                   userId={user.id}
                   userLists={availableLists.filter(

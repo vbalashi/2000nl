@@ -80,7 +80,7 @@ export function TrainingExerciseCard({
   const reveal = () => { capture(); onReveal(); };
   const actionBusy = busy || moving;
   const t = (key: string) => platformV2Message(interfaceLanguage, key);
-  const additionalLanguage = useAdditionalTranslationLanguage();
+  const additionalLanguage = useAdditionalTranslationLanguage(contentLanguage);
   const hasTranslation = hasTrainingCardTranslation(presentation.answer);
   const translationAvailable = hasTranslation || Boolean(onRequestTranslation) || Boolean(additionalLanguage && entryId);
   const feedback = {
@@ -159,7 +159,7 @@ export function TrainingExerciseCard({
               model={presentation.answer}
               translationLanguage={translationLanguage}
               translationVisible={translationVisible}
-              translationAvailable={translationAvailable}
+              contentLanguage={contentLanguage} translationAvailable={translationAvailable}
               translationLabel={t(translationAvailable ? "senseCard.translation.request" : "senseCard.translation.disabled")}
               audioLabel={t("senseCard.audio.play")}
               moreLabel={t("senseCard.wordDetails.open")}

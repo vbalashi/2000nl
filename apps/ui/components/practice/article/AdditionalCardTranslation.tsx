@@ -1,4 +1,5 @@
 "use client";
+import { cardTranslationLanguages } from "@/lib/translation/cardTranslationLanguages";
 import { readCurrentTrainingCard, type CurrentTrainingCardContext } from "@/lib/platform/trainingCurrentCardClient";
 
 import React from "react";
@@ -12,9 +13,17 @@ export function CardTranslationLanguagesProvider({primary,secondary,ownerId,chil
   const active = (value:string|null) => value && value !== "off" ? value : null;
   return <LanguagesContext.Provider value={{primary:active(primary),secondary:active(primary) ? active(secondary) : null,ownerId}}>{children}</LanguagesContext.Provider>;
 }
-export function useAdditionalTranslationLanguage() {
+export function usePrimaryTranslationLanguage(source: string, primary: string | null) {
+  const {secondary} = React.useContext(LanguagesContext);
+  return cardTranslationLanguages(source, primary, secondary).primary;
+}
+export function useSourceOnlyTranslation(source?: string) {
   const {primary,secondary} = React.useContext(LanguagesContext);
-  return secondary && secondary !== primary ? secondary : null;
+  return Boolean(primary && !cardTranslationLanguages(source, primary, secondary).primary);
+}
+export function useAdditionalTranslationLanguage(source?: string) {
+  const {primary,secondary} = React.useContext(LanguagesContext);
+  return cardTranslationLanguages(source, primary, secondary).secondary;
 }
 
 type AdditionalTranslation = {
@@ -31,7 +40,7 @@ export function useAdditionalCardTranslation() { return React.useContext(Additio
 export function AdditionalCardTranslationProvider({entryId,contentLanguage,visible,preload=false,currentCard,children}:{entryId:string;contentLanguage?:string;visible:boolean;preload?:boolean;currentCard?:CurrentTrainingCardContext;children:React.ReactNode}) {
   const sessionId=currentCard?.sessionId, permitId=currentCard?.permitId;
   const scopedPermit = React.useMemo(()=>sessionId && permitId ? {sessionId,permitId} : undefined,[sessionId,permitId]);
-  const language = useAdditionalTranslationLanguage();
+  const language = useAdditionalTranslationLanguage(contentLanguage);
   const active = visible || preload;
   const {primary,ownerId} = React.useContext(LanguagesContext);
   const scope = JSON.stringify([ownerId,entryId,contentLanguage,language,...(scopedPermit ? [scopedPermit.sessionId,scopedPermit.permitId] : [])]);

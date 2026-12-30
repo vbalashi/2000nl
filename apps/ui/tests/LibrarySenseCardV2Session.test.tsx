@@ -9,6 +9,7 @@ vi.mock("@/lib/events/userEventHints",async importOriginal=>{
   noteHintRead.refresh=args[2];noteHintRead.blocked=args[3];return actual.useUserEventHints(...args);
  }};
 });
+import { CardTranslationLanguagesProvider } from "@/components/practice/article/AdditionalCardTranslation";
 import React from "react";
 import { publishPlatformV2CardStateChanged } from "@/lib/platform/platformV2CardStateChanges";
 import { LibraryWordDetail } from "@/components/training/library-v2/LibraryWordDetail";
@@ -2010,6 +2011,40 @@ describe("LibrarySenseCardV2Session", () => {
     expect(screen.queryByRole("button", { name: "Copy to my dictionary" })).not.toBeInTheDocument();
     expect(copyEntry).not.toHaveBeenCalled();
   });
+
+  test.each([["en", "ru", "ru"], ["ru", "en", "ru"], ["en", null, null]])(
+    "English material with %s + %s only reads and offers a different language",
+    async (primary, secondary, expected) => {
+      fetchGroup.mockResolvedValue({...multiSenseBankGroup,
+        dictionary: {...multiSenseBankGroup.dictionary, sourceLanguageCode: "en"},
+        entries: [{...financeEntry,
+          wordDetails: {
+            entryId: financeEntry.entryId, lexicalRelations: [], labels: [], grammarNotes: [], usageNotes: [],
+            pronunciationNotes: [{detailId: "ipa", text: "/bæŋk/"}], forms: [], references: [],
+          },
+          translation: expected ? {...financeEntry.translation!, targetLanguageCode: expected, text: "банк"} : null,
+          contentNodes: financeEntry.contentNodes.map(node => ({...node,
+            text: node.kind === "definition" ? "A financial institution" : "Where is the bank?",
+          })),
+        }],
+      });
+      const {container} = render(<CardTranslationLanguagesProvider primary={primary} secondary={secondary}>
+        <LibrarySenseCardV2Session entryId={financeEntry.entryId} headword="bank"
+          contentLanguageCode="en" translationTargetLanguageCode={primary} interfaceLanguage="en"/>
+      </CardTranslationLanguagesProvider>);
+      await screen.findByTestId("library-sense-card-group");
+      expect(fetchGroup).toHaveBeenCalledWith(expect.objectContaining({translationTargetLanguageCode: expected}));
+      expect(screen.getByText("A financial institution")).toBeVisible();
+      expect(screen.getByText("/bæŋk/")).toBeVisible();
+      expect(screen.getByText("Where is the bank?")).toBeVisible();
+      if (expected) {
+        fireEvent.click(screen.getByRole("button", {name: "Translate"}));
+        expect(container.querySelector('[data-translation-language="ru"]')).toHaveTextContent("банк");
+      } else expect(screen.queryByRole("button", {name: /Translate|Translation is off/})).toBeNull();
+      expect(container.querySelector('[data-translation-language="en"]')).toBeNull();
+      expect(fetchGroup.mock.calls.every(([input]) => input.translationTargetLanguageCode === expected)).toBe(true);
+    },
+  );
 
   test("normalizes the translation-off sentinel before lookup", async () => {
     render(

@@ -1,4 +1,5 @@
 "use client";
+import { usePrimaryTranslationLanguage } from "@/components/practice/article/AdditionalCardTranslation";
 import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { searchResultArticle } from "@/lib/languages/nounArticle";
@@ -298,6 +299,7 @@ export function DictionarySearchTab({
   const keepDictionaryScope = Boolean(dictionaryId && dictionaryId === searchState.assistantDictionaryId);
   const searchEnabled = open || preload;
   const searchLanguage = languageCode ?? language;
+  const searchTranslation = usePrimaryTranslationLanguage(searchLanguage, translationLang);
   const material = useLibraryMaterialSelection(
     searchEnabled,
     searchLanguage,
@@ -432,7 +434,7 @@ export function DictionarySearchTab({
     scope: {
       userId,
       contentLanguageCode: searchLanguage,
-      translationLanguageCode: translationLang,
+      translationLanguageCode: searchTranslation,
       dictionaryId,
       query,
       page,
@@ -1408,7 +1410,7 @@ export function DictionarySearchTab({
         refreshAfterPersonalSave();
       }}
       initialConversation={transferredChat && transferredChat.key===personalDraft.sessionKey ? transferredChat.snapshot : undefined}
-      assistantHost={mobile ? null : assistantHost} onAssistantOpenChange={setAssistantOpen} translationLanguage={translationLang}
+      assistantHost={mobile ? null : assistantHost} onAssistantOpenChange={setAssistantOpen} translationLanguage={searchTranslation}
       word={personalDraft.word} definition={personalDraft.definition} languageCode={searchLanguage} interfaceLanguage={interfaceLanguage}
       onChange={patch => draftShelf.update(personalDraft.sessionKey,patch)}
       onClose={closePersonalDraft}

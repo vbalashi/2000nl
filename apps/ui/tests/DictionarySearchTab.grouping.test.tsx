@@ -1,3 +1,4 @@
+import { CardTranslationLanguagesProvider } from "@/components/practice/article/AdditionalCardTranslation";
 import React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -209,6 +210,18 @@ describe("DictionarySearchTab Headword Group results", () => {
         nextGroupCursor: null,
       });
   });
+
+  test.each([["nl", "ru", "ru"], ["en", "nl", "en"], ["nl", null, null]])(
+    "search resolves %s + %s against the dictionary independently of the interface",
+    async (primary, secondary, expected) => {
+      render(<CardTranslationLanguagesProvider primary={primary} secondary={secondary}>
+        <Harness locale="en" translationLang={primary}/>
+      </CardTranslationLanguagesProvider>);
+      await waitFor(() => expect(fetchGroupPage).toHaveBeenCalledWith(expect.objectContaining({
+        contentLanguageCode: "nl", translationTargetLanguageCode: expected,
+      })));
+    },
+  );
 
   test("shows the recorded source labels beside the saved imported meaning", async () => {
     render(<Harness locale="en" initial={{detailSelection:{entryId:"saved-id",headword:"fiets",contentLanguageCode:"nl",

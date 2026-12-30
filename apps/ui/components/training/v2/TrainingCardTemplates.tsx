@@ -5,7 +5,7 @@ import { freezeSenseCardDiagnosticSnapshot } from "@/lib/feedback/diagnosticRepo
 import { Tooltip } from "@/components/Tooltip";
 import { interfaceDirection } from "@/lib/i18n/registry";
 import React from "react";
-import {useAdditionalCardTranslation} from "@/components/practice/article/AdditionalCardTranslation";
+import {useAdditionalCardTranslation,useSourceOnlyTranslation} from "@/components/practice/article/AdditionalCardTranslation";
 import { useTrainingFaceFit } from "../useTrainingFaceFit";
 import { TrainingShortcutKeys, TrainingShortcutLabel, useTrainingShortcut } from "../TrainingShortcutContext";
 import { useTrainingMediaPin, type TrainingMediaPin } from "../TrainingMediaPins";
@@ -181,6 +181,7 @@ export function TrainingCardAnswerHeader({
   isolateHeaderActivation,
   translationVisible,
   translationAvailable,
+  contentLanguage,
   translationLanguage,
   interfaceLanguage = "en",
   translationPending = false,
@@ -203,6 +204,7 @@ export function TrainingCardAnswerHeader({
   isolateHeaderActivation?: boolean;
   translationVisible: boolean;
   translationAvailable: boolean;
+  contentLanguage?: string;
   translationLanguage?: string;
   interfaceLanguage?: OnboardingLanguage;
   translationPending?: boolean;
@@ -218,6 +220,7 @@ export function TrainingCardAnswerHeader({
   detailsButtonLabel?: string;
 }) {
   const additional = useAdditionalCardTranslation();
+  const sourceOnly = useSourceOnlyTranslation(contentLanguage);
   // The RTL audio control sits directly above the left-aligned learning word.
   const audioTooltip = interfaceDirection(interfaceLanguage) === "rtl"
     ? face === "word" && !headerActions ? "right" : "top"
@@ -258,7 +261,7 @@ export function TrainingCardAnswerHeader({
           >
             <Volume2 aria-hidden="true" className="h-5 w-5" />
           </TrainingCardIconButton>}
-          {!face && (
+          {!face && !sourceOnly && (
             <TrainingCardIconButton
               label={translationLabel} shortcut="translation"
               pin="translation"

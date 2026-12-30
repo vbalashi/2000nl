@@ -2,7 +2,7 @@
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import type { OwnNote } from "@/lib/collections/sharing/noteContract";
 import type { WordListSummary, EntryLearningListMembership } from "@/lib/types";
-import {AdditionalCardTranslationProvider,useAdditionalTranslationLanguage} from "@/components/practice/article/AdditionalCardTranslation";
+import {AdditionalCardTranslationProvider,useAdditionalTranslationLanguage,useSourceOnlyTranslation} from "@/components/practice/article/AdditionalCardTranslation";
 import {useMeaningLearningActions} from './useMeaningLearningActions';
 import {MeaningLearningProgress} from '@/components/practice/MeaningLearningProgress';
 import {meaningLearningStatus} from '../../../../../packages/shared/types/meaningLearningProgress';
@@ -155,7 +155,8 @@ export function LibrarySenseCardGroup({
   onAction,
   bottomOverlayReserve = false,
 }: Props) {
-  const additionalLanguage = useAdditionalTranslationLanguage();
+  const additionalLanguage = useAdditionalTranslationLanguage(contentLanguage);
+  const sourceOnly = useSourceOnlyTranslation(contentLanguage);
   translationEnabled = translationEnabled || Boolean(additionalLanguage);
   const [viewState, setViewState] = React.useState<LibrarySenseCardViewState>(
     () => initialViewState(model, activeMeaningId, revealActiveMeaning),
@@ -386,7 +387,7 @@ export function LibrarySenseCardGroup({
                     <AudioIcon />
                   </SenseCardHeaderAction>
                 )}
-                {(
+                {!sourceOnly && (
                   <SenseCardHeaderAction
                     label={platformV2Message(
                       interfaceLanguage,

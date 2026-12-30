@@ -1,3 +1,4 @@
+import { withoutSourceTranslations } from "@/lib/translation/cardTranslationLanguages";
 import {getUiMessages} from "@/lib/uiMessages";
 import type {MeaningLearningProgress} from '../../../../../packages/shared/types/meaningLearningProgress';
 import type { OnboardingLanguage } from "@/lib/onboardingI18n";
@@ -187,7 +188,7 @@ export function buildLibrarySenseCardGroupModel(
 
   const meanings = senseEntries.map((entry) =>
     buildMeaning(
-      entry,
+      withoutSourceTranslations(entry, group.dictionary.sourceLanguageCode),
       group.entryCount,
       requestedCardTypeId,
       interfaceLanguage,

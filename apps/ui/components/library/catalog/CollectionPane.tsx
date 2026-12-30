@@ -1,5 +1,6 @@
 "use client";
 
+import { usePrimaryTranslationLanguage } from "@/components/practice/article/AdditionalCardTranslation";
 import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
@@ -115,7 +116,8 @@ export function CollectionPane({
   userId, language, entry, locale, art, onOpen, onPractice, onBack, articleActions, translationLang = null, selected, onSelect,
 }: Props) {
   const {collection, badge, topic} = entry;
-  const read = useCollectionRows(userId, language, collection.id, translationLang);
+  const target = usePrimaryTranslationLanguage(language, translationLang);
+  const read = useCollectionRows(userId, language, collection.id, target);
   const mobile = useLibraryMobile();
   const previousFocus = useRef<HTMLElement | null>(null);
   const back = useRef<HTMLButtonElement>(null);
