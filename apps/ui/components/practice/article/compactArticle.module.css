@@ -48,6 +48,9 @@
 .group {
   --rail: var(--practice-relation);
 }
+.group[data-relation="compare"] {
+  --rail: var(--practice-selected);
+}
 .group[data-relation="antonym"] {
   --rail: var(--practice-idiom);
 }
@@ -83,16 +86,35 @@
 .item + .item {
   margin-block-start: var(--practice-space-content);
 }
-.word {
+.item:has(.note) .word {
   padding-inline-end: 44px;
 }
 .word button {
+  position: relative;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font: inherit;
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
   text-align: start;
+}
+.word button::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  min-width: 44px;
+  min-height: 44px;
+  width: 100%;
+  height: 100%;
+  transform: translateY(-50%);
+}
+.word sup {
+  margin-inline-start: var(--practice-space-label);
+  font-family: var(--practice-font-ui);
+  font-size: var(--practice-text-small);
 }
 .word svg {
   display: inline;

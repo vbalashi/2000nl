@@ -81,3 +81,33 @@ test("three translations stay inside the table and support keyboard selection", 
   expect(buttons[0]).toHaveFocus();
   expect(screen.getByText("one items")).toBeVisible();
 });
+
+test("keeps the original contrast and shows its explanation only in the selected translation language", () => {
+  read.mockClear();
+  const view = (visible: boolean, language: string) =>
+    <ArticleLexicalDetails contentLanguage="en" interfaceLanguage="ru" headword="right"
+      translationLanguage={language} translationVisible={visible} wordDetails={{
+        entryId: "source", lexicalRelations: [], forms: [], usageNotes: [],
+        grammarNotes: [], pronunciationNotes: [], references: [], labels: [],
+        lexical: { referenceOnly: false, variants: [], relations: [
+          { kind: "compare", text: "right", targetEntryId: "direction", targetHeadwordGroupId: "other",
+            note: "The path turns right.", gloss: { targetLanguageCode: "ru", text: "направо", note: "Здесь речь о направлении." } },
+          { kind: "phrase", text: "right away" }, { kind: "usage", text: "just right" },
+          { kind: "near", text: "correct" }, { kind: "opposite", text: "wrong" },
+        ] },
+      }}/>;
+  const { rerender } = render(view(true, "ru"));
+  expect(screen.getByRole("heading", { name: "Сравнить значения" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Употребление" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Выражения" })).toBeVisible();
+  expect(screen.getByText("correct").closest("[data-relation]")).toHaveAttribute("data-relation", "other");
+  expect(screen.getByText("wrong").closest("[data-relation]")).toHaveAttribute("data-relation", "other");
+  expect(screen.getByText("направо")).toBeVisible();
+  expect(screen.getByText("Здесь речь о направлении.")).toBeVisible();
+  expect(read).not.toHaveBeenCalled();
+  rerender(view(false, "ru"));
+  expect(screen.getByText("Здесь речь о направлении.").closest('[aria-hidden="true"]')).toBeTruthy();
+  rerender(view(false, "de"));
+  expect(screen.queryByText("Здесь речь о направлении.")).toBeNull();
+  expect(screen.getByText("The path turns right.")).toBeVisible();
+});

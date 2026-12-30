@@ -17,6 +17,8 @@ import {OwnNoteEditor} from '@/components/library/notes/OwnNoteEditor';
 import { MeaningScene } from "@/components/training/v2/MeaningScene";
 import { LibraryMeaningActions, type LibraryReviewReceipt } from "./LibraryMeaningActions";
 import {ArticleTranslation,ArticleMeaningDetails} from "@/components/practice/article/ArticleContent";
+import { SensePronunciation } from "@/components/practice/article/SensePronunciation";
+import { RelationOrdinals, relationKey } from "@/components/practice/article/ArticleLayout";
 import {ProductionArticleReading} from "@/components/practice/article/ProductionArticleReading";
 import {ArticleWordForms,ArticleSenseRelations} from "@/components/practice/article/ArticleWordDetails";
 import { ArticleLexicalDetails, type ExactLexicalRelationTarget } from "@/components/practice/article/ArticleLexicalDetails";
@@ -162,6 +164,16 @@ export function LibrarySenseCardGroup({
   const formsId=React.useId();
   const [formSense, setFormSense] = React.useState<string | null>(activeMeaningId);
   React.useEffect(() => setFormSense(activeMeaningId), [activeMeaningId, model.headword]);
+
+  const ordinals = React.useMemo(() => {
+    const result = new Map<string, number>();
+    if (model.headwordGroupId) for (const meaning of model.meanings) {
+      if (meaning.displayOrdinal != null) {
+        result.set(relationKey(meaning.entryId, model.headwordGroupId), meaning.displayOrdinal);
+      }
+    }
+    return result;
+  }, [model.headwordGroupId, model.meanings]);
 
   const details = model.meanings.map(m => m.wordDetails);
   const commonForms = commonWordForms(details, model.formPartOfSpeech ?? " ");
@@ -410,6 +422,7 @@ export function LibrarySenseCardGroup({
           className={`${surfaces.readingRegion} h-full overflow-y-auto overscroll-contain px-3 sm:px-5 ${bottomOverlayReserve ? "pb-16" : "pb-4"}`}
         >
           {!shared?.usage && sharedSection("body")}
+          <RelationOrdinals.Provider value={ordinals}>
           <div className="space-y-3">
             {model.presentations.map((presentation) => {
               if (presentation.kind === "cross-reference") {
@@ -525,6 +538,7 @@ export function LibrarySenseCardGroup({
               );
             })}
           </div>
+          </RelationOrdinals.Provider>
           {shared?.usage && sharedSection("body")}
         </div>
         {!scrollEdges.top ? <SenseCardScrollFade edge="top" /> : null}
@@ -747,6 +761,7 @@ function MeaningCardBody({
               {unitHeadword && unitHeadword !== headword && <p className={reading.usagePattern} lang={contentLanguage} dir="auto">
                 {unitHeadword}
               </p>}
+              <SensePronunciation details={meaning.wordDetails} language={contentLanguage} />
               <ArticleTranslation translationKey="entry" literalText={meaning.entryLiteralTranslation ?? null} text={[meaning.entryTranslation,...meaning.entryTranslationAlternatives].filter(Boolean).join(" · ")} visible={state.translationVisible} pending={translationState === "pending"} failed={translationState === "failed"} onRetry={onRetryTranslation} interfaceLanguage={interfaceLanguage} emphasis language={translationLanguage}/>
               <p className={reading.definitionText} lang={contentLanguage}>{meaning.definition?.text??"—"}</p>
               <MatchedForm interfaceLanguage={interfaceLanguage} evidence={meaning.matchEvidence} />
@@ -770,7 +785,7 @@ function MeaningCardBody({
           expandedClassName={"mt-0"}
         >
           <div onClick={(event) => event.stopPropagation()}>
-            {state.expanded && meaning.illustration && <MeaningScene scene={meaning.illustration} />}
+            {state.expanded && meaning.illustration && <MeaningScene scene={meaning.illustration} visibleDefinition={meaning.definition} />}
             {onFollowPersonalReference && meaning.personalReferences?.map((reference,i) =>
               <button type="button" className={surfaces.statusAction} key={reference.targetEntryId+":"+i} onClick={()=>onFollowPersonalReference(reference.text, reference.targetEntryId)}>
                 <BookOpen size={14} aria-hidden="true"/> {reference.text}

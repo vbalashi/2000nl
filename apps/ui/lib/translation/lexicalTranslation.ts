@@ -16,12 +16,16 @@ export function lexicalTranslationFields(raw: Record<string, unknown>): Field[] 
   return fields;
 }
 
+function lexicalFieldId(key: string, text: string, context: unknown) {
+  const hash = createHash("sha256").update(JSON.stringify([text, context])).digest("hex").slice(0, 32);
+  return `lexical:${key}:${hash}`;
+}
+
 // Bind individual results to their original context even when a retained
 // overlay predates a change to lexical_v1. Never match by spelling alone.
 function visit(lexical: PlatformLexicalDetailsV2, consume: (field: Field) => void) {
   function add(key: string, role: Field["role"], text: string, context: unknown) {
-    const hash = createHash("sha256").update(JSON.stringify([text, context])).digest("hex").slice(0, 32);
-    consume({ fieldId: `lexical:${key}:${hash}`, role, text });
+    consume({ fieldId: lexicalFieldId(key, text, context), role, text });
   }
   lexical.variants.forEach((v, i) => {
     const context = [v.condition, v.label, v.note];
@@ -44,9 +48,18 @@ export function translatedLexicalDetails(
   const translations = asRecord(asRecord(overlay).lexical);
   if (!Object.keys(translations).length) return lexical;
   const values = new Map<string, string>();
-  visit(lexical, ({fieldId}) => {
+  function read(fieldId: string) {
     const text = asString(translations[fieldId]);
     if (text) values.set(fieldId.slice(8, fieldId.lastIndexOf(":")), text);
+  }
+  visit(lexical, ({ fieldId }) => read(fieldId));
+  // Optional editorial overlays. Do not extend the worker inventory or
+  // invalidate existing translations when an explanation is unavailable.
+  lexical.relations.forEach((r, i) => {
+    if (r.kind !== "synonym" && r.kind !== "antonym") {
+      read(lexicalFieldId(`r${i}:text`, r.text, [r.kind, r.note]));
+    }
+    if (r.note) read(lexicalFieldId(`r${i}:note`, r.note, [r.kind, r.text]));
   });
   if (!values.size) return lexical;
   return {
@@ -62,8 +75,10 @@ export function translatedLexicalDetails(
       },
     })),
     relations: lexical.relations.map((r, i) => {
-      const text = values.get(`r${i}:${r.kind}`);
-      return text ? {...r, gloss: {targetLanguageCode, text}} : r;
+      const key = r.kind === "synonym" || r.kind === "antonym" ? r.kind : "text";
+      const text = values.get(`r${i}:${key}`);
+      const note = values.get(`r${i}:note`);
+      return text ? { ...r, gloss: { targetLanguageCode, text, ...(note ? { note } : {}) } } : r;
     }),
   };
 }

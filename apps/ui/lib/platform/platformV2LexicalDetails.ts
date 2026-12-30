@@ -119,7 +119,8 @@ export function parseLexicalDetails(
     return [{ kind, text, ...(note ? { note } : {}), ...target }];
   });
   const components = textList(lexical.components);
-  const unitHeadword = asString(headword);
+  // A standalone expression can be displayed in full under a shorter lookup lemma.
+  const unitHeadword = asString(lexical.unit_headword) ?? asString(headword);
   return {
     referenceOnly: lexical.reference_only,
     ...(unitHeadword ? { unitHeadword } : {}),

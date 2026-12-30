@@ -135,7 +135,8 @@ function lexicalVariant(value: unknown) {
 
 function lexicalRelation(value: unknown) {
   return record(value) && text(value.kind) && text(value.text) &&
-    (value.gloss === undefined || (record(value.gloss) && text(value.gloss.targetLanguageCode) && text(value.gloss.text))) &&
+    (value.gloss === undefined || (record(value.gloss) && text(value.gloss.targetLanguageCode) &&
+      text(value.gloss.text) && (value.gloss.note === undefined || text(value.gloss.note)))) &&
     (value.note === undefined || text(value.note)) &&
     ((value.targetEntryId === undefined && value.targetHeadwordGroupId === undefined) ||
       (text(value.targetEntryId) && text(value.targetHeadwordGroupId)));

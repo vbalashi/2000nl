@@ -26,10 +26,18 @@ beforeEach(() => {
   auth.mockResolvedValue({principal:{authKind:"first_party",userId:"owner"}});
   const owned = {src,status:"accept",provider:"owned"};
   read.mockResolvedValue({dictionarySlug:"test",bindings:{
+    contextual:{...owned,status:"context",src:src.replace("a".repeat(64),"d".repeat(64))},
     outside:{...owned,src:src.replaceAll("a".repeat(64),"b".repeat(64))}, correct:owned,
     credit:{...owned,provider:"word-atlas",source:"https://example.com",credit:"Word Atlas contributors",
       license:"https://creativecommons.org/licenses/by/4.0/",changes:"Ongewijzigd",src:src.replace("a".repeat(64),"c".repeat(64))},
   }});
+});
+
+test("a cover skips contextual scenes even when they are owned and match the collection", async () => {
+  lookup({items:[entry("contextual")],page:{matchingEntryIds:["contextual"]}});
+  expect(await (await request({material})).json()).toEqual({src:null});
+  lookup({items:["contextual","correct"].map(entry),page:{matchingEntryIds:["contextual","correct"]}});
+  expect(await (await request({dictionaryIds:[dictionary]})).json()).toEqual({src});
 });
 
 test("only matched senses can supply uncredited art, in stable Library order", async () => {

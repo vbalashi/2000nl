@@ -65,6 +65,8 @@ export function ExerciseReading({context, targets = [], reverse, model, scene, l
   const {scrollRef, scrollState, updateScrollState} = useTrainingReadingScroll();
   const t = (key: string) => platformV2Message(language, key);
   const definition = model.definitions.find(n => n.kind === "definition");
+  // In sentence recall the definition follows the example, away from the headword.
+  const withExplanation = context && scene?.status === "context";
   const example = model.examples.find(n => n.kind === "example");
   const word = model.plainHeadword || model.headword;
   const prompt = context ? context.text : reverse ? definition?.text : word;
@@ -143,7 +145,11 @@ export function ExerciseReading({context, targets = [], reverse, model, scene, l
               ) : reverse ? entryTranslation : translation(definition)}
             </div> : <Mask lines={context ? 2 : 4}/>}
           </div>
-          {scene && <div className={s.picture}>{revealed ? <MeaningScene key={scene.src} scene={scene}/> : <div aria-hidden className={s.placeholder}/>}</div>}
+          {scene && !withExplanation && (scene.status === "accept" || definition?.text.trim()) && (
+            <div className={s.picture}>{revealed
+              ? <MeaningScene key={scene.src} scene={scene} visibleDefinition={definition}/>
+              : <div aria-hidden className={s.placeholder}/>}</div>
+          )}
         </div>
         {original && <div className={s.example}>
           {!context && <h3 className={article.fieldHeading}><List size={12} aria-hidden/>{copy.article.example}</h3>}
@@ -158,6 +164,7 @@ export function ExerciseReading({context, targets = [], reverse, model, scene, l
           <h3 className={article.fieldHeading}><BookOpen size={12} aria-hidden/>{definitionLabel}</h3>
           <p lang={contentLanguage}>{definition.text}</p>
           {translation(definition)}
+          {withExplanation && scene && <MeaningScene key={scene.src} scene={scene} visibleDefinition={definition}/>}
         </div>}
         {revealed && onDetails && <FullArticleButton language={language} busy={busy} onOpen={onDetails}/>}
       </div>

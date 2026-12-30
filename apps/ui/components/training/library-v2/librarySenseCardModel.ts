@@ -99,6 +99,7 @@ export type LibraryGroupPresentation =
   | { kind: "cross-reference"; reference: LibraryCrossReferenceModel };
 
 export type LibrarySenseCardGroupModel = {
+  headwordGroupId?: string;
   article: string | null;
   isOwnPersonal?: boolean;
   dictionaryName?: string | null;
@@ -199,6 +200,7 @@ export function buildLibrarySenseCardGroupModel(
     crossReferences.map((reference) => [reference.crossReferenceId, reference]),
   );
   return {
+    headwordGroupId: group.headwordGroupId,
     article: group.header.article ?? null,
     isOwnPersonal: group.dictionary.isOwnPersonal,
     dictionaryName: group.dictionary.displayName,

@@ -83,6 +83,20 @@ test("uses the standard part-of-speech slot and keeps the standard scene in plac
   expect(screen.getByTestId("training-answer-scroll").querySelector("figure img")).toHaveAttribute("src", "/example.webp");
 });
 
+test("guest contextual art waits for reveal and disappears with a blank definition", async () => {
+  saveGuestTranslationLanguage("en");
+  stubMedia(async () => new Response(null, {status:404}), "context");
+  const props = {topic,card,busy:false,advance:vi.fn(),close:vi.fn()};
+  const {container,rerender} = render(<CollectionWord {...props} revealed={false}/>);
+  await screen.findByTestId("training-face-part-of-speech");
+  expect(container.querySelector("figure img")).toBeNull();
+  rerender(<CollectionWord {...props} revealed/>);
+  expect(container.querySelector("figure img")).toHaveAttribute("src", "/example.webp");
+  expect(screen.getByText(card.definition).closest('[aria-hidden="true"]')).toBeNull();
+  rerender(<CollectionWord {...props} card={{...card, definition:"  "}} revealed/>);
+  expect(container.querySelector("figure img")).toBeNull();
+});
+
 test("reading, waiting and exiting do not learn a word", () => {
   saveGuestTranslationLanguage("en");
   stubMedia(vi.fn());
@@ -131,12 +145,12 @@ function setupDialog() {
   });
 }
 
-function stubMedia(translation: (url: string, init?: RequestInit) => unknown) {
+function stubMedia(translation: (url: string, init?: RequestInit) => unknown, status: "accept" | "context" = "accept") {
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     if (url.endsWith("&kind=details")) {
       return Response.json({
         partOfSpeech: { termId: "part-of-speech.zn", messageKey: "partOfSpeech.zn", sourceValue: "zn" },
-        illustration: { src: "/example.webp", provider: "owned", status: "accept" },
+        illustration: { src: "/example.webp", provider: "owned", status },
       });
     }
     return translation(url, init);

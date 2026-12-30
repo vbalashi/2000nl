@@ -1781,6 +1781,43 @@ describe("LibrarySenseCardV2Session", () => {
     ]);
   });
 
+  test("distinguishes pronunciation per sense and follows a comparison to the exact sibling and back", async () => {
+    const details = (entryId: string, text: string) => ({
+      entryId, lexicalRelations: [], labels: [], grammarNotes: [], usageNotes: [],
+      pronunciationNotes: [{ detailId: "pron-" + entryId, text }], forms: [], references: [],
+    });
+    const target = { targetEntryId: furnitureEntry.entryId, targetHeadwordGroupId: multiSenseBankGroup.headwordGroupId };
+    const note = "Here the word refers to a seat.";
+    const group = { ...multiSenseBankGroup, entries: [
+      { ...furnitureEntry, wordDetails: details(furnitureEntry.entryId, "US /bæŋk/ · UK /bæŋk/") },
+      { ...financeEntry, wordDetails: {
+        ...details(financeEntry.entryId, "US /bɛŋk/ · UK /baŋk/"),
+        lexical: { referenceOnly: false, variants: [], relations: [{ kind: "compare", text: "bank", note, ...target }] },
+      } },
+    ] };
+    fetchGroup.mockResolvedValue(group);
+    fetchCrossReferenceTarget.mockResolvedValue(group);
+    render(<LibrarySenseCardV2Session entryId={financeEntry.entryId} headword="bank"
+      userId="user-1" contentLanguageCode="nl" translationTargetLanguageCode={null} interfaceLanguage="en" />);
+    const source = await screen.findByTestId(`library-sense-card-${financeEntry.entryId}`);
+    const destination = () => screen.getByTestId(`library-sense-card-${furnitureEntry.entryId}`);
+    expect(source).toHaveTextContent("/bɛŋk/");
+    expect(source).toHaveTextContent("/baŋk/");
+    expect(source).not.toHaveTextContent("/bæŋk/");
+    expect(destination().textContent?.match(/bæŋk/g)).toHaveLength(1);
+    expect(within(source).getByRole("heading", { name: "Compare meanings" })).toBeVisible();
+    const button = within(source).getByRole("button", { name: "bank · 1" });
+    expect(button).toHaveAccessibleDescription(note);
+    fireEvent.click(button);
+    await waitFor(() => expect(destination()).toHaveAttribute("data-expanded", "true"));
+    expect(fetchCrossReferenceTarget).toHaveBeenCalledWith(expect.objectContaining(target));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    const restored = await screen.findByTestId(`library-sense-card-${financeEntry.entryId}`);
+    expect(restored).toHaveAttribute("data-expanded", "true");
+    expect(within(restored).getByText(note)).toBeVisible();
+    expect(performAction).not.toHaveBeenCalled();
+  });
+
   test("retains scoped form matches after exact article refresh and follows only resolved relations", async () => {
     const referenceEntry = {
       ...financeEntry,

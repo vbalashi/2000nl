@@ -14,18 +14,50 @@ the maintainers' full dictionaries or private translation prompts.
 **Optional services** provide AI translation and spoken audio. Their credentials
 and private resources stay on the server.
 
-For standalone idioms, set `DICTIONARY_IDIOMS_FILE` on the application server
-and translation worker to the same dictionary inventory. For portable editions,
-use a JSON object with `schemaVersion` 2, `language`, `identitySchemeVersion`,
-`purpose` (`idioms`) and `entries`. Each entry maps a stable source meaning key
-to the lowercase SHA-256 fingerprint of the normalized translation source.
-`DICTIONARY_RECALL_FILE` accepts the same envelope with purpose `recall` and
-the fingerprint of the reviewed headword and definition. Legacy flat maps
-keyed by database entry IDs only work on the original installation.
-Restart the readers after replacing these files.
-Only matching single-meaning entries with a definition request an idiom rendering
-of the headword. The provider may include a literal reading alongside the natural
-translation. Without the inventory, only embedded idioms request that reading.
+For standalone idioms, point `DICTIONARY_IDIOMS_FILE` on the application server
+and translation worker at the same inventory. Restart both after replacing it.
+Each binding maps a source meaning key to the lowercase SHA-256 fingerprint
+of the normalized translation source. Only a matching single-meaning entry
+with a definition requests an idiom rendering of its headword. The provider
+may include a literal reading alongside the natural translation. Without the
+inventory, only embedded idioms request that reading.
+
+A portable v3 file can serve multiple languages and identity schemes together.
+The following example uses synthetic keys and fingerprints.
+
+```json
+{
+  "schemaVersion": 3,
+  "purpose": "idioms",
+  "inventories": [
+    {
+      "language": "nl",
+      "identitySchemeVersion": "sample-v1",
+      "entries": { "meaning-1": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
+    },
+    {
+      "language": "en",
+      "identitySchemeVersion": "sample-v1",
+      "entries": { "meaning-1": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }
+    }
+  ]
+}
+```
+
+Include at least one inventory. Each pair of language and scheme must be
+unique. Dictionaries sharing a pair must coordinate keys and supply one
+combined map. A duplicate pair or malformed inventory invalidates the whole
+file. Match `language_code`, `raw._source.identity_scheme_version` and
+`raw._source.source_entry_key` exactly. Portable lookups never fall back to
+a local row ID or another inventory. Explicitly user-owned entries are excluded.
+
+Single-inventory v2 files remain supported. To migrate, keep the same purpose
+and move `language`, `identitySchemeVersion` and `entries` into one element of
+`inventories`. With unchanged bindings, this preserves translation request
+identities. Legacy flat maps keyed by database entry IDs only work on the
+original installation. `DICTIONARY_RECALL_FILE` accepts the same portable
+formats in a separate file with purpose `recall` and the fingerprint of the
+reviewed headword and definition.
 
 The [provider safety contract](provider-safety.md) describes shared generation
 admission, recoverable text leases, TTS deduplication and storage limits.
@@ -226,7 +258,14 @@ learner's overall goal are independent of these totals.
 
 The [Platform V2 lexical details contract](platform-lexical-details.md) describes
 forms and exercise exclusions by sense and construction, exact relation links,
-and per-entry search evidence.
+and per-entry search evidence. The Library displays `pronunciationNotes` on
+the sense they describe. A comparison can show a sibling's ordinal, but
+navigation requires both the resolved entry and group IDs. A relation's
+optional `gloss` carries `targetLanguageCode`, translated `text` and an
+optional translated explanation in `note`. The client shows both translations
+only for the selected language when the learner reveals them. Editorial
+overlays bind these values to the relation's position, kind, text and source
+note without adding required translation fields or changing content revisions.
 
 
 ## Release information

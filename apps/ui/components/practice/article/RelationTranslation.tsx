@@ -97,3 +97,10 @@ export function RelationTranslation({ entryId, groupId, gloss }: {
     : entryId && groupId ? translations?.get(relationKey(entryId, groupId)) : undefined;
   return text ? <ArticleTranslation language={language} visible={!!visible} text={text}/> : null;
 }
+
+export function RelationNoteTranslation({ gloss }: { gloss?: PlatformLexicalRelationV2["gloss"] }) {
+  const { language, visible } = React.useContext(TranslationContext);
+  return gloss?.note && gloss.targetLanguageCode === language
+    ? <ArticleTranslation language={language} visible={!!visible} text={gloss.note}/>
+    : null;
+}

@@ -66,3 +66,37 @@ test('filtered searches preserve direct match evidence when siblings satisfy the
   expect(payload.groups[0].entries[0]).toHaveProperty("matchEvidence", { kind: "lemma-or-inflection", text: "fietsen" });
   expect(payload.groups[0].entries[1]).not.toHaveProperty("matchEvidence");
 });
+
+test("article batches resolve exact lexical targets per source and keep inaccessible senses inactive", async () => {
+  const { context, entries, serviceRpc } = fixture(2);
+  const targetId = "9ae346ff-1221-4dca-9ac7-2e3201671914";
+  const groupId = "1b70b606-a729-4c33-9ef4-3cfa9d9a1869";
+  const link = { kind: "compare", text: "bank", note: "A different sense." };
+  for (const entry of entries) {
+    Object.assign(entry.raw, {
+      lexical_v1: { reference_only: false, relations: [{ ...link, target_key: "bank-seat" }] },
+    });
+  }
+  serviceRpc
+    .mockResolvedValueOnce({ data: { items: entries }, error: null })
+    .mockResolvedValueOnce({
+      data: { targets: [{
+        sourceEntryId: entries[0].id, targetSourceEntryKey: "bank-seat",
+        entryId: targetId, headwordGroupId: groupId,
+      }] },
+      error: null,
+    });
+
+  const result = await performPlatformV2Lookup(context, request);
+  expect(result.status).toBe(200);
+  expect(serviceRpc).toHaveBeenCalledTimes(2);
+  expect(serviceRpc).toHaveBeenCalledWith("resolve_platform_v2_lexical_targets", {
+    p_user_id: "reader", p_catalog: false,
+    p_targets: entries.map(entry => ({ sourceEntryId: entry.id, targetSourceEntryKey: "bank-seat" })),
+  });
+  const { groups } = result.payload as { groups: { entries: { wordDetails: { lexical: { relations: unknown[] } } }[] }[] };
+  expect(groups.map(group => group.entries[0].wordDetails.lexical.relations)).toEqual([
+    [{ ...link, targetEntryId: targetId, targetHeadwordGroupId: groupId }],
+    [link],
+  ]);
+});

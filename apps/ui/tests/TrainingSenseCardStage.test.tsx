@@ -1068,6 +1068,30 @@ test.each([undefined, {src:"/card-scenes/sample.webp",provider:"owned",status:"a
   expect(onAction).toHaveBeenCalledOnce();
 });
 
+test("a context scene follows a visible definition without exposing a hidden answer", () => {
+  const illustration = {src:"/card-scenes/sample.webp",provider:"owned",status:"context"} as const;
+  const model = buildTrainingSenseCardModel({
+    group:singleSenseGroup,entry:{...singleSenseEntry,illustration},interfaceLanguage:"en",
+  });
+  const prompt = model.definitions[0];
+  model.definitions = [{...prompt, definitionRecallText:"A safe cue …"}];
+  const props = {model,interfaceLanguage:"en" as const,onAction:vi.fn()};
+  const {container, rerender} = render(<TrainingSenseCardStage {...props} mode="word-to-definition"/>);
+  const image = () => container.querySelector("img");
+  expect(image()).toBeNull();
+  expect(screen.getByText(prompt.text).closest('[aria-hidden=true]')).not.toBeNull();
+  rerender(<TrainingSenseCardStage {...props} mode="definition-to-word"/>);
+  expect(screen.getByTestId("reverse-prompt")).toContainElement(image());
+  expect(screen.getByText("A safe cue …")).toBeVisible();
+  expect(screen.queryByText(prompt.text)).toBeNull();
+  expect(screen.queryByText(model.headword)).toBeNull();
+  rerender(<TrainingSenseCardStage {...props} mode="word-to-definition"/>);
+  expect(image()).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Show answer"}));
+  expect(image()).toHaveAttribute("src",illustration.src);
+  expect(screen.getByText(prompt.text).closest('[aria-hidden=true]')).toBeNull();
+});
+
 test("a translated cue replaces the definition, preserves the answer and survives an unavailable image", () => {
   const model = buildTrainingSenseCardModel({
     group: singleSenseGroup,
