@@ -118,7 +118,13 @@ export function CollectionEntry({ slug, userId, children, homeFallback }: { home
       const endpoint = !userId && action === "load" ? url + "?catalog=1" : url;
       let response = await fetch(endpoint, body ? { ...options, method: "POST", body: JSON.stringify(body) } : options);
       const conflict = response.status === 409 && !userId;
-      if (conflict) response = await fetch(url, options);
+      // Status-only paths must release the response stream. Waiting for the
+      // payload here would delay sign-in when the guest service is unavailable.
+      if (conflict) {
+        void response.body?.cancel().catch(() => {});
+        response = await fetch(url, options);
+      }
+      if (!response.ok) void response.body?.cancel().catch(() => {});
       if (controller.signal.aborted) return;
       if (!userId && ([401, 403, 503].includes(response.status) || (isHome && response.status === 404))) {
         closeAccess();
