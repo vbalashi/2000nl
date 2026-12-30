@@ -1,4 +1,5 @@
 "use client";
+import { cardTranslationLanguages } from "@/lib/translation/cardTranslationLanguages";
 import { useBackLayer } from "@/components/navigation/useBackLayer";
 import { ReadPlaceholder } from "@/components/practice/ui/ReadPlaceholder";
 import { useTrainingInteractions } from "@/components/practice/ui/TrainingInteractionPreferences";
@@ -99,6 +100,7 @@ type Props = {
   onOpenLibrary?: () => void;
   interfaceLanguage: OnboardingLanguage;
   translationTargetLanguageCode?: string | null;
+  secondaryTranslationTargetLanguageCode?: string | null;
   status: TrainingPilotStatus;
   startError?: string | null;
   initialDraft: TrainingSetupDraft;
@@ -165,7 +167,8 @@ export function AccountTrainingTodaySetup({
   onManageLanguages,
   onOpenLibrary,
   interfaceLanguage,
-  translationTargetLanguageCode,
+  translationTargetLanguageCode: primary,
+  secondaryTranslationTargetLanguageCode: secondary,
   status,
   startError,
   initialDraft,
@@ -213,6 +216,9 @@ export function AccountTrainingTodaySetup({
   const [editorLanguage,setEditorLanguage]=useState<{owner:string|undefined;code:string}|null>(null);
   const trainingLanguageCode = (editorLanguage?.owner === userId ? editorLanguage?.code : undefined)
     ?? preview?.languageCode ?? (pausedId ? ownedSession?.languageCode : undefined) ?? actualTrainingLanguage;
+  // A paused run keeps its own language until the previewed recipe actually starts.
+  const translationTargetLanguageCode = primary === undefined ? undefined
+    : cardTranslationLanguages(trainingLanguageCode, primary, secondary).primary;
   const foreignLanguage=Boolean(trainingLanguageCode&&trainingLanguageCode!==actualTrainingLanguage);
   const [queuedLanguageStart,setQueuedLanguageStart]=useState<{owner:string|undefined;pausedId?:string;language:string;draft:TrainingSetupDraft;name?:string;options?:import("./useTrainingPilotController").TrainingStartOptions}|null>(null);
   const editorCatalog=useTrainingEditorMaterial(userId,foreignLanguage?trainingLanguageCode??null:null, interfaceLanguage);
@@ -711,7 +717,7 @@ export function AccountTrainingTodaySetup({
       ownedSession={hasOwnedSession?ownedSession:undefined} activeSessionLabel={activeSessionLabel}
       launchPending={startPending||Boolean(queuedLanguageStart)} pending={startPending||Boolean(queuedLanguageStart)||scenarioLoading||Boolean(selectedIntent)} ready={status==="ready"&&!startBlocked&&!trainingLanguageLoading}
       dailyLimitReached={dailyLimitReached} continueDisabled={continueDisabled} materialUnavailable={t.materialUnavailable} partialMaterialNotice={t.partialDictionaryAccess} setupUnavailable={t.chooseGoal}
-      translationUnavailable={t.contextLanguageNeeded} translationLanguage={translationTargetLanguageCode}
+      translationUnavailable={t.contextLanguageNeeded} translationLanguage={primary} secondaryTranslationLanguage={secondary}
       onCreate={() => openSetup()} onEditCurrentSession={()=>{openSetup(initialDraft.sessionSize);setEditorSection("session");}} onDefaultLaunch={()=>void requestStart(initialDraft)} onContinue={onContinue}
       onRetry={()=>void account.reload()} onSelect={(training,action)=>{
         if (!(action === "load" && pausedId && training.id === ownedSession?.trainingId) &&
@@ -823,7 +829,7 @@ export function AccountTrainingTodaySetup({
     deletionChangesMain={Boolean(editingTraining && account.snapshot.document.mainTrainingId===editingTraining.id && account.snapshot.document.trainings.length>1)} deleteDisabled={account.pending||account.status!=="ready"}
     onBeginSave={()=>setPresetMessage("")} onStart={startDraft} canSave={canSaveAccount}
     saveDisabled={sourceLoading||account.status!=="ready"||account.pending||!draftScenarioSupported||!draftMaterialAvailable||trainingLanguageLoading||Boolean(pendingLanguage)}
-    startDisabled={sourceLoading||(isStarterPendingForLanguage(account.snapshot, trainingLanguageCode) && (!editingTraining || hasUnsavedTrainingChanges(editingTraining,{name:trainingName??selectedList??"",languageCode:trainingLanguageCode??"nl",draft})))||Boolean(queuedLanguageStart)||!canSaveAccount||account.status!=="ready"||account.pending||isTrainingSetupPaused(draft)||startPending||scenarioLoading||startBlocked||!material.currentLanguageAllowed||!draftScenarioSupported||!draftMaterialAvailable||trainingLanguageLoading||Boolean(pendingLanguage)}
+    startDisabled={(draft.family === "word-in-context" && translationTargetLanguageCode === null)||sourceLoading||(isStarterPendingForLanguage(account.snapshot, trainingLanguageCode) && (!editingTraining || hasUnsavedTrainingChanges(editingTraining,{name:trainingName??selectedList??"",languageCode:trainingLanguageCode??"nl",draft})))||Boolean(queuedLanguageStart)||!canSaveAccount||account.status!=="ready"||account.pending||isTrainingSetupPaused(draft)||startPending||scenarioLoading||startBlocked||!material.currentLanguageAllowed||!draftScenarioSupported||!draftMaterialAvailable||trainingLanguageLoading||Boolean(pendingLanguage)}
     saveLabel={editingPresetId?(localizedField("trainingSetup", "saveChanges"))[interfaceLanguage]:accountCopy.save} startLabel={sourceLoading||scenarioLoading?(localizedField("trainingSetup", "start"))[interfaceLanguage]:!draftScenarioSupported?t.chooseGoal:!draftMaterialAvailable&&!sourceReferenceBlocked&&!collectionUnavailable&&!needsSource?t.materialUnavailable:(localizedField("trainingSetup", "start"))[interfaceLanguage]}
     saveNotice={presetMessage} notice={<>
       {status === "error" && <p role="alert">{localizedField("trainingSetup", "languageMaterialError")[interfaceLanguage]} <button type="button" onClick={onRetry}>{localizedField("trainingSetup", "retry")[interfaceLanguage]}</button></p>}

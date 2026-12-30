@@ -1341,3 +1341,47 @@ test.each(["ready","error"] as const)("previewing another language waits for Sta
   await waitFor(()=>expect(onStart).toHaveBeenCalledExactlyOnceWith(next.draft,next.name,{trainingId:next.id}));
  } finally { localCatalog.mockRestore(); }
 });
+
+test.each([
+  {primary: "en", secondary: null, allowed: false},
+  {primary: "nl", secondary: null, allowed: true},
+  {primary: "en", secondary: "ru", allowed: true},
+])("a paused Dutch run resolves translation for an English preview ($primary / $secondary)", async ({primary, secondary, allowed}) => {
+  const catalog = await import("@/components/training/pilot/useTrainingEditorMaterial");
+  const lists = [{value: "curated:english", label: "English"}];
+  const localCatalog = vi.spyOn(catalog, "useTrainingEditorMaterial").mockReturnValue({
+    lists, dictionaries: [], status: "ready", reload: vi.fn(),
+  });
+  try {
+    const userId = "translation-preview-" + primary + secondary;
+    const old = {id: "old", name: "Dutch", languageCode: "nl", draft: initialDraft};
+    const next = {id: "next", name: "English practice", languageCode: "en", draft: {
+      ...initialDraft, family: "word-in-context" as const, listValue: "curated:english",
+      modes: ["definition-to-word" as const], sessionSize: 5 as const,
+    }};
+    accounts.set(userId, {revision: 1, document: {schemaVersion: 1, mainTrainingId: old.id, trainings: [old, next]}});
+    const props = {...baseProps, userId, trainingLanguageCode: "nl", chosenTrainingLanguage: "nl",
+      translationTargetLanguageCode: primary, secondaryTranslationTargetLanguageCode: secondary,
+      trainingLanguageOptions: [{value: "nl", label: "Dutch"}, {value: "en", label: "English"}],
+      ownedSession: {id: "run", languageCode: "nl", trainingId: old.id, completed: 3, total: 10, draft: old.draft},
+      onTrainingLanguageChange: vi.fn(), onStart: vi.fn()};
+    const view = render(<TrainingTodaySetup {...props}/>);
+    fireEvent.click(await screen.findByRole("button", {name: next.name}));
+    expect(props.onTrainingLanguageChange).not.toHaveBeenCalled();
+    const preview = availabilityRequests.mock.lastCall?.[0];
+    expect(preview.recipe.languageCode).toBe("en");
+    expect(JSON.parse(preview.refresh).at(-1)).toBe(primary === "en" ? secondary : primary);
+    const start = screen.getByRole("button", {name: "Start training"});
+    if (!allowed) {
+      expect(start).toBeDisabled();
+      expect(screen.getByText("Choose a translation language in Settings to use this exercise.")).toBeVisible();
+      return;
+    }
+    expect(start).toBeEnabled();
+    fireEvent.click(start);
+    expect(props.onTrainingLanguageChange).toHaveBeenCalledExactlyOnceWith("en");
+    expect(props.onStart).not.toHaveBeenCalled();
+    view.rerender(<TrainingTodaySetup {...props} trainingLanguageCode="en" lists={lists}/>);
+    await waitFor(() => expect(props.onStart).toHaveBeenCalledExactlyOnceWith(next.draft, next.name, {trainingId: next.id}));
+  } finally { localCatalog.mockRestore(); }
+});

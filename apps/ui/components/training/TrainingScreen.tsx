@@ -2981,7 +2981,8 @@ function TrainingScreenContent({
             }}
             onOpenLibrary={() => onRequestDestination("library")}
             interfaceLanguage={onboardingLang}
-            translationTargetLanguageCode={setupTarget}
+            translationTargetLanguageCode={translationLang}
+            secondaryTranslationTargetLanguageCode={secondaryTranslationLang}
             status={trainingPilot.status}
             startError={startError ?? trainingLoadError}
             initialDraft={trainingPilot.initialDraft}
