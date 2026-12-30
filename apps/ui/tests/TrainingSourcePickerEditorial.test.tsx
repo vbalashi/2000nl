@@ -87,33 +87,3 @@ test("Editorial and personal source buttons filter distinct, eligible categories
   expect(screen.getByRole("button", { name: "Thuis, Коллекция" })).toHaveAttribute("aria-pressed", "true");
   expect(onChange).not.toHaveBeenCalled();
 });
-
-test("practice goals use accessible collections and only display checks on demand", () => {
-  const change = vi.fn();
-  const exercise = {level:"C2",goal:"University",skill:"Writing",task:"Ask for a place.",check:"Give a reason."};
-  render(
-    <CollectionSelectionContext.Provider value={{userId:"account",languageCode:"nl"}}>
-      <TrainingSourcePicker locale="en" languageCode="nl" onChange={change}
-        draft={{ scenarioId:"understanding",materialMode:"collection",listValue:"curated:sample",modes:["word-to-definition"],
-          sessionSize:5,cardFilter:"both",newReviewRatio:2,dateWindow:"all",sourceValue:"all" }}
-        dictionaries={[{value:"dutch",label:"Dutch"}]}
-        lists={[
-          {value:"curated:sample",label:"Enroll",exercise},
-          {value:"curated:hidden",label:"Invisible",exercise:{...exercise,goal:"Secret"}},
-        ]}/>
-    </CollectionSelectionContext.Provider>
-  );
-  expect(screen.getByText(exercise.task)).toBeVisible();
-  expect(screen.getByText(exercise.check)).not.toBeVisible();
-  fireEvent.click(screen.getByRole("button",{name:/self.check/i}));
-  expect(screen.getByText(exercise.check)).toBeVisible();
-  fireEvent.click(screen.getByRole("button",{name:/All goals/i}));
-  expect(screen.queryByText("Secret")).toBeNull();
-  fireEvent.click(screen.getByRole("menuitemradio",{name:"University"}));
-  expect(screen.queryByRole("button",{name:/Dutch,/})).toBeNull();
-  expect(screen.getByRole("button",{name:/Enroll, University/})).toHaveAttribute("aria-pressed","true");
-  fireEvent.click(screen.getByRole("button",{name:/All skills/i}));
-  fireEvent.click(screen.getByRole("menuitemradio",{name:"Writing"}));
-  expect(screen.getByRole("button",{name:/Enroll, University/})).toBeVisible();
-  expect(change).not.toHaveBeenCalled();
-});

@@ -2564,18 +2564,7 @@
       "practiceNamed": "Treinar · {title}",
       "allTopics": "Todos os temas",
       "allLevels": "Todos os níveis",
-      "saveTraining": "Guardar em Treino",
-      "goals": "Objetivos",
-      "allGoals": "Todos os objetivos",
-      "skills": "Competências",
-      "allSkills": "Todas as competências",
-      "writing": "Escrita",
-      "reading": "Leitura",
-      "speaking": "Expressão oral",
-      "listening": "Compreensão oral",
-      "task": "Exercício",
-      "selfCheck": "Autoavaliação",
-      "searchGoals": "Pesquisar objetivos e coleções"
+      "saveTraining": "Guardar em Treino"
     },
     "dictionaryMorphology": {
       "shortSlots": {

@@ -321,11 +321,6 @@ function LibraryDestinationSession({
     <LibraryActiveTrainingEntry.Provider value={activeTrainingEntryId ?? null}>
       <EditorialCatalog previewUserId={previewUserId} canPracticeFeatured={canPracticeFeatured}
         pickRequest={pickRequest?.language === language ? pickRequest : undefined}
-        onPracticeExercise={onTrainSelection && onPracticeFeatured ? collection => onTrainSelection({
-          languageCode: language,
-          material: { materialMode: "collection", listValue: `curated:${collection.id}` },
-          start: { title: collection.name },
-        }) : undefined}
         onPracticeFeatured={onPracticeFeatured} lists={lists} language={language} locale={interfaceLanguage}
         onOpen={openEditorial} translationLang={translationLang}
         articleActions={{userLists, onListsUpdated:onReloadLists, onOpenListMembership, onTrainWord}} />

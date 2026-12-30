@@ -2575,18 +2575,7 @@
       "practiceNamed": "Practice · {title}",
       "allTopics": "All topics",
       "allLevels": "All levels",
-      "saveTraining": "Save to Training",
-      "goals": "Goals",
-      "allGoals": "All goals",
-      "skills": "Skills",
-      "allSkills": "All skills",
-      "writing": "Writing",
-      "reading": "Reading",
-      "speaking": "Speaking",
-      "listening": "Listening",
-      "task": "Practice task",
-      "selfCheck": "Self-check",
-      "searchGoals": "Search goals and collections"
+      "saveTraining": "Save to Training"
     },
     "dictionaryMorphology": {
       "shortSlots": {

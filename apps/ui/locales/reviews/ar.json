@@ -2577,16 +2577,5 @@
   "features.deviceData.busy": {"source":"Checking local data…","translationHash":"57d100d2aa93c32bf916c5f2d5e4cbe06e1d30937827e2ce5d6867aa57cbb730"},
   "tour.guestOfferTitle": {"source":"Want a tour of 2000nl?","translationHash":"180200c75f50b383dddfcd36d2232b0db9acf1aac0847408ca896a57f3508cba"},
   "tour.guestOfferBody": {"source":"Learn how to build your own library, create training sessions and track your progress.","translationHash":"a5bb53acafd76a883106a4e8114ed680794ec7f1ea8df0a60af046e877f21e9e"},
-  "tour.guestOfferStart": {"source":"Start tour","translationHash":"ed77b84e3c04ac509c9935713493e910f22601fd3c7affccc3735cd9de58a20e"},
-  "features.editorialCatalog.goals": {"source":"Goals","translationHash":"e339d721a0f73527af8b06108e48b87051cb5ea2c787adff3ea3fb9ff86286c8"},
-  "features.editorialCatalog.allGoals": {"source":"All goals","translationHash":"45d5f32a2a52860f7ac7480e05e2fb73e90cda5e50dc226db3ceb7eeb124fc18"},
-  "features.editorialCatalog.skills": {"source":"Skills","translationHash":"0bc2c99e38ed1df26345e335ebfbba88b7eedc30dfdd2dff8c494d561c988903"},
-  "features.editorialCatalog.allSkills": {"source":"All skills","translationHash":"0c586fb4c6b416e455f56b694fb8b2e0a1268ff901534c6a5de605a3cbd3ef93"},
-  "features.editorialCatalog.writing": {"source":"Writing","translationHash":"059f48ba34b05c5e1f8657661b26c5164c14f7c3c3fd7dfd930305123d2e83e9"},
-  "features.editorialCatalog.reading": {"source":"Reading","translationHash":"ace946e49f3a18289bf69e53ce7916de6b7dba14b7fbf36978333299687c4f81"},
-  "features.editorialCatalog.speaking": {"source":"Speaking","translationHash":"8205bbc6dc87ee2a0984b42a16843133195680fd6f38ac11caa61c33f0a7eed9"},
-  "features.editorialCatalog.listening": {"source":"Listening","translationHash":"f02c00980f8773f75db006929505b1840ba8680c85bb15ad53a9750c995c3428"},
-  "features.editorialCatalog.task": {"source":"Practice task","translationHash":"cca97365e5103a54feaf17b39305ffa938d9469c1f6ec51fa836fdd6c5d4329d"},
-  "features.editorialCatalog.selfCheck": {"source":"Self-check","translationHash":"7fd036cc2b18b8b34f265de26b0633c3602d2521240049387f6a360a8d49f6a0"},
-  "features.editorialCatalog.searchGoals": {"source":"Search goals and collections","translationHash":"4fdbf7e1e78077e30892e07e02e38479229a4cb2f3f6632a8343af307c8c30f8"}
+  "tour.guestOfferStart": {"source":"Start tour","translationHash":"ed77b84e3c04ac509c9935713493e910f22601fd3c7affccc3735cd9de58a20e"}
 }

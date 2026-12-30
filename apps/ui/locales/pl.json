@@ -2564,18 +2564,7 @@
       "practiceNamed": "Ćwicz · {title}",
       "allTopics": "Wszystkie tematy",
       "allLevels": "Wszystkie poziomy",
-      "saveTraining": "Zapisz w Treningu",
-      "goals": "Cele",
-      "allGoals": "Wszystkie cele",
-      "skills": "Umiejętności",
-      "allSkills": "Wszystkie umiejętności",
-      "writing": "Pisanie",
-      "reading": "Czytanie",
-      "speaking": "Mówienie",
-      "listening": "Słuchanie",
-      "task": "Ćwiczenie",
-      "selfCheck": "Samoocena",
-      "searchGoals": "Szukaj celów i kolekcji"
+      "saveTraining": "Zapisz w Treningu"
     },
     "dictionaryMorphology": {
       "shortSlots": {

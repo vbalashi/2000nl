@@ -2564,18 +2564,7 @@
       "practiceNamed": "Тренироваться · {title}",
       "allTopics": "Все темы",
       "allLevels": "Все уровни",
-      "saveTraining": "Сохранить в тренировки",
-      "goals": "По целям",
-      "allGoals": "Все цели",
-      "skills": "Навыки",
-      "allSkills": "Все навыки",
-      "writing": "Письмо",
-      "reading": "Чтение",
-      "speaking": "Говорение",
-      "listening": "Аудирование",
-      "task": "Задание",
-      "selfCheck": "Самопроверка",
-      "searchGoals": "Поиск по целям и подборкам"
+      "saveTraining": "Сохранить в тренировки"
     },
     "dictionaryMorphology": {
       "shortSlots": {
