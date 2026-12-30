@@ -27,6 +27,7 @@ type Props = CollectionArticleOptions & {
   lists: readonly WordListSummary[];
   language: string;
   locale: InterfaceLanguage;
+  onPracticeExercise?: (list: WordListSummary) => void;
   onPracticeFeatured?: (preview: CollectionPreview) => void;
   canPracticeFeatured?: (preview: CollectionPreview) => boolean;
   onOpen: (collection: WordListSummary, opener: HTMLButtonElement) => void;
@@ -120,7 +121,7 @@ export function EditorialCatalog(props: Props) {
   return <CatalogBrowser key={props.language} {...props} />;
 }
 
-function CatalogBrowser({ previewUserId, pickRequest, articleActions, translationLang, lists, language, locale, onOpen, onPracticeFeatured, canPracticeFeatured }: Props) {
+function CatalogBrowser({ previewUserId, pickRequest, articleActions, translationLang, lists, language, locale, onOpen, onPracticeExercise, onPracticeFeatured, canPracticeFeatured }: Props) {
   const copy = catalogCopy(locale);
   const formatLocale = interfaceFormattingLocale(locale);
   const artwork = useCollectionArtwork(lists, language);
@@ -331,7 +332,9 @@ function CatalogBrowser({ previewUserId, pickRequest, articleActions, translatio
         userId={previewUserId} language={language} entry={current} locale={locale} art={artwork.get(current.collection.id)}
         articleActions={articleActions} translationLang={translationLang}
         onPractice={practice && onPracticeFeatured && canPracticeFeatured?.(practice) !== false
-          ? () => onPracticeFeatured(practice) : undefined}
+          ? () => onPracticeFeatured(practice)
+          : !practice && current.exercise && onPracticeExercise && current.collection.available_item_count !== 0
+            ? () => onPracticeExercise(current.collection) : undefined}
         onBack={split ? undefined : backToCatalog}
         onOpen={button => onOpen(current.collection, opener.current ?? button)} />
     )}

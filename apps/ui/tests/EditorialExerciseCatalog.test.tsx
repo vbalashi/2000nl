@@ -73,7 +73,7 @@ describe("editorial exercises", () => {
 
   it("opens a specific pick across filters, keeps the task in its source language and hides the check initially", async () => {
     const user = userEvent.setup();
-    const props = { lists, locale: "en", language: "en", previewUserId: "demo", onOpen: vi.fn() };
+    const props = { lists, locale: "en", language: "en", previewUserId: "demo", onOpen: vi.fn(), onPracticeExercise: vi.fn() };
     const { rerender } = render(<EditorialCatalog {...props}/>);
     await user.click(button("Skills: All skills"));
     await user.click(screen.getByRole("menuitemradio", { name: "Writing" }));
@@ -92,6 +92,8 @@ describe("editorial exercises", () => {
     await user.keyboard(" ");
     expect(check).not.toBeVisible();
     expect(toggle).toHaveFocus();
+    await user.click(pane.getByRole("button", { name: /Opinion/ }));
+    expect(props.onPracticeExercise).toHaveBeenCalledWith(reading);
   });
 
   it("does not keep another exercise's answer expanded on a reused surface", async () => {
