@@ -20,6 +20,8 @@ export function LearningLanguageSwitcher({ locale, value, disabled, languages, o
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const onChangeRef = React.useRef(onChange);
+  React.useLayoutEffect(() => { onChangeRef.current = onChange; }, [onChange]);
   const close = React.useCallback(() => {
     anchor?.focus({ preventScroll: true });
     setAnchor(null);
@@ -61,7 +63,7 @@ export function LearningLanguageSwitcher({ locale, value, disabled, languages, o
     }
     if (!slot.current) return;
     close();
-    onChange(code);
+    onChangeRef.current(code);
   };
   return <div ref={slot} className={s.languageSlot} data-size={size}>
     <span ref={measure} className={s.languageMeasure} aria-hidden>
@@ -69,13 +71,18 @@ export function LearningLanguageSwitcher({ locale, value, disabled, languages, o
     </span>
     <button className={s.languageButton} disabled={disabled} type="button"
       aria-label={title + " · " + name} title={title + " · " + name}
-      aria-haspopup="menu" aria-expanded={!!anchor}
-      onClick={event => anchor ? close() : setAnchor(event.currentTarget)}>
+      aria-haspopup="menu" aria-expanded={!!anchor} aria-busy={saving || undefined}
+      onClick={event => {
+        if (saving) return;
+        if (anchor) close();
+        else setAnchor(event.currentTarget);
+      }}>
       {size === "full" && <span className={s.learning}>{ui.languageSwitcher.learning}</span>}
       <span className={s.languageName}>{size === "code" ? value.toUpperCase() : name}</span>
       <ChevronDown size={14} aria-hidden />
     </button>
-    {anchor && !disabled && <ActionMenu anchor={anchor} language={locale} title={title} showTitle notice={failed ? ui.materialPreferences.saveError : ui.languageSwitcher.hint}
+    {anchor && (!disabled || saving) && <ActionMenu anchor={anchor} language={locale} title={title} showTitle
+      notice={saving ? ui.materialPreferences.saving : failed ? ui.materialPreferences.saveError : ui.languageSwitcher.hint}
       onClose={close} items={[
         ...languages.map(code => ({
           disabled: saving, id: code, label: languageDisplayName(locale, code), checked: value === code,

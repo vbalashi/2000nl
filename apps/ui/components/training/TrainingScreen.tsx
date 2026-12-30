@@ -1134,7 +1134,8 @@ function TrainingScreenContent({
     onSessionCardAccepted: recordSessionCardAccepted,
   });
   const [presentationResetKey, setPresentationResetKey] = useState(0);
-  const navigationBlocked = actionLoading || platformProgressActionPending || games.pending;
+  const [languageSwitchPending, setLanguageSwitchPending] = useState(false);
+  const navigationBlocked = actionLoading || platformProgressActionPending || games.pending || languageSwitchPending;
   const currentPresentationIdentity =
     currentWord && currentPresentationId
       ? `${currentPresentationId}:${currentWord.id}:${currentMode}`
@@ -2830,8 +2831,13 @@ function TrainingScreenContent({
               .filter(item => !item.paused).map(item => item.code)
           : []}
         save={async code => {
-          const result = await updateUserPreferences({userId:user.id, languageCode:code});
-          if (result?.error) throw result.error;
+          setLanguageSwitchPending(true);
+          try {
+            const result = await updateUserPreferences({userId:user.id, languageCode:code});
+            if (result?.error) throw result.error;
+          } finally {
+            setLanguageSwitchPending(false);
+          }
         }}
         disabled={accountMaterial?.status !== "ready" || accountMaterial.saveStatus === "saving" ||
           navigationBlocked || navigationGuardBlocked || !sessionResumeResolved || games.pending ||
@@ -2845,7 +2851,9 @@ function TrainingScreenContent({
           onSwitchLanguage({
             ...startupSnapshot, interfaceLanguage:onboardingLang,
             preferences:{...initialPreferences, languageCode:code, themePreference, audioQuality,
-              translationLang, secondaryTranslationLang, preferences:{...initialPreferences.preferences,
+              activeScenario:setupActiveScenario, cardFilter:setupCardFilter, modesEnabled:setupEnabledModes,
+              newReviewRatio:setupNewReviewRatio, translationLang, secondaryTranslationLang,
+              preferences:{...initialPreferences.preferences,
                 onboardingLanguage:onboardingLang, onboardingCompleted}},
           });
         }}/>}
@@ -2923,9 +2931,9 @@ function TrainingScreenContent({
       interfaceLanguage={onboardingLang}
       themePreference={themePreference}
       settingsActive={!gamesActive && settingsActive}
-      blockedByOverlay={premiumOpen}
+      blockedByOverlay={premiumOpen || languageSwitchPending}
       navigationDisabled={navigationBlocked}
-      utilitiesDisabled={games.pending}
+      utilitiesDisabled={games.pending || languageSwitchPending}
       immersive={gamesActive ? games.playing : visibleDestination === "training" && v2SessionLayoutVisible}
       onNavigate={gamesActive ? games.go : words.navigate}
 

@@ -3324,8 +3324,18 @@ test("the header changes the dictionary and training language together", async (
   expect(within(dialog).queryByRole("group", { name: getUiMessages("en").builder.language })).toBeNull();
   fireEvent.click(within(dialog).getByRole("button", { name: getUiMessages("en").builder.cancel }));
   const header = within(screen.getByTestId("app-header"));
+  let finishLanguageSave!: () => void;
+  updateUserPreferences.mockImplementationOnce(() => new Promise<void>(resolve => { finishLanguageSave = resolve; }));
+  startTrainingSession.mockClear();
   fireEvent.click(header.getByRole("button", {name:/Learning language.*Dutch/}));
   fireEvent.click(await screen.findByRole("menuitemradio", {name:"English"}));
+  expect(screen.getByRole("menuitemradio", {name:"English"})).toBeDisabled();
+  const training = within(getPrimaryNavigation()).getByRole("button", {name:"Training"});
+  expect(training).toBeDisabled();
+  expect(screen.getByTestId("app-header").closest("[data-app-frame]")).toHaveAttribute("inert");
+  fireEvent.click(training);
+  expect(startTrainingSession).not.toHaveBeenCalled();
+  await act(async () => finishLanguageSave());
   await waitFor(() => expect(fetchAvailableLists).toHaveBeenCalledWith("user-1","en"));
   const english = await screen.findByRole("textbox", { name: "Search words" });
   fireEvent.change(english, {target:{value:"bank"}});
